@@ -185,3 +185,44 @@ fn window_options_attach_app_icon() {
     assert_eq!((icon.width, icon.height), (256, 256));
     assert_eq!(icon.rgba.len(), 256 * 256 * 4);
 }
+
+#[cfg(feature = "dev")]
+#[test]
+fn dev_window_icon_has_yellow_badge_at_bottom_right_and_differs_from_standard() {
+    let dev = AppIcon::window_icon();
+    let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
+    assert_ne!(dev.rgba, standard, "dev icon differs from standard icon");
+
+    let px = |x: usize, y: usize| -> [u8; 4] {
+        let i = (y * 256 + x) * 4;
+        [
+            dev.rgba[i],
+            dev.rgba[i + 1],
+            dev.rgba[i + 2],
+            dev.rgba[i + 3],
+        ]
+    };
+
+    let bottom_right = px(210, 184);
+    assert!(
+        bottom_right[0] > 230
+            && bottom_right[1] > 150
+            && bottom_right[2] < 60
+            && bottom_right[3] == 255,
+        "bottom right badge pixel is yellow: {bottom_right:?}"
+    );
+
+    let top_right = px(210, 72);
+    assert!(
+        !(top_right[0] > 200 && top_right[1] > 140 && top_right[2] < 80),
+        "top right is not yellow: {top_right:?}"
+    );
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn standard_window_icon_matches_standard_svg() {
+    let icon = AppIcon::window_icon();
+    let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
+    assert_eq!(icon.rgba, standard);
+}

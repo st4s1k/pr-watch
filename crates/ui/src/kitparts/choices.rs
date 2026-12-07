@@ -21,6 +21,9 @@ impl Choices {
         "Refresh",
         "Pause",
         "Download",
+        "UiKit",
+        "FoldLeft",
+        "FoldRight",
     ];
 
     pub fn tone(name: &str) -> Tone {
@@ -58,6 +61,9 @@ impl Choices {
             "Refresh" => Icon::Refresh,
             "Pause" => Icon::Pause,
             "Download" => Icon::Download,
+            "UiKit" => Icon::UiKit,
+            "FoldLeft" => Icon::FoldLeft,
+            "FoldRight" => Icon::FoldRight,
             _ => Icon::Repos,
         }
     }

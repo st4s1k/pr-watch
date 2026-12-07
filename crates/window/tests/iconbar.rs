@@ -386,6 +386,143 @@ fn painted_on(harness: &Harness<'static, App>, name: &str) -> Vec<String> {
 
 #[test]
 fn the_repos_button_has_no_badge() {
-    let harness = open();
+    let mut harness = open();
+    assert_eq!(painted_on(&harness, "Repos"), vec!["Repos".to_string()]);
+    harness
+        .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+        .next_back()
+        .unwrap()
+        .click();
+    harness.run_steps(4);
     assert_eq!(painted_on(&harness, "Repos"), Vec::<String>::new());
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
+    let harness = open();
+    assert!(harness.query_by_label("Lanes").is_none());
+    assert!(harness.query_by_label("UI kit").is_none());
+    assert!(harness.query_by_label("Dev tools").is_none());
+    assert!(
+        harness.state().frame.right_bottom.tools.is_empty(),
+        "standard build has no dev tools"
+    );
+    let left_bar = button_rect(&harness, "My PRs").expand2(vec2(40.0, 400.0));
+    let right_bar = button_rect(&harness, "Repos").expand2(vec2(40.0, 400.0));
+    let has_separator = |bar: eframe::egui::Rect| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| match &clipped.shape {
+                Shape::LineSegment { points, .. } => {
+                    (points[0].y - points[1].y).abs() < 1.0
+                        && bar.contains(points[0])
+                        && bar.contains(points[1])
+                }
+                _ => false,
+            })
+    };
+    assert!(!has_separator(right_bar), "no separator in right stripe");
+    assert!(!has_separator(left_bar), "no separator in left stripe");
+}
+
+#[test]
+fn stripe_labels_show_by_default_fold_independently_and_persist() {
+    let file = fresh("stripe-labels.json");
+    let (prw, _) = Watching::new();
+    let mut harness = window_on(file.clone(), prw, vec2(1400.0, 900.0));
+
+    let fold_buttons: Vec<_> = harness
+        .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+        .collect();
+    assert_eq!(fold_buttons.len(), 2, "both stripes show Hide labels");
+    assert_eq!(
+        painted_on(&harness, "My PRs"),
+        vec!["My PRs".to_string()],
+        "My PRs label is painted by default"
+    );
+
+    let left_fold = fold_buttons
+        .into_iter()
+        .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+        .unwrap();
+    left_fold.click();
+    harness.run_steps(4);
+
+    assert_eq!(
+        painted_on(&harness, "My PRs"),
+        Vec::<String>::new(),
+        "My PRs label is hidden after folding left stripe"
+    );
+    let show_btn = harness.get_by_role_and_label(eframe::egui::Role::Button, "Show labels");
+    show_btn.hover();
+    harness.run_steps(4);
+    assert!(
+        harness
+            .query_all_by_label("Show labels")
+            .any(|node| node.accesskit_node().role() != eframe::egui::Role::Button),
+        "hover text Show labels appears"
+    );
+    assert_eq!(
+        harness
+            .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+            .count(),
+        1,
+        "right stripe remains open"
+    );
+
+    let (prw2, _) = Watching::new();
+    let again = window_on(file, prw2, vec2(1400.0, 900.0));
+    assert_eq!(
+        painted_on(&again, "My PRs"),
+        Vec::<String>::new(),
+        "left stripe remains folded after reload"
+    );
+    assert_eq!(
+        again
+            .get_all_by_role_and_label(eframe::egui::Role::Button, "Hide labels")
+            .count(),
+        1,
+        "right stripe remains open after reload"
+    );
+}
+
+#[cfg(not(feature = "dev"))]
+#[test]
+fn standard_edition_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let dir = std::path::Path::new(&folder);
+    std::fs::create_dir_all(dir).unwrap();
+    for (suffix, dark) in [("dark", true), ("light", false)] {
+        let mut harness = open();
+        let look = prw_window::appearance::Appearance {
+            mode: if dark {
+                prw_ui::themes::Mode::Dark
+            } else {
+                prw_ui::themes::Mode::Light
+            },
+            ..prw_window::appearance::Appearance::default()
+        };
+        harness.state_mut().keep_look(look.clone());
+        prw_ui::theme::install(&harness.ctx, look.shown(None).palette);
+        harness.run_steps(6);
+        harness
+            .render()
+            .expect("render standard open")
+            .save(dir.join(format!("standard-open-after-{suffix}.png")))
+            .unwrap();
+
+        harness.state_mut().frame.left_labels = false;
+        harness.state_mut().frame.right_labels = false;
+        harness.run_steps(6);
+        harness
+            .render()
+            .expect("render standard folded")
+            .save(dir.join(format!("standard-folded-after-{suffix}.png")))
+            .unwrap();
+    }
 }

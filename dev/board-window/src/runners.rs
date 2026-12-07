@@ -109,13 +109,10 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
 }
 
 pub fn body(ui: &mut Ui, b: &mut Board) {
-    ui.horizontal_wrapped(|ui| {
-        crate::status::show(ui, b);
-        crate::donebutton::show(ui, b);
-        let cores = crate::loadmeter::cores_width(ui.ctx()) <= ui.available_width();
-        crate::loadmeter::show(ui, cores);
-        crate::restart::button(ui, b);
-        actions(ui, b);
+    ui.horizontal(|ui| {
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            actions(ui, b);
+        });
     });
     now(ui, b);
     band(ui, b);

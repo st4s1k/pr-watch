@@ -31,7 +31,7 @@ const DEV_PANES: [Pane; 12] = [
     Pane::Digs,
 ];
 
-const DEV_TOOLS: [Tool; 12] = [
+const DEV_TOOLS: [Tool; 11] = [
     Tool::BuildUsage,
     Tool::Runners,
     Tool::BuildSettings,
@@ -41,7 +41,6 @@ const DEV_TOOLS: [Tool; 12] = [
     Tool::BuildErrors,
     Tool::BuildSessions,
     Tool::Released,
-    Tool::Lanes,
     Tool::Topics,
     Tool::Digs,
 ];
@@ -188,13 +187,29 @@ fn build_usage_reads_gate_and_app_usage_does_not() {
 
 #[test]
 fn dev_edition_pictures() {
+    use image::{imageops, Rgba, RgbaImage};
+    use prw_window::icon::AppIcon;
+
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
     let dir = Path::new(&folder);
     std::fs::create_dir_all(dir).unwrap();
-    for (suffix, dark) in [("dark", true), ("light", false)] {
-        let mut harness = open_with_board(&format!("dev-pic-{suffix}.json"));
+
+    let mut icon_sheet = RgbaImage::from_pixel(640, 560, Rgba([0x2B, 0x2B, 0x30, 255]));
+    let big = RgbaImage::from_raw(
+        512,
+        512,
+        AppIcon::render_rgba(AppIcon::DEV_SVG, 512).unwrap(),
+    )
+    .unwrap();
+    let dock =
+        RgbaImage::from_raw(64, 64, AppIcon::render_rgba(AppIcon::DEV_SVG, 64).unwrap()).unwrap();
+    imageops::overlay(&mut icon_sheet, &big, 24, 24);
+    imageops::overlay(&mut icon_sheet, &dock, 552, 248);
+    icon_sheet.save(dir.join("dev-icon-after.png")).unwrap();
+
+    let set_theme = |harness: &mut Harness<'static, App>, dark: bool| {
         let look = prw_window::appearance::Appearance {
             mode: if dark {
                 prw_ui::themes::Mode::Dark
@@ -205,6 +220,11 @@ fn dev_edition_pictures() {
         };
         harness.state_mut().keep_look(look.clone());
         prw_ui::theme::install(&harness.ctx, look.shown(None).palette);
+    };
+
+    for (suffix, dark) in [("dark", true), ("light", false)] {
+        let mut harness = open_with_board(&format!("dev-pic-{suffix}.json"));
+        set_theme(&mut harness, dark);
         harness.state_mut().focus_pane(Pane::BuildUsage);
         harness.run_steps(6);
         let dev_img = harness.render().expect("render dev panes");
@@ -228,6 +248,103 @@ fn dev_edition_pictures() {
         if dark {
             usage_img.save(dir.join("usage.png")).unwrap();
         }
+
+        let mut h1 = open_with_board(&format!("after-state1-{suffix}.json"));
+        set_theme(&mut h1, dark);
+        h1.state_mut().focus_pane(Pane::Runners);
+        h1.run_steps(6);
+        let s1 = h1.render().expect("render state 1");
+        s1.save(dir.join(format!("window-on-after-{suffix}.png")))
+            .unwrap();
+        s1.save(dir.join(format!("chrome-state1-after-{suffix}.png")))
+            .unwrap();
+        let stripe_open = imageops::crop_imm(&s1, 0, 34, 150, 170).to_image();
+
+        h1.state_mut().frame.left_labels = false;
+        h1.state_mut().frame.right_labels = false;
+        h1.run_steps(4);
+        let s2_base = h1.render().expect("render uikit stripe");
+        let stripe_folded = imageops::crop_imm(&s2_base, 0, 34, 42, 170).to_image();
+        let mut ui_kit_icon = RgbaImage::from_pixel(210, 170, Rgba([0x2B, 0x2B, 0x30, 255]));
+        imageops::overlay(&mut ui_kit_icon, &stripe_folded, 0, 0);
+        imageops::overlay(&mut ui_kit_icon, &stripe_open, 56, 0);
+        ui_kit_icon
+            .save(dir.join(format!("uikit-icon-after-{suffix}.png")))
+            .unwrap();
+
+        h1.get_all_by_role_and_label(eframe::egui::Role::Button, "Show labels")
+            .min_by(|a, b| a.rect().left().total_cmp(&b.rect().left()))
+            .unwrap()
+            .hover();
+        h1.run_steps(6);
+        h1.render()
+            .expect("render state 2")
+            .save(dir.join(format!("chrome-state2-after-{suffix}.png")))
+            .unwrap();
+
+        let mut h_off = open_with_board(&format!("after-off-{suffix}.json"));
+        set_theme(&mut h_off, dark);
+        h_off.state_mut().frame.set_dev_tools(false);
+        h_off.run_steps(6);
+        h_off
+            .render()
+            .expect("render switch off")
+            .save(dir.join(format!("window-off-after-{suffix}.png")))
+            .unwrap();
+
+        let mut h3 = open_with_board(&format!("after-state3-{suffix}.json"));
+        set_theme(&mut h3, dark);
+        h3.state_mut()
+            .set_view(prw_window::mainview::MainView::UiKit);
+        h3.run_steps(6);
+        h3.render()
+            .expect("render state 3")
+            .save(dir.join(format!("chrome-state3-after-{suffix}.png")))
+            .unwrap();
+
+        let (prw4_a, _) = Watching::new();
+        let prw4_a = prw4_a.update_answers(vec![Ok(common::watching::update_world())]);
+        let mut h4_a = window_on(
+            common::watching::fresh(&format!("after-bar1400-{suffix}.json")),
+            prw4_a,
+            vec2(1400.0, 900.0),
+        );
+        h4_a.state_mut()
+            .state
+            .dev_panes
+            .set_board(Board::new(board_fixture()));
+        set_theme(&mut h4_a, dark);
+        h4_a.run_steps(6);
+        let img4_a = h4_a.render().expect("render bar 1400");
+        let bar_a = imageops::crop_imm(&img4_a, 0, 0, 1400, 34).to_image();
+
+        let (prw4_b, _) = Watching::new();
+        let prw4_b = prw4_b.update_answers(vec![Ok(common::watching::update_world())]);
+        let mut h4_b = window_on(
+            common::watching::fresh(&format!("after-bar1000-{suffix}.json")),
+            prw4_b,
+            vec2(1000.0, 900.0),
+        );
+        h4_b.state_mut()
+            .state
+            .dev_panes
+            .set_board(Board::new(board_fixture()));
+        set_theme(&mut h4_b, dark);
+        h4_b.run_steps(6);
+        let img4_b = h4_b.render().expect("render bar 1000");
+        let bar_b = imageops::crop_imm(&img4_b, 0, 0, 1000, 34).to_image();
+
+        h4_a.state_mut().frame.set_dev_tools(false);
+        h4_a.run_steps(6);
+        let img4_c = h4_a.render().expect("render bar off");
+        let bar_c = imageops::crop_imm(&img4_c, 0, 0, 1400, 34).to_image();
+
+        let mut comp = RgbaImage::from_pixel(1400, 142, Rgba([0x2B, 0x2B, 0x30, 255]));
+        imageops::overlay(&mut comp, &bar_a, 0, 0);
+        imageops::overlay(&mut comp, &bar_b, 0, 54);
+        imageops::overlay(&mut comp, &bar_c, 0, 108);
+        comp.save(dir.join(format!("chrome-state4-after-{suffix}.png")))
+            .unwrap();
     }
 }
 
@@ -461,4 +578,447 @@ fn dev_restart_quits_without_stopping_watcher() {
         "dev restart must leave watcher alone: {:?}",
         calls.lock().unwrap()
     );
+}
+
+#[test]
+fn dev_tools_default_to_right_top_before_standard_tools_and_omit_lanes() {
+    use prw_window::slot::Slot;
+
+    for tool in DEV_TOOLS {
+        assert_eq!(tool.default_slot(), Slot::RightTop, "{tool:?}");
+    }
+    assert_eq!(Tool::ALL.len(), 20);
+    assert!(Tool::ALL.iter().all(|t| t.pane() != Pane::Lanes));
+
+    let frame = FrameLayout::default();
+    let expected_right_top: Vec<Tool> = DEV_TOOLS
+        .into_iter()
+        .chain([Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat])
+        .collect();
+    assert_eq!(frame.right_top.tools, expected_right_top);
+    assert_eq!(frame.right_bottom.tools, Vec::new());
+}
+
+#[test]
+fn dev_main_views_include_lanes_and_ui_kit_only_when_dev_tools_on() {
+    use prw_window::mainview::MainView;
+
+    assert_eq!(
+        MainView::shown(true, true),
+        &[
+            MainView::Lanes,
+            MainView::UiKit,
+            MainView::Reviews,
+            MainView::MyPrs,
+            MainView::MyTickets,
+        ]
+    );
+    assert_eq!(
+        MainView::shown(false, true),
+        &[
+            MainView::Lanes,
+            MainView::UiKit,
+            MainView::Reviews,
+            MainView::MyPrs,
+        ]
+    );
+    assert_eq!(
+        MainView::shown(true, false),
+        &[MainView::Reviews, MainView::MyPrs, MainView::MyTickets]
+    );
+    assert_eq!(
+        MainView::shown(false, false),
+        &[MainView::Reviews, MainView::MyPrs]
+    );
+}
+
+#[test]
+fn dev_layout_migration_moves_right_bottom_dev_tools_to_front_of_right_top_and_drops_lanes() {
+    use prw_window::slot::Slot;
+
+    let file = common::watching::fresh("dev-migrate.json");
+    let old = json!({
+        "view": "MyPrs",
+        "left_top": {"tools": [], "open": null},
+        "right_top": {"tools": ["Repos", "Detail", "ReviewQueue", "Chat"], "open": "Detail"},
+        "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+        "right_bottom": {
+            "tools": [
+                "BuildUsage", "Runners", "BuildSettings", "Jobs", "Sources",
+                "BuildNotifications", "BuildErrors", "BuildSessions", "Released",
+                "Lanes", "Topics", "Digs"
+            ],
+            "open": "Runners"
+        }
+    });
+    std::fs::write(&file, old.to_string()).unwrap();
+
+    let (prw, _) = Watching::new();
+    let app = App::new(file, Box::new(prw));
+    let expected: Vec<Tool> = DEV_TOOLS
+        .into_iter()
+        .chain([Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat])
+        .collect();
+    assert_eq!(app.frame.right_top.tools, expected);
+    assert_eq!(app.frame.right_bottom.tools, Vec::new());
+    assert!(Slot::ALL.into_iter().all(|s| app
+        .frame
+        .slot(s)
+        .tools
+        .iter()
+        .all(|t| t.pane() != Pane::Lanes)));
+    assert_eq!(app.frame.version, FrameLayout::VERSION);
+    assert!(app.frame.dev_tools);
+    assert!(app.frame.left_labels);
+    assert!(app.frame.right_labels);
+}
+
+#[test]
+fn dev_layout_v2_keeps_user_moved_dev_tool_on_reload() {
+    use prw_window::slot::Slot;
+
+    let file = common::watching::fresh("dev-v2-moved.json");
+    let mut frame = FrameLayout::default();
+    frame.move_tool(Tool::Runners, Slot::LeftTop, 0);
+    frame.move_tool(Tool::BuildUsage, Slot::RightBottom, 0);
+    std::fs::write(&file, serde_json::to_string(&frame).unwrap()).unwrap();
+
+    let (prw1, _) = Watching::new();
+    let app1 = App::new(file.clone(), Box::new(prw1));
+    assert_eq!(app1.frame.slot_of(Tool::Runners), Some(Slot::LeftTop));
+    assert_eq!(
+        app1.frame.slot_of(Tool::BuildUsage),
+        Some(Slot::RightBottom)
+    );
+
+    let (prw2, _) = Watching::new();
+    let app2 = App::new(file, Box::new(prw2));
+    assert_eq!(app2.frame.slot_of(Tool::Runners), Some(Slot::LeftTop));
+    assert_eq!(
+        app2.frame.slot_of(Tool::BuildUsage),
+        Some(Slot::RightBottom)
+    );
+}
+
+#[test]
+fn dev_tools_switch_persists_and_clamps_saved_dev_views_when_off() {
+    use prw_window::mainview::MainView;
+
+    for saved_view in ["Lanes", "UiKit"] {
+        let file = common::watching::fresh(&format!("dev-switch-{saved_view}.json"));
+        let raw = json!({
+            "version": FrameLayout::VERSION,
+            "view": saved_view,
+            "dev_tools": false,
+            "left_top": {"tools": [], "open": null},
+            "right_top": {"tools": ["Repos", "Detail", "ReviewQueue", "Chat"], "open": "Detail"},
+            "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+            "right_bottom": {"tools": [], "open": null}
+        });
+        std::fs::write(&file, raw.to_string()).unwrap();
+        let (prw, _) = Watching::new();
+        let app = App::new(file, Box::new(prw));
+        assert!(!app.frame.dev_tools);
+        assert_eq!(app.frame.view, MainView::MyPrs);
+    }
+
+    let legacy_file = common::watching::fresh("dev-switch-legacy.json");
+    let legacy = json!({
+        "view": "MyPrs",
+        "left_top": {"tools": [], "open": null},
+        "right_top": {"tools": ["Repos", "Detail", "ReviewQueue", "Chat"], "open": "Detail"},
+        "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+        "right_bottom": {"tools": [], "open": null}
+    });
+    std::fs::write(&legacy_file, legacy.to_string()).unwrap();
+    let (prw, _) = Watching::new();
+    let app = App::new(legacy_file, Box::new(prw));
+    assert!(app.frame.dev_tools);
+}
+
+#[test]
+fn dev_chrome_shows_lanes_uikit_separators_strip_and_switch_toggles_them() {
+    use eframe::egui::epaint::Shape;
+    use eframe::egui::{accesskit::Toggled, Role};
+
+    let mut harness = open_with_board("dev-chrome-all.json");
+
+    let lanes_btn = harness
+        .query_all_by_label("Lanes")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Lanes button in left stripe");
+    let uikit_btn = harness
+        .query_all_by_label("UI kit")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("UI kit button in left stripe");
+    let reviews_btn = harness
+        .query_all_by_label("PR reviews")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("PR reviews button in left stripe");
+    assert!(lanes_btn.rect().bottom() <= uikit_btn.rect().top());
+    assert!(uikit_btn.rect().bottom() <= reviews_btn.rect().top());
+
+    let digs_btn = harness
+        .query_all_by_label("Digs")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Digs button in right stripe");
+    let repos_btn = harness
+        .query_all_by_label("Repos")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Repos button in right stripe");
+    assert!(digs_btn.rect().bottom() <= repos_btn.rect().top());
+
+    let has_line_between = |top: f32, bottom: f32, left: f32, right: f32| {
+        harness
+            .output()
+            .shapes
+            .iter()
+            .any(|clipped| match &clipped.shape {
+                Shape::LineSegment { points, .. } => {
+                    (points[0].y - points[1].y).abs() < 1.0
+                        && points[0].y >= top
+                        && points[0].y <= bottom
+                        && points[0].x >= left
+                        && points[1].x <= right
+                }
+                _ => false,
+            })
+    };
+    assert!(
+        has_line_between(
+            uikit_btn.rect().bottom() - 1.0,
+            reviews_btn.rect().top() + 1.0,
+            0.0,
+            uikit_btn.rect().right() + 20.0
+        ),
+        "left stripe separator between UI kit and PR reviews"
+    );
+    assert!(
+        has_line_between(
+            digs_btn.rect().bottom() - 1.0,
+            repos_btn.rect().top() + 1.0,
+            digs_btn.rect().left() - 20.0,
+            1400.0
+        ),
+        "right stripe separator between Digs and Repos"
+    );
+
+    let sw = harness.get_by_role_and_label(Role::CheckBox, "Dev tools");
+    assert_eq!(sw.accesskit_node().toggled(), Some(Toggled::True));
+    assert!(harness.query_by_label_contains("Done").is_some());
+    assert!(harness.query_by_label("Load").is_some());
+
+    lanes_btn.click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.middle_pane(), Pane::Lanes);
+    assert!(harness.state().on_screen(Pane::Lanes));
+
+    harness
+        .query_all_by_label("UI kit")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .unwrap()
+        .click();
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.middle_pane(), Pane::UiKit);
+    assert!(harness
+        .query_by_role_and_label(Role::Button, "Plain button")
+        .is_some());
+
+    harness
+        .query_all_by_label("Runners")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .unwrap()
+        .click();
+    harness.run_steps(4);
+    let runners_rect = harness
+        .state()
+        .pane_rect(Pane::Runners)
+        .expect("Runners opened");
+    assert!(
+        runners_rect.center().x > 700.0,
+        "Runners opens in right panel"
+    );
+    harness.get_by_label("Pause all");
+    assert!(
+        harness
+            .query_all_by_label("Load")
+            .all(|n| !runners_rect.contains(n.rect().center())),
+        "Load is not inside Runners pane"
+    );
+
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Dev tools")
+        .click();
+    harness.run_steps(4);
+    let sw_off = harness.get_by_role_and_label(Role::CheckBox, "Dev tools");
+    assert_eq!(sw_off.accesskit_node().toggled(), Some(Toggled::False));
+    assert!(harness.query_by_label("Lanes").is_none());
+    assert!(harness.query_by_label("UI kit").is_none());
+    assert!(harness.query_by_label("Build usage").is_none());
+    assert!(harness.query_by_label_contains("Done").is_none());
+    assert!(harness.query_by_label("Load").is_none());
+    assert_eq!(harness.state().frame.middle_pane(), Pane::List);
+}
+
+#[test]
+fn dev_drag_while_dev_tools_off_reorders_visible_tabs_without_interleaving_dev_tools() {
+    use eframe::egui::{epaint::Shape, pos2};
+    use prw_window::slot::Slot;
+
+    let mut frame = FrameLayout::default();
+    frame.set_dev_tools(false);
+
+    frame.move_tool(Tool::Repos, Slot::RightTop, 1);
+    let expected_1: Vec<Tool> = DEV_TOOLS
+        .into_iter()
+        .chain([Tool::Detail, Tool::Repos, Tool::ReviewQueue, Tool::Chat])
+        .collect();
+    assert_eq!(frame.right_top.tools, expected_1);
+
+    frame.move_tool(Tool::Chat, Slot::RightTop, 0);
+    let expected_2: Vec<Tool> = DEV_TOOLS
+        .into_iter()
+        .chain([Tool::Chat, Tool::Detail, Tool::Repos, Tool::ReviewQueue])
+        .collect();
+    assert_eq!(frame.right_top.tools, expected_2);
+
+    frame.move_tool(Tool::Sessions, Slot::RightTop, 4);
+    let expected_3: Vec<Tool> = DEV_TOOLS
+        .into_iter()
+        .chain([
+            Tool::Chat,
+            Tool::Detail,
+            Tool::Repos,
+            Tool::ReviewQueue,
+            Tool::Sessions,
+        ])
+        .collect();
+    assert_eq!(frame.right_top.tools, expected_3);
+
+    let mut harness = open_with_board("dev-drag-off.json");
+    harness.state_mut().frame.set_dev_tools(false);
+    harness.run_steps(4);
+
+    let repos_rect = harness
+        .query_all_by_label("Repos")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Repos button in right stripe")
+        .rect();
+    let detail_rect = harness
+        .query_all_by_label("Detail")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Detail button in right stripe")
+        .rect();
+
+    let from = repos_rect.center();
+    let to = pos2(detail_rect.center().x, detail_rect.bottom() + 2.0);
+    harness.hover_at(from);
+    harness.step();
+    harness.drag_at(from);
+    harness.step();
+    harness.hover_at(from + (to - from) * 0.5);
+    harness.step();
+    harness.hover_at(to);
+    harness.step();
+    harness.drop_at(to);
+    harness.run_steps(4);
+
+    assert_eq!(harness.state().frame.right_top.tools, expected_1);
+
+    harness.state_mut().frame.set_dev_tools(true);
+    harness.run_steps(4);
+    let digs_rect = harness
+        .query_all_by_label("Digs")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Digs button in right stripe")
+        .rect();
+    let first_std_rect = harness
+        .query_all_by_label("Detail")
+        .find(|n| n.accesskit_node().toggled().is_some())
+        .expect("Detail button in right stripe")
+        .rect();
+    let sep_count = harness
+        .output()
+        .shapes
+        .iter()
+        .filter(|clipped| match &clipped.shape {
+            Shape::LineSegment { points, .. } => {
+                (points[0].y - points[1].y).abs() < 1.0
+                    && points[0].y >= digs_rect.top()
+                    && points[0].y <= first_std_rect.bottom()
+                    && points[0].x >= digs_rect.left() - 20.0
+                    && points[1].x <= 1400.0
+            }
+            _ => false,
+        })
+        .count();
+    assert_eq!(sep_count, 1);
+}
+
+#[test]
+fn dev_cmd_2_switches_middle_view_to_ui_kit_instead_of_standalone_window() {
+    use eframe::egui::Role;
+    use prw_window::keys::Act;
+    use prw_window::mainview::MainView;
+
+    let mut harness = open_with_board("dev-cmd-2-uikit.json");
+    harness.state_mut().act(Act::Tab(2));
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.middle_pane(), Pane::UiKit);
+    assert_eq!(harness.state().frame.view, MainView::UiKit);
+    assert_eq!(harness.state().frame.windows, Vec::new());
+    assert!(harness
+        .query_by_role_and_label(Role::Button, "Plain button")
+        .is_some());
+
+    harness.state_mut().act(Act::Tab(1));
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.middle_pane(), Pane::Lanes);
+    assert_eq!(harness.state().frame.windows, Vec::new());
+
+    harness
+        .state_mut()
+        .menu_action(MenuAction::Show(Pane::UiKit));
+    harness.run_steps(4);
+    assert_ne!(harness.state().frame.windows, Vec::new());
+}
+
+#[test]
+fn dev_focus_and_menu_keep_dev_panes_closed_while_dev_tools_is_off() {
+    use prw_window::mainview::MainView;
+    use prw_window::slot::Slot;
+
+    let mut frame = FrameLayout::default();
+    frame.set_dev_tools(false);
+    assert_eq!(AppMenu::build(&frame, false, true).dev_panes, Vec::new());
+
+    frame.focus_pane(Pane::Lanes);
+    assert_eq!(frame.view, MainView::MyPrs);
+    assert_eq!(frame.middle_pane(), Pane::List);
+
+    frame.focus_pane(Pane::Runners);
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+    assert_eq!(frame.open_in(Slot::RightTop), Some(Tool::Detail));
+    assert!(!frame.on_screen(Pane::Runners));
+
+    frame.set_view(MainView::Lanes);
+    frame.open_tool(Tool::BuildUsage);
+    frame.toggle_tool(Tool::Runners);
+    assert_eq!(frame.view, MainView::MyPrs);
+    assert_eq!(frame.right_top.open, Some(Tool::Detail));
+
+    let mut harness = open_with_board("dev-menu-off.json");
+    harness.state_mut().frame.set_dev_tools(false);
+    harness.run_steps(4);
+    harness
+        .state_mut()
+        .menu_action(MenuAction::Show(Pane::Lanes));
+    harness
+        .state_mut()
+        .menu_action(MenuAction::Show(Pane::Runners));
+    harness.run_steps(4);
+    assert_eq!(harness.state().frame.middle_pane(), Pane::List);
+    assert!(harness.state().on_screen(Pane::Detail));
+    assert!(!harness.state().on_screen(Pane::Lanes));
+    assert!(!harness.state().on_screen(Pane::Runners));
 }

@@ -201,6 +201,34 @@ fn widgets_switch_off_has_visible_outline_and_muted_knob_in_every_theme() {
 }
 
 #[test]
+fn widgets_switch_on_chrome_holds_contrast_in_every_theme() {
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        for initial in [false, true] {
+            let shapes = render_on_panel(p, move |ui| {
+                let mut on = initial;
+                widgets::switch_on_chrome(ui, &mut on, "Dev tools");
+            });
+            let holds = shapes.iter().any(|shape| match shape {
+                Shape::Rect(rect) if rect.rect.width() <= 32.0 && rect.rect.height() <= 20.0 => {
+                    let fill_ok = theme::contrast(rect.fill, p.chrome) >= 3.0;
+                    let stroke_ok = rect.stroke.width > 0.0
+                        && rect.stroke.color != Color32::TRANSPARENT
+                        && theme::contrast(rect.stroke.color, p.chrome) >= 3.0;
+                    fill_ok || stroke_ok
+                }
+                _ => false,
+            });
+            assert!(
+                holds,
+                "{}: widgets::switch (on={initial}) needs >= 3:1 contrast on chrome",
+                scheme.name
+            );
+        }
+    }
+}
+
+#[test]
 fn controls_switch_off_has_visible_outline_and_muted_knob_in_every_theme() {
     for scheme in Scheme::ALL {
         let p = scheme.palette;

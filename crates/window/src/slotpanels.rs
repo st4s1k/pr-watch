@@ -2,6 +2,7 @@ use crate::framelayout::FrameLayout;
 use crate::look::Look;
 use crate::panelgrip::PanelGrip;
 use crate::panelsizes::PanelSizes;
+use crate::slot::Slot;
 use crate::tool::Tool;
 use eframe::egui::{self, Frame, Panel, Ui};
 use prw_ui::theme;
@@ -25,8 +26,8 @@ impl SlotPanels<'_, '_> {
     }
 
     fn bottom(&mut self, ui: &mut Ui, seen: &mut PanelSizes) {
-        let left = self.frame.left_bottom.open;
-        let right = self.frame.right_bottom.open;
+        let left = self.frame.open_in(Slot::LeftBottom);
+        let right = self.frame.open_in(Slot::RightBottom);
         if left.is_none() && right.is_none() {
             return;
         }
@@ -79,7 +80,7 @@ impl SlotPanels<'_, '_> {
         let sizes = self.frame.sizes;
         let width = ui.available_width();
         let max = PanelSizes::side_limit(width);
-        if let Some(tool) = self.frame.left_top.open {
+        if let Some(tool) = self.frame.open_in(Slot::LeftTop) {
             let salt = "slot_left_top";
             let wanted = sizes.left_fit(width);
             let grip = PanelGrip::wide(ui, salt, wanted);
@@ -87,7 +88,7 @@ impl SlotPanels<'_, '_> {
             let drawn = self.side(ui, Panel::left(salt), tool, wanted, max);
             seen.left = grip.kept(sizes.left, drawn);
         }
-        if let Some(tool) = self.frame.right_top.open {
+        if let Some(tool) = self.frame.open_in(Slot::RightTop) {
             let salt = "slot_right_top";
             let wanted = sizes.right_fit(width);
             let grip = PanelGrip::wide(ui, salt, wanted);

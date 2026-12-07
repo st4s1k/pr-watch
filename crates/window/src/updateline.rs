@@ -174,27 +174,36 @@ impl UpdateSpot<'_> {
         let t = theme::tokens(ui.ctx());
         let green = t.on_chrome_tone(prw_ui::theme::Tone::Green);
         let said = self.line.said();
-        let inner = theme::UPDATE_WIDTH - theme::ICON - theme::SMALL_GAP * 2.0;
-        let named = ui
-            .painter()
-            .layout_no_wrap(words.to_owned(), semibold(theme::BODY), green);
-        let reason = why.map(|why| {
-            let room = (inner - named.size().x - theme::SMALL_GAP).max(theme::NO_GAP);
-            let mut job = LayoutJob::simple(
-                format!("\u{b7} {why}"),
-                theme::regular(theme::BODY),
-                t.on_chrome_muted,
-                room,
-            );
-            job.wrap.max_rows = 1;
-            job.wrap.break_anywhere = true;
-            job.wrap.overflow_character = Some('\u{2026}');
-            ui.painter().layout_job(job)
-        });
+        let max_width = theme::UPDATE_WIDTH
+            .min(ui.available_width())
+            .max(theme::NO_GAP);
+        let inner = (max_width - theme::ICON - theme::SMALL_GAP * 2.0).max(theme::NO_GAP);
+        let mut named_job =
+            LayoutJob::simple(words.to_owned(), semibold(theme::BODY), green, inner);
+        named_job.wrap.max_rows = 1;
+        named_job.wrap.break_anywhere = true;
+        named_job.wrap.overflow_character = Some('\u{2026}');
+        let named = ui.painter().layout_job(named_job);
+        let reason = why
+            .filter(|_| inner > named.size().x + theme::SMALL_GAP * 2.0)
+            .map(|why| {
+                let room = (inner - named.size().x - theme::SMALL_GAP).max(theme::NO_GAP);
+                let mut job = LayoutJob::simple(
+                    format!("\u{b7} {why}"),
+                    theme::regular(theme::BODY),
+                    t.on_chrome_muted,
+                    room,
+                );
+                job.wrap.max_rows = 1;
+                job.wrap.break_anywhere = true;
+                job.wrap.overflow_character = Some('\u{2026}');
+                ui.painter().layout_job(job)
+            });
         let reason_width = reason
             .as_ref()
             .map_or(theme::NO_GAP, |galley| galley.size().x + theme::SMALL_GAP);
-        let width = theme::ICON + theme::SMALL_GAP * 2.0 + named.size().x + reason_width;
+        let width =
+            (theme::ICON + theme::SMALL_GAP * 2.0 + named.size().x + reason_width).min(max_width);
         let (rect, response) =
             ui.allocate_exact_size(egui::vec2(width, theme::CONTROL_HIGH), Sense::click());
         let name = if self.line.show == Show::Button {

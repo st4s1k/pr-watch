@@ -3,9 +3,9 @@ use common::{drawn_from, picture, saved, settle, texts_and_dots, H, WIDE};
 use eframe::egui::{self, vec2};
 use egui_kittest::kittest::Queryable;
 use prw_dev::sessionview::{follow, Target, View};
-use prw_dev::theme::RED;
 use prw_dev::Board;
 use prw_dev::Error;
+use prw_ui::theme::SPRING_NIGHT;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::PathBuf;
@@ -96,7 +96,7 @@ fn an_error_row_is_red() {
         .iter()
         .find(|t| t.words == "boom happened")
         .expect("the result line is drawn");
-    assert_eq!(line.colour, RED);
+    assert_eq!(line.colour, SPRING_NIGHT.red);
 }
 
 #[test]

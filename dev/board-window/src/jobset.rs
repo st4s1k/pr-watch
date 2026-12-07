@@ -9,11 +9,11 @@ use crate::settings::{
 };
 use crate::sources::Sources;
 use crate::tables::{inset, HEAD_HIGH};
-use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, TEXT3};
 use crate::Board;
 use eframe::egui::{self, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::tables::TableParts;
+use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
 pub const JOBS_SOURCE: &str = "jobs source";
 
@@ -40,6 +40,7 @@ fn name_width(ui: &Ui) -> f32 {
 }
 
 pub fn settings(ui: &mut Ui, b: &mut Board) {
+    let t = theme::tokens(ui.ctx());
     let set = settings_of(&b.read);
     let room = ui.available_width();
     egui::ScrollArea::horizontal()
@@ -77,7 +78,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                             let has_source = JOBS.iter().any(|(k, ..)| *k == key);
                             body.row(CONTROL_HIGH, |mut row| {
                                 row.col(|ui| {
-                                    ui.label(row_name(name_of));
+                                    ui.label(row_name(ui, name_of));
                                 });
                                 row.col(|ui| {
                                     sized(ui, faces[0], |ui| {
@@ -94,29 +95,37 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                         sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key));
                                     } else {
                                         ui.add_space(ui.spacing().button_padding.x);
-                                        ui.label(RichText::new(Sources::ORDER_LABEL).color(TEXT3));
+                                        ui.label(
+                                            RichText::new(Sources::ORDER_LABEL).color(t.faint),
+                                        );
                                     }
                                 });
                                 row.col(|ui| match key {
-                                    "docsweep" => drop(
-                                        ui.label(RichText::new("after each release").color(TEXT3)),
-                                    ),
-                                    "groom" => {
-                                        drop(ui.label(RichText::new("on news").color(TEXT3)));
+                                    "docsweep" => {
+                                        drop(ui.label(
+                                            RichText::new("after each release").color(t.faint),
+                                        ))
                                     }
-                                    "dig" => drop(
-                                        ui.label(RichText::new("on a waiting topic").color(TEXT3)),
-                                    ),
+                                    "groom" => {
+                                        drop(ui.label(RichText::new("on news").color(t.faint)));
+                                    }
+                                    "dig" => {
+                                        drop(ui.label(
+                                            RichText::new("on a waiting topic").color(t.faint),
+                                        ))
+                                    }
                                     "docsfull" | "finder" => {
-                                        drop(ui.label(RichText::new("once a day").color(TEXT3)));
+                                        drop(ui.label(RichText::new("once a day").color(t.faint)));
                                     }
                                     "retry" => {
-                                        drop(ui.label(RichText::new("on retry").color(TEXT3)));
+                                        drop(ui.label(RichText::new("on retry").color(t.faint)));
                                     }
                                     "queue-add" => {
-                                        drop(ui.label(RichText::new("on queue-add").color(TEXT3)));
+                                        drop(
+                                            ui.label(RichText::new("on queue-add").color(t.faint)),
+                                        );
                                     }
-                                    _ => drop(ui.label(RichText::new("on trouble").color(TEXT3))),
+                                    _ => drop(ui.label(RichText::new("on trouble").color(t.faint))),
                                 });
                             });
                         }

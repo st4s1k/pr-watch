@@ -11,11 +11,11 @@ use crate::run::cmd;
 use crate::sessionrow::{session_row, End, SessionRow};
 use crate::sessionview::{Target, View};
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
-use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
 
 const SUBHEAD_GAP: f32 = 6.0;
 const AWAY: &str = "OTHER SESSIONS";
@@ -24,8 +24,9 @@ pub struct Side;
 
 impl Side {
     fn subhead(ui: &mut Ui, words: &str) {
+        let t = theme::tokens(ui.ctx());
         ui.add_space(SUBHEAD_GAP);
-        ui.label(RichText::new(words).font(semibold(BODY)).color(TEXT2));
+        ui.label(RichText::new(words).font(semibold(BODY)).color(t.muted));
     }
 
     fn sessions_actions(ui: &mut Ui, b: &mut Board) {
@@ -66,10 +67,11 @@ impl Side {
     }
 
     fn sessions_rows(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let s = sessions_of(&b.read);
         Self::subhead(ui, "Runners");
         for line in &s.bad {
-            cut(ui, line, regular(BODY), RED);
+            cut(ui, line, regular(BODY), t.red);
         }
         let (now, zone) = (Timestamp::now(), TimeZone::system());
         for x in &s.runner {
@@ -81,7 +83,7 @@ impl Side {
                 ui,
                 b,
                 SessionRow {
-                    dot: Some((crate::theme::GREEN, true)),
+                    dot: Some((t.green, true)),
                     name: &name,
                     owner: &x.label,
                     state,
@@ -100,7 +102,7 @@ impl Side {
                 ui,
                 b,
                 SessionRow {
-                    dot: Some((crate::theme::ACCENT, x.state == "busy")),
+                    dot: Some((t.blue, x.state == "busy")),
                     name: &x.name,
                     owner: &x.name,
                     state: format!("{}, {}", x.state, Self::age(x.minutes)),
@@ -117,6 +119,7 @@ impl Side {
     }
 
     fn sessions_extra(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         if b.log {
             section(
                 ui,
@@ -127,11 +130,11 @@ impl Side {
                 |ui, b| match log_of(&b.read) {
                     Ok(lines) => {
                         for x in &lines {
-                            cut(ui, x, regular(SMALL), TEXT3);
+                            cut(ui, x, regular(SMALL), t.faint);
                         }
                     }
                     Err(why) => {
-                        cut(ui, &format!("Log: {why}"), regular(SMALL), RED);
+                        cut(ui, &format!("Log: {why}"), regular(SMALL), t.red);
                     }
                 },
             );
@@ -256,9 +259,9 @@ impl Side {
 
     pub fn released(ui: &mut Ui, b: &mut Board) {
         let all = released_of(&b.read);
-        let mut facts = vec![fact(all.today, "today", Tone::Good)];
+        let mut facts = vec![fact(all.today, "today", Tone::Green)];
         if !all.bad.is_empty() {
-            facts.push(fact(all.bad.len(), "not read", Tone::Bad));
+            facts.push(fact(all.bad.len(), "not read", Tone::Red));
         }
         let head = Head::new("RELEASED", "Released").facts(facts);
         section(ui, b, false, &head, |_, _| {}, Self::released_body);

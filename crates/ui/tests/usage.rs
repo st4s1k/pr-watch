@@ -1,14 +1,14 @@
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
-use prw_ui::theme::{board::Tone, install, install_board, DEVBOARD, SEMIBOLD, SPRING_NIGHT};
+use prw_ui::theme::{install, Tone, SEMIBOLD, SPRING_NIGHT};
 use prw_ui::usage::{figures, Figure, FigurePill};
 use prw_ui::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 fn set_up(ctx: &Context) {
-    install_board(ctx);
+    install(ctx, &SPRING_NIGHT);
     let mut defs = FontDefinitions::default();
     let regular = defs.families[&FontFamily::Proportional].clone();
     defs.families
@@ -31,7 +31,7 @@ fn sample_figures() -> Vec<Figure> {
             tone: Tone::Plain,
             pills: vec![FigurePill {
                 words: "+3.1 % ahead".into(),
-                tone: Tone::Warn,
+                tone: Tone::Amber,
                 hover: String::new(),
             }],
             note: "Resets Mon 07:00".into(),
@@ -46,7 +46,7 @@ fn sample_figures() -> Vec<Figure> {
         Figure {
             name: "Runs out".into(),
             value: "Sun 18:00".into(),
-            tone: Tone::Bad,
+            tone: Tone::Red,
             pills: vec![],
             note: "at this week's pace".into(),
         },
@@ -102,7 +102,7 @@ fn week_plot_draws_series_and_reports_hover() {
             let plot = WeekPlot {
                 id: "week-test",
                 top: 104.0,
-                week_colour: DEVBOARD.amber,
+                week_colour: SPRING_NIGHT.amber,
                 day_marks: vec![(14.3, "Tue"), (28.6, "Wed"), (42.9, "Thu")],
                 lit_day: Some([14.3, 28.6]),
                 staircase: vec![[0.0, 20.0], [50.0, 20.0], [50.0, 40.0], [100.0, 40.0]],
@@ -129,7 +129,7 @@ fn week_plot_draws_series_and_reports_hover() {
                 lit_line: None,
                 tags: vec![AxisTag {
                     words: "20 %".into(),
-                    colour: DEVBOARD.red,
+                    colour: SPRING_NIGHT.red,
                     y: 20.0,
                 }],
             };

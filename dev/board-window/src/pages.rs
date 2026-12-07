@@ -1,8 +1,8 @@
 use crate::controls::Controls;
-use crate::theme::{regular, SMALL, TEXT3};
 use crate::Board;
 use eframe::egui::{Align, Layout, RichText, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, SMALL};
 
 const PICKS: [&str; 5] = ["4", "6", "8", "10", "all"];
 
@@ -14,6 +14,7 @@ pub struct Page {
 }
 
 pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page, armed: bool) {
+    let t = theme::tokens(ui.ctx());
     ui.horizontal(|ui| {
         ui.label(
             RichText::new(format!(
@@ -23,7 +24,7 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page, armed: bool) {
                 p.total
             ))
             .font(regular(SMALL))
-            .color(TEXT3),
+            .color(t.faint),
         );
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let end = p.from + p.count;
@@ -47,7 +48,7 @@ pub fn footer(ui: &mut Ui, b: &mut Board, key: &str, p: Page, armed: bool) {
                     .insert(key.into(), pick.parse().unwrap_or(usize::MAX));
                 b.pages.remove(key);
             }
-            ui.label(RichText::new("Rows").font(regular(SMALL)).color(TEXT3));
+            ui.label(RichText::new("Rows").font(regular(SMALL)).color(t.faint));
         });
     });
 }

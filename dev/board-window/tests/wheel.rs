@@ -6,8 +6,8 @@ use eframe::egui::{self, vec2};
 use egui_kittest::kittest::{By, Queryable};
 use egui_kittest::Harness;
 use prw_dev::reader::queue::QueueRow;
-use prw_dev::theme::ACCENT;
 use prw_dev::Board;
+use prw_ui::theme::SPRING_NIGHT;
 
 const KEY: &str = "REFACTOR QUEUE";
 
@@ -109,7 +109,7 @@ fn borders(h: &H) -> usize {
     fn walk(s: &egui::Shape, n: &mut usize) {
         match s {
             egui::Shape::Rect(r)
-                if r.stroke.color == ACCENT
+                if r.stroke.color == SPRING_NIGHT.blue
                     && (r.stroke.width - 1.0).abs() < f32::EPSILON
                     && r.fill.a() == 0 =>
             {

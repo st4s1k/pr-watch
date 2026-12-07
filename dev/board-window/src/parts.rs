@@ -1,4 +1,3 @@
-use crate::theme::{Tone, ICON_BOX};
 use crate::wheel::Wheel;
 use crate::Board;
 use eframe::egui::{self, Id, Rect, Ui};
@@ -7,6 +6,7 @@ pub use prw_ui::parts::{
     code_job, cut, fact, facts, fill, grid, grid_least, grip, pill, pill_within, quiet, row, Fact,
     LOG_DEFAULT,
 };
+use prw_ui::theme::{self, Tone, ICON_BOX};
 
 pub const LOG_ROWS: usize = 20;
 
@@ -42,10 +42,11 @@ pub fn record(ui: &Ui, key: &str, frame: Rect, content: Rect) {
 }
 
 pub fn callout(ui: &mut Ui, tone: Tone, icon: Icon, title: &str, detail: &str) {
+    let t = theme::tokens(ui.ctx());
     prw_ui::parts::callout(
         ui,
         tone,
-        icon.image(ICON_BOX).tint(tone.colour()),
+        icon.image(ICON_BOX).tint(tone.colour(t)),
         title,
         detail,
     );

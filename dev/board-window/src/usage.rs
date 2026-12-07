@@ -12,7 +12,6 @@ use crate::reader::usage::Usage;
 use crate::reader::when::When;
 use crate::run::cmd;
 use crate::sources::Sources;
-use crate::theme::{Tone, RED, TEXT2, TEXT3, VIOLET};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::Board;
@@ -20,6 +19,7 @@ use eframe::egui::{RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
+use prw_ui::theme::{self, Palette, Tone};
 pub use prw_ui::usage::{legend, swatch, Mark, Swatch};
 use prw_ui::usage::{Figure, FigurePill};
 
@@ -48,9 +48,9 @@ impl UsageCard {
 
     pub fn pool_tone(used: f64, calendar: f64) -> Tone {
         if used >= 100.0 {
-            Tone::Bad
+            Tone::Red
         } else if used > calendar {
-            Tone::Warn
+            Tone::Amber
         } else {
             Tone::Plain
         }
@@ -118,6 +118,7 @@ impl UsageCard {
     }
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let u = usage_of(&b.read);
         let s = crate::read::settings(&b.read);
         let q = quota_of(&b.read);
@@ -127,19 +128,20 @@ impl UsageCard {
             split(ui);
             let tone = Self::pool_tone_of(pool, q.as_ref());
             ui.horizontal_wrapped(|ui| {
-                legend(ui, &WeekChart::pool_legend(tone));
+                legend(ui, &WeekChart::pool_legend(tone, t));
             });
             WeekChart::pool(ui, pool, q.as_ref(), &history);
-            let mut rows = vec![Self::claude_row(&u)];
+            let mut rows = vec![Self::claude_row(&u, t)];
             rows.extend(Self::agy_rows_except(
                 s.antigravity_on,
                 q.as_ref(),
                 Some(pool),
+                t,
             ));
-            rows.extend(Self::source_rows(&u, s.api_credit));
+            rows.extend(Self::source_rows(&u, s.api_credit, t));
             Self::sources(ui, &rows);
             split(ui);
-            ui.label(RichText::new("Claude subscription").color(TEXT2));
+            ui.label(RichText::new("Claude subscription").color(t.muted));
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
             Self::gate(ui, b, &u);
             return;
@@ -148,7 +150,7 @@ impl UsageCard {
         split(ui);
         let day = b.picks.get("chart").is_some_and(|p| p == "Day");
         if let Err(why) = &u.series {
-            ui.label(RichText::new(why).color(RED));
+            ui.label(RichText::new(why).color(t.red));
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
         } else if day {
             crate::dayview::DayView::day(ui, b, &u);
@@ -156,23 +158,23 @@ impl UsageCard {
             ui.horizontal_wrapped(|ui| {
                 Self::chart_pick(ui, b);
                 Self::mode_pick(ui, b, &u);
-                legend(ui, &WeekChart::legend(&u));
+                legend(ui, &WeekChart::legend(&u, t));
             });
             WeekChart::week(ui, b, &u);
         }
-        let mut rows = Self::source_rows(&u, s.api_credit);
-        rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref()));
+        let mut rows = Self::source_rows(&u, s.api_credit, t);
+        rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref(), t));
         Self::sources(ui, &rows);
         split(ui);
         Self::gate(ui, b, &u);
     }
 
-    pub fn claude_row(u: &Usage) -> SourceRow {
+    pub fn claude_row(u: &Usage, t: &Palette) -> SourceRow {
         match &u.line {
             Err(why) => SourceRow {
                 name: "Claude".into(),
                 words: why.clone(),
-                colour: RED,
+                colour: t.red,
             },
             Ok(line) => {
                 let week = line.week_used.unwrap_or(line.week);
@@ -187,13 +189,13 @@ impl UsageCard {
                 SourceRow {
                     name: "Claude".into(),
                     words: parts.join(" · "),
-                    colour: TEXT2,
+                    colour: t.muted,
                 }
             }
         }
     }
 
-    pub fn source_rows(u: &Usage, credit_on: bool) -> Vec<SourceRow> {
+    pub fn source_rows(u: &Usage, credit_on: bool, t: &Palette) -> Vec<SourceRow> {
         let mut rows = vec![];
         if let Some(line) = u.line() {
             if let Some(used) = line.extra_used {
@@ -209,7 +211,7 @@ impl UsageCard {
                 rows.push(SourceRow {
                     name: "Extra usage".into(),
                     words,
-                    colour: VIOLET,
+                    colour: t.violet,
                 });
             }
         }
@@ -217,23 +219,28 @@ impl UsageCard {
             Ok(Some(c)) if credit_on || c.week > 0.0 => rows.push(SourceRow {
                 name: "Claude API credit".into(),
                 words: format!("{} this week · {} since on", money(c.week), money(c.spent)),
-                colour: TEXT2,
+                colour: t.muted,
             }),
             Err(why) => rows.push(SourceRow {
                 name: "Claude API credit".into(),
                 words: why.clone(),
-                colour: RED,
+                colour: t.red,
             }),
             _ => {}
         }
         rows
     }
 
-    pub fn agy_rows(on: bool, quota: Option<&Quota>) -> Vec<SourceRow> {
-        Self::agy_rows_except(on, quota, None)
+    pub fn agy_rows(on: bool, quota: Option<&Quota>, t: &Palette) -> Vec<SourceRow> {
+        Self::agy_rows_except(on, quota, None, t)
     }
 
-    pub fn agy_rows_except(on: bool, quota: Option<&Quota>, skip: Option<Pool>) -> Vec<SourceRow> {
+    pub fn agy_rows_except(
+        on: bool,
+        quota: Option<&Quota>,
+        skip: Option<Pool>,
+        t: &Palette,
+    ) -> Vec<SourceRow> {
         if !on {
             return vec![];
         }
@@ -244,7 +251,7 @@ impl UsageCard {
             return vec![SourceRow {
                 name: "Antigravity".into(),
                 words: "not read yet".into(),
-                colour: TEXT3,
+                colour: t.faint,
             }];
         };
         if let Some(err) = &q.error {
@@ -254,7 +261,7 @@ impl UsageCard {
             return vec![SourceRow {
                 name: "Antigravity".into(),
                 words: err.clone(),
-                colour: RED,
+                colour: t.red,
             }];
         }
         if q.limits.is_empty() {
@@ -264,7 +271,7 @@ impl UsageCard {
             return vec![SourceRow {
                 name: "Antigravity".into(),
                 words: "not read yet".into(),
-                colour: TEXT3,
+                colour: t.faint,
             }];
         }
         let tz = TimeZone::system();
@@ -294,7 +301,7 @@ impl UsageCard {
                 rows.push(SourceRow {
                     name: label.into(),
                     words,
-                    colour: RED,
+                    colour: t.red,
                 });
                 continue;
             }
@@ -318,14 +325,14 @@ impl UsageCard {
             rows.push(SourceRow {
                 name: label.into(),
                 words: parts.join(" · "),
-                colour: if empty { RED } else { TEXT2 },
+                colour: if empty { t.red } else { t.muted },
             });
         }
         if rows.is_empty() && skip.is_none() {
             rows.push(SourceRow {
                 name: "Antigravity".into(),
                 words: "not read yet".into(),
-                colour: TEXT3,
+                colour: t.faint,
             });
         }
         rows
@@ -359,14 +366,14 @@ impl UsageCard {
             .zip(u.line().and_then(|l| l.calendar))
             .map(|(used, calendar)| used - calendar)
         else {
-            return Tone::Plain;
+            return Tone::Muted;
         };
         if ahead > crate::gate::points_of(u) {
-            Tone::Bad
+            Tone::Red
         } else if ahead > 0.0 {
-            Tone::Warn
+            Tone::Amber
         } else {
-            Tone::Plain
+            Tone::Muted
         }
     }
 
@@ -396,11 +403,11 @@ impl UsageCard {
 
     pub fn runs_words(u: &Usage, reset: &str) -> (String, Tone) {
         if u.used().is_some_and(|used| used >= 100.0) {
-            return ("Out".into(), Tone::Bad);
+            return ("Out".into(), Tone::Red);
         }
         match WeekChart::runs_out(u) {
-            Some(x) => (WeekAxis::when(x), Tone::Bad),
-            None => (format!("Not before {reset}"), Tone::Good),
+            Some(x) => (WeekAxis::when(x), Tone::Red),
+            None => (format!("Not before {reset}"), Tone::Green),
         }
     }
 
@@ -412,7 +419,7 @@ impl UsageCard {
         tz: &TimeZone,
     ) -> (String, Tone) {
         if week_used.is_some_and(|u| u >= 100.0) {
-            return ("Out".into(), Tone::Bad);
+            return ("Out".into(), Tone::Red);
         }
         let (Some(used), Some(cal), Some(end)) = (week_used, calendar, week_end) else {
             return ("unknown".into(), Tone::Plain);
@@ -425,24 +432,25 @@ impl UsageCard {
                 .unwrap_or(0);
             if let Ok(ts) = Timestamp::from_second(start + offset) {
                 let label = ts.to_zoned(tz.clone()).strftime("%a %H:%M").to_string();
-                return (label, Tone::Bad);
+                return (label, Tone::Red);
             }
         }
-        (format!("Not before {week_reset}"), Tone::Good)
+        (format!("Not before {week_reset}"), Tone::Green)
     }
 
     pub fn pool_figures(ui: &mut Ui, pool: Pool, quota: Option<&Quota>) {
+        let t = theme::tokens(ui.ctx());
         let Some(q) = quota else {
-            ui.label(RichText::new("not read yet").color(TEXT3));
+            ui.label(RichText::new("not read yet").color(t.faint));
             return;
         };
         if let Some(err) = &q.error {
-            ui.label(RichText::new(err).color(RED));
+            ui.label(RichText::new(err).color(t.red));
             return;
         }
         let matching: Vec<_> = q.limits.iter().filter(|l| l.matches_pool(pool)).collect();
         if matching.is_empty() {
-            ui.label(RichText::new("not read yet").color(TEXT3));
+            ui.label(RichText::new("not read yet").color(t.faint));
             return;
         }
         let tz = TimeZone::system();
@@ -527,9 +535,10 @@ impl UsageCard {
     }
 
     pub fn figures(ui: &mut Ui, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
         let Some(line) = u.line() else {
             if let Err(why) = &u.line {
-                ui.label(RichText::new(why).color(RED));
+                ui.label(RichText::new(why).color(t.red));
             }
             return;
         };
@@ -611,10 +620,11 @@ impl UsageCard {
     }
 
     pub fn mode_pick(ui: &mut Ui, b: &mut Board, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
         let tz = TimeZone::system();
         let labels: Vec<&str> = MODES.iter().map(|m| GateWords::label(*m)).collect();
         let notes: Vec<String> = MODES.iter().map(|m| GateWords::note(*m, u, &tz)).collect();
-        ui.label(RichText::new("Builds may use").color(TEXT2));
+        ui.label(RichText::new("Builds may use").color(t.muted));
         Controls::pick_noted(
             ui,
             b,
@@ -632,7 +642,7 @@ impl UsageCard {
             },
         );
         if u.gate.mode == Mode::Calendar {
-            ui.label(RichText::new("Follow the week's line").color(TEXT2));
+            ui.label(RichText::new("Follow the week's line").color(t.muted));
             Controls::flip(ui, b, "Follow the week's line", u.gate.follow_line, |on| {
                 cmd(&["gate-set", &format!("{{\"follow_line\":{on}}}")])
             });
@@ -640,31 +650,32 @@ impl UsageCard {
     }
 
     fn gate(ui: &mut Ui, b: &mut Board, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
         let tz = TimeZone::system();
         let mode = u.gate.mode;
         let next = next_build(&b.read);
         if !next.is_empty() {
-            ui.label(RichText::new(format!("Next build about {next}.")).color(TEXT2));
+            ui.label(RichText::new(format!("Next build about {next}.")).color(t.muted));
         }
         for why in ["gate.json", "mode"]
             .iter()
             .filter_map(|key| u.gate.bad.get(*key))
         {
-            ui.label(RichText::new(why).color(RED));
+            ui.label(RichText::new(why).color(t.red));
         }
         crate::gatebox::grid(ui, b, u, &tz);
         ui.horizontal_wrapped(|ui| {
             for (words, tone) in GateWords::now_line(mode, u, &tz) {
-                let colour = if tone == Tone::Plain {
-                    TEXT3
+                let colour = if matches!(tone, Tone::Plain | Tone::Muted) {
+                    t.faint
                 } else {
-                    tone.colour()
+                    tone.colour(t)
                 };
                 ui.label(RichText::new(words).color(colour));
             }
         });
         if let Some(line) = Self::who_line(u) {
-            ui.label(RichText::new(line).color(TEXT3));
+            ui.label(RichText::new(line).color(t.faint));
         }
     }
 }

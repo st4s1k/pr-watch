@@ -1,7 +1,7 @@
 use crate::health::HealthState;
 use crate::logs::LogName;
 use crate::prw::Prw;
-use prw_ui::theme::{board::Tone as BoardTone, Tone};
+use prw_ui::theme::Tone;
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -55,11 +55,11 @@ impl Severity {
         }
     }
 
-    pub fn pill(self) -> BoardTone {
+    pub fn pill(self) -> Tone {
         match self {
-            Severity::Critical | Severity::Error => BoardTone::Bad,
-            Severity::Warning => BoardTone::Warn,
-            Severity::Info => BoardTone::Plain,
+            Severity::Critical | Severity::Error => Tone::Red,
+            Severity::Warning => Tone::Amber,
+            Severity::Info => Tone::Muted,
         }
     }
 }

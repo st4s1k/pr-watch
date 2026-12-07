@@ -1,5 +1,5 @@
 use crate::spin::Spin;
-use crate::theme::{self, board::Tone, regular, semibold, BODY, CONTROL_HIGH, PILL_CORNER, SMALL};
+use crate::theme::{self, regular, semibold, Tone, BODY, CONTROL_HIGH, PILL_CORNER, SMALL};
 use egui::{
     self,
     accesskit::Role,
@@ -51,7 +51,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
         } else if f.tone == Tone::Plain {
             t.text
         } else {
-            f.tone.colour_in(t)
+            f.tone.colour(t)
         };
         ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).extend());
         if !f.what.is_empty() {
@@ -79,7 +79,7 @@ pub fn pill(ui: &mut Ui, words: &str, tone: Tone, busy: bool) -> Response {
 
 pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) -> Response {
     let t = theme::tokens(ui.ctx());
-    let colour = tone.colour_in(t);
+    let colour = tone.colour(t);
     let spin = if busy { SPINNER + 5.0 } else { 0.0 };
     let mut job = LayoutJob::simple_singleline(words.to_string(), semibold(SMALL), colour);
     job.wrap = TextWrapping {
@@ -111,7 +111,7 @@ pub fn pill_within(ui: &mut Ui, words: &str, tone: Tone, busy: bool, room: f32) 
 
 pub fn callout(ui: &mut Ui, tone: Tone, icon: Image<'_>, title: &str, detail: &str) {
     let t = theme::tokens(ui.ctx());
-    let colour = tone.colour_in(t);
+    let colour = tone.colour(t);
     ui.horizontal(|ui| {
         ui.add(icon.tint(colour));
         ui.add(Label::new(RichText::new(title).font(semibold(BODY)).color(colour)).extend());

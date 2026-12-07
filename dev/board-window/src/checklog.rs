@@ -4,10 +4,10 @@ use crate::parts::{self, pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
 use crate::reader::stagelog::Want;
 use crate::reader::stages::StageName;
-use crate::theme::{semibold, Tone, BODY, RED, SMALL, TEXT3};
 use crate::Board;
 use eframe::egui::{FontId, Label, RichText, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, semibold, Tone, BODY, SMALL};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -129,6 +129,7 @@ impl Open {
             },
             open.stage().word(),
         );
+        let t = theme::tokens(ui.ctx());
         let mut picked = None;
         part(
             ui,
@@ -140,7 +141,7 @@ impl Open {
             ),
             |ui, b| {
                 if live {
-                    pill(ui, "live", Tone::Accent, true);
+                    pill(ui, "live", Tone::Blue, true);
                 }
                 if let Got::Ready(log) = &got {
                     if log.steps.len() > 1 {
@@ -158,8 +159,8 @@ impl Open {
                 }
             },
             |ui, b| match &got {
-                Got::Pending => quiet(ui, "loading", TEXT3),
-                Got::Empty => quiet(ui, "log removed", TEXT3),
+                Got::Pending => quiet(ui, "loading", t.faint),
+                Got::Empty => quiet(ui, "log removed", t.faint),
                 Got::Ready(log) => body(ui, b, log, live),
             },
         );
@@ -170,21 +171,26 @@ impl Open {
 }
 
 pub fn body(ui: &mut Ui, b: &mut Board, log: &CheckLog, live: bool) {
+    let t = theme::tokens(ui.ctx());
     for failure in &log.failed {
         ui.add(
-            Label::new(RichText::new(&failure.name).font(semibold(BODY)).color(RED))
-                .wrap()
-                .selectable(true),
+            Label::new(
+                RichText::new(&failure.name)
+                    .font(semibold(BODY))
+                    .color(t.red),
+            )
+            .wrap()
+            .selectable(true),
         );
         for words in &failure.lines {
             let text = RichText::new(words)
                 .font(FontId::monospace(SMALL))
-                .color(RED);
+                .color(t.red);
             ui.add(Label::new(text).wrap().selectable(true));
         }
     }
     if log.log.is_empty() && log.failed.is_empty() {
-        quiet(ui, "no lines yet", TEXT3);
+        quiet(ui, "no lines yet", t.faint);
     }
     parts::log_box(ui, b, KEY, &log.log, live);
 }

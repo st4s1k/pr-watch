@@ -3,9 +3,9 @@ use crate::gatebox::tenth;
 use crate::paths::Paths;
 use crate::read::{list, num, points};
 use crate::reader::usage::Usage;
-use crate::theme::{AMBER, BUILDS, GREEN, RED};
 use crate::weekchart::WeekChart;
 use egui_plot::PlotUi;
+use prw_ui::theme::Palette;
 use serde_json::Value;
 
 pub use prw_ui::weekchart::AxisTag as Tag;
@@ -20,13 +20,13 @@ impl LimitMarks {
         prw_ui::weekchart::WeekChart::day_limits(p, &pause, &go_on, lit);
     }
 
-    pub fn tags(u: &Usage) -> Vec<Tag> {
+    pub fn tags(u: &Usage, t: &Palette) -> Vec<Tag> {
         let Some(now) = WeekChart::series(u, "points").last().map(|p| p[0]) else {
             return vec![];
         };
         let l = &u.chart["limits"];
         let mut all = vec![];
-        for (key, colour) in [("pause", AMBER), ("go_on", GREEN)] {
+        for (key, colour) in [("pause", t.amber), ("go_on", t.green)] {
             let path = points(&l[key]);
             if path
                 .first()
@@ -47,7 +47,7 @@ impl LimitMarks {
         if let Some(s) = step {
             all.push(Tag {
                 words: format!("{} %", tenth(num(s, "y"))),
-                colour: RED,
+                colour: t.red,
                 y: num(s, "y"),
             });
         }
@@ -57,7 +57,7 @@ impl LimitMarks {
                     .as_str()
                     .unwrap_or_default()
                     .to_string(),
-                colour: BUILDS,
+                colour: t.builds,
                 y,
             });
         }

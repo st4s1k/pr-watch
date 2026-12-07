@@ -89,7 +89,7 @@ fn the_week_line_shows_in_calendar_and_workdays() {
 #[test]
 fn the_legend_names_the_weeks_line_in_every_mode() {
     for mode in MODES {
-        let names: Vec<_> = WeekChart::legend(&read(mode).1)
+        let names: Vec<_> = WeekChart::legend(&read(mode).1, &prw_ui::theme::SPRING_NIGHT)
             .into_iter()
             .map(|s| s.name)
             .collect();
@@ -266,7 +266,10 @@ fn following_the_line_draws_the_stop_line_on_the_dashed_one() {
     );
     assert_eq!(WeekChart::staircase(&u), line);
     assert!(read["usage"]["chart"]["limits"]["pause"].is_null());
-    let names: Vec<_> = WeekChart::legend(&u).into_iter().map(|s| s.name).collect();
+    let names: Vec<_> = WeekChart::legend(&u, &prw_ui::theme::SPRING_NIGHT)
+        .into_iter()
+        .map(|s| s.name)
+        .collect();
     for name in ["Builds stop", "Week's line"] {
         assert_eq!(names.iter().filter(|n| *n == name).count(), 1, "{names:?}");
     }

@@ -1,6 +1,6 @@
-use crate::theme::{regular, BODY, NO_GAP, TEXT, TEXT2};
 use eframe::egui::{vec2, Align, Frame, Grid, Label, Layout, RichText, TextWrapMode, Ui};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
+use prw_ui::theme::{self, regular, BODY, NO_GAP};
 
 pub struct Markdown;
 
@@ -115,11 +115,12 @@ impl Markdown {
     }
 
     fn column_widths(ui: &Ui, table: &Table<'_>, inner_w: f32) -> Vec<f32> {
+        let t = theme::tokens(ui.ctx());
         let cols = table.header.len();
         let font = regular(BODY);
         let measure = |s: &str| {
             ui.ctx()
-                .fonts_mut(|f| f.layout_no_wrap(s.into(), font.clone(), TEXT).size().x)
+                .fonts_mut(|f| f.layout_no_wrap(s.into(), font.clone(), t.text).size().x)
         };
         let mut nat = vec![0.0_f32; cols];
         let mut min_w = vec![0.0_f32; cols];
@@ -165,6 +166,7 @@ impl Markdown {
     }
 
     fn show_table(ui: &mut Ui, table: &Table<'_>) {
+        let t = theme::tokens(ui.ctx());
         let cols = table.header.len();
         if cols == 0 {
             return;
@@ -184,12 +186,12 @@ impl Markdown {
                 .min_col_width(NO_GAP)
                 .show(ui, |ui| {
                     for (c, &h) in table.header.iter().enumerate() {
-                        Self::cell(ui, widths[c], RichText::new(h).strong().color(TEXT));
+                        Self::cell(ui, widths[c], RichText::new(h).strong().color(t.text));
                     }
                     ui.end_row();
                     for row in &table.rows {
                         for (c, &text) in row.iter().enumerate() {
-                            Self::cell(ui, widths[c], RichText::new(text).color(TEXT2));
+                            Self::cell(ui, widths[c], RichText::new(text).color(t.muted));
                         }
                         ui.end_row();
                     }

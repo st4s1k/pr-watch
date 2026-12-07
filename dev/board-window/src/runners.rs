@@ -16,7 +16,6 @@ use crate::run::{cmd, Cmd};
 use crate::sessionview::Target;
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::Column;
@@ -24,6 +23,7 @@ use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
+use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
 use serde_json::Value;
 
 pub const APP_FEATURES: &str = "App features";
@@ -219,6 +219,7 @@ fn idle_hover(r: &Value, lane: &str) -> String {
 }
 
 fn now(ui: &mut Ui, b: &mut Board) {
+    let t = theme::tokens(ui.ctx());
     let shares = shares_of(&b.read);
     let rows: Vec<NowRow> = RUNNERS
         .iter()
@@ -248,7 +249,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .chain([others.words.as_str()])
         .map(|w| {
             ui.painter()
-                .layout_no_wrap(w.to_string(), regular(BODY), TEXT2)
+                .layout_no_wrap(w.to_string(), regular(BODY), t.muted)
                 .size()
                 .x
         })
@@ -268,7 +269,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                         for name in ["", "Runner", "State", "Share of use"] {
                             h.col(|ui| {
                                 head_cell(ui);
-                                ui.label(RichText::new(name).color(TEXT3));
+                                ui.label(RichText::new(name).color(t.faint));
                             });
                         }
                     })
@@ -282,12 +283,12 @@ fn now(ui: &mut Ui, b: &mut Board) {
                                     row_buttons(ui, b, owner, lane, why.as_deref(), running);
                                 });
                                 row.col(|ui| {
-                                    dot(ui, tone.colour(), true);
-                                    ui.label(RichText::new(name).color(TEXT));
+                                    dot(ui, tone.colour(t), true);
+                                    ui.label(RichText::new(name).color(t.text));
                                 });
                                 row.col(|ui| {
                                     let label =
-                                        ui.label(RichText::new(&words).color(tone.colour()));
+                                        ui.label(RichText::new(&words).color(tone.colour(t)));
                                     if let Some(tip) = idle {
                                         label.on_hover_text(tip);
                                     }
@@ -299,7 +300,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
                             row.col(|_| {});
                             row.col(|ui| {
                                 ui.add_space(14.0);
-                                ui.label(RichText::new("Other").color(TEXT2));
+                                ui.label(RichText::new("Other").color(t.muted));
                             });
                             row.col(|_| {});
                             row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
@@ -310,6 +311,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
 }
 
 pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) {
+    let t = theme::tokens(ui.ctx());
     let label_w = label_w + 4.0;
     let room = (ui.available_width() - label_w - ui.spacing().item_spacing.x).max(6.0);
     ui.scope(|ui| {
@@ -318,7 +320,7 @@ pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) 
             egui::ProgressBar::new(of_most.clamp(0.0, 1.0))
                 .desired_width(room)
                 .desired_height(4.0)
-                .fill(crate::theme::ACCENT),
+                .fill(t.blue),
         );
     });
     ui.allocate_ui_with_layout(
@@ -329,10 +331,11 @@ pub(crate) fn share_bar(ui: &mut Ui, of_most: f32, share: &Share, label_w: f32) 
 }
 
 pub(crate) fn share_words(ui: &mut Ui, share: &Share) {
+    let t = theme::tokens(ui.ctx());
     ui.add_space(4.0);
     let (colour, hover) = match &share.why {
-        Some(why) => (Tone::Bad.colour(), why.as_str()),
-        None => (TEXT2, ""),
+        Some(why) => (Tone::Red.colour(t), why.as_str()),
+        None => (t.muted, ""),
     };
     let words = ui.label(RichText::new(&share.words).color(colour));
     if !hover.is_empty() {

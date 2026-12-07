@@ -4,9 +4,9 @@ use crate::read::Lane;
 use crate::reader::items::{Priority, Size};
 use crate::reader::parts::{head_of, same_item};
 use crate::reader::queue::QueueRow;
-use crate::theme::TEXT3;
 use crate::Board;
 use eframe::egui::Ui;
+use prw_ui::theme;
 
 #[derive(Debug, PartialEq)]
 pub struct Facts {
@@ -56,7 +56,8 @@ impl FlightFacts {
     }
 
     pub fn takes(ui: &mut Ui, x: &QueueRow) {
-        let label = ui.label(eframe::egui::RichText::new(x.takes()).color(TEXT3));
+        let t = theme::tokens(ui.ctx());
+        let label = ui.label(eframe::egui::RichText::new(x.takes()).color(t.faint));
         if let Some(hover) = x
             .estimate
             .as_ref()

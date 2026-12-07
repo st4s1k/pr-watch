@@ -1,7 +1,6 @@
 use crate::parts::{facts, pill_within, record, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
-use crate::theme::{semibold, Tone, LINE, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
     self, collapsing_header::CollapsingState, vec2, Align, Color32, Frame, Id, Label, Layout,
@@ -9,6 +8,7 @@ use eframe::egui::{
 };
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, semibold, Tone, BODY};
 use std::f32::consts::FRAC_PI_2;
 
 pub const SIDE: i8 = 16;
@@ -132,6 +132,7 @@ impl<'a> Head<'a> {
 }
 
 fn chevron_at(ui: &mut Ui, openness: f32, size: f32, title: &str) -> Response {
+    let t = theme::tokens(ui.ctx());
     let (rect, res) = ui.allocate_exact_size(vec2(size + 4.0, size + 4.0), Sense::click());
     res.widget_info(|| {
         egui::WidgetInfo::labeled(
@@ -140,7 +141,7 @@ fn chevron_at(ui: &mut Ui, openness: f32, size: f32, title: &str) -> Response {
             format!("fold {title}"),
         )
     });
-    let colour = if res.hovered() { TEXT } else { TEXT3 };
+    let colour = if res.hovered() { t.text } else { t.faint };
     Icon::Right
         .image(size)
         .tint(colour)
@@ -160,13 +161,14 @@ pub(crate) fn header(
     head: &Head,
     actions: impl FnOnce(&mut Ui, &mut Board),
 ) -> (bool, f32, Rect, Rect) {
+    let t = theme::tokens(ui.ctx());
     let open = !b.folded.contains(head.key);
     let state_id = Id::unique(("fold", head.key));
     let mut state = CollapsingState::load_with_default_open(ui.ctx(), state_id, open);
     state.set_open(open);
     let openness = state.openness(ui.ctx());
     state.store(ui.ctx());
-    let (high, size, font) = (TITLE_HIGH, 12.0, semibold(TITLE));
+    let (high, size, font) = (TITLE_HIGH, 12.0, semibold(BODY));
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), high), Sense::hover());
     let row = ui.interact(
         rect,
@@ -182,9 +184,11 @@ pub(crate) fn header(
     inner.spacing_mut().item_spacing.x = GAP;
     let mark = chevron_at(&mut inner, openness, size, head.name.unwrap_or(head.title));
     flip |= mark.clicked();
-    let colour = head
-        .title_colour
-        .unwrap_or(if level == Level::Part { TEXT2 } else { TEXT });
+    let colour = head.title_colour.unwrap_or(if level == Level::Part {
+        t.muted
+    } else {
+        t.text
+    });
     if let Some(icon) = head.icon {
         inner.add(icon.image(16.0).tint(colour));
     }
@@ -263,10 +267,11 @@ fn fold(
                     })
                     .response
                     .rect;
+                let t = theme::tokens(ui.ctx());
                 ui.painter().vline(
                     chevron.center().x,
                     chevron.bottom()..=inside.bottom(),
-                    Stroke::new(1.0, LINE),
+                    Stroke::new(1.0, t.hair),
                 );
             } else {
                 body(ui, b);

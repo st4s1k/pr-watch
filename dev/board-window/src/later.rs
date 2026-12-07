@@ -3,10 +3,10 @@ use crate::lane::Lanes;
 use crate::read::{folder, Lane};
 use crate::run::cmd;
 use crate::tables::{col, table, Cell, Col, Row, Table};
-use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 use prw_ui::icons::Icon;
+use prw_ui::theme::Tone;
 
 const LATER: [Col; 3] = [
     col("Queued", Cell::Time),

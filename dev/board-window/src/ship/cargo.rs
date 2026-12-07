@@ -21,8 +21,8 @@ pub const RULES_TESTS: &str = "test(/^rules::/)";
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
-const DEVBOARD: &str = "dev/board-window";
-const DEVBOARD_CRATES: [&str; 9] = [
+const BOARD_CRATE: &str = "dev/board-window";
+const BOARD_CRATES: [&str; 9] = [
     "crates/ui",
     "crates/window",
     "crates/core",
@@ -64,7 +64,7 @@ const LOCKED: [(&str, &[&str]); 3] = [
     ("doctest", &["test", "--doc"]),
 ];
 
-const DEVBOARD_TEST: (&str, &[&str]) = (
+const BOARD_TEST: (&str, &[&str]) = (
     "devboard test",
     &[
         "nextest",
@@ -142,9 +142,9 @@ impl Checks {
     }
 
     fn devboard_uses(path: &str) -> bool {
-        [DEVBOARD]
+        [BOARD_CRATE]
             .iter()
-            .chain(&DEVBOARD_CRATES)
+            .chain(&BOARD_CRATES)
             .any(|dir| Checks::touches(dir, path))
     }
 
@@ -192,7 +192,7 @@ fn steps(checks: &Checks, tests: bool) -> Vec<(&'static str, Vec<String>)> {
         all.extend(locked.iter().map(|(name, args)| (*name, owned(args))));
     }
     if tests && checks.devboard {
-        all.push((DEVBOARD_TEST.0, owned(DEVBOARD_TEST.1)));
+        all.push((BOARD_TEST.0, owned(BOARD_TEST.1)));
     }
     all
 }

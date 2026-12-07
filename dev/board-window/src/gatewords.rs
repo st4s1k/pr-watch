@@ -4,8 +4,8 @@ use crate::pause::PauseLine;
 use crate::reader::gateheld::GatePause;
 use crate::reader::gaterule::Mode;
 use crate::reader::usage::Usage;
-use crate::theme::Tone;
 use jiff::tz::TimeZone;
+use prw_ui::theme::Tone;
 
 const WAIT: &str = "They wait now.";
 
@@ -26,7 +26,7 @@ impl GateWords {
             ("", look) => format!("Waits for room · gate looks again {look}"),
             (until, _) => format!("Waits for room until {until}"),
         };
-        (words, Tone::Plain)
+        (words, Tone::Muted)
     }
 
     fn pct(n: f64) -> String {
@@ -66,8 +66,8 @@ impl GateWords {
     }
 
     pub fn now_line(mode: Mode, u: &Usage, tz: &TimeZone) -> Vec<(String, Tone)> {
-        let plain = |words: String| (words, Tone::Plain);
-        let wait = |over: bool| over.then(|| (WAIT.to_string(), Tone::Bad));
+        let plain = |words: String| (words, Tone::Muted);
+        let wait = |over: bool| over.then(|| (WAIT.to_string(), Tone::Red));
         let mut line = vec![];
         match mode {
             Mode::Whole => line.push(plain("Builds never wait.".into())),

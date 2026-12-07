@@ -1,7 +1,6 @@
 use crate::reader::buildcosts;
 use crate::reader::estimate::{CostUnit, Estimate};
 use crate::reader::itemcosts::{ChartRow, History};
-use crate::theme::{ACCENT, LINE, RED, SMALL, TEXT, TEXT2, TEXT3, VIOLET};
 use crate::usage::{legend, Swatch};
 use eframe::egui::{self, Color32, Id, RichText, Ui};
 use egui_plot::{
@@ -11,6 +10,7 @@ use egui_plot::{
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
+use prw_ui::theme::{self, Palette, SMALL};
 
 const LINES_HIGH: f32 = 90.0;
 const BARS_HIGH: f32 = 60.0;
@@ -123,7 +123,7 @@ fn column(i: usize) -> f64 {
     i.to_f64().unwrap_or_default()
 }
 
-fn band(p: &mut PlotUi<'_>, n: usize, bounds: Bounds) {
+fn band(p: &mut PlotUi<'_>, n: usize, bounds: Bounds, faint: Color32) {
     if n == 0 {
         return;
     }
@@ -137,7 +137,7 @@ fn band(p: &mut PlotUi<'_>, n: usize, bounds: Bounds) {
     ];
     p.polygon(
         Polygon::new("", PlotPoints::from(points))
-            .fill_color(TEXT3.gamma_multiply(0.12))
+            .fill_color(faint.gamma_multiply(0.12))
             .stroke(egui::Stroke::NONE)
             .allow_hover(false),
     );
@@ -158,6 +158,7 @@ fn plot(
     frame: Frame,
     draw: impl FnOnce(&mut PlotUi<'_>),
 ) -> (egui::Response, Option<usize>) {
+    let t = theme::tokens(ui.ctx());
     let Frame {
         name,
         unit,
@@ -179,7 +180,7 @@ fn plot(
             step_size,
         })
         .collect();
-    ui.visuals_mut().override_text_color = Some(TEXT3);
+    ui.visuals_mut().override_text_color = Some(t.faint);
     let out = Plot::new((name, unit))
         .height(high)
         .show_background(false)
@@ -189,7 +190,7 @@ fn plot(
         .allow_boxed_zoom(false)
         .allow_double_click_reset(false)
         .show_crosshair(false)
-        .grid_color(LINE)
+        .grid_color(t.hair)
         .default_x_bounds(-0.5, column(n.max(1)) - 0.5)
         .default_y_bounds(bounds.low, bounds.high)
         .reset()
@@ -208,7 +209,7 @@ fn plot(
         .show(ui, |p| {
             draw(p);
             if let Some(i) = shown {
-                p.vline(VLine::new("", column(i)).color(TEXT3).width(1.0));
+                p.vline(VLine::new("", column(i)).color(t.faint).width(1.0));
             }
             p.response().hover_pos().map(|pos| p.plot_from_screen(pos))
         });
@@ -225,6 +226,7 @@ fn plot(
 
 impl CostChart {
     pub fn show(ui: &mut Ui, h: &History) {
+        let t = theme::tokens(ui.ctx());
         let n = h.rows.len();
         let id = Id::unique("cost chart hover");
         let shown: Option<usize> = ui.ctx().data(|d| d.get_temp(id));
@@ -232,9 +234,9 @@ impl CostChart {
             legend(
                 ui,
                 &[
-                    Swatch::dashed("Estimate", VIOLET),
-                    Swatch::line("Real", TEXT),
-                    Swatch::ring("real not measured", TEXT),
+                    Swatch::dashed("Estimate", t.violet),
+                    Swatch::line("Real", t.text),
+                    Swatch::ring("real not measured", t.text),
                 ],
             );
         });
@@ -250,15 +252,15 @@ impl CostChart {
                 marks: axis_marks(h.unit),
                 shown,
             },
-            |p| Self::lines(p, h, bounds),
+            |p| Self::lines(p, h, bounds, t),
         );
         ui.horizontal_wrapped(|ui| {
             legend(
                 ui,
                 &[
-                    Swatch::line("over", RED),
-                    Swatch::line("under", ACCENT),
-                    Swatch::dashed(format!("median {}", error_text(h.median)), TEXT2),
+                    Swatch::line("over", t.red),
+                    Swatch::line("under", t.blue),
+                    Swatch::dashed(format!("median {}", error_text(h.median)), t.muted),
                 ],
             );
         });
@@ -281,7 +283,7 @@ impl CostChart {
                 marks,
                 shown,
             },
-            |p| Self::bars(p, h, error_bounds),
+            |p| Self::bars(p, h, error_bounds, t),
         );
         let at = a.or(b);
         ui.ctx().data_mut(|d| {
@@ -301,13 +303,13 @@ impl CostChart {
             }
         }
         if !h.rows.is_empty() {
-            ui.label(RichText::new(error_line(h)).color(TEXT2));
+            ui.label(RichText::new(error_line(h)).color(t.muted));
         }
     }
 
-    fn lines(p: &mut PlotUi<'_>, h: &History, bounds: Bounds) {
+    fn lines(p: &mut PlotUi<'_>, h: &History, bounds: Bounds, t: &Palette) {
         let n = h.rows.len();
-        band(p, n, bounds);
+        band(p, n, bounds, t.faint);
         let estimate: Vec<[f64; 2]> = h
             .rows
             .iter()
@@ -316,7 +318,7 @@ impl CostChart {
             .collect();
         p.line(
             Line::new("", PlotPoints::from(estimate))
-                .color(VIOLET)
+                .color(t.violet)
                 .width(1.5)
                 .style(LineStyle::Dashed { length: 6.0 })
                 .allow_hover(false),
@@ -338,13 +340,13 @@ impl CostChart {
         for run in pieces.into_iter().filter(|r| !r.is_empty()) {
             p.points(
                 Points::new("", PlotPoints::from(run.clone()))
-                    .color(TEXT)
+                    .color(t.text)
                     .radius(2.0)
                     .allow_hover(false),
             );
             p.line(
                 Line::new("", PlotPoints::from(run))
-                    .color(TEXT)
+                    .color(t.text)
                     .width(1.5)
                     .allow_hover(false),
             );
@@ -353,14 +355,14 @@ impl CostChart {
             Points::new("", PlotPoints::from(rings))
                 .shape(MarkerShape::Circle)
                 .filled(false)
-                .color(TEXT)
+                .color(t.text)
                 .radius(4.0)
                 .allow_hover(false),
         );
     }
 
-    fn bars(p: &mut PlotUi<'_>, h: &History, bounds: Bounds) {
-        band(p, h.rows.len(), bounds);
+    fn bars(p: &mut PlotUi<'_>, h: &History, bounds: Bounds, t: &Palette) {
+        band(p, h.rows.len(), bounds, t.faint);
         let bar = |i: usize, e: f64, colour: Color32| {
             Bar::new(column(i), e.clamp(ERROR_LOW, ERROR_HIGH))
                 .width(0.8)
@@ -373,14 +375,14 @@ impl CostChart {
             .enumerate()
             .filter_map(|(i, r)| {
                 r.error
-                    .map(|e| bar(i, e, if e > 0.0 { RED } else { ACCENT }))
+                    .map(|e| bar(i, e, if e > 0.0 { t.red } else { t.blue }))
             })
             .collect();
         p.bar_chart(BarChart::new("", bars).allow_hover(false));
         if let Some(m) = h.median {
             p.hline(
                 HLine::new("", m.clamp(ERROR_LOW, ERROR_HIGH))
-                    .color(TEXT2)
+                    .color(t.muted)
                     .width(1.0)
                     .style(LineStyle::Dashed { length: 4.0 }),
             );

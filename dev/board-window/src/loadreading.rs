@@ -3,9 +3,9 @@ use crate::loadmeter;
 use crate::memory::Memory;
 use crate::procs::Procs;
 use crate::space::Space;
-use crate::theme::{AMBER, TEXT2};
 use eframe::egui::Color32;
 use num_traits::ToPrimitive;
+use prw_ui::theme::Palette;
 use std::process::Command;
 
 pub const GB: u64 = 1024 * 1024 * 1024;
@@ -81,11 +81,11 @@ impl Reading {
         self.procs.rss_of(FSEVENTSD)
     }
 
-    pub fn fseventsd_colour(&self) -> Color32 {
+    pub fn fseventsd_colour(&self, t: &Palette) -> Color32 {
         if self.fseventsd() > FSEVENTSD_AMBER {
-            AMBER
+            t.amber
         } else {
-            TEXT2
+            t.muted
         }
     }
 }

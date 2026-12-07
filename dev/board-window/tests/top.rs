@@ -261,12 +261,12 @@ fn the_auto_update_box_is_drawn_with_an_edge_when_off() {
         let (fill, edge) = auto_update_box(auto);
         assert_eq!(
             edge,
-            egui::Stroke::new(1.0, prw_dev::theme::RAISED_EDGE),
+            egui::Stroke::new(1.0, prw_ui::theme::SPRING_NIGHT.raised_edge),
             "the box's edge, Auto-update {auto}"
         );
         assert_eq!(
             fill,
-            prw_dev::theme::SURFACE,
+            prw_ui::theme::SPRING_NIGHT.bg,
             "the box's fill, Auto-update {auto}"
         );
     }

@@ -5,8 +5,8 @@ use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::jobrows::Job;
 use prw_dev::reader::moment::local;
 use prw_dev::reader::{Kept, Moment};
-use prw_dev::theme::{regular, BODY};
 use prw_dev::{Board, Recorder};
+use prw_ui::theme::{regular, BODY, SPRING_NIGHT};
 use serde_json::{json, Value};
 
 fn jobs_of(t: &Tools, now: &str, panes: Vec<(String, String)>) -> Vec<Job> {
@@ -202,8 +202,7 @@ fn a_paused_job_says_so_and_waits_for_resume() {
         .find(|x| x.words == "Paused by you · 13:20")
         .expect("no paused State");
     assert_eq!(
-        state.colour,
-        prw_dev::theme::AMBER,
+        state.colour, SPRING_NIGHT.amber,
         "a paused job's State is amber"
     );
     for job in &rows {
@@ -289,7 +288,7 @@ fn an_unreadable_clock_is_a_reason_in_red_never_a_time() {
             .iter()
             .find(|x| x.words.starts_with(prefix))
             .unwrap_or_else(|| panic!("missing {prefix}"));
-        assert_eq!(shown.colour, prw_dev::theme::RED, "{prefix} is not red");
+        assert_eq!(shown.colour, SPRING_NIGHT.red, "{prefix} is not red");
     }
     assert!(
         h.query_by_label("at the next look").is_none(),

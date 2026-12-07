@@ -188,7 +188,7 @@ fn a_file_that_is_no_json_or_a_state_with_no_word_is_red_and_counted() {
         .iter()
         .find(|x| x.words.starts_with("state/tests-job.json is not JSON"))
         .expect("the reason is drawn");
-    assert_eq!(red.colour, prw_dev::theme::RED);
+    assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
 }
 
 #[test]

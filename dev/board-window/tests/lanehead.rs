@@ -128,7 +128,7 @@ mod saved_lanes {
     use prw_dev::reader::queue::QueueRow;
     use prw_dev::reader::runner::State;
     use prw_dev::reader::sessions::{RunnerSession, Sessions};
-    use prw_dev::theme::Tone;
+    use prw_ui::theme::Tone;
     use serde_json::json;
 
     fn lane(state: State) -> Lane {
@@ -191,7 +191,7 @@ mod saved_lanes {
         let (said, tone, _) = LaneHead::of(&l, &json!({})).pill.unwrap();
         assert_eq!(
             (said.as_str(), tone),
-            ("Held · accounts-197 uses the Mac since 14:02", Tone::Plain)
+            ("Held · accounts-197 uses the Mac since 14:02", Tone::Muted)
         );
         l.later.rows = vec![later("t")];
         assert!(!words(&l).starts_with("Idle"));
@@ -211,7 +211,7 @@ mod saved_lanes {
         let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
         assert_eq!(
             (said.as_str(), tone, busy),
-            ("Release suite", Tone::Good, true)
+            ("Release suite", Tone::Green, true)
         );
     }
 
@@ -225,7 +225,7 @@ mod saved_lanes {
             (said.as_str(), tone, busy),
             (
                 "Waits for the runner's release suite of a5278c9 (since 23:52)",
-                Tone::Plain,
+                Tone::Muted,
                 false
             )
         );
@@ -235,7 +235,7 @@ mod saved_lanes {
     fn a_runner_with_an_empty_queue_and_no_build_shows_idle() {
         let l = lane(State::Waiting);
         let (said, tone, busy) = LaneHead::of(&l, &json!({})).pill.unwrap();
-        assert_eq!((said.as_str(), tone, busy), ("Idle", Tone::Plain, false));
+        assert_eq!((said.as_str(), tone, busy), ("Idle", Tone::Muted, false));
     }
 
     #[test]
@@ -246,13 +246,13 @@ mod saved_lanes {
         ));
         let head = LaneHead::of(&l, &json!({}));
         let (said, tone, _) = head.pill.unwrap();
-        assert_eq!((said.as_str(), tone), ("Stuck · Push 26 min", Tone::Warn));
+        assert_eq!((said.as_str(), tone), ("Stuck · Push 26 min", Tone::Amber));
         assert_eq!(
             head.pill_tip,
             "Tools: 3 of 3 doctors used, next free at 14:44"
         );
         l.stuck.as_mut().unwrap().tone = prw_dev::reader::stuck::Tone::Error;
-        assert_eq!(LaneHead::of(&l, &json!({})).pill.unwrap().1, Tone::Bad);
+        assert_eq!(LaneHead::of(&l, &json!({})).pill.unwrap().1, Tone::Red);
         l.flight = Ok(prw_dev::reader::flight::InFlight::Nothing);
         assert_eq!(words(&l), "Stuck");
     }
@@ -527,7 +527,7 @@ mod saved_lanes {
         );
         assert_eq!(
             head.pill.unwrap(),
-            ("Grooming".to_string(), Tone::Good, true)
+            ("Grooming".to_string(), Tone::Green, true)
         );
     }
 
@@ -693,7 +693,7 @@ mod drawn_tag {
             urgent.rect.left() > state.rect.right(),
             "Urgent chip sits right of the state chip"
         );
-        assert_eq!(urgent.colour, prw_dev::theme::RED);
+        assert_eq!(urgent.colour, prw_ui::theme::SPRING_NIGHT.red);
 
         for other in [Some(Priority::High), Some(Priority::Medium), None] {
             let h = make(other);
@@ -784,16 +784,38 @@ fn one_worker_greys_remove_and_every_lane_draws_the_same_stepper() {
 
 #[test]
 fn a_button_at_rest_has_no_fill_and_no_edge() {
-    let ctx = eframe::egui::Context::default();
-    prw_dev::theme::style(&ctx);
-    let rest = ctx.global_style().visuals.widgets.inactive;
-    assert_eq!(
-        (rest.weak_bg_fill, rest.bg_stroke.color),
-        (
-            eframe::egui::Color32::TRANSPARENT,
-            eframe::egui::Color32::TRANSPARENT
-        )
-    );
+    use eframe::egui::Shape;
+    use prw_ui::icons::Icon;
+    use prw_ui::theme::{self, SPRING_NIGHT};
+    fn has_rect(s: &Shape) -> bool {
+        match s {
+            Shape::Rect(r) => {
+                r.fill == SPRING_NIGHT.raised
+                    || (r.stroke.width > 0.0 && r.stroke.color == SPRING_NIGHT.raised_edge)
+            }
+            Shape::Vec(all) => all.iter().any(has_rect),
+            _ => false,
+        }
+    }
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(eframe::egui::vec2(80.0, 40.0))
+        .with_context_setup(|ctx| {
+            theme::install(ctx, &SPRING_NIGHT);
+            prw_dev::fonts::Fonts::install(ctx);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .build_ui(|ui| {
+            prw_ui::controls::quiet_button(
+                ui,
+                Icon::Refresh.image(theme::ICON_BOX),
+                "Refresh",
+                "",
+                true,
+                None,
+            );
+        });
+    h.run_ok();
+    assert!(!h.output().shapes.iter().any(|s| has_rect(&s.shape)));
 }
 
 mod grooming {

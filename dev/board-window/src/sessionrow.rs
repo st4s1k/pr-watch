@@ -2,13 +2,13 @@ use crate::cells::ROW_HIGH;
 use crate::controls::{dot, Controls};
 use crate::run::Cmd;
 use crate::sessionview::Target;
-use crate::theme::{regular, RED, SMALL, TEXT, TEXT3};
 use crate::Board;
 use eframe::egui::{
     self, containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText,
     TextStyle, Ui,
 };
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, SMALL};
 use std::cell::RefCell;
 
 pub enum End<'a> {
@@ -43,8 +43,9 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
         mut open,
         end,
     } = r;
+    let t = theme::tokens(ui.ctx());
     let tail = format!("\u{b7} {more}");
-    let tail_colour = if red { RED } else { TEXT3 };
+    let tail_colour = if red { t.red } else { t.faint };
     let tip = |label: egui::Response| {
         if !hover.is_empty() {
             label.on_hover_text(&hover);
@@ -77,7 +78,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     let gap = ui.spacing().item_spacing.x;
                     let state_w = width(ui.ctx(), &state, &font);
                     let name_room = (ui.available_width() - state_w - 2.0 * gap).max(0.0);
-                    let words = RichText::new(name).color(TEXT);
+                    let words = RichText::new(name).color(t.text);
                     if width(ui.ctx(), name, &font) > name_room {
                         let side = Layout::left_to_right(Align::Center);
                         ui.allocate_ui_with_layout(vec2(name_room, ROW_HIGH), side, |ui| {
@@ -86,7 +87,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     } else {
                         tip(ui.label(words));
                     }
-                    tip(ui.label(RichText::new(&state).color(TEXT3)));
+                    tip(ui.label(RichText::new(&state).color(t.faint)));
                     let wrap = !more.is_empty()
                         && width(ui.ctx(), &tail, &font) > ui.available_width() - gap;
                     if !more.is_empty() && !wrap {
@@ -95,7 +96,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     let room = ui.available_width() - gap;
                     let shown = middle(ui.ctx(), path, &font, room);
                     if !shown.is_empty() {
-                        let label = ui.label(RichText::new(&shown).color(TEXT3));
+                        let label = ui.label(RichText::new(&shown).color(t.faint));
                         if shown != path {
                             label.on_hover_text(path);
                         }
@@ -122,11 +123,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
 }
 
 fn width(ctx: &Context, words: &str, font: &FontId) -> f32 {
-    ctx.fonts_mut(|f| {
-        f.layout_no_wrap(words.into(), font.clone(), Color32::WHITE)
-            .size()
-            .x
-    })
+    prw_ui::parts::text_width(ctx, words, font.clone())
 }
 
 fn middle(ctx: &Context, path: &str, font: &FontId, room: f32) -> String {

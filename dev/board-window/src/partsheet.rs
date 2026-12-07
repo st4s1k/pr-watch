@@ -1,11 +1,11 @@
 use crate::controls::{self, Barred, Controls, Kind, QuietTip};
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
-use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Look {
@@ -22,9 +22,9 @@ const ALL: &[Look] = &LOOKS;
 
 fn tone(look: Look) -> Tone {
     if look == Look::Error {
-        Tone::Bad
+        Tone::Red
     } else {
-        Tone::Good
+        Tone::Green
     }
 }
 
@@ -62,10 +62,11 @@ fn part(
 pub fn sheet(ui: &mut Ui, b: &mut Board) {
     Board::set_up(ui.ctx());
     parts::start(ui.ctx());
+    let t = theme::tokens(ui.ctx());
     parts::grid_least(ui, "parts sheet", 5, 60.0, |ui| {
         ui.label("");
         for l in LOOKS {
-            ui.label(RichText::new(format!("{l:?}")).color(TEXT3));
+            ui.label(RichText::new(format!("{l:?}")).color(t.faint));
         }
         ui.end_row();
         part(ui, b, "pill", ALL, |ui, _, l, _| {
@@ -84,7 +85,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             parts::quiet(
                 ui,
                 "Waits for room",
-                if l == Look::Error { TEXT2 } else { TEXT3 },
+                if l == Look::Error { t.muted } else { t.faint },
             );
         });
         part(ui, b, "cut", NORMAL, |ui, _, _, _| {
@@ -92,17 +93,20 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
                 ui,
                 "A long line cut where it does not fit 14:41",
                 regular(BODY),
-                TEXT2,
+                t.muted,
             );
         });
         part(ui, b, "code_job", NORMAL, |ui, _, _, _| {
-            let job = parts::code_job("the `prw` row", regular(BODY), TEXT2, ui);
+            let job = parts::code_job("the `prw` row", regular(BODY), t.muted, ui);
             ui.label(job);
         });
         part(ui, b, "grid, row", NORMAL, |ui, _, _, id| {
             parts::grid(ui, id, 2, |ui| {
                 parts::row(ui, "name", |ui| drop(ui.label("value")));
             });
+        });
+        part(ui, b, "grip", NORMAL, |ui, _, _, id| {
+            let _ = parts::grip(ui, id);
         });
         part(ui, b, "action", TONED, |ui, b, l, id| {
             Controls::action(
@@ -225,7 +229,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             controls::web_link(ui, "A page", "https://example.invalid");
         });
         part(ui, b, "dot", NORMAL, |ui, _, l, _| {
-            controls::dot(ui, tone(l).colour(), true);
+            controls::dot(ui, tone(l).colour(t), true);
         });
         part(ui, b, "striped", NORMAL, |ui, _, _, id| {
             Table::striped(ui, id)

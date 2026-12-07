@@ -27,7 +27,7 @@ fn a_lane_header_counts_its_later_items_after_parked_in_teal_while_any() {
     let later = by(&head, "later");
     assert_eq!(later.value, "2");
     assert!(later.lit, "the words of the later count are teal too");
-    assert_eq!(format!("{:?}", later.tone), "Later");
+    assert_eq!(format!("{:?}", later.tone), "Teal");
     let none = LaneHead::of(&all[1], &read);
     let none = by(&none, "later");
     assert_eq!(none.value, "0");
@@ -76,7 +76,7 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
         if sum("parked") == "0" {
             "Plain"
         } else {
-            "Warn"
+            "Amber"
         }
     );
     assert!(
@@ -92,7 +92,7 @@ fn a_lane_whose_done_could_not_be_read_makes_the_title_s_done_a_red_question_mar
     let total = LaneHead::totals(&lanes(&read), &json!({}));
     assert_eq!(
         (total[1].value.as_str(), format!("{:?}", total[1].tone)),
-        ("?", "Bad".to_string())
+        ("?", "Red".to_string())
     );
 }
 
@@ -189,14 +189,14 @@ fn a_lane_header_and_the_lanes_title_count_urgent_waiting_items_after_waiting() 
     let urgent = by(&head, "urgent");
     assert_eq!(urgent.value, "1");
     assert!(urgent.lit);
-    assert_eq!(format!("{:?}", urgent.tone), "Bad");
+    assert_eq!(format!("{:?}", urgent.tone), "Red");
     let total = LaneHead::totals(&all, &json!({}));
     assert_eq!(
         words(&total),
         ["waiting", "urgent", "done", "parked", "held", "later"]
     );
     assert_eq!(total[1].value, "1");
-    assert_eq!(format!("{:?}", total[1].tone), "Bad");
+    assert_eq!(format!("{:?}", total[1].tone), "Red");
     assert_eq!(
         words(&LaneHead::of(&all[1], &json!({})).facts),
         ["waiting", "done", "parked", "held", "later"]
@@ -232,8 +232,8 @@ mod drawn_counts {
     use prw_dev::reader::queue::QueueRow;
     use prw_dev::reader::shipping::StageState;
     use prw_dev::reader::stages::{Stage, StageName};
-    use prw_dev::theme::{AMBER, RED, TEXT3};
     use prw_dev::Board;
+    use prw_ui::theme::SPRING_NIGHT;
 
     fn clear_lanes(r: &mut serde_json::Value) {
         for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
@@ -315,15 +315,15 @@ mod drawn_counts {
         let bugs = header_texts(&h, "BUGS");
         let (n, word) = find_pair(&bugs, "held").expect("BUGS held count");
         assert_eq!(n.words, "1");
-        assert_eq!(word.colour, AMBER);
+        assert_eq!(word.colour, SPRING_NIGHT.amber);
         let tools = header_texts(&h, "TOOLS");
         let (n, word) = find_pair(&tools, "held").expect("TOOLS held count");
         assert_eq!(n.words, "0");
-        assert_eq!(word.colour, TEXT3);
+        assert_eq!(word.colour, SPRING_NIGHT.faint);
         let lanes_head = header_texts(&h, "QUEUES");
         let (n, word) = find_pair(&lanes_head, "held").expect("QUEUES held count");
         assert_eq!(n.words, "1");
-        assert_eq!(word.colour, AMBER);
+        assert_eq!(word.colour, SPRING_NIGHT.amber);
     }
 
     #[test]
@@ -345,8 +345,8 @@ mod drawn_counts {
         let lanes_head = header_texts(&h, "QUEUES");
         let (n, word) = find_pair(&lanes_head, "urgent").expect("QUEUES urgent count");
         assert_eq!(n.words, "2");
-        assert_eq!(n.colour, RED);
-        assert_eq!(word.colour, RED);
+        assert_eq!(n.colour, SPRING_NIGHT.red);
+        assert_eq!(word.colour, SPRING_NIGHT.red);
 
         let mut empty = saved();
         clear_lanes(&mut empty);

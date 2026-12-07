@@ -1,10 +1,10 @@
 use crate::loadpanel::LoadPanel;
 use crate::loadreading::Reading;
-use crate::theme::{regular, semibold, AMBER, BODY, RED, TEXT3};
 use crate::whole::Whole;
 use crate::widths::Widths;
 use eframe::egui::{pos2, vec2, Color32, Context, Id, Label, Rect, Response, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
+use prw_ui::theme::{regular, semibold, Palette, BODY};
 use serde_json::Value;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -32,13 +32,13 @@ impl Meter {
         self.cores.to_f32().unwrap_or_default()
     }
 
-    pub fn colour(&self) -> Color32 {
+    pub fn colour(&self, t: &Palette) -> Color32 {
         if self.load > self.limit {
-            RED
+            t.red
         } else if self.load > self.cores_f32() {
-            AMBER
+            t.amber
         } else {
-            TEXT3
+            t.faint
         }
     }
 

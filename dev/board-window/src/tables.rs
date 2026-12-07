@@ -7,7 +7,6 @@ use crate::reader::partsrow::PartsRow;
 use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
-use crate::theme::{self, regular, BODY, SMALL, TEXT2, TEXT3};
 use crate::wheel::Wheel;
 use crate::widths::{self, Widths};
 use crate::Board;
@@ -16,6 +15,7 @@ use egui_extras::{Column, TableBuilder};
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
+use prw_ui::theme::{self, regular, BODY, SMALL};
 
 pub const HEAD_HIGH: f32 = TableParts::HEAD_HIGH;
 
@@ -229,8 +229,9 @@ pub fn table(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
 }
 
 fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
+    let tok = theme::tokens(ui.ctx());
     if rows.is_empty() {
-        ui.label(RichText::new("Nothing queued.").color(TEXT3));
+        ui.label(RichText::new("Nothing queued.").color(tok.faint));
         return;
     }
     let n = shown(b, t.key, t.first).min(rows.len());
@@ -272,7 +273,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     if c.cell == Cell::Number {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             let head = prw_ui::controls::button(
-                                RichText::new(c.name).font(regular(SMALL)).color(TEXT3),
+                                RichText::new(c.name).font(regular(SMALL)).color(tok.faint),
                             )
                             .frame(false);
                             if ui.add(head).on_hover_text("Queue order").clicked() && armed {
@@ -292,7 +293,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             .get(t.key)
                             .filter(|(col, _)| *col == i)
                             .map(|(_, up)| *up);
-                        let colour = if sorted_here.is_some() { TEXT2 } else { TEXT3 };
+                        let colour = if sorted_here.is_some() {
+                            tok.muted
+                        } else {
+                            tok.faint
+                        };
                         if c.cell.is_centered() {
                             let own = Widths::text(&ctx, c.name, regular(SMALL))
                                 + if sorted_here.is_some() {
@@ -317,7 +322,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                         }
                         if let Some(up) = sorted_here {
                             let icon = if up { Icon::ArrowUp } else { Icon::ArrowDown };
-                            ui.add(icon.image(11.0).tint(TEXT2));
+                            ui.add(icon.image(11.0).tint(tok.muted));
                         }
                     });
                 });
@@ -419,7 +424,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     }
                     let glow = lit(&ctx, &r.name);
                     if glow > 0.0 {
-                        let fill = crate::theme::ACCENT.gamma_multiply(0.25 * glow);
+                        let fill = tok.blue.gamma_multiply(0.25 * glow);
                         ctx.layer_painter(res.layer_id)
                             .rect_filled(res.rect, 0.0, fill);
                     }

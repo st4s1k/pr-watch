@@ -7,7 +7,7 @@ use crate::parts;
 use crate::spin::Spin;
 use crate::stepbar::{step_bar, Seg};
 use crate::tabs::{TabMark, TabStrip};
-use crate::theme::{self, board::Tone as BoardTone, Tone};
+use crate::theme::{self, Tone};
 use crate::widgets::{self, Mark};
 use egui::{Rect, Sense, Ui};
 use num_traits::ToPrimitive;
@@ -64,12 +64,7 @@ impl Part for CalloutPart {
                 "Resumes at 08:00",
                 "Muted detail after the title.",
             ),
-            Setting::choice(
-                "tone",
-                3,
-                Choices::BOARD_TONES,
-                "Tone colour for the title.",
-            ),
+            Setting::choice("tone", 3, Choices::TONES, "Tone colour for the title."),
         ]
     }
 
@@ -87,9 +82,9 @@ impl Part for CalloutPart {
         let title = fixture.text("title").to_string();
         let detail = fixture.text("detail").to_string();
         let tone = if state == PartState::Error {
-            BoardTone::Bad
+            Tone::Red
         } else {
-            Choices::board_tone(fixture.choice("tone"))
+            Choices::tone(fixture.choice("tone"))
         };
         parts::callout(ui, tone, Icon::Warning.image(theme::ICON), &title, &detail);
     }
@@ -121,7 +116,7 @@ impl Part for PillPart {
     fn settings(&self) -> Vec<Setting> {
         vec![
             Setting::text("words", "Running", "Words painted inside the pill."),
-            Setting::choice("tone", 1, Choices::BOARD_TONES, "Tone wash and ink colour."),
+            Setting::choice("tone", 2, Choices::TONES, "Tone wash and ink colour."),
         ]
     }
 
@@ -138,9 +133,9 @@ impl Part for PillPart {
     fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
         let tone = if state == PartState::Error {
-            BoardTone::Bad
+            Tone::Red
         } else {
-            Choices::board_tone(fixture.choice("tone"))
+            Choices::tone(fixture.choice("tone"))
         };
         let busy = state == PartState::Busy;
         let _ = parts::pill(ui, &words, tone, busy);

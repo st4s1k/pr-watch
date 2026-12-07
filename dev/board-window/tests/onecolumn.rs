@@ -3,8 +3,8 @@ use common::saved;
 use common::*;
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
-use prw_dev::theme::TEXT2;
 use prw_dev::Recorder;
+use prw_ui::theme::SPRING_NIGHT;
 use serde_json::{json, Value};
 
 fn read() -> Value {
@@ -104,10 +104,10 @@ fn the_fold_has_the_cards_chevron_and_the_subheadings_grey() {
             .expect("the fold's words")
             .colour
     };
-    assert_eq!(colour(&h), TEXT2, "closed");
+    assert_eq!(colour(&h), SPRING_NIGHT.muted, "closed");
     assert!(h.query_by_label("away-0").is_none());
     fold(&mut h, words);
-    assert_eq!(colour(&h), TEXT2, "open");
+    assert_eq!(colour(&h), SPRING_NIGHT.muted, "open");
     assert!(
         h.query_by_label("away-0").is_some(),
         "its session shows once pressed"

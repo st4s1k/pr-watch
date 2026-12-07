@@ -15,7 +15,7 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/cells.rs", 0, 5, 0),
     ("dev/board-window/src/dayview.rs", 0, 3, 0),
     ("dev/board-window/src/flight.rs", 0, 7, 0),
-    ("dev/board-window/src/gatebox.rs", 2, 7, 0),
+    ("dev/board-window/src/gatebox.rs", 0, 7, 0),
     ("dev/board-window/src/header.rs", 0, 2, 0),
     ("dev/board-window/src/jobs.rs", 0, 2, 0),
     ("dev/board-window/src/lane.rs", 0, 1, 0),
@@ -24,12 +24,11 @@ const KEPT: &[(&str, usize, usize, usize)] = &[
     ("dev/board-window/src/restart.rs", 0, 2, 0),
     ("dev/board-window/src/rowmenu.rs", 0, 1, 0),
     ("dev/board-window/src/runners.rs", 0, 8, 0),
-    ("dev/board-window/src/sessionrow.rs", 1, 1, 0),
+    ("dev/board-window/src/sessionrow.rs", 0, 1, 0),
     ("dev/board-window/src/sessionview.rs", 0, 2, 0),
     ("dev/board-window/src/settings.rs", 0, 3, 0),
     ("dev/board-window/src/side.rs", 0, 1, 0),
     ("dev/board-window/src/status.rs", 0, 3, 0),
-    ("dev/board-window/src/testruns.rs", 0, 1, 0),
     ("dev/board-window/src/topicscard.rs", 0, 5, 0),
     ("dev/board-window/src/usage.rs", 0, 1, 0),
     ("dev/board-window/src/weekchart.rs", 0, 1, 0),
@@ -199,4 +198,60 @@ fn architecture_doc_matches_kept_totals() {
             "docs/development/architecture.md does not match KEPT total `{want}`"
         );
     }
+}
+
+fn board_sources(dir: &Path, found: &mut Vec<PathBuf>) {
+    for e in fs::read_dir(dir).unwrap().flatten() {
+        let path = e.path();
+        let name = e.file_name().to_string_lossy().to_string();
+        if path.is_dir() {
+            if name != "tests" {
+                board_sources(&path, found);
+            }
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+#[test]
+fn devboard_uses_no_board_theme_or_raw_rgb() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = vec![];
+    board_sources(&root.join("dev/board-window/src"), &mut files);
+    let mut hits = vec![];
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        for needle in ["theme::board", "DEVBOARD", "Color32::from_rgb"] {
+            if text.contains(needle) {
+                hits.push(format!("{}: {needle}", rel_path(&root, &file)));
+            }
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "dev/board-window/src must not read board theme or raw rgb:\n{}",
+        hits.join("\n")
+    );
+}
+
+#[test]
+fn devboard_builds_no_egui_button_itself() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = vec![];
+    board_sources(&root.join("dev/board-window/src"), &mut files);
+    let mut hits = vec![];
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        for needle in ["egui::Button", ".button("] {
+            if text.contains(needle) {
+                hits.push(format!("{}: {needle}", rel_path(&root, &file)));
+            }
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "dev/board-window/src must use prw-ui buttons:\n{}",
+        hits.join("\n")
+    );
 }

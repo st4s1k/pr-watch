@@ -4,11 +4,11 @@ use crate::queue::priority::Setter;
 use crate::reader::items::Priority;
 use crate::run::Cmd;
 use crate::tables::{PauseMark, Row, RowCut, Table};
-use crate::theme::{ACCENT, AMBER, ICON_BOX, RED, TEXT2, VIOLET};
 use crate::tips::Tips;
 use crate::Board;
-use eframe::egui::{self, vec2, Rect, Response, RichText, Ui};
+use eframe::egui::{self, vec2, Rect, Response, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, ICON_BOX};
 
 pub const TIP: &str = "Right-click: Park, Priority, Pause here";
 pub const PRIORITY: &str = "Priority";
@@ -69,9 +69,10 @@ impl RowMenu {
     }
 
     pub fn cut_actions(ui: &mut Ui, b: &mut Board, r: &Row, cut: &RowCut) {
+        let t = theme::tokens(ui.ctx());
         if b.confirm_cut.as_deref() == Some(cut.id.as_str()) {
-            ui.label(RichText::new("Delete this cut?").color(TEXT2));
-            if Self::word_button(ui, "Delete for good", RED) {
+            ui.label(eframe::egui::RichText::new("Delete this cut?").color(t.muted));
+            if Self::word_button(ui, "Delete for good", t.red) {
                 b.confirm_cut = None;
                 b.settle_cut(
                     &format!("Delete {}", r.title),
@@ -82,15 +83,15 @@ impl RowMenu {
                     "",
                 );
             }
-            if Self::word_button(ui, "Cancel", TEXT2) {
+            if Self::word_button(ui, "Cancel", t.muted) {
                 b.confirm_cut = None;
             }
             return;
         }
-        if Self::word_button(ui, "Delete", RED) {
+        if Self::word_button(ui, "Delete", t.red) {
             b.confirm_cut = Some(cut.id.clone());
         }
-        if Self::word_button(ui, "Keep", ACCENT) {
+        if Self::word_button(ui, "Keep", t.blue) {
             b.confirm_cut = None;
             b.settle_cut(
                 &format!("Keep {}", r.title),
@@ -101,7 +102,7 @@ impl RowMenu {
                 "",
             );
         }
-        if Self::word_button(ui, "Later", ACCENT) {
+        if Self::word_button(ui, "Later", t.blue) {
             b.confirm_cut = None;
             b.settle_cut(
                 &format!("Later {}", r.title),
@@ -142,7 +143,8 @@ impl RowMenu {
     }
 
     fn priority_menu(ui: &mut Ui, b: &mut Board, icon: Icon, act: &Act, r: &Row) {
-        ui.menu_button((icon.image(ICON_BOX).tint(TEXT2), PRIORITY), |ui| {
+        let t = theme::tokens(ui.ctx());
+        ui.menu_button((icon.image(ICON_BOX).tint(t.muted), PRIORITY), |ui| {
             for level in Priority::ALL {
                 let mark = if level == r.priority {
                     Icon::Fine
@@ -203,17 +205,18 @@ impl RowMenu {
     }
 
     pub fn tint(ui: &Ui, r: &Row, first: bool) {
+        let t = theme::tokens(ui.ctx());
         if r.priority.goes_first() {
-            prw_ui::tables::TableParts::row_tint(ui, VIOLET.gamma_multiply(0.10));
+            prw_ui::tables::TableParts::row_tint(ui, t.violet.gamma_multiply(0.10));
             if first {
-                let strip = prw_ui::tables::TableParts::row_bar(ui, VIOLET);
+                let strip = prw_ui::tables::TableParts::row_bar(ui, t.violet);
                 if let Some(by) = &r.lifter {
                     Self::why_lifted(ui, strip, r.priority, &by.title);
                 }
             }
         }
         if r.pause != PauseMark::None {
-            prw_ui::tables::TableParts::row_tint(ui, AMBER.gamma_multiply(0.12));
+            prw_ui::tables::TableParts::row_tint(ui, t.amber.gamma_multiply(0.12));
         }
     }
 

@@ -9,11 +9,11 @@ use crate::runners::RUNNERS;
 use crate::session::chain::Chain;
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, FontId, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::tables::TableParts;
+use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
 const INSET: f32 = 6.0;
 
@@ -36,7 +36,8 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 }
                 by_size(ui, b, &set, w.as_ref(), one);
                 if let Some(why) = why {
-                    ui.label(RichText::new(why).color(TEXT3));
+                    let t = theme::tokens(ui.ctx());
+                    ui.label(RichText::new(why).color(t.faint));
                 }
             });
         });
@@ -132,14 +133,16 @@ fn or_none(w: Option<&Wide>, f: impl Fn(&Wide) -> f32) -> f32 {
 }
 
 pub(crate) fn text_width(ui: &Ui, words: &str, font: FontId) -> f32 {
+    let t = theme::tokens(ui.ctx());
     ui.painter()
-        .layout_no_wrap(words.to_string(), font, TEXT)
+        .layout_no_wrap(words.to_string(), font, t.text)
         .size()
         .x
 }
 
-pub(crate) fn row_name(name: &str) -> RichText {
-    RichText::new(name).font(semibold(BODY)).color(TEXT)
+pub(crate) fn row_name(ui: &Ui, name: &str) -> RichText {
+    let t = theme::tokens(ui.ctx());
+    RichText::new(name).font(semibold(BODY)).color(t.text)
 }
 
 const SWITCH_WIDE: f32 = 28.0;
@@ -152,11 +155,12 @@ pub(crate) fn red_pick<S: AsRef<str>>(
     options: &[S],
     run: impl Fn(&str) -> Cmd,
 ) {
+    let t = theme::tokens(ui.ctx());
     if b.picks.contains_key(id) {
         return Controls::pick(ui, b, id, "", options, None, run);
     }
     ui.scope(|ui| {
-        ui.visuals_mut().override_text_color = Some(RED);
+        ui.visuals_mut().override_text_color = Some(t.red);
         Controls::pick(ui, b, id, bad_value(why), options, Some(why), run);
     });
 }
@@ -225,11 +229,12 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
 }
 
 pub(crate) fn head_name(ui: &mut Ui, name: &str, over_faces: bool) {
+    let t = theme::tokens(ui.ctx());
     head_cell(ui);
     if over_faces {
         ui.add_space(ui.spacing().button_padding.x);
     }
-    ui.label(RichText::new(name).color(TEXT3));
+    ui.label(RichText::new(name).color(t.faint));
 }
 
 const SIZES: [&str; 4] = ["S", "M", "L", "XL"];
@@ -257,7 +262,8 @@ pub(crate) fn source_pick(
     step: Step,
 ) -> bool {
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Source").color(TEXT2));
+        let t = theme::tokens(ui.ctx());
+        ui.label(RichText::new("Source").color(t.muted));
         let labels = Step::ALL.map(|step| step.label());
         let notes: Vec<String> = Step::ALL
             .iter()
@@ -310,8 +316,9 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
         .column(Column::remainder().clip(true))
         .header(HEAD_HIGH, |mut h| {
             h.col(|ui| {
+                let t = theme::tokens(ui.ctx());
                 head_cell(ui);
-                ui.label(RichText::new("By size").font(semibold(BODY)).color(TEXT2))
+                ui.label(RichText::new("By size").font(semibold(BODY)).color(t.muted))
                     .on_hover_text(BY_SIZE_HEADING);
             });
             for size in SIZES {
@@ -322,7 +329,7 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
             for (stage, name) in [("plan", "Plan"), ("build", "Build"), ("review", "Review")] {
                 body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                     row.col(|ui| {
-                        ui.label(row_name(name));
+                        ui.label(row_name(ui, name));
                     });
                     for (i, size) in SIZES.into_iter().enumerate() {
                         row.col(|ui| cell_picks(ui, b, s, step, stage, size, faces[i]));
@@ -342,8 +349,9 @@ fn cell_picks(
     wide: f32,
 ) {
     let Some(cell) = s.by_size.stage(step.word(), stage, size) else {
+        let t = theme::tokens(ui.ctx());
         ui.add_space(ui.spacing().button_padding.x);
-        ui.label(RichText::new("no review").color(TEXT3))
+        ui.label(RichText::new("no review").color(t.faint))
             .on_hover_text("An S item has no review: its tests, written first, are its check.");
         return;
     };
@@ -512,7 +520,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
             for (key, lane) in RUNNERS {
                 body.row(CONTROL_HIGH, |mut row| {
                     row.col(|ui| {
-                        ui.label(row_name(lane));
+                        ui.label(row_name(ui, lane));
                     });
                     for (part, what, wide) in [
                         ("plan", "model", or_none(w, |w| w.plan_model)),
@@ -565,7 +573,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
             for (key, lane) in RUNNERS {
                 body.row(2.0 * CONTROL_HIGH + 8.0, |mut row| {
                     row.col(|ui| {
-                        ui.label(row_name(lane));
+                        ui.label(row_name(ui, lane));
                     });
                     for part in ["plan", "build"] {
                         row.col(|ui| {
@@ -588,9 +596,10 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                                 runs_on_pick(ui, b, s, key);
                             });
                             ui.horizontal(|ui| {
+                                let t = theme::tokens(ui.ctx());
                                 ui.add_space(ui.spacing().button_padding.x);
                                 workflows_switch(ui, b, s, key);
-                                ui.label(RichText::new("Workflows").color(TEXT));
+                                ui.label(RichText::new("Workflows").color(t.text));
                             });
                         });
                     });

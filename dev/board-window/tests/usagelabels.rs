@@ -3,7 +3,7 @@ use common::{board, card, picture, settle, H};
 use eframe::egui::{self, accesskit::Role, Rect};
 use egui_kittest::kittest::NodeT;
 use egui_kittest::kittest::Queryable;
-use prw_dev::theme::{regular, BODY};
+use prw_ui::theme::{regular, BODY};
 
 const NAMES: [&str; 3] = ["This week", "Calendar", "Runs out"];
 

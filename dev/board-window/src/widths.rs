@@ -1,6 +1,6 @@
 use crate::tables::{Cell, Col, Row};
-use crate::theme::{regular, semibold, BODY, GAP, MARK_BOX, SMALL};
 use eframe::egui::{Context, FontId};
+use prw_ui::theme::{regular, semibold, BODY, GAP, MARK_BOX, SMALL};
 
 pub const NUMBER: f32 = 28.0;
 pub const CAP: f32 = 200.0;

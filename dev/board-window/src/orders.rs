@@ -5,12 +5,12 @@ use crate::run::cmd;
 use crate::settings::head_name;
 use crate::sources::Sources;
 use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
-use crate::theme::{self, regular, semibold, BODY, CONTROL_HIGH, TEXT2, TEXT3};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
@@ -38,6 +38,7 @@ impl OrdersTable {
     }
 
     pub fn draw(ui: &mut Ui, b: &mut Board, s: &Settings) {
+        let t = theme::tokens(ui.ctx());
         if let Some(why) = &s.orders_unread {
             Sources::red_note(ui, why);
         }
@@ -56,7 +57,7 @@ impl OrdersTable {
                     RichText::new(
                         "Rows on Order follow this. A source that is used up or off is skipped.",
                     )
-                    .color(TEXT3),
+                    .color(t.faint),
                 )
                 .wrap(),
             );
@@ -74,6 +75,7 @@ impl OrdersTable {
     }
 
     fn table(ui: &mut Ui, b: &mut Board, stage: &str, cols: &Cols, s: &Settings) {
+        let t = theme::tokens(ui.ctx());
         let title = if stage == "plan" { "Plan" } else { "Build" };
         let steps = s.orders.of(stage);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
@@ -86,7 +88,7 @@ impl OrdersTable {
             .header(HEAD_HIGH, |mut h| {
                 h.col(|ui| {
                     head_cell(ui);
-                    ui.label(RichText::new(title).font(semibold(BODY)).color(TEXT2));
+                    ui.label(RichText::new(title).font(semibold(BODY)).color(t.muted));
                 });
                 for (i, n) in ["Source", "", ""].into_iter().enumerate() {
                     h.col(|ui| head_name(ui, n, i < 1));
@@ -97,7 +99,7 @@ impl OrdersTable {
                     let n = (i + 1).to_string();
                     body.row(CONTROL_HIGH, |mut row| {
                         row.col(|ui| {
-                            ui.label(RichText::new(&n).color(TEXT3));
+                            ui.label(RichText::new(&n).color(t.faint));
                         });
                         row.col(|ui| {
                             let name = id("source", i);

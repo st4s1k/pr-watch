@@ -13,8 +13,8 @@ use crate::reader::sources::Step;
 use crate::reader::stages::StageName;
 use crate::reader::stuck::Tone as Stuck;
 use crate::rowstate::RowState;
-use crate::theme::Tone;
 use prw_ui::icons::Icon;
+use prw_ui::theme::Tone;
 
 struct Counts {
     waiting: usize,
@@ -44,9 +44,9 @@ impl LaneHead {
             Some(0) => fact(0, "done", Tone::Plain),
             Some(n) => Fact {
                 lit: true,
-                ..fact(n, "done", Tone::Good)
+                ..fact(n, "done", Tone::Green)
             },
-            None => fact("?", "done", Tone::Bad),
+            None => fact("?", "done", Tone::Red),
         }
     }
 
@@ -64,7 +64,7 @@ impl LaneHead {
             0 => fact(0, "parked", Tone::Plain),
             n => Fact {
                 lit: true,
-                ..fact(n, "parked", Tone::Warn)
+                ..fact(n, "parked", Tone::Amber)
             },
         }
     }
@@ -74,7 +74,7 @@ impl LaneHead {
             0 => fact(0, "held", Tone::Plain),
             n => Fact {
                 lit: true,
-                ..fact(n, "held", Tone::Warn)
+                ..fact(n, "held", Tone::Amber)
             },
         }
     }
@@ -84,7 +84,7 @@ impl LaneHead {
             0 => fact(0, "later", Tone::Plain),
             n => Fact {
                 lit: true,
-                ..fact(n, "later", Tone::Later)
+                ..fact(n, "later", Tone::Teal)
             },
         }
     }
@@ -308,17 +308,17 @@ impl LaneHead {
         let (words, tone, busy) = match RowState::paused_by_you(r, l.key) {
             Some(Ok(since)) if since.is_empty() => (
                 RowState::with_why("Paused by you".into(), why),
-                Tone::Warn,
+                Tone::Amber,
                 false,
             ),
             Some(Ok(since)) => (
                 RowState::with_why(format!("Paused by you · {since}"), why),
-                Tone::Warn,
+                Tone::Amber,
                 false,
             ),
             _ => match l.runner.as_ref().ok().and_then(RowState::restart) {
-                Some(words) => (words.into(), Tone::Warn, false),
-                None if Self::grooming(r, l.key) => ("Grooming".into(), Tone::Good, true),
+                Some(words) => (words.into(), Tone::Amber, false),
+                None if Self::grooming(r, l.key) => ("Grooming".into(), Tone::Green, true),
                 None => Self::state(l),
             },
         };
@@ -418,47 +418,47 @@ impl LaneHead {
 
     fn state(l: &Lane) -> (String, Tone, bool) {
         if let Some(r) = l.runner.as_ref().ok().filter(|r| r.held()) {
-            return (format!("Held · {}", r.mac_held), Tone::Plain, false);
+            return (format!("Held · {}", r.mac_held), Tone::Muted, false);
         }
         if let Some(row) = &l.stuck {
             let tone = if row.tone == Stuck::Error {
-                Tone::Bad
+                Tone::Red
             } else {
-                Tone::Warn
+                Tone::Amber
             };
             return (Self::stuck_words(l), tone, false);
         }
         if let Some(words) = Self::item(l).and_then(Self::step) {
-            return (words, Tone::Good, true);
+            return (words, Tone::Green, true);
         }
         let Ok(runner) = &l.runner else {
-            return ("Not read".into(), Tone::Bad, false);
+            return ("Not read".into(), Tone::Red, false);
         };
         if let Some(words) = gate_wait(l) {
-            return (words, Tone::Plain, false);
+            return (words, Tone::Muted, false);
         }
         if runner.state == State::Building {
-            return ("Building".into(), Tone::Good, true);
+            return ("Building".into(), Tone::Green, true);
         }
         if !runner.wait_for.is_empty() {
-            return (format!("Waits for {}", runner.wait_for), Tone::Plain, false);
+            return (format!("Waits for {}", runner.wait_for), Tone::Muted, false);
         }
         if runner.release_suite {
-            return ("Release suite".into(), Tone::Good, true);
+            return ("Release suite".into(), Tone::Green, true);
         }
         if runner.state == State::Shipping {
-            return ("Shipping".into(), Tone::Good, true);
+            return ("Shipping".into(), Tone::Green, true);
         }
         if runner.state == State::Running {
-            return ("Running".into(), Tone::Good, true);
+            return ("Running".into(), Tone::Green, true);
         }
         match runner.bugs_wait {
             0 => (
                 Self::idle_tag(l).unwrap_or_else(|| "Idle".into()),
-                Tone::Plain,
+                Tone::Muted,
                 false,
             ),
-            _ => ("Waits for App bugs".into(), Tone::Plain, false),
+            _ => ("Waits for App bugs".into(), Tone::Muted, false),
         }
     }
 }

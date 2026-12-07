@@ -5,12 +5,12 @@ use crate::parts::{fact, Fact};
 use crate::read::{job_session, usage};
 use crate::reader::gateheld::GatePause;
 use crate::sessionview::Target;
-use crate::theme::{
-    regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, NO_GAP, SMALL_GAP, TEXT, TEXT3,
-};
 use crate::Board;
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextWrapMode, Ui, UiBuilder};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{
+    self, regular, semibold, Tone, BAR_GAP, BODY, CONTROL_HIGH, NO_GAP, SMALL_GAP,
+};
 
 pub struct DigsCard;
 
@@ -27,10 +27,10 @@ impl DigsCard {
         gate: Option<&GatePause>,
     ) -> Vec<(String, Tone)> {
         if d.state == Dig::PARKED {
-            return vec![("Parked".into(), Tone::Warn)];
+            return vec![("Parked".into(), Tone::Amber)];
         }
         if let Some(minutes) = running.filter(|_| d.state == Dig::RUNNING) {
-            return vec![(format!("Running · {minutes} min"), Tone::Good)];
+            return vec![(format!("Running · {minutes} min"), Tone::Green)];
         }
         match (ahead, gate) {
             (None, Some(g)) => {
@@ -40,7 +40,7 @@ impl DigsCard {
                     &g.until
                 };
                 vec![
-                    ("Waits for the usage gate".into(), Tone::Warn),
+                    ("Waits for the usage gate".into(), Tone::Amber),
                     (format!("back {back}"), Tone::Plain),
                 ]
             }
@@ -69,9 +69,9 @@ impl DigsCard {
     fn heading_facts(all: &[Dig], running: Option<u64>, gate: Option<&GatePause>) -> Vec<Fact> {
         let mut counts: Vec<(&str, usize, Tone)> = vec![
             (RUNNING, 0, Tone::Plain),
-            (GATED, 0, Tone::Warn),
+            (GATED, 0, Tone::Amber),
             ("queued", 0, Tone::Plain),
-            ("parked", 0, Tone::Warn),
+            ("parked", 0, Tone::Amber),
         ];
         for at in 0..all.len() {
             let first = Self::word_of(all, at, running, gate)
@@ -95,11 +95,12 @@ impl DigsCard {
     }
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let Some(tools) = b.tools.clone() else {
             ui.add(Label::new(
                 RichText::new("No digs waiting.")
                     .font(regular(BODY))
-                    .color(TEXT3),
+                    .color(t.faint),
             ));
             return;
         };
@@ -115,7 +116,7 @@ impl DigsCard {
             ui.add(Label::new(
                 RichText::new("No digs waiting.")
                     .font(regular(BODY))
-                    .color(TEXT3),
+                    .color(t.faint),
             ));
         }
         for at in 0..all.len() {
@@ -147,6 +148,7 @@ impl DigsCard {
         words: &[(String, Tone)],
         live: Option<&crate::reader::sessions::RunnerSession>,
     ) {
+        let t = theme::tokens(ui.ctx());
         let (rect, _) =
             ui.allocate_exact_size(vec2(ui.available_width(), CONTROL_HIGH), Sense::hover());
         let mut inner = ui.new_child(
@@ -156,14 +158,14 @@ impl DigsCard {
         );
         inner.spacing_mut().item_spacing.x = BAR_GAP;
         inner.add(
-            Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(TEXT))
+            Label::new(RichText::new(&d.topic).font(semibold(BODY)).color(t.text))
                 .wrap_mode(TextWrapMode::Extend),
         );
         for (word, tone) in words {
             let colour = if *tone == Tone::Plain {
-                TEXT3
+                t.faint
             } else {
-                tone.colour()
+                tone.colour(t)
             };
             inner.add(
                 Label::new(RichText::new(word).font(regular(BODY)).color(colour))

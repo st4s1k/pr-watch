@@ -11,11 +11,11 @@ use crate::reader::releases::{Made, Release};
 use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::run::cmd;
 use crate::tables::{col, table, Cell, Col, Row, Table};
-use crate::theme::{Tone, CONTROL_HIGH, TEXT, TEXT2};
 use crate::whatsnew::head;
 use crate::{Board, Error};
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, Tone, CONTROL_HIGH};
 
 struct Note {
     key: String,
@@ -64,7 +64,7 @@ fn notes(b: &Board) -> Vec<Note> {
         .map(|n| Note {
             key: n.key.clone(),
             words: head(n.titles.len()),
-            tone: Tone::Good,
+            tone: Tone::Green,
             lines: n.titles.clone(),
         })
         .collect();
@@ -72,7 +72,7 @@ fn notes(b: &Board) -> Vec<Note> {
         Note::keyed(
             Some(format!("failed:{}:{}", f.at, f.words)),
             f.words.clone(),
-            Tone::Bad,
+            Tone::Red,
         )
     }));
     if let Some(job) = tests_job(r)
@@ -89,13 +89,13 @@ fn notes(b: &Board) -> Vec<Note> {
                     job.tag,
                     if n == 1 { "" } else { "s" }
                 ),
-                Tone::Warn,
+                Tone::Amber,
             ));
         } else {
             all.push(Note::keyed(
                 key,
                 format!("The tests job failed on {}: {n} tests", job.tag),
-                Tone::Bad,
+                Tone::Red,
             ));
         }
     }
@@ -117,7 +117,7 @@ fn notes(b: &Board) -> Vec<Note> {
             all.push(Note {
                 key: format!("costly:{}:{}", l.key, part_key(&f.item)),
                 words,
-                tone: Tone::Warn,
+                tone: Tone::Amber,
                 lines: vec![],
             });
         }
@@ -139,7 +139,7 @@ fn notes(b: &Board) -> Vec<Note> {
         all.push(Note::keyed(
             key,
             format!("{back} error came back"),
-            Tone::Warn,
+            Tone::Amber,
         ));
     }
     all.extend(release_notes(
@@ -154,7 +154,7 @@ fn notes(b: &Board) -> Vec<Note> {
                 "{} fails on {} in the check of the three systems",
                 s.system, s.sha
             ),
-            Tone::Warn,
+            Tone::Amber,
         ));
     }
     all.retain(|n| !b.seen.has(&n.key));
@@ -171,16 +171,17 @@ fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
         .map(|x| Note {
             key: format!("release:{}:{}", x.tag, x.at),
             words: format!("Released {} at {}", x.tag, x.when),
-            tone: Tone::Good,
+            tone: Tone::Green,
             lines: x.titles.clone(),
         })
         .collect()
 }
 
 pub fn notifications_body(ui: &mut Ui, b: &mut Board) {
+    let t = theme::tokens(ui.ctx());
     let all = notes(b);
     if all.is_empty() {
-        ui.label(RichText::new("No new notifications.").color(crate::theme::TEXT3));
+        ui.label(RichText::new("No new notifications.").color(t.faint));
         return;
     }
     let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
@@ -201,6 +202,7 @@ pub fn notifications_body(ui: &mut Ui, b: &mut Board) {
 }
 
 fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
+    let t = theme::tokens(ui.ctx());
     let lift = (CONTROL_HIGH - ui.text_style_height(&TextStyle::Body)) / 2.0;
     for Note {
         key,
@@ -214,7 +216,7 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
                 vec2(8.0, CONTROL_HIGH),
                 Layout::left_to_right(Align::Center),
                 |ui| {
-                    dot(ui, tone.colour(), true);
+                    dot(ui, tone.colour(t), true);
                 },
             );
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
@@ -223,7 +225,7 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
                 }
                 ui.vertical(|ui| {
                     ui.add_space(lift);
-                    ui.add(Label::new(RichText::new(&words).color(TEXT)).wrap());
+                    ui.add(Label::new(RichText::new(&words).color(t.text)).wrap());
                     titles(ui, &key, &lines);
                 });
             });
@@ -238,11 +240,8 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
     }
     let open = !b.folded.contains("NOTIFICATIONS");
     let seen: Vec<String> = all.iter().map(|n| n.key.clone()).collect();
-    let head = Head::new("NOTIFICATIONS", "Notifications").facts(vec![fact(
-        all.len(),
-        "new",
-        Tone::Accent,
-    )]);
+    let head =
+        Head::new("NOTIFICATIONS", "Notifications").facts(vec![fact(all.len(), "new", Tone::Blue)]);
     section(
         ui,
         b,
@@ -268,8 +267,9 @@ pub fn notifications(ui: &mut Ui, b: &mut Board) {
 }
 
 fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
+    let tok = theme::tokens(ui.ctx());
     let line = |ui: &mut Ui, t: &String| {
-        ui.add(Label::new(RichText::new(t).color(TEXT2)).wrap());
+        ui.add(Label::new(RichText::new(t).color(tok.muted)).wrap());
     };
     lines.iter().take(SHOWN).for_each(|t| line(ui, t));
     if lines.len() > SHOWN {
@@ -277,8 +277,8 @@ fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
         let mut open = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false);
         ui.horizontal(|ui| {
             let flip = chevron(ui, if open { 1.0 } else { 0.0 }, 12.0, "Show all");
-            let words =
-                ui.add(Label::new(RichText::new("Show all").color(TEXT2)).sense(Sense::click()));
+            let words = ui
+                .add(Label::new(RichText::new("Show all").color(tok.muted)).sense(Sense::click()));
             if flip || words.clicked() {
                 open = !open;
             }
@@ -292,7 +292,7 @@ fn titles(ui: &mut Ui, key: &str, lines: &[String]) {
 
 fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
     let Ok(e) = found else {
-        return vec![fact("not read", "", Tone::Bad)];
+        return vec![fact("not read", "", Tone::Red)];
     };
     if e.none_yet && e.bad.is_empty() {
         let mut all = vec![fact("", "No errors yet", Tone::Plain)];
@@ -307,7 +307,7 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
             c.came_back,
             "came back this week",
             if c.came_back > 0 {
-                Tone::Bad
+                Tone::Red
             } else {
                 Tone::Plain
             },
@@ -317,7 +317,7 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
             c.in_progress,
             "in progress",
             if c.in_progress > 0 {
-                Tone::Warn
+                Tone::Amber
             } else {
                 Tone::Plain
             },
@@ -329,10 +329,10 @@ fn facts(found: &Result<Errors, Error>) -> Vec<crate::parts::Fact> {
         } else {
             "flow signals"
         };
-        all.insert(0, fact(c.flow, words, Tone::Accent));
+        all.insert(0, fact(c.flow, words, Tone::Blue));
     }
     if !e.bad.is_empty() {
-        all.push(fact(e.bad.len(), "not read", Tone::Bad));
+        all.push(fact(e.bad.len(), "not read", Tone::Red));
     }
     if e.no_new {
         all.push(fact("", "no new errors", Tone::Plain));

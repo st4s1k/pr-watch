@@ -3,7 +3,7 @@ use crate::area::Area;
 use crate::kit::{Fixture, Part, PartKind, PartState, PartStates, Setting, StateEntry};
 use crate::parts::{self, Fact};
 use crate::tables::TableParts;
-use crate::theme::{self, board::Tone as BoardTone};
+use crate::theme::{self, Tone};
 use crate::usage::{self, Figure, FigurePill, Swatch};
 use crate::weekchart::{AxisTag, RunOut, WeekChart, WeekPlot};
 use egui::{RichText, Ui};
@@ -137,12 +137,7 @@ impl Part for FactsPart {
         vec![
             Setting::text("count", "4", "Leading number; zero turns dim."),
             Setting::text("what", "waiting", "Words after the number."),
-            Setting::choice(
-                "tone",
-                3,
-                Choices::BOARD_TONES,
-                "Colour tone for the number.",
-            ),
+            Setting::choice("tone", 3, Choices::TONES, "Colour tone for the number."),
         ]
     }
 
@@ -160,9 +155,9 @@ impl Part for FactsPart {
         let count = fixture.text("count").to_string();
         let what = fixture.text("what").to_string();
         let tone = if state == PartState::Error {
-            BoardTone::Bad
+            Tone::Red
         } else {
-            Choices::board_tone(fixture.choice("tone"))
+            Choices::tone(fixture.choice("tone"))
         };
         let all = [
             Fact {
@@ -171,7 +166,7 @@ impl Part for FactsPart {
                 tone,
                 lit: state == PartState::Error,
             },
-            parts::fact(0, "failed", BoardTone::Bad),
+            parts::fact(0, "failed", Tone::Red),
         ];
         ui.horizontal(|ui| parts::facts(ui, &all));
     }
@@ -273,9 +268,9 @@ impl Part for FiguresPart {
         let value = fixture.text("value").to_string();
         let note = fixture.text("note").to_string();
         let tone = if state == PartState::Error {
-            BoardTone::Bad
+            Tone::Red
         } else {
-            BoardTone::Plain
+            Tone::Plain
         };
         let all = [Figure {
             name,
@@ -288,9 +283,9 @@ impl Part for FiguresPart {
                     "+2 % ahead".into()
                 },
                 tone: if state == PartState::Error {
-                    BoardTone::Bad
+                    Tone::Red
                 } else {
-                    BoardTone::Warn
+                    Tone::Amber
                 },
                 hover: String::new(),
             }],

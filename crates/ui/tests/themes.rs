@@ -278,11 +278,8 @@ fn each_palette_code_bg_differs_and_reads() {
 
 #[test]
 fn each_palette_story_band_differs_and_reads() {
-    for (name, p) in Scheme::ALL
-        .iter()
-        .map(|s| (s.name, s.palette))
-        .chain(std::iter::once(("Devboard", &theme::DEVBOARD)))
-    {
+    for scheme in Scheme::ALL {
+        let (name, p) = (scheme.name, scheme.palette);
         assert_ne!(p.story_band, p.bg, "{name}: story_band != bg");
         let got = theme::contrast(p.text, p.story_band);
         assert!(
@@ -294,11 +291,8 @@ fn each_palette_story_band_differs_and_reads() {
 
 #[test]
 fn each_palette_guide_differs_from_surfaces_and_band_line_differs_from_chrome() {
-    for (name, p) in Scheme::ALL
-        .iter()
-        .map(|s| (s.name, s.palette))
-        .chain(std::iter::once(("Devboard", &theme::DEVBOARD)))
-    {
+    for scheme in Scheme::ALL {
+        let (name, p) = (scheme.name, scheme.palette);
         for (ground_name, ground) in [
             ("bg", p.bg),
             ("chrome", p.chrome),

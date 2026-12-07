@@ -224,7 +224,9 @@ fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     let when = Sources::back(&s, "").unwrap();
     assert_eq!(
         Sources::rest_notes(&s),
-        [format!("Claude subscription refused, billing, back {when}")]
+        [format!(
+            "Antigravity Claude subscription refused, billing, back {when}"
+        )]
     );
     rest(
         &mut s,
@@ -236,15 +238,15 @@ fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     assert_eq!(
         Sources::rest_notes(&s),
         [
-            format!("Claude subscription refused, billing, back {when}"),
-            format!("Gemini API refused, rate limit, back {later}")
+            format!("Antigravity Claude subscription refused, billing, back {when}"),
+            format!("Antigravity Gemini API refused, rate limit, back {later}")
         ],
         "one line each, the others have none"
     );
     rest(&mut s, Step::Agy(Pool::Gemini, Way::Api), ahead + 60, "");
     assert_eq!(
         Sources::rest_notes(&s)[1],
-        format!("Gemini API refused, back {later}"),
+        format!("Antigravity Gemini API refused, back {later}"),
         "back stands alone when no reason is known"
     );
     assert!(
@@ -260,14 +262,14 @@ fn an_api_source_with_no_key_in_the_keychain_has_its_own_line() {
     assert_eq!(
         Sources::no_key_notes(&s),
         [
-            "Claude API, no key in the keychain",
-            "Gemini API, no key in the keychain"
+            "Antigravity Claude API, no key in the keychain",
+            "Antigravity Gemini API, no key in the keychain"
         ]
     );
     s.agy.keys.gemini = true;
     assert_eq!(
         Sources::no_key_notes(&s),
-        ["Claude API, no key in the keychain"]
+        ["Antigravity Claude API, no key in the keychain"]
     );
     s.agy.keys = Keys::ALL;
     assert_eq!(Sources::no_key_notes(&s), Vec::<String>::new());

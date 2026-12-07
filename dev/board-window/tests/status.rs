@@ -469,7 +469,7 @@ fn source_row_names_the_active_source_and_matches_picker_notes() {
     s.agy.keys.gemini = true;
     let first = source_check(&s);
     assert_eq!(first.name, "Source");
-    assert_eq!(first.state, "Claude subscription");
+    assert_eq!(first.state, "Antigravity Claude subscription");
     assert_eq!(first.tone, Tone::Plain);
     assert_eq!(first.things, 0);
 
@@ -482,7 +482,7 @@ fn source_row_names_the_active_source_and_matches_picker_notes() {
     );
     s.agy.keys.gemini = false;
     let second = source_check(&s);
-    assert_eq!(second.state, "Gemini subscription");
+    assert_eq!(second.state, "Antigravity Gemini subscription");
     assert_eq!(second.tone, Tone::Amber);
     assert_eq!(second.things, 0);
     let expected: Vec<String> = Step::ALL

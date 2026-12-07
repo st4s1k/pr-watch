@@ -143,8 +143,8 @@ fn each_api_source_with_no_key_has_its_own_line_in_the_keychain_note() {
     let mut h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     picture(&mut h, "sources-antigravity-no-key", Some(frame));
-    h.get_by_label("Claude API, no key in the keychain");
-    h.get_by_label("Gemini API, no key in the keychain");
+    h.get_by_label("Antigravity Claude API, no key in the keychain");
+    h.get_by_label("Antigravity Gemini API, no key in the keychain");
 }
 
 #[test]

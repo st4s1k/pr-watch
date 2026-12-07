@@ -11,7 +11,6 @@ use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
 use crate::reader::when::When;
 use crate::sources::Sources;
-use crate::theme::{regular, semibold, Tone, BODY};
 use crate::watchdog::healthlook::Found;
 use crate::widths::Widths;
 use crate::Board;
@@ -22,6 +21,7 @@ use eframe::egui::{
 };
 use jiff::{Timestamp, Zoned};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, semibold, Tone, BODY};
 use serde_json::Value;
 use std::fmt::Write as _;
 
@@ -89,7 +89,7 @@ fn reading() -> Vec<Check> {
 fn stuck_check(r: &Value) -> Check {
     let mut check = Check {
         name: "Stuck",
-        tone: Tone::Good,
+        tone: Tone::Green,
         state: "None".into(),
         more: String::new(),
         lines: vec![],
@@ -100,13 +100,13 @@ fn stuck_check(r: &Value) -> Check {
     match stuck(r) {
         Err(why) => {
             (check.tone, check.state, check.lines, check.things) =
-                (Tone::Bad, "Not read".into(), vec![why.to_string()], 1);
+                (Tone::Red, "Not read".into(), vec![why.to_string()], 1);
         }
         Ok(rows) if !rows.is_empty() => {
             check.tone = if rows.iter().any(|x| x.tone == Weight::Error) {
-                Tone::Bad
+                Tone::Red
             } else {
-                Tone::Warn
+                Tone::Amber
             };
             check.state = format!("{} stuck", rows.len());
             check.things = rows.len();
@@ -120,13 +120,13 @@ fn stuck_check(r: &Value) -> Check {
 
 pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
     match &w.running {
-        Ok(true) => (Icon::Fine, Tone::Good, "On".into()),
+        Ok(true) => (Icon::Fine, Tone::Green, "On".into()),
         Ok(false) => (
             Icon::Warning,
-            Tone::Bad,
+            Tone::Red,
             "Off: nothing finds stuck items".into(),
         ),
-        Err(why) => (Icon::Warning, Tone::Bad, why.clone()),
+        Err(why) => (Icon::Warning, Tone::Red, why.clone()),
     }
 }
 
@@ -164,8 +164,8 @@ fn watchdog_check(r: &Value) -> Check {
 fn read_check(b: &Board) -> Check {
     let problems = b.unread();
     let (tone, state) = match problems.len() {
-        0 => (Tone::Good, "Read whole".to_string()),
-        n => (Tone::Warn, plural(n, "read problem", "read problems")),
+        0 => (Tone::Green, "Read whole".to_string()),
+        n => (Tone::Amber, plural(n, "read problem", "read problems")),
     };
     Check {
         name: "Read",
@@ -187,7 +187,7 @@ pub fn source_check(s: &Settings) -> Check {
     let tone = if s.orders.of("build").first().copied() == Some(active) {
         Tone::Plain
     } else {
-        Tone::Warn
+        Tone::Amber
     };
     let lines = Step::ALL
         .iter()
@@ -256,17 +256,17 @@ pub fn health_check(r: &Value, now: &Zoned) -> Check {
         help: HEALTH,
     };
     match health(r) {
-        Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()),
+        Err(_) => (check.tone, check.state) = (Tone::Red, "Not read".into()),
         Ok(None) => check.state = "Not looked yet".into(),
         Ok(Some(found)) if found.is_empty() => {
-            (check.tone, check.state) = (Tone::Good, "No problems".into());
+            (check.tone, check.state) = (Tone::Green, "No problems".into());
         }
         Ok(Some(found)) => {
             let red: Vec<&Found> = found.iter().filter(|f| !f.clears).collect();
             check.tone = if red.is_empty() {
-                Tone::Warn
+                Tone::Amber
             } else {
-                Tone::Bad
+                Tone::Red
             };
             check.state = plural(found.len(), "problem", "problems");
             check.more = health_more(&red, found.len());
@@ -289,9 +289,9 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
         help: BUILDS,
     };
     match lock {
-        Err(_) => (check.tone, check.state) = (Tone::Bad, "Not read".into()),
+        Err(_) => (check.tone, check.state) = (Tone::Red, "Not read".into()),
         Ok(BuildLock::NoneHeld) => check.state = "No lock held".into(),
-        Ok(BuildLock::Here { .. }) => (check.tone, check.state) = (Tone::Good, "Here".into()),
+        Ok(BuildLock::Here { .. }) => (check.tone, check.state) = (Tone::Green, "Here".into()),
         Ok(BuildLock::Other { host, since: at }) => {
             let host = if host.is_empty() { "another Mac" } else { host };
             check.state = format!("On {host}");
@@ -306,7 +306,7 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
                 "The lock cannot be taken, so no build starts."
             };
             (check.tone, check.state, check.lines, check.things) =
-                (Tone::Warn, "No network".into(), vec![line.into()], 1);
+                (Tone::Amber, "No network".into(), vec![line.into()], 1);
         }
     }
     check
@@ -314,21 +314,21 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
 
 pub fn summary(b: &Board) -> (usize, Tone) {
     let all = checks(b);
-    let worst = if all.iter().any(|c| c.tone == Tone::Bad) {
-        Tone::Bad
-    } else if all.iter().any(|c| c.tone == Tone::Warn && c.things > 0) {
-        Tone::Warn
+    let worst = if all.iter().any(|c| c.tone == Tone::Red) {
+        Tone::Red
+    } else if all.iter().any(|c| c.tone == Tone::Amber && c.things > 0) {
+        Tone::Amber
     } else {
-        Tone::Good
+        Tone::Green
     };
     (all.iter().map(|c| c.things).sum(), worst)
 }
 
 fn mark(tone: Tone) -> Icon {
     match tone {
-        Tone::Bad => Icon::Failed,
-        Tone::Warn => Icon::Warning,
-        Tone::Plain => Icon::Pending,
+        Tone::Red => Icon::Failed,
+        Tone::Amber => Icon::Warning,
+        Tone::Plain | Tone::Muted => Icon::Pending,
         _ => Icon::Fine,
     }
 }
@@ -359,16 +359,10 @@ pub fn width(ui: &Ui, b: &Board) -> f32 {
 }
 
 pub fn show(ui: &mut Ui, b: &Board) {
-    let t = prw_ui::theme::tokens(ui.ctx());
+    let t = theme::tokens(ui.ctx());
     let (things, tone) = summary(b);
     let open = Popup::is_id_open(ui.ctx(), popup_id());
-    let tone_colour = match tone {
-        Tone::Bad => t.on_chrome_tone(prw_ui::theme::Tone::Red),
-        Tone::Warn => t.on_chrome_tone(prw_ui::theme::Tone::Amber),
-        Tone::Good => t.on_chrome_tone(prw_ui::theme::Tone::Green),
-        Tone::Plain => t.on_chrome_muted,
-        Tone::Accent | Tone::Vip | Tone::Later => tone.colour_in(t),
-    };
+    let tone_colour = t.on_chrome_tone(tone);
     let colour = if things == 0 {
         t.on_chrome
     } else {
@@ -388,7 +382,7 @@ pub fn show(ui: &mut Ui, b: &Board) {
             if open {
                 let w = &mut ui.visuals_mut().widgets.inactive;
                 w.weak_bg_fill = t.chrome_active;
-                w.bg_stroke = Stroke::new(prw_ui::theme::KIT_STROKE, t.edge);
+                w.bg_stroke = Stroke::new(theme::KIT_STROKE, t.edge);
             }
             ui.add(
                 prw_ui::controls::button(atoms)
@@ -420,12 +414,12 @@ pub fn show(ui: &mut Ui, b: &Board) {
 const NAMES: [&str; 6] = ["Stuck", "Watchdog", "Builds", "Health", "Read", "Source"];
 
 fn row(ui: &mut Ui, c: &Check, name_w: f32) {
-    let t = prw_ui::theme::tokens(ui.ctx());
+    let t = theme::tokens(ui.ctx());
     let row = ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.horizontal(|ui| {
             ui.set_width(ICON);
-            ui.add(mark(c.tone).image(ICON).tint(c.tone.colour_in(t)));
+            ui.add(mark(c.tone).image(ICON).tint(c.tone.colour(t)));
         });
         ui.horizontal(|ui| {
             ui.set_width(name_w);
@@ -439,7 +433,12 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
                 color: colour,
                 ..Default::default()
             };
-            job.append(&c.state, 0.0, part(semibold(BODY), c.tone.colour_in(t)));
+            let state_colour = if c.tone == Tone::Plain {
+                t.muted
+            } else {
+                c.tone.colour(t)
+            };
+            job.append(&c.state, 0.0, part(semibold(BODY), state_colour));
             if !c.more.is_empty() {
                 job.append(&c.more, 0.0, part(regular(BODY), t.muted));
             }

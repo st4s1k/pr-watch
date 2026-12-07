@@ -14,7 +14,7 @@ use crate::sources::Sources;
 use crate::tablesort::Sorts;
 use crate::{
     cards, chart, checklog, confirm, header, hold, live, notes, parts, pin, read, restart, runners,
-    seen, side, theme, topics, usage, whatsnew, Error,
+    seen, side, topics, usage, whatsnew, Error,
 };
 use eframe::egui::{self, style::ScrollAnimation, Context, Id, Key, Modifiers, Ui};
 use num_traits::ToPrimitive;
@@ -448,16 +448,17 @@ impl Board {
             .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(ui.ctx().clone());
         self.take();
         Self::set_up(ui.ctx());
+        let t = prw_ui::theme::tokens(ui.ctx());
         parts::start(ui.ctx());
         egui::Panel::top("header")
             .frame(
                 egui::Frame::new()
-                    .fill(theme::SURFACE)
+                    .fill(t.bg)
                     .inner_margin(egui::Margin::symmetric(cards::SIDE - 4, 4)),
             )
             .show(ui, |ui| header::Header::show(ui, self));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::SURFACE))
+            .frame(egui::Frame::new().fill(t.bg))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink(false)
@@ -649,7 +650,7 @@ impl Board {
     pub(crate) fn set_up(ctx: &Context) {
         let done = Id::unique("board-window-set-up");
         if ctx.data(|d| d.get_temp::<bool>(done)).is_none() {
-            theme::style(ctx);
+            prw_ui::theme::install(ctx, &prw_ui::theme::SPRING_NIGHT);
             fonts::Fonts::install(ctx);
             egui_extras::install_image_loaders(ctx);
             ctx.data_mut(|d| d.insert_temp(done, true));

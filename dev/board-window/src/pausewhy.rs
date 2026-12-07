@@ -1,9 +1,8 @@
 use crate::run::Cmd;
-use crate::theme::{semibold, CONTROL_HIGH, HEADING, TEXT};
 use crate::Board;
 use eframe::egui::{vec2, Context, Id, Key, Modal, RichText, TextEdit, Ui};
 use prw_ui::question::framed;
-use prw_ui::theme::{ASK_WIDTH, ROW_GAP, SECTION_GAP};
+use prw_ui::theme::{self, semibold, ASK_WIDTH, CONTROL_HIGH, HEADING, ROW_GAP, SECTION_GAP};
 
 pub const PRESETS: [&str; 2] = ["usage", "a restart on new code"];
 
@@ -54,16 +53,17 @@ enum Choice {
 }
 
 fn body(ui: &mut Ui, asked: &mut Ask) -> Choice {
+    let t = theme::tokens(ui.ctx());
     ui.set_max_width(ASK_WIDTH);
     ui.label(
         RichText::new(&asked.title)
             .font(semibold(HEADING))
-            .color(TEXT),
+            .color(t.text),
     );
     ui.add_space(ROW_GAP);
     framed(ui);
     for preset in PRESETS {
-        let button = prw_ui::controls::button(RichText::new(preset).color(TEXT))
+        let button = prw_ui::controls::button(RichText::new(preset).color(t.text))
             .min_size(vec2(ASK_WIDTH, CONTROL_HIGH));
         if ui.add(button).clicked() {
             return Choice::Pick(preset.to_string());

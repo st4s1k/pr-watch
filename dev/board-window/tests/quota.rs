@@ -22,8 +22,8 @@ use prw_dev::session::state::SessionState;
 use prw_dev::session::{Opts, Session, Settings};
 use prw_dev::ship::macwait::Hold;
 use prw_dev::stalewait::StaleWait;
-use prw_dev::theme::{RED, TEXT2, TEXT3};
 use prw_dev::usage::UsageCard;
+use prw_ui::theme::SPRING_NIGHT;
 use serde_json::json;
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
@@ -501,9 +501,9 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
 
 #[test]
 fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
-    assert!(UsageCard::agy_rows(false, None).is_empty());
+    assert!(UsageCard::agy_rows(false, None, &SPRING_NIGHT).is_empty());
 
-    let unread = UsageCard::agy_rows(true, None);
+    let unread = UsageCard::agy_rows(true, None, &SPRING_NIGHT);
     assert_eq!(unread.len(), 1);
     assert_eq!(
         (
@@ -511,7 +511,7 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
             unread[0].words.as_str(),
             unread[0].colour
         ),
-        ("Antigravity", "not read yet", TEXT3)
+        ("Antigravity", "not read yet", SPRING_NIGHT.faint)
     );
 
     let failed = Quota {
@@ -519,7 +519,7 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
         limits: vec![],
         error: Some("agy /usage timed out after 20 s".into()),
     };
-    let err_rows = UsageCard::agy_rows(true, Some(&failed));
+    let err_rows = UsageCard::agy_rows(true, Some(&failed), &SPRING_NIGHT);
     assert_eq!(err_rows.len(), 1);
     assert_eq!(
         (
@@ -527,7 +527,11 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
             err_rows[0].words.as_str(),
             err_rows[0].colour
         ),
-        ("Antigravity", "agy /usage timed out after 20 s", RED)
+        (
+            "Antigravity",
+            "agy /usage timed out after 20 s",
+            SPRING_NIGHT.red
+        )
     );
 
     let ok = Quota {
@@ -560,14 +564,14 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
         ],
         error: None,
     };
-    let rows = UsageCard::agy_rows(true, Some(&ok));
+    let rows = UsageCard::agy_rows(true, Some(&ok), &SPRING_NIGHT);
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].name, "Antigravity Claude");
     assert_eq!(rows[0].words, "90 % 5h left · 45 % week left · read 14:30");
-    assert_eq!(rows[0].colour, TEXT2);
+    assert_eq!(rows[0].colour, SPRING_NIGHT.muted);
     assert_eq!(rows[1].name, "Antigravity Gemini");
     assert_eq!(rows[1].words, "0 % 5h left · 72 % week left · read 14:30");
-    assert_eq!(rows[1].colour, RED);
+    assert_eq!(rows[1].colour, SPRING_NIGHT.red);
 }
 
 #[test]

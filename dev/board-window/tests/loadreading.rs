@@ -1,8 +1,8 @@
 use prw_dev::loadreading::{Reading, Texts, GB};
 use prw_dev::memory::{Memory, Pressure};
 use prw_dev::space::Space;
-use prw_dev::theme::{AMBER, TEXT2};
 use prw_dev::whole::Whole;
+use prw_ui::theme::SPRING_NIGHT;
 
 const VM_STAT: &str = "\
 Mach Virtual Memory Statistics: (page size of 16384 bytes)
@@ -97,9 +97,9 @@ fn the_reading_is_one_pass_over_the_texts() {
 fn fseventsd_is_amber_over_two_gb_and_plain_below() {
     let big = Reading::parse([1.0; 3], 10, 20.0, &texts(3 * 1024 * 1024));
     assert_eq!(big.fseventsd(), 3 * GB);
-    assert_eq!(big.fseventsd_colour(), AMBER);
+    assert_eq!(big.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.amber);
     let calm = Reading::parse([1.0; 3], 10, 20.0, &texts(500 * 1024));
-    assert_eq!(calm.fseventsd_colour(), TEXT2);
+    assert_eq!(calm.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.muted);
     let edge = Reading::parse([1.0; 3], 10, 20.0, &texts(2 * 1024 * 1024));
-    assert_eq!(edge.fseventsd_colour(), TEXT2);
+    assert_eq!(edge.fseventsd_colour(&SPRING_NIGHT), SPRING_NIGHT.muted);
 }

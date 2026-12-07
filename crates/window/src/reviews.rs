@@ -7,7 +7,7 @@ use crate::prw::{CardAction, Prw};
 use crate::reviewnow::ReviewNow;
 use eframe::egui::Ui;
 use prw_core::clock;
-use prw_ui::theme::{board::Tone as BoardTone, Tone};
+use prw_ui::theme::Tone;
 use prw_ui::widgets::{self, Mark};
 use serde::Deserialize;
 use std::cell::{Cell, RefCell};
@@ -101,12 +101,12 @@ impl CardTone {
         }
     }
 
-    pub fn pill(self) -> BoardTone {
+    pub fn pill(self) -> Tone {
         match self {
-            CardTone::Green => BoardTone::Good,
-            CardTone::Amber => BoardTone::Warn,
-            CardTone::Red => BoardTone::Bad,
-            CardTone::Plain | CardTone::Muted => BoardTone::Plain,
+            CardTone::Green => Tone::Green,
+            CardTone::Amber => Tone::Amber,
+            CardTone::Red => Tone::Red,
+            CardTone::Plain | CardTone::Muted => Tone::Muted,
         }
     }
 }

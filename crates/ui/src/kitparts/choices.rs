@@ -1,11 +1,12 @@
 use crate::icons::Icon;
-use crate::theme::{board::Tone as BoardTone, Tone};
+use crate::theme::Tone;
 
 pub struct Choices;
 
 impl Choices {
-    pub const TONES: &[&str] = &["Plain", "Muted", "Blue", "Amber", "Green", "Red"];
-    pub const BOARD_TONES: &[&str] = &["Plain", "Accent", "Good", "Warn", "Bad", "Vip", "Later"];
+    pub const TONES: &[&str] = &[
+        "Plain", "Muted", "Blue", "Amber", "Green", "Red", "Violet", "Teal",
+    ];
     pub const INTERVALS: &[&str] = &["1m", "5m", "15m"];
     pub const MARK_KINDS: &[&str] = &["Ring", "Diamond", "Hollow"];
     pub const SWATCH_KINDS: &[&str] = &["Line", "Dashed", "Dotted", "Band", "Ring"];
@@ -33,19 +34,9 @@ impl Choices {
             "Amber" => Tone::Amber,
             "Green" => Tone::Green,
             "Red" => Tone::Red,
+            "Violet" => Tone::Violet,
+            "Teal" => Tone::Teal,
             _ => Tone::Plain,
-        }
-    }
-
-    pub fn board_tone(name: &str) -> BoardTone {
-        match name {
-            "Accent" => BoardTone::Accent,
-            "Good" => BoardTone::Good,
-            "Warn" => BoardTone::Warn,
-            "Bad" => BoardTone::Bad,
-            "Vip" => BoardTone::Vip,
-            "Later" => BoardTone::Later,
-            _ => BoardTone::Plain,
         }
     }
 

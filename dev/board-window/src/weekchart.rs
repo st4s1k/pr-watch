@@ -8,10 +8,6 @@ use crate::read::{list, num, point, points};
 use crate::reader::quota::{Quota, QuotaReading, Span};
 use crate::reader::sources::Pool;
 use crate::reader::usage::Usage;
-use crate::theme::{
-    regular, semibold, Tone, AMBER, BUILDS, GREEN, PRWATCH, RED, SESSIONS, SMALL, TEXT, TEXT2,
-    TEXT3, VIOLET,
-};
 use crate::usage::{money, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::whole::Whole;
@@ -21,6 +17,7 @@ use jiff::civil::Weekday;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use num_traits::ToPrimitive;
+use prw_ui::theme::{self, regular, semibold, Palette, Tone, SMALL};
 use prw_ui::weekchart::{RunOut, SpendBand, WeekChart as SharedWeekChart, WeekPlot};
 use serde_json::Value;
 
@@ -31,37 +28,37 @@ const WEEK_SECS_F64: f64 = 7.0 * 24.0 * 3600.0;
 pub struct WeekChart;
 
 impl WeekChart {
-    pub fn legend(u: &Usage) -> Vec<Swatch> {
+    pub fn legend(u: &Usage, t: &Palette) -> Vec<Swatch> {
         let mut all = vec![
-            Swatch::line("Week used", UsageCard::tone(u).colour()),
-            Swatch::line("Builds", BUILDS),
-            Swatch::line("PR Watch", PRWATCH),
-            Swatch::line("Calendar", TEXT3),
-            Swatch::dashed("Week's line", BUILDS),
+            Swatch::line("Week used", UsageCard::tone(u).colour(t)),
+            Swatch::line("Builds", t.builds),
+            Swatch::line("PR Watch", t.prwatch),
+            Swatch::line("Calendar", t.faint),
+            Swatch::dashed("Week's line", t.builds),
         ];
-        all.push(Swatch::dashed("Builds stop", RED));
-        all.push(Swatch::dashed("The week allows", TEXT2));
-        for (key, name, colour) in [("pause", "Pause", AMBER), ("go_on", "Go on", GREEN)] {
+        all.push(Swatch::dashed("Builds stop", t.red));
+        all.push(Swatch::dashed("The week allows", t.muted));
+        for (key, name, colour) in [("pause", "Pause", t.amber), ("go_on", "Go on", t.green)] {
             if !Self::chart(u)["limits"][key].is_null() {
                 all.push(Swatch::dashed(name, colour));
             }
         }
         if !Self::chart(u)["limits"]["spend"].is_null() {
-            all.push(Swatch::band("Spend now", AMBER));
+            all.push(Swatch::band("Spend now", t.amber));
         }
         if !Self::chart(u)["limits"]["ring"].is_null() {
-            all.push(Swatch::ring("Builds go on", GREEN));
+            all.push(Swatch::ring("Builds go on", t.green));
         }
         if !Self::series(u, "extra").is_empty() {
-            all.push(Swatch::line(Self::extra_name(u), VIOLET));
+            all.push(Swatch::line(Self::extra_name(u), t.violet));
         }
         all
     }
 
-    pub fn pool_legend(tone: Tone) -> Vec<Swatch> {
+    pub fn pool_legend(tone: Tone, t: &Palette) -> Vec<Swatch> {
         vec![
-            Swatch::line("Week used", tone.colour()),
-            Swatch::line("Calendar", TEXT3),
+            Swatch::line("Week used", tone.colour(t)),
+            Swatch::line("Calendar", t.faint),
         ]
     }
 
@@ -189,6 +186,7 @@ impl WeekChart {
         colour: egui::Color32,
         tz: &TimeZone,
     ) {
+        let t = theme::tokens(ui.ctx());
         let nearest = used
             .iter()
             .copied()
@@ -199,7 +197,7 @@ impl WeekChart {
             Label::new(
                 RichText::new(Self::pool_when(start, at_x, tz))
                     .font(semibold(SMALL))
-                    .color(TEXT),
+                    .color(t.text),
             )
             .extend(),
         );
@@ -210,10 +208,10 @@ impl WeekChart {
                 .show(ui, |ui| {
                     for (name, value, c) in [
                         ("Week used", format!("{used_y:.0} %"), colour),
-                        ("Calendar", format!("{cal_x:.1} %"), TEXT3),
+                        ("Calendar", format!("{cal_x:.1} %"), t.faint),
                     ] {
                         ui.label(RichText::new(name).font(regular(SMALL)).color(c));
-                        ui.label(RichText::new(value).font(semibold(SMALL)).color(TEXT));
+                        ui.label(RichText::new(value).font(semibold(SMALL)).color(t.text));
                         ui.end_row();
                     }
                 });
@@ -221,6 +219,7 @@ impl WeekChart {
     }
 
     pub fn pool(ui: &mut Ui, pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) {
+        let t = theme::tokens(ui.ctx());
         let Some(end) = Self::pool_week_end(pool, quota, history) else {
             return;
         };
@@ -230,7 +229,7 @@ impl WeekChart {
         let tone = used
             .last()
             .map_or(Tone::Plain, |&[x, y]| UsageCard::pool_tone(y, x));
-        let week_colour = tone.colour();
+        let week_colour = tone.colour(t);
         let run_out = used
             .last()
             .and_then(|&[x, y]| Self::pool_run_out_x(y, x))
@@ -357,6 +356,7 @@ impl WeekChart {
     }
 
     pub fn week(ui: &mut Ui, b: &mut Board, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
         let chart = Self::chart(u);
         let limits = &chart["limits"];
         let lit = ui
@@ -370,7 +370,7 @@ impl WeekChart {
         let plot = WeekPlot {
             id: "week",
             top: Limits::top(u),
-            week_colour: UsageCard::tone(u).colour(),
+            week_colour: UsageCard::tone(u).colour(t),
             day_marks: WeekAxis::days(),
             lit_day: lit
                 .as_ref()
@@ -397,7 +397,7 @@ impl WeekChart {
                 label: WeekAxis::when(x),
             }),
             lit_line: Limits::lit(ui.ctx()),
-            tags: LimitMarks::tags(u),
+            tags: LimitMarks::tags(u, t),
         };
         let outcome = SharedWeekChart::show(ui, &plot);
         let rect = outcome.response.rect;
@@ -439,6 +439,7 @@ impl WeekChart {
     }
 
     pub fn hover(ui: &mut Ui, u: &Usage, x: f64, day: Option<&Value>) {
+        let t = theme::tokens(ui.ctx());
         if let Some(d) = day {
             Self::day_split(ui, u, d);
             ui.separator();
@@ -453,7 +454,7 @@ impl WeekChart {
                 Label::new(
                     RichText::new(WeekAxis::when(x))
                         .font(semibold(SMALL))
-                        .color(TEXT),
+                        .color(t.text),
                 )
                 .extend(),
             );
@@ -464,7 +465,7 @@ impl WeekChart {
             Label::new(
                 RichText::new(WeekAxis::when(p[0]))
                     .font(semibold(SMALL))
-                    .color(TEXT),
+                    .color(t.text),
             )
             .extend(),
         );
@@ -477,18 +478,18 @@ impl WeekChart {
                     (
                         "Week used",
                         format!("{:.1} %", p[1]),
-                        UsageCard::tone(u).colour(),
+                        UsageCard::tone(u).colour(t),
                     ),
-                    ("Builds", format!("{:.1} %", y("builds")), BUILDS),
-                    ("Your sessions", format!("{yours:.1} %"), SESSIONS),
-                    ("PR Watch", format!("{:.1} %", y("prwatch")), PRWATCH),
+                    ("Builds", format!("{:.1} %", y("builds")), t.builds),
+                    ("Your sessions", format!("{yours:.1} %"), t.sessions),
+                    ("PR Watch", format!("{:.1} %", y("prwatch")), t.prwatch),
                 ];
-                rows.extend(Self::extra_row(u, x));
-                rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, TEXT2)));
-                rows.extend(Self::limit_rows(u, x));
+                rows.extend(Self::extra_row(u, x, t));
+                rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, t.muted)));
+                rows.extend(Self::limit_rows(u, x, t));
                 for (name, value, colour) in rows {
                     ui.label(RichText::new(name).font(regular(SMALL)).color(colour));
-                    ui.label(RichText::new(value).font(semibold(SMALL)).color(TEXT));
+                    ui.label(RichText::new(value).font(semibold(SMALL)).color(t.text));
                     ui.end_row();
                 }
             });
@@ -496,12 +497,12 @@ impl WeekChart {
             ui.label(
                 RichText::new("Click to open this day")
                     .font(regular(SMALL))
-                    .color(TEXT3),
+                    .color(t.faint),
             );
         }
     }
 
-    fn extra_row(u: &Usage, x: f64) -> Option<(&'static str, String, egui::Color32)> {
+    fn extra_row(u: &Usage, x: f64, t: &Palette) -> Option<(&'static str, String, egui::Color32)> {
         let cap = Self::cap(u)?;
         let line = Self::series(u, "extra");
         let (first, last) = (line.first()?, line.last()?);
@@ -517,7 +518,7 @@ impl WeekChart {
                 money(spent / 100.0 * cap),
                 money(cap)
             ),
-            VIOLET,
+            t.violet,
         ))
     }
 
@@ -531,7 +532,7 @@ impl WeekChart {
         ))
     }
 
-    fn limit_rows(u: &Usage, x: f64) -> Vec<(&'static str, String, egui::Color32)> {
+    fn limit_rows(u: &Usage, x: f64, t: &Palette) -> Vec<(&'static str, String, egui::Color32)> {
         let (l, g) = (&u.chart["limits"], &u.gate);
         let at = |key: &str| {
             Some(points(&l[key])).filter(|p| {
@@ -549,7 +550,7 @@ impl WeekChart {
                     tenth(Paths(&path).height_at(x)),
                     tenth(g.points)
                 ),
-                AMBER,
+                t.amber,
             ));
         }
         if let Some(path) = at("go_on") {
@@ -560,22 +561,31 @@ impl WeekChart {
                     tenth(Paths(&path).height_at(x)),
                     tenth(g.gap)
                 ),
-                GREEN,
+                t.green,
             ));
         }
         if let Some(from) = l["quiet"].as_f64() {
-            rows.push(("No pause", format!("from {}", WeekAxis::when(from)), TEXT2));
+            rows.push((
+                "No pause",
+                format!("from {}", WeekAxis::when(from)),
+                t.muted,
+            ));
         }
         if let Some(from) = l["free"].as_f64() {
-            rows.push(("No limit", format!("from {}", WeekAxis::when(from)), TEXT2));
+            rows.push((
+                "No limit",
+                format!("from {}", WeekAxis::when(from)),
+                t.muted,
+            ));
         }
         if let Some(ring) = point(&l["ring"]) {
-            rows.push(("Builds go on", WeekAxis::when(ring[0]), GREEN));
+            rows.push(("Builds go on", WeekAxis::when(ring[0]), t.green));
         }
         rows
     }
 
     pub fn day_split(ui: &mut Ui, u: &Usage, d: &Value) {
+        let t = theme::tokens(ui.ctx());
         let used = d["who"]["total"]["all"]
             .as_f64()
             .or_else(|| points(&d["used"]).last().map(|p| p[1]))
@@ -585,19 +595,19 @@ impl WeekChart {
         ui.label(
             RichText::new(Self::day_name(u, d))
                 .font(semibold(SMALL))
-                .color(TEXT),
+                .color(t.text),
         );
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             ui.label(
                 RichText::new(format!("{used:.1} % used,"))
                     .font(regular(SMALL))
-                    .color(TEXT2),
+                    .color(t.muted),
             );
             let (words, colour) = if over {
-                ("over", AMBER)
+                ("over", t.amber)
             } else {
-                ("under", GREEN)
+                ("under", t.green)
             };
             ui.label(
                 RichText::new(format!("{diff:.1} % {words}"))
@@ -607,7 +617,7 @@ impl WeekChart {
             ui.label(
                 RichText::new(format!("the {allowed:.1} % allowed"))
                     .font(regular(SMALL))
-                    .color(TEXT2),
+                    .color(t.muted),
             );
         });
         let total = &d["who"]["total"];
@@ -616,18 +626,18 @@ impl WeekChart {
             .spacing([12.0, 2.0])
             .show(ui, |ui| {
                 for (name, key, colour) in [
-                    ("Builds", "builds", BUILDS),
-                    ("Your sessions", "sessions", SESSIONS),
-                    ("PR Watch", "prwatch", PRWATCH),
+                    ("Builds", "builds", t.builds),
+                    ("Your sessions", "sessions", t.sessions),
+                    ("PR Watch", "prwatch", t.prwatch),
                 ] {
                     ui.horizontal(|ui| {
                         swatch(ui, &Swatch::band(name, colour));
-                        ui.label(RichText::new(name).font(regular(SMALL)).color(TEXT2));
+                        ui.label(RichText::new(name).font(regular(SMALL)).color(t.muted));
                     });
                     ui.label(
                         RichText::new(format!("{:.1} %", num(total, key)))
                             .font(semibold(SMALL))
-                            .color(TEXT),
+                            .color(t.text),
                     );
                     ui.end_row();
                 }

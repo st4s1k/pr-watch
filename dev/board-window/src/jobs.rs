@@ -13,7 +13,6 @@ use crate::run::{cmd, Cmd};
 use crate::runners::{share, share_words, Share};
 use crate::sessionview::{Target, View};
 use crate::tables::{head_cell, inset, HEAD_HIGH};
-use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
@@ -21,6 +20,7 @@ use eframe::egui::{self, Align, Layout, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
+use prw_ui::theme::{self, regular, Tone, BODY, CONTROL_HIGH};
 
 pub struct Jobs;
 
@@ -134,6 +134,7 @@ impl Jobs {
     }
 
     fn table(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let shares = shares_of(&b.read);
         let rows: Vec<(Job, Share)> = jobs_of(&b.read)
             .into_iter()
@@ -194,7 +195,7 @@ impl Jobs {
                                         ui.add_space(8.0 + ui.spacing().item_spacing.x);
                                     }
                                     ui.add(
-                                        egui::Label::new(RichText::new(name).color(TEXT3))
+                                        egui::Label::new(RichText::new(name).color(t.faint))
                                             .truncate(),
                                     );
                                 });
@@ -203,9 +204,9 @@ impl Jobs {
                         .body(|mut body| {
                             for (j, s) in rows {
                                 let tone = match (j.paused, j.running) {
-                                    (true, _) => Tone::Warn,
-                                    (false, true) => Tone::Good,
-                                    (false, false) => Tone::Plain,
+                                    (true, _) => Tone::Amber,
+                                    (false, true) => Tone::Green,
+                                    (false, false) => Tone::Muted,
                                 };
                                 body.row(CONTROL_HIGH, |mut row| {
                                     row.col(|ui| {
@@ -245,12 +246,12 @@ impl Jobs {
                                     });
                                     row.col(|ui| Self::session_cell(ui, b, &j.key));
                                     row.col(|ui| {
-                                        dot(ui, tone.colour(), true);
-                                        ui.label(RichText::new(&j.name).color(TEXT));
+                                        dot(ui, tone.colour(t), true);
+                                        ui.label(RichText::new(&j.name).color(t.text));
                                     });
                                     row.col(|ui| {
                                         let res =
-                                            ui.label(RichText::new(&j.state).color(tone.colour()));
+                                            ui.label(RichText::new(&j.state).color(tone.colour(t)));
                                         if !j.tip.is_empty() {
                                             res.on_hover_text(&j.tip);
                                         }
@@ -259,7 +260,7 @@ impl Jobs {
                                         if let Some(why) = &j.why {
                                             ui.add(
                                                 egui::Label::new(
-                                                    RichText::new(why).color(Tone::Bad.colour()),
+                                                    RichText::new(why).color(Tone::Red.colour(t)),
                                                 )
                                                 .truncate()
                                                 .show_tooltip_when_elided(false),
@@ -269,9 +270,9 @@ impl Jobs {
                                             let res = ui.add(
                                                 egui::Label::new(RichText::new(&j.last).color(
                                                     match j.last_tone {
-                                                        LastTone::Plain => TEXT2,
-                                                        LastTone::Good => Tone::Good.colour(),
-                                                        LastTone::Bad => Tone::Bad.colour(),
+                                                        LastTone::Plain => t.muted,
+                                                        LastTone::Good => Tone::Green.colour(t),
+                                                        LastTone::Bad => Tone::Red.colour(t),
                                                     },
                                                 ))
                                                 .truncate()
@@ -288,7 +289,7 @@ impl Jobs {
                                         if j.why.is_none() {
                                             let res = ui.add(
                                                 egui::Label::new(
-                                                    RichText::new(&j.next).color(TEXT2),
+                                                    RichText::new(&j.next).color(t.muted),
                                                 )
                                                 .truncate()
                                                 .show_tooltip_when_elided(false),

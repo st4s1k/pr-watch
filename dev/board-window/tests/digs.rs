@@ -5,7 +5,7 @@ use prw_dev::digscard::DigsCard;
 use prw_dev::loops::digs::{in_order, start_with, step, Dig, DigWorld, Real, DIG};
 use prw_dev::reader::gateheld::GatePause;
 use prw_dev::session::End;
-use prw_dev::theme::Tone;
+use prw_ui::theme::Tone;
 use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
@@ -252,7 +252,7 @@ fn a_running_dig_says_running_and_its_minutes() {
     d.state = Dig::RUNNING.into();
     assert_eq!(
         DigsCard::words(&d, None, Some(13), None),
-        [("Running · 13 min".to_string(), Tone::Good)]
+        [("Running · 13 min".to_string(), Tone::Green)]
     );
     assert_eq!(
         DigsCard::words(&d, None, None, None),
@@ -269,7 +269,7 @@ fn a_gated_dig_says_the_usage_gate_and_when() {
     assert_eq!(
         DigsCard::words(&dig("a", "x"), None, None, Some(&gate)),
         [
-            ("Waits for the usage gate".to_string(), Tone::Warn),
+            ("Waits for the usage gate".to_string(), Tone::Amber),
             ("back 17:35".to_string(), Tone::Plain)
         ]
     );

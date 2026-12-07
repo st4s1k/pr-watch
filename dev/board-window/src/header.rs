@@ -3,10 +3,10 @@ use crate::loadmeter;
 use crate::read::text;
 use crate::restart;
 use crate::status;
-use crate::theme::{regular, semibold, BODY, GREEN, RED, SMALL, TEXT, TEXT2, TEXT3, TITLE};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Align, Label, Layout, RichText, Ui};
+use prw_ui::theme::{self, regular, semibold, BODY, SMALL};
 
 const FOLLOWS: &str = "follows changes";
 const SUBTITLE: &str = "What the development flow runs";
@@ -47,9 +47,10 @@ impl Header {
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let ctx = ui.ctx().clone();
         let now = text(&b.read, "now").to_string();
-        let fixed = Widths::text(&ctx, "pr-watch dev", semibold(TITLE))
+        let fixed = Widths::text(&ctx, "pr-watch dev", semibold(BODY))
             + Widths::text(&ctx, "Read failed", regular(BODY))
             + 8.0
             + restart::width(&ctx, b)
@@ -72,17 +73,17 @@ impl Header {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(4.0);
                 if follows {
-                    ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(TEXT3));
+                    ui.label(RichText::new(FOLLOWS).font(regular(SMALL)).color(t.faint));
                 }
                 if time {
-                    ui.label(RichText::new(&now).font(semibold(BODY)).color(TEXT2));
+                    ui.label(RichText::new(&now).font(semibold(BODY)).color(t.muted));
                 }
                 let (words, colour) = if b.read_failed {
-                    ("Read failed", RED)
+                    ("Read failed", t.red)
                 } else if b.read.is_null() {
-                    ("Reading", TEXT3)
+                    ("Reading", t.faint)
                 } else {
-                    ("Live", GREEN)
+                    ("Live", t.green)
                 };
                 ui.label(RichText::new(words).color(colour));
                 dot(ui, colour, true);
@@ -101,13 +102,13 @@ impl Header {
                     ui.add(
                         Label::new(
                             RichText::new("pr-watch dev")
-                                .font(semibold(TITLE))
-                                .color(TEXT),
+                                .font(semibold(BODY))
+                                .color(t.text),
                         )
                         .truncate(),
                     );
                     if subtitle {
-                        ui.add(Label::new(RichText::new(SUBTITLE).color(TEXT3)).truncate());
+                        ui.add(Label::new(RichText::new(SUBTITLE).color(t.faint)).truncate());
                     }
                 });
             })
@@ -115,19 +116,20 @@ impl Header {
     }
 
     fn week(ui: &mut Ui, b: &Board) {
+        let t = theme::tokens(ui.ctx());
         let u = crate::read::usage(&b.read);
         let (figure, colour) = match u.used() {
             Some(used) => (
                 format!("{used:.1} %"),
-                crate::usage::UsageCard::tone(&u).colour(),
+                crate::usage::UsageCard::tone(&u).colour(t),
             ),
-            None => ("-".into(), TEXT3),
+            None => ("-".into(), t.faint),
         };
         let name = u
             .line()
             .filter(|l| !l.plan.is_empty())
             .map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
-        let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(TEXT2));
+        let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(t.muted));
         atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
         let r = ui.add(prw_ui::controls::button(atoms).frame_when_inactive(false));
         egui::Popup::from_toggle_button_response(&r)

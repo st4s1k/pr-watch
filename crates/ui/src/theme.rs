@@ -1,5 +1,5 @@
 use egui::{
-    self, Color32, Context, CornerRadius, FontFamily, FontId, Id, Shadow, Stroke, TextStyle, Theme,
+    self, Color32, Context, CornerRadius, FontFamily, FontId, Id, Stroke, TextStyle, Theme,
 };
 use num_traits::ToPrimitive;
 
@@ -98,54 +98,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
     guide: Color32::from_rgb(0x75, 0x7f, 0x81),
     band_line: Color32::from_rgb(0x3f, 0x46, 0x49),
-};
-
-pub const DEVBOARD: Palette = Palette {
-    chrome: Color32::from_rgb(0x1b, 0x1e, 0x25),
-    side: Color32::from_rgb(0x1b, 0x1e, 0x25),
-    bg: Color32::from_rgb(0x1b, 0x1e, 0x25),
-    head: Color32::from_rgb(0x24, 0x29, 0x33),
-    story_band: Color32::from_rgb(0x2a, 0x30, 0x3c),
-    stripe: Color32::from_rgb(0x21, 0x25, 0x2e),
-    panel: Color32::from_rgb(0x2f, 0x35, 0x41),
-    raised: Color32::from_rgb(0x2f, 0x35, 0x41),
-    code_bg: Color32::from_rgb(0x13, 0x15, 0x1b),
-    well: Color32::from_rgb(0x16, 0x19, 0x20),
-    edge: Color32::from_rgb(0x40, 0x48, 0x57),
-    hair: Color32::from_rgb(0x40, 0x48, 0x57),
-    raised_edge: Color32::from_rgb(0x45, 0x4d, 0x5d),
-    window_edge: Color32::from_rgb(0x4d, 0x56, 0x68),
-    selected: Color32::from_rgb(0x38, 0x40, 0x52),
-    hover: Color32::from_rgb(0x30, 0x37, 0x47),
-    text: Color32::from_rgb(0xe7, 0xe9, 0xee),
-    muted: Color32::from_rgb(0xa3, 0xa9, 0xb6),
-    faint: Color32::from_rgb(0x92, 0x99, 0xa9),
-    dim: Color32::from_rgb(0x63, 0x6a, 0x78),
-    blue: Color32::from_rgb(0x93, 0xa5, 0xff),
-    amber: Color32::from_rgb(0xf0, 0xb4, 0x4c),
-    green: Color32::from_rgb(0x5e, 0xc9, 0x86),
-    red: Color32::from_rgb(0xf2, 0x73, 0x80),
-    violet: Color32::from_rgb(0xa8, 0x8c, 0xff),
-    builds: Color32::from_rgb(0x5a, 0x9b, 0xf2),
-    prwatch: Color32::from_rgb(0x46, 0xc4, 0xd8),
-    sessions: Color32::from_rgb(0xf0, 0x89, 0x61),
-    on_green: Color32::from_rgb(0x0d, 0x1a, 0x08),
-    green_wash: Color32::from_rgb(0x23, 0x37, 0x32),
-    green_edge: Color32::from_rgb(0x35, 0x58, 0x48),
-    blue_wash: Color32::from_rgb(0x26, 0x2e, 0x47),
-    blue_edge: Color32::from_rgb(0x41, 0x4f, 0x7a),
-    red_wash: Color32::from_rgb(0x3e, 0x23, 0x2b),
-    red_edge: Color32::from_rgb(0x8a, 0x48, 0x52),
-    hovered_fill: Color32::from_rgb(0x30, 0x37, 0x47),
-    active_fill: Color32::from_rgb(0x38, 0x40, 0x52),
-    active_weak: Color32::from_rgb(0x44, 0x4c, 0x5e),
-    knob: Color32::from_rgb(0xff, 0xff, 0xff),
-    on_chrome: Color32::from_rgb(0xe7, 0xe9, 0xee),
-    on_chrome_muted: Color32::from_rgb(0xa3, 0xa9, 0xb6),
-    chrome_hover: Color32::from_rgb(0x30, 0x37, 0x47),
-    chrome_active: Color32::from_rgb(0x38, 0x40, 0x52),
-    guide: Color32::from_rgb(0x73, 0x7a, 0x8a),
-    band_line: Color32::from_rgb(0x51, 0x58, 0x66),
 };
 
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
@@ -706,6 +658,8 @@ pub enum Tone {
     Amber,
     Green,
     Red,
+    Violet,
+    Teal,
 }
 
 impl Tone {
@@ -717,6 +671,8 @@ impl Tone {
             Tone::Amber => t.amber,
             Tone::Green => t.green,
             Tone::Red => t.red,
+            Tone::Violet => t.violet,
+            Tone::Teal => t.prwatch,
         }
     }
 }
@@ -733,6 +689,8 @@ impl Palette {
             Tone::Green => hex(0xd4_ff_de),
             Tone::Amber => hex(0xff_f5_cc),
             Tone::Red => hex(0xff_f0_f0),
+            Tone::Violet => hex(0xee_e6_ff),
+            Tone::Teal => hex(0xd6_fb_ff),
         }
     }
 }
@@ -841,155 +799,4 @@ pub fn install(ctx: &Context, palette: &'static Palette) {
         w.active = state(p.active_fill, p.raised_edge);
         w.open = state(p.raised, p.raised_edge);
     });
-}
-
-pub fn install_board(ctx: &Context) {
-    let p = &DEVBOARD;
-    ctx.data_mut(|d| d.insert_temp(palette_id(), p));
-    ctx.set_theme(Theme::Dark);
-    ctx.style_mut_of(Theme::Dark, |s| {
-        s.text_styles = [
-            (TextStyle::Small, regular(SMALL)),
-            (TextStyle::Body, regular(BODY)),
-            (TextStyle::Button, regular(BODY)),
-            (TextStyle::Monospace, FontId::monospace(12.0)),
-            (TextStyle::Heading, semibold(HEADING)),
-        ]
-        .into();
-        s.animation_time = 0.14;
-        s.interaction.selectable_labels = false;
-
-        let sp = &mut s.spacing;
-        sp.item_spacing = GAP;
-        sp.button_padding = egui::vec2(7.0, 2.0);
-        sp.interact_size = egui::vec2(CONTROL_HIGH, CONTROL_HIGH);
-        sp.indent = 14.0;
-        sp.icon_width = 14.0;
-        sp.icon_width_inner = 8.0;
-        sp.icon_spacing = 5.0;
-        sp.combo_height = 280.0;
-        sp.menu_margin = egui::Margin::same(4);
-        sp.window_margin = egui::Margin::same(8);
-        sp.tooltip_width = 460.0;
-        sp.scroll = egui::style::ScrollStyle::floating();
-        sp.scroll.kinetic.rubber_band = false;
-
-        let v = &mut s.visuals;
-        *v = egui::Visuals::dark();
-        v.panel_fill = p.bg;
-        v.window_fill = p.raised;
-        v.extreme_bg_color = p.raised;
-        v.faint_bg_color = p.stripe;
-        v.code_bg_color = p.code_bg;
-        v.window_stroke = Stroke::new(1.0, p.window_edge);
-        v.window_corner_radius = CornerRadius::same(CARD_CORNER);
-        v.menu_corner_radius = CornerRadius::same(CONTROL_CORNER);
-        v.window_shadow = Shadow {
-            offset: [0, 4],
-            blur: 12,
-            spread: 0,
-            color: Color32::from_black_alpha(130),
-        };
-        v.popup_shadow = Shadow {
-            offset: [0, 2],
-            blur: 8,
-            spread: 0,
-            color: Color32::from_black_alpha(110),
-        };
-        v.hyperlink_color = p.blue;
-        v.warn_fg_color = p.amber;
-        v.error_fg_color = p.red;
-        v.weak_text_color = Some(p.faint);
-        v.selection.bg_fill =
-            Color32::from_rgba_unmultiplied(p.blue.r(), p.blue.g(), p.blue.b(), 52);
-        v.selection.stroke = Stroke::new(1.0, p.blue);
-        v.collapsing_header_frame = false;
-        v.indent_has_left_vline = false;
-        v.striped = false;
-        v.image_loading_spinners = false;
-
-        let state =
-            |bg: Color32, weak: Color32, edge: Color32, fg: Color32| egui::style::WidgetVisuals {
-                bg_fill: bg,
-                weak_bg_fill: weak,
-                bg_stroke: Stroke::new(1.0, edge),
-                corner_radius: CornerRadius::same(CONTROL_CORNER),
-                fg_stroke: Stroke::new(1.0, fg),
-                expansion: 0.0,
-            };
-        let w = &mut v.widgets;
-        w.noninteractive = state(p.bg, p.bg, p.hair, p.text);
-        w.inactive = state(p.raised, Color32::TRANSPARENT, Color32::TRANSPARENT, p.text);
-        w.hovered = state(p.hovered_fill, p.hovered_fill, Color32::TRANSPARENT, p.text);
-        w.active = state(p.active_fill, p.active_weak, Color32::TRANSPARENT, p.knob);
-        w.open = state(p.raised, p.raised, p.hair, p.text);
-    });
-}
-
-pub mod board {
-    pub use super::{
-        regular, semibold, BAR_GAP, BODY, CARD_CORNER, CONTROL_CORNER, CONTROL_HIGH, GAP, HEADING,
-        ICON_BOX, LANE, MARK_BOX, NO_GAP, PILL_CORNER, SMALL, SMALL_GAP,
-    };
-    use super::{Color32, Context, Palette, DEVBOARD};
-
-    pub const TITLE: f32 = BODY;
-
-    pub const SURFACE: Color32 = DEVBOARD.bg;
-    pub const COLUMNS: Color32 = DEVBOARD.head;
-    pub const STRIPE: Color32 = DEVBOARD.stripe;
-    pub const RAISED: Color32 = DEVBOARD.raised;
-    pub const LINE: Color32 = DEVBOARD.hair;
-    pub const RAISED_EDGE: Color32 = DEVBOARD.raised_edge;
-
-    pub const TEXT: Color32 = DEVBOARD.text;
-    pub const TEXT2: Color32 = DEVBOARD.muted;
-    pub const TEXT3: Color32 = DEVBOARD.faint;
-    pub const DIM: Color32 = DEVBOARD.dim;
-
-    pub const ACCENT: Color32 = DEVBOARD.blue;
-    pub const GREEN: Color32 = DEVBOARD.green;
-    pub const AMBER: Color32 = DEVBOARD.amber;
-    pub const RED: Color32 = DEVBOARD.red;
-    pub const VIOLET: Color32 = DEVBOARD.violet;
-    pub const BUILDS: Color32 = DEVBOARD.builds;
-    pub const PRWATCH: Color32 = DEVBOARD.prwatch;
-    pub const SESSIONS: Color32 = DEVBOARD.sessions;
-
-    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-    pub enum Tone {
-        Plain,
-        Accent,
-        Good,
-        Warn,
-        Bad,
-        Vip,
-        Later,
-    }
-
-    impl Tone {
-        pub fn colour(self) -> Color32 {
-            self.colour_in(&DEVBOARD)
-        }
-
-        pub fn colour_in(self, t: &Palette) -> Color32 {
-            match self {
-                Tone::Plain => t.muted,
-                Tone::Accent => t.blue,
-                Tone::Good => t.green,
-                Tone::Warn => t.amber,
-                Tone::Bad => t.red,
-                Tone::Vip => t.violet,
-                Tone::Later => t.prwatch,
-            }
-        }
-
-        pub fn wash(self, how_much: f32) -> Color32 {
-            self.colour().gamma_multiply(how_much)
-        }
-    }
-
-    pub fn style(ctx: &Context) {
-        super::install_board(ctx);
-    }
 }

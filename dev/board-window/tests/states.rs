@@ -5,14 +5,14 @@ use eframe::egui::{accesskit::Role, Color32, Rect};
 use egui_kittest::kittest::{By, Queryable};
 use prw_dev::reader::holds::How;
 use prw_dev::reader::runner::{self, State};
-use prw_dev::theme::Tone;
 use prw_dev::Error;
 use prw_dev::{Board, Recorder};
+use prw_ui::theme::{Tone, SPRING_NIGHT};
 use serde_json::{json, Value};
 
-const GREEN: Color32 = Color32::from_rgb(0x5e, 0xc9, 0x86);
-const AMBER: Color32 = Color32::from_rgb(0xf0, 0xb4, 0x4c);
-const TEXT2: Color32 = Color32::from_rgb(0xa3, 0xa9, 0xb6);
+const GREEN: Color32 = SPRING_NIGHT.green;
+const AMBER: Color32 = SPRING_NIGHT.amber;
+const TEXT2: Color32 = SPRING_NIGHT.muted;
 
 const LANES: [&str; 5] = ["queue", "bugs", "testfix", "tools", "refactor"];
 const NAMES: [&str; 5] = ["App features", "App bugs", "Tests", "Tools", "Refactor"];
@@ -169,7 +169,7 @@ fn each_state_has_one_colour() {
 
 #[test]
 fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
-    let red = Tone::Bad.colour();
+    let red = Tone::Red.colour(&SPRING_NIGHT);
     let why = "ps: exit 1: operation not permitted";
     let mut r = read();
     for lane in LANES {

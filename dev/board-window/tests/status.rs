@@ -11,8 +11,8 @@ use prw_dev::header::Header;
 use prw_dev::live::Live;
 use prw_dev::loadmeter::Meter;
 use prw_dev::reader::stuck::{StuckRow, Tone as Row};
-use prw_dev::theme::{Tone, AMBER, RED, TEXT};
 use prw_dev::{summary, Board};
+use prw_ui::theme::{Tone, SPRING_NIGHT};
 use serde_json::{json, Value};
 use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::channel;
@@ -74,11 +74,11 @@ fn find<'a>(all: &'a [Text], words: &str) -> Option<&'a Text> {
 fn a_calm_read_is_a_plain_status_and_two_unread_lines_are_amber_with_a_count() {
     let h = drawn(saved(), WIDE);
     assert_eq!(status(&h), "Status");
-    assert_eq!(summary(&Board::new(saved())), (0, Tone::Good));
+    assert_eq!(summary(&Board::new(saved())), (0, Tone::Green));
     let word = find(&header(&h), "Status")
         .expect("no Status in the header")
         .colour;
-    assert_eq!(word, TEXT, "all fine: plain words");
+    assert_eq!(word, SPRING_NIGHT.text, "all fine: plain words");
     assert_eq!(
         texts_and_dots(&h)
             .0
@@ -98,8 +98,11 @@ fn a_calm_read_is_a_plain_status_and_two_unread_lines_are_amber_with_a_count() {
     );
     let h = drawn(r.clone(), WIDE);
     assert_eq!(status(&h), "Status 2");
-    assert_eq!(summary(&Board::new(r)), (2, Tone::Warn));
-    assert_eq!(find(&header(&h), "Status").unwrap().colour, AMBER);
+    assert_eq!(summary(&Board::new(r)), (2, Tone::Amber));
+    assert_eq!(
+        find(&header(&h), "Status").unwrap().colour,
+        SPRING_NIGHT.amber
+    );
 }
 
 #[test]
@@ -108,24 +111,27 @@ fn the_watchdog_off_is_red_and_counted_once_and_plain_under_a_stop() {
     watchdog(&mut r, |w| w.running = Ok(false));
     let mut h = drawn(r.clone(), WIDE);
     assert_eq!(status(&h), "Status 1");
-    assert_eq!(summary(&Board::new(r.clone())), (1, Tone::Bad));
-    assert_eq!(find(&header(&h), "Status").unwrap().colour, RED);
+    assert_eq!(summary(&Board::new(r.clone())), (1, Tone::Red));
+    assert_eq!(
+        find(&header(&h), "Status").unwrap().colour,
+        SPRING_NIGHT.red
+    );
     open_status(&mut h);
     h.get_by_label_contains("Off: nothing finds stuck items");
     set_stop(&mut r, prw_dev::reader::holds::How::Now);
     let h = drawn(r.clone(), WIDE);
     assert_eq!(status(&h), "Status");
-    assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
+    assert_eq!(summary(&Board::new(r)), (0, Tone::Green));
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Ok(false));
     hold(&mut r, |h| h.off = vec!["watchdog".into()]);
-    assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
+    assert_eq!(summary(&Board::new(r)), (0, Tone::Green));
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Ok(false));
     for lane in ["queue", "bugs", "testfix", "tools", "refactor"] {
         runner(&mut r, lane, |x| x.running = false);
     }
-    assert_eq!(summary(&Board::new(r)), (0, Tone::Good));
+    assert_eq!(summary(&Board::new(r)), (0, Tone::Green));
     let mut r = saved();
     watchdog(&mut r, |w| w.running = Err("ps: exit 1".into()));
     set_unread(&mut r, &["Watchdog: ps: exit 1"]);
@@ -173,7 +179,7 @@ fn a_node_row_shows_its_words_in_the_popup() {
 #[test]
 fn before_the_first_read_it_is_a_plain_status_never_a_red_one() {
     let b = Board::new(Value::Null);
-    assert_eq!(summary(&b), (0, Tone::Good));
+    assert_eq!(summary(&b), (0, Tone::Green));
     let h = drawn_from(b, WIDE);
     assert_eq!(status(&h), "Status");
 }
@@ -353,13 +359,13 @@ fn health_row_reads_the_saved_problems() {
     let clear = row(json!({"Ok": []}));
     assert_eq!(
         (clear.state.as_str(), clear.things, clear.tone),
-        ("No problems", 0, Tone::Good)
+        ("No problems", 0, Tone::Green)
     );
 
     let one = row(json!({"Ok": [found("Dev", "disk is 91 % full", true, "")]}));
     assert_eq!(
         (one.state.as_str(), one.tone, one.things),
-        ("1 problem", Tone::Warn, 1)
+        ("1 problem", Tone::Amber, 1)
     );
     assert_eq!(one.more, " \u{b7} clears by itself");
     assert!(
@@ -373,7 +379,7 @@ fn health_row_reads_the_saved_problems() {
     );
     assert_eq!(
         (fault.state.as_str(), fault.tone),
-        ("2 problems", Tone::Bad)
+        ("2 problems", Tone::Red)
     );
     assert_eq!(fault.more, " \u{b7} 1 needs the dev chat");
     assert_eq!(
@@ -393,7 +399,7 @@ fn health_row_reads_the_saved_problems() {
     let unread = row(json!({"Err": "healthlook.json: broken"}));
     assert_eq!(
         (unread.state.as_str(), unread.tone),
-        ("Not read", Tone::Bad)
+        ("Not read", Tone::Red)
     );
 }
 
@@ -477,7 +483,7 @@ fn source_row_names_the_active_source_and_matches_picker_notes() {
     s.agy.keys.gemini = false;
     let second = source_check(&s);
     assert_eq!(second.state, "Gemini subscription");
-    assert_eq!(second.tone, Tone::Warn);
+    assert_eq!(second.tone, Tone::Amber);
     assert_eq!(second.things, 0);
     let expected: Vec<String> = Step::ALL
         .iter()

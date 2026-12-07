@@ -275,7 +275,7 @@ fn the_week_row_keeps_its_reset_whole() {
             "both pills at {window}"
         );
         let label = h.get_by_label(reset).rect();
-        let font = prw_dev::theme::regular(prw_dev::theme::BODY);
+        let font = prw_ui::theme::regular(prw_ui::theme::BODY);
         let whole = h.ctx.fonts_mut(|f| {
             f.layout_no_wrap(reset.into(), font, egui::Color32::WHITE)
                 .size()
@@ -309,7 +309,7 @@ fn a_failed_usage_call_shows_red_not_0() {
         .iter()
         .find(|x| x.words == why)
         .expect("the reason is drawn");
-    assert_eq!(red.colour, prw_dev::theme::RED);
+    assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
     for made_up in [
         "0.0 %",
         "Resets",
@@ -337,7 +337,7 @@ fn a_series_that_does_not_read_is_red_where_the_chart_would_be() {
         .iter()
         .find(|x| x.words == why)
         .expect("the reason is drawn");
-    assert_eq!(red.colour, prw_dev::theme::RED);
+    assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
     assert!(!shows(&h, "Week used"), "no chart legend with no week");
     assert!(shows(&h, "builds may use"), "no mode pick with no series");
 }
@@ -384,7 +384,7 @@ fn the_share_column_says_reading_unknown_or_a_number() {
         .iter()
         .find(|x| x.words == "unknown")
         .expect("unknown");
-    assert_eq!(unknown.colour, prw_dev::theme::RED);
+    assert_eq!(unknown.colour, prw_ui::theme::SPRING_NIGHT.red);
     let mut r = saved();
     r["shares"] = serde_json::json!(Ok::<_, String>(Some(ByRunner {
         runner: one,
@@ -505,7 +505,7 @@ fn runs_out_shows_a_time_in_share_mode_when_the_week_goes_past_100_before_the_re
             });
         assert_eq!(
             time.colour,
-            prw_dev::theme::RED,
+            prw_ui::theme::SPRING_NIGHT.red,
             "{mode:?}: the run-out time is not red"
         );
     }
@@ -520,7 +520,7 @@ fn a_week_that_lasts_says_not_before_the_reset() {
         prw_dev::usage::UsageCard::runs_words(&u, "Mon 09:00"),
         (
             "Not before Mon 09:00".to_string(),
-            prw_dev::theme::Tone::Good
+            prw_ui::theme::Tone::Green
         )
     );
 }
@@ -560,7 +560,7 @@ fn runs_out_says_out_at_100() {
     let u = prw_dev::read::usage(&r);
     assert_eq!(
         prw_dev::usage::UsageCard::runs_words(&u, "Mon 09:00"),
-        ("Out".to_string(), prw_dev::theme::Tone::Bad),
+        ("Out".to_string(), prw_ui::theme::Tone::Red),
         "{mode:?}"
     );
     let h = drawn_from(Board::new(r), WIDE);
@@ -568,7 +568,7 @@ fn runs_out_says_out_at_100() {
         .into_iter()
         .find(|x| x.words == "Out")
         .unwrap_or_else(|| panic!("{mode:?}: no Out on the card"));
-    assert_eq!(out.colour, prw_dev::theme::RED, "{mode:?}");
+    assert_eq!(out.colour, prw_ui::theme::SPRING_NIGHT.red, "{mode:?}");
 }
 
 #[test]
@@ -583,7 +583,7 @@ fn runs_out_finds_an_hour_with_the_builds_paused() {
     assert!((81.8..=82.6).contains(&out), "{mode:?}: out at {out}");
     let (words, tone) =
         prw_dev::usage::UsageCard::runs_words(&prw_dev::read::usage(&r), "Mon 09:00");
-    assert_eq!(tone, prw_dev::theme::Tone::Bad, "{mode:?}: {words}");
+    assert_eq!(tone, prw_ui::theme::Tone::Red, "{mode:?}: {words}");
     assert!(
         words != "Out" && !words.starts_with("Not"),
         "{mode:?}: {words}"

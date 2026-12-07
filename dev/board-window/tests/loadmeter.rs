@@ -1,7 +1,7 @@
 use eframe::egui::vec2;
 use egui_kittest::Harness;
 use prw_dev::loadmeter::{draw, limit_from, top, Meter};
-use prw_dev::theme::{AMBER, RED, TEXT3};
+use prw_ui::theme::SPRING_NIGHT;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -16,9 +16,17 @@ fn on_ten(load: f32) -> Meter {
 
 #[test]
 fn the_cells_and_the_colour_follow_the_load() {
-    for (load, cells, colour) in [(3.0, 2, TEXT3), (12.0, 6, AMBER), (58.0, 10, RED)] {
+    for (load, cells, colour) in [
+        (3.0, 2, SPRING_NIGHT.faint),
+        (12.0, 6, SPRING_NIGHT.amber),
+        (58.0, 10, SPRING_NIGHT.red),
+    ] {
         let m = on_ten(load);
-        assert_eq!((m.cells(), m.colour()), (cells, colour), "load {load}");
+        assert_eq!(
+            (m.cells(), m.colour(&SPRING_NIGHT)),
+            (cells, colour),
+            "load {load}"
+        );
     }
 }
 

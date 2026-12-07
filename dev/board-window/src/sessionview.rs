@@ -6,13 +6,13 @@ use crate::controls::Controls;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
-use crate::theme::{GREEN, RED, TEXT, TEXT2, TEXT3};
 use crate::wheel::Wheel;
 use crate::Board;
 use eframe::egui::{
     self, scroll_area::ScrollSource, vec2, Align, Label, Layout, RichText, ScrollArea, Ui,
 };
 use prw_ui::icons::Icon;
+use prw_ui::theme;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -347,12 +347,13 @@ impl View {
     }
 
     fn show(&mut self, ui: &mut Ui, high: f32, selected: bool) -> (f32, Option<egui::Rect>) {
+        let t = theme::tokens(ui.ctx());
         if let Some(said) = &self.said {
-            ui.label(RichText::new(said).color(TEXT3));
+            ui.label(RichText::new(said).color(t.faint));
             return (0.0, None);
         }
         if self.steps.is_empty() {
-            ui.label(RichText::new("No steps yet.").color(TEXT3));
+            ui.label(RichText::new("No steps yet.").color(t.faint));
         }
         let wheel = ScrollSource {
             mouse_wheel: selected,
@@ -385,6 +386,7 @@ impl View {
 }
 
 fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
+    let t = theme::tokens(ui.ctx());
     let words = matches!(step.word.as_str(), "reply" | "think" | "prompt");
     let mono = !words;
     let more = step.whole != step.head || step.lines.len() > SHOWN;
@@ -392,11 +394,11 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
     ui.horizontal_top(|ui| {
         column(ui, TIME, |ui| {
             if time {
-                ui.label(RichText::new(&step.at).color(TEXT3));
+                ui.label(RichText::new(&step.at).color(t.faint));
             }
         });
         column(ui, WORD, |ui| {
-            ui.label(RichText::new(&step.word).color(if step.error { RED } else { TEXT3 }));
+            ui.label(RichText::new(&step.word).color(if step.error { t.red } else { t.faint }));
         });
         column(ui, MARK, |ui| {
             if more {
@@ -409,7 +411,7 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
             }
         });
         let loud = matches!(step.word.as_str(), "reply" | "prompt");
-        let head = RichText::new(&step.head).color(if loud { TEXT } else { TEXT2 });
+        let head = RichText::new(&step.head).color(if loud { t.text } else { t.muted });
         if words {
             ui.add(Label::new(head).wrap().selectable(true));
         } else {
@@ -420,7 +422,7 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
     let hang = TIME + WORD + MARK + 3.0 * ui.spacing().item_spacing.x;
     let below = |ui: &mut Ui| {
         if open && step.whole != step.head {
-            line(ui, &step.whole, TEXT3, mono);
+            line(ui, &step.whole, t.faint, mono);
         }
         let shown = if open {
             step.lines.len()
@@ -429,9 +431,9 @@ fn row(ui: &mut Ui, i: usize, step: &Step, open: bool, time: bool) -> bool {
         };
         for (tone, words) in &step.lines[..shown] {
             let colour = match (step.error, tone) {
-                (true, _) | (_, Tone::Minus) => RED,
-                (_, Tone::Plus) => GREEN,
-                (_, Tone::Plain) => TEXT3,
+                (true, _) | (_, Tone::Minus) => t.red,
+                (_, Tone::Plus) => t.green,
+                (_, Tone::Plain) => t.faint,
             };
             line(ui, words, colour, mono);
         }

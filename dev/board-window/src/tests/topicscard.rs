@@ -27,7 +27,7 @@ fn heading_counts_each_state_word_in_order() {
         .map(|f| (f.value, f.what, f.tone, f.lit))
         .collect();
     let want = vec![
-        ("1".to_string(), "asking".to_string(), Tone::Warn, true),
+        ("1".to_string(), "asking".to_string(), Tone::Amber, true),
         ("1".to_string(), "open".to_string(), Tone::Plain, false),
         ("2".to_string(), "waiting".to_string(), Tone::Plain, false),
         ("1".to_string(), "digging".to_string(), Tone::Plain, false),
@@ -46,7 +46,7 @@ fn heading_counts_high_first() {
         .into_iter()
         .map(|f| (f.value, f.what, f.tone))
         .collect();
-    assert_eq!(got[0], ("1".to_string(), "high".to_string(), Tone::Vip));
+    assert_eq!(got[0], ("1".to_string(), "high".to_string(), Tone::Violet));
     assert_eq!(got.len(), 3);
 }
 

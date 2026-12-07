@@ -11,7 +11,7 @@ use eframe::egui::{
 use prw_ui::controls::{self, Barred};
 use prw_ui::parts;
 use prw_ui::spin::Spin;
-use prw_ui::theme::{self, board::Tone as BoardTone, Palette, Tone};
+use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, FoldNote};
 
 const ALL: &str = "All";
@@ -333,12 +333,12 @@ impl ErrorsPane<'_> {
             ui.add_space(theme::ROW_GAP);
             ui.horizontal_wrapped(|ui| {
                 let tone = if row.resolved {
-                    BoardTone::Plain
+                    Tone::Muted
                 } else {
                     row.severity().pill()
                 };
                 parts::pill(ui, row.severity().word(), tone, false);
-                parts::pill(ui, &row.source, BoardTone::Plain, false);
+                parts::pill(ui, &row.source, Tone::Muted, false);
                 let message = RichText::new(&row.message);
                 ui.label(if row.resolved {
                     message.color(t.muted)

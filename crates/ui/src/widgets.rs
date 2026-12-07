@@ -81,11 +81,13 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
             ink: t.muted,
             edge: t.raised_edge,
         },
-        Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green => BadgeColours {
-            fill: t.amber.gamma_multiply(0.14),
-            ink: t.amber,
-            edge: t.amber.gamma_multiply(0.65),
-        },
+        Tone::Plain | Tone::Blue | Tone::Amber | Tone::Green | Tone::Violet | Tone::Teal => {
+            BadgeColours {
+                fill: t.amber.gamma_multiply(0.14),
+                ink: t.amber,
+                edge: t.amber.gamma_multiply(0.65),
+            }
+        }
     }
 }
 

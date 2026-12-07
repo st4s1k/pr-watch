@@ -1598,3 +1598,438 @@ fn open_stripe_renders_dev_badge_labels_and_counts() {
         );
     }
 }
+
+fn populated_board_value() -> serde_json::Value {
+    let mut v = board_fixture();
+    v["runners"] = json!({
+        "queue": {
+            "Ok": {
+                "running": true,
+                "state": "Building",
+                "paused": null,
+                "stopped": null,
+                "bugs_wait": 0,
+                "building": {
+                    "item": "Add dark mode toggle",
+                    "since": "11:45",
+                    "step": "build",
+                    "elapsed": "15m",
+                    "session": null
+                },
+                "ship": null
+            }
+        },
+        "bugs": {
+            "Ok": {
+                "running": true,
+                "state": "Waiting",
+                "paused": null,
+                "stopped": null,
+                "bugs_wait": 0,
+                "building": null,
+                "ship": null
+            }
+        },
+        "testfix": {
+            "Ok": {
+                "running": false,
+                "state": "Paused",
+                "paused": {
+                    "by": "You",
+                    "since": "10:00",
+                    "waiting_for": [],
+                    "why": "testing"
+                },
+                "stopped": null,
+                "bugs_wait": 0,
+                "building": null,
+                "ship": null
+            }
+        },
+        "tools": {
+            "Ok": {
+                "running": true,
+                "state": "Waiting",
+                "paused": null,
+                "stopped": null,
+                "bugs_wait": 0,
+                "building": null,
+                "ship": null
+            }
+        },
+        "refactor": {
+            "Ok": {
+                "running": false,
+                "state": "Stopped",
+                "paused": null,
+                "stopped": null,
+                "bugs_wait": 0,
+                "building": null,
+                "ship": null
+            }
+        }
+    });
+    v["jobs"] = json!([
+        {
+            "key": "groom",
+            "name": "Groom",
+            "state": "idle",
+            "running": false,
+            "last": "11:30",
+            "last_tone": "Plain",
+            "next": "12:30",
+            "tip": "Groom queue items",
+            "why": null,
+            "paused": false
+        },
+        {
+            "key": "doctor",
+            "name": "Doctors",
+            "state": "ok",
+            "running": false,
+            "last": "11:50",
+            "last_tone": "Good",
+            "next": "12:05",
+            "tip": "None in 12 h",
+            "why": null,
+            "paused": false
+        },
+        {
+            "key": "tests",
+            "name": "Full suite",
+            "state": "failed",
+            "running": false,
+            "last": "11:10",
+            "last_tone": "Bad",
+            "next": "13:00",
+            "tip": "1 test failed",
+            "why": null,
+            "paused": false
+        }
+    ]);
+    v["queues"] = json!({
+        "queue": {
+            "rows": [
+                {
+                    "id": "app-dark-toggle",
+                    "title": "Add dark mode toggle",
+                    "size": "M",
+                    "kind": "feature",
+                    "n": 1,
+                    "after": [],
+                    "window_pct": 0.4,
+                    "minutes": 12.0,
+                    "priority": "high"
+                },
+                {
+                    "id": "app-badge-align",
+                    "title": "Align status bar badge",
+                    "size": "S",
+                    "kind": "polish",
+                    "n": 2,
+                    "after": [],
+                    "window_pct": 0.2,
+                    "minutes": 5.0
+                }
+            ],
+            "bad": []
+        },
+        "bugs": {
+            "rows": [
+                {
+                    "id": "bug-reconnect",
+                    "title": "Reconnect after sleep",
+                    "size": "S",
+                    "kind": "bug",
+                    "n": 1,
+                    "after": []
+                }
+            ],
+            "bad": []
+        }
+    });
+    v["parked"] = json!({
+        "tools": {
+            "rows": [
+                {
+                    "id": "p-1",
+                    "day": "12-06 20:10",
+                    "title": "Check lint drift",
+                    "why": "Needs decision"
+                }
+            ]
+        }
+    });
+    v["sessions"] = json!({
+        "Ok": {
+            "runner": [
+                {
+                    "label": "app-build",
+                    "pid": "1042",
+                    "minutes": 14,
+                    "lane": "queue",
+                    "cost": { "Units": 0.42 },
+                    "runs_on": {
+                        "on": "Claude",
+                        "model": "sonnet",
+                        "effort": "medium",
+                        "out_till": null,
+                        "step": "subscription"
+                    },
+                    "step": "build",
+                    "step_words": "running tests",
+                    "step_at": null,
+                    "live": ""
+                }
+            ],
+            "yours": [
+                {
+                    "name": "API-123",
+                    "state": "busy",
+                    "minutes": 6,
+                    "pid": "2048",
+                    "sid": "sid-123",
+                    "kind": "ticket",
+                    "live": ""
+                }
+            ],
+            "others": [
+                {
+                    "name": "helper-session",
+                    "dir": "/Users/dev/other",
+                    "minutes": 25,
+                    "pid": "3090"
+                }
+            ],
+            "cleanup": [],
+            "bad": [],
+            "ps": null
+        }
+    });
+    v["errors"] = json!({
+        "Ok": {
+            "none_yet": false,
+            "rows": [
+                {
+                    "id": "err-01",
+                    "severity": "warning",
+                    "source": "doctor",
+                    "message": "Watchdog restarted queue runner",
+                    "link": "",
+                    "failing_since": "11:00",
+                    "taken": "11:05",
+                    "untaken": null,
+                    "status": "Queued",
+                    "outcome": null
+                }
+            ],
+            "bad": [],
+            "counts": {
+                "came_back": 1,
+                "handled_today": 2,
+                "in_progress": 1,
+                "flow": 0
+            }
+        }
+    });
+    v["releases"] = json!({
+        "today": 1,
+        "rows": [
+            {
+                "made": "PrWatch",
+                "tag": "v1.408.0",
+                "at": 1764000000,
+                "when": "10:15",
+                "titles": ["Stripe labels and developer edition layout"],
+                "sha": "cb8b958"
+            }
+        ],
+        "bad": []
+    });
+    v["settings"] = json!({
+        "antigravity_on": true,
+        "api_credit": false,
+        "auto_update": true,
+        "lanes": {},
+        "jobs": {},
+        "by_size": {},
+        "orders": {
+            "plan": [{ "Agy": ["Claude", "Subscription"] }, "Subscription"],
+            "build": [{ "Agy": ["Claude", "Subscription"] }, "Subscription"]
+        }
+    });
+    v
+}
+
+fn populated_board(name: &str) -> Board {
+    let mut board = Board::new(populated_board_value());
+    board.tools = Some(common::watching::fresh(name));
+    board.folded.clear();
+    board.fail("Queue runner build failed", 1764000000);
+    board.topics = Some(vec![
+        prw_dev::topics::Topic {
+            stem: "dev-edition".into(),
+            name: "Developer edition".into(),
+            line: "Unify dev pane widgets with prw-ui".into(),
+            state: "asking, high".into(),
+        },
+        prw_dev::topics::Topic {
+            stem: "watch-followups".into(),
+            name: "Watch followups".into(),
+            line: "Keep pane contrast across all 14 themes".into(),
+            state: "open".into(),
+        },
+    ]);
+    board.digs = Some(vec![
+        prw_dev::loops::digs::Dig {
+            topic: "dev-edition".into(),
+            brief: "Audit devboard widgets".into(),
+            queued: "2026-12-07T08:00:00".into(),
+            tries: 0,
+            state: prw_dev::loops::digs::Dig::RUNNING.into(),
+        },
+        prw_dev::loops::digs::Dig {
+            topic: "watch-followups".into(),
+            brief: "Check light theme contrast".into(),
+            queued: "2026-12-07T08:15:00".into(),
+            tries: 1,
+            state: prw_dev::loops::digs::Dig::QUEUED.into(),
+        },
+    ]);
+    board
+}
+
+fn open_populated_board(name: &str) -> Harness<'static, App> {
+    let (prw, _) = Watching::new();
+    let mut harness = window_on(common::watching::fresh(name), prw, vec2(1400.0, 900.0));
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(populated_board(&format!("{name}-tools")));
+    harness.run_steps(4);
+    harness
+}
+
+fn collect_pane_text_colours(
+    shapes: &[eframe::egui::epaint::ClippedShape],
+    body: eframe::egui::Rect,
+) -> Vec<eframe::egui::Color32> {
+    fn walk(
+        shape: &eframe::egui::epaint::Shape,
+        clip: eframe::egui::Rect,
+        body: eframe::egui::Rect,
+        out: &mut Vec<eframe::egui::Color32>,
+    ) {
+        match shape {
+            eframe::egui::epaint::Shape::Vec(items) => {
+                for item in items {
+                    walk(item, clip, body, out);
+                }
+            }
+            eframe::egui::epaint::Shape::Text(text) => {
+                let rect = text.visual_bounding_rect();
+                if body.contains(rect.center())
+                    && clip.contains(rect.center())
+                    && !text.galley.text().trim().is_empty()
+                {
+                    for sec in &text.galley.job.sections {
+                        let colour = if let Some(over) = text.override_text_color {
+                            over
+                        } else if sec.format.color != eframe::egui::Color32::PLACEHOLDER {
+                            sec.format.color
+                        } else {
+                            text.fallback_color
+                        };
+                        if colour != eframe::egui::Color32::TRANSPARENT {
+                            out.push(colour);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in shapes {
+        walk(&clipped.shape, clipped.clip_rect, body, &mut out);
+    }
+    out
+}
+
+fn palette_ink_colours(p: &prw_ui::theme::Palette) -> [eframe::egui::Color32; 13] {
+    [
+        p.text, p.muted, p.faint, p.dim, p.blue, p.amber, p.green, p.red, p.violet, p.builds,
+        p.prwatch, p.sessions, p.on_green,
+    ]
+}
+
+#[test]
+fn every_dev_pane_follows_light_and_dark_app_themes() {
+    let dark_scheme = prw_ui::themes::Scheme::default_for(true);
+    let light_scheme = prw_ui::themes::Scheme::default_for(false);
+
+    for pane in DEV_PANES {
+        let mut dark_harness = open_populated_board(&format!("dev-theme-dark-{pane:?}.json"));
+        let dark_look = prw_window::appearance::Appearance {
+            mode: prw_ui::themes::Mode::Dark,
+            ..prw_window::appearance::Appearance::default()
+        };
+        dark_harness.state_mut().keep_look(dark_look);
+        prw_ui::theme::install(&dark_harness.ctx, dark_scheme.palette);
+        dark_harness.state_mut().focus_pane(pane);
+        dark_harness.run_steps(6);
+        let dark_rect = dark_harness
+            .state()
+            .pane_rect(pane)
+            .unwrap_or_else(|| panic!("no dark pane rect for {pane:?}"));
+        let dark_body = dark_rect.with_min_y(dark_rect.top() + prw_ui::theme::HEAD_ROW);
+        let dark_text = collect_pane_text_colours(&dark_harness.output().shapes, dark_body);
+        assert!(
+            !dark_text.is_empty(),
+            "{pane:?} must render text in dark theme"
+        );
+        assert_eq!(
+            dark_harness.ctx.global_style().visuals.panel_fill,
+            dark_scheme.palette.bg
+        );
+        let dark_inks = palette_ink_colours(dark_scheme.palette);
+        assert!(
+            dark_text.iter().all(|c| dark_inks.contains(c)),
+            "{pane:?} dark theme painted non-theme text colours: {dark_text:?}"
+        );
+
+        let mut light_harness = open_populated_board(&format!("dev-theme-light-{pane:?}.json"));
+        let light_look = prw_window::appearance::Appearance {
+            mode: prw_ui::themes::Mode::Light,
+            ..prw_window::appearance::Appearance::default()
+        };
+        light_harness.state_mut().keep_look(light_look);
+        prw_ui::theme::install(&light_harness.ctx, light_scheme.palette);
+        light_harness.state_mut().focus_pane(pane);
+        light_harness.run_steps(6);
+        let light_rect = light_harness
+            .state()
+            .pane_rect(pane)
+            .unwrap_or_else(|| panic!("no light pane rect for {pane:?}"));
+        let light_body = light_rect.with_min_y(light_rect.top() + prw_ui::theme::HEAD_ROW);
+        let light_text = collect_pane_text_colours(&light_harness.output().shapes, light_body);
+        assert!(
+            !light_text.is_empty(),
+            "{pane:?} must render text in light theme"
+        );
+        assert_eq!(
+            light_harness.ctx.global_style().visuals.panel_fill,
+            light_scheme.palette.bg
+        );
+        let light_inks = palette_ink_colours(light_scheme.palette);
+        assert!(
+            light_text.iter().all(|c| light_inks.contains(c)),
+            "{pane:?} light theme painted non-theme text colours: {light_text:?}"
+        );
+        assert_ne!(
+            dark_text, light_text,
+            "{pane:?} text colours must change between dark and light themes"
+        );
+    }
+}

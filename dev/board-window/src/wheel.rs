@@ -1,8 +1,8 @@
 use crate::cells::ROW_HIGH;
-use crate::theme::ACCENT;
 use crate::Board;
 use eframe::egui::{self, Id, Rect, Ui};
 use num_traits::ToPrimitive;
+use prw_ui::theme;
 
 pub struct Wheel;
 
@@ -33,7 +33,8 @@ impl Wheel {
         if b.selected.as_deref() != Some(key) {
             return false;
         }
-        let outline = egui::Stroke::new(1.0, ACCENT);
+        let t = theme::tokens(ctx);
+        let outline = egui::Stroke::new(1.0, t.blue);
         ui.painter()
             .rect_stroke(area.expand(2.0), 3.0, outline, egui::StrokeKind::Outside);
         true

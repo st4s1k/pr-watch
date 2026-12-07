@@ -211,6 +211,17 @@ impl Bars<'_> {
         Self::source_label(ui, &cli.label, &cli.hover);
     }
 
+    #[cfg(feature = "dev")]
+    fn dev_source(&self, ui: &mut Ui) {
+        if !self.app.frame.dev_tools_on() {
+            return;
+        }
+        let Some(builds) = self.app.state.dev_panes.builds_source() else {
+            return;
+        };
+        Self::source_label(ui, &builds.label, &builds.hover);
+    }
+
     fn source_label(ui: &mut Ui, label: &str, hover: &[String]) {
         let t = theme::tokens(ui.ctx());
         let response = ui.add(
@@ -736,6 +747,8 @@ impl Bars<'_> {
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         self.version(ui);
                         self.cli_source(ui);
+                        #[cfg(feature = "dev")]
+                        self.dev_source(ui);
                         let answer = self.app.state.queue.answer.as_ref();
                         let bars = answer.into_iter().flat_map(|a| a.queues.iter().rev());
                         let mut pressed = false;

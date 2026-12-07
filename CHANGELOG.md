@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Status bar shows session CLI and dev builds source
+
+- **Added** The bottom status bar now shows which CLI new sessions start on, left of the version. It reads `Claude Code` or `Antigravity`, or both when a provider rule splits session kinds. Hovering lists each session kind with its CLI and model.
+- **Added** In the developer edition with Dev tools on, a `Builds:` label sits beside it with the active runner source. Hovering lists each lane and job with its source.
+
 ### Clearer levels, tree guides and folded older sprints on My tickets
 
 - **Changed** Bands, status groups, ticket rows and sub-lines on My tickets now differ in fill, size and indent.

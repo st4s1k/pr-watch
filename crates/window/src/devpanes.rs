@@ -1,5 +1,6 @@
 use crate::chatstate::ChatUse;
 use crate::chattabs::ChatTabs;
+use crate::panel::PanelCliSource;
 use crate::prw::Prw;
 use eframe::egui::{self, RichText, Ui};
 use prw_dev::panes::DevCard;
@@ -87,6 +88,18 @@ impl DevPanes {
     pub fn tray(&self) -> Option<DevShown> {
         let board = self.board.as_ref()?;
         (!board.read.is_null()).then(|| DevShown::of(&board.read))
+    }
+
+    pub fn builds_source(&self) -> Option<PanelCliSource> {
+        let board = self.board.as_ref()?;
+        if board.read.is_null() {
+            return None;
+        }
+        let settings = prw_dev::read::settings(&board.read);
+        Some(PanelCliSource {
+            label: prw_dev::sources::Sources::builds_label(&settings),
+            hover: prw_dev::sources::Sources::builds_hover(&settings),
+        })
     }
 
     pub fn tray_choose(&mut self, ctx: &egui::Context, press: DevPress) {

@@ -342,7 +342,7 @@ short; the depth belongs in `WORK.md`.
 
 ## Settle
 
-Read `references/settle.md` when the session may clear its chat.
+Read `references/settle.md` when the session may clear its chat, or on `/settle` or `/handover`.
 
 ## This skill is unfinished on purpose
 

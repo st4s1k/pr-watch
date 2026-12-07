@@ -3,8 +3,9 @@
 *Hand this chat over and start fresh. The ticket goes on; only the chat is cleared.*
 
 A long ticket chat gets heavy: every reply rereads all of it. Settle writes a note in the ticket's `WORK.md`, clears the
-chat, and starts a fresh one from that note. When you have `/settle`, the user can also type it in a ticket session. Your team skill may
-change this section, as it changes any other step.
+chat, and starts a fresh one from that note. When you have `/settle` and `/handover`, the user can also type them. With a
+ticket both follow these steps. With no ticket, follow "With no ticket" below. Your team skill may change this section,
+as it changes any other step.
 
 ### Can this session clear?
 
@@ -68,6 +69,40 @@ A prompt that begins with the word Resume and a ticket key means you are the fre
    stop. Do not poll in a loop. A question to the user is asked again in full.
 7. Delete your hand-over section from `WORK.md` once the work is picked up. Read the file again right before you
    write; another session may have changed it.
+
+### With no ticket
+
+A session with no ticket has no `WORK.md`. It writes a hand-over file instead.
+
+- **Place:** the session's Claude project folder, under `~/.claude/projects/`. It is the folder that holds this
+  session's transcript. The command's args give it when known. Never write the file in the repo.
+- **Name:** `handover-<session name>.md`, with the `/rename` name. No name: the session id.
+- **Lines:**
+  - **Cut off:** where the work stopped.
+  - **Next:** the one next step.
+  - **Waiting on:** who, for what, since when. The open question word for word.
+  - **Do not redo:** what is done and checked.
+  - **Uncommitted:** the files and why.
+
+On `/handover`:
+
+1. Write the file, then read it back.
+2. Call `mcp__ticket-settle__clear` with `file`, when you have it. Else ask the person to clear the chat and name the
+   file.
+3. End the turn with exactly this line: `Handed over. Clearing.`
+
+On `/settle`:
+
+1. Mark the work done: what is finished goes in **Do not redo**.
+2. Save the work's lessons to `memory/` in that project folder: one file per lesson, one line each in its `MEMORY.md`.
+3. Do the `/handover` steps.
+
+Resume, for a prompt that starts `Resume from the hand-over file`:
+
+1. Read the file.
+2. Check what moved meanwhile (`git status` in a repo).
+3. Do **Next**.
+4. Delete the file once the work is picked up.
 
 ### The board
 

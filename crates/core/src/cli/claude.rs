@@ -5,17 +5,20 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::computer::Computer;
+use crate::plan::{self, Plan};
 use crate::process::{self, Failed};
 use crate::programs;
-use crate::session::{attach::Attach, env, AttachError, EnvError};
+use crate::session::{env, EnvError};
 use crate::statedir::StateDir;
 use crate::turn::{Turn, TOOLS};
-use crate::TurnError;
+use crate::{PlanError, TurnError};
 
+use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;
-use super::headless::Headless;
+use super::hookpayload::HookPayload;
+use super::hookreply::HookReply;
 use super::hooks::Hooks;
-use super::launch::Launch;
+use super::limithit::{LimitHit, LimitSource};
 use super::log::SessionLog;
 use super::logcall::LogCall;
 use super::logentry::LogEntry;
@@ -25,8 +28,11 @@ use super::logtokens::LogTokens;
 use super::logwho::LogWho;
 use super::modeldefault::ModelDefault;
 use super::models::Models;
-use super::provider::Provider;
+use super::ownpath::OwnPath;
+use super::provider::{Provider, MESSAGE_LIMIT};
 use super::providererror::ProviderError;
+use super::providerinfo::ProviderInfo;
+use super::runcommand::RunCommand;
 use super::stream::StreamEvent;
 use super::tools::Tools;
 use super::usagegroup::UsageGroup;
@@ -41,6 +47,101 @@ const LIMIT: Duration = Duration::from_secs(20);
 const MISSING: &str = "claude is not installed";
 const LOGGED_OUT: &str = "claude is not logged in";
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
+const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
+
+const DEFAULTS: [(&str, ModelDefault); 8] = [
+    (
+        "full",
+        ModelDefault {
+            model: "opus",
+            effort: "high",
+        },
+    ),
+    (
+        "mine_first",
+        ModelDefault {
+            model: "opus",
+            effort: "high",
+        },
+    ),
+    (
+        "planning",
+        ModelDefault {
+            model: "opus",
+            effort: "high",
+        },
+    ),
+    (
+        "description",
+        ModelDefault {
+            model: "haiku",
+            effort: "low",
+        },
+    ),
+    (
+        "checks",
+        ModelDefault {
+            model: "sonnet",
+            effort: "high",
+        },
+    ),
+    (
+        "building",
+        ModelDefault {
+            model: "sonnet",
+            effort: "high",
+        },
+    ),
+    (
+        "fix",
+        ModelDefault {
+            model: "sonnet",
+            effort: "high",
+        },
+    ),
+    (
+        "watch",
+        ModelDefault {
+            model: "sonnet",
+            effort: "low",
+        },
+    ),
+];
+
+const INFO: ProviderInfo = ProviderInfo {
+    id: Cli::Claude,
+    word: "claude",
+    name: "Claude Code",
+    sign_in_command: &["claude", "auth", "login"],
+    logged_out_error: LOGGED_OUT,
+    probe_url: Some("https://api.anthropic.com/"),
+    probe_env: &["PRW_CLAUDE_URL", "ANTHROPIC_BASE_URL"],
+    login_probe_args: &["-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", ""],
+    needs_session_folder: false,
+    guard_reads_session_agents: false,
+    guard_allows_helper: true,
+    guard_allows_other: true,
+    guard_denies: &[],
+    guard_web_denies: &[],
+    refused_words: "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.",
+    session_skill_prefix: Some("prw:"),
+    has_skill_tool: true,
+    claude_model_rules: true,
+    defaults: &DEFAULTS,
+    fallback_default: ModelDefault {
+        model: "sonnet",
+        effort: "medium",
+    },
+    has_local_usage_hold: true,
+    log_source_suffix: "",
+    attribution_prefixes: &["co-authored-by:", "claude-session:"],
+    attribution_contains: &["generated with claude code", "generated with [claude code"],
+    brain_rel: None,
+    brain_log_rel: None,
+    log_rel: None,
+    settings_rel: Some(".claude/settings.json"),
+    unset_env: &[],
+};
 
 pub struct Claude;
 
@@ -92,6 +193,7 @@ impl Claude {
             })
         })
     }
+
     pub fn parse_account_label(raw: &str) -> Option<String> {
         let val: Value = serde_json::from_str(raw).ok()?;
         if val["loggedIn"] == false {
@@ -123,23 +225,46 @@ impl Claude {
             (None, None) => Some("Signed in".to_string()),
         }
     }
+
+    fn content_text(content: &Value) -> String {
+        match content {
+            Value::String(text) => text.clone(),
+            Value::Array(parts) => parts
+                .iter()
+                .filter_map(|part| part["text"].as_str())
+                .collect::<Vec<_>>()
+                .join("\n"),
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
+        }
+    }
+
+    fn is_own_scratchpad(resolved: &Path, cwd: &Path, session: &str) -> bool {
+        let roots: Vec<PathBuf> = Self::temp_root(cwd, Some(session), "scratchpad")
+            .into_iter()
+            .collect();
+        OwnPath::in_roots(resolved, &roots) || Self::in_claude_temp(resolved, session, "scratchpad")
+    }
 }
 
 impl Provider for Claude {
-    fn id(&self) -> Cli {
-        Cli::Claude
+    fn info(&self) -> &'static ProviderInfo {
+        &INFO
     }
 
-    fn word(&self) -> &'static str {
-        "claude"
-    }
-
-    fn name(&self) -> &'static str {
-        "Claude Code"
-    }
-
-    fn sign_in_command(&self) -> &'static [&'static str] {
-        &["claude", "auth", "login"]
+    fn program(&self) -> Result<PathBuf, EnvError> {
+        which::which("claude")
+            .ok()
+            .or_else(|| {
+                if std::env::var_os("PRW_PLACES").is_some() {
+                    return programs::find("claude");
+                }
+                let (home, brew) = (Computer::user_dir(), Path::new("/opt/homebrew/bin/claude"));
+                home.into_iter()
+                    .flat_map(|home| PLACES.map(|place| home.join(place)))
+                    .chain(std::iter::once(brew.to_path_buf()))
+                    .find(|place| place.is_file())
+            })
+            .ok_or(EnvError::NoClaude)
     }
 
     fn login_status(&self, state: &StateDir) -> LoginStatus {
@@ -164,176 +289,57 @@ impl Provider for Claude {
         }
     }
 
-    fn program(&self) -> Result<PathBuf, EnvError> {
-        which::which("claude")
-            .ok()
-            .or_else(|| {
-                if std::env::var_os("PRW_PLACES").is_some() {
-                    return programs::find("claude");
-                }
-                let (home, brew) = (Computer::user_dir(), Path::new("/opt/homebrew/bin/claude"));
-                home.into_iter()
-                    .flat_map(|home| PLACES.map(|place| home.join(place)))
-                    .chain(std::iter::once(brew.to_path_buf()))
-                    .find(|place| place.is_file())
-            })
-            .ok_or(EnvError::NoClaude)
-    }
-
-    fn is_logged_out_error(&self, why: &str) -> bool {
-        why == LOGGED_OUT
-    }
-
-    fn needs_network_probe(&self) -> bool {
-        true
+    fn models(&self, _state: &StateDir) -> Models {
+        Models::claude()
     }
 
     fn trust(&self, folder: &Path) -> Result<(), EnvError> {
         env::trust(folder)
     }
 
-    fn command(&self, launch: &Launch) -> Vec<String> {
-        launch.claude_command()
-    }
-
     fn new_session_id(&self) -> Result<String, EnvError> {
         env::new_claude_id()
     }
 
-    fn needs_session_folder(&self) -> bool {
+    fn command<'a>(&self, run: RunCommand<'a>) -> Vec<String> {
+        match run {
+            RunCommand::Launch(launch) => launch.claude_command(),
+            RunCommand::Headless(headless) => headless.claude_args(),
+            RunCommand::Interactive(prompt) => vec![INFO.word.to_string(), prompt.to_string()],
+            RunCommand::Cloud { program, task } => {
+                vec![program.display().to_string(), "--cloud".into(), task.into()]
+            }
+        }
+    }
+
+    fn deliver_message(&self, _conversation_id: &str, _text: &str) -> bool {
         false
     }
 
-    fn guard_reads_session_agents(&self) -> bool {
-        false
+    fn message(&self, dir: &Path, prompt: &str, name: &str) -> Result<String, Failed> {
+        let mut run = env::claude_command().map_err(|why| Failed::Said(why.to_string()))?;
+        run.current_dir(dir)
+            .args(["-p", prompt, "--name", name])
+            .args([
+                "--tools",
+                MESSAGE_TOOLS,
+                "--allowedTools",
+                "SendMessage",
+                "ToolSearch",
+            ])
+            .args([
+                "--permission-mode",
+                "dontAsk",
+                "--strict-mcp-config",
+                "--safe-mode",
+            ]);
+        process::run(run, "claude", Duration::from_secs(MESSAGE_LIMIT)).map(|reply| reply.out)
     }
 
-    fn guard_command(&self, prw: &Path, limits: &Value) -> String {
-        let escaped = limits.to_string().replace('\'', "'\\''");
-        format!("\"{}\" guard '{escaped}'", prw.display())
-    }
-
-    fn guard_session_id<'a>(&self, payload: &'a Value) -> Option<&'a str> {
-        payload["session_id"].as_str()
-    }
-
-    fn guard_allows_helper(&self, _orchestrator: bool) -> bool {
-        true
-    }
-
-    fn guard_allows_other(&self) -> bool {
-        true
-    }
-
-    fn guard_denies(&self, _allow_web: bool) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn guard_reply(
-        &self,
-        outcome: Result<Result<GuardVerdict, String>, ()>,
-    ) -> (u8, Option<String>, Option<String>) {
-        match outcome {
-            Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Plain)) => (0, None, None),
-            Ok(Ok(GuardVerdict::Lent)) => (0, Some(ALLOWED.into()), None),
-            Ok(Ok(GuardVerdict::Deny(line))) => (2, None, Some(line)),
-            Ok(Err(line)) => (2, None, Some(format!("PR Watch's guard: {line}."))),
-            Err(()) => (2, None, Some("PR Watch's guard: internal failure.".into())),
+    fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError> {
+        if turn.cli != INFO.id {
+            return turn.cli.provider().turn(turn);
         }
-    }
-
-    fn refused_words(&self) -> &'static str {
-        "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop."
-    }
-
-    fn parse_tool(&self, payload: &Value, cwd: PathBuf) -> Tools {
-        Tools::parse_claude(payload, cwd)
-    }
-
-    fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf> {
-        if id.is_empty() {
-            return None;
-        }
-        let projects = Self::dir()?.join("projects");
-        let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-        [folder, real.as_path()]
-            .iter()
-            .map(|path| {
-                let name: String = path
-                    .to_string_lossy()
-                    .chars()
-                    .map(|sign| {
-                        if sign.is_ascii_alphanumeric() {
-                            sign
-                        } else {
-                            '-'
-                        }
-                    })
-                    .collect();
-                projects.join(name).join(format!("{id}.jsonl"))
-            })
-            .find(|log| log.is_file())
-    }
-
-    fn skill_name(&self, skill: &str) -> String {
-        if crate::paths::SESSION_ONLY.contains(&skill) {
-            format!("prw:{skill}")
-        } else {
-            skill.to_string()
-        }
-    }
-
-    fn has_skill_tool(&self) -> bool {
-        true
-    }
-
-    fn claude_model_rules(&self) -> bool {
-        true
-    }
-
-    fn models(&self, _state: &StateDir) -> Models {
-        Models::claude()
-    }
-
-    fn default_for(&self, row: &str) -> ModelDefault {
-        match row {
-            "full" | "mine_first" | "planning" => ModelDefault {
-                model: "opus",
-                effort: "high",
-            },
-            "description" => ModelDefault {
-                model: "haiku",
-                effort: "low",
-            },
-            "checks" | "building" | "fix" => ModelDefault {
-                model: "sonnet",
-                effort: "high",
-            },
-            "watch" => ModelDefault {
-                model: "sonnet",
-                effort: "low",
-            },
-            _ => ModelDefault {
-                model: "sonnet",
-                effort: "medium",
-            },
-        }
-    }
-
-    fn show_session(&self, state: &StateDir, session_id: &str) -> Result<Option<i32>, AttachError> {
-        Attach::new(state).run(session_id)
-    }
-
-    fn send_message(
-        &self,
-        _conversation_id: &str,
-        text: &str,
-        terminal_fallback: &dyn Fn(&str) -> Result<(), ProviderError>,
-    ) -> Result<(), ProviderError> {
-        terminal_fallback(text)
-    }
-
-    fn ask(&self, turn: &Turn) -> Result<String, TurnError> {
         let claude = programs::find("claude").ok_or(TurnError::NoClaudeCode)?;
         let tools = TOOLS.join(",");
         let mut command = Command::new(claude);
@@ -358,168 +364,148 @@ impl Provider for Claude {
         }
     }
 
-    fn has_local_usage_hold(&self) -> bool {
-        true
+    fn read_hook(&self, payload: &Value) -> HookPayload {
+        let detected = !super::agy::Agy.read_hook(payload).detected
+            && (payload.get("tool_name").is_some()
+                || payload.get("session_id").is_some()
+                || payload.get("transcript_path").is_some()
+                || payload.get("hook_event_name").is_some());
+        HookPayload {
+            detected,
+            session_id: payload["session_id"].as_str().map(String::from),
+            conversation_id: None,
+            transcript_path: payload["transcript_path"].as_str().map(String::from),
+            tool_name: payload
+                .get("tool_name")
+                .and_then(Value::as_str)
+                .map(String::from),
+            tool_input: payload.get("tool_input").cloned(),
+            tool_call_id: None,
+            last_assistant_message: payload["last_assistant_message"].as_str().map(String::from),
+            stop_active: payload["stop_hook_active"] == true
+                || payload["continuationActive"] == true,
+            stop_incomplete: false,
+        }
     }
 
-    fn usage_groups(&self, _state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {
-        Ok(Vec::new())
-    }
-
-    fn is_plan_limit_error(&self, entry: &LogEntry, says_limit: bool) -> bool {
-        entry.api_error && (entry.error_code == "rate_limit" || says_limit)
-    }
-
-    fn is_limit_text(&self, _text: &str) -> bool {
-        false
-    }
-
-    fn log_source(&self, base: &str) -> String {
-        base.to_string()
-    }
-
-    fn log_includes_other_api_error(&self) -> bool {
-        false
-    }
-
-    fn tool_output_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf> {
-        [
-            Self::saved_results_root(cwd, session),
-            Self::temp_root(cwd, session, "tasks"),
-            Self::temp_root(cwd, session, "scratchpad"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    }
-
-    fn scratchpad_roots(&self, cwd: &Path, session: Option<&str>) -> Vec<PathBuf> {
-        Self::temp_root(cwd, session, "scratchpad")
-            .into_iter()
-            .collect()
-    }
-
-    fn is_own_tool_output(&self, resolved: &Path, session: Option<&str>) -> bool {
-        let Some(session) = session.filter(|id| !id.is_empty()) else {
-            return false;
-        };
-        let in_saved = Self::dir().is_some_and(|dir| {
-            let projects = dir.join("projects");
-            let real = std::fs::canonicalize(&projects).unwrap_or(projects.clone());
-            [projects, real].into_iter().any(|root| {
-                resolved.strip_prefix(&root).is_ok_and(|rest| {
-                    let parts: Vec<_> = rest.components().collect();
-                    parts.len() > 3
-                        && parts[1].as_os_str() == session
-                        && parts[2].as_os_str() == "tool-results"
+    fn hook_reply<'a>(&self, reply: HookReply<'a>) -> Option<String> {
+        match reply {
+            HookReply::Ok { id, word } => Some(format!("{id}: {word}\n")),
+            HookReply::Ended { id, word, story } => {
+                if word == "prompt" {
+                    Some(story.to_string())
+                } else {
+                    Some(format!("{id} has ended\n"))
+                }
+            }
+            HookReply::Start { id, .. } => Some(format!("{id}: start\n")),
+            HookReply::Ask { id } => Some(format!("{id}: ask\n")),
+            HookReply::Prompt { story } => Some(story.to_string()),
+            HookReply::StopOwed { .. } => None,
+            HookReply::Context { event, text } => Some(
+                serde_json::json!({
+                    "hookSpecificOutput": {
+                        "hookEventName": event,
+                        "additionalContext": text
+                    }
                 })
-            })
-        });
-        in_saved
-            || Self::in_claude_temp(resolved, session, "tasks")
-            || self.is_own_scratchpad(resolved, Some(session))
+                .to_string(),
+            ),
+        }
     }
 
-    fn is_own_scratchpad(&self, resolved: &Path, session: Option<&str>) -> bool {
-        let Some(session) = session.filter(|id| !id.is_empty()) else {
-            return false;
-        };
-        Self::in_claude_temp(resolved, session, "scratchpad")
-    }
-
-    fn memory_folder(&self, start: &Path) -> Option<PathBuf> {
-        let name = Self::slug(start);
-        let config = Self::dir()?;
-        (name.len() <= 200).then(|| config.join("projects").join(name).join("memory"))
-    }
-
-    fn headless_command(&self, headless: &Headless) -> Vec<String> {
-        headless.claude_args()
+    fn guard_command(&self, prw: &Path, limits: &Value) -> String {
+        let escaped = limits.to_string().replace('\'', "'\\''");
+        format!("\"{}\" guard '{escaped}'", prw.display())
     }
 
     fn guard_hook_settings(&self, command: &str) -> String {
         Hooks::claude_guard_settings(command)
     }
 
-    fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent> {
-        StreamEvent::parse_claude(line, parent)
+    fn guard_reply(&self, outcome: Result<Result<GuardVerdict, String>, ()>) -> GuardReply {
+        match outcome {
+            Ok(Ok(GuardVerdict::Heavy(_) | GuardVerdict::Plain)) => GuardReply {
+                code: 0,
+                stdout: None,
+                stderr: None,
+            },
+            Ok(Ok(GuardVerdict::Lent)) => GuardReply {
+                code: 0,
+                stdout: Some(ALLOWED.into()),
+                stderr: None,
+            },
+            Ok(Ok(GuardVerdict::Deny(line))) => GuardReply {
+                code: 2,
+                stdout: None,
+                stderr: Some(line),
+            },
+            Ok(Err(line)) => GuardReply {
+                code: 2,
+                stdout: None,
+                stderr: Some(format!("PR Watch's guard: {line}.")),
+            },
+            Err(()) => GuardReply {
+                code: 2,
+                stdout: None,
+                stderr: Some("PR Watch's guard: internal failure.".into()),
+            },
+        }
     }
 
-    fn detect_payload(&self, payload: &Value) -> bool {
-        !super::agy::Agy.detect_payload(payload)
-            && (payload.get("tool_name").is_some()
-                || payload.get("session_id").is_some()
-                || payload.get("transcript_path").is_some()
-                || payload.get("hook_event_name").is_some())
+    fn parse_tool(&self, payload: &Value, cwd: PathBuf) -> Tools {
+        Tools::parse_claude(payload, cwd)
     }
 
-    fn hook_transcript_path<'a>(&self, payload: &'a Value) -> Option<&'a str> {
-        payload["transcript_path"].as_str()
-    }
-
-    fn hook_context_output(&self, event: &str, text: &str) -> Value {
-        serde_json::json!({
-            "hookSpecificOutput": {
-                "hookEventName": event,
-                "additionalContext": text
+    fn owns_path(&self, kind: OwnPath, resolved: &Path, cwd: &Path, session: &str) -> bool {
+        if session.is_empty() {
+            return false;
+        }
+        match kind {
+            OwnPath::Scratchpad => Self::is_own_scratchpad(resolved, cwd, session),
+            OwnPath::ToolOutput => {
+                let roots: Vec<PathBuf> = [
+                    Self::saved_results_root(cwd, Some(session)),
+                    Self::temp_root(cwd, Some(session), "tasks"),
+                    Self::temp_root(cwd, Some(session), "scratchpad"),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                let in_saved = Self::dir().is_some_and(|dir| {
+                    let projects = dir.join("projects");
+                    let real = std::fs::canonicalize(&projects).unwrap_or(projects.clone());
+                    [projects, real].into_iter().any(|root| {
+                        resolved.strip_prefix(&root).is_ok_and(|rest| {
+                            let parts: Vec<_> = rest.components().collect();
+                            parts.len() > 3
+                                && parts[1].as_os_str() == session
+                                && parts[2].as_os_str() == "tool-results"
+                        })
+                    })
+                });
+                OwnPath::in_roots(resolved, &roots)
+                    || in_saved
+                    || Self::in_claude_temp(resolved, session, "tasks")
+                    || Self::is_own_scratchpad(resolved, cwd, session)
             }
-        })
+        }
     }
 
-    fn hook_tool_and_input<'a>(&self, payload: &'a Value) -> Option<(&'a str, &'a Value)> {
-        Some((
-            payload.get("tool_name")?.as_str()?,
-            payload.get("tool_input")?,
-        ))
+    fn scratchpad_folder(&self, cwd: &Path, session: &str) -> Option<PathBuf> {
+        Self::temp_root(cwd, Some(session), "scratchpad")
     }
 
-    fn login_probe_args(&self) -> Vec<String> {
-        [
-            "-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", "",
-        ]
-        .into_iter()
-        .map(String::from)
-        .collect()
-    }
-
-    fn cloud_command(&self, program: &Path, task: &str) -> Option<Vec<String>> {
-        Some(vec![
-            program.display().to_string(),
-            "--cloud".into(),
-            task.into(),
-        ])
-    }
-
-    fn interactive_command(&self, prompt: &str) -> Vec<String> {
-        vec![self.word().to_string(), prompt.to_string()]
-    }
-
-    fn is_attribution_line(&self, line: &str) -> bool {
-        let low = line.to_lowercase();
-        low.starts_with("co-authored-by:")
-            || low.starts_with("claude-session:")
-            || low.contains("generated with claude code")
-            || low.contains("generated with [claude code")
-    }
-
-    fn brain_log_in(&self, _brain: &Path, _id: &str) -> Option<PathBuf> {
-        None
-    }
-
-    fn brain_dir_in(&self, _home: &Path) -> Option<PathBuf> {
-        None
-    }
-
-    fn log_dir_in(&self, _home: &Path) -> Option<PathBuf> {
-        None
-    }
-
-    fn settings_file_in(&self, home: &Path) -> Option<PathBuf> {
-        Some(home.join(".claude/settings.json"))
-    }
-
-    fn unset_env(&self) -> &'static [&'static str] {
-        &[]
+    fn conversation_log(&self, folder: &Path, id: &str) -> Option<PathBuf> {
+        if id.is_empty() {
+            return None;
+        }
+        let projects = Self::dir()?.join("projects");
+        let real = std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+        [folder, real.as_path()]
+            .iter()
+            .map(|path| projects.join(Self::slug(path)).join(format!("{id}.jsonl")))
+            .find(|log| log.is_file())
     }
 
     fn parse_log(&self, text: &str) -> Vec<LogEntry> {
@@ -616,18 +602,46 @@ impl Provider for Claude {
             })
             .collect()
     }
-}
 
-impl Claude {
-    fn content_text(content: &Value) -> String {
-        match content {
-            Value::String(text) => text.clone(),
-            Value::Array(parts) => parts
-                .iter()
-                .filter_map(|part| part["text"].as_str())
-                .collect::<Vec<_>>()
-                .join("\n"),
-            Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
+    fn parse_stream_line(&self, line: &str, parent: &str) -> Option<StreamEvent> {
+        StreamEvent::parse_claude(line, parent)
+    }
+
+    fn memory_folder(&self, start: &Path) -> Option<PathBuf> {
+        let name = Self::slug(start);
+        let config = Self::dir()?;
+        (name.len() <= 200).then(|| config.join("projects").join(name).join("memory"))
+    }
+
+    fn plan(&self) -> Result<Plan, PlanError> {
+        plan::read()
+    }
+
+    fn usage_groups(&self, _state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {
+        Ok(Vec::new())
+    }
+
+    fn limit_hit<'a>(&self, source: LimitSource<'a>) -> Option<LimitHit> {
+        match source {
+            LimitSource::Log(entries) => {
+                for entry in entries.iter().rev() {
+                    if entry.who == LogWho::Other {
+                        continue;
+                    }
+                    let text = if entry.text.is_empty() {
+                        entry.error_code.trim().to_string()
+                    } else {
+                        entry.text.trim().to_string()
+                    };
+                    let hit = entry.api_error
+                        && (entry.error_code == "rate_limit" || LimitHit::says(&text));
+                    return hit.then_some(LimitHit { text, at: entry.at });
+                }
+                None
+            }
+            LimitSource::Screen(lines) => {
+                LimitHit::on_screen(lines).map(|text| LimitHit { text, at: None })
+            }
         }
     }
 }

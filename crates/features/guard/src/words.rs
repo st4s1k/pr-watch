@@ -65,7 +65,9 @@ impl KindWords {
     }
 
     pub fn denies(&self, cli: Cli) -> Vec<String> {
-        cli.provider().guard_denies(!spec(self.0).web.is_empty())
+        cli.provider()
+            .info()
+            .guard_denies(!spec(self.0).web.is_empty())
     }
 
     pub fn block(&self) -> String {

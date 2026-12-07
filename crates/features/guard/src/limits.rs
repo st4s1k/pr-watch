@@ -4,6 +4,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 
 use prw_core::action::Word;
+use prw_core::cli::ownpath::OwnPath;
 use prw_core::cli::Cli;
 use prw_core::session::Kind;
 
@@ -174,30 +175,22 @@ impl Limits {
 impl Limits {
     pub fn is_own_tool_output(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
         let resolved = resolve(&expand(path), cwd);
-        let provider = self.cli.provider();
-        provider
-            .tool_output_roots(cwd, session)
-            .iter()
-            .any(|root| resolved.starts_with(resolve(root, cwd)))
-            || provider.is_own_tool_output(&resolved, session)
+        self.cli
+            .provider()
+            .owns_path(OwnPath::ToolOutput, &resolved, cwd, session.unwrap_or(""))
     }
 
     pub fn is_own_scratchpad(&self, path: &str, cwd: &Path, session: Option<&str>) -> bool {
         let resolved = resolve(&expand(path), cwd);
-        let provider = self.cli.provider();
-        provider
-            .scratchpad_roots(cwd, session)
-            .iter()
-            .any(|root| resolved.starts_with(resolve(root, cwd)))
-            || provider.is_own_scratchpad(&resolved, session)
+        self.cli
+            .provider()
+            .owns_path(OwnPath::Scratchpad, &resolved, cwd, session.unwrap_or(""))
     }
 
     pub fn scratchpad_folder(&self, cwd: &Path, session: Option<&str>) -> Option<PathBuf> {
         self.cli
             .provider()
-            .scratchpad_roots(cwd, session)
-            .into_iter()
-            .next()
+            .scratchpad_folder(cwd, session.unwrap_or(""))
     }
 }
 

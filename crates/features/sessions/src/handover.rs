@@ -3,6 +3,7 @@ use std::path::Path;
 
 use prw_core::claudelink::ClaudeLink;
 use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::limithit::LimitSource;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;
 use prw_core::cli::pick::Pick;
@@ -32,7 +33,8 @@ impl Handover {
         let keep = keep::Keep::on(conn);
         let kept = keep.note_get(HOLD, cli.word()).ok().flatten().or_else(|| {
             cli.provider()
-                .has_local_usage_hold()
+                .info()
+                .has_local_usage_hold
                 .then(|| keep.note_get(HOLD, "all").ok().flatten())
                 .flatten()
         });
@@ -112,7 +114,7 @@ impl Handover {
         if Self::plan_until(conn, cli, now).is_some() {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
-        if cli.provider().has_local_usage_hold() {
+        if cli.provider().info().has_local_usage_hold {
             return SessionUsage::held(conn, state_dir, cli, kind, now, claude, notifier);
         }
         let chosen = if pick.model.is_empty() {
@@ -309,28 +311,12 @@ impl Handover {
 
     pub fn log_hit_limit(record: &Record) -> Option<String> {
         let log = SessionLog::of(record.cli, Path::new(&record.folder), &record.claude)?;
-        let provider = record.cli.provider();
-        for entry in log.tail_entries(TAIL).into_iter().rev() {
-            if entry.who == LogWho::Other
-                && !(provider.log_includes_other_api_error() && entry.api_error)
-            {
-                continue;
-            }
-            let said = if entry.text.is_empty() {
-                entry.error_code.trim().to_string()
-            } else {
-                entry.text.trim().to_string()
-            };
-            let lower = said.to_lowercase();
-            let says = ((lower.contains("hit your") || lower.contains("reached your"))
-                && lower.contains("limit"))
-                || lower.contains("limit reached");
-            if provider.is_plan_limit_error(&entry, says) {
-                return Some(said);
-            }
-            return None;
-        }
-        None
+        let entries = log.tail_entries(TAIL);
+        record
+            .cli
+            .provider()
+            .limit_hit(LimitSource::Log(&entries))
+            .map(|hit| hit.text)
     }
 }
 

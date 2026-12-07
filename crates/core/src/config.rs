@@ -348,7 +348,7 @@ impl Settings {
         } else {
             &serde_json::Value::Null
         };
-        let default = cli.provider().default_for(row);
+        let default = cli.provider().info().default_for(row);
         let pick = |name: &str, fallback: &str| {
             let from_cli = per_cli[name]
                 .as_str()

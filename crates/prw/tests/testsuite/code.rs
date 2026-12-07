@@ -3349,7 +3349,9 @@ mod step_words {
 }
 
 mod provider_layer {
-    use super::code_shape::{board_sources, sources};
+    use std::collections::BTreeMap;
+
+    use super::code_shape::{board_sources, code, sources};
 
     const FORBIDDEN: [&str; 11] = [
         "--dangerously-skip-permissions",
@@ -3364,6 +3366,57 @@ mod provider_layer {
         ".gemini/antigravity-cli/log",
         "agy -i ",
     ];
+
+    const BRANCH_CEILING: [(&str, usize); 20] = [
+        ("crates/core/src/config.rs", 1),
+        ("crates/features/activity/src/turn.rs", 2),
+        ("crates/features/health/src/local.rs", 1),
+        ("crates/features/sessions/src/end.rs", 1),
+        ("crates/features/sessions/src/pulse.rs", 2),
+        ("crates/features/settings/src/sectionview.rs", 1),
+        ("crates/features/tickets/src/dialog.rs", 2),
+        ("crates/features/usage/src/share.rs", 2),
+        ("crates/features/usage/src/units.rs", 3),
+        ("crates/features/usage/src/week.rs", 3),
+        ("crates/prw/src/devchat.rs", 2),
+        ("crates/window/src/providerrules.rs", 6),
+        ("dev/board-window/src/cmds/devsetup/machine.rs", 1),
+        ("dev/board-window/src/cmds/healthcheck.rs", 1),
+        ("dev/board-window/src/cmds/livestream.rs", 1),
+        ("dev/board-window/src/cmds/screenguard.rs", 5),
+        ("dev/board-window/src/devchat.rs", 1),
+        ("dev/board-window/src/session/chain.rs", 2),
+        ("dev/board-window/src/session/sourcefile.rs", 1),
+        ("dev/board-window/src/watchdog/handover.rs", 2),
+    ];
+
+    fn has_bare_variant(line: &str) -> bool {
+        ["Cli::Claude", "Cli::Agy"].iter().any(|needle| {
+            let mut from = 0;
+            while let Some(pos) = line[from..].find(needle) {
+                let end = from + pos + needle.len();
+                let next = line.as_bytes().get(end).copied();
+                if !next.is_some_and(|b| b == b'.' || b == b'_' || b.is_ascii_alphanumeric()) {
+                    return true;
+                }
+                from = end;
+            }
+            false
+        })
+    }
+
+    fn branch_count(text: &str) -> usize {
+        code(text)
+            .lines()
+            .filter(|line| {
+                let cmp = has_bare_variant(line) && (line.contains("==") || line.contains("!="));
+                let arm = line
+                    .split_once("=>")
+                    .is_some_and(|(lhs, _)| has_bare_variant(lhs));
+                cmp || arm
+            })
+            .count()
+    }
 
     #[test]
     fn no_code_outside_cli_names_a_providers_flag_or_file() {
@@ -3381,6 +3434,39 @@ mod provider_layer {
         assert!(
             hits.is_empty(),
             "code outside crates/core/src/cli/ names a provider flag or file: {hits:?}"
+        );
+    }
+
+    #[test]
+    fn no_code_outside_cli_branches_on_a_provider() {
+        let ceilings: BTreeMap<&str, usize> = BRANCH_CEILING.into_iter().collect();
+        let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+        for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
+            if path.starts_with("crates/core/src/cli/") {
+                continue;
+            }
+            let n = branch_count(&text);
+            if n > 0 {
+                counts.insert(path, n);
+            }
+        }
+        let mut errors = Vec::new();
+        for (path, n) in &counts {
+            let max = ceilings.get(path.as_str()).copied().unwrap_or(0);
+            if *n > max {
+                errors.push(format!("{path}: {n} provider branches (ceiling {max})"));
+            }
+        }
+        for (path, max) in &ceilings {
+            let n = counts.get(*path).copied().unwrap_or(0);
+            if n < *max {
+                errors.push(format!("lower {path} ceiling from {max} to {n}"));
+            }
+        }
+        assert!(
+            errors.is_empty(),
+            "provider branches:\n{}",
+            errors.join("\n")
         );
     }
 }

@@ -25,7 +25,7 @@ impl World {
 
     pub fn hold(&self, hook: &Value) -> Option<String> {
         let (tool, input) = crate::devchat::DevChat::tool_and_input(hook)?;
-        if !matches!(tool, "SendMessage" | "send_message") {
+        if !matches!(tool.as_str(), "SendMessage" | "send_message") {
             return None;
         }
         let to = input
@@ -39,7 +39,7 @@ impl World {
             .or_else(|| input.get("Message"))
             .and_then(Value::as_str)?;
         let lines = session_refusals(message, &guard);
-        if lines.is_empty() || already_held(tool, input, &self.held_dir) {
+        if lines.is_empty() || already_held(&tool, &input, &self.held_dir) {
             return None;
         }
         Some(format!(

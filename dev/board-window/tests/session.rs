@@ -2959,8 +2959,8 @@ fn claude_stage_args_match_trait() {
         MCP,
     ];
     assert_eq!(got, words(&expected));
-    let from_trait = prw_core::cli::Cli::Claude.provider().headless_command(
-        &prw_core::cli::headless::Headless {
+    let from_trait = prw_core::cli::Cli::Claude.provider().command(
+        prw_core::cli::runcommand::RunCommand::Headless(&prw_core::cli::headless::Headless {
             prompt: "Plan it.".into(),
             conversation: "sid-1".into(),
             name: "pr-watch-tools".into(),
@@ -2971,7 +2971,7 @@ fn claude_stage_args_match_trait() {
             add_dir: String::new(),
             disallowed_tools: NO_WAKEUPS.into(),
             mcp_config: MCP.into(),
-        },
+        }),
     );
     assert_eq!(got, from_trait);
 }
@@ -3014,21 +3014,20 @@ fn agy_stage_args_match_trait() {
         "medium",
     ];
     assert_eq!(got, words(&expected));
-    let from_trait =
-        prw_core::cli::Cli::Agy
-            .provider()
-            .headless_command(&prw_core::cli::headless::Headless {
-                prompt: "Build it.".into(),
-                conversation: "conv-9".into(),
-                name: String::new(),
-                model: "gemini-4-neon".into(),
-                effort: "medium".into(),
-                include_effort: true,
-                settings: r#"{"modelProvider":"gemini"}"#.into(),
-                add_dir: "/tmp/agy-stage-9".into(),
-                disallowed_tools: String::new(),
-                mcp_config: String::new(),
-            });
+    let from_trait = prw_core::cli::Cli::Agy.provider().command(
+        prw_core::cli::runcommand::RunCommand::Headless(&prw_core::cli::headless::Headless {
+            prompt: "Build it.".into(),
+            conversation: "conv-9".into(),
+            name: String::new(),
+            model: "gemini-4-neon".into(),
+            effort: "medium".into(),
+            include_effort: true,
+            settings: r#"{"modelProvider":"gemini"}"#.into(),
+            add_dir: "/tmp/agy-stage-9".into(),
+            disallowed_tools: String::new(),
+            mcp_config: String::new(),
+        }),
+    );
     assert_eq!(got, from_trait);
 
     let orch = Settings {

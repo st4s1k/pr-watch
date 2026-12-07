@@ -193,11 +193,12 @@ fn check(tools: &Path, file: &Path) -> Health {
                     }
                     let provider = cli.provider();
                     let (network_ok, logged_in) = std::thread::scope(|inner| {
-                        let net =
-                            inner.spawn(|| !provider.needs_network_probe() || claude_servers());
+                        let net = inner
+                            .spawn(|| !provider.info().needs_network_probe() || claude_servers());
                         let login = inner.spawn(|| {
                             provider
-                                .signed_in(&StateDir::new(state_dir.clone()))
+                                .login_status(&StateDir::new(state_dir.clone()))
+                                .problem()
                                 .is_none()
                         });
                         (net.join().unwrap_or(false), login.join().unwrap_or(false))

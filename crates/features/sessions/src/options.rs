@@ -155,7 +155,7 @@ impl Options {
             .into_iter()
             .find(|subject| !subject.is_empty())
             .unwrap_or_else(|| "the work PR Watch names".into());
-        let skill = cli.provider().skill_name(
+        let skill = cli.provider().info().skill_name(
             prw_guard::spec(job.kind)
                 .skills
                 .first()
@@ -171,7 +171,7 @@ impl Options {
         prompt.push('\n');
         prompt.push_str(&prw_guard::KindWords(job.kind).block());
         if job.kind.on_ticket() {
-            prompt.push_str(cli.provider().refused_words());
+            prompt.push_str(cli.provider().info().refused_words);
             prompt.push('\n');
         }
         prompt
@@ -181,7 +181,7 @@ impl Options {
         let (row, _) = Self::row_and_task(job.kind, job.pass);
         let (name, effort) = settings.model_of(cli, row);
         let (mut name, mut effort) = Models::of(cli, state_dir).kept(&name, &effort);
-        let default = cli.provider().default_for(row);
+        let default = cli.provider().info().default_for(row);
         if name.is_empty() {
             name = default.model.to_string();
         }

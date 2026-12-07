@@ -1,4 +1,5 @@
 use crate::ship::process::Process;
+use prw_core::cli::runcommand::RunCommand;
 use prw_core::cli::Cli;
 use std::path::Path;
 use std::process::Command;
@@ -29,9 +30,13 @@ impl CloudStart {
     }
 
     pub fn run(claude: &Path, task: &str, dir: &Path, limit: Duration) -> Self {
-        let Some(args) = Cli::Claude.provider().cloud_command(claude, task) else {
+        let args = Cli::Claude.provider().command(RunCommand::Cloud {
+            program: claude,
+            task,
+        });
+        if args.is_empty() {
             return Self::said("cloud builds are not supported on this provider");
-        };
+        }
         let Some((program, rest)) = args.split_first() else {
             return Self::said("cloud builds have no command");
         };

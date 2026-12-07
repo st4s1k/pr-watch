@@ -309,3 +309,41 @@ fn a_warning_inside_a_macro_expansion_unwinds_to_its_workspace_call_site() {
         ]
     );
 }
+
+fn lints_in(dir: &Path, folder: &str) -> (Option<i32>, String, String) {
+    let cargo = dir.join("cargo");
+    let line = warning("clippy::needless_return", "src/dev.rs", 7);
+    program(
+        &cargo,
+        &format!("#!/bin/sh\necho \"$*\" >> '{0}/said'\ncase \"$*\" in *'--features dev'*) echo '{line}';; esac\nexit 0\n", dir.display()),
+    );
+    let ran = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .args(["run", "lints", folder])
+        .current_dir(dir)
+        .env("CARGO", &cargo)
+        .output()
+        .unwrap();
+    (
+        ran.status.code(),
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
+        fs::read_to_string(dir.join("said")).unwrap(),
+    )
+}
+
+#[test]
+fn lints_at_the_repo_root_also_runs_the_dev_clippy_and_fails_on_its_warning() {
+    let (code, said, _) = lints_in(&temp("root"), ".");
+    assert_eq!(code, Some(1), "{said}");
+    assert!(
+        said.contains("warning: clippy::needless_return src/dev.rs:7\nlints fail: ."),
+        "{said}"
+    );
+}
+
+#[test]
+fn lints_on_a_folder_by_another_name_runs_the_plain_clippy_only() {
+    let dir = temp("named");
+    let (code, said, ran) = lints_in(&dir, &dir.display().to_string());
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(ran, "clippy --all-targets --message-format=json\n");
+}

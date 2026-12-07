@@ -168,10 +168,9 @@ fn a_worker_from_two_up_is_told_its_own_folders() {
 
 #[test]
 fn the_lanes_that_build_rust_have_the_cargo_words() {
-    for lane in ["", "bugs", "refactor"] {
+    for lane in ["", "bugs", "refactor", "testfix"] {
         assert!(built(DEV, lane, "").contains(CARGO_NOTE), "lane '{lane}'");
     }
-    assert!(!built("/w/pr-watch-work/testfix", "testfix", "").contains(CARGO_NOTE));
     assert!(CARGO_NOTE.contains("by name") && !CARGO_NOTE.contains("`cargo test` must pass"));
     assert!(
         CARGO_NOTE.contains("released at once")
@@ -182,6 +181,25 @@ fn the_lanes_that_build_rust_have_the_cargo_words() {
         REFACTOR_OWN.contains("names its gain as a number")
             && REFACTOR_OWN.contains("changes no behaviour")
     );
+}
+
+#[test]
+fn the_tests_and_tools_builders_run_the_runners_fast_checks() {
+    let tests = built("/w/pr-watch-work/testfix", "testfix", "");
+    let tools = include_str!("../../../../runner/prompt-tools.md");
+    for said in [tests.as_str(), tools] {
+        for check in [
+            "cargo fmt --check",
+            "run lints",
+            "test(/^partsheet::/)",
+            "test(/^string_errors::/)",
+            "test(/^world_roles::/)",
+            "test(/^code::code_shape::/)",
+            "test(/^code::code_comments::/)",
+        ] {
+            assert!(said.contains(check), "no '{check}' in:\n{said}");
+        }
+    }
 }
 
 #[test]

@@ -39,6 +39,17 @@ fn a_pkill_that_names_no_absolute_folder_is_refused() {
 }
 
 #[test]
+fn a_pgrep_is_never_refused_by_pkill_self() {
+    assert!(Guard::refusal(&bash(r#"pgrep -fl "[w]atchdog""#)).is_none());
+    assert!(Guard::refusal(&bash("pgrep -fl watchdog")).is_none());
+    assert!(Guard::refusal(&bash(r#"pgrep -fl "[w]atchdog" || echo watchdog down"#)).is_none());
+    let said = Guard::refusal(&bash("pkill -f watchdog")).unwrap();
+    assert!(said.starts_with("pkill-self"), "{said}");
+    let home = std::env::var("HOME").unwrap();
+    assert!(Guard::refusal(&bash(&format!("pkill -f '{home}/[w]atchdog'"))).is_none());
+}
+
+#[test]
 fn the_airport_check_is_refused_and_the_curl_line_allowed() {
     assert!(Guard::refusal(&bash("networksetup -getairportnetwork en0")).is_some());
     assert!(Guard::refusal(&bash(

@@ -1,7 +1,8 @@
 use serde_json::json;
 
 use crate::world::{
-    agy_hook, bash, hook, limits, nothing_to_add, refusal_record, refusal_records, refused, world,
+    agy_hook, bash, bash_placed, hook, limits, nothing_to_add, refusal_record, refusal_records,
+    refused, world,
 };
 
 #[test]
@@ -371,4 +372,17 @@ fn a_refused_helm_is_info_and_names_the_charts_files() {
         helm.err
     );
     nothing_to_add(&s, "helm template");
+}
+
+#[test]
+fn a_read_of_every_ticket_checkout_is_info_and_names_the_own_folder() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let ls = bash_placed(&s, &build, &folder, "ls /x/.pr-watch/checkouts/tickets/");
+    assert!(refused(&ls), "{}", ls.err);
+    assert!(ls.err.contains("work in your own folder"), "{}", ls.err);
+    let own = std::fs::canonicalize(&folder).unwrap();
+    assert!(ls.err.contains(own.to_str().unwrap()), "{}", ls.err);
+    nothing_to_add(&s, "checkouts/tickets");
 }

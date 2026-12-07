@@ -7,7 +7,7 @@ use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
-use crate::limits::Limits;
+use crate::limits::{Limits, Locate, Place};
 use crate::pass::Pass;
 use crate::refused::Refused;
 use crate::tools::ToolCall;
@@ -37,8 +37,20 @@ fn no_cache(_: &str, _: &str, _: &Path) -> Option<&'static str> {
     None
 }
 
-fn no_ref(_: &Path) -> Option<String> {
+fn nowhere(_: &Path) -> Option<Place> {
     None
+}
+
+fn placed(path: &Path) -> Option<Place> {
+    let parts: Vec<_> = path.components().map(|part| part.as_os_str()).collect();
+    let has = |name: &str| parts.iter().any(|part| *part == name);
+    if has("checkouts") {
+        Some(Place::Checkouts)
+    } else if parts.windows(2).any(|two| two == [".pr-watch", "tickets"]) {
+        Some(Place::TicketNotes)
+    } else {
+        has("team-repo-auth").then(|| Place::Watched("acme/team-repo-auth".into()))
+    }
 }
 
 fn untracked(_: &Path) -> bool {
@@ -72,7 +84,7 @@ pub(crate) fn limits(kind: &str, folder: &str, jira_keys: &[&str]) -> String {
 }
 
 pub(crate) fn pass(s: &World, limits: &str, folder: &str, command: &str) -> Result<Pass, Error> {
-    let limits = Limits::parse(Cli::Claude, limits, no_cache, no_ref, untracked).unwrap();
+    let limits = Limits::parse(Cli::Claude, limits, no_cache, nowhere, untracked).unwrap();
     ToolCall::of(&bash_call(folder, command), &limits, Some(&s.state_dir)).check()
 }
 
@@ -80,8 +92,8 @@ fn bash_call(folder: &str, command: &str) -> Value {
     json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder})
 }
 
-fn hook_for(cli: Cli, s: &World, limits: &str, call: &Value) -> Said {
-    let limits = Limits::parse(cli, limits, no_cache, no_ref, untracked).unwrap();
+fn hook_for(cli: Cli, locate: Locate, s: &World, limits: &str, call: &Value) -> Said {
+    let limits = Limits::parse(cli, limits, no_cache, locate, untracked).unwrap();
     let state_dir = Some(&s.state_dir);
     match ToolCall::of(call, &limits, state_dir).check() {
         Ok(_) => Said {
@@ -105,19 +117,23 @@ fn hook_for(cli: Cli, s: &World, limits: &str, call: &Value) -> Said {
 }
 
 pub(crate) fn hook(s: &World, limits: &str, call: &Value) -> Said {
-    hook_for(Cli::Claude, s, limits, call)
+    hook_for(Cli::Claude, nowhere, s, limits, call)
 }
 
 pub(crate) fn agy_hook(s: &World, limits: &str, call: &Value) -> Said {
-    hook_for(Cli::Agy, s, limits, call)
+    hook_for(Cli::Agy, nowhere, s, limits, call)
 }
 
 pub(crate) fn bash(s: &World, limits: &str, folder: &str, command: &str) -> Said {
     hook(s, limits, &bash_call(folder, command))
 }
 
+pub(crate) fn bash_placed(s: &World, limits: &str, folder: &str, command: &str) -> Said {
+    hook_for(Cli::Claude, placed, s, limits, &bash_call(folder, command))
+}
+
 pub(crate) fn bash_tracking(s: &World, limits: &str, folder: &str, command: &str) -> Said {
-    let limits = Limits::parse(Cli::Claude, limits, no_cache, no_ref, tracked_only).unwrap();
+    let limits = Limits::parse(Cli::Claude, limits, no_cache, nowhere, tracked_only).unwrap();
     let call = bash_call(folder, command);
     match ToolCall::of(&call, &limits, Some(&s.state_dir)).check() {
         Ok(_) => Said {

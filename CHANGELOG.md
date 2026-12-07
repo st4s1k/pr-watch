@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A new PR in a repo with auto review off waits in Not reviewed
+- **Fixed** A teammate's new PR in a repo with auto review off now waits in **Not reviewed**, not in Your turn.
+  After **Review now**, it is placed as before. **Move to Quiet** still works on it. A rule that takes the PR
+  still wins.
+
 ### The GitHub, git and Jira adapters leave the core
 
 - **Changed** Nothing changes for you. The code that runs `gh` and `git` and calls Jira moved to the new crate

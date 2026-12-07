@@ -21,7 +21,7 @@ table's `ended` plus the PR's mark; Stop, time limit and a dead session are its 
 | Author's turn | the author: push, reply, resolve | Author's turn | same | none |
 | Approved | the author: merge | Quiet ("Approved") | same | none |
 | Quiet by hand | you: Back to Your turn (a push or comment does not) | not built | Quiet ("Held by you"), until moved back, merged or closed; no review, no reminder | none |
-| Not reviewed | you: a rule | Not reviewed | same | none |
+| Not reviewed | you: a rule, or Review now | Not reviewed | same; also a new PR in a repo with auto review off, until Review now (2026-12-06) | none |
 | Merged | end | Merged today (for `merged_keep`) | same | end |
 | Closed | end | gone from the page | same | end |
 
@@ -266,7 +266,8 @@ Every event: stays (end).
 
 ### A new PR
 
-Opened: Not reviewed when a rule says so, else Due. Opened as a draft: Draft (Not reviewed first). A repo's first
+Opened: Not reviewed when a rule says so, or when the repo's auto review is off and no rule takes the PR (it leaves at
+its first pass, Review now); else Due. Opened as a draft: Draft (Not reviewed first). A repo's first
 look: Your turn, nothing starts by itself until its next push (`bin/autohandled.py:13-27`, `pr-watchd.py:189-190`).
 All agree.
 

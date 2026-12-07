@@ -17,6 +17,7 @@ pub struct Level {
     pub extras: LevelExtras,
     pub why: String,
     pub by_rule: bool,
+    pub switched_off: bool,
 }
 
 fn text(value: &Value) -> String {
@@ -113,9 +114,12 @@ impl Level {
             .collect();
         rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
         let switch_off = serde_json::json!({"review_level": "ask"});
+        let off = repo_entry.is_some_and(|entry| {
+            entry["auto_review"].as_bool() == Some(false)
+                && entry["review_level"].as_str() != Some("none")
+        });
         let own = repo_entry.map(|entry| {
-            let off = entry["auto_review"].as_bool() == Some(false);
-            if switch_asks && off && entry["review_level"].as_str() != Some("none") {
+            if switch_asks && off {
                 &switch_off
             } else {
                 entry
@@ -175,6 +179,7 @@ impl Level {
             },
             why,
             by_rule,
+            switched_off: off && !by_rule,
         }
     }
 

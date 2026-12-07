@@ -93,6 +93,21 @@ impl ReviewNotes {
         !self.note["queued"].is_null()
     }
 
+    pub fn never_ended(&self) -> bool {
+        self.pass_head.is_empty() && self.reviewed_at.is_empty()
+    }
+
+    pub fn never_started(&self) -> bool {
+        self.never_ended()
+            && !self.waits()
+            && self.stopped.is_none()
+            && self.dropped.is_none()
+            && !self
+                .pass_state
+                .as_ref()
+                .is_some_and(|(state, _)| state == "queued" || state == "running")
+    }
+
     pub fn waits(&self) -> bool {
         self.lock_live || self.running() || self.queued()
     }

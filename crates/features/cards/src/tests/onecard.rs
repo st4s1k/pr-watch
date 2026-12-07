@@ -35,6 +35,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         author_name: String::new(),
         level: "",
         level_why: String::new(),
+        repo_switch: crate::card::RepoSwitch::default(),
         fix_starts: None,
         ended_fixes: Vec::new(),
         stopped_left: None,

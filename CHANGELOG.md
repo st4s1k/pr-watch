@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat post with no words is refused
+
+- **Fixed** `prw chat <id> say` and `ask` with no text, or only spaces, no longer post an empty bubble.
+- **Changed** The error says the words go in the quoted text, and that `--file` only attaches a file.
+
 ### The words of a command move out of the core
 
 - **Changed** Nothing changes for you. The words of a command, a button and a wire line now live in their own crate, `prw-action`. It names only `prw-types`, so an edit to a word rebuilds 25 crates, not 30.

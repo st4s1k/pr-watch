@@ -1,16 +1,16 @@
 use prw_core::caller::Caller;
 use prw_core::changed::Changed;
-use prw_core::footer::Footer;
 use prw_core::github::Wrote;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, Failure};
 use prw_core::GithubError;
 use prw_pr::commentbefore::{Before, CommentBefore};
+use prw_types::failure::{refused, Failure};
+use prw_types::footer::Footer;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::lock::Lock;

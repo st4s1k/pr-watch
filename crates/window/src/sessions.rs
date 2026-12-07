@@ -1,6 +1,6 @@
 use crate::myprs::FoldPress;
 use crate::prw::{CardAction, Prw};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::theme::{TermHue, Tone};
 use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -32,7 +32,7 @@ pub struct SessionRow {
     pub ended_at: Option<String>,
     pub watchlog: Vec<String>,
     pub repo: Option<String>,
-    pub pr: Option<prw_core::PrNumber>,
+    pub pr: Option<prw_types::PrNumber>,
     pub key: String,
     pub presses: Vec<FoldPress>,
 }

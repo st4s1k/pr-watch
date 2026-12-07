@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 prw-core.workspace = true
+prw-types.workspace = true
 prw-errors.workspace = true
 prw-guard.workspace = true
 prw-pr.workspace = true

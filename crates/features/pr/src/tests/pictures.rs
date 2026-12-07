@@ -10,10 +10,10 @@ fn a_slot_gives_the_pictures_it_holds_to_change_and_any_other_thing_gives_none()
 
 mod your_call_rebase {
     use super::*;
-    use prw_core::clock;
     use prw_core::door::Call;
     use prw_core::store;
     use prw_core::table::Registry;
+    use prw_types::clock;
     use serde_json::json;
 
     pub(super) const KEY: &str = "acme-orders#1";
@@ -41,12 +41,12 @@ mod your_call_rebase {
         std::path::PathBuf,
         prw_core::store::Connection,
         Registry,
-        prw_core::statedir::StateDir,
+        prw_types::statedir::StateDir,
     ) {
         let path = std::env::temp_dir().join(format!("prw-pictures-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
-        let state_dir = prw_core::statedir::StateDir::new(path.clone());
+        let state_dir = prw_types::statedir::StateDir::new(path.clone());
         std::fs::write(
             state_dir.config(),
             json!({
@@ -102,7 +102,7 @@ mod your_call_rebase {
 
     pub(super) fn check(
         conn: &mut prw_core::store::Connection,
-        state_dir: &prw_core::statedir::StateDir,
+        state_dir: &prw_types::statedir::StateDir,
         reg: &Registry,
         now: i64,
         behind_main: bool,

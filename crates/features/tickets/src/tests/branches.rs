@@ -1,9 +1,9 @@
 use super::{names, Branches};
 use prw_core::branches::MockBranches;
-use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_core::GithubError;
 use prw_errors::Record;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 #[test]

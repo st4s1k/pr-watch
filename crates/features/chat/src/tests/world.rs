@@ -3,9 +3,9 @@ use std::path::PathBuf;
 use prw_core::chat::Chat;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 pub(crate) const NOW: i64 = 1_000_000;

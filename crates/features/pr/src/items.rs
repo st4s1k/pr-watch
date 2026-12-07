@@ -3,7 +3,7 @@ use prw_core::keep;
 use prw_core::state::State;
 use prw_core::store::Connection;
 use prw_core::table::Who;
-use prw_core::wire::{refused, usage, Failure};
+use prw_types::failure::{refused, usage, Failure};
 use serde::Serialize;
 
 use crate::engine::{Ctx, PR};

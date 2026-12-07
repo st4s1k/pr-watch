@@ -1,8 +1,8 @@
 use std::any::Any;
 
 use prw_core::table::Who;
-use prw_core::wire::Failure;
 use prw_core::{door, keep};
+use prw_types::failure::Failure;
 
 use crate::engine::{Answer, Ctx, PR};
 use crate::event::PrEvent;
@@ -53,7 +53,7 @@ impl<'a> Pictures<'a> {
                 continue;
             }
             let facts = serde_json::to_string(picture)
-                .map_err(|why| prw_core::wire::usage(why.to_string()))?;
+                .map_err(|why| prw_types::failure::usage(why.to_string()))?;
             keep::Keep::on(ctx.conn).put_picture(PR, &picture.key, ctx.now, &facts)?;
             if picture.mine && picture.merged {
                 if let Some(ref ticket) = picture.ticket {
@@ -108,7 +108,7 @@ impl<'a> Pictures<'a> {
                 derived
                     .ticket
                     .as_ref()
-                    .map_or("", prw_core::TicketKey::as_str),
+                    .map_or("", prw_types::TicketKey::as_str),
             )?;
         let step = match CheckMove::of(&derived) {
             Some(end)

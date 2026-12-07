@@ -7,7 +7,7 @@ use futures_util::stream::{self, Stream};
 use futures_util::StreamExt;
 use tokio::sync::{broadcast, watch};
 
-use prw_core::clock;
+use prw_types::clock;
 
 use crate::app::Shared;
 use crate::appwatch::AppHold;

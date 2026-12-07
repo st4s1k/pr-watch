@@ -1,9 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-use crate::paths;
 use crate::release::Release;
-use crate::statedir::StateDir;
+use prw_types::paths;
+use prw_types::statedir::StateDir;
 
 pub struct SessionSkills<'a> {
     state_dir: &'a StateDir,

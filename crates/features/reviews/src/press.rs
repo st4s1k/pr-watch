@@ -1,25 +1,25 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
-use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, record::Record};
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -211,7 +211,7 @@ impl<'a> Press<'a> {
         }
     }
 
-    fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_core::wire::Failure> {
+    fn ask_for(ctx: &mut Ctx, key: &str, lines: u32) -> Result<(), prw_types::failure::Failure> {
         let mut entry = if let (Some("queued"), Some(entry)) = (
             ReviewPass::of(key).state(ctx)?.as_deref(),
             Entry::get(ctx.conn, key)?,
@@ -358,7 +358,7 @@ impl<'a> Press<'a> {
         ctx: &mut Ctx,
         key: &str,
         next: Option<&str>,
-    ) -> Result<(), prw_core::wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         let pass = ReviewPass::of(key);
         pass.advance(ctx, PassEvent::Pause, Who::You)?;
         pass.resume_next(ctx, next)?;

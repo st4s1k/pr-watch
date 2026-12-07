@@ -237,7 +237,7 @@ fn a_pressing_older_than_the_stuck_limit_does_not_block_the_next_press() {
     let mut w = World::new("create-stuck-press");
     let (board, sent) = creating(Ok(made()));
     w.titled(&board);
-    let stuck = prw_core::clock::LOCK_STUCK;
+    let stuck = prw_types::clock::LOCK_STUCK;
 
     pressing(&mut w, std::process::id(), NOW - stuck + 1);
     let held = w.press(&board);
@@ -285,8 +285,8 @@ fn a_link_is_sent_once_after_the_ticket_with_its_kind() {
         .expect_link_tickets()
         .with(
             eq("Blocks"),
-            eq("PRJ-2122".parse::<prw_core::TicketKey>().unwrap()),
-            eq("PRJ-2300".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2122".parse::<prw_types::TicketKey>().unwrap()),
+            eq("PRJ-2300".parse::<prw_types::TicketKey>().unwrap()),
         )
         .times(1)
         .returning(|_, _, _| Ok(()));

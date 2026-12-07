@@ -1,4 +1,4 @@
-use prw_core::settings;
+use prw_types::settings;
 
 pub const RETRY: i64 = 1_800;
 
@@ -40,7 +40,7 @@ pub fn window(tried: bool, retry_at: Option<i64>, now: i64) -> Window {
 }
 
 pub fn after_hours(hours: Option<(u32, u32)>, now: i64) -> bool {
-    !settings::within(hours, prw_core::clock::local_minutes(now))
+    !settings::within(hours, prw_types::clock::local_minutes(now))
 }
 
 #[cfg(test)]

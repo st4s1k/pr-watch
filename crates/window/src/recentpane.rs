@@ -3,7 +3,7 @@ use crate::pager::Pager;
 use crate::panehead::PaneHead;
 use crate::recent::{RecentItem, RecentKind, RecentState};
 use eframe::egui::{OpenUrl, ScrollArea, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::theme;
 use std::borrow::Cow;
 

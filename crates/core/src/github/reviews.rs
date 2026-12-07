@@ -1,9 +1,9 @@
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use crate::commitsha::CommitSha;
-use crate::gitlogin::GitLogin;
 use crate::GithubError as Error;
+use prw_types::commitsha::CommitSha;
+use prw_types::gitlogin::GitLogin;
 
 #[derive(Debug, PartialEq, Eq, Deserialize)]
 pub struct Facts {

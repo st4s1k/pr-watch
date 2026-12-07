@@ -18,7 +18,7 @@ use prw_ui::widgets;
 struct OfferOuts<'a> {
     pending: &'a Pending,
     show: &'a mut Option<Show>,
-    did_wanted: &'a mut Option<(String, prw_core::PrNumber, DidPanel)>,
+    did_wanted: &'a mut Option<(String, prw_types::PrNumber, DidPanel)>,
     wait: &'a mut Option<WaitForm>,
     asking: &'a mut Option<Ask>,
 }

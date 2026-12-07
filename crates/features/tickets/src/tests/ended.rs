@@ -97,7 +97,7 @@ impl Env {
         }
         .keep(&mut self.conn, key)
         .unwrap();
-        let sid: prw_core::SessionId = session_id.parse().unwrap();
+        let sid: prw_types::SessionId = session_id.parse().unwrap();
         let record = Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse(key),

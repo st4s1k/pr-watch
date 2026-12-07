@@ -28,8 +28,8 @@ pub enum Error {
     NoSession { key: String, why: Box<Error> },
 }
 
-impl From<prw_core::wire::Failure> for Error {
-    fn from(failure: prw_core::wire::Failure) -> Error {
+impl From<prw_types::failure::Failure> for Error {
+    fn from(failure: prw_types::failure::Failure) -> Error {
         Error::Stored(failure.line)
     }
 }

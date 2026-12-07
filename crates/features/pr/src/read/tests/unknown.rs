@@ -67,13 +67,13 @@ fn a_cut_node_is_reported_as_not_read() {
     let mut cut = node_with("MERGEABLE");
     cut.as_object_mut().expect("a node").remove("merged");
     let mut got = Got::default();
-    assert!(got.pull(prw_core::PrNumber::new(7), Some(&cut)).is_none());
+    assert!(got.pull(prw_types::PrNumber::new(7), Some(&cut)).is_none());
     let mut repos = Repos::default();
     repos.take("acme-orders", got);
     let report = repos.report(1, 0, Vec::new(), JiraStep::skipped(""));
     let unread = [(
         "acme-orders".to_string(),
-        prw_core::PrNumber::new(7),
+        prw_types::PrNumber::new(7),
         "GitHub's read is cut (missing field `merged`)".to_string(),
     )];
     assert_eq!(report.unread, unread);

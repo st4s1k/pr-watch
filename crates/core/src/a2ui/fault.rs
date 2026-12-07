@@ -1,6 +1,8 @@
 use serde::Serialize;
 use serde_json::json;
 
+use prw_types::failure::{refused, Failure};
+
 use super::Message;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -33,5 +35,11 @@ impl Fault {
 
     pub fn line(&self) -> String {
         json!({"version": Message::VERSION, "error": self}).to_string()
+    }
+}
+
+impl From<Fault> for Failure {
+    fn from(fault: Fault) -> Failure {
+        refused(fault.line())
     }
 }

@@ -16,7 +16,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
     Card {
         key: KEY.into(),
         repo: "orders".into(),
-        number: prw_core::PrNumber::new(167),
+        number: prw_types::PrNumber::new(167),
         state,
         word: String::new(),
         owner: "app".into(),

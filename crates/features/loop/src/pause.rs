@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use prw_core::clocks::Clock;
+use prw_types::clocks::Clock;
 
 use crate::net::Place;
 

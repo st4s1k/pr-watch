@@ -1,9 +1,9 @@
-use prw_core::clock;
 use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use super::*;

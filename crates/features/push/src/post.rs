@@ -1,16 +1,16 @@
 use prw_core::account::Account;
-use prw_core::clock;
 use prw_core::config::Settings;
-use prw_core::footer::Footer;
 use prw_core::github::Wrote;
 use prw_core::keep::{self, Reply};
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
 use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::named::Comment;
+use prw_types::clock;
+use prw_types::footer::Footer;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 
 use crate::reread::{self, Refusal};
 use crate::Error;
@@ -54,7 +54,7 @@ impl<'a> Post<'a> {
     pub fn comment(
         &self,
         repo: &Repo,
-        number: prw_core::PrNumber,
+        number: prw_types::PrNumber,
         body: &str,
         again: bool,
     ) -> Result<(), Error> {
@@ -100,7 +100,7 @@ impl<'a> Post<'a> {
             .find(|open| open.id == reply.thread);
         let number = key
             .parse::<PrKey>()
-            .map_or(prw_core::PrNumber::default(), |pr| pr.number());
+            .map_or(prw_types::PrNumber::default(), |pr| pr.number());
         match reread::refusal(self.reads, &repo, number, reply, thread.as_ref())? {
             Some(Refusal::Drop(why)) => return Ok(Sent::Dropped(why)),
             Some(Refusal::Hold(why)) => return Ok(Sent::Held(why)),

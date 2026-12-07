@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 use prw_core::config::Settings;
 
 use prw_core::git::Git;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::{usage, Failure, Reply};
-use prw_core::TicketKey;
+use prw_types::failure::{usage, Failure, Reply};
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 
 use crate::{failure, Filing, IssueXml};
 

@@ -1,6 +1,6 @@
 use prw_core::filelock::FileLock;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 use crate::rebase::By;
 

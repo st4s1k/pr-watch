@@ -1,8 +1,8 @@
 use std::ops::Deref;
 
 use num_traits::ToPrimitive;
-use prw_core::clock;
-use prw_core::whole::Whole;
+use prw_types::clock;
+use prw_types::whole::Whole;
 use serde_json::Value;
 
 use crate::ready::{plural, tally};

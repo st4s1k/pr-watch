@@ -3,13 +3,13 @@ use common::World;
 use prw_core::branches::Branches;
 use prw_core::gh::Failed;
 use prw_core::github::Wrote;
-use prw_core::prkey::PrNumber;
-use prw_core::settings::Repo;
-use prw_core::ticketkey::TicketKey;
 use prw_core::GithubError;
 use prw_dev::cmds::devedition::{DevEdition, DevEditionWorld, Mode};
 use prw_dev::cmds::devhome::DevHome;
 use prw_dev::Error;
+use prw_types::prkey::PrNumber;
+use prw_types::settings::Repo;
+use prw_types::ticketkey::TicketKey;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -67,14 +67,14 @@ impl Branches for FakeBranches {
         _: &Repo,
         _: &str,
         _: &str,
-    ) -> Result<Option<(PrNumber, prw_core::CommitSha)>, GithubError> {
+    ) -> Result<Option<(PrNumber, prw_types::CommitSha)>, GithubError> {
         Ok(None)
     }
     fn merged_into(
         &self,
         _: &Repo,
         _: &str,
-    ) -> Result<Vec<(PrNumber, prw_core::CommitSha)>, GithubError> {
+    ) -> Result<Vec<(PrNumber, prw_types::CommitSha)>, GithubError> {
         Ok(Vec::new())
     }
     fn code_holds(&self, _: &Repo, _: &str) -> Result<bool, GithubError> {
@@ -83,16 +83,16 @@ impl Branches for FakeBranches {
     fn clone_repo(&self, _: &Repo, _: &str) -> Result<(), Failed> {
         Ok(())
     }
-    fn release_list(&self, _: &str, _: &prw_core::RepoSlug) -> Result<String, GithubError> {
+    fn release_list(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, GithubError> {
         Ok(self.releases.clone())
     }
-    fn latest_release(&self, _: &str, _: &prw_core::RepoSlug) -> Result<String, GithubError> {
+    fn latest_release(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, GithubError> {
         Err(GithubError::NoGh)
     }
     fn release_list_since(
         &self,
         _: &str,
-        _: &prw_core::RepoSlug,
+        _: &prw_types::RepoSlug,
         _: Option<String>,
     ) -> Result<(Option<String>, String), GithubError> {
         Ok((None, self.releases.clone()))
@@ -100,7 +100,7 @@ impl Branches for FakeBranches {
     fn file_since(
         &self,
         _: &str,
-        _: &prw_core::RepoSlug,
+        _: &prw_types::RepoSlug,
         _: &str,
         _: Option<String>,
     ) -> Result<(Option<String>, String), GithubError> {
@@ -109,7 +109,7 @@ impl Branches for FakeBranches {
     fn download(
         &self,
         _: &str,
-        _: &prw_core::RepoSlug,
+        _: &prw_types::RepoSlug,
         _: &str,
         name: &str,
         folder: &Path,

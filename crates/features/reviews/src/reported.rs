@@ -1,19 +1,19 @@
 use prw_core::keep;
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 struct Reviewed {
-    ticket: Option<prw_core::TicketKey>,
-    number: prw_core::PrNumber,
+    ticket: Option<prw_types::TicketKey>,
+    number: prw_types::PrNumber,
     story: String,
 }
 

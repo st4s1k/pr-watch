@@ -1,6 +1,6 @@
 use prw_core::git::Failed;
 use prw_core::github::Wrote;
-use prw_core::prkey::PrKey;
+use prw_types::prkey::PrKey;
 
 use crate::note::MARKER;
 use crate::world::{Mocks, World, KEY, NOW, UPSTREAM};
@@ -24,7 +24,7 @@ fn comment_after_a_rebase_on_main(name: &str, wanted: fn(&str) -> bool) {
     mocks
         .writes
         .expect_comment_once()
-        .withf(move |_, number, body| *number == prw_core::PrNumber::new(167) && wanted(body))
+        .withf(move |_, number, body| *number == prw_types::PrNumber::new(167) && wanted(body))
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let state_dir = world.state_dir.clone();

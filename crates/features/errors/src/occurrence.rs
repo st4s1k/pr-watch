@@ -1,6 +1,6 @@
-use prw_core::clock;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use rusqlite::params;
 use serde_json::{json, Value};
 

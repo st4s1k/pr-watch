@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use prw_core::branches::MockBranches;
 use prw_core::checkouts::UNSAVED;
 use prw_core::git::MockGit;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::CheckoutsError;
 use prw_sessions::record::Record;
+use prw_types::prkey::PrKey;
 
 use crate::pushworld::{picture, World, KEY, NOW};
 
@@ -63,7 +63,7 @@ fn a_dirty_checkout_with_no_session_says_the_changes_are_left_from_an_earlier_se
 fn a_dirty_checkout_with_a_live_session_keeps_its_owner_is_working_there() {
     let mut world = World::new("dirty-held");
     let place = checked_out(&world);
-    let sid: prw_core::SessionId = "fix167".parse().unwrap();
+    let sid: prw_types::SessionId = "fix167".parse().unwrap();
     let record = Record {
         kind: Kind::Fix,
         pr: KEY.into(),

@@ -1,9 +1,10 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::claude;
 use prw_core::sessionskills::SessionSkills;
-use prw_core::statedir::StateDir;
-use prw_core::{claude, paths};
+use prw_types::paths;
+use prw_types::statedir::StateDir;
 
 use crate::release::Release;
 use crate::skill::{Link, Skill};

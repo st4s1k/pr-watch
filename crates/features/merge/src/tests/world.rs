@@ -4,7 +4,6 @@ use std::path::PathBuf;
 use prw_core::check::Round;
 use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
@@ -13,6 +12,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 const SEEN: i64 = 1_000_000;
@@ -72,7 +72,7 @@ impl World {
     }
 
     pub fn ticket_session(&mut self, ticket: &str) {
-        let sid: prw_core::SessionId = format!("{ticket}-build").parse().unwrap();
+        let sid: prw_types::SessionId = format!("{ticket}-build").parse().unwrap();
         let record = Record {
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse(ticket),

@@ -1,7 +1,8 @@
+use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
-use prw_core::{clock, keep};
+use prw_types::clock;
+use prw_types::failure::Failure;
 
 use crate::engine::Ctx;
 use crate::item::ItemEvent;

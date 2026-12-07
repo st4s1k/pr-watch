@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::refs::STATE;

@@ -4,15 +4,15 @@ use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
-use prw_core::prkey::PrKey;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::items::SAID;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::ask::Ask;
 use crate::hand::Hand;

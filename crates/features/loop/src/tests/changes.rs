@@ -81,7 +81,7 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
         read: Vec::new(),
         unread: vec![(
             "web".into(),
-            prw_core::PrNumber::new(4),
+            prw_types::PrNumber::new(4),
             "took too long".into(),
         )],
         seen: ["orders".to_string()].into(),

@@ -3,13 +3,13 @@ use prw_core::door;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::pass::PassEvent;
-use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::{Ctx, PASS};
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::closes::Close;
 use crate::hung::Hung;

@@ -4,9 +4,9 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use prw_usage::hold::Hold;
 use prw_usage::Pass;
 
@@ -16,7 +16,7 @@ pub struct SessionUsage;
 
 impl SessionUsage {
     pub fn passes(conn: &Connection) -> Result<Vec<Pass>, Failure> {
-        let all = Record::all(conn).map_err(prw_core::wire::usage)?;
+        let all = Record::all(conn).map_err(prw_types::failure::usage)?;
         Ok(all
             .into_iter()
             .filter(|session| session.kind != Kind::Mine)

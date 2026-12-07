@@ -4,7 +4,7 @@ use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBe
 
 use crate::keep::Keep;
 use crate::store::broken;
-use crate::wire::Failure;
+use prw_types::failure::Failure;
 
 pub struct Reply {
     pub id: i64,

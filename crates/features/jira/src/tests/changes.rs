@@ -2,7 +2,7 @@ use prw_core::jira::metadata::{HistoryChange, HistoryEntry};
 use prw_core::jira::ticket::{Person, Ticket, TicketStatus};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard, TicketScope};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 
 use super::*;
 

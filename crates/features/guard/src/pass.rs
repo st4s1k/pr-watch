@@ -5,11 +5,12 @@ use std::process::ExitCode;
 
 use prw_core::cli::guardverdict::GuardVerdict;
 use prw_core::cli::Cli;
-use prw_core::clock;
 use prw_core::macwait::Macwait;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{json, Args, Reply};
+use prw_core::wire::{json, Args};
+use prw_types::clock;
+use prw_types::failure::Reply;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::refused::Refused;

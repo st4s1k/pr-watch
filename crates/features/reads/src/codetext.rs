@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use prw_core::checkouts::Checkouts;
 use prw_core::git::{said, Git};
-use prw_core::settings::Repo;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::settings::Repo;
 
 use crate::arg::Arg;
 
@@ -87,13 +87,13 @@ impl CodeText<'_> {
             .map_err(|why| usage(said(why)))
     }
 
-    fn pr_clone(&self, n: prw_core::PrNumber) -> Result<PathBuf, Failure> {
+    fn pr_clone(&self, n: prw_types::PrNumber) -> Result<PathBuf, Failure> {
         self.checkouts.clone_fetch_pr(self.repo, n).map_err(usage)
     }
 
     fn pr_rev(
         &self,
-        n: prw_core::PrNumber,
+        n: prw_types::PrNumber,
         at: Option<&str>,
     ) -> Result<(PathBuf, String), Failure> {
         let at = at.map(Self::commit).transpose()?;

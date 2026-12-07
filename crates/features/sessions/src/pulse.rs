@@ -8,11 +8,12 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep, log, macwait, uncounted};
+use prw_core::{keep, log, macwait};
 use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
+use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 use prw_usage::units;
 
 use crate::end::End;
@@ -455,7 +456,7 @@ impl<'a> Pulse<'a> {
                 session
                     .conversation
                     .as_ref()
-                    .map_or("", prw_core::ConversationId::as_str)
+                    .map_or("", prw_types::ConversationId::as_str)
             ),
         );
         log::action(&format!(

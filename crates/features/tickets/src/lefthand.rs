@@ -1,7 +1,7 @@
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{keep, log};
+use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;
 use crate::localwork::LocalWork;

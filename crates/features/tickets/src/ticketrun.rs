@@ -6,12 +6,10 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
@@ -25,6 +23,8 @@ use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::claims::Claims;
@@ -324,7 +324,7 @@ impl TicketRun<'_> {
     fn rework_session(
         conn: &Connection,
         key: &str,
-        ticket: Option<&prw_core::TicketKey>,
+        ticket: Option<&prw_types::TicketKey>,
     ) -> Result<Option<Record>, Error> {
         if let Some(session) = Record::last_of_pr(conn, key, Kind::Build)? {
             return Ok(Some(session));
@@ -518,7 +518,7 @@ impl TicketRun<'_> {
         let session = ticket
             .last_session(conn)
             .or_else(|| {
-                let parsed: prw_core::TicketKey = key.parse().ok()?;
+                let parsed: prw_types::TicketKey = key.parse().ok()?;
                 Ticket::of(conn, Story::of(conn, &parsed).key.as_str()).last_session(conn)
             })
             .ok_or_else(|| Error::Refused(format!("{key} has no session")))?;

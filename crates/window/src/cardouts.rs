@@ -15,7 +15,7 @@ pub struct Outs<'a> {
     pub asking: &'a mut Option<Ask>,
     pub watch: &'a mut Option<Watch>,
     pub show: &'a mut Option<Show>,
-    pub did_wanted: &'a mut Option<(String, prw_core::PrNumber, DidPanel)>,
+    pub did_wanted: &'a mut Option<(String, prw_types::PrNumber, DidPanel)>,
     pub rebase: &'a mut Option<Vec<String>>,
     pub claim_wanted: &'a mut Option<ClaimTarget>,
     pub wait: &'a mut Option<WaitForm>,

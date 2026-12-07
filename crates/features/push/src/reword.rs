@@ -1,6 +1,6 @@
 use prw_core::keep;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::{Ctx, STAGED_MESSAGE};
+use prw_types::failure::{refused, usage, Failure};
 
 pub struct Reword<'a>(pub &'a str);
 

@@ -1,14 +1,14 @@
 use prw_core::config::Settings;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::post::Post;
 use prw_push::waiting::Tally;
 use prw_sessions::event::Event;
 use prw_sessions::record::{Line, Record};
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 const STEPS: [&str; 2] = ["replies", "description"];
 
@@ -21,7 +21,7 @@ impl Report {
         text: &str,
         waits: Option<(&str, &str)>,
     ) -> Result<String, Failure> {
-        let session_id: prw_core::SessionId = id
+        let session_id: prw_types::SessionId = id
             .parse()
             .map_err(|_| refused(format!("{id} is no session of PR Watch")))?;
         Record::get(ctx.conn, &session_id)

@@ -16,7 +16,7 @@ pub struct DrawLag {
 
 impl Default for DrawLag {
     fn default() -> Self {
-        Self::new(prw_core::clock::now())
+        Self::new(prw_types::clock::now())
     }
 }
 

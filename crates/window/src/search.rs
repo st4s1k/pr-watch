@@ -43,7 +43,7 @@ pub enum Found {
     Setting(Section),
     Pr {
         key: String,
-        number: prw_core::PrNumber,
+        number: prw_types::PrNumber,
         title: String,
         repo: String,
     },

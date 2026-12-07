@@ -5,16 +5,16 @@ use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::notifier::Notifier;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::attempt::Attempt;
 use crate::guards::Skip;
@@ -126,7 +126,7 @@ impl<'a> Rebases<'a> {
                     (None, Some((other, _))) => Why::Moved(
                         other
                             .parse::<PrKey>()
-                            .map_or(prw_core::PrNumber::default(), |one| one.number()),
+                            .map_or(prw_types::PrNumber::default(), |one| one.number()),
                     ),
                     (None, None) => Why::Main,
                 };

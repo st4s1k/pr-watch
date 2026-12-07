@@ -1,5 +1,5 @@
 use super::*;
-use crate::wire::usage;
+use prw_types::failure::usage;
 
 #[test]
 fn a_word_of_jira_parses_into_its_ticket_and_its_own_fields() {

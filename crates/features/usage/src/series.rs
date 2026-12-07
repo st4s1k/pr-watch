@@ -1,6 +1,6 @@
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use crate::reading::Reading;

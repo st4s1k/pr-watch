@@ -4837,6 +4837,7 @@ dependencies = [
  "prw-settings",
  "prw-switch",
  "prw-tickets",
+ "prw-types",
  "prw-updates",
  "prw-window",
  "prw-writing",
@@ -4858,6 +4859,7 @@ dependencies = [
  "flate2",
  "prw-core",
  "prw-errors",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
  "zip",
@@ -4874,6 +4876,7 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-tickets",
+ "prw-types",
  "rusqlite",
  "serde_json",
 ]
@@ -4887,6 +4890,7 @@ dependencies = [
  "mockall",
  "prw-core",
  "prw-sessions",
+ "prw-types",
  "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
@@ -4907,6 +4911,7 @@ dependencies = [
  "num-traits",
  "portable-pty",
  "proptest",
+ "prw-types",
  "regex",
  "reqwest",
  "rusqlite",
@@ -4947,6 +4952,7 @@ dependencies = [
  "prw-chat",
  "prw-core",
  "prw-sessions",
+ "prw-types",
  "prw-ui",
  "prw-updates",
  "regex",
@@ -4965,6 +4971,7 @@ name = "prw-errors"
 version = "0.1.0"
 dependencies = [
  "prw-core",
+ "prw-types",
  "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
@@ -4979,6 +4986,7 @@ dependencies = [
  "prw-core",
  "prw-install",
  "prw-settings",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -4991,6 +4999,7 @@ dependencies = [
  "prw-pr",
  "prw-push",
  "prw-sessions",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5001,6 +5010,7 @@ version = "0.1.0"
 dependencies = [
  "prw-core",
  "prw-errors",
+ "prw-types",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -5015,6 +5025,7 @@ dependencies = [
  "prw-loop",
  "prw-pr",
  "prw-sessions",
+ "prw-types",
  "rusqlite",
  "serde_json",
 ]
@@ -5034,6 +5045,7 @@ dependencies = [
  "mockall",
  "prw-core",
  "prw-settings",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5045,6 +5057,7 @@ dependencies = [
  "chrono",
  "mockall",
  "prw-core",
+ "prw-types",
  "prw-writing",
  "serde_json",
 ]
@@ -5066,6 +5079,7 @@ dependencies = [
  "prw-errors",
  "prw-pr",
  "prw-tickets",
+ "prw-types",
  "serde_json",
  "tokio",
 ]
@@ -5079,6 +5093,7 @@ dependencies = [
  "prw-pr",
  "prw-push",
  "prw-sessions",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5094,6 +5109,7 @@ dependencies = [
  "prw-jira",
  "prw-sessions",
  "prw-tickets",
+ "prw-types",
  "rusqlite",
  "serde_json",
  "similar",
@@ -5108,6 +5124,7 @@ dependencies = [
  "num-traits",
  "proptest",
  "prw-core",
+ "prw-types",
  "serde",
  "serde_json",
  "testkit",
@@ -5121,6 +5138,7 @@ dependencies = [
  "prw-core",
  "prw-pr",
  "prw-sessions",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5131,6 +5149,7 @@ version = "0.1.0"
 dependencies = [
  "mockall",
  "prw-core",
+ "prw-types",
  "serde_json",
 ]
 
@@ -5143,6 +5162,7 @@ dependencies = [
  "prw-pr",
  "prw-push",
  "prw-sessions",
+ "prw-types",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -5160,6 +5180,7 @@ dependencies = [
  "prw-push",
  "prw-sessions",
  "prw-settings",
+ "prw-types",
  "prw-usage",
  "prw-writing",
  "serde",
@@ -5195,6 +5216,7 @@ dependencies = [
  "prw-sessions",
  "prw-settings",
  "prw-tickets",
+ "prw-types",
  "prw-updates",
  "prw-usage",
  "qrcode",
@@ -5213,6 +5235,7 @@ dependencies = [
  "prw-errors",
  "prw-guard",
  "prw-pr",
+ "prw-types",
  "prw-usage",
  "rusqlite",
  "serde",
@@ -5229,6 +5252,7 @@ dependencies = [
  "num-traits",
  "prw-core",
  "prw-errors",
+ "prw-types",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
@@ -5243,6 +5267,7 @@ dependencies = [
  "prw-core",
  "prw-install",
  "prw-pr",
+ "prw-types",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5259,8 +5284,23 @@ dependencies = [
  "prw-jira",
  "prw-pr",
  "prw-sessions",
+ "prw-types",
  "prw-usage",
  "rusqlite",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "prw-types"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "dirs 7.0.0",
+ "libc",
+ "num-traits",
+ "rusqlite",
+ "serde",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5287,6 +5327,7 @@ dependencies = [
  "prw-core",
  "prw-errors",
  "prw-install",
+ "prw-types",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
@@ -5302,6 +5343,7 @@ dependencies = [
  "num-traits",
  "prw-core",
  "prw-errors",
+ "prw-types",
  "serde_json",
 ]
 
@@ -5329,6 +5371,7 @@ dependencies = [
  "pollster 1.0.3",
  "prw-core",
  "prw-dev",
+ "prw-types",
  "prw-ui",
  "puffin",
  "resvg",
@@ -5345,6 +5388,7 @@ version = "0.1.0"
 dependencies = [
  "num-traits",
  "prw-core",
+ "prw-types",
  "serde_json",
 ]
 

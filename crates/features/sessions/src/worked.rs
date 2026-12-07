@@ -6,14 +6,14 @@ use serde_json::{json, Value};
 use prw_core::cli::log::SessionLog;
 use prw_core::jira::{Fail, WorklogEntry, Wrote};
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::ticketkey::TicketKey;
 use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_types::statedir::StateDir;
+use prw_types::ticketkey::TicketKey;
 
 use crate::record::Record;
 use crate::stretch::Stretch;

@@ -5,11 +5,11 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
 use prw_core::{keep, log};
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::claims::{Claims, GiveBack};

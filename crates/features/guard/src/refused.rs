@@ -1,5 +1,5 @@
-use prw_core::statedir::StateDir;
 use prw_errors::Report;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::Error;

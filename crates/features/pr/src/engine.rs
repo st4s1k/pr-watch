@@ -1,17 +1,17 @@
 use prw_core::check::{AutoBranch, AutoWork, Round};
-use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::fold::Fold;
 use prw_core::keep;
 use prw_core::pass::Pass;
-use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
 use prw_core::state::State;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef};
-use prw_core::wire::{usage, Failure};
+use prw_types::clock;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::autofix::{FixOwner, TAKEN};
@@ -267,7 +267,7 @@ impl Ctx<'_> {
             .parse::<PrKey>()
             .ok()
             .and_then(|pr| pr.repo_name())
-            .or_else(|| key.parse::<prw_core::reponame::RepoName>().ok())
+            .or_else(|| key.parse::<prw_types::reponame::RepoName>().ok())
             .is_some_and(|repo| settings.repo_review_on(&repo))
             && settings
                 .review_max_lines()

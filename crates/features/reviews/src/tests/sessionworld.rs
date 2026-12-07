@@ -6,12 +6,12 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
@@ -64,7 +64,7 @@ impl World {
     }
 
     pub(crate) fn live(&mut self, id: &str, kind: Kind, state: &str, event_at: i64) -> Record {
-        let sid: prw_core::SessionId = id.parse().unwrap();
+        let sid: prw_types::SessionId = id.parse().unwrap();
         let record = Record {
             kind,
             pr: KEY.into(),
@@ -113,7 +113,7 @@ impl World {
                 Ok(serde_json::json!({ "attached": false }))
             }
         });
-        let host: prw_core::SessionId = host.parse().unwrap();
+        let host: prw_types::SessionId = host.parse().unwrap();
         self.sessions
             .expect_end()
             .with(mockall::predicate::eq(host))
@@ -125,7 +125,7 @@ impl World {
     }
 
     pub(crate) fn ends(&mut self, host: &str, times: usize) {
-        let host: prw_core::SessionId = host.parse().unwrap();
+        let host: prw_types::SessionId = host.parse().unwrap();
         self.sessions
             .expect_end()
             .with(mockall::predicate::eq(host))

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use crate::release::Release;
 use crate::skills::{Skills, RENAMED};

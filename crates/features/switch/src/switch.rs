@@ -2,12 +2,13 @@ use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::memory::Memory;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, log, store};
+use prw_core::{log, store};
 use prw_install::merge::Merge;
 use prw_install::release::Release;
 use prw_install::SkillsError;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 use crate::agent::Agent;
 use crate::carry::Plan;

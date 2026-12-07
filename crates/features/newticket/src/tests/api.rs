@@ -8,7 +8,7 @@ use serde_json::json;
 use crate::api::NewTicketApi;
 use crate::world::{creating, made, screen_board, World, BODY, SITE};
 
-fn session_of(w: &mut World) -> prw_core::SessionId {
+fn session_of(w: &mut World) -> prw_types::SessionId {
     let wanted = Record {
         kind: Kind::Chat,
         key: prw_sessions::SessionKey::parse(&w.chat.id),

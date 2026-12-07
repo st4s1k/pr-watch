@@ -5,7 +5,7 @@ use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use crate::{Record, Report};
 

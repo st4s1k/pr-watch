@@ -7,10 +7,7 @@ use std::path::PathBuf;
 
 use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -19,6 +16,9 @@ use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
 use prw_push::yourcall::YourCall;
 use prw_sessions::{owner::Owner, record::Record};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::Error;
 
@@ -51,7 +51,7 @@ impl Worktree<'_> {
     pub fn made_way(
         &self,
         ctx: &mut Ctx,
-        holder: &prw_core::SessionId,
+        holder: &prw_types::SessionId,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
         jira: Option<&dyn TicketBoard>,

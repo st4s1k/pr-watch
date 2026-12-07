@@ -1,9 +1,9 @@
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, Failure};
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use serde::{Deserialize, Serialize};
 
 use crate::note::Note;
@@ -133,7 +133,7 @@ impl Claim {
             keep::Keep::on(conn).note_put(
                 OFFER_AT,
                 key,
-                &prw_core::clock::stamp(prw_core::clock::now()),
+                &prw_types::clock::stamp(prw_types::clock::now()),
             )?;
             keep::Keep::on(conn).note_put(OFFER, key, head)
         } else {

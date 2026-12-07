@@ -1,5 +1,5 @@
-use prw_core::prkey::PrKey;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use serde_json::Value;
 
 #[cfg_attr(test, mockall::automock)]

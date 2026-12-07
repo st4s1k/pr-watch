@@ -1,6 +1,6 @@
 use crate::keep;
 use crate::store::Connection;
-use crate::wire::Failure;
+use prw_types::failure::Failure;
 
 const NOTE: &str = "fable-until";
 const EFFORTS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];

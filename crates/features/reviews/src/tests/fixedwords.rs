@@ -1,4 +1,4 @@
-use prw_core::footer::Footer;
+use prw_types::footer::Footer;
 
 use crate::lock::OFF;
 use crate::lockbody::{Ended, LockBody, Running, StopCause};

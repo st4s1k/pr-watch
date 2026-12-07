@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use crate::carry::Carry;
@@ -20,10 +20,8 @@ use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
-use prw_core::settings::Repo;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::item::ItemEvent;
@@ -31,6 +29,8 @@ use prw_pr::items::ItemRow;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::settings::Repo;
 
 pub struct Push<'a> {
     pub(crate) git: &'a dyn Git,
@@ -113,8 +113,14 @@ impl<'a> Push<'a> {
             .and_then(|repo| Settings::of(state_dir).repo_with_login(&repo, self.post.account))
             .ok_or_else(|| refused(format!("{name} is not a watched repo")))?;
         let branch = ctx.picture(key)?.branch;
-        let staged_head = staged.head.as_ref().map_or("", prw_core::CommitSha::as_str);
-        let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
+        let staged_head = staged
+            .head
+            .as_ref()
+            .map_or("", prw_types::CommitSha::as_str);
+        let staged_read = staged
+            .read
+            .as_ref()
+            .map_or("", prw_types::CommitSha::as_str);
         let why = Local::problem(
             self.git,
             &repo,
@@ -166,8 +172,14 @@ impl<'a> Push<'a> {
                     .then(|| git.head(Path::new(&staged.folder)))
                     .and_then(Result::ok);
                 if let Some(head) = &pushed {
-                    let staged_head = staged.head.as_ref().map_or("", prw_core::CommitSha::as_str);
-                    let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
+                    let staged_head = staged
+                        .head
+                        .as_ref()
+                        .map_or("", prw_types::CommitSha::as_str);
+                    let staged_read = staged
+                        .read
+                        .as_ref()
+                        .map_or("", prw_types::CommitSha::as_str);
                     let head_str = head.as_str();
                     Picture::moved(ctx, key, head, staged.read != staged.head)?;
                     if staged.read != staged.head {
@@ -190,12 +202,18 @@ impl<'a> Push<'a> {
                 }
                 self.end(ctx, &repo, key, job, &outcome)?;
                 if outcome == Outcome::LeaseLost {
-                    let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
+                    let staged_read = staged
+                        .read
+                        .as_ref()
+                        .map_or("", prw_types::CommitSha::as_str);
                     keep::Keep::on(ctx.conn).note_put(LOST, key, staged_read)?;
                     TreeRead::forget(ctx, key)?;
                 }
                 if let Some(head) = &pushed {
-                    let staged_read = staged.read.as_ref().map_or("", prw_core::CommitSha::as_str);
+                    let staged_read = staged
+                        .read
+                        .as_ref()
+                        .map_or("", prw_types::CommitSha::as_str);
                     TreeRead::after_push(
                         ctx,
                         git,

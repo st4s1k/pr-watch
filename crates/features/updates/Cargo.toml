@@ -14,6 +14,7 @@ workspace = true
 
 [dependencies]
 prw-core.workspace = true
+prw-types.workspace = true
 prw-errors.workspace = true
 prw-install.workspace = true
 serde_json.workspace = true

@@ -1,6 +1,6 @@
-use prw_core::prkey::PrKey;
 use prw_pr::check::Report;
 use prw_pr::picture::Picture;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::events::Event;

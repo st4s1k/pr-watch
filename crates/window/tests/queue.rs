@@ -56,7 +56,7 @@ fn press(word: &str, number: u64) -> CardAction {
     CardAction::Press {
         key: format!("web#{number}"),
         repo: "web".into(),
-        number: prw_core::PrNumber::new(number),
+        number: prw_types::PrNumber::new(number),
         word: word.into(),
     }
 }

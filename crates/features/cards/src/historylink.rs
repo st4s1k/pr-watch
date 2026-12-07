@@ -1,12 +1,13 @@
 use prw_core::claimed;
-use prw_core::clock;
-use prw_core::prkey::PrKey;
+use prw_core::keep;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
-use prw_core::{keep, TicketKey};
 use prw_pr::read::Node;
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::prlinks::{Link, PrLinks, SprintPick};

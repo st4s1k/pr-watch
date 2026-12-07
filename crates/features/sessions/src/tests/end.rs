@@ -62,7 +62,7 @@ impl FakeHost {
 }
 
 impl Host for FakeHost {
-    fn info(&self, host: &prw_core::SessionId) -> Result<serde_json::Value, ClientError> {
+    fn info(&self, host: &prw_types::SessionId) -> Result<serde_json::Value, ClientError> {
         if *self.running.borrow() {
             Ok(json!({"id": host.as_str(), "attached": false}))
         } else {
@@ -70,27 +70,27 @@ impl Host for FakeHost {
         }
     }
 
-    fn screen(&self, _host: &prw_core::SessionId) -> Result<serde_json::Value, ClientError> {
+    fn screen(&self, _host: &prw_types::SessionId) -> Result<serde_json::Value, ClientError> {
         Ok(json!({"lines": *self.lines.borrow()}))
     }
 
-    fn press(&self, _host: &prw_core::SessionId, keys: &[u8]) -> Result<(), ClientError> {
+    fn press(&self, _host: &prw_types::SessionId, keys: &[u8]) -> Result<(), ClientError> {
         self.pressed.borrow_mut().push(keys.to_vec());
         Ok(())
     }
 
-    fn end(&self, _host: &prw_core::SessionId) {
+    fn end(&self, _host: &prw_types::SessionId) {
         *self.ended.borrow_mut() += 1;
         *self.running.borrow_mut() = false;
     }
 
-    fn wait_gone(&self, _host: &prw_core::SessionId, _limit: Duration) {}
+    fn wait_gone(&self, _host: &prw_types::SessionId, _limit: Duration) {}
 
     fn trust(&self, folder: &Path) {
         self.trusted.borrow_mut().push(folder.to_path_buf());
     }
 
-    fn restart(&self, _id: &prw_core::SessionId) -> Result<(), Error> {
+    fn restart(&self, _id: &prw_types::SessionId) -> Result<(), Error> {
         *self.restarted.borrow_mut() += 1;
         if self.restart_ok {
             *self.running.borrow_mut() = true;
@@ -101,7 +101,7 @@ impl Host for FakeHost {
     }
 }
 
-fn sid(id: &str) -> prw_core::SessionId {
+fn sid(id: &str) -> prw_types::SessionId {
     id.parse().unwrap()
 }
 
@@ -270,7 +270,7 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
         .unwrap()
         .unwrap();
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "orders-167-review".parse().unwrap();
+    let sid: prw_types::SessionId = "orders-167-review".parse().unwrap();
     sessions
         .expect_end()
         .with(eq(sid.clone()))

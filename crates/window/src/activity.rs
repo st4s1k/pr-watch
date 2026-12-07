@@ -1,6 +1,6 @@
 use crate::prw::Prw;
 use crate::query::Query;
-use prw_core::PrNumber;
+use prw_types::PrNumber;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
 use serde::Deserialize;

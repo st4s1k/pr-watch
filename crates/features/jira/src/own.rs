@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::OWN;
 
 pub struct OwnComments {
-    me: Option<prw_core::AccountId>,
+    me: Option<prw_types::AccountId>,
     ids: HashSet<String>,
 }
 

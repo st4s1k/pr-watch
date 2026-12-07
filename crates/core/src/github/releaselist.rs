@@ -1,4 +1,4 @@
-use crate::reposlug::RepoSlug;
+use prw_types::reposlug::RepoSlug;
 
 pub(super) struct ReleaseList;
 

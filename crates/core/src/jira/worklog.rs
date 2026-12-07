@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use super::adf;
-use crate::clock;
+use prw_types::clock;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wrote {

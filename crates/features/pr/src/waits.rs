@@ -1,7 +1,7 @@
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::PR;
@@ -83,7 +83,7 @@ impl Mark {
         let story = prw_core::claimed::Claims(conn)
             .story_of(ticket)
             .unwrap_or_else(|| ticket.clone());
-        let in_story = |other: &prw_core::TicketKey| {
+        let in_story = |other: &prw_types::TicketKey| {
             other == &story
                 || prw_core::claimed::Claims(conn).story_of(other).as_ref() == Some(&story)
         };

@@ -2,9 +2,9 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
-use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Failure};
 use prw_core::{keep, store};
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 pub struct Running {
     pub port: u16,

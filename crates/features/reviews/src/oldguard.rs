@@ -2,14 +2,14 @@ use std::collections::HashSet;
 
 use prw_core::check::Round;
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use prw_pr::lockline;
 use prw_pr::pictures::Pictures;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::Error;
@@ -191,11 +191,11 @@ impl<'a> OldGuard<'a> {
         said.join(", ")
     }
 
-    fn tidy(&self, repo: &Repo, number: prw_core::PrNumber) -> Result<bool, Error> {
+    fn tidy(&self, repo: &Repo, number: prw_types::PrNumber) -> Result<bool, Error> {
         let at = format!("{} PR {number}", repo.name);
         let (released, waits) = Self::holds(
             &self.reads.reviews(repo, number)?,
-            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
         );
         if !released.is_empty() {
             for id in &released {
@@ -212,7 +212,7 @@ impl<'a> OldGuard<'a> {
         let found = self.reads.nodes(repo, number)?;
         let folds = Self::stale(
             &found,
-            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
         );
         for (id, _) in &folds {
             self.writes.minimize(repo, id).landed()?;
@@ -234,7 +234,7 @@ impl<'a> OldGuard<'a> {
             .filter(|repo| !swept.contains(repo.name.as_str()))
             .collect();
         for repo in todo {
-            let mut numbers: Vec<prw_core::PrNumber> = found
+            let mut numbers: Vec<prw_types::PrNumber> = found
                 .iter()
                 .filter(|one| !one.mine && !one.merged && !one.closed)
                 .filter(|one| one.reviews.iter().any(|review| review.mine))

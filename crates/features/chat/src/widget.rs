@@ -2,9 +2,9 @@ use std::fmt::Write as _;
 
 use prw_core::a2ui::{Fault, Message, Surface, UserAction};
 use prw_core::chat::Chat;
-use prw_core::clock;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, Failure};
+use prw_types::clock;
+use prw_types::failure::{refused, Failure};
 use serde_json::{json, Value};
 
 use crate::check::Check;

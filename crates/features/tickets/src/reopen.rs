@@ -1,6 +1,6 @@
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;
 use crate::event::StepEvent;

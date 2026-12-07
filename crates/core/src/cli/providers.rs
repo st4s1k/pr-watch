@@ -5,9 +5,9 @@ use std::time::Duration;
 use crate::cli::loginstatus::LoginStatus;
 use crate::cli::providerrule::ProviderRule;
 use crate::cli::Cli;
-use crate::clock;
 use crate::config::Settings;
-use crate::statedir::StateDir;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 const PROBE: Duration = Duration::from_secs(10);
 const KEPT_SECONDS: i64 = 600;

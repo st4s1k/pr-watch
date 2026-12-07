@@ -2,7 +2,7 @@ use crate::Error;
 use prw_core::jira::metadata::{FieldSpec, LinkTypeSpec};
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::{json, Map, Value};
 
 const AUTO: [&str; 5] = ["project", "issuetype", "summary", "description", "reporter"];

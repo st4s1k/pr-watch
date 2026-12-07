@@ -2,8 +2,8 @@ use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::keep;
-use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
+use prw_types::failure::{usage, Failure};
 
 const KEPT: &str = "rebase-start";
 
@@ -54,7 +54,7 @@ impl Start {
     pub fn base_moved(&self, git: &dyn Git, folder: &Path) -> bool {
         git.resolve(folder, &self.upstream)
             .as_ref()
-            .map(prw_core::CommitSha::as_str)
+            .map(prw_types::CommitSha::as_str)
             != Some(self.onto.as_str())
     }
 }

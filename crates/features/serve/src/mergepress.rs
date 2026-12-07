@@ -4,11 +4,11 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
 use prw_merge::branch::Branch;
 use prw_merge::hand::Hand;
 use prw_merge::waits::Waits;
 use prw_pr::engine::Ctx;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::app::App;

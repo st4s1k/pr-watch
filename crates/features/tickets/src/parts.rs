@@ -9,15 +9,16 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, log, TicketKey};
+use prw_core::{keep, log};
 use prw_pr::waits::Mark;
 use prw_sessions::launch::Launcher;
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::{end::End, launch};
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::plan::Plan;

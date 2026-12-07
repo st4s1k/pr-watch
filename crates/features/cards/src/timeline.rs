@@ -1,5 +1,5 @@
 use num_traits::ToPrimitive;
-use prw_core::clock;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy};

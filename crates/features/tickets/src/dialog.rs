@@ -76,7 +76,7 @@ impl Dialog {
     pub(crate) fn read_for(
         cli: Cli,
         folder: &Path,
-        claude: Option<&prw_core::ConversationId>,
+        claude: Option<&prw_types::ConversationId>,
     ) -> Option<Self> {
         let log = claude.and_then(|id| SessionLog::of(cli, folder, id))?;
         Self::open_in_entries(log.tail_entries(TAIL))

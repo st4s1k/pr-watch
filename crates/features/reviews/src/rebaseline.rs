@@ -2,9 +2,9 @@ use prw_core::branches::Branches;
 use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::github::Facts;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_push::rangediff::{Compared, Span};
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 
 pub(crate) struct RebaseLine<'a> {
@@ -25,7 +25,7 @@ impl<'a> RebaseLine<'a> {
     pub fn line(
         &self,
         repo: &Repo,
-        number: prw_core::PrNumber,
+        number: prw_types::PrNumber,
         facts: &Facts,
         old: &str,
     ) -> Option<String> {
@@ -92,7 +92,7 @@ impl<'a> RebaseLine<'a> {
         out
     }
 
-    fn moved(repo: &Repo, number: prw_core::PrNumber, locked: &str, now: &str) -> String {
+    fn moved(repo: &Repo, number: prw_types::PrNumber, locked: &str, now: &str) -> String {
         format!(
             "the head moved to {now}: stop reading and end this pass now with `prw review end-pass {} {number} \
              --head {locked} --no-mark`; the next pass reads the new head\n",

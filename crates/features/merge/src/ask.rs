@@ -1,18 +1,18 @@
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use prw_core::account::Account;
-use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::github::Wrote;
-use prw_core::settings::Repo;
-use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::settings::Repo;
 
 use crate::Error;
 use prw_pr::request::PullRequest;
@@ -30,7 +30,7 @@ pub(crate) struct Ask<'a> {
     reads: &'a dyn PrReads,
 }
 
-fn person(login: &str, me: Option<&prw_core::GitLogin>) -> bool {
+fn person(login: &str, me: Option<&prw_types::GitLogin>) -> bool {
     !login.is_empty()
         && !login.ends_with("[bot]")
         && me.is_none_or(|me| !login.eq_ignore_ascii_case(me.as_str()))
@@ -46,7 +46,7 @@ fn in_turn(logins: Vec<String>, last: &str) -> Vec<String> {
     order
 }
 
-fn last_reviews<'a>(reviews: &'a [Review], me: Option<&prw_core::GitLogin>) -> Vec<&'a Review> {
+fn last_reviews<'a>(reviews: &'a [Review], me: Option<&prw_types::GitLogin>) -> Vec<&'a Review> {
     let mut last: Vec<&Review> = Vec::new();
     for review in reviews.iter().filter(|review| {
         GIVEN.contains(&review.state.as_str()) && person(&review.by, me) && !review.mine
@@ -105,11 +105,11 @@ impl Ask<'_> {
         format!("reviewers:{}", self.picture.key)
     }
 
-    fn number(&self) -> prw_core::PrNumber {
+    fn number(&self) -> prw_types::PrNumber {
         self.picture
             .key
             .parse::<PrKey>()
-            .map_or(prw_core::PrNumber::default(), |pr| pr.number())
+            .map_or(prw_types::PrNumber::default(), |pr| pr.number())
     }
 
     fn not_asked(&self, state_dir: &StateDir, why: &str) {
@@ -122,7 +122,7 @@ impl Ask<'_> {
     }
 
     fn request(&self, login: &str) -> Result<bool, Error> {
-        let Ok(parsed) = login.parse::<prw_core::GitLogin>() else {
+        let Ok(parsed) = login.parse::<prw_types::GitLogin>() else {
             return Ok(false);
         };
         let logins = [parsed];
@@ -168,7 +168,7 @@ impl Ask<'_> {
             return Ok(());
         };
         if prw_sessions::record::Record::of_ticket(ctx.conn, ticket)
-            .map_err(prw_core::wire::usage)?
+            .map_err(prw_types::failure::usage)?
             .is_none()
         {
             return Ok(());
@@ -253,7 +253,7 @@ impl Ask<'_> {
             .filter(|review| {
                 review.state == "DISMISSED"
                     || !same.split(' ').any(|head| {
-                        review.head.as_ref().map(prw_core::CommitSha::as_str) == Some(head)
+                        review.head.as_ref().map(prw_types::CommitSha::as_str) == Some(head)
                     })
             })
             .filter(|review| !waiting.contains(&review.by.to_lowercase()))

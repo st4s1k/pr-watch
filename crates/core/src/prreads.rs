@@ -2,13 +2,13 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::commitsha::CommitSha;
 use crate::gh::Failed;
 use crate::github::{CommitAuthor, Facts, MergedReview, PrState, Standing, Thread};
-use crate::gitlogin::GitLogin;
-use crate::prkey::PrNumber;
-use crate::settings::Repo;
 use crate::GithubError;
+use prw_types::commitsha::CommitSha;
+use prw_types::gitlogin::GitLogin;
+use prw_types::prkey::PrNumber;
+use prw_types::settings::Repo;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait PrReads: Send + Sync {

@@ -3,8 +3,9 @@ use serde::Serialize;
 
 use crate::store::{broken, Store};
 use crate::table::{Registry, TableDef, Who};
-use crate::wire::{refused, usage, Failure};
-use crate::{clock, keep, log};
+use crate::{keep, log};
+use prw_types::clock;
+use prw_types::failure::{refused, usage, Failure};
 
 pub use crate::doormachine::{Advance, Machine};
 

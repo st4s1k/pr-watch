@@ -5,8 +5,8 @@ use prw_core::chat::{Chat, ENDED};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
 use prw_sessions::history::History;
+use prw_types::failure::{usage, Failure};
 
 use crate::ask::Ask;
 use crate::card::Card;

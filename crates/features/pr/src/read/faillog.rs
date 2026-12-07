@@ -1,5 +1,6 @@
+use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::{clock, keep};
+use prw_types::clock;
 
 const KIND: &str = keep::READ_FAILING;
 const REMIND: i64 = 30 * 60;

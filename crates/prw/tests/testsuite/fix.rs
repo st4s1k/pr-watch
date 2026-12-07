@@ -1,8 +1,8 @@
 pub(crate) mod pr_fix {
     use crate::common;
     use crate::common::session_id;
-    use prw_core::footer::Footer;
     use prw_core::session::Kind;
+    use prw_types::footer::Footer;
 
     use common::ghworld::{answer, before_a_push, node, thread_quiet, world_for};
     use common::gitworld::{git, kept, remote, Remote, BRANCH, TITLE};
@@ -151,13 +151,13 @@ pub(crate) mod pr_fix {
     fn the_fix_session_answers_to_the_plan_session_of_the_story() {
         let (w, _) = auto_world();
         let plan = common::session_id(Kind::Plan, "ORD-5", "orders", "");
-        let plan_id: prw_core::SessionId = plan.parse().unwrap();
+        let plan_id: prw_types::SessionId = plan.parse().unwrap();
         let mut conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let record = prw_sessions::record::Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("ORD-5"),
             host: Some(plan_id.clone()),
-            since: prw_core::clock::parse(T0).unwrap(),
+            since: prw_types::clock::parse(T0).unwrap(),
             ..prw_sessions::record::Record::new(plan_id)
         };
         prw_sessions::record::Record::claim(&mut conn, &record, false).unwrap();
@@ -2724,7 +2724,7 @@ mod late_fix_lines {
         let s = sandbox(120);
         assert_eq!(s.prw(&["db"]).code, 0);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        let at = prw_core::clock::parse("2026-11-08T01:00:00Z").unwrap();
+        let at = prw_types::clock::parse("2026-11-08T01:00:00Z").unwrap();
         let mut rows = Vec::new();
         for table in registry.tables() {
             for state in table

@@ -1,15 +1,16 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry};
-use prw_core::wire::Failure;
-use prw_core::{clock, door, keep};
+use prw_core::{door, keep};
 use prw_pr::picture::Picture;
 use prw_pr::pr::def;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -58,7 +59,7 @@ impl Timeline {
         conn: &Connection,
         reg: &Registry,
         cards: &[Card],
-        watched: &[prw_core::settings::Repo],
+        watched: &[prw_types::settings::Repo],
     ) -> Result<Vec<Value>, Failure> {
         let moves = door::MoveRow::since(conn, 0)?;
         Ok(moves
@@ -112,7 +113,7 @@ impl<'a> Shown<'a> {
     fn steps(
         conn: &Connection,
         reg: &Registry,
-        ticket: Option<&prw_core::TicketKey>,
+        ticket: Option<&prw_types::TicketKey>,
     ) -> Result<Vec<Value>, Failure> {
         let (Some(table), Some(ticket)) = (reg.table(STEP), ticket) else {
             return Ok(Vec::new());
@@ -155,7 +156,7 @@ impl<'a> Shown<'a> {
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": url, "branch": pic.branch,
             "head": pic.head_str(), "lines": pic.size, "draft": pic.flags.draft, "author": pic.author, "authorName": card.author_name,
-            "ticket": pic.ticket.as_ref().map(prw_core::TicketKey::as_str),
+            "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
             "ci": {"state": ci, "failing": card.failing_checks(), "pending": pic.checks.pending, "passed": pic.checks.passed},
             "behindMain": behind_main(pic), "rebase": card.push.rebase_part(pic.head_str()),
             "mergeState": pic.merge_state, "missingChecks": pic.missing_checks,
@@ -181,7 +182,7 @@ impl<'a> Shown<'a> {
         let mut shown = json!({
             "findings": findings, "text": "", "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
-            "ticket": pic.ticket.as_ref().map(prw_core::TicketKey::as_str),
+            "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
         });
         card.review.criteria_into(&mut shown);
         shown
@@ -272,7 +273,7 @@ impl<'a> Status<'a> {
                 card.pic
                     .ticket
                     .as_ref()
-                    .map_or("", prw_core::TicketKey::as_str),
+                    .map_or("", prw_types::TicketKey::as_str),
             ));
         }
         let settings = Settings::of(self.state_dir);

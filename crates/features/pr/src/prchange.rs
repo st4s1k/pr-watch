@@ -1,11 +1,12 @@
 use std::fmt::Write as _;
 
 use prw_core::changed::Changed;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::wire::{refused, Args, Failure};
+use prw_core::wire::Args;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -94,11 +95,11 @@ impl PrChange<'_> {
             .collect();
         let pick = |logins: &[String],
                     requested: bool|
-         -> Result<Vec<prw_core::GitLogin>, Failure> {
+         -> Result<Vec<prw_types::GitLogin>, Failure> {
             logins
                 .iter()
                 .filter(|login| now.iter().any(|one| one.eq_ignore_ascii_case(login)) == requested)
-                .map(|login| login.parse::<prw_core::GitLogin>().map_err(Failure::from))
+                .map(|login| login.parse::<prw_types::GitLogin>().map_err(Failure::from))
                 .collect()
         };
         let (add, remove) = match (pick(&asked.add, false), pick(&asked.remove, true)) {
@@ -126,8 +127,8 @@ impl PrChange<'_> {
 
     fn changed(
         &self,
-        added: &[prw_core::GitLogin],
-        removed: &[prw_core::GitLogin],
+        added: &[prw_types::GitLogin],
+        removed: &[prw_types::GitLogin],
     ) -> Option<Changed> {
         if added.is_empty() && removed.is_empty() {
             return None;
@@ -140,7 +141,7 @@ impl PrChange<'_> {
         let mut undo = format!("pr-edit {}", self.pr);
         for (flag, logins) in [("--add-reviewer", removed), ("--remove-reviewer", added)] {
             if !logins.is_empty() {
-                let joined: Vec<&str> = logins.iter().map(prw_core::GitLogin::as_str).collect();
+                let joined: Vec<&str> = logins.iter().map(prw_types::GitLogin::as_str).collect();
                 let _ = write!(undo, " {flag} {}", joined.join(","));
             }
         }

@@ -2,13 +2,13 @@ use std::cmp::Reverse;
 use std::fmt::Write as _;
 use std::ops::Deref;
 
-use prw_core::clock;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
 
 use crate::card::Card;
 

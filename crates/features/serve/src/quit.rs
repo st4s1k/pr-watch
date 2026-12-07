@@ -3,8 +3,9 @@ use std::time::Duration;
 
 use prw_core::action::LoopButton;
 use prw_core::power::Power;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{self, refused, usage, Reply};
+use prw_core::wire;
+use prw_types::failure::{refused, usage, Reply};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::running::Running;
@@ -16,14 +17,14 @@ impl<'a> Serve<'a> {
         Self(state_dir)
     }
 
-    pub fn get(&self, path: &str) -> Result<(u16, String), wire::Failure> {
+    pub fn get(&self, path: &str) -> Result<(u16, String), prw_types::failure::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {
             refused("prw serve is not running: the page's addresses are read from it")
         })?;
         serve.request("GET", path, "")
     }
 
-    pub fn read(&self, path: &str) -> Result<String, wire::Failure> {
+    pub fn read(&self, path: &str) -> Result<String, prw_types::failure::Failure> {
         let (status, body) = self.get(path)?;
         if status == 200 {
             Ok(body)
@@ -32,27 +33,34 @@ impl<'a> Serve<'a> {
         }
     }
 
-    pub fn post(&self, path: &str, body: &str) -> Result<(u16, String), wire::Failure> {
+    pub fn post(
+        &self,
+        path: &str,
+        body: &str,
+    ) -> Result<(u16, String), prw_types::failure::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {
             refused("prw serve is not running: the page's addresses are read from it")
         })?;
         serve.request("POST", path, body)
     }
 
-    pub fn url(&self, path: &str) -> Result<String, wire::Failure> {
+    pub fn url(&self, path: &str) -> Result<String, prw_types::failure::Failure> {
         let serve = Running::find(self.0)?.ok_or_else(|| {
             refused("prw serve is not running: open the PR Watch app, or run prw serve")
         })?;
         Ok(serve.url(path))
     }
 
-    pub fn hold_app(&self) -> Result<(), wire::Failure> {
+    pub fn hold_app(&self) -> Result<(), prw_types::failure::Failure> {
         let serve = Running::find(self.0)?
             .ok_or_else(|| refused("prw serve is not running: nothing to hold"))?;
         serve.hold("/api/stream?app=1", Duration::from_secs(45))
     }
 
-    pub fn watch_stream(&self, on_data: impl FnMut(&str) -> bool) -> Result<(), wire::Failure> {
+    pub fn watch_stream(
+        &self,
+        on_data: impl FnMut(&str) -> bool,
+    ) -> Result<(), prw_types::failure::Failure> {
         let serve = Running::find(self.0)?
             .ok_or_else(|| refused("prw serve is not running: nothing to watch"))?;
         serve.watch("/api/stream", Duration::from_secs(45), on_data)
@@ -63,7 +71,7 @@ impl<'a> Serve<'a> {
             return Ok("prw serve is not running\n".into());
         };
         serve.post("/api/quit", "")?;
-        let began = prw_core::clock::begin();
+        let began = prw_types::clock::begin();
         while began.elapsed() < Duration::from_secs(10) {
             if TcpStream::connect_timeout(&serve.to, Duration::from_millis(200)).is_err() {
                 return Ok("prw serve stopped\n".into());

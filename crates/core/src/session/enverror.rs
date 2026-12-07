@@ -1,5 +1,7 @@
 use std::path::PathBuf;
 
+use prw_types::conversationid::BadConversationId;
+
 #[derive(Debug, thiserror::Error)]
 pub enum EnvError {
     #[error("claude is not installed: PR Watch's sessions run it")]
@@ -16,4 +18,6 @@ pub enum EnvError {
     },
     #[error("no random bytes: {0}")]
     NoRandom(#[from] getrandom::Error),
+    #[error(transparent)]
+    BadId(#[from] BadConversationId),
 }

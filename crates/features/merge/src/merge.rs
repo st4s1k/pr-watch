@@ -5,12 +5,12 @@ use std::collections::HashSet;
 
 use prw_core::github::Wrote;
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::refusal::Refusal;
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
 
 enum Turn {
     Merged,

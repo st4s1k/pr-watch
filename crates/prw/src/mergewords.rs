@@ -1,7 +1,8 @@
 use prw_core::action::{Merge, Parsed};
-use prw_core::wire::{Args, Reply};
+use prw_core::wire::Args;
 use prw_merge::checks::Checks;
 use prw_merge::waits::Waits;
+use prw_types::failure::Reply;
 
 use crate::app::App;
 

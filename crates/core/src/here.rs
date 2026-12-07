@@ -80,7 +80,7 @@ impl Here {
             .filter(|built| !built.is_empty())
             .map(str::to_string)
             .or_else(|| git.and_then(|git| git.newest_tag(&self.dir)))
-            .filter(|tag| crate::version::Version::is_release(tag))
+            .filter(|tag| prw_types::version::Version::is_release(tag))
             .unwrap_or_else(|| "unknown".into())
     }
 

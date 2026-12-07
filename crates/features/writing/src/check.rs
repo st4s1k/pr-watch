@@ -1,4 +1,4 @@
-use prw_core::wire::{refused, usage, Failure, Reply};
+use prw_types::failure::{refused, usage, Failure, Reply};
 
 use crate::sentences::Sentences;
 use crate::skill::SkillShape;

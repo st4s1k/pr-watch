@@ -2,7 +2,7 @@ use prw_core::checkouts;
 use prw_core::keep;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 
 use crate::jobs::Job;

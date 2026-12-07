@@ -1,8 +1,9 @@
 use prw_core::keep::{self, Standing};
-use prw_core::statedir::StateDir;
-use prw_core::wire::Failure;
-use prw_core::{clock, store::Connection};
+use prw_core::store::Connection;
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_POSTED_AT, REPLY_UNSURE};
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 
 use crate::reply::ReplyDraft;
 

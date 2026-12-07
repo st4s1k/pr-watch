@@ -17,7 +17,7 @@ fn depths(query: &str) -> Vec<i32> {
 
 #[test]
 fn a_batch_closes_exactly_what_it_opens() {
-    let n = prw_core::PrNumber::new;
+    let n = prw_types::PrNumber::new;
     for numbers in [&[n(1)][..], &[n(1), n(2), n(3)][..]] {
         let query = Query::of(numbers).text();
         let depths = depths(&query);
@@ -28,7 +28,7 @@ fn a_batch_closes_exactly_what_it_opens() {
 
 #[test]
 fn each_alias_sits_inside_the_repository_braces() {
-    let n = prw_core::PrNumber::new;
+    let n = prw_types::PrNumber::new;
     let query = Query::of(&[n(1), n(2), n(3)]).text();
     for number in [1, 2, 3] {
         let at = query.find(&format!("pr{number}:")).unwrap();

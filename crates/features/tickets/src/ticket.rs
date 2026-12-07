@@ -6,13 +6,13 @@ use prw_core::config::Settings;
 use prw_core::door::{self, Advance, Kept, Machine, Moved, Refused};
 use prw_core::git::Git;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Owner, Registry, Who};
-use prw_core::wire::Failure;
 use prw_pr::reread::Found;
 use prw_sessions::record::Record;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::branches::Branches;
@@ -393,7 +393,7 @@ impl Ticket {
     fn hearer(&self, conn: &Connection) -> Option<Record> {
         let key = self.key();
         self.last_session(conn).or_else(|| {
-            let ticket: prw_core::TicketKey = key.parse().ok()?;
+            let ticket: prw_types::TicketKey = key.parse().ok()?;
             Ticket::of(conn, Story::of(conn, &ticket).key.as_str()).last_session(conn)
         })
     }
@@ -403,7 +403,7 @@ impl Ticket {
     }
 
     pub(crate) fn merged_hearer(&self, conn: &Connection) -> Option<Hearer> {
-        let ticket: Option<prw_core::TicketKey> = self.key().parse().ok();
+        let ticket: Option<prw_types::TicketKey> = self.key().parse().ok();
         let story_key = ticket.as_ref().map(|t| Story::of(conn, t).key);
         let story = story_key.as_ref().map(|k| Ticket::of(conn, k.as_str()));
         match self

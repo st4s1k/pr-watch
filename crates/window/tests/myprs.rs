@@ -634,7 +634,7 @@ fn calm_card(title: &str) -> Card {
     Card {
         key: "org/repo#42".into(),
         repo: "repo".into(),
-        number: prw_core::PrNumber::new(42),
+        number: prw_types::PrNumber::new(42),
         title: title.into(),
         url: "https://github.com/org/repo/pull/42".into(),
         lines: Some(12),
@@ -991,7 +991,7 @@ fn opened_card() -> Card {
     Card {
         key: "api#221".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(221),
+        number: prw_types::PrNumber::new(221),
         title: "Retry upload on timeout".into(),
         url: "https://github.example/acme/api/pull/221".into(),
         lines: Some(142),
@@ -1180,7 +1180,7 @@ fn push_and_mark_ready_are_the_owner_cells_blue_words_and_said_once() {
             [CardAction::Press {
                 key: "api#221".into(),
                 repo: "api".into(),
-                number: prw_core::PrNumber::new(221),
+                number: prw_types::PrNumber::new(221),
                 word: "pr-push".into(),
             }],
             "the press goes back to prw with the word prw gave it"
@@ -2178,7 +2178,7 @@ fn a_call_with_no_session_offers_start_a_fix_session() {
         [CardAction::Start {
             key: "api#221".into(),
             repo: "api".into(),
-            number: prw_core::PrNumber::new(221),
+            number: prw_types::PrNumber::new(221),
         }],
         "the press asks prw to start a fix session on this PR"
     );
@@ -2415,7 +2415,7 @@ fn press_of(word: &str) -> CardAction {
     CardAction::Press {
         key: "api#230".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(230),
+        number: prw_types::PrNumber::new(230),
         word: word.into(),
     }
 }
@@ -3559,7 +3559,7 @@ fn a_card_with_no_ticket_says_no_subtask() {
 fn each_card_starts_where_the_one_above_ends() {
     let mut second = opened_card();
     second.key = "api#222".into();
-    second.number = prw_core::PrNumber::new(222);
+    second.number = prw_types::PrNumber::new(222);
     second.title = "Split the ledger writer".into();
     let mut state = State::new();
     let mut data = world_with(opened_card());

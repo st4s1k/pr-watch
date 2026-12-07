@@ -9,13 +9,13 @@ use prw_core::programs::Programs;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::ask::Ask;

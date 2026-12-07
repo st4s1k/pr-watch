@@ -77,7 +77,7 @@ fn step_pr_at_pr_after_the_checks_move_is_no_error() {
     let dir = std::env::temp_dir().join(format!("prw-words-pr-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let state_dir = prw_core::statedir::StateDir::new(dir.clone());
+    let state_dir = prw_types::statedir::StateDir::new(dir.clone());
     let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
     reg.add(prw_core::state::table_of::<crate::step::Step>());
@@ -130,7 +130,7 @@ fn pr_staged_at_pr_after_the_checks_move_says_the_pr_is_open() {
     let dir = std::env::temp_dir().join(format!("prw-words-staged-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let state_dir = prw_core::statedir::StateDir::new(dir.clone());
+    let state_dir = prw_types::statedir::StateDir::new(dir.clone());
     let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
     let mut reg = Registry::default();
     reg.add(prw_core::state::table_of::<crate::step::Step>());

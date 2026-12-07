@@ -71,7 +71,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let project = path.join("claude/projects").join(project_name);
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(project.join("claude-plan-10.jsonl"), "{}\n").unwrap();
-    let sid: prw_core::SessionId = "PRJ-10-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-10-orders-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-10"),
@@ -86,7 +86,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-10-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-10-orders-plan".parse().unwrap();
     sessions
         .expect_end()
         .times(1)

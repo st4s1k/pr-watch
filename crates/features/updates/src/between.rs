@@ -1,9 +1,9 @@
 use std::thread::sleep;
 use std::time::Duration;
 
-use prw_core::clock;
 use prw_core::power::Power;
-use prw_core::statedir::StateDir;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 const SWAP_WAIT: Duration = Duration::from_secs(300);
 

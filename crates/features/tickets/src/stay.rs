@@ -2,10 +2,10 @@ use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::end::End;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::prs::Pr;

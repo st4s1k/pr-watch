@@ -1,6 +1,6 @@
 use std::fs;
 
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 
 pub(crate) struct Wiki<'a> {
     text: &'a str,

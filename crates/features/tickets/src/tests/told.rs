@@ -2,15 +2,15 @@ use super::*;
 use mockall::predicate::{eq, function};
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store;
+use prw_types::statedir::StateDir;
 
 fn world(name: &str) -> (Connection, std::path::PathBuf) {
     let path = std::env::temp_dir().join(format!("prw-told-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
-    let sid: prw_core::SessionId = "PRJ-1-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-plan".parse().unwrap();
     let session = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
@@ -42,7 +42,7 @@ fn a_tell_that_fails_leaves_the_key_untold_for_the_next_check() {
     .unwrap();
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-1-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
@@ -85,7 +85,7 @@ fn a_created_ask_is_told_once_to_its_session_with_its_words() {
     .unwrap();
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-1-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)

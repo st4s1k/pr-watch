@@ -92,7 +92,7 @@ impl World {
     }
 
     pub fn install_session_skills(&self) {
-        for skill in prw_core::paths::SESSION_ONLY {
+        for skill in prw_types::paths::SESSION_ONLY {
             let folder = self.s.state().join("session-skills/skills").join(skill);
             std::fs::create_dir_all(&folder).unwrap();
             std::fs::write(

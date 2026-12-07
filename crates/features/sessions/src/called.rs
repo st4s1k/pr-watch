@@ -1,7 +1,7 @@
-use prw_core::clock;
-use prw_core::wire::Failure;
 use prw_pr::call::Call;
 use prw_pr::engine::Ctx;
+use prw_types::clock;
+use prw_types::failure::Failure;
 
 use crate::record::Record;
 

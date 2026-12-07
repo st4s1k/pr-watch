@@ -4,8 +4,8 @@ use crate::tell::{Tell, TOLD};
 use crate::Error;
 use prw_core::keep;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_types::statedir::StateDir;
 
 pub struct Sender<'a> {
     state_dir: &'a StateDir,

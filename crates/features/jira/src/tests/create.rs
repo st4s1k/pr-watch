@@ -4,7 +4,7 @@ use mockall::predicate::eq;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;

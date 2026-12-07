@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
 use prw_core::jira::ticket::Person;
 use prw_core::jira::Fail;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
+use prw_types::statedir::StateDir;
 
 pub struct JiraLogin;
 

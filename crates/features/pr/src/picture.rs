@@ -1,7 +1,8 @@
-use prw_core::optid::OptionId;
+use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, Failure};
-use prw_core::{keep, CommitSha, TicketKey};
+use prw_types::failure::{refused, Failure};
+use prw_types::optid::OptionId;
+use prw_types::{CommitSha, TicketKey};
 use serde::{Deserialize, Serialize};
 
 use crate::engine::{Ctx, PR};
@@ -358,7 +359,7 @@ pub struct Picture {
     pub forked: Option<CommitSha>,
     #[serde(default, with = "OptionId")]
     pub tip: Option<CommitSha>,
-    pub base_pr: prw_core::PrNumber,
+    pub base_pr: prw_types::PrNumber,
     pub ticket_status: String,
     #[serde(skip)]
     pub handed: u32,

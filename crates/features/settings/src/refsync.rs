@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use prw_core::clock;
 use prw_core::git::{said, Git};
 use prw_core::GitError;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::refdocs::RefDocs;

@@ -7,7 +7,6 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::action::SettingsButton;
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
 use prw_settings::actions;
 use prw_settings::apply::Apply;
 use prw_settings::file::ConfigFile;
@@ -17,6 +16,7 @@ use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::RefRepos;
 use prw_settings::rows::Rows;
 use prw_settings::undo::Undo;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::app::App;

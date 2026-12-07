@@ -1,4 +1,4 @@
-use prw_core::whole::Whole;
+use prw_types::whole::Whole;
 
 pub const HOUR: f64 = 100.0 / 168.0;
 const IN_USE: f64 = 0.01;

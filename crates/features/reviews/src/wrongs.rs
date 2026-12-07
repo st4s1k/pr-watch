@@ -3,11 +3,12 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use prw_core::statedir::StateDir;
+use prw_core::log;
 use prw_core::store::Connection;
-use prw_core::{clock, log};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::{Mark, Resolved};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 const FILE: &str = "wrong-findings.log";
@@ -23,7 +24,7 @@ impl Wrongs<'_, '_> {
         resolved: &'a [Resolved],
     ) -> Vec<&'a Resolved> {
         if before.head.is_none()
-            || before.head.as_ref().map(prw_core::CommitSha::as_str) != Some(head)
+            || before.head.as_ref().map(prw_types::CommitSha::as_str) != Some(head)
         {
             return Vec::new();
         }

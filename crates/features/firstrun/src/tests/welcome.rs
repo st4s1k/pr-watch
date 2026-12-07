@@ -5,9 +5,9 @@ use super::Missing;
 use mockall::predicate::eq;
 use prw_core::account::MockAccount;
 use prw_core::programs::{Fix, MockPrograms};
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_install::check::{Item, State};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 fn jira_board(wants_login: bool) -> MockTicketBoard {

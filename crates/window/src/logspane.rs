@@ -3,7 +3,7 @@ use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
 use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, ScrollArea, TextEdit, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};

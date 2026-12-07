@@ -1,5 +1,5 @@
-use prw_core::prkey::PrKey;
-use prw_core::wire::refused;
+use prw_types::failure::refused;
+use prw_types::prkey::PrKey;
 
 use super::*;
 

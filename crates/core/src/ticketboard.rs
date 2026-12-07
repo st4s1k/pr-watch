@@ -4,13 +4,13 @@ use std::sync::Mutex;
 
 use serde_json::Value;
 
-use crate::accountid::AccountId;
 use crate::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
 use crate::jira::ticket::{Comment, Person, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry, Wrote};
-use crate::ticketkey::TicketKey;
+use prw_types::accountid::AccountId;
+use prw_types::ticketkey::TicketKey;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TicketScope {

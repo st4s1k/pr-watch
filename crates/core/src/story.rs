@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use serde_json::{json, Value};
 
 use crate::store::Connection;
-use crate::ticketkey::TicketKey;
-use crate::wire;
-use crate::{claimed, clock, keep};
+use crate::{claimed, keep};
+use prw_types::clock;
+use prw_types::ticketkey::TicketKey;
 
 const DECISIONS: &str = "ticket-decisions";
 
@@ -96,7 +96,7 @@ impl Story {
         conn: &mut Connection,
         said: &Decision,
         now: i64,
-    ) -> Result<(), wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         let mut all = self.decisions(conn);
         let id = format!("d{}", all.len() + 1);
         let mut one = json!({"id": id, "text": said.text, "link": said.link, "at": clock::stamp(now),

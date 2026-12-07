@@ -1,6 +1,6 @@
 use crate::account::Account;
-use crate::gitlogin::GitLogin;
-use crate::settings::Repo;
+use prw_types::gitlogin::GitLogin;
+use prw_types::settings::Repo;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Wrong {

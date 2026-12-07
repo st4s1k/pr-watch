@@ -89,7 +89,7 @@ fn a_lock_goes_up_as_one_change_request_at_the_head_and_keeps_its_id() {
     w.writes
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
-            *number == prw_core::PrNumber::new(301)
+            *number == prw_types::PrNumber::new(301)
                 && *event == ReviewEvent::RequestChanges
                 && head.as_str() == "a000301"
                 && body.contains("**Reviewing** · step 2 of 6")
@@ -141,14 +141,14 @@ fn a_lock_that_is_active_is_edited_to_its_end_and_dismissed_once() {
     w.writes
         .expect_edit_review()
         .withf(|_, number, id, body| {
-            *number == prw_core::PrNumber::new(301) && id == "9001" && !body.is_empty()
+            *number == prw_types::PrNumber::new(301) && id == "9001" && !body.is_empty()
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done("9001".into()));
     w.writes
         .expect_dismiss()
         .withf(|_, number, id, message| {
-            *number == prw_core::PrNumber::new(301) && id == "9001" && message == OFF
+            *number == prw_types::PrNumber::new(301) && id == "9001" && message == OFF
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));
@@ -241,7 +241,7 @@ fn a_refresh_edits_the_lock_once_and_keeps_its_time() {
     w.writes
         .expect_edit_review()
         .withf(|_, number, id, body| {
-            *number == prw_core::PrNumber::new(301) && id == "9001" && body.contains("step 3 of 6")
+            *number == prw_types::PrNumber::new(301) && id == "9001" && body.contains("step 3 of 6")
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done("9001".into()));

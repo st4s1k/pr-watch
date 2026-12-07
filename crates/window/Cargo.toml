@@ -26,6 +26,7 @@ jc-adf.workspace = true
 num-traits.workspace = true
 pollster.workspace = true
 prw-core.workspace = true
+prw-types.workspace = true
 prw-dev = { path = "../../dev/board-window", optional = true }
 prw-ui.workspace = true
 puffin = { workspace = true, optional = true }

@@ -27,7 +27,7 @@ use crate::updateline::UpdateLine;
 use crate::usage::UsageAnswer;
 use crate::welcome::Welcome;
 use crate::whatsnew::WhatsNew;
-use prw_core::prkey::{PrKey, PrNumber};
+use prw_types::prkey::{PrKey, PrNumber};
 use std::collections::BTreeMap;
 use std::sync::mpsc::Receiver;
 

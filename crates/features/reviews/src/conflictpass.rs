@@ -2,11 +2,11 @@ use prw_core::branches::Branches;
 use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 
 use crate::short::{Kind, CONFLICT};
@@ -125,7 +125,7 @@ impl<'a> ConflictPass<'a> {
         "PR {number} of {}: head {}, main {}, the PR's base on main {}.\nIn conflict: {}.\nWrite the suggestions to: {}\n\n",
         repo.repo,
         short_sha(head),
-        short_sha(resolved.as_ref().map_or("", prw_core::CommitSha::as_str)),
+        short_sha(resolved.as_ref().map_or("", prw_types::CommitSha::as_str)),
         short_sha(base.as_str()),
         files.join(", "),
         file.display()

@@ -3,9 +3,9 @@ use std::time::{Duration, Instant};
 use reqwest::blocking::Client;
 use serde_json::Value;
 
-use crate::clock;
-use crate::computer::Computer;
 use crate::PlanError;
+use prw_types::clock;
+use prw_types::computer::Computer;
 
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";

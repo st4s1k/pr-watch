@@ -1,21 +1,21 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::process::Child;
 use std::time::Duration;
 
-use prw_core::clock;
 use prw_core::github::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::pass::PassEvent;
-use prw_core::settings::Repo;
 use prw_core::table::Who;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::Ctx;
+use prw_types::clock;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::settings::Repo;
 use serde_json::Value;
 
 use crate::claim::{Claim, EndAsk, Triage};
@@ -196,7 +196,7 @@ impl<'a> EndPass<'a> {
         self.reads.threads(repo, pr.number()).is_ok_and(|threads| {
             Thread::only_existing(
                 &threads,
-                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
             )
         })
     }
@@ -401,7 +401,7 @@ impl<'a> EndPass<'a> {
                 Self::note_body(
                     head.as_str(),
                     &self.reads.threads(repo, pr.number())?,
-                    repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+                    repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
                     ask.note.as_deref().unwrap_or(""),
                 ),
             ),
@@ -425,7 +425,7 @@ impl<'a> EndPass<'a> {
             let reviews = self.reads.reviews(repo, pr.number()).ok()?;
             Self::newest(
                 &reviews,
-                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
                 |one| {
                     one["state"] == "COMMENTED"
                         && one["commit_id"] == head.as_str()
@@ -562,7 +562,7 @@ impl<'a> EndPass<'a> {
         let body = Self::note_body(
             head,
             &self.reads.threads(repo, pr.number())?,
-            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
             text,
         );
         let id = Self::found_if_unsure(self.writes.note(repo, pr.number(), &body), || {
@@ -570,7 +570,7 @@ impl<'a> EndPass<'a> {
             let notes = self.reads.conversation(repo, pr.number()).ok()?;
             Self::newest(
                 &notes,
-                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
                 |one| {
                     one["body"]
                         .as_str()

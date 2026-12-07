@@ -1,9 +1,10 @@
-use prw_core::prkey::PrKey;
+use prw_core::door;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_core::store::Connection;
-use prw_core::{clock, door};
 use prw_sessions::record::Record;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
 
 use crate::read;
 
@@ -69,7 +70,7 @@ impl Strays<'_> {
             {
                 continue;
             }
-            if let Ok(session_id) = id.parse::<prw_core::SessionId>() {
+            if let Ok(session_id) = id.parse::<prw_types::SessionId>() {
                 if sessions.end(&session_id).is_ok() {
                     lines.push(format!(
                 "{key}: the session on {ticket} ended: ticket closed, PR merged or closed, idle {} h",

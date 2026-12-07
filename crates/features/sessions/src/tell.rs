@@ -1,7 +1,7 @@
 use crate::record::Record;
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
 
 pub const TOLD: &str = "told";
 pub const TOLD_AT: &str = "toldat";

@@ -1,4 +1,4 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::PathBuf;

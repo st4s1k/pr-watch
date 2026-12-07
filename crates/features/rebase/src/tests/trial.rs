@@ -87,9 +87,9 @@ fn a_pr_behind_main_gets_the_base_head_how_far_and_the_fork() {
     assert!(seen.main_diff.behind_main);
     assert_eq!(
         (
-            seen.tip.as_ref().map(prw_core::CommitSha::as_str),
+            seen.tip.as_ref().map(prw_types::CommitSha::as_str),
             seen.behind_by,
-            seen.forked.as_ref().map(prw_core::CommitSha::as_str)
+            seen.forked.as_ref().map(prw_types::CommitSha::as_str)
         ),
         (Some("1234567"), 3, Some("abcdef0"))
     );

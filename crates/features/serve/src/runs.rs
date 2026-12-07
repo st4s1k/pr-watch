@@ -5,9 +5,9 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use prw_core::clock;
-use prw_core::prkey::PrKey;
 use prw_reviews::Runs;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::app::App;
@@ -27,8 +27,8 @@ impl RunPicker {
         let Some((repo, number)) = get("repo")
             .parse()
             .ok()
-            .filter(|repo: &prw_core::reponame::RepoName| Self::is_name(repo.as_str()))
-            .zip(get("pr").parse::<u64>().ok().map(prw_core::PrNumber::new))
+            .filter(|repo: &prw_types::reponame::RepoName| Self::is_name(repo.as_str()))
+            .zip(get("pr").parse::<u64>().ok().map(prw_types::PrNumber::new))
         else {
             return Self::failed(StatusCode::BAD_REQUEST, "no such repo or PR");
         };
@@ -109,8 +109,8 @@ impl RunPicker {
         let Some((repo, number)) = get("repo")
             .parse()
             .ok()
-            .filter(|repo: &prw_core::reponame::RepoName| Self::is_name(repo.as_str()))
-            .zip(get("pr").parse::<u64>().ok().map(prw_core::PrNumber::new))
+            .filter(|repo: &prw_types::reponame::RepoName| Self::is_name(repo.as_str()))
+            .zip(get("pr").parse::<u64>().ok().map(prw_types::PrNumber::new))
         else {
             return Self::failed(StatusCode::BAD_REQUEST, "no such repo or PR");
         };

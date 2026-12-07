@@ -1,13 +1,14 @@
 use crate::Error;
 use std::path::Path;
 
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::session::{env, start, Kind};
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
+use prw_core::store;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, store, SessionId};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, SessionId};
 
 use crate::end::End;
 use crate::options::{Job, Pass};
@@ -109,7 +110,7 @@ impl<'a> Mine<'a> {
             session
                 .conversation
                 .as_ref()
-                .map_or("", prw_core::ConversationId::as_str)
+                .map_or("", prw_types::ConversationId::as_str)
                 .to_string(),
             "--name".into(),
             id.to_string(),

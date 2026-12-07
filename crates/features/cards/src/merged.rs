@@ -10,8 +10,8 @@ pub struct Place {
     pub deploys: Value,
 }
 
-fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<prw_core::PrNumber>> {
-    let mut found: HashMap<(&str, &str), Vec<prw_core::PrNumber>> = HashMap::new();
+fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<prw_types::PrNumber>> {
+    let mut found: HashMap<(&str, &str), Vec<prw_types::PrNumber>> = HashMap::new();
     for card in cards.iter().filter(|card| card.open()) {
         let pic = &card.pic;
         let from = (pic.mine && !pic.branch_state.fork).then_some(pic.branch.as_str());
@@ -32,7 +32,7 @@ fn open_on(cards: &[Card]) -> HashMap<(&str, &str), Vec<prw_core::PrNumber>> {
 }
 
 impl Place {
-    fn row(&self, card: &Card, used: &[prw_core::PrNumber]) -> Value {
+    fn row(&self, card: &Card, used: &[prw_types::PrNumber]) -> Value {
         let pic = &card.pic;
         let state = if pic.branch_state.fork {
             "fork"
@@ -45,7 +45,7 @@ impl Place {
         };
         json!({
             "repo": card.repo, "number": card.number, "title": pic.title, "url": self.url, "branch": pic.branch,
-            "author": pic.author, "authorName": card.author_name, "mergedAt": prw_core::clock::stamp(card.since),
+            "author": pic.author, "authorName": card.author_name, "mergedAt": prw_types::clock::stamp(card.since),
             "mergedBy": (!pic.merged_by.is_empty()).then_some(&pic.merged_by),
             "byYou": !pic.merged_by.is_empty() && pic.merged_by.eq_ignore_ascii_case(&self.me),
             "fork": pic.branch_state.fork, "branchThere": pic.branch_state.branch_there,

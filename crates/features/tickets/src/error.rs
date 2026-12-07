@@ -19,7 +19,7 @@ pub enum Error {
     #[error(transparent)]
     Store(#[from] prw_core::StoreError),
     #[error(transparent)]
-    Settings(#[from] prw_core::SettingsError),
+    Settings(#[from] prw_types::SettingsError),
     #[error(transparent)]
     Client(#[from] prw_core::session::ClientError),
     #[error(transparent)]
@@ -33,7 +33,7 @@ pub enum Error {
     #[error(transparent)]
     FirstPr(#[from] FirstPrError),
     #[error("{0}")]
-    NotAKey(#[from] prw_core::prkey::NotAKey),
+    NotAKey(#[from] prw_types::prkey::NotAKey),
     #[error("{0}")]
     Stored(String),
     #[error("{}", crate::ticket::STALE)]
@@ -54,8 +54,8 @@ pub enum Error {
     Refused(String),
 }
 
-impl From<prw_core::wire::Failure> for Error {
-    fn from(failure: prw_core::wire::Failure) -> Self {
+impl From<prw_types::failure::Failure> for Error {
+    fn from(failure: prw_types::failure::Failure) -> Self {
         Self::Stored(failure.line)
     }
 }

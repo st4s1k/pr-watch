@@ -2,17 +2,17 @@ use crate::Error;
 use std::collections::{HashMap, HashSet};
 
 use prw_core::action::ButtonWord;
-use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::pass::Pass;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_pr::pr::Pr;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::event::Event;
@@ -185,11 +185,11 @@ impl Page {
             }
         };
         json!({
-            "id": record.id, "tmux": record.host.as_ref().map_or("", prw_core::SessionId::as_str), "pid": null,
-            "session": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
+            "id": record.id, "tmux": record.host.as_ref().map_or("", prw_types::SessionId::as_str), "pid": null,
+            "session": record.conversation.as_ref().map_or("", prw_types::ConversationId::as_str),
             "kind": record.kind,
             "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why,
-            "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
+            "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
             "repo": repo, "pr": number, "job": Self::words(record.kind).0, "head": null, "key": record.key,
             "startedAt": clock::stamp(record.began), "endedAt": if ended { View::stamp(record.event_at) } else { Value::Null },
             "why": "", "detail": Self::doing(record), "state": state, "until": closed.map_or(Value::Null, View::stamp), "owes": false,
@@ -500,7 +500,7 @@ impl Page {
             .join(" · ");
         json!({
             "fix": record.kind != Kind::Review, "who": record.id, "name": role, "doing": said_short, "waits": record.line.waits, "on": record.line.on,
-            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
             "busy": busy, "now": Event::cut(&record.tool, SHOWN), "nowSince": View::stamp(record.tool_at), "text": text, "title": Self::doing(record),
         })
     }
@@ -509,9 +509,9 @@ impl Page {
         json!({
             "at": View::stamp(if record.event == "end" { record.event_at } else { record.since }),
             "startedAt": View::stamp(record.since), "queuedAt": null, "head": null,
-            "session": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
+            "session": record.conversation.as_ref().map_or("", prw_types::ConversationId::as_str),
             "open": false,
-            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
+            "cli": record.cli.word(), "cliName": record.cli.name(), "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
             "why": null, "ended": null, "reviewed": null,
         })
     }
@@ -552,7 +552,7 @@ impl Page {
             json!(record
                 .continued_from
                 .as_ref()
-                .map_or("", prw_core::SessionId::as_str)),
+                .map_or("", prw_types::SessionId::as_str)),
         );
         let chain = Self::chain_of(records, record);
         if chain.len() > 1 {
@@ -621,7 +621,7 @@ impl Page {
             group.sort_by_key(|(began, _)| *began);
         }
         let put = |card: &mut Value| {
-            let number = prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0));
+            let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
             let key = card["repo"]
                 .as_str()
                 .unwrap_or_default()

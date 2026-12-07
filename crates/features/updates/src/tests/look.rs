@@ -1,8 +1,8 @@
 use mockall::predicate::eq;
 use prw_core::git::Files;
 use prw_core::here::Here;
-use prw_core::reposlug::RepoSlug;
 use prw_core::GithubError;
+use prw_types::reposlug::RepoSlug;
 use serde_json::json;
 
 use super::Look;

@@ -1,4 +1,4 @@
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use tokio::io::{split, AsyncWriteExt};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};

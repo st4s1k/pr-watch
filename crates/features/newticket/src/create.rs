@@ -1,18 +1,18 @@
 use prw_chat::session::ChatSession;
 use prw_core::chat::Chat;
 use prw_core::cli::provider::Provider;
-use prw_core::clock::LOCK_STUCK;
-use prw_core::computer::Computer;
 use prw_core::jira::{adf, Fail};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::ticketkey::BadTicketKey;
-use prw_core::TicketKey;
 use prw_errors::Report;
+use prw_types::clock::LOCK_STUCK;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
+use prw_types::ticketkey::BadTicketKey;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::draft::Draft;
@@ -327,7 +327,7 @@ impl Press<'_> {
             &type_id,
             &meta,
             like.as_ref(),
-            me.as_ref().map_or("", prw_core::AccountId::as_str),
+            me.as_ref().map_or("", prw_types::AccountId::as_str),
         )
         .map_err(said)?;
         let lacks = Plan::missing(&meta, &fields);

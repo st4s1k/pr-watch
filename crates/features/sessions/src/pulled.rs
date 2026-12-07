@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::{keep, store::Connection, SessionId};
+use prw_core::keep;
+use prw_core::store::Connection;
+use prw_types::SessionId;
 use serde_json::Value;
 
 use crate::record::Record;

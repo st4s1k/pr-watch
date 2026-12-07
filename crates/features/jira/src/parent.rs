@@ -1,6 +1,6 @@
 use prw_core::ticketboard::TicketScope;
-use prw_core::wire::Reply;
-use prw_core::TicketKey;
+use prw_types::failure::Reply;
+use prw_types::TicketKey;
 
 use crate::{failure, Word};
 

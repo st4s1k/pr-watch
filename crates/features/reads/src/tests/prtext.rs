@@ -1,5 +1,5 @@
 use prw_core::prreads::MockPrReads;
-use prw_core::settings::Repo;
+use prw_types::settings::Repo;
 use std::fmt::Write as _;
 
 use super::PrText;

@@ -33,7 +33,7 @@ fn read(text: &str) -> Option<Read> {
     let mut got = Got::default();
     let mut pictures = Vec::new();
     for number in NUMBERS {
-        let pr = prw_core::PrNumber::new(number);
+        let pr = prw_types::PrNumber::new(number);
         if let Some(pull) = got.pull(pr, batch.node(pr)) {
             let picture = Node::of("acme/orders", "me", &pull).picture().0;
             pictures.push((number, picture));
@@ -101,7 +101,7 @@ mod read {
     use prw_core::github::Wrote;
     use prw_core::prreads::MockPrReads;
     use prw_core::prwrites::MockPrWrites;
-    use prw_core::settings;
+    use prw_types::settings;
     use serde_json::{json, Value};
 
     use super::super::Repo;
@@ -165,7 +165,7 @@ mod read {
             .returning(|_, _, _| Ok(answer().to_string()));
         let repo = orders("ann");
         let (timed, got) = Repo::new(&reads, &MockPrWrites::new(), &repo, LIMIT)
-            .read(&[prw_core::PrNumber::new(8)]);
+            .read(&[prw_types::PrNumber::new(8)]);
         let got = got.expect("the read");
         let keys: Vec<&str> = got.pictures.iter().map(|one| one.key.as_str()).collect();
         assert_eq!(keys, ["orders#7", "orders#8"]);
@@ -220,9 +220,9 @@ mod read {
         let picture = &got.pictures[0];
         assert_eq!(
             (
-                picture.tip.as_ref().map(prw_core::CommitSha::as_str),
+                picture.tip.as_ref().map(prw_types::CommitSha::as_str),
                 picture.behind_by,
-                picture.forked.as_ref().map(prw_core::CommitSha::as_str)
+                picture.forked.as_ref().map(prw_types::CommitSha::as_str)
             ),
             (Some("aaaa111"), 3, Some("abcdef1"))
         );
@@ -250,7 +250,7 @@ mod big {
 
     use prw_core::prreads::MockPrReads;
     use prw_core::prwrites::MockPrWrites;
-    use prw_core::settings;
+    use prw_types::settings;
     use serde_json::{json, Map, Value};
 
     use super::super::Repo;

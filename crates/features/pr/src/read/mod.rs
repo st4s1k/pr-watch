@@ -20,15 +20,15 @@ use crate::request::PullRequest;
 use crate::Error;
 use prw_core::check::Place;
 use prw_core::notify::Notice;
-use prw_core::prkey::PrKey;
 use prw_core::process;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::reach::{reach, Reach};
-use prw_core::settings;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings;
+use prw_types::statedir::StateDir;
 
 use self::faillog::Faillog;
 use self::repo::{Got, Repo, Timed};
@@ -46,7 +46,7 @@ fn waits(why: &str) -> bool {
     matches!(reach(why), Reach::Turned | Reach::Offline)
 }
 
-fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_core::PrNumber> {
+fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_types::PrNumber> {
     keys.iter()
         .filter_map(|key| PrKey::number_in(key, &repo.name))
         .collect()
@@ -55,7 +55,7 @@ fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_core::PrNumber>
 fn read_all(
     github: Option<(&dyn PrReads, &dyn PrWrites)>,
     repos: &[settings::Repo],
-    known: &[Vec<prw_core::PrNumber>],
+    known: &[Vec<prw_types::PrNumber>],
     again: &[String],
 ) -> Vec<(Timed, Result<Got, Error>)> {
     let Some((reads, writes)) = github else {
@@ -91,8 +91,8 @@ pub struct Repos {
     stuck: Vec<(String, String)>,
     worked: Vec<String>,
     pub seen: HashSet<String>,
-    pub names: Vec<(prw_core::GitLogin, String)>,
-    unread: Vec<(String, prw_core::PrNumber, String)>,
+    pub names: Vec<(prw_types::GitLogin, String)>,
+    unread: Vec<(String, prw_types::PrNumber, String)>,
     main: Vec<Notice>,
 }
 
@@ -104,7 +104,7 @@ impl Repos {
         github: Option<(&dyn PrReads, &dyn PrWrites)>,
     ) -> Result<Repos, Failure> {
         let open = PullRequest::open_keys(ctx)?;
-        let known: Vec<Vec<prw_core::PrNumber>> =
+        let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
         let reads = read_all(github, repos, &known, &again);
@@ -125,7 +125,7 @@ impl Repos {
         &mut self,
         ctx: &mut Ctx,
         repo: &settings::Repo,
-        known: &[prw_core::PrNumber],
+        known: &[prw_types::PrNumber],
         took: Timed,
         read: Result<Got, Error>,
     ) {

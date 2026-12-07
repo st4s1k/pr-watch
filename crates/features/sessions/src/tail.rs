@@ -3,7 +3,7 @@ use std::path::Path;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logentry::LogEntry;
 use prw_core::cli::Cli;
-use prw_core::clock;
+use prw_types::clock;
 
 const TAIL: u64 = 512 * 1024;
 const REFUSAL: &str = "PR Watch's guard:";

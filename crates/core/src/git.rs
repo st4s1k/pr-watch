@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use crate::commitsha::CommitSha;
 pub use crate::process::Failed;
 use crate::GitError;
+use prw_types::commitsha::CommitSha;
 
 mod files;
 pub use files::Files;

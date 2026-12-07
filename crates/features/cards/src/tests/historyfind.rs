@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use prw_core::account::MockAccount;
-use prw_core::clock;
 use prw_core::store;
+use prw_types::clock;
 use serde_json::json;
 
 use super::HistoryFind;

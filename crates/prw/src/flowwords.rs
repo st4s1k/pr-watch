@@ -3,13 +3,14 @@ use std::io::Read;
 
 use prw_core::action::{Flow, Parsed};
 use prw_core::door::Moved;
-use prw_core::wire::{self, usage, Args, Reply};
+use prw_core::wire::{self, Args};
 use prw_pr::engine::Answer;
 use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::job;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
+use prw_types::failure::{usage, Reply};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -91,7 +92,7 @@ impl FlowWords<'_> {
         }
     }
 
-    fn read_pictures() -> Result<Vec<Picture>, wire::Failure> {
+    fn read_pictures() -> Result<Vec<Picture>, prw_types::failure::Failure> {
         let mut text = String::new();
         std::io::stdin()
             .read_to_string(&mut text)

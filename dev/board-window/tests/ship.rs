@@ -1628,6 +1628,11 @@ fn a_change_the_devboard_uses_makes_the_check_build_and_test_it() {
 }
 
 #[test]
+fn a_change_to_the_types_crate_makes_the_check_build_the_devboard() {
+    assert!(devboard_of(&["crates/types/src/statedir.rs"]));
+}
+
+#[test]
 fn a_change_the_devboard_does_not_use_leaves_its_tests_out() {
     assert!(!devboard_of(&["crates/features/jira/src/lib.rs"]));
     assert!(!devboard_of(&[

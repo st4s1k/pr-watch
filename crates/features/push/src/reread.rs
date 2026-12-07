@@ -1,11 +1,11 @@
-use prw_core::clock;
 use prw_core::keep::Reply;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
 use prw_core::GithubError as Failed;
 use prw_pr::answer::Talk;
 use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
+use prw_types::clock;
+use prw_types::settings::Repo;
 use serde_json::Value;
 
 use crate::Error;
@@ -62,7 +62,7 @@ fn line(reads: &dyn PrReads, repo: &Repo, id: &str) -> Result<Result<Said, &'sta
 fn conversation(
     reads: &dyn PrReads,
     repo: &Repo,
-    number: prw_core::PrNumber,
+    number: prw_types::PrNumber,
     thread: &Thread,
 ) -> Result<Result<Said, &'static str>, Error> {
     let again = match reads.pr_fields(repo, number, &Conversation::fields()) {
@@ -76,7 +76,7 @@ fn conversation(
     let says = Conversation::of(
         &talk,
         &[],
-        repo.me.as_ref().map_or("", prw_core::GitLogin::as_str),
+        repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
     )
     .threads();
     let Some(this) = says.iter().find(|say| say.id == thread.id) else {
@@ -99,7 +99,7 @@ pub enum Refusal {
 pub fn refusal(
     reads: &dyn PrReads,
     repo: &Repo,
-    number: prw_core::PrNumber,
+    number: prw_types::PrNumber,
     reply: &Reply,
     thread: Option<&Thread>,
 ) -> Result<Option<Refusal>, Error> {

@@ -5,12 +5,12 @@ use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::state::State;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
 use prw_pr::engine::{pass_active, Ctx, PASS, PR};
 use prw_pr::item::{Item, ItemEvent};
 use prw_pr::items::{split_key, PrItem, ITEM};
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::record::Record;
+use prw_types::failure::Failure;
 use std::fmt::Write as _;
 
 use crate::holds::Hold;

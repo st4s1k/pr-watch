@@ -1,10 +1,9 @@
 use prw_core::door::{self, Machine, MoveRow, Moved};
+use prw_core::keep;
 use prw_core::pass::{Pass, PassEvent};
 use prw_core::state::table_of;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef, Who};
-use prw_core::wire::{refused, Failure};
-use prw_core::{clock, keep};
 use prw_pr::debate::Debate;
 use prw_pr::engine::{
     Ctx, PassEnded, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT, STAGED_UNREAD,
@@ -12,6 +11,8 @@ use prw_pr::engine::{
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
+use prw_types::clock;
+use prw_types::failure::{refused, Failure};
 
 use crate::claim::Claim;
 use crate::closes::Close;
@@ -137,7 +138,7 @@ impl<'a> ReviewPass<'a> {
         keep::Keep::on(ctx.conn).note_put(PASS_SESSION, key, id)?;
         let picture = ctx.picture(key)?;
         let head = picture.head;
-        let head_str = head.as_ref().map_or("", prw_core::CommitSha::as_str);
+        let head_str = head.as_ref().map_or("", prw_types::CommitSha::as_str);
         keep::Keep::on(ctx.conn).note_put(READ, key, head_str)?;
         let before = keep::Keep::on(ctx.conn)
             .note_get(PASS_MARK, key)?

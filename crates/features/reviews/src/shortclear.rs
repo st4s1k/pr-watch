@@ -1,14 +1,14 @@
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
-use prw_core::wire::Failure;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::short::{Kind, Left, COMMENT, KINDS};
 

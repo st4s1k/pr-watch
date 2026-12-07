@@ -1,7 +1,5 @@
 use super::*;
-use crate::store;
-use crate::wire::Failure;
-use std::path::Path;
+use crate::failure::Failure;
 
 #[test]
 fn valid_git_logins_parse_display_and_match_case() {
@@ -35,7 +33,7 @@ fn git_login_roundtrips_json_and_sqlite() {
     assert_eq!(serde_json::from_str::<GitLogin>(&json).unwrap(), login);
     assert!(serde_json::from_str::<GitLogin>("\"a:b\"").is_err());
 
-    let conn = store::open(Path::new(":memory:")).unwrap();
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute("CREATE TABLE t (login TEXT NOT NULL)", [])
         .unwrap();
     conn.execute("INSERT INTO t (login) VALUES (?1)", [&login])

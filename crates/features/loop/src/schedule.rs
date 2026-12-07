@@ -1,7 +1,7 @@
 use num_traits::ToPrimitive;
 use prw_core::config::Settings;
-use prw_core::settings;
-use prw_core::statedir::StateDir;
+use prw_types::settings;
+use prw_types::statedir::StateDir;
 
 const INTERVAL: u64 = 60;
 const AFTER_HOURS: u64 = 3600;

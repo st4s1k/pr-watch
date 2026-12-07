@@ -3,7 +3,8 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use crate::store::{Connection, Store};
-use crate::{clock, ChatError};
+use crate::ChatError;
+use prw_types::clock;
 
 pub const ENDED: &str = "ended";
 pub const CHAT: &str = "Chat";

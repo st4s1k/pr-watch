@@ -3,17 +3,17 @@ use std::sync::Arc;
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
-use prw_core::clocks::Clock;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use prw_fix::Fixes;
 use prw_rebase::Rebases;
+use prw_types::clocks::Clock;
+use prw_types::statedir::StateDir;
 
 pub trait ServeParts: Send + Sync {
     fn git(&self) -> Option<&dyn Git>;

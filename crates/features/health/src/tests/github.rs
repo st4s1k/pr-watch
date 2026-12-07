@@ -1,6 +1,6 @@
 use prw_core::account::MockAccount;
 use prw_core::gh::Failed;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use super::Remote;
 

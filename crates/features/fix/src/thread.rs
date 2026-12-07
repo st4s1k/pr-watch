@@ -3,17 +3,17 @@ use std::path::Path;
 
 use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
-use prw_core::clock::stamp;
 use prw_core::git::Git;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::uncounted;
 use prw_pr::engine::Beats;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_types::clock::stamp;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::uncounted;
 use serde_json::{json, Value};
 
 use crate::autofix::Wait;
@@ -228,7 +228,7 @@ impl Lines {
         card: &Value,
     ) -> Result<Value, Error> {
         let repo = card["repo"].as_str().unwrap_or_default();
-        let number = prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0));
+        let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
         let key = repo
             .parse()
             .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
@@ -245,7 +245,7 @@ impl Lines {
         };
         let work = Self::open_work(card);
         let leftovers = Self::leftovers(state_dir, checkouts, live, &key, card);
-        let ticket: Option<prw_core::TicketKey> =
+        let ticket: Option<prw_types::TicketKey> =
             card["ticket"].as_str().and_then(|t| t.parse().ok());
         let silent = Held {
             conn,

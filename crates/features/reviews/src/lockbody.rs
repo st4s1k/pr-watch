@@ -1,5 +1,5 @@
-use prw_core::clock;
 use prw_settings::refs::Kind;
+use prw_types::clock;
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
 use std::fmt::Write as _;

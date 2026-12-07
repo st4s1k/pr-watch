@@ -4,13 +4,13 @@ use prw_core::caller::Caller;
 use prw_core::changed::Changed;
 use prw_core::chat::Chat;
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
 use prw_core::wire::Args;
 use prw_newticket::api::NewTicketApi;
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
 use prw_reviews::CommentEdit;
+use prw_types::prkey::PrKey;
 
 use crate::app::Shared;
 use crate::cardbuttons::CardButtons;

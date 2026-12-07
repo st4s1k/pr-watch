@@ -2,8 +2,8 @@ use serde::Deserialize;
 
 use super::page::Page;
 use super::reviews::Login;
-use crate::gitlogin::GitLogin;
 use crate::GithubError as Error;
+use prw_types::gitlogin::GitLogin;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Thread {

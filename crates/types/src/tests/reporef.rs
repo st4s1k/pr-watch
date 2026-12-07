@@ -1,5 +1,5 @@
 use super::*;
-use crate::wire::Failure;
+use crate::failure::Failure;
 
 #[test]
 fn parses_names_and_slugs_into_distinct_variants() {

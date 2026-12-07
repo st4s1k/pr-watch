@@ -28,6 +28,6 @@ impl Spec {
         json!({"id": chat.id, "spec": chat.spec, "state": chat.state, "hold": chat.hold,
             "view": "", "buttons": buttons, "settles": Self::SETTLES,
             "tools": Self::tools(), "borrowed": false,
-            "at": prw_core::clock::stamp(chat.at), "last": prw_core::clock::stamp(chat.last)})
+            "at": prw_types::clock::stamp(chat.at), "last": prw_types::clock::stamp(chat.last)})
     }
 }

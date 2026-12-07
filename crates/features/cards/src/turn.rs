@@ -1,7 +1,7 @@
 use prw_pr::lockline::Lock;
 use prw_pr::pr::Pr;
 
-use crate::card::Card;
+use crate::card::{Card, RepoSwitch};
 use crate::reviewed::Reviewed;
 
 pub(crate) struct Turn<'a> {
@@ -46,7 +46,7 @@ impl<'a> Turn<'a> {
             }
         };
         let review = &card.review;
-        if review.pass_head.is_empty() && review.reviewed_at.is_empty() {
+        if review.never_ended() {
             return Some(format!("New PR by {}", card.author_name));
         }
         if !review.pass_head.is_empty() && review.pass_head != pic.head_str() {
@@ -54,6 +54,12 @@ impl<'a> Turn<'a> {
         }
         let replied: Vec<String> = pic.news().iter().map(|login| who(login)).collect();
         (!replied.is_empty()).then(|| format!("{} replied", replied.join(", ")))
+    }
+
+    fn untaken(&self) -> bool {
+        self.card.repo_switch == RepoSwitch::Off
+            && self.card.review.never_started()
+            && self.news().is_some()
     }
 
     fn settled(&self) -> Option<&'static str> {
@@ -82,8 +88,9 @@ impl<'a> Turn<'a> {
     pub(crate) fn base(&self) -> &'static str {
         match self.card.state {
             _ if self.card.level == "none" => "skipped",
-            Pr::InReview => "me",
             Pr::Draft | Pr::Held => "done",
+            _ if self.untaken() => "skipped",
+            Pr::InReview => "me",
             _ if self.news().is_some() => "me",
             _ if self.settled().is_some() => "done",
             _ => "author",
@@ -129,6 +136,7 @@ impl<'a> Turn<'a> {
         match turn {
             "reviewing" => self.reviewing_line(),
             "skipped" if self.reviewing() => self.reviewing_line(),
+            "skipped" if self.untaken() => format!("Not reviewed ({})", card.repo),
             "skipped" => match card.level_why.as_str() {
                 "" => "Not reviewed (global)".into(),
                 why => format!("Not reviewed ({why})"),
@@ -166,7 +174,7 @@ impl<'a> Turn<'a> {
         if self.card.state == Pr::Held {
             return Some("back");
         }
-        matches!(self.word(), "me" | "ready" | "author").then_some("move")
+        (matches!(self.word(), "me" | "ready" | "author") || self.untaken()).then_some("move")
     }
 
     pub(crate) fn stage(&self) -> Reviewed {

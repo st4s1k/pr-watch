@@ -1022,3 +1022,106 @@ fn dev_focus_and_menu_keep_dev_panes_closed_while_dev_tools_is_off() {
     assert!(!harness.state().on_screen(Pane::Lanes));
     assert!(!harness.state().on_screen(Pane::Runners));
 }
+
+fn board_with_antigravity_claude() -> serde_json::Value {
+    use prw_dev::reader::settings::Settings;
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    let mut fixture = board_fixture();
+    let order = vec![
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Subscription,
+    ];
+    let mut settings = Settings {
+        antigravity_on: true,
+        api_credit: false,
+        ..Settings::default()
+    };
+    settings.orders.plan.clone_from(&order);
+    settings.orders.build = order;
+    fixture["settings"] = serde_json::to_value(&settings).unwrap();
+    fixture
+}
+
+fn panel_with_cli_source(label: &str) -> prw_window::panel::PanelAnswer {
+    let mut panel =
+        prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json")).unwrap();
+    panel.cli_source = if label.is_empty() {
+        prw_window::panel::PanelCliSource::default()
+    } else {
+        prw_window::panel::PanelCliSource {
+            label: label.into(),
+            hover: vec!["Review: Claude Code, default model".into()],
+        }
+    };
+    panel
+}
+
+#[test]
+fn dev_status_bar_builds_source_shows_when_dev_tools_on_and_hides_when_off() {
+    let mut harness = open_with_board("dev-status-bar-builds.json");
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(Board::new(board_with_antigravity_claude()));
+    harness.state_mut().state.panel.answer = Some(panel_with_cli_source("Claude Code"));
+    harness.state_mut().frame.set_dev_tools(true);
+    harness.run_steps(4);
+
+    let app_label = harness.get_by_label("Claude Code");
+    let builds_label = harness.get_by_label("Builds: Antigravity Claude");
+    assert!(builds_label.rect().right() <= app_label.rect().left());
+
+    harness.state_mut().frame.set_dev_tools(false);
+    harness.run_steps(4);
+    assert!(harness.query_by_label("Claude Code").is_some());
+    assert!(harness.query_by_label_contains("Builds:").is_none());
+}
+
+#[test]
+fn dev_status_bar_builds_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let phase = std::env::var("PRW_PICTURES_PHASE").unwrap_or_else(|_| "after".into());
+    let dir = std::path::PathBuf::from(folder);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let shot = |name: &str, dark: bool, dev_on: bool| {
+        let mut harness = open_with_board(&format!("{name}.json"));
+        harness
+            .state_mut()
+            .state
+            .dev_panes
+            .set_board(Board::new(board_with_antigravity_claude()));
+        harness.state_mut().state.panel.answer =
+            Some(panel_with_cli_source(if phase == "before" {
+                ""
+            } else {
+                "Claude Code"
+            }));
+        harness.state_mut().frame.set_dev_tools(dev_on);
+        let look = prw_window::appearance::Appearance {
+            mode: if dark {
+                prw_ui::themes::Mode::Dark
+            } else {
+                prw_ui::themes::Mode::Light
+            },
+            ..prw_window::appearance::Appearance::default()
+        };
+        harness.state_mut().keep_look(look.clone());
+        prw_ui::theme::install(&harness.ctx, look.shown(None).palette);
+        harness.run_steps(4);
+        let full = harness.render().expect("render dev status bar");
+        let strip = full.height().min(96);
+        image::imageops::crop_imm(&full, 0, full.height() - strip, full.width(), strip)
+            .to_image()
+            .save(dir.join(format!("{name}.png")))
+            .unwrap();
+    };
+
+    for (tone, dark) in [("dark", true), ("light", false)] {
+        shot(&format!("status-bar-dev-on-{phase}-{tone}"), dark, true);
+        shot(&format!("status-bar-dev-off-{phase}-{tone}"), dark, false);
+    }
+}

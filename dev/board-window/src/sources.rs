@@ -2,7 +2,7 @@ use crate::cards::{section, Head};
 use crate::controls::{web_link, Controls};
 use crate::orders::OrdersTable;
 use crate::parts::{fill, grid};
-use crate::reader::settings::{Settings, Source, JOBS};
+use crate::reader::settings::{Settings, Source, JOBS, LANES};
 use crate::reader::sources::Step;
 use crate::reader::when::When;
 use crate::run::{cmd, Cmd};
@@ -100,6 +100,24 @@ impl Sources {
             Timestamp::now(),
         )
         .0
+    }
+
+    pub fn builds_label(s: &Settings) -> String {
+        format!("Builds: {}", Self::in_use(s).short_name())
+    }
+
+    pub fn builds_hover(s: &Settings) -> Vec<String> {
+        let now = Timestamp::now();
+        let mut lines = Vec::with_capacity(LANES.len() + JOBS.len());
+        for &(key, id) in &LANES {
+            let step = s.first_step(key, "build", "M", now).0;
+            lines.push(format!("{id}: {}", step.short_name()));
+        }
+        for &(key, name, stage) in &JOBS {
+            let step = s.first_step(key, stage, "M", now).0;
+            lines.push(format!("{name}: {}", step.short_name()));
+        }
+        lines
     }
 
     pub fn note_of(s: &Settings, step: Step) -> Option<String> {

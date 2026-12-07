@@ -321,6 +321,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   nothing there. A press that fails says why there too, until its **×** or until the same press works.
   A click on the state shows the check's steps. Under **Read GitHub**, each repo's line has a bar where its read ran,
   on one time axis. Amber marks a slow or failed read.
+  At the right of the status bar, left of the version, PR Watch shows which CLI new sessions start on (`Claude Code`, `Antigravity`, or both when a provider rule splits session kinds). Hover to see each session kind with its CLI and model. With Dev tools on in the developer edition, a `Builds:` label beside it shows the active runner source, and its hover lists each lane and job.
 - The search popup finds as you type, in groups: actions, Settings sections, your PRs and your tickets (tickets only while
   Jira is signed in). **Cmd+Shift+P** (**Ctrl+Shift+P** on Windows and Linux) or a double tap of **Shift** opens it on
   everything, **Cmd+Shift+F** on PRs and tickets only, and **Cmd+F** on what the pane you used last holds (PRs in My PRs,

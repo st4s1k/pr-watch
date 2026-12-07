@@ -32,7 +32,7 @@ fn first_found(words: [&str; 2]) -> &str {
         .unwrap_or_default()
 }
 
-pub(super) struct Node<'a> {
+pub struct Node<'a> {
     pull: &'a Pull,
     name: &'a str,
     me: &'a str,
@@ -299,10 +299,14 @@ impl<'a> Node<'a> {
     }
 
     pub fn ticket(&self) -> Option<prw_core::TicketKey> {
-        keys(&self.pull.head_ref_name, true)
+        Self::ticket_in(&self.pull.head_ref_name, &self.pull.title, &self.pull.body)
+    }
+
+    pub fn ticket_in(branch: &str, title: &str, body: &str) -> Option<prw_core::TicketKey> {
+        keys(branch, true)
             .into_iter()
-            .chain(keys(&self.pull.title, false))
-            .chain(keys(&self.pull.body, false))
+            .chain(keys(title, false))
+            .chain(keys(body, false))
             .find_map(|key| key.parse().ok())
     }
 }

@@ -16,6 +16,7 @@ use prw_cards::{Part, Which};
 use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
+use prw_core::log;
 use prw_core::prkey::PrKey;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -44,6 +45,7 @@ impl CardRoutes {
             .route("/api/queue", get(Self::queue))
             .route("/api/panel", get(Self::panel))
             .route("/api/merged", get(Self::merged))
+            .route("/api/history", get(Self::history))
             .route("/api/recent", get(Self::recent))
             .route(
                 "/api/map",
@@ -166,6 +168,89 @@ impl CardRoutes {
             MergedLists::window(&answer, repo, now)
         });
         Self::answered(read)
+    }
+
+    async fn history(State(app): State<App>, Query(ask): Ask) -> Response {
+        let open = ask
+            .get("open")
+            .is_some_and(|value| value == "1" || value == "true");
+        let now = clock::now();
+        let open_keys: std::collections::HashSet<String> = Self::state(&app)
+            .await
+            .ok()
+            .map(|answer| {
+                MineBand::window(&answer, now)["cards"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|card| card["key"].as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let shared = Arc::clone(&app.shared);
+        let read =
+            tokio::task::spawn_blocking(move || Self::read_history(&shared, open, &open_keys, now))
+                .await
+                .map_err(Read::from)
+                .and_then(|read| read);
+        Self::answered(read)
+    }
+
+    fn read_history(
+        shared: &Arc<Shared>,
+        open: bool,
+        open_keys: &std::collections::HashSet<String>,
+        now: i64,
+    ) -> Result<Value, Read> {
+        let conn = shared.reader()?;
+        let round = prw_loop::Steps::new(&shared.state_dir).shown()["startedAt"]
+            .as_str()
+            .and_then(clock::parse)
+            .unwrap_or(0);
+        let hosts = Settings::of(&shared.state_dir).hosts();
+        let found = match shared.parts.account_or() {
+            Ok(account) if open => prw_cards::historyfind::HistoryFind {
+                conn: &conn,
+                account,
+                hosts: &hosts,
+                round,
+                now,
+            }
+            .run(true)?,
+            _ => prw_cards::historyfind::HistoryFind::kept(&conn),
+        };
+        let links = prw_cards::prlinks::PrLinks(&conn).all()?;
+        let read = prw_core::claimed::Claims(&conn).read();
+        let groups = prw_cards::historygroups::HistoryGroups::of(
+            &found,
+            &links,
+            read.as_ref(),
+            open_keys,
+            now,
+        );
+        if open {
+            Self::link_history_behind(Arc::clone(shared), found, round);
+        }
+        Ok(groups)
+    }
+
+    fn link_history_behind(shared: Arc<Shared>, found: Value, round: i64) {
+        std::thread::spawn(move || {
+            let Ok(_turn) = shared.history_turn.try_lock() else {
+                return;
+            };
+            let (Ok(conn), Ok(reads)) = (shared.reader(), shared.parts.reads_or()) else {
+                return;
+            };
+            let link = prw_cards::historylink::HistoryLink {
+                conn: &conn,
+                reads,
+                round,
+            };
+            if let Err(why) = link.run(&found) {
+                log::action(&format!("history: {}", why.line));
+            }
+        });
     }
 
     async fn recent(State(app): State<App>, Query(ask): Ask) -> Response {

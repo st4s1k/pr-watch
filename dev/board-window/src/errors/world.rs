@@ -1,6 +1,6 @@
 use super::runner::RunnerErrors;
 use super::store::{Entry, Store};
-use super::watch::{ErrorWatch, Told, WatchWorld};
+use super::watch::{ErrorWatch, Told, WatchWorld, CHECKED, CHECK_FRESH, CHECK_NOW};
 use super::ErrorsWorld;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::livestream::py_json;
@@ -10,7 +10,7 @@ use crate::control::runners::ERRORS;
 use crate::error::IoAt;
 use crate::loops::cmd::LoopCmd;
 use crate::loops::pass::Pass;
-use crate::reader::holds::pause_id;
+use crate::reader::holds::{iso, pause_id};
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::Opts;
@@ -29,6 +29,7 @@ use std::time::{Duration, SystemTime};
 
 const TAG: &str = "errors: ";
 const PRW_LIMIT: Duration = Duration::from_secs(60);
+const LOOK: u64 = 30;
 
 pub struct Real {
     pub ship: Ship,
@@ -84,6 +85,10 @@ impl Real {
         for line in std::mem::take(&mut self.errs) {
             self.log(&line);
         }
+    }
+
+    fn has_check_request(&self) -> bool {
+        self.ship.state(CHECK_NOW).is_file()
     }
 }
 
@@ -180,6 +185,12 @@ impl WatchWorld for Real {
         Some(RunnerErrors::of(&data, &Zoned::now()))
     }
 
+    fn request_check(&mut self) {
+        let path = self.ship.state(CHECK_NOW);
+        let _ = path.parent().map(fs::create_dir_all);
+        let _ = files::put_beside(&path, &Store::at(&self.now()));
+    }
+
     fn print(&mut self, line: &str) {
         self.out.push(line.to_string());
     }
@@ -207,7 +218,11 @@ impl ErrorsWorld for Real {
     }
 
     fn nap(&mut self, seconds: u64) {
-        LoopCmd::nap(&self.ship.q.tools, seconds);
+        let mut looks = seconds.div_ceil(LOOK);
+        while looks > 0 && !self.stopped() && !self.has_check_request() {
+            std::thread::sleep(Duration::from_secs(LOOK.min(seconds)));
+            looks -= 1;
+        }
     }
 
     fn red(&mut self) -> Option<String> {
@@ -215,8 +230,32 @@ impl ErrorsWorld for Real {
         (!health.green).then(|| healthcheck::health_line(&health))
     }
 
-    fn take(&mut self) -> Vec<Value> {
-        let taken = self.locked(|w| ErrorWatch::take(w));
+    fn check_requested(&mut self) -> bool {
+        let path = self.ship.state(CHECK_NOW);
+        let Ok(text) = fs::read_to_string(&path) else {
+            return false;
+        };
+        let fresh = iso(text.trim()).is_some_and(|at| {
+            self.now().timestamp().duration_since(at).as_secs_f64() < CHECK_FRESH
+        });
+        if !fresh {
+            let _ = fs::remove_file(&path);
+        }
+        fresh
+    }
+
+    fn finish_check(&mut self, count: usize) {
+        let _ = fs::remove_file(self.ship.state(CHECK_NOW));
+        let path = self.ship.state(CHECKED);
+        let _ = path.parent().map(fs::create_dir_all);
+        let _ = files::put_beside(
+            &path,
+            &py_json(&json!({"at": Store::at(&self.now()), "new": count})),
+        );
+    }
+
+    fn take(&mut self, check_now: bool) -> Vec<Value> {
+        let taken = self.locked(|w| ErrorWatch::take(w, check_now));
         self.said_failed();
         taken
     }

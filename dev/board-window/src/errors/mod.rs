@@ -24,7 +24,9 @@ pub trait ErrorsWorld {
     fn paused(&mut self) -> bool;
     fn nap(&mut self, seconds: u64);
     fn red(&mut self) -> Option<String>;
-    fn take(&mut self) -> Vec<Value>;
+    fn check_requested(&mut self) -> bool;
+    fn finish_check(&mut self, count: usize);
+    fn take(&mut self, check_now: bool) -> Vec<Value>;
     fn untake(&mut self, ids: &[String]);
     fn settle(&mut self, ids: &[String]) -> String;
     fn session(&mut self, task: &str, label: &str) -> String;
@@ -106,7 +108,11 @@ impl ErrorsLoop {
         if w.paused() || w.red().is_some() {
             return true;
         }
-        let found = w.take();
+        let check_now = w.check_requested();
+        let found = w.take(check_now);
+        if check_now {
+            w.finish_check(found.len());
+        }
         let (ids, said) = Self::batch_of(&found);
         if ids.is_empty() {
             return true;

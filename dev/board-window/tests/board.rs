@@ -1124,3 +1124,18 @@ fn a_queue_table_reaches_the_lane_edge_after_the_window_widens() {
         frame.max.x - kind.max.x
     );
 }
+
+#[test]
+fn check_now_hides_when_errors_is_folded_and_sends_command_when_open() {
+    let rec = Recorder::new();
+    let mut h = running(saved(), &rec, WIDE);
+    assert!(
+        h.query_all_by_label("Check now").next().is_none(),
+        "Check now does not appear while Errors is folded"
+    );
+    fold(&mut h, "Errors");
+    tall(&mut h);
+    click_in(&mut h, "ERRORS", "Check now");
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls()[0], "errorwatch --check-now");
+}

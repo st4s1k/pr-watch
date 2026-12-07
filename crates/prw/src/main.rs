@@ -15,6 +15,7 @@ mod help;
 mod installwords;
 mod mergewords;
 mod passwords;
+mod places;
 mod processes;
 mod pushwords;
 mod rebasewords;
@@ -39,6 +40,7 @@ use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
 
 use crate::app::App;
+use crate::places::Places;
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os();
@@ -55,14 +57,20 @@ fn main() -> ExitCode {
         match rest {
             [flag, word, limits] if flag == "--cli" => {
                 let cli = prw_core::cli::Cli::parse(word).unwrap_or(prw_core::cli::Cli::Claude);
-                return prw_guard::hook_for(cli, limits, in_cache_usage, place_of, is_tracked);
+                return prw_guard::hook_for(
+                    cli,
+                    limits,
+                    in_cache_usage,
+                    Places::locate,
+                    is_tracked,
+                );
             }
             [limits] if limits.starts_with('{') => {
                 return prw_guard::hook_for(
                     prw_core::cli::Cli::Claude,
                     limits,
                     in_cache_usage,
-                    place_of,
+                    Places::locate,
                     is_tracked,
                 );
             }
@@ -74,20 +82,6 @@ fn main() -> ExitCode {
 
 fn in_cache_usage(path: &str, home: &str, dir: &Path) -> Option<&'static str> {
     prw_libfile::in_a_cache(path, home, dir).then_some(prw_libfile::USAGE)
-}
-
-fn place_of(path: &Path) -> Option<prw_guard::Place> {
-    let state_dir = StateDir::find(None).ok()?;
-    let real =
-        |folder: &Path| std::fs::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
-    let target = real(path);
-    let holds = |folder: &Path| target.starts_with(real(folder));
-    prw_settings::refs::RefRepos::of(&state_dir)
-        .folders()
-        .into_iter()
-        .find_map(|(folder, name)| holds(Path::new(&folder)).then_some(prw_guard::Place::Ref(name)))
-        .or_else(|| holds(&state_dir.checkouts()).then_some(prw_guard::Place::Checkouts))
-        .or_else(|| holds(&state_dir.tickets()).then_some(prw_guard::Place::TicketNotes))
 }
 
 fn is_tracked(script: &Path) -> bool {

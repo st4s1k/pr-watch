@@ -159,6 +159,20 @@ impl Limits {
         ))
     }
 
+    fn watched_ways(&self, repo: &str) -> Vec<String> {
+        [
+            ("api", format!("`gh api repos/{repo}/contents/<path>`")),
+            (
+                "search code",
+                format!("`gh search code <text> --repo {repo}`"),
+            ),
+        ]
+        .into_iter()
+        .filter(|(read, _)| self.spec.gh.contains(read))
+        .map(|(_, way)| way)
+        .collect()
+    }
+
     pub(crate) fn outside_read(&self, path: &str, cwd: &Path) -> Error {
         let mut line = format!("{path} is outside your folders; read only inside them");
         let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
@@ -183,6 +197,17 @@ impl Limits {
             Some(Place::TicketNotes) => Error::KeptOff(format!(
                 "{path} is outside your folders; it holds every ticket's notes: read only your own ticket's folder"
             )),
+            Some(Place::Watched(repo)) => {
+                let ways = self.watched_ways(&repo);
+                let clone = format!(
+                    "{path} is outside your folders; it is the clone of the watched repo {repo}"
+                );
+                Error::KeptOff(if ways.is_empty() {
+                    format!("{clone}, closed to this session")
+                } else {
+                    format!("{clone}: read it with {}", ways.join(" or "))
+                })
+            }
             _ => Error::Refused(line),
         }
     }

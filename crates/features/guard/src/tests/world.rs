@@ -42,7 +42,10 @@ fn nowhere(_: &Path) -> Option<Place> {
 }
 
 fn placed(path: &Path) -> Option<Place> {
-    let parts: Vec<_> = path.components().map(|part| part.as_os_str()).collect();
+    let parts: Vec<_> = path
+        .components()
+        .map(std::path::Component::as_os_str)
+        .collect();
     let has = |name: &str| parts.iter().any(|part| *part == name);
     if has("checkouts") {
         Some(Place::Checkouts)

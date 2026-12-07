@@ -30,3 +30,39 @@ fn the_daily_line_counts_the_job_folders_it_deleted_and_keeps_a_running_session(
     assert!(state.join("jobs").join("running").exists());
     let _ = std::fs::remove_dir_all(state.join(""));
 }
+
+#[test]
+fn the_daily_step_keeps_the_pr_links_lines() {
+    let state =
+        StateDir::new(std::env::temp_dir().join(format!("prw-daily-links-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(state.join(""));
+    std::fs::create_dir_all(state.join("")).unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    conn.execute(
+        "INSERT INTO pr_links (pr, ticket, story, sprint) VALUES (?1, ?2, ?3, ?4)",
+        ["acme/harbor#214", "KIT-143", "KIT-140", r#"{"id":23}"#],
+    )
+    .unwrap();
+    drop(conn);
+
+    Daily::new(&state).run(&Registry::default()).unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let found: (String, String, String) = conn
+        .query_row(
+            "SELECT ticket, story, sprint FROM pr_links WHERE pr = ?1",
+            ["acme/harbor#214"],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        found,
+        (
+            "KIT-143".to_string(),
+            "KIT-140".to_string(),
+            r#"{"id":23}"#.to_string()
+        )
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(state.join(""));
+}

@@ -44,15 +44,18 @@ fn lines(out: &str, since: &str) -> Vec<String> {
 impl Worked {
     pub fn of_host(account: &dyn Account, host: &str, now: i64) -> Result<Vec<Worked>, Error> {
         let since = clock::day(now - DAYS * 86_400);
-        let search = |query: String, date: &str| {
+        let search = |query: String, fields: &[&'static str]| {
             account
-                .searched(host, &query, date)
+                .searched(host, &query, fields)
                 .map(|out| lines(&out, &since))
         };
-        let opened = search(format!("is:pr author:@me created:>={since}"), "created_at")?;
+        let opened = search(
+            format!("is:pr author:@me created:>={since}"),
+            &["created_at"],
+        )?;
         let reviewed = search(
             format!("is:pr reviewed-by:@me updated:>={since}"),
-            "updated_at",
+            &["updated_at"],
         )?;
         let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
         for repo in opened {

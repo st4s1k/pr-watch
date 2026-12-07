@@ -85,6 +85,17 @@ impl Env {
         branches: Option<&dyn Branches>,
         session: &str,
     ) -> Result<String, Error> {
+        self.open_key("PRJ-1", title, git, branches, session)
+    }
+
+    fn open_key(
+        &mut self,
+        key: &str,
+        title: &str,
+        git: Option<&dyn Git>,
+        branches: Option<&dyn Branches>,
+        session: &str,
+    ) -> Result<String, Error> {
         let message = self.message.to_str().unwrap();
         let body = self.body.to_str().unwrap();
         FirstPr {
@@ -98,7 +109,7 @@ impl Env {
             &self.dir,
             &self.reg,
             &mut self.conn,
-            "PRJ-1",
+            key,
             session,
             1_000_050,
         )
@@ -352,5 +363,84 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     assert_eq!(
         said,
         "PRJ-1: PR opened https://github.com/acme/orders/pull/77"
+    );
+}
+
+fn base_of(name: &str, line: &str) -> Option<String> {
+    let env = Env::new(name, &[]);
+    let work_dir = env.dir.ticket_work(&"PRJ-1".parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), format!("{line}\n")).unwrap();
+    FirstPr::base_named(&env.dir, "PRJ-1")
+}
+
+#[test]
+fn the_base_word_loses_the_sentences_full_stop_and_keeps_its_branch() {
+    let named = base_of(
+        "stop",
+        "Base: main. Nothing this part needs is only in an open PR.",
+    );
+    assert_eq!(named.as_deref(), Some("main"));
+    assert_eq!(
+        base_of("semi", "Base: `PRJ-0`; it has the model").as_deref(),
+        Some("PRJ-0")
+    );
+}
+
+#[test]
+fn the_base_word_still_ends_at_a_comma_and_loses_origin() {
+    assert_eq!(
+        base_of("comma", "Base: main, because nothing is open").as_deref(),
+        Some("main")
+    );
+    assert_eq!(
+        base_of("origin", "Base: origin/release-2").as_deref(),
+        Some("release-2")
+    );
+}
+
+#[test]
+fn a_refused_base_names_the_file_it_was_read_from() {
+    let mut plain = Env::new("file-plain", &["plan", "written", "build_it", "test"]);
+    let work_dir = plain.dir.ticket_work(&"PRJ-1".parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("plan.md"), "Base: PRJ-0\n").unwrap();
+    let mut git = MockGit::new();
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve().returning(|_, _| None);
+    let err = plain
+        .open("Add check", Some(&git), Some(&MockBranches::new()), "")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("Change plan.md's `Base:` line"), "{err}");
+
+    let mut part = Env::new("file-part", &[]);
+    Work {
+        repo: "orders".into(),
+        folder: part.folder.display().to_string(),
+        branch: String::new(),
+    }
+    .keep(&mut part.conn, "PRJ-1@orders")
+    .unwrap();
+    let work_dir = part.dir.ticket_work(&"PRJ-1".parse().unwrap());
+    std::fs::create_dir_all(&work_dir).unwrap();
+    std::fs::write(work_dir.join("notes-orders.md"), "Base: PRJ-0. Why.\n").unwrap();
+    let mut git = MockGit::new();
+    git.expect_fetch_prune().returning(|_| Ok(()));
+    git.expect_resolve().returning(|_, _| None);
+    let err = part
+        .open_key(
+            "PRJ-1@orders",
+            "Add check",
+            Some(&git),
+            Some(&MockBranches::new()),
+            "",
+        )
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("the base PRJ-0 is not on origin"), "{err}");
+    assert!(
+        err.contains("Change notes-orders.md's `Base:` line"),
+        "{err}"
     );
 }

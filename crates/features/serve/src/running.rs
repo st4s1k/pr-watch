@@ -2,7 +2,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::time::Duration;
 
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 

@@ -55,11 +55,11 @@ fn running_wait_formats_queued_running_and_missing_started() {
 
 #[test]
 fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
-    use prw_core::keep;
     use prw_core::prreads::MockPrReads;
-    use prw_core::store;
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
+    use prw_store::keep;
+    use prw_store::store;
     use serde_json::json;
 
     let root = std::env::temp_dir().join(format!("prw-storywait-{}", std::process::id()));

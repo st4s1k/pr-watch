@@ -2,8 +2,8 @@ use std::fs;
 
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::keep::Keep;
-use prw_core::store;
+use prw_store::keep::Keep;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 

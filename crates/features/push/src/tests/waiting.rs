@@ -1,6 +1,6 @@
-use prw_core::keep;
 use prw_pr::picture::Thread;
 use prw_pr::pr::Pr;
+use prw_store::keep;
 
 use crate::pushworld::{picture, World, KEY, NOW};
 

@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::store;
+use prw_store::store;
 
 #[test]
 fn taken_clears_waits_on_for_stopped_states() {

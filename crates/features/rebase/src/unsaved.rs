@@ -5,7 +5,6 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use std::path::PathBuf;
 
-use prw_core::checkouts::{Checkouts, REBASE_STOPPED};
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
@@ -16,6 +15,7 @@ use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
 use prw_push::yourcall::YourCall;
 use prw_sessions::{owner::Owner, record::Record};
+use prw_store::checkouts::{Checkouts, REBASE_STOPPED};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;

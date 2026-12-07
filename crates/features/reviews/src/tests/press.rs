@@ -374,7 +374,7 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
         ..Picture::default()
     });
     for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
-        prw_core::door::Call {
+        prw_store::door::Call {
             tbl: "pr",
             key: "orders#302",
             event,
@@ -455,7 +455,7 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         ..Picture::default()
     });
     for (event, by) in [("seen_draft", "check"), ("new_head", "app")] {
-        prw_core::door::Call {
+        prw_store::door::Call {
             tbl: "pr",
             key: "orders#302",
             event,

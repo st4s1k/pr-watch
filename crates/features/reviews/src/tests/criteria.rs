@@ -1,5 +1,5 @@
-use prw_core::store;
 use prw_core::table::Registry;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 
 use super::*;

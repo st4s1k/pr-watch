@@ -1,11 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::branches::Branches;
-use crate::git::{said, Failed, Files, Git};
 use crate::keep;
 use crate::store::Connection;
-use crate::{CheckoutsError, GitError};
+use crate::CheckoutsError;
+use prw_core::branches::Branches;
+use prw_core::git::{said, Failed, Files, Git};
+use prw_core::GitError;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::{PrKey, PrNumber};

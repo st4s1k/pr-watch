@@ -1,6 +1,6 @@
-use prw_core::door;
-use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry, TableDef};
+use prw_store::door;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use serde_json::{json, Value};
@@ -119,7 +119,7 @@ impl Which {
                 .map_or_else(String::new, ToString::to_string),
         };
         let active = match (self, owner) {
-            (Which::Pr, Owner::Session(kind)) => prw_core::keep::Keep::on(conn)
+            (Which::Pr, Owner::Session(kind)) => prw_store::keep::Keep::on(conn)
                 .session_lives(kind.word(), &ticket, key)
                 .unwrap_or_default(),
             (_, Owner::Session(_) | Owner::Itself | Owner::App) => true,

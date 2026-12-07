@@ -8,7 +8,7 @@ use super::Error;
 fn the_switch_errors_keep_their_words() {
     let said = |error: Error| error.to_string();
     assert_eq!(
-        said(Error::Store(prw_core::StoreError::NotMade {
+        said(Error::Store(prw_store::StoreError::NotMade {
             folder: PathBuf::from("/a"),
             why: std::io::Error::other("it said"),
         })),

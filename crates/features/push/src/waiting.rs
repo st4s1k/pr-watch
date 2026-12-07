@@ -1,6 +1,6 @@
-use prw_core::keep::{self, Standing};
-use prw_core::store::Connection;
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_POSTED_AT, REPLY_UNSURE};
+use prw_store::keep::{self, Standing};
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;

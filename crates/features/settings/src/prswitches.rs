@@ -1,7 +1,7 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::prreads::PrReads;
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, settings};

@@ -3,7 +3,7 @@ use crate::lockbody::StopCause;
 use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
-use prw_core::store;
+use prw_store::store;
 use serde_json::json;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};

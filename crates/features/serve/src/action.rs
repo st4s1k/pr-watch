@@ -149,7 +149,7 @@ impl Buttons {
         let note = json!({"seen": ["claude", "agy"], "dismissed": true}).to_string();
         let _ = app
             .shared
-            .with_db(|conn| prw_core::keep::Keep::on(conn).serve_put("providers_seen", &note));
+            .with_db(|conn| prw_store::keep::Keep::on(conn).serve_put("providers_seen", &note));
         Json(json!({"ok": true})).into_response()
     }
 

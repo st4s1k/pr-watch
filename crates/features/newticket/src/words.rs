@@ -1,13 +1,13 @@
 use prw_action::action::{DraftWord, Parsed, TicketDraft};
-use prw_core::chat::{Chat, ENDED};
 use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_jira::{Match, Unnamed};
+use prw_store::chat::{Chat, ENDED};
+use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;

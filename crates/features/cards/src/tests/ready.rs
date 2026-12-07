@@ -1,6 +1,6 @@
-use prw_core::checkouts::{FIX_STOPPED, LEFTOVERS_ACT, REBASE_STOPPED, UNSAVED};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_store::checkouts::{FIX_STOPPED, LEFTOVERS_ACT, REBASE_STOPPED, UNSAVED};
 use serde_json::Value;
 
 use super::Ready;

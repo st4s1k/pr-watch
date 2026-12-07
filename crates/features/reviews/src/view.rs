@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
-use prw_core::pass::PassEvent;
-use prw_core::{door, keep};
 use prw_pr::engine::Ctx;
+use prw_store::pass::PassEvent;
+use prw_store::{door, keep};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -259,7 +259,7 @@ impl View {
         Ok(())
     }
 
-    pub fn held_prompt(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
+    pub fn held_prompt(conn: &prw_store::store::Connection, key: &str) -> Option<String> {
         let card: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(CARD, key).ok()??).ok()?;
         card["queued"]["usageWait"]["prompt"]
@@ -267,7 +267,7 @@ impl View {
             .map(String::from)
     }
 
-    pub fn background(conn: &prw_core::store::Connection, state_dir: &StateDir) -> Value {
+    pub fn background(conn: &prw_store::store::Connection, state_dir: &StateDir) -> Value {
         let kept: Value = keep::Keep::on(conn)
             .note_get(RUNNING, "all")
             .ok()

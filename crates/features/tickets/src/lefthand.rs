@@ -1,6 +1,7 @@
-use prw_core::store::Connection;
+use prw_core::log;
 use prw_core::table::Registry;
-use prw_core::{keep, log};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;
@@ -8,7 +9,7 @@ use crate::localwork::LocalWork;
 use crate::prs::Pr;
 use crate::steps::Steps;
 
-const KIND: &str = prw_core::door::LEFT_BY_HAND;
+const KIND: &str = prw_store::door::LEFT_BY_HAND;
 const BY: &str = "PR Watch";
 
 pub(crate) struct LeftByHand<'a> {

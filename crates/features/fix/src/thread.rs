@@ -2,14 +2,14 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use prw_core::branches::Branches;
-use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
-use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
 use prw_pr::engine::Beats;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_store::checkouts::Checkouts;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::clock::stamp;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

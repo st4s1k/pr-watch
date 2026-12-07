@@ -1,10 +1,10 @@
-use prw_core::checkouts::{self, Checkouts};
 use prw_core::git;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_store::checkouts::{self, Checkouts};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};

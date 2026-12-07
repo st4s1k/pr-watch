@@ -995,10 +995,10 @@ fn a_gone_owner_whose_picture_says_its_own_state_stays() {
     assert_eq!(Pr::Fixing.moved_by(&twice), None);
 }
 
-fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_core::store::Connection, Registry) {
+fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_store::store::Connection, Registry) {
     let path = std::env::temp_dir().join(format!("prw-pr-stop-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
-    let mut conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     crate::register(&mut reg);
     let events: Vec<(&str, &str)> = match state {
@@ -1049,7 +1049,7 @@ fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_core::store::Conn
         ],
     };
     for (event, by) in events {
-        prw_core::door::Call {
+        prw_store::door::Call {
             tbl: crate::engine::PR,
             key: "acme-orders#901",
             event,

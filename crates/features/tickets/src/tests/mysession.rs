@@ -6,7 +6,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::StartError;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::store;
+use prw_store::store;
 use serde_json::json;
 
 use super::*;
@@ -132,7 +132,7 @@ fn a_failed_open_leaves_no_taken_note() {
         ticket: "PRJ-1".parse().ok(),
         ..prw_pr::picture::Picture::default()
     };
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .put_picture(
             prw_pr::engine::PR,
             "orders#206",
@@ -140,7 +140,7 @@ fn a_failed_open_leaves_no_taken_note() {
             &serde_json::to_string(&pic).unwrap(),
         )
         .unwrap();
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .note_put(prw_pr::autofix::HELD_BY, "orders#206", "ORD-034-orders")
         .unwrap();
 
@@ -170,19 +170,19 @@ fn a_failed_open_leaves_no_taken_note() {
 
     assert!(Claims::held(&conn, "PRJ-1").is_none());
     assert_eq!(
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .note_get(prw_pr::autofix::TAKEN, "PRJ-1")
             .unwrap(),
         None
     );
     assert_eq!(
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .note_get(prw_pr::autofix::TAKEN, "orders#206")
             .unwrap(),
         None
     );
     assert_eq!(
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .note_get(prw_pr::autofix::HELD_BY, "orders#206")
             .unwrap()
             .as_deref(),

@@ -2,8 +2,8 @@ use std::fmt::Write as _;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use prw_core::keep;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
 use tokio::net::TcpListener;
 

@@ -2,14 +2,14 @@ use std::path::PathBuf;
 
 use mockall::predicate::eq;
 use prw_core::branches::MockBranches;
-use prw_core::door::Call;
 use prw_core::git::{Files, MockGit};
-use prw_core::keep;
 use prw_core::state::table_of;
-use prw_core::store;
 use prw_core::table::Registry;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::door::Call;
+use prw_store::keep;
+use prw_store::store;
 use serde_json::json;
 
 use super::*;

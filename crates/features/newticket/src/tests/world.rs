@@ -2,7 +2,6 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use prw_action::action::{DraftWord, TicketDraft};
-use prw_core::chat::Chat;
 use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::{FieldSpec, IssueTypeSpec, LinkTypeSpec};
 use prw_core::jira::ticket::{Person, Ticket};
@@ -10,8 +9,9 @@ use prw_core::jira::Fail;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::store::{self, Connection};
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+use prw_store::chat::Chat;
+use prw_store::store::{self, Connection};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

@@ -17,6 +17,7 @@ prw-core.workspace = true
 prw-types.workspace = true
 prw-errors.workspace = true
 prw-install.workspace = true
+prw-store.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true

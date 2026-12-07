@@ -432,7 +432,7 @@ mod code_shape {
         let needle = concat!("[\"parent\"]", "[\"key\"]");
         let found: BTreeMap<String, usize> = sources()
             .into_iter()
-            .filter(|(_, path, _)| !path.ends_with("core/src/claimed.rs"))
+            .filter(|(_, path, _)| !path.ends_with("store/src/claimed.rs"))
             .map(|(_, path, text)| (path, text.matches(needle).count()))
             .filter(|(_, count)| *count > 0)
             .collect();
@@ -2088,6 +2088,24 @@ mod layers {
         assert!(
             !core.iter().any(|dep| dep == "prw-action"),
             "prw-core names prw-action"
+        );
+    }
+
+    #[test]
+    fn the_store_crate_names_only_the_types_and_the_core() {
+        let meta = metadata();
+        let deps = dependencies_of(&meta, "prw-store").expect("prw-store is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| {
+                dep.starts_with("prw-") && !["prw-types", "prw-core"].contains(&dep.as_str())
+            })
+            .collect();
+        assert!(wrong.is_empty(), "prw-store names {wrong:?}");
+        let core = dependencies_of(&meta, "prw-core").expect("prw-core is in the workspace");
+        assert!(
+            !core.iter().any(|dep| dep == "prw-store"),
+            "prw-core names prw-store"
         );
     }
 }
@@ -3964,7 +3982,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/checkouts.rs",
+            file: "crates/store/src/checkouts.rs",
             fns: &[
                 "clone_fetch",
                 "clone_fetch_pr",

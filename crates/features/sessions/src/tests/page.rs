@@ -331,7 +331,7 @@ fn a_plan_or_build_row_shows_stop_wired_to_ticket_stop_and_shared_words() {
 fn job_open_matches_each_pr_session_to_its_own_state_and_ticket_sessions_to_stoppable_steps() {
     let path = std::env::temp_dir().join(format!("prw-page-job-open-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
-    let conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
     for (pr, state) in [
         ("orders#1", "fixing"),
         ("orders#2", "conflicts_with_main"),
@@ -424,7 +424,7 @@ fn a_build_row_with_a_pr_still_routes_to_ticket_stop_and_checks_step() {
 
     let path = std::env::temp_dir().join(format!("prw-page-build-pr-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
-    let conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
     conn.execute(
         "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('pr', 'orders#4', 'reworking', 1, 100, 'app', 'test')",
         [],

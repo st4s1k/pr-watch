@@ -2,12 +2,12 @@ use std::path::Path;
 
 use prw_core::branches::Branches;
 use prw_core::check::Round;
-use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
+use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;

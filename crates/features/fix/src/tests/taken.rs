@@ -1,9 +1,9 @@
 use super::*;
 use crate::world::{picture, World, KEY, NOW};
-use prw_core::keep;
 use prw_pr::autofix::TAKEN;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::keep;
 
 #[test]
 fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
@@ -51,7 +51,7 @@ fn a_taken_ticket_refuses_old_session_words_with_is_taken() {
 #[test]
 fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
     let mut world = World::new("taken-story-subtask");
-    prw_core::claimed::Claims(&world.conn)
+    prw_store::claimed::Claims(&world.conn)
         .keep_read(&serde_json::json!({
             "rows": [
                 {"key": "STORY-1", "subtask": false},
@@ -83,7 +83,7 @@ fn claiming_a_subtask_after_its_story_was_taken_allows_its_pr_words() {
         at: "2026-11-23T01:00:00Z".into(),
     };
     keep::Keep::on(&world.conn)
-        .note_put(prw_core::claimed::NOTE, "SUB-2", &claim.note().to_string())
+        .note_put(prw_store::claimed::NOTE, "SUB-2", &claim.note().to_string())
         .unwrap();
 
     std::env::remove_var("PR_WATCH_BACKGROUND");

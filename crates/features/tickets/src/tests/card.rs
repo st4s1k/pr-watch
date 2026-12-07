@@ -1,9 +1,9 @@
 use super::*;
-use prw_core::door::Call;
 use prw_core::session::Kind;
 use prw_core::state::table_of;
 use prw_core::table::Registry;
 use prw_sessions::record::Record;
+use prw_store::door::Call;
 
 fn pr(merged: bool) -> Pr {
     Pr {
@@ -41,7 +41,7 @@ fn a_merged_step_counts_its_merge() {
 fn term_of_card(ended: bool) -> Value {
     let path = std::env::temp_dir().join(format!("prw-card-term-{}-{ended}", std::process::id()));
     let dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     Work {
         repo: "trading".into(),
         folder: "/work/trading".into(),
@@ -112,7 +112,7 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
     let path = std::env::temp_dir().join(format!("prw-card-pieces-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     Work {
         repo: "trading".into(),
         folder: "/work/trading".into(),
@@ -140,7 +140,7 @@ fn card_sends_criteria_repo_why_and_question_as_pieces() {
         1_000_000,
     )
     .unwrap();
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .note_put(Question::ASKED, "PRJ-2", question_text)
         .unwrap();
     Round::keep(

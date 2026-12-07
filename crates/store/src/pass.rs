@@ -1,10 +1,10 @@
 use crate::door;
-use crate::events;
-use crate::session::Kind;
-use crate::state::{link, Link, State};
-use crate::states;
 use crate::store::Connection;
-use crate::table::{Limit, Minutes, Owner, StateDef, Then, Who};
+use prw_core::events;
+use prw_core::session::Kind;
+use prw_core::state::{link, Link, State};
+use prw_core::states;
+use prw_core::table::{Limit, Minutes, Owner, StateDef, Then, Who};
 use prw_types::failure::Failure;
 
 states!(Pass {
@@ -76,7 +76,7 @@ pub fn def(state: Pass) -> StateDef {
             "Running",
             Owner::Session(Kind::Review),
             Limit::After {
-                minutes: Minutes::Setting(super::config::Settings::session_minutes),
+                minutes: Minutes::Setting(prw_core::config::Settings::session_minutes),
                 then: Then::Send("hung"),
             },
         ),

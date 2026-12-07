@@ -1,11 +1,11 @@
 use std::borrow::Cow;
 
 use prw_action::action::{CardTalk, TalkWord};
-use prw_core::chat::{Chat, ENDED};
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_sessions::history::History;
+use prw_store::chat::{Chat, ENDED};
+use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
 
 use crate::ask::Ask;

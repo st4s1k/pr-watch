@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::hooks::Hooks;
 use prw_core::cli::Cli;
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
 

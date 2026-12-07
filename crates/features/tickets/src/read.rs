@@ -1,14 +1,14 @@
 use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::{clock, TicketKey};
 
 use crate::testing::Testing;
 use serde_json::{json, Value};
 
-pub const KEY: &str = prw_core::claimed::READ;
+pub const KEY: &str = prw_store::claimed::READ;
 pub const DONE: &str = "done";
 pub const TODO: &str = "new";
 pub const PROGRESS: &str = "indeterminate";
@@ -172,12 +172,12 @@ impl Read {
     }
 
     pub fn keep(conn: &mut Connection, read: &Value) {
-        let _ = prw_core::claimed::Claims(conn).keep_read(read);
+        let _ = prw_store::claimed::Claims(conn).keep_read(read);
     }
 }
 
 pub fn all(read: &Value) -> Vec<&Value> {
-    prw_core::claimed::rows(read).collect()
+    prw_store::claimed::rows(read).collect()
 }
 
 pub fn done(row: &Value) -> bool {

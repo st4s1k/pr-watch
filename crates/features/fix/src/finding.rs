@@ -1,6 +1,6 @@
-use prw_core::keep;
 use prw_pr::engine::Ctx;
 use prw_pr::items::DETAIL;
+use prw_store::keep;
 use serde_json::Value;
 use std::fmt::Write as _;
 

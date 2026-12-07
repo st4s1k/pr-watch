@@ -1,6 +1,6 @@
-use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
-use prw_core::keep;
+use prw_store::checkouts::Checkouts;
+use prw_store::keep;
 use prw_types::prkey::PrKey;
 use std::path::Path;
 

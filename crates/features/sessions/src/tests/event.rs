@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
 use prw_core::cli::Cli;
-use prw_core::keep;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::keep;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 

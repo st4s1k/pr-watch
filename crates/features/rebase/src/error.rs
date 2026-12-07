@@ -3,7 +3,7 @@ pub enum Error {
     #[error(transparent)]
     Github(#[from] prw_core::GithubError),
     #[error(transparent)]
-    Checkouts(#[from] prw_core::CheckoutsError),
+    Checkouts(#[from] prw_store::CheckoutsError),
     #[error(transparent)]
     CoreGit(#[from] prw_core::GitError),
     #[error("{0}")]

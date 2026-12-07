@@ -2,9 +2,9 @@ use mockall::predicate::eq;
 use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
 use prw_core::prreads::MockPrReads;
-use prw_core::store;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::store;
 use serde_json::json;
 
 use super::*;

@@ -1,7 +1,7 @@
-use prw_core::keep;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_core::table::{Limit, Owner, StateDef};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use prw_types::uncounted;
 use prw_types::TicketKey;
@@ -33,12 +33,12 @@ impl<'a> FixOwner<'a> {
         let Some(ticket) = ticket else {
             return false;
         };
-        if prw_core::claimed::Claims(conn).holder(ticket).is_some() {
+        if prw_store::claimed::Claims(conn).holder(ticket).is_some() {
             return false;
         }
         [
             Some(ticket.clone()),
-            prw_core::claimed::Claims(conn).story_of(ticket),
+            prw_store::claimed::Claims(conn).story_of(ticket),
         ]
         .into_iter()
         .flatten()

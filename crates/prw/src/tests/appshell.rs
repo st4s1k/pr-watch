@@ -29,8 +29,8 @@ fn leaving_tells_serve_this_apps_pid_and_whether_its_window_was_open() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     {
-        let conn = prw_core::store::open(&state_dir.db()).unwrap();
-        let keep = prw_core::keep::Keep::on(&conn);
+        let conn = prw_store::store::open(&state_dir.db()).unwrap();
+        let keep = prw_store::keep::Keep::on(&conn);
         keep.serve_put("port", &port.to_string()).unwrap();
         keep.serve_put("token", "tok").unwrap();
     }
@@ -72,7 +72,7 @@ fn a_failure_of_the_apps_own_is_kept_in_errors_as_reported_by_pr_watch() {
     let (app, state_dir, folder) = app_over("report");
     std::env::set_var("PRW_NOTIFY_LOG", folder.join("notified.log"));
     app.report("Open at Login could not be turned on", "no bundle");
-    let conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
     let kept = prw_errors::Record::list(&conn, true).unwrap();
     let _ = std::fs::remove_dir_all(&folder);
     let one = kept

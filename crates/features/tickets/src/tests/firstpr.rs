@@ -2,12 +2,12 @@ use std::path::PathBuf;
 
 use mockall::predicate::eq;
 use prw_core::branches::MockBranches;
-use prw_core::door::Call;
 use prw_core::git::{Failed, MockGit};
 use prw_core::github::{Why, Wrote};
 use prw_core::state::table_of;
-use prw_core::store;
 use prw_core::table::Registry;
+use prw_store::door::Call;
+use prw_store::store;
 use serde_json::json;
 
 use super::*;

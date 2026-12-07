@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use prw_core::jira::ticket::Comment;
-use prw_core::keep;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use serde_json::Value;
 
 use crate::OWN;

@@ -1,6 +1,6 @@
 use super::*;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::store;
 
 fn world(name: &str) -> Connection {
     let dir = std::env::temp_dir().join(format!("prw-view-{}-{name}", std::process::id()));

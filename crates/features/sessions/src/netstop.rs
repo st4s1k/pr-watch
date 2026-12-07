@@ -1,5 +1,5 @@
-use prw_core::keep::Keep;
-use prw_core::store::Connection;
+use prw_store::keep::Keep;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 
 const ERROR: &str = "Can't reach the API server";

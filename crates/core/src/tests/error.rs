@@ -1,8 +1,8 @@
 use crate::process::Failed;
 use crate::session::{AttachError, ClientError, EnvError, HostError, StartError};
 use crate::{
-    ChatError, CheckoutsError, ClaudeError, ConfigError, GitError, GithubError, HereError,
-    OpenError, PlanError, ProgramsError, StoreError, TableError, TurnError,
+    ClaudeError, ConfigError, GitError, GithubError, HereError, OpenError, PlanError,
+    ProgramsError, TableError, TurnError,
 };
 use prw_types::statedir::NoHome;
 use prw_types::SettingsError;
@@ -28,7 +28,6 @@ fn errors_keep_their_words() {
         GithubError::NotJson.to_string(),
         "GitHub's answer is not JSON"
     );
-    let failed = std::io::Error::other("it failed");
     let gone = || std::io::Error::other("it is gone");
     assert_eq!(
         AttachError::Io {
@@ -38,45 +37,11 @@ fn errors_keep_their_words() {
         .to_string(),
         "the screen watcher did not start: it is gone"
     );
-    assert_eq!(
-        ChatError::from(rusqlite::Error::InvalidQuery).to_string(),
-        format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
-    );
     assert!(EnvError::from(getrandom::Error::UNSUPPORTED)
         .to_string()
         .starts_with("no random bytes: "));
-    assert_eq!(
-        ChatError::ChatId(getrandom::Error::UNSUPPORTED).to_string(),
-        getrandom::Error::UNSUPPORTED.to_string()
-    );
     assert_eq!(TurnError::Said("it said".into()).to_string(), "it said");
-    assert_eq!(
-        StoreError::NotMade {
-            folder: "/x".into(),
-            why: failed,
-        }
-        .to_string(),
-        "cannot make /x: it failed"
-    );
-    let query = rusqlite::Error::InvalidQuery;
-    let words = query.to_string();
-    let (opened, read) = (
-        StoreError::NotOpened {
-            path: "/db".into(),
-            why: rusqlite::Error::InvalidQuery,
-        },
-        StoreError::NotRead {
-            path: "/db".into(),
-            why: query,
-        },
-    );
-    assert_eq!(opened.to_string(), format!("/db cannot be opened: {words}"));
-    assert_eq!(read.to_string(), format!("/db cannot be read: {words}"));
     assert_eq!(GitError::Git("git said".into()).to_string(), "git said");
-    assert_eq!(
-        CheckoutsError::Unsaved("/w".into()).to_string(),
-        "Unsaved changes left from an earlier session: /w"
-    );
     assert_eq!(
         GitError::NoGit.to_string(),
         "git is not installed: PR Watch pushes through it"
@@ -210,27 +175,6 @@ fn the_other_errors_keep_their_words() {
             }
             .into(),
             "your folder of o/r, /f, is gone: set another in the repo's card in Settings › Repos & rules".into(),
-        ),
-        (ChatError::ChatNotKept.into(), "the chat was not kept".into()),
-        (
-            CheckoutsError::OwnerWorking("/w".into()).into(),
-            "/w has changes: its owner is working there".into(),
-        ),
-        (
-            CheckoutsError::NoCheckout("o/r#1".into()).into(),
-            "o/r#1: there is no checkout to move".into(),
-        ),
-        (
-            CheckoutsError::Clash("o/r#1".into()).into(),
-            "o/r#1: your changes clash with the PR's new head; they are left as they were".into(),
-        ),
-        (
-            CheckoutsError::NotRemoved {
-                at: "/w".into(),
-                why: io(),
-            }
-            .into(),
-            "cannot remove /w: it is gone".into(),
         ),
         (
             TurnError::TurnTimedOut("the turn".into()).into(),

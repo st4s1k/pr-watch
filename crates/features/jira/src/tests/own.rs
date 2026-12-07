@@ -1,6 +1,6 @@
 use super::*;
 use prw_core::jira::ticket::{Comment, Person};
-use prw_core::store;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 

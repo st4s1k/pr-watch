@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use prw_core::checkouts;
+use prw_store::checkouts;
 
 use prw_pr::jobs::Job;
 use prw_pr::pr::Pr;

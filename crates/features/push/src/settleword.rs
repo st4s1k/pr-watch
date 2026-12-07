@@ -5,13 +5,13 @@ use prw_core::ticketboard::TicketBoard;
 use prw_sessions::sender::Sender;
 use std::collections::BTreeMap;
 
-use prw_core::keep::{self, Standing};
 use prw_core::log;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::tell::Tell;
+use prw_store::keep::{self, Standing};
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 

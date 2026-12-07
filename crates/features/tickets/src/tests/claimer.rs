@@ -128,9 +128,9 @@ fn card_claim_words_working_idle_and_story_claim() {
     std::env::set_var("CLAUDE_CONFIG_DIR", &claude);
     let since = clock::parse("2026-11-23T01:22:00Z").unwrap();
 
-    let mut conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
-    let put_claim = |conn: &prw_core::store::Connection, key: &str, holder: Holder| {
-        prw_core::keep::Keep::on(conn)
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let put_claim = |conn: &prw_store::store::Connection, key: &str, holder: Holder| {
+        prw_store::keep::Keep::on(conn)
             .note_put(claimed::NOTE, key, &claim(holder).note().to_string())
             .unwrap();
     };

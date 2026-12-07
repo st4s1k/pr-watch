@@ -24,9 +24,9 @@ pub enum Error {
     #[error(transparent)]
     Env(#[from] prw_core::session::EnvError),
     #[error(transparent)]
-    Store(#[from] prw_core::StoreError),
+    Store(#[from] prw_store::StoreError),
     #[error(transparent)]
-    Checkouts(#[from] prw_core::CheckoutsError),
+    Checkouts(#[from] prw_store::CheckoutsError),
     #[error("{0} is not an event: stop, approval, idle, end, tool, status, prompt, start, ask")]
     NotAnEvent(String),
     #[error("{}", crate::now::SAY)]

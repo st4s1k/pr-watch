@@ -4,7 +4,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::{MockSessions, Sessions};
-use prw_core::store;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 

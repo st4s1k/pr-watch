@@ -2,8 +2,8 @@ use serde_json::json;
 
 use crate::caller::Caller;
 use crate::chat::Chat;
-use crate::log::{self, Logs};
 use crate::store::Connection;
+use prw_core::log::{self, Logs};
 use prw_types::clock;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;

@@ -4,17 +4,18 @@ use std::path::Path;
 
 use prw_action::wire::Args;
 use prw_core::branches::Branches;
-use prw_core::caller::Caller;
-use prw_core::changed::Changed;
 use prw_core::git::Git;
 use prw_core::github::Edit;
+use prw_core::log;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
-use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
 use prw_sessions::{owner::Owner, record::Record};
+use prw_store::caller::Caller;
+use prw_store::changed::Changed;
+use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -26,13 +27,13 @@ const EDITED: &str = "description_edited";
 pub struct Edited<'a>(pub &'a str);
 
 impl Edited<'_> {
-    pub fn is_kept(&self, conn: &prw_core::store::Connection) -> bool {
+    pub fn is_kept(&self, conn: &prw_store::store::Connection) -> bool {
         keep::Keep::on(conn)
             .note_get(EDITED, self.0)
             .is_ok_and(|note| note.is_some())
     }
 
-    pub fn used(&self, conn: &mut prw_core::store::Connection) {
+    pub fn used(&self, conn: &mut prw_store::store::Connection) {
         let _ = keep::Keep::on(conn).note_del(EDITED, self.0);
     }
 }

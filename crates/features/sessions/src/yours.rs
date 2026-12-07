@@ -2,7 +2,7 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 use prw_types::settings;
 use prw_types::statedir::StateDir;
 use serde_json::Value;

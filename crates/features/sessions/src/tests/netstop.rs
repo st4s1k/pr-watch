@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::store;
+use prw_store::store;
 
 const STOP: &str = "API Error: Can't reach the API server (ENOTFOUND)";
 

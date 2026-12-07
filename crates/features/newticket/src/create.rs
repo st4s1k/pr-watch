@@ -1,13 +1,13 @@
 use prw_chat::session::ChatSession;
-use prw_core::chat::Chat;
 use prw_core::cli::provider::Provider;
 use prw_core::jira::{adf, Fail};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_errors::Report;
+use prw_store::chat::Chat;
+use prw_store::store::Connection;
 use prw_types::clock::LOCK_STUCK;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;

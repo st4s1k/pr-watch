@@ -5,7 +5,7 @@ pub enum Error {
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
     #[error(transparent)]
-    Chat(#[from] prw_core::ChatError),
+    Chat(#[from] prw_store::ChatError),
     #[error(transparent)]
     Client(#[from] prw_core::session::ClientError),
     #[error("the chat is gone")]

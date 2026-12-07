@@ -2,7 +2,7 @@ use super::*;
 use mockall::predicate::{eq, function};
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 
 fn world(name: &str) -> (Connection, std::path::PathBuf) {

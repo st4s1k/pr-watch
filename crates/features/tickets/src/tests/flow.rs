@@ -224,12 +224,12 @@ fn an_open_pr_of_yours_moves_a_working_ticket_to_pr() {
 mod reads {
     use super::*;
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::Call;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
-    use prw_core::store::Connection;
+    use prw_store::door::Call;
+    use prw_store::store::Connection;
     use serde_json::json;
 
     fn go(conn: &mut Connection, reg: &Registry, key: &str, events: &[&str]) {
@@ -267,7 +267,7 @@ mod reads {
             json!({"me": "me", "repos": [{"repo": "acme/ops", "name": "ops"}]}).to_string(),
         )
         .unwrap();
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         reg.add(table_of::<Step>());
         go(
@@ -315,7 +315,7 @@ mod reads {
             ticket: "API-6206".parse().ok(),
             ..prw_pr::picture::Picture::default()
         };
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .put_picture(
                 prw_pr::engine::PR,
                 "ops#287",
@@ -341,7 +341,7 @@ mod reads {
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         let state_dir = StateDir::new(path.clone());
-        let mut conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
         let mut reg = Registry::default();
         reg.add(table_of::<Step>());
         go(
@@ -378,7 +378,7 @@ mod reads {
             closed: true,
             ..prw_pr::picture::Picture::default()
         };
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .put_picture(
                 prw_pr::engine::PR,
                 "ops#288",

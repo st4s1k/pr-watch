@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::checkouts::UNSAVED;
-use crate::GitError;
+use prw_core::GitError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CheckoutsError {

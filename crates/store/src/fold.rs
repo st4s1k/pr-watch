@@ -1,8 +1,9 @@
 use rusqlite::{params, Connection, Transaction};
 
+use crate::door;
 use crate::keep::items_like;
 use crate::store::{broken, Store};
-use crate::{door, log};
+use prw_core::log;
 use prw_types::failure::Failure;
 
 pub struct Fold<'t> {

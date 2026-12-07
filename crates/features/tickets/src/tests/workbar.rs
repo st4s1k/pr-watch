@@ -1,7 +1,7 @@
 use super::*;
-use prw_core::door::Call;
 use prw_core::state::table_of;
 use prw_core::table::Registry;
+use prw_store::door::Call;
 
 fn word(value: &Value) -> Vec<(&str, &str)> {
     value
@@ -63,7 +63,7 @@ fn kept(name: &str) -> (std::path::PathBuf, StateDir, Connection) {
     let path = std::env::temp_dir().join(format!("prw-workbar-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
-    let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     (path, dir, conn)
 }
 

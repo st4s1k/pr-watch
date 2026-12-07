@@ -15,13 +15,16 @@ use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 
-const QUEUE: [Col; 6] = [
+const QUEUE: [Col; 9] = [
     col("#", Cell::Number),
     col("Name", Cell::Name),
     col("Title", Cell::Title),
     col("Priority", Cell::Priority),
     col("Size", Cell::Letter),
-    col("Kind", Cell::Quiet),
+    col("Model", Cell::Fixed),
+    col("Effort", Cell::Fixed),
+    col("Est.", Cell::Cost),
+    col("Kind", Cell::Fixed),
 ];
 
 pub struct QueueCard;
@@ -101,10 +104,8 @@ impl QueueCard {
                 } else {
                     String::new()
                 };
-                let est = x.estimate.as_ref().map(Estimate::short).unwrap_or_default();
                 let count = x.parts.as_ref().map_or(String::new(), |p| p.words(false).0);
                 let note = [
-                    est,
                     count,
                     x.picture_words().to_string(),
                     x.after_note(&next),
@@ -114,6 +115,27 @@ impl QueueCard {
                 .filter(|n| !n.is_empty())
                 .collect::<Vec<_>>()
                 .join(" · ");
+                let model = x.model.as_deref().unwrap_or("unknown").to_string();
+                let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
+                let est_text = x
+                    .estimate
+                    .as_ref()
+                    .and_then(Estimate::table_text)
+                    .unwrap_or_else(|| "unknown".to_string());
+                let unknown_why = || {
+                    x.unknown_why
+                        .clone()
+                        .unwrap_or_else(|| "Build settings were not read.".to_string())
+                };
+                let model_hover = x.model.is_none().then(unknown_why);
+                let effort_hover = x.effort.is_none().then(unknown_why);
+                let est_hover = if est_text != "unknown" {
+                    x.estimate.as_ref().and_then(Estimate::hover)
+                } else if let Some(est) = &x.estimate {
+                    Some(est.short())
+                } else {
+                    Some(unknown_why())
+                };
                 let link = if x.drawn {
                     x.picture.first().and_then(|p| {
                         let full = p
@@ -131,7 +153,21 @@ impl QueueCard {
                         x.title.clone(),
                         x.priority.label().into(),
                         x.size.map_or("", Size::word).into(),
+                        model,
+                        effort,
+                        est_text,
                         Self::kind(x.kind.clone()),
+                    ],
+                    cell_hovers: vec![
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        model_hover,
+                        effort_hover,
+                        est_hover,
+                        None,
                     ],
                     title: x.title.clone(),
                     name: x.id.clone(),

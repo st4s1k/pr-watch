@@ -18,6 +18,16 @@ impl Size {
         }
     }
 
+    pub fn of_word(word: &str) -> Option<Size> {
+        match word {
+            "S" => Some(Size::S),
+            "M" => Some(Size::M),
+            "L" => Some(Size::L),
+            "XL" => Some(Size::XL),
+            _ => None,
+        }
+    }
+
     pub(crate) fn slot(self) -> usize {
         match self {
             Size::S => 0,

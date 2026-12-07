@@ -782,3 +782,243 @@ fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
         );
     }
 }
+
+#[test]
+fn done_table_shows_real_cost_without_tilde_and_fallback_estimate_quiet() {
+    use prw_dev::reader::buildcosts::Built;
+    use prw_dev::reader::done::{self, DoneRow};
+    use prw_dev::reader::itemcosts::{Costs, ItemCost};
+    use prw_dev::reader::queue::Prices;
+    use prw_dev::reader::settings::Settings;
+    use prw_dev::reader::sources::Step;
+
+    let set = Settings::default();
+    let mut items = Costs::new();
+    items.insert(
+        "real-one".into(),
+        ItemCost {
+            source: "subscription".into(),
+            size: "S".into(),
+            kind: "bug".into(),
+            lane: "app".into(),
+            real_units: Some(4.0),
+            real_pct: Some(0.4),
+            ..ItemCost::default()
+        },
+    );
+    let built_rows = [
+        Built {
+            units: 4.0,
+            size: "S".into(),
+            kind: "bug".into(),
+            ready: "abc1234 Real item".into(),
+            model: "sonnet".into(),
+            effort: "low".into(),
+            source: Step::Subscription,
+            ..Built::default()
+        },
+        Built {
+            units: 12.0,
+            size: "XL".into(),
+            kind: "feature".into(),
+            ready: "zzz9999 Another XL".into(),
+            model: "opus".into(),
+            effort: "high".into(),
+            source: Step::Subscription,
+            ..Built::default()
+        },
+    ];
+    let mut lanes = vec![(
+        "queue",
+        Ok(vec![
+            DoneRow {
+                day: "12-03 10:00".into(),
+                title: "Real item".into(),
+                sha: "abc1234".into(),
+                sonar: "clean".into(),
+                md: String::new(),
+                size: "S".into(),
+                priority: Priority::Medium,
+                id: "real-one".into(),
+                kind: "bug".into(),
+                model: None,
+                effort: None,
+                cost: None,
+                cost_is_estimate: false,
+                cost_hover: None,
+                unknown_why: None,
+            },
+            DoneRow {
+                day: "12-03 09:00".into(),
+                title: "Missing log item".into(),
+                sha: "def5678".into(),
+                sonar: "clean".into(),
+                md: String::new(),
+                size: "XL".into(),
+                priority: Priority::Medium,
+                id: "no-log".into(),
+                kind: "feature".into(),
+                model: None,
+                effort: None,
+                cost: None,
+                cost_is_estimate: false,
+                cost_hover: None,
+                unknown_why: None,
+            },
+        ]),
+    )];
+    let prices = Prices {
+        built: &built_rows,
+        items: &items,
+        usual: &[],
+        unit: Some(10.0),
+        tools_ran: None,
+        tools_spent: None,
+        settings: Some(&set),
+        log: &[],
+    };
+    done::price(&mut lanes, &prices, common::at("2026-12-03 12:00"));
+    let done_rows = lanes[0].1.as_ref().unwrap();
+    assert_eq!(done_rows[0].model.as_deref(), Some("sonnet"));
+    assert_eq!(done_rows[0].effort.as_deref(), Some("low"));
+    assert!(!done_rows[0].cost_is_estimate);
+    assert_eq!(done_rows[0].cost_hover.as_deref(), Some("4.00 M units"));
+    assert_eq!(done_rows[1].model.as_deref(), Some("opus"));
+    assert_eq!(done_rows[1].effort.as_deref(), Some("high"));
+    assert!(done_rows[1].cost_is_estimate);
+    assert_eq!(
+        done_rows[1].cost_hover.as_deref(),
+        Some("estimate, the log has no real cost")
+    );
+
+    let mut read = saved();
+    read["done"]["queue"] = json!({"Ok": done_rows});
+    let mut h = common::drawn_from(Board::new(read), common::WIDE);
+    let frame = card(&h, "FEATURES DONE").frame;
+    for label in ["Used", "sonnet", "low", "0.4 %", "opus", "high", "~1.2 %"] {
+        assert!(
+            h.query_all_by_label(label)
+                .any(|n| frame.contains(n.rect().center())),
+            "missing {label} in FEATURES DONE"
+        );
+    }
+    let est_text = words(&h, "~1.2 %")
+        .into_iter()
+        .find(|t| frame.contains(t.rect.center()))
+        .expect("estimated Used cell");
+    assert_eq!(est_text.colour, prw_dev::theme::TEXT3);
+    h.hover_at(est_text.rect.center());
+    settle(&mut h);
+    assert!(
+        h.query_all_by_label("estimate, the log has no real cost")
+            .next()
+            .is_some(),
+        "fallback estimate shows its hover"
+    );
+}
+
+#[test]
+fn parked_table_shows_model_effort_est_and_title_keeps_remaining_width() {
+    use prw_dev::reader::buildcosts::Built;
+    use prw_dev::reader::itemcosts::Costs;
+    use prw_dev::reader::items::Listed;
+    use prw_dev::reader::parked::{self, ParkedRow};
+    use prw_dev::reader::queue::Prices;
+    use prw_dev::reader::settings::Settings;
+    use prw_dev::reader::sources::Step;
+
+    let set = Settings::default();
+    let built_rows = [Built {
+        units: 5.0,
+        size: "M".into(),
+        kind: "feature".into(),
+        model: "sonnet".into(),
+        effort: "medium".into(),
+        source: Step::Subscription,
+        ..Built::default()
+    }];
+    let empty = Costs::new();
+    let prices = Prices {
+        built: &built_rows,
+        items: &empty,
+        usual: &[],
+        unit: Some(10.0),
+        tools_ran: None,
+        tools_spent: None,
+        settings: Some(&set),
+        log: &[],
+    };
+    let mut lanes = vec![(
+        "queue",
+        Listed {
+            rows: vec![
+                ParkedRow {
+                    title: "Parked with size".into(),
+                    day: "12-03 10:00".into(),
+                    why: "waits for your answer".into(),
+                    file: "parked/app/p1.json".into(),
+                    md: String::new(),
+                    cut: None,
+                    size: Some(Size::M),
+                    kind: Some(Kind::Feature),
+                    model: None,
+                    effort: None,
+                    estimate: None,
+                    unknown_why: None,
+                },
+                ParkedRow {
+                    title: "Parked without size".into(),
+                    day: "12-03 09:00".into(),
+                    why: "waits for your answer".into(),
+                    file: "parked/app/p2.json".into(),
+                    md: String::new(),
+                    cut: None,
+                    size: None,
+                    kind: Some(Kind::Feature),
+                    model: None,
+                    effort: None,
+                    estimate: None,
+                    unknown_why: None,
+                },
+            ],
+            bad: vec![],
+        },
+    )];
+    parked::price(&mut lanes, &prices, common::at("2026-12-03 12:00"));
+    assert_eq!(lanes[0].1.rows[0].model.as_deref(), Some("sonnet"));
+    assert_eq!(lanes[0].1.rows[0].effort.as_deref(), Some("medium"));
+    assert_eq!(
+        lanes[0].1.rows[1].unknown_why.as_deref(),
+        Some("No size on this item.")
+    );
+
+    let mut read = saved();
+    read["parked"]["queue"] = json!({"rows": lanes[0].1.rows, "bad": []});
+    let h = common::drawn_from(Board::new(read), common::WIDE);
+    let frame = card(&h, "FEATURES PARKED").frame;
+    for label in [
+        "Model", "Effort", "Est.", "sonnet", "medium", "~0.5 %", "unknown",
+    ] {
+        assert!(
+            h.query_all_by_label(label)
+                .any(|n| frame.contains(n.rect().center())),
+            "missing {label} in FEATURES PARKED"
+        );
+    }
+    let title_head = h
+        .query_all(By::new().label("Title").role(egui::accesskit::Role::Button))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("Title header in Parked")
+        .rect();
+    let model_head = h
+        .query_all(By::new().label("Model").role(egui::accesskit::Role::Button))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("Model header in Parked")
+        .rect();
+    assert!(
+        model_head.min.x - title_head.min.x > 160.0,
+        "Title keeps remaining width: {} to {}",
+        title_head.min.x,
+        model_head.min.x
+    );
+}

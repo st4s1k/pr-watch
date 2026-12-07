@@ -11,6 +11,7 @@ use crate::later::LaterPart;
 use crate::parts::{fact, Fact};
 use crate::queuecard::QueueCard;
 use crate::read::{item_costs, item_history, lanes, usage, workers, Lane};
+use crate::reader::estimate::Estimate;
 use crate::reader::flight::InFlight;
 use crate::run::Then;
 use crate::sessionview::View;
@@ -28,18 +29,24 @@ const NO_TEXT: &str = "No text kept for this item.";
 
 const ITEM_TEXT: &str = "Its text is in the item's file in ~/.pr-watch-dev/queue.";
 
-const DONE: [Col; 5] = [
+const DONE: [Col; 8] = [
     col("When", Cell::Time),
     col("Title", Cell::Title),
     col("Size", Cell::Size),
+    col("Model", Cell::Fixed),
+    col("Effort", Cell::Fixed),
+    col("Used", Cell::Cost),
     col("Sonar", Cell::Pill),
     col("Commit", Cell::Hash),
 ];
 
-const PARKED: [Col; 4] = [
+const PARKED: [Col; 7] = [
     col("When", Cell::Time),
     col("Name", Cell::Name),
     col("Title", Cell::Title),
+    col("Model", Cell::Fixed),
+    col("Effort", Cell::Fixed),
+    col("Est.", Cell::Cost),
     col("Waits for", Cell::Quiet),
 ];
 
@@ -125,33 +132,86 @@ impl Lanes {
         };
         let rows = all
             .iter()
-            .map(|x| Row {
-                cells: vec![
-                    x.day.clone(),
-                    x.title.clone(),
-                    x.size.clone(),
-                    x.sonar.clone(),
-                    x.sha.clone(),
-                ],
-                title: x.title.clone(),
-                priority: x.priority,
-                more: [
-                    if x.priority.goes_first() {
-                        let level = x.priority.word();
-                        vec![format!("Built first as {level}: past the App bugs wait.")]
-                    } else {
-                        vec![]
-                    },
-                    if x.md.is_empty() {
-                        vec![NO_TEXT.into()]
-                    } else {
-                        vec![]
-                    },
-                ]
-                .concat(),
-                md: x.md.clone(),
-                link: None,
-                ..Row::default()
+            .map(|x| {
+                let model = x.model.as_deref().unwrap_or("unknown").to_string();
+                let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
+                let used = x
+                    .cost
+                    .as_ref()
+                    .and_then(|c| {
+                        if x.cost_is_estimate {
+                            c.table_text()
+                        } else {
+                            c.real_text()
+                        }
+                    })
+                    .unwrap_or_else(|| "unknown".to_string());
+                let unknown_why = || {
+                    x.unknown_why
+                        .clone()
+                        .unwrap_or_else(|| "No log entry for this build.".to_string())
+                };
+                let model_hover = x.model.is_none().then(unknown_why);
+                let effort_hover = x.effort.is_none().then(unknown_why);
+                let used_hover = if used != "unknown" {
+                    x.cost_hover.clone()
+                } else if let Some(c) = &x.cost {
+                    Some(c.short())
+                } else {
+                    Some(unknown_why())
+                };
+                let used_quiet = x.cost_is_estimate || used == "unknown";
+                Row {
+                    cells: vec![
+                        x.day.clone(),
+                        x.title.clone(),
+                        x.size.clone(),
+                        model,
+                        effort,
+                        used,
+                        x.sonar.clone(),
+                        x.sha.clone(),
+                    ],
+                    cell_hovers: vec![
+                        None,
+                        None,
+                        None,
+                        model_hover,
+                        effort_hover,
+                        used_hover,
+                        None,
+                        None,
+                    ],
+                    cell_quiet: vec![
+                        false,
+                        false,
+                        false,
+                        x.model.is_none(),
+                        x.effort.is_none(),
+                        used_quiet,
+                        false,
+                        false,
+                    ],
+                    title: x.title.clone(),
+                    priority: x.priority,
+                    more: [
+                        if x.priority.goes_first() {
+                            let level = x.priority.word();
+                            vec![format!("Built first as {level}: past the App bugs wait.")]
+                        } else {
+                            vec![]
+                        },
+                        if x.md.is_empty() {
+                            vec![NO_TEXT.into()]
+                        } else {
+                            vec![]
+                        },
+                    ]
+                    .concat(),
+                    md: x.md.clone(),
+                    link: None,
+                    ..Row::default()
+                }
             })
             .collect();
         let head = Head::new(&key, "Done").facts(vec![fact(
@@ -235,24 +295,64 @@ impl Lanes {
         let key = format!("{} PARKED", l.title);
         let rows = all
             .iter()
-            .map(|x| Row {
-                cells: vec![
-                    x.day.clone(),
-                    Self::item_name(&x.file),
-                    x.title.clone(),
-                    x.why.clone(),
-                ],
-                title: x.title.clone(),
-                name: Self::item_name(&x.file),
-                more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
-                md: x.md.clone(),
-                link: None,
-                cut: x.cut.as_ref().map(|c| RowCut {
-                    lane: l.key.to_string(),
-                    id: c.id.clone(),
-                    lost: c.lost.clone(),
-                }),
-                ..Row::default()
+            .map(|x| {
+                let model = x.model.as_deref().unwrap_or("unknown").to_string();
+                let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
+                let est_text = x
+                    .estimate
+                    .as_ref()
+                    .and_then(Estimate::table_text)
+                    .unwrap_or_else(|| "unknown".to_string());
+                let unknown_why = || {
+                    x.unknown_why.clone().unwrap_or_else(|| {
+                        if x.size.is_none() {
+                            "No size on this item.".to_string()
+                        } else {
+                            "Build settings were not read.".to_string()
+                        }
+                    })
+                };
+                let model_hover = x.model.is_none().then(unknown_why);
+                let effort_hover = x.effort.is_none().then(unknown_why);
+                let est_hover = if est_text != "unknown" {
+                    x.estimate.as_ref().and_then(Estimate::hover)
+                } else if let Some(est) = &x.estimate {
+                    Some(est.short())
+                } else {
+                    Some(unknown_why())
+                };
+                Row {
+                    cells: vec![
+                        x.day.clone(),
+                        Self::item_name(&x.file),
+                        x.title.clone(),
+                        model,
+                        effort,
+                        est_text,
+                        x.why.clone(),
+                    ],
+                    cell_hovers: vec![None, None, None, model_hover, effort_hover, est_hover, None],
+                    cell_quiet: vec![
+                        false,
+                        false,
+                        false,
+                        x.model.is_none(),
+                        x.effort.is_none(),
+                        x.estimate.as_ref().and_then(Estimate::table_text).is_none(),
+                        false,
+                    ],
+                    title: x.title.clone(),
+                    name: Self::item_name(&x.file),
+                    more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
+                    md: x.md.clone(),
+                    link: None,
+                    cut: x.cut.as_ref().map(|c| RowCut {
+                        lane: l.key.to_string(),
+                        id: c.id.clone(),
+                        lost: c.lost.clone(),
+                    }),
+                    ..Row::default()
+                }
             })
             .collect();
         let head =

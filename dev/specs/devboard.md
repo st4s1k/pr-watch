@@ -141,7 +141,7 @@ placed and deleted itself (the leftover chart lines). The layout and every look 
   build order (the highest priority first, then the order the rows can build); one that waits for another item has "after <its id>"
   as a grey note after its title, sorts right after that item, and its open text says "Waits for …"; the read gives
   each item `id` and `after` (its unmet needs) for it (`QueueRow::by_needs` in `reader/queue.rs`). The item that builds is under In flight, not in
-  Queue (its "Building" row with how long it has built), so the Queue's head counts only the rows that wait. A Priority column
+  Queue (its "Building" row with how long it has built), so the Queue's head counts only the rows that wait. Queue columns are `#`, `Name`, `Title`, `Priority`, `Size`, `Model`, `Effort`, `Est.`, and `Kind`. `Model`, `Effort`, and `Est.` come from the build settings and cost estimate for the row's lane, source, and size. Missing values show `unknown` with a hover reason. A Priority column
   (2026-12-01) shows each row's priority as a pill: Urgent red, High violet, Medium plain, Low faint. An urgent or high row has a 2 px violet bar at its left edge and a faint violet tint, also when sorted; a lifted row's bar says "high because <title> needs it" on hover. The head counts each level above medium ("2 urgent", "3 high"). Priority is the one thing that puts a row first (no pin since 2026-11-21; the maintainer: "having pin and vip is confusing"). Kind shows for every kind, a bug too (it was blank for a bug on 2026-11-02, "yes, place 1 to 40"; changed 2026-11-04).
 - **Row menus (2026-10-30):** the maintainer: "what if we keep only right click menu?" and "without the builds pause
   here line". A queue row draws no buttons; a right-click opens Park, Priority and Pause here; Priority is a submenu of Urgent, High, Medium and Low with the row's level checked (`rowmenu.rs`). Below Low, a separator and `Let groom decide` hand a maintainer-set non-urgent level back to the groom (`prw-dev run priority <lane> <item> groom`). A row drags up or down among the rows of its own priority (`dragrow.rs`, `priority-move`); a drop on another priority does nothing, and a table sorted by a column does not drag. The paused item
@@ -212,7 +212,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   in every lane, Park on a queue row, Unpark, "N parked", and the Parked row gone from Waiting.
 - Done, in every lane (part 2): "▾ DONE  4 since you last
   marked   [ Mark all seen ]" (the words on the line under the title while open, as every list's); a row each,
-  "10-24 15:30  <title>  <size>  <Sonar>  <commit>", newest first (the size is a pill, then a High or Urgent pill when the item was built first at that priority; read from the item's file, else from its done commit, since a shipped item's files leave the disk), kept until Mark all seen is pressed, never by the day or the
+  "10-24 15:30  <title>  <size>  <model>  <effort>  <used>  <Sonar>  <commit>", newest first (the size is a pill, then a High or Urgent pill when the item was built first at that priority; read from the item's file, else from its done commit, since a shipped item's files leave the disk; `Used` shows the real cost in that build's source unit with no `~`, or the `~` estimate in quiet text when the log has no real cost), kept until Mark all seen is pressed, never by the day or the
   size of a log; Queue's dropdown, 4 at first. Mark all seen shows folded too; pressed, the card goes at once and the
   time alone is kept in the lane's `state/lane-<lane>.json` (`doneSeen`); nothing else empties it
   (`board-window/src/lane.rs`). An empty Done is not drawn. One read for all five lanes, in
@@ -224,7 +224,7 @@ as a card's title line does; a folded lane draws none of its cards. The Tools la
   that is no time) shows its reason in red where Done would be, with no Mark all seen, and the header counts it as
   Status's Read row. A hand commit is in no lane.
 - Parked, in every lane (part 3): "▾ PARKED  3", a row each,
-  "When, Name, Title, Waits for", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
+  "When, Name, Title, Model, Effort, Est., Waits for", newest first, Queue's dropdown, 4 at first; an empty Parked is not drawn (the heading
   says "0 parked"). The features, bugs and tests parks are the files in `~/.pr-watch-dev/queue/parked/<lane>/` (`board-window/src/ship/park.rs`), the why as the runner
   wrote it, "parked by you" for a Park. The tools'
   parks are files in `~/.pr-watch-dev/queue/parked/tools/` too ("Parked: <time> · <why>" last; `prw-dev run queuedir park`). The window reads Parked itself, typed, from

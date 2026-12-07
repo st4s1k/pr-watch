@@ -1101,6 +1101,12 @@ fn minimize(harness: &mut Harness<'static, App>, minimized: bool) {
     root.minimized = Some(minimized);
 }
 
+fn focus(harness: &mut Harness<'static, App>, focused: bool) {
+    let viewports = &mut harness.input_mut().viewports;
+    let root = viewports.get_mut(&egui::ViewportId::ROOT).unwrap();
+    root.focused = Some(focused);
+}
+
 #[test]
 fn a_pass_that_ended_while_the_window_was_minimized_is_not_a_lag() {
     let lags = lags_after_looking_away(
@@ -1108,6 +1114,29 @@ fn a_pass_that_ended_while_the_window_was_minimized_is_not_a_lag() {
         |harness| minimize(harness, true),
         |harness| minimize(harness, false),
     );
+    assert_eq!(lags, vec![]);
+}
+
+#[test]
+fn a_pass_that_ended_while_the_window_was_unfocused_is_not_a_lag() {
+    fix_clock();
+    let since = prw_core::clock::now();
+    let (prw, seen) = Watching::new();
+    let (prw, notify) = prw.with_changes();
+    let prw = prw.review_answers(vec![
+        Ok(passing("ending", since - 1)),
+        Ok(passing("ended", since)),
+    ]);
+    let mut harness = reviews_window("reviews-lag-unfocused.json", prw);
+    focus(&mut harness, false);
+    harness.run_steps(2);
+    std::env::set_var("PRW_NOW", "2026-11-23T14:46:11Z");
+    focus(&mut harness, true);
+    harness.run_steps(2);
+    notify.send(()).unwrap();
+    harness.run_steps(4);
+    assert_eq!(reads(&seen), 2, "the change was read");
+    let lags = seen.lock().unwrap().lags.clone();
     assert_eq!(lags, vec![]);
 }
 

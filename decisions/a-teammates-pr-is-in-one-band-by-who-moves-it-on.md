@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours, and you can move one to Quiet by hand.
+# A teammate's PR sits in the first section it matches, from Merged today to Not reviewed, and a tag names its state.
 
 Queued is its own
 band. The PR has an entry in the review queue (Auto review took it, or a Review now waits for a worker), from any
@@ -50,3 +50,17 @@ lands in Your turn by itself. The Then of 2026-11-17 said so already. But the ca
 at its own review level, so new PRs there still landed in Your turn. On 2026-12-07 architecture#43 became the 13th
 PR moved to Quiet by hand for this. Why: the maintainer, 2026-12-06 22:17, "Not reviewed (Recommended)" on
 [review-bands-1].
+Then (2026-12-08 01:03): the sections follow where a PR is in your review, not who moves it on. A PR sits in the
+first row it matches. 1 Merged today, merged within the keep time. 2 Draft, a draft on GitHub. 3 Approved, your last
+own review is an approval. 4 Not reviewed by hand, a PR you moved there, until GitHub asks you again. 5 In review, a
+PR Watch pass or a review by you exists. 6 Review requested, GitHub asks you or your team. 7 Not reviewed, every other
+open PR. A new commit or a conflict does not bring back a PR you moved by hand. PR Watch's lock never counts as your
+review. A tag on each card names its state. The tags are Queued, Reviewing, Asks you, Stopped, Changes asked, Ready
+to approve, Nothing open, New commits, Asked again and Auto review. In review shows the cards that need you first,
+and its header counts them. Your turn, Ready for your approval, Reviewing now, Queued, Author's turn and Quiet are no
+longer sections. Move to Quiet becomes Move to Not reviewed. Why: the maintainer, 2026-12-06, asked for "a
+deterministic set of conditions for each section". Then came "if a PR has already entered a review state flow, all
+the states belong in one section". On 2026-12-08 the dev chat wrote that idea as this table. The maintainer answered
+its one open question with "review-bands-7 your pick".
+Was: A teammate's PR is in one band by who moves it on. Queued is the app's, Your turn is yours, and you can move one
+to Quiet by hand.

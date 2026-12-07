@@ -226,6 +226,21 @@ impl TicketRun<'_> {
         Ok(work.launch_plan(&launcher, state_dir, conn, row, at_plan)?)
     }
 
+    pub(crate) fn pick_up(
+        &self,
+        conn: &mut Connection,
+        key: &str,
+        last: &Record,
+    ) -> Result<String, Error> {
+        let ticket = Ticket::of(conn, key);
+        if last.kind == Kind::Plan && matches!(ticket.step(), Some(Step::Build | Step::Test)) {
+            let input = self.build_input(conn, key, last);
+            return self.build_from(last, &input);
+        }
+        self.go_on(conn, &ticket, last, last.go_on_words())?;
+        Ok(last.id.to_string())
+    }
+
     pub(crate) fn go_on(
         &self,
         conn: &mut Connection,
@@ -451,27 +466,13 @@ impl TicketRun<'_> {
 
     pub fn build_session(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let steps = Steps::of(state_dir, conn, key);
         let ticket = Ticket::of(conn, key);
         let Some(session) = ticket.last_session(conn) else {
             return Ok(format!(
                 "{key}: building; no session of PR Watch's is on it to go on"
             ));
         };
-        let build_cli = if session.kind == Kind::Build {
-            session.cli
-        } else {
-            prw_core::cli::pick::Pick::for_state(
-                state_dir,
-                &prw_core::config::Settings::of(state_dir),
-                Kind::Build,
-            )
-            .cli
-        };
-        let ask: Vec<String> = std::iter::once(build_it_word(build_cli))
-            .chain(steps.told())
-            .collect();
-        let input = Ticket::with_base_line(state_dir, conn, self.git, key, &ask.join("\n"));
+        let input = self.build_input(conn, key, &session);
         let input = input.as_str();
         for live in ticket.sessions(conn) {
             End::of(state_dir, self.sessions, self.programs, self.jira).close(conn, &live)?;
@@ -492,6 +493,24 @@ impl TicketRun<'_> {
             "{key}: building, session {id} goes on from {}",
             session.id
         ))
+    }
+
+    fn build_input(&self, conn: &mut Connection, key: &str, session: &Record) -> String {
+        let state_dir = self.state_dir;
+        let build_cli = if session.kind == Kind::Build {
+            session.cli
+        } else {
+            prw_core::cli::pick::Pick::for_state(
+                state_dir,
+                &prw_core::config::Settings::of(state_dir),
+                Kind::Build,
+            )
+            .cli
+        };
+        let ask: Vec<String> = std::iter::once(build_it_word(build_cli))
+            .chain(Steps::of(state_dir, conn, key).told())
+            .collect();
+        Ticket::with_base_line(state_dir, conn, self.git, key, &ask.join("\n"))
     }
 
     fn build_from(&self, plan: &Record, input: &str) -> Result<String, Error> {

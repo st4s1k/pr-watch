@@ -1,5 +1,4 @@
 use crate::cards::{Column, Head};
-use crate::icons::Icon;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::read::{gate_wait, Lane};
@@ -15,6 +14,7 @@ use crate::reader::stages::StageName;
 use crate::reader::stuck::Tone as Stuck;
 use crate::rowstate::RowState;
 use crate::theme::Tone;
+use prw_ui::icons::Icon;
 
 struct Counts {
     waiting: usize,
@@ -34,8 +34,8 @@ impl LaneHead {
             "bugs" => Icon::Bug,
             "testfix" => Icon::Flask,
             "tools" => Icon::Wrench,
-            "digs" => Icon::Log,
-            _ => Icon::Cog,
+            "digs" => Icon::Logs,
+            _ => Icon::Gear,
         }
     }
 

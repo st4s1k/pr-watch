@@ -18,6 +18,8 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(WebLinkPart),
         Box::new(SmallButtonPart),
         Box::new(CloseMarkPart),
+        Box::new(RowButtonPart),
+        Box::new(QuietButtonPart),
     ]
 }
 
@@ -493,5 +495,113 @@ impl Part for WebLinkPart {
         let words = fixture.text("words").to_string();
         let url = fixture.text("url").to_string();
         controls::web_link(ui, &words, &url);
+    }
+}
+
+pub struct RowButtonPart;
+
+impl Part for RowButtonPart {
+    fn id(&self) -> &'static str {
+        "row-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Row button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Borderless muted icon and words button for table rows and context menus."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "words",
+            "Park",
+            "Button label beside the icon.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Row actions disable while work runs."),
+            error: StateEntry::Lacks("None. A row button has no error style."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let _ = controls::row_button(
+            ui,
+            Icon::Park.image(theme::ICON_BOX),
+            &words,
+            ui.is_enabled(),
+            "Park this item",
+            None,
+        );
+    }
+}
+
+pub struct QuietButtonPart;
+
+impl Part for QuietButtonPart {
+    fn id(&self) -> &'static str {
+        "quiet-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Quiet button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "Compact 22 by 22 icon button with a hover frame and tooltip."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "name",
+            "Resume",
+            "Tooltip and accessible name.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. Quiet buttons disable while work runs."),
+            error: StateEntry::Lacks("None. A quiet button carries no error style."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let name = fixture.text("name").to_string();
+        let _ = controls::quiet_button(
+            ui,
+            Icon::Play.image(theme::ICON_BOX),
+            &name,
+            &name,
+            ui.is_enabled(),
+            None,
+        );
     }
 }

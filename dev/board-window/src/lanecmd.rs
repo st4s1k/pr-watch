@@ -1,6 +1,5 @@
 use crate::cards::{part, Head};
 use crate::controls::{Controls, Kind, QuietTip};
-use crate::icons::Icon;
 use crate::lanehead::LaneHead;
 use crate::parts::{self, cut, quiet};
 use crate::pausewhy;
@@ -13,6 +12,7 @@ use crate::tables::{PauseMark, Row};
 use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
+use prw_ui::icons::Icon;
 use serde_json::Value;
 
 const BY_YOU: &str = "parked by you";
@@ -30,7 +30,7 @@ impl LaneCmd {
             Err(_) => (false, false, String::new()),
         };
         let held = holds(&b.read).lanes.contains_key("tests");
-        if failed && Controls::action(ui, b, Icon::Log, "Log", "tests job", Kind::Plain, vec![]) {
+        if failed && Controls::action(ui, b, Icon::Logs, "Log", "tests job", Kind::Plain, vec![]) {
             b.read_suite(&tag);
         }
         match (off, held) {
@@ -93,7 +93,7 @@ impl LaneCmd {
             false,
             &Head::new("TESTS SUITE LOG", "Suite log"),
             |ui, b| {
-                if Controls::quiet(ui, b, Icon::Close, "Close log", "tests job", true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Cross, "Close log", "tests job", true, vec![]) {
                     b.suite = None;
                 }
             },

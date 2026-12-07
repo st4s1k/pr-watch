@@ -1,5 +1,4 @@
 use crate::clock::Clock;
-use crate::icons::Icon;
 use crate::read::{
     build_lock, health, holds, runner as runner_of, settings as settings_of, stuck,
     watchdog as watchdog_of,
@@ -22,6 +21,7 @@ use eframe::egui::{
     Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
 use jiff::{Timestamp, Zoned};
+use prw_ui::icons::Icon;
 use serde_json::Value;
 use std::fmt::Write as _;
 
@@ -122,11 +122,11 @@ pub fn watchdog_words(w: &Watchdog) -> (Icon, Tone, String) {
     match &w.running {
         Ok(true) => (Icon::Fine, Tone::Good, "On".into()),
         Ok(false) => (
-            Icon::Alert,
+            Icon::Warning,
             Tone::Bad,
             "Off: nothing finds stuck items".into(),
         ),
-        Err(why) => (Icon::Alert, Tone::Bad, why.clone()),
+        Err(why) => (Icon::Warning, Tone::Bad, why.clone()),
     }
 }
 
@@ -327,7 +327,7 @@ pub fn summary(b: &Board) -> (usize, Tone) {
 fn mark(tone: Tone) -> Icon {
     match tone {
         Tone::Bad => Icon::Failed,
-        Tone::Warn => Icon::Alert,
+        Tone::Warn => Icon::Warning,
         Tone::Plain => Icon::Pending,
         _ => Icon::Fine,
     }
@@ -374,7 +374,7 @@ pub fn show(ui: &mut Ui, b: &Board) {
     } else {
         tone_colour
     };
-    let mut atoms = Atoms::new(mark(tone).image(ICON, tone_colour));
+    let mut atoms = Atoms::new(mark(tone).image(ICON).tint(tone_colour));
     atoms.push_right(RichText::new("Status").color(colour));
     if things > 0 {
         atoms.push_right(
@@ -425,7 +425,7 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.horizontal(|ui| {
             ui.set_width(ICON);
-            ui.add(mark(c.tone).image(ICON, c.tone.colour_in(t)));
+            ui.add(mark(c.tone).image(ICON).tint(c.tone.colour_in(t)));
         });
         ui.horizontal(|ui| {
             ui.set_width(name_w);

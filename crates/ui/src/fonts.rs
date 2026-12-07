@@ -1,4 +1,5 @@
-use eframe::egui::{
+use crate::theme::SEMIBOLD;
+use egui::{
     epaint::text::{Blob, VariationCoords},
     Context, FontData, FontDefinitions, FontFamily, FontTweak,
 };
@@ -6,8 +7,7 @@ use fontique::{
     Attributes, Collection, CollectionOptions, FontWeight, GenericFamily, QueryFamily, QueryStatus,
     SourceCache,
 };
-use prw_ui::theme::SEMIBOLD;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 pub struct SystemFont;
 
@@ -21,14 +21,23 @@ impl SystemFont {
         )
     }
 
-    pub fn install(ctx: &Context) {
+    pub fn definitions() -> &'static FontDefinitions {
+        static DEFS: OnceLock<FontDefinitions> = OnceLock::new();
+        DEFS.get_or_init(Self::build_definitions)
+    }
+
+    fn build_definitions() -> FontDefinitions {
         let mut defs = FontDefinitions::default();
         let mut semibold = defs.families[&FontFamily::Proportional].clone();
         Self::add(&mut defs, &mut semibold);
         defs.families
             .insert(FontFamily::Name(SEMIBOLD.into()), semibold);
         Self::add_symbols(&mut defs);
-        ctx.set_fonts(defs);
+        defs
+    }
+
+    pub fn install(ctx: &Context) {
+        ctx.set_fonts(Self::definitions().clone());
     }
 
     fn add_symbols(defs: &mut FontDefinitions) {
@@ -42,13 +51,20 @@ impl SystemFont {
                 include_bytes!("../assets/fonts/NotoSansSymbols2-Regular.ttf"),
             ),
         ];
+        let families = [
+            FontFamily::Proportional,
+            FontFamily::Monospace,
+            FontFamily::Name(SEMIBOLD.into()),
+        ];
         for (name, bytes) in faces {
             defs.font_data
                 .insert(name.into(), Arc::new(FontData::from_static(bytes)));
-            defs.families
-                .entry(FontFamily::Monospace)
-                .or_default()
-                .push(name.into());
+            for family in &families {
+                defs.families
+                    .entry(family.clone())
+                    .or_default()
+                    .push(name.into());
+            }
         }
     }
 

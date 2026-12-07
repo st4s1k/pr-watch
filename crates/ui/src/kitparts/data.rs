@@ -20,6 +20,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(LegendPart),
         Box::new(SwatchMarkPart),
         Box::new(AreaUnderPart),
+        Box::new(LogBoxPart),
     ]
 }
 
@@ -566,5 +567,51 @@ impl Part for AreaUnderPart {
                     Area::under(p, &pts, 0.0, colour, 0.25);
                 }
             });
+    }
+}
+
+pub struct LogBoxPart;
+
+impl Part for LogBoxPart {
+    fn id(&self) -> &'static str {
+        "log-box"
+    }
+
+    fn title(&self) -> &'static str {
+        "Log box"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Card
+    }
+
+    fn note(&self) -> &'static str {
+        "Scrollable monospace log area with a drag handle below it."
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text(
+            "line",
+            "2026-12-07 09:00 ready",
+            "Sample log line.",
+        )]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A log box shows lines without a spinner."),
+            error: StateEntry::Lacks("None. Errors appear in log text, not a box style."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, state: PartState, fixture: &mut Fixture) {
+        let sample = fixture.text("line").to_string();
+        let lines = vec![sample.clone(), format!("{sample} (2)")];
+        let mut height = 96.0;
+        let key = format!("kit-log-{state:?}");
+        parts::log_box(ui, &key, &lines, &mut height, true, false);
     }
 }

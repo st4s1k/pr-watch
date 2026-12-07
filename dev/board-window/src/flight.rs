@@ -1,7 +1,6 @@
 use crate::cards::{part, Head};
 use crate::controls::{web_link, Controls, Kind};
 use crate::flightfacts::{Facts, FlightFacts};
-use crate::icons::Icon;
 use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::pausewhy;
@@ -24,6 +23,7 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Color32, Label, RichText, Ui};
 use num_traits::ToPrimitive;
+use prw_ui::icons::Icon;
 
 const PUSH_HOVER: &str = "Pushes the commit to main when the check passes. Nothing to open.";
 const LIVE_HOVER: &str = "Done when the runners restart on the new build. Nothing to open.";
@@ -268,7 +268,7 @@ impl FlightPart {
     }
 
     fn lead_icon(ui: &mut Ui, icon: Icon) {
-        ui.add(icon.image(16.0, TEXT3));
+        ui.add(icon.image(16.0).tint(TEXT3));
     }
 
     fn commit_link(ui: &mut Ui, web: &str, commit: &str, sha: &str) {
@@ -409,7 +409,7 @@ impl FlightPart {
                     ui.horizontal(|ui| {
                         match mark {
                             Some(icon) => {
-                                ui.add(icon.image(16.0, colour));
+                                ui.add(icon.image(16.0).tint(colour));
                             }
                             None => {
                                 crate::spin::Spin::spinner(ui, 13.0, colour);
@@ -479,7 +479,7 @@ impl FlightPart {
             StageState::Done => (Some(Icon::Check), GREEN),
             StageState::Running if s.stuck => (None, AMBER),
             StageState::Running => (None, Tone::Accent.colour()),
-            StageState::Failed => (Some(Icon::Close), RED),
+            StageState::Failed => (Some(Icon::Cross), RED),
             StageState::Held => (Some(Icon::Pause), TEXT3),
             StageState::Waits => (Some(Icon::Pending), TEXT3),
         }

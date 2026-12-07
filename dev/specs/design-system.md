@@ -107,6 +107,8 @@ Buttons and links
 
 - `main-button`: the one filled green box of a view.
 - `plain-button`: an icon and words, red for danger.
+- `row-button`: a borderless icon and words button for table rows and menus.
+- `quiet-button`: a compact 22 by 22 icon button with a hover frame.
 - `small-button`: the framed button and its small form.
 - `walk-button`: a borderless page step.
 - `icon-button`: an icon alone, lit when on or hovered.
@@ -157,6 +159,7 @@ Text
 - `selectable-text`: words you can copy.
 - `inline-pieces`: words with code and links inline.
 - `code-block`: a block of code.
+- `log-box`: a scrollable monospace log area with a drag handle below it.
 - `facts`: a row of facts.
 - `facts-grid`: a grid of names and values.
 

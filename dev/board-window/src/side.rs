@@ -1,6 +1,5 @@
 use crate::cards::{part, section, Column, Head};
 use crate::controls::{Controls, Kind};
-use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
@@ -16,6 +15,7 @@ use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, RichText, Ui};
 use jiff::{tz::TimeZone, Timestamp};
+use prw_ui::icons::Icon;
 
 const SUBHEAD_GAP: f32 = 6.0;
 const AWAY: &str = "OTHER SESSIONS";
@@ -31,7 +31,7 @@ impl Side {
     fn sessions_actions(ui: &mut Ui, b: &mut Board) {
         let s = sessions_of(&b.read);
         let words = if b.log { "Close log" } else { "Log" };
-        if Controls::action(ui, b, Icon::Log, words, "", Kind::Plain, vec![]) {
+        if Controls::action(ui, b, Icon::Logs, words, "", Kind::Plain, vec![]) {
             b.log = !b.log;
         }
         let mut ends = vec!["endsession"];

@@ -3,6 +3,7 @@ pub mod chatbutton;
 pub mod codeblock;
 pub mod controls;
 pub mod draftrow;
+pub mod fonts;
 pub mod icons;
 pub mod inline;
 pub mod kit;

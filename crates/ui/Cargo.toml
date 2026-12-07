@@ -18,6 +18,7 @@ workspace = true
 egui.workspace = true
 egui_extras.workspace = true
 egui_plot.workspace = true
+fontique.workspace = true
 num-traits.workspace = true
 
 [dev-dependencies]

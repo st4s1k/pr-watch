@@ -1,5 +1,4 @@
 use crate::controls::{Controls, Kind};
-use crate::icons::Icon;
 use crate::read;
 use crate::reader::flight::InFlight;
 use crate::reader::runner::Runner;
@@ -7,6 +6,7 @@ use crate::reader::shipping::StageState;
 use crate::run::Cmd;
 use crate::{Board, Error};
 use eframe::egui::Ui;
+use prw_ui::icons::Icon;
 use serde_json::Value;
 
 pub struct NoSession;
@@ -31,7 +31,8 @@ impl NoSession {
         match why {
             None => Controls::action(ui, b, icon, words, owner, kind, cmd),
             Some(why) => {
-                ui.add_enabled(false, Controls::button_face(icon, words, kind))
+                ui.add_enabled_ui(false, |ui| Controls::plain_button(ui, icon, words, kind))
+                    .inner
                     .on_disabled_hover_text(why);
                 false
             }

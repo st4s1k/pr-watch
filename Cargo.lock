@@ -4934,7 +4934,6 @@ dependencies = [
  "egui_plot",
  "egui_system_font_provider",
  "fancy-regex 0.14.0",
- "fontique",
  "image",
  "jiff",
  "lazy-regex",
@@ -5273,6 +5272,7 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "egui_plot",
+ "fontique",
  "num-traits",
 ]
 
@@ -5314,7 +5314,6 @@ dependencies = [
  "egui_extras",
  "egui_kittest",
  "egui_plot",
- "fontique",
  "image",
  "jc-adf",
  "libc",

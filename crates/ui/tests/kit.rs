@@ -28,6 +28,10 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::image_button", "plain-button"),
     ("controls.rs::button_face", "plain-button"),
     ("controls.rs::plain_button", "plain-button"),
+    ("controls.rs::row_button", "row-button"),
+    ("controls.rs::quiet_button", "quiet-button"),
+    ("controls.rs::menu_item", "menu"),
+    ("controls.rs::word_button", "row-button"),
     ("controls.rs::walk", "walk-button"),
     ("controls.rs::switch", "board-switch"),
     ("controls.rs::checkbox", "checkbox"),
@@ -49,6 +53,8 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("parts.rs::grid", "facts-grid"),
     ("parts.rs::grid_least", "facts-grid"),
     ("parts.rs::row", "facts-grid"),
+    ("parts.rs::grip", "log-box"),
+    ("parts.rs::log_box", "log-box"),
     ("question.rs::body", "question"),
     ("tabs.rs::show", "chat-tab"),
     ("question.rs::show", "question"),
@@ -57,6 +63,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("tables.rs::inset", "table-parts"),
     ("tables.rs::head_cell", "table-parts"),
     ("tables.rs::builder", "table-parts"),
+    ("tables.rs::striped", "table-parts"),
     ("tables.rs::row_strip", "table-parts"),
     ("tables.rs::row_tint", "table-parts"),
     ("tables.rs::row_bar", "table-parts"),
@@ -126,7 +133,14 @@ const NON_VISUAL_HELPERS: &[&str] = &[
 
 fn public_fns_in_ui() -> BTreeSet<String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    let skip = ["lib.rs", "theme.rs", "themes.rs", "kit.rs", "kitparts.rs"];
+    let skip = [
+        "lib.rs",
+        "theme.rs",
+        "themes.rs",
+        "kit.rs",
+        "kitparts.rs",
+        "fonts.rs",
+    ];
     let mut found = BTreeSet::new();
     for entry in fs::read_dir(&dir).unwrap().flatten() {
         let name = entry.file_name().to_string_lossy().to_string();

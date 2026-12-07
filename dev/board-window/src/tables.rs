@@ -1,6 +1,5 @@
 use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
 use crate::dragrow::DragRow;
-use crate::icons::Icon;
 use crate::pages::{footer, Page};
 use crate::reader::items::Priority;
 use crate::reader::parts::PartMark;
@@ -15,6 +14,7 @@ use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Ui};
 use egui_extras::{Column, TableBuilder};
 use num_traits::ToPrimitive;
+use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 
 pub const HEAD_HIGH: f32 = TableParts::HEAD_HIGH;
@@ -123,11 +123,7 @@ pub struct Table<'a> {
 
 impl Table<'_> {
     pub fn striped(ui: &mut Ui, id: impl egui::AsIdSalt) -> TableBuilder<'_> {
-        TableBuilder::new(ui)
-            .id_salt(id)
-            .vscroll(false)
-            .striped(true)
-            .cell_layout(Layout::left_to_right(Align::Center))
+        TableParts::striped(ui, id)
     }
 }
 
@@ -320,8 +316,8 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             b.sorts.click(t.key, i);
                         }
                         if let Some(up) = sorted_here {
-                            let icon = if up { Icon::SortUp } else { Icon::SortDown };
-                            ui.add(icon.image(11.0, TEXT2));
+                            let icon = if up { Icon::ArrowUp } else { Icon::ArrowDown };
+                            ui.add(icon.image(11.0).tint(TEXT2));
                         }
                     });
                 });

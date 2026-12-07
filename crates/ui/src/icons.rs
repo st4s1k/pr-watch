@@ -49,6 +49,24 @@ pub enum Icon {
     UiKit,
     FoldLeft,
     FoldRight,
+    Play,
+    Stop,
+    Left,
+    Right,
+    Up,
+    Down,
+    AllSeen,
+    CleanUp,
+    Park,
+    Unpark,
+    Fine,
+    Release,
+    Pending,
+    Failed,
+    AppWindow,
+    Bug,
+    Flask,
+    Wrench,
 }
 
 impl Icon {
@@ -140,6 +158,52 @@ impl Icon {
             Icon::FoldRight => {
                 svg!(r#"<path d="M7.5 4l4 4-4 4"/><path d="M3.5 4l4 4-4 4"/>"#)
             }
+            Icon::Play => svg!(r#"<polygon points="4 2 13.3 8 4 14 4 2"/>"#),
+            Icon::Stop => svg!(r#"<rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/>"#),
+            Icon::Left => svg!(r#"<path d="M10 12L6 8l4-4"/>"#),
+            Icon::Right => svg!(r#"<path d="M6 12l4-4-4-4"/>"#),
+            Icon::Up => svg!(r#"<path d="M4 10l4-4 4 4"/>"#),
+            Icon::Down => svg!(r#"<path d="M4 6l4 4 4-4"/>"#),
+            Icon::AllSeen => {
+                svg!(r#"<path d="M12 4L4.7 11.3 1.3 8"/><path d="M14.7 6.7L9.7 11.7 8.7 10.7"/>"#)
+            }
+            Icon::CleanUp => svg!(
+                r#"<path d="M4.7 14L1.8 11.1a1.6 1.6 0 0 1 0-2.3l6.4-6.4a1.6 1.6 0 0 1 2.3 0l3.7 3.7a1.6 1.6 0 0 1 0 2.3L8.7 14"/><path d="M14.7 14H4.7"/><path d="M3.3 7.3l6 6"/>"#
+            ),
+            Icon::Park => {
+                svg!(
+                    r#"<circle cx="8" cy="8" r="6.5"/><path d="M6 11.3V4.7h2.7a2 2 0 0 1 0 4H6"/>"#
+                )
+            }
+            Icon::Unpark => svg!(
+                r#"<path d="M6 9.3L2.7 6 6 2.7"/><path d="M2.7 6h7a3.6 3.6 0 0 1 0 7.3H7.3"/>"#
+            ),
+            Icon::Fine => {
+                svg!(r#"<circle cx="8" cy="8" r="6.5"/><path d="M6 8l1.4 1.4L10.7 6"/>"#)
+            }
+            Icon::Release => svg!(
+                r#"<path d="M8.4 1.7a1.3 1.3 0 0 0-.9-.4H2.7a1.3 1.3 0 0 0-1.4 1.4v4.8c0 .3.1.7.4.9l5.8 5.8a1.6 1.6 0 0 0 2.3 0l4.4-4.4a1.6 1.6 0 0 0 0-2.3z"/><circle cx="5" cy="5" r=".4" fill="white"/>"#
+            ),
+            Icon::Pending => svg!(
+                r#"<path d="M6.7 1.5a6.5 6.5 0 0 1 2.6 0"/><path d="M9.3 14.5a6.5 6.5 0 0 1-2.6 0"/><path d="M11.7 2.5a6.5 6.5 0 0 1 1.8 1.8"/><path d="M1.5 9.3a6.5 6.5 0 0 1 0-2.6"/><path d="M13.5 11.7a6.5 6.5 0 0 1-1.8 1.8"/><path d="M14.5 6.7a6.5 6.5 0 0 1 0 2.6"/><path d="M2.5 4.3a6.5 6.5 0 0 1 1.8-1.8"/><path d="M4.3 13.5a6.5 6.5 0 0 1-1.8-1.8"/>"#
+            ),
+            Icon::Failed => {
+                svg!(
+                    r#"<circle cx="8" cy="8" r="6.5"/><path d="M8 5.3V8"/><path d="M8 10.7h.01"/>"#
+                )
+            }
+            Icon::AppWindow => svg!(
+                r#"<rect x="1.5" y="2.7" width="13" height="10.6" rx="1.4"/><path d="M6.7 2.7v2.6"/><path d="M1.5 5.3h13"/><path d="M4 2.7v2.6"/>"#
+            ),
+            Icon::Bug => svg!(
+                r#"<path d="M5.3 1.5l1.3 1.3"/><path d="M9.4 2.8l1.3-1.3"/><path d="M6 4.8v-.7a2 2 0 1 1 4 0v.7"/><path d="M8 13.3c-2.2 0-4-1.8-4-4V7.3a2.7 2.7 0 0 1 2.7-2.6h2.6A2.7 2.7 0 0 1 12 7.3v2c0 2.2-1.8 4-4 4"/><path d="M8 13.3V7.3"/><path d="M4.3 6C3 5.9 2 4.7 2 3.3"/><path d="M4 8.7H1.5"/><path d="M2 14c0-1.4 1.1-2.6 2.5-2.7"/><path d="M14 3.3c0 1.4-1.1 2.6-2.3 2.7"/><path d="M14.5 8.7H12"/><path d="M11.5 11.3c1.4.1 2.5 1.3 2.5 2.7"/>"#
+            ),
+            Icon::Flask => svg!(
+                r#"<path d="M9.3 1.5v4c0 .2.1.4.2.6l3.7 6.7a1.3 1.3 0 0 1-1.2 2H4a1.3 1.3 0 0 1-1.2-2l3.7-6.7c.1-.2.2-.4.2-.6v-4"/><path d="M4.3 10h7.4"/><path d="M5.7 1.5h4.6"/>"#
+            ),
+            Icon::Wrench => svg!(
+                r#"<path d="M9.8 4.2a.7.7 0 0 0 0 1l1 1a.7.7 0 0 0 1 0l2.5-2.5a4 4 0 0 1-5.3 5.3l-4.6 4.6a1.4 1.4 0 0 1-2-2l4.6-4.6a4 4 0 0 1 5.3-5.3z"/>"#
+            ),
         }
     }
 

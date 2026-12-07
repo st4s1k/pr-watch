@@ -70,6 +70,14 @@ impl TableParts {
             .sense(Sense::click())
     }
 
+    pub fn striped<'a>(ui: &'a mut Ui, key: impl egui::AsIdSalt) -> TableBuilder<'a> {
+        TableBuilder::new(ui)
+            .id_salt(key)
+            .vscroll(false)
+            .striped(true)
+            .cell_layout(Layout::left_to_right(Align::Center))
+    }
+
     fn hovered_id(key: &str) -> Id {
         Id::unique(("board-window-hovered", key))
     }

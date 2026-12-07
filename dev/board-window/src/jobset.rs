@@ -11,8 +11,9 @@ use crate::sources::Sources;
 use crate::tables::{inset, HEAD_HIGH};
 use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, TEXT3};
 use crate::Board;
-use eframe::egui::{self, Align, Layout, RichText, Ui};
-use egui_extras::{Column, TableBuilder};
+use eframe::egui::{self, RichText, Ui};
+use egui_extras::Column;
+use prw_ui::tables::TableParts;
 
 pub const JOBS_SOURCE: &str = "jobs source";
 
@@ -57,11 +58,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                 let known = face_widths(ui);
                 let faces = known.unwrap_or([0.0; 3]);
                 let name = name_width(ui);
-                TableBuilder::new(ui)
-                    .id_salt("jobs settings")
-                    .vscroll(false)
-                    .striped(true)
-                    .cell_layout(Layout::left_to_right(Align::Center))
+                TableParts::striped(ui, "jobs settings")
                     .column(Column::exact(name))
                     .column(Column::exact(known.map_or(60.0, |f| f[0])))
                     .column(Column::exact(known.map_or(60.0, |f| f[1])))

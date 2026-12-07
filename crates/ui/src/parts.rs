@@ -4,12 +4,18 @@ use egui::{
     self,
     accesskit::Role,
     pos2,
+    scroll_area::ScrollSource,
     text::{LayoutJob, TextFormat, TextWrapping},
-    vec2, Color32, Context, FontId, Image, Label, Rect, Response, RichText, Sense, Ui, WidgetInfo,
+    vec2, Color32, Context, CursorIcon, FontId, Image, Label, Rect, Response, RichText, ScrollArea,
+    Sense, Stroke, Ui, WidgetInfo,
 };
 
 const SPINNER: f32 = 10.0;
 const AIR: f32 = 3.0;
+pub const LOG_DEFAULT: f32 = 20.0 * CONTROL_HIGH;
+const LOG_LEAST: f32 = 96.0;
+const LOG_ROOM: f32 = 120.0;
+const GRIP: f32 = 6.0;
 
 #[derive(Clone)]
 pub struct Fact {
@@ -301,4 +307,63 @@ pub fn row(ui: &mut Ui, name: &str, value: impl FnOnce(&mut Ui)) {
 
 pub fn fill(ui: &mut Ui) {
     ui.set_min_width(ui.available_width());
+}
+
+pub fn grip(ui: &mut Ui, label: &str) -> f32 {
+    let t = theme::tokens(ui.ctx());
+    let (strip, drag) = ui.allocate_exact_size(vec2(ui.available_width(), GRIP), Sense::drag());
+    drag.widget_info(|| WidgetInfo::labeled(Role::Splitter, true, label));
+    let hovered = drag.hovered() || drag.dragged();
+    if hovered {
+        ui.ctx().set_cursor_icon(CursorIcon::ResizeRow);
+    }
+    let colour = if hovered || theme::forced_hover(ui.ctx()) {
+        t.blue
+    } else {
+        t.hair
+    };
+    ui.painter()
+        .hline(strip.x_range(), strip.center().y, Stroke::new(1.0, colour));
+    drag.drag_delta().y
+}
+
+pub fn log_box(
+    ui: &mut Ui,
+    key: &str,
+    lines: &[String],
+    height: &mut f32,
+    stick: bool,
+    wheel: bool,
+) -> Rect {
+    if lines.is_empty() {
+        return Rect::NOTHING;
+    }
+    let t = theme::tokens(ui.ctx());
+    let window = ui.ctx().content_rect().height();
+    let most = (window - LOG_ROOM).max(LOG_LEAST);
+    let high = (*height).clamp(LOG_LEAST, most);
+    let source = ScrollSource {
+        mouse_wheel: wheel,
+        ..ScrollSource::default()
+    };
+    let font = FontId::monospace(SMALL);
+    let row_height = ui.fonts_mut(|f| f.row_height(&font));
+    let area = ScrollArea::both()
+        .id_salt(key)
+        .scroll_source(source)
+        .max_height(high)
+        .min_scrolled_height(high)
+        .stick_to_bottom(stick)
+        .auto_shrink([false, true])
+        .show_rows(ui, row_height, lines.len(), |ui, range| {
+            for words in &lines[range] {
+                let text = RichText::new(words).font(font.clone()).color(t.faint);
+                ui.add(Label::new(text).extend().selectable(true));
+            }
+        });
+    let moved = grip(ui, &format!("{key} height"));
+    if moved != 0.0 {
+        *height = (high + moved).clamp(LOG_LEAST, most);
+    }
+    area.inner_rect
 }

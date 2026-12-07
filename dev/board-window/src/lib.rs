@@ -41,7 +41,6 @@ pub mod guard;
 pub mod header;
 pub mod held;
 mod hold;
-mod icons;
 pub mod jobs;
 pub mod jobset;
 mod keepsteps;

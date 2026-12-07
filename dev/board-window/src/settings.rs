@@ -11,8 +11,9 @@ use crate::sources::Sources;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, semibold, BODY, CONTROL_HIGH, RED, TEXT, TEXT2, TEXT3};
 use crate::Board;
-use eframe::egui::{self, Align, FontId, Layout, RichText, Ui};
-use egui_extras::{Column, TableBuilder};
+use eframe::egui::{self, FontId, RichText, Ui};
+use egui_extras::Column;
+use prw_ui::tables::TableParts;
 
 const INSET: f32 = 6.0;
 
@@ -301,11 +302,7 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
             )
         }
     };
-    TableBuilder::new(ui)
-        .id_salt(("by size", "across"))
-        .vscroll(false)
-        .striped(true)
-        .cell_layout(Layout::left_to_right(Align::Center))
+    TableParts::striped(ui, ("by size", "across"))
         .column(Column::exact(first))
         .column(Column::exact(cols[0]))
         .column(Column::exact(cols[1]))
@@ -489,11 +486,7 @@ fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
 
 fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
     let cols = w.map_or([60.0; 8], |w| one_cols(ui, w));
-    let mut t = TableBuilder::new(ui)
-        .id_salt(("settings", true))
-        .vscroll(false)
-        .striped(true)
-        .cell_layout(Layout::left_to_right(Align::Center));
+    let mut t = TableParts::striped(ui, ("settings", true));
     for c in &cols[..7] {
         t = t.column(Column::exact(*c));
     }
@@ -550,11 +543,7 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
 
 fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
     let [runner, plan, build] = w.map_or([60.0; 3], |w| two_cols(ui, w));
-    TableBuilder::new(ui)
-        .id_salt(("settings", false))
-        .vscroll(false)
-        .striped(true)
-        .cell_layout(Layout::left_to_right(Align::Center))
+    TableParts::striped(ui, ("settings", false))
         .column(Column::exact(runner))
         .column(Column::exact(plan))
         .column(Column::exact(build))

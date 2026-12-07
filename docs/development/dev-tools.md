@@ -498,7 +498,7 @@ become vip and so on"). The queue is read, and the lift is worked out then. It i
 needs go back to their places (`board-window/src/reader/priorityneeds.rs`). A need may be `<id>#<N>`: it is met once part N
 of that item is built, and the lift stops then. The priority goes into the done file with the item.
 
-`prw-dev run priority <lane> "<title start>" <low|medium|high|urgent>` sets one, with one `queue.log` line saying who. From
+`prw-dev run priority <lane> "<title start>" <low|medium|high|urgent|groom>` sets one, with one `queue.log` line saying who. Passing `groom` (or `Let groom decide` in a queue row's Priority menu) keeps the level and hands `priority_by` back to the groom. From
 a shell the setter is `QUEUE_BY`, else the groom. That arm refuses urgent and any item whose priority the maintainer set;
 only the devboard sets urgent (the queue table's Priority column shows it; a right-click, then Priority, sets it). queue-add stamps a new item medium, or the priority of its `Topic:` topic (urgent becomes
 high; it says "by topic <name>"). `queuedir retry` sets high, but leaves a priority the maintainer set. A release whose suite is red sets its new tests-lane fixes

@@ -1,7 +1,6 @@
 use crate::prw::Prw;
 use eframe::egui::{
-    self, Align2, Button, Id, Modal, Pos2, RichText, ScrollArea, Sense, TextEdit, Ui, Vec2,
-    WidgetInfo,
+    self, Align2, Id, Modal, Pos2, RichText, ScrollArea, Sense, TextEdit, Ui, Vec2, WidgetInfo,
 };
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
@@ -224,7 +223,7 @@ impl AddRepo {
         ui.add_space(theme::SECTION_GAP);
         ui.horizontal(|ui| {
             question::framed(ui);
-            let cancel = ui.add_enabled(self.adding.is_none(), Button::new("Cancel"));
+            let cancel = ui.add_enabled(self.adding.is_none(), controls::button("Cancel"));
             if cancel.clicked() {
                 pressed = Pressed::Cancel;
             }

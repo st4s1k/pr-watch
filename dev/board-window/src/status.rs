@@ -18,8 +18,8 @@ use crate::widths::Widths;
 use crate::Board;
 use crate::Error;
 use eframe::egui::{
-    accesskit::Role, text::LayoutJob, Atoms, Button, Frame, Id, Label, Popup, PopupCloseBehavior,
-    RichText, Sense, Stroke, TextFormat, Ui, WidgetInfo,
+    accesskit::Role, text::LayoutJob, Atoms, Frame, Id, Label, Popup, PopupCloseBehavior, RichText,
+    Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
 use jiff::{Timestamp, Zoned};
 use serde_json::Value;
@@ -379,7 +379,7 @@ pub fn show(ui: &mut Ui, b: &Board) {
                 w.bg_stroke = Stroke::new(1.0, LINE);
             }
             ui.add(
-                Button::new(atoms)
+                prw_ui::controls::button(atoms)
                     .frame_when_inactive(open)
                     .image_tint_follows_text_color(true),
             )

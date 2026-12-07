@@ -286,7 +286,7 @@ impl PresetsSection<'_> {
         if ui
             .add_enabled(
                 !fetching,
-                egui::Button::new(if fetching { "Fetching…" } else { "Fetch now" }),
+                prw_ui::controls::button(if fetching { "Fetching…" } else { "Fetch now" }),
             )
             .on_hover_text("git fetch each one now; nothing else changes there")
             .clicked()

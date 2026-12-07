@@ -1,7 +1,7 @@
 use crate::accounts::Accounts;
 use crate::prw::Prw;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
-use eframe::egui::{self, RichText, TextEdit, Ui};
+use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -238,10 +238,7 @@ impl JiraSection<'_> {
                 });
             }
             if ui
-                .add_enabled(
-                    !busy,
-                    egui::Button::new(RichText::new("Save").color(t.text)),
-                )
+                .add_enabled(!busy, controls::button(RichText::new("Save").color(t.text)))
                 .clicked()
             {
                 asks.push(SettingsAsk::SaveJiraLogin {

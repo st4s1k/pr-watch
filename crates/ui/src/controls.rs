@@ -25,10 +25,20 @@ pub struct Barred<'a> {
     pub note: &'a str,
 }
 
+pub fn button<'a>(atoms: impl egui::IntoAtoms<'a>) -> egui::Button<'a> {
+    egui::Button::new(atoms).wrap_mode(egui::TextWrapMode::Extend)
+}
+
+pub fn image_button<'a>(
+    icon: impl Into<Image<'a>>,
+    words: impl Into<egui::WidgetText>,
+) -> egui::Button<'a> {
+    egui::Button::image_and_text(icon, words).wrap_mode(egui::TextWrapMode::Extend)
+}
+
 pub fn button_face<'a>(icon: Image<'a>, words: &str, kind: Kind, t: &Palette) -> egui::Button<'a> {
     let colour = kind.colour(t);
-    egui::Button::image_and_text(icon, RichText::new(words).color(colour))
-        .image_tint_follows_text_color(true)
+    image_button(icon, RichText::new(words).color(colour)).image_tint_follows_text_color(true)
 }
 
 pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Response {
@@ -39,14 +49,13 @@ pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Re
 pub fn walk(ui: &mut Ui, icon: Image<'_>, words: &str, before: bool) -> bool {
     let t = theme::tokens(ui.ctx());
     let text = RichText::new(words).color(t.muted);
-    let button = if before {
-        egui::Button::new((icon, text))
+    let face = if before {
+        button((icon, text))
     } else {
-        egui::Button::new((text, icon))
+        button((text, icon))
     };
     ui.add(
-        button
-            .image_tint_follows_text_color(true)
+        face.image_tint_follows_text_color(true)
             .frame_when_inactive(theme::forced_hover(ui.ctx())),
     )
     .clicked()
@@ -304,7 +313,10 @@ fn row(
                 .font(regular(SMALL))
                 .color(t.faint),
         );
-        ui.add_enabled(false, egui::Button::selectable(selected, words));
+        ui.add_enabled(
+            false,
+            egui::Button::selectable(selected, words).wrap_mode(egui::TextWrapMode::Extend),
+        );
         return false;
     }
     let Some(note) = note.filter(|n| !n.is_empty()) else {
@@ -314,7 +326,8 @@ fn row(
         RichText::new(name).color(t.text),
         RichText::new(note).font(regular(SMALL)).color(t.faint),
     );
-    let res = ui.add(egui::Button::selectable(selected, words));
+    let res =
+        ui.add(egui::Button::selectable(selected, words).wrap_mode(egui::TextWrapMode::Extend));
     res.widget_info(|| WidgetInfo::selected(Role::Button, true, selected, name));
     ui.ctx()
         .accesskit_node_builder(res.id, |node| node.set_description(note.as_str()));

@@ -109,7 +109,7 @@ impl Controls {
         why: Option<&str>,
         cmd: Cmd,
     ) -> bool {
-        let button = egui::Button::image_and_text(
+        let button = prw_ui::controls::image_button(
             icon.image(ICON, TEXT2),
             RichText::new(words).color(TEXT2),
         )

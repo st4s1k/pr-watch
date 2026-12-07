@@ -39,7 +39,7 @@ impl CheckSteps<'_> {
             ui.label(RichText::new(&self.check.foot).color(t.muted));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 now = ui
-                    .add_enabled(!self.checking, eframe::egui::Button::new("Check now"))
+                    .add_enabled(!self.checking, controls::button("Check now"))
                     .clicked();
             });
         });

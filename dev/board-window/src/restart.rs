@@ -149,7 +149,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
             .color(TEXT3),
     );
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let button = egui::Button::image_and_text(Icon::Restart.image(ICON_BOX, TEXT2), "Update")
+        let button = prw_ui::controls::image_button(Icon::Restart.image(ICON_BOX, TEXT2), "Update")
             .image_tint_follows_text_color(true);
         let soon = due(
             newer,
@@ -172,7 +172,7 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
 fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     ui.add_space(4.0);
     let r = ui.add(
-        egui::Button::image_and_text(
+        prw_ui::controls::image_button(
             Icon::Restart.image(ICON_BOX, colour),
             RichText::new(words).color(colour),
         )

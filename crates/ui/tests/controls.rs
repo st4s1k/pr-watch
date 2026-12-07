@@ -1,7 +1,8 @@
 use egui::{accesskit::Toggled, epaint::Shape, vec2, Color32, Context, Frame, Role, Stroke};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
-use prw_ui::controls;
+use prw_ui::controls::{self, Kind};
+use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone, SPRING_NIGHT};
 use prw_ui::themes::Scheme;
 use prw_ui::widgets;
@@ -503,4 +504,113 @@ fn closed_tooltip_skips_text_layout() {
             .is_some(),
         "tooltip still opens when hovered"
     );
+}
+
+fn single_line_button_max(ctx: &Context) -> f32 {
+    let style = ctx.global_style();
+    let font = style.text_styles[&egui::TextStyle::Button].clone();
+    let line = ctx.fonts_mut(|f| f.row_height(&font));
+    (line + 2.0 * style.spacing.button_padding.y).max(style.spacing.interact_size.y) + 4.0
+}
+
+#[test]
+fn button_face_keeps_its_label_on_one_line_and_moves_whole() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(120.0, 120.0))
+        .with_context_setup(|ctx| {
+            set_up(ctx);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .build_ui(|ui| {
+            let t = theme::tokens(ui.ctx());
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Ok");
+                ui.add(controls::button_face(
+                    Icon::Comment.image(theme::ICON),
+                    "Pause all now",
+                    Kind::Plain,
+                    t,
+                ));
+            });
+        });
+    harness.run_steps(2);
+    let max_h = single_line_button_max(&harness.ctx);
+    let label = harness.get_by_label("Ok").rect();
+    let button = harness
+        .get_by_role_and_label(Role::Button, "Pause all now")
+        .rect();
+    assert!(
+        button.height() <= max_h,
+        "button_face wrapped: height {} > {max_h}",
+        button.height()
+    );
+    assert!(
+        button.min.y >= label.max.y - 1.0,
+        "button_face did not move whole to second row: button {button:?}, label {label:?}"
+    );
+}
+
+#[test]
+fn walk_keeps_its_label_on_one_line_and_moves_whole() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(120.0, 120.0))
+        .with_context_setup(|ctx| {
+            set_up(ctx);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .build_ui(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Ok");
+                let _ =
+                    controls::walk(ui, Icon::External.image(theme::ICON), "Next item now", true);
+            });
+        });
+    harness.run_steps(2);
+    let max_h = single_line_button_max(&harness.ctx);
+    let label = harness.get_by_label("Ok").rect();
+    let button = harness
+        .get_by_role_and_label(Role::Button, "Next item now")
+        .rect();
+    assert!(
+        button.height() <= max_h,
+        "walk wrapped: height {} > {max_h}",
+        button.height()
+    );
+    assert!(
+        button.min.y >= label.max.y - 1.0,
+        "walk did not move whole to second row: button {button:?}, label {label:?}"
+    );
+}
+
+#[test]
+fn button_helpers_keep_their_labels_on_one_line() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(120.0, 140.0))
+        .with_context_setup(|ctx| {
+            set_up(ctx);
+            egui_extras::install_image_loaders(ctx);
+        })
+        .build_ui(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Ok");
+                ui.add(controls::button("Acknowledge all"));
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label("Ok");
+                ui.add(controls::image_button(
+                    Icon::Comment.image(theme::ICON),
+                    "Restart now",
+                ));
+            });
+        });
+    harness.run_steps(2);
+    let max_h = single_line_button_max(&harness.ctx);
+    for label in ["Acknowledge all", "Restart now"] {
+        let rect = harness.get_by_role_and_label(Role::Button, label).rect();
+        assert!(
+            rect.height() <= max_h,
+            "{label} wrapped: height {} > {max_h}",
+            rect.height()
+        );
+    }
 }

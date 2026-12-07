@@ -2,7 +2,7 @@ use crate::errors::Severity;
 use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
-use eframe::egui::{self, Button, Frame, Margin, OpenUrl, RichText, ScrollArea, TextEdit, Ui};
+use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, ScrollArea, TextEdit, Ui};
 use prw_core::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
@@ -217,7 +217,7 @@ impl LogsPane<'_> {
         let follow = self.state.follow();
         if follow.older {
             ui.add_space(theme::ROW_GAP);
-            let button = ui.add_enabled(!follow.is_reading(), Button::new("Show older"));
+            let button = ui.add_enabled(!follow.is_reading(), controls::button("Show older"));
             if button.clicked() {
                 *go = Some(LogsGo::Older);
             }

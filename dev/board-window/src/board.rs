@@ -307,6 +307,7 @@ impl Board {
                         k == "chart"
                             || k == crate::settings::BY_SIZE_SOURCE
                             || k == crate::jobset::JOBS_SOURCE
+                            || k == crate::costtable::ESTIMATES_SOURCE
                             || (draft_spend && matches!(k.as_str(), "spend until" | "spend at"))
                     });
                 }

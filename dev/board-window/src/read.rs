@@ -17,6 +17,7 @@ use crate::reader::runner::Runner;
 use crate::reader::sessions::{RunnerSession, Sessions};
 use crate::reader::settings::Settings;
 use crate::reader::shares::Shares;
+use crate::reader::sources::Step;
 use crate::reader::stuck::StuckRow;
 use crate::reader::systems::RedSystem;
 use crate::reader::testsjob::TestsJob;
@@ -29,6 +30,7 @@ use crate::Error;
 use serde::de::DeserializeOwned;
 use serde::Deserialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 pub fn text<'a>(v: &'a Value, key: &str) -> &'a str {
     v[key].as_str().unwrap_or("")
@@ -123,8 +125,11 @@ pub fn item_costs(r: &Value) -> Vec<SizeRow> {
     Vec::deserialize(&r["item_costs"]).unwrap_or_default()
 }
 
-pub fn item_history(r: &Value) -> History {
-    typed(r, "item_history")
+pub fn item_history(r: &Value) -> BTreeMap<Step, History> {
+    let raw: BTreeMap<String, History> = typed(r, "item_history");
+    raw.into_iter()
+        .filter_map(|(name, h)| Step::from_short_name(&name).map(|step| (step, h)))
+        .collect()
 }
 
 pub fn usage(r: &Value) -> Usage {

@@ -1,7 +1,13 @@
 use crate::common;
-use common::{fold, running, saved, texts_and_dots, H, WIDE};
-use prw_dev::costtable::CostTable;
-use prw_dev::reader::itemcosts::SizeRow;
+use common::{fold, running, saved, set, settle, texts_and_dots, H, WIDE};
+use eframe::egui::accesskit::Role;
+use egui_kittest::kittest::{By, NodeT, Queryable};
+use prw_dev::costchart::hover_lines;
+use prw_dev::costtable::{CostTable, ESTIMATES_SOURCE};
+use prw_dev::reader::estimate::CostUnit;
+use prw_dev::reader::itemcosts::{ChartRow, History, SizeRow};
+use prw_dev::reader::settings::Rest;
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::Recorder;
 use serde_json::{json, Value};
 
@@ -10,6 +16,16 @@ const NONE: &str = "No item shipped since the record began.";
 fn row(size: &str, items: usize, estimate: &str, real: &str) -> SizeRow {
     SizeRow {
         source: String::new(),
+        size: size.into(),
+        items,
+        estimate: estimate.into(),
+        real: real.into(),
+    }
+}
+
+fn source_row(source: Step, size: &str, items: usize, estimate: &str, real: &str) -> SizeRow {
+    SizeRow {
+        source: source.short_name().into(),
         size: size.into(),
         items,
         estimate: estimate.into(),
@@ -28,8 +44,12 @@ fn four() -> Vec<SizeRow> {
 
 fn with_rows(rows: &[SizeRow]) -> Value {
     let mut r = saved();
+    set(&mut r, |s| {
+        s.antigravity_on = false;
+        s.rests.clear();
+    });
     r["item_costs"] = json!(rows);
-    r["item_history"] = json!({"rows": []});
+    r["item_history"] = json!({});
     r
 }
 
@@ -39,6 +59,15 @@ fn painted_words(h: &H) -> Vec<String> {
 
 fn said(h: &H, words: &str) -> bool {
     painted_words(h).iter().any(|w| w == words)
+}
+
+fn combo_value(h: &H, name: &str) -> String {
+    h.query_all(By::new().role(Role::ComboBox).label(name))
+        .next()
+        .unwrap_or_else(|| panic!("no combo {name}"))
+        .accesskit_node()
+        .value()
+        .unwrap_or_default()
 }
 
 fn summary(rows: &[SizeRow]) -> Vec<String> {
@@ -89,12 +118,12 @@ fn with_no_row_on_record_the_fold_holds_one_grey_line_and_no_table() {
     assert!(!said(&h, "Estimate"));
 }
 
-fn chart_row(error: Option<f64>, real: Option<f64>) -> prw_dev::reader::itemcosts::ChartRow {
-    prw_dev::reader::itemcosts::ChartRow {
+fn chart_row(estimate: Option<f64>, real: Option<f64>, error: Option<f64>) -> ChartRow {
+    ChartRow {
         id: "an-item".into(),
         size: "M".into(),
         shipped: "2026-12-04T10:00:00Z".into(),
-        estimate: Some(0.24),
+        estimate,
         real,
         error,
     }
@@ -103,7 +132,6 @@ fn chart_row(error: Option<f64>, real: Option<f64>) -> prw_dev::reader::itemcost
 #[test]
 fn the_error_line_signs_both_medians() {
     use prw_dev::costchart::error_line;
-    use prw_dev::reader::itemcosts::History;
     let h = |median, last10| History {
         median,
         last10,
@@ -122,9 +150,11 @@ fn the_error_line_signs_both_medians() {
 
 #[test]
 fn hover_lines_name_the_item_and_say_not_measured() {
-    use prw_dev::costchart::hover_lines;
     assert_eq!(
-        hover_lines(&chart_row(Some(29.0), Some(0.31))),
+        hover_lines(
+            &chart_row(Some(0.24), Some(0.31), Some(29.0)),
+            CostUnit::ClaudeWeekPct
+        ),
         [
             "an-item",
             "Size M · shipped 4 Dec",
@@ -134,7 +164,7 @@ fn hover_lines_name_the_item_and_say_not_measured() {
         ]
     );
     assert_eq!(
-        hover_lines(&chart_row(None, None)),
+        hover_lines(&chart_row(Some(0.24), None, None), CostUnit::ClaudeWeekPct),
         [
             "an-item",
             "Size M · shipped 4 Dec",
@@ -149,14 +179,275 @@ fn an_open_fold_with_history_draws_the_charts_and_the_error_line() {
     let rec = Recorder::new();
     let mut r = with_rows(&four());
     r["item_history"] = json!({
-        "rows": [chart_row(Some(29.0), Some(0.31)), chart_row(None, None)],
-        "median": 29.0,
-        "last10": 29.0
+        Step::Subscription.short_name(): {
+            "unit": "ClaudeWeekPct",
+            "rows": [
+                chart_row(Some(0.24), Some(0.31), Some(29.0)),
+                chart_row(Some(0.24), None, None)
+            ],
+            "median": 29.0,
+            "last10": 29.0
+        }
     });
     let mut h = running(r, &rec, WIDE);
     fold(&mut h, "Estimates");
     assert!(
         said(&h, "Error: median +29 %, last 10 +29 %"),
+        "{:?}",
+        painted_words(&h)
+    );
+}
+
+#[test]
+fn default_pick_follows_current_source_and_holds_across_redraws() {
+    let rec = Recorder::new();
+    let ahead = jiff::Timestamp::now().as_second() + 3600;
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let rows = vec![
+        source_row(Step::Subscription, "S", 2, "1.5 %", "2 %"),
+        source_row(agy_claude, "S", 1, "4 %", "5 %"),
+        source_row(agy_gemini, "S", 1, "3 %", "4 %"),
+    ];
+    let make_read = |antigravity_on: bool, rest_agy_claude: bool| {
+        let mut r = with_rows(&rows);
+        set(&mut r, |s| {
+            s.orders.build = vec![agy_claude, agy_gemini, Step::Subscription, Step::Api];
+            s.antigravity_on = antigravity_on;
+            s.api_credit = true;
+            s.rests.clear();
+            if rest_agy_claude {
+                s.rests.insert(
+                    agy_claude.word().into(),
+                    Rest {
+                        until: Ok(Some(ahead)),
+                        why: "billing".into(),
+                    },
+                );
+            }
+        });
+        r
+    };
+
+    let mut h = running(make_read(true, true), &rec, WIDE);
+    fold(&mut h, "Estimates");
+    assert_eq!(combo_value(&h, ESTIMATES_SOURCE), agy_gemini.short_name());
+
+    let mut hoff = running(make_read(false, true), &rec, WIDE);
+    fold(&mut hoff, "Estimates");
+    assert_eq!(
+        combo_value(&hoff, ESTIMATES_SOURCE),
+        Step::Subscription.short_name()
+    );
+
+    h.get_by_label(ESTIMATES_SOURCE).click();
+    settle(&mut h);
+    h.query_all(
+        By::new()
+            .role(Role::Button)
+            .label(Step::Subscription.short_name()),
+    )
+    .next()
+    .expect("Claude subscription option")
+    .click();
+    settle(&mut h);
+    assert_eq!(
+        combo_value(&h, ESTIMATES_SOURCE),
+        Step::Subscription.short_name()
+    );
+
+    h.state_mut().reading(Ok(make_read(true, false)));
+    settle(&mut h);
+    assert_eq!(
+        combo_value(&h, ESTIMATES_SOURCE),
+        Step::Subscription.short_name()
+    );
+
+    let mut fresh = running(make_read(true, false), &rec, WIDE);
+    fold(&mut fresh, "Estimates");
+    assert_eq!(
+        combo_value(&fresh, ESTIMATES_SOURCE),
+        agy_claude.short_name()
+    );
+}
+
+#[test]
+fn dropdown_lists_sources_with_rows_and_current_source() {
+    let rec = Recorder::new();
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let rows = vec![
+        source_row(Step::Subscription, "S", 2, "1 %", "1.2 %"),
+        source_row(Step::Subscription, "M", 3, "4 %", "5 %"),
+        source_row(agy_gemini, "S", 2, "200k tokens", "250k tokens"),
+    ];
+    let mut r = with_rows(&rows);
+    set(&mut r, |s| {
+        s.orders.build = vec![Step::Api, Step::Subscription, agy_gemini];
+        s.api_credit = true;
+    });
+
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Estimates");
+    h.get_by_label(ESTIMATES_SOURCE).click();
+    settle(&mut h);
+
+    let desc_of = |label: &str| {
+        h.query_all(By::new().role(Role::Button).label(label))
+            .next()
+            .and_then(|n| n.accesskit_node().description())
+    };
+    assert_eq!(
+        desc_of(Step::Subscription.short_name()).as_deref(),
+        Some("5 shipped")
+    );
+    assert_eq!(
+        desc_of(agy_gemini.short_name()).as_deref(),
+        Some("2 shipped")
+    );
+    assert_eq!(
+        desc_of(Step::Api.short_name()).as_deref(),
+        Some("0 shipped")
+    );
+    assert_eq!(desc_of(agy_claude.short_name()), None);
+    assert_eq!(
+        desc_of(Step::Agy(Pool::Claude, Way::Api).short_name()),
+        None
+    );
+    assert_eq!(
+        desc_of(Step::Agy(Pool::Gemini, Way::Api).short_name()),
+        None
+    );
+}
+
+#[test]
+fn table_and_chart_show_only_picked_source_without_source_column() {
+    let rec = Recorder::new();
+    let rows = vec![
+        source_row(Step::Subscription, "S", 3, "1.5 %", "2 %"),
+        source_row(Step::Subscription, "M", 0, "–", "–"),
+        source_row(Step::Subscription, "L", 0, "–", "–"),
+        source_row(Step::Subscription, "XL", 0, "–", "–"),
+        source_row(Step::Api, "S", 2, "$2.50", "$3.00"),
+        source_row(Step::Api, "M", 0, "–", "–"),
+        source_row(Step::Api, "L", 0, "–", "–"),
+        source_row(Step::Api, "XL", 0, "–", "–"),
+    ];
+    let mut r = with_rows(&rows);
+    r["item_history"] = json!({
+        Step::Subscription.short_name(): {
+            "unit": "ClaudeWeekPct",
+            "rows": [chart_row(Some(0.24), Some(0.31), Some(29.0))],
+            "median": 29.0,
+            "last10": 29.0
+        },
+        Step::Api.short_name(): {
+            "unit": "Dollars",
+            "rows": [chart_row(Some(2.50), Some(2.75), Some(10.0))],
+            "median": 10.0,
+            "last10": 10.0
+        }
+    });
+
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Estimates");
+    for want in [
+        "Size",
+        "Shipped, 14 days",
+        "Estimate",
+        "Real",
+        "1.5 %",
+        "2 %",
+    ] {
+        assert!(said(&h, want), "missing {want}: {:?}", painted_words(&h));
+    }
+    assert!(!said(&h, "$2.50"));
+    let texts = texts_and_dots(&h).0;
+    let header_y = texts
+        .iter()
+        .find(|t| t.words == "Shipped, 14 days")
+        .expect("Estimates table header")
+        .rect
+        .center()
+        .y;
+    assert!(
+        !texts
+            .iter()
+            .any(|t| t.words == "Source" && (t.rect.center().y - header_y).abs() < 4.0),
+        "Estimates table should not have a Source column header"
+    );
+    assert!(said(&h, "Error: median +29 %, last 10 +29 %"));
+
+    h.get_by_label(ESTIMATES_SOURCE).click();
+    settle(&mut h);
+    h.query_all(By::new().role(Role::Button).label(Step::Api.short_name()))
+        .next()
+        .expect("Claude API credit option")
+        .click();
+    settle(&mut h);
+
+    assert!(said(&h, "$2.50"));
+    assert!(said(&h, "$3.00"));
+    assert!(!said(&h, "1.5 %"));
+    assert!(said(&h, "Error: median +10 %, last 10 +10 %"));
+    assert!(said(&h, "$0.10"));
+    assert!(said(&h, "$10"));
+
+    assert_eq!(
+        hover_lines(
+            &chart_row(Some(1.5), Some(2.25), Some(50.0)),
+            CostUnit::Dollars
+        )[2..4],
+        ["Estimate $1.50", "Real $2.25"]
+    );
+    assert_eq!(
+        hover_lines(
+            &chart_row(Some(5.0), Some(6.5), Some(30.0)),
+            CostUnit::QuotaPct
+        )[2..4],
+        ["Estimate 5 %", "Real 6.5 %"]
+    );
+    assert_eq!(
+        hover_lines(
+            &chart_row(Some(0.5), Some(1.2), Some(140.0)),
+            CostUnit::Tokens
+        )[2..4],
+        ["Estimate 500k tokens", "Real 1.2M tokens"]
+    );
+}
+
+#[test]
+fn empty_source_shows_zeros_dashes_empty_chart_and_note() {
+    let rec = Recorder::new();
+    let rows = vec![source_row(Step::Subscription, "S", 2, "1.5 %", "2 %")];
+    let mut r = with_rows(&rows);
+    set(&mut r, |s| {
+        s.orders.build = vec![Step::Api, Step::Subscription];
+        s.api_credit = true;
+    });
+
+    let mut h = running(r, &rec, WIDE);
+    fold(&mut h, "Estimates");
+    for want in [
+        "Size",
+        "Shipped, 14 days",
+        "Estimate",
+        "Real",
+        "0",
+        "–",
+        "$0.10",
+        "$1",
+        "$10",
+        "$100",
+        "0 %",
+        "No item shipped on Claude API credit in 14 days.",
+    ] {
+        assert!(said(&h, want), "missing {want}: {:?}", painted_words(&h));
+    }
+    assert!(
+        !painted_words(&h)
+            .iter()
+            .any(|w| w.starts_with("Error: median")),
         "{:?}",
         painted_words(&h)
     );

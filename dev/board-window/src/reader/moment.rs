@@ -327,7 +327,7 @@ impl Moment {
         );
         read.insert(
             "item_history".into(),
-            json!(itemcosts::history(&spent, used.week_unit)),
+            json!(itemcosts::histories(&spent, used.week_unit)),
         );
         read.insert("holds".into(), json!(held));
         read.insert("settings".into(), json!(set));

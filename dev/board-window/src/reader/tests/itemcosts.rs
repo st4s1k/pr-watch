@@ -732,3 +732,139 @@ fn start_on_and_shipped_recover_empty_source_from_session_logs() {
     );
     assert_eq!(saved["backfill-none"].source, "");
 }
+
+#[test]
+fn histories_split_by_source_with_each_sources_unit() {
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let rec = with(vec![
+        ("sub1".into(), units("S", 1, Some(1.0), Some(1.5))),
+        ("sub2".into(), units("M", 2, Some(2.0), Some(1.8))),
+        (
+            "api1".into(),
+            ItemCost {
+                source: Step::Api.word().into(),
+                size: "S".into(),
+                shipped: "2026-12-03T10:00:00Z".into(),
+                estimate_usd: Some(2.0),
+                real_usd: Some(3.0),
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "api2".into(),
+            ItemCost {
+                source: Step::Api.word().into(),
+                size: "M".into(),
+                shipped: "2026-12-04T10:00:00Z".into(),
+                estimate_usd: Some(4.0),
+                real_usd: Some(4.0),
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "quota1".into(),
+            ItemCost {
+                source: agy_claude.word().into(),
+                size: "S".into(),
+                shipped: "2026-12-05T10:00:00Z".into(),
+                estimate_quota_pct: Some(5.0),
+                real_quota_pct: Some(6.0),
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "quota2".into(),
+            ItemCost {
+                source: agy_claude.word().into(),
+                size: "M".into(),
+                shipped: "2026-12-06T10:00:00Z".into(),
+                estimate_quota_pct: Some(10.0),
+                real_quota_pct: Some(10.0),
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "tok1".into(),
+            ItemCost {
+                source: agy_gemini.word().into(),
+                size: "S".into(),
+                shipped: "2026-12-07T10:00:00Z".into(),
+                estimate_units: Some(0.5),
+                real_units: Some(0.75),
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "tok2".into(),
+            ItemCost {
+                source: agy_gemini.word().into(),
+                size: "M".into(),
+                shipped: "2026-12-08T10:00:00Z".into(),
+                estimate_units: Some(1.0),
+                real_units: Some(0.9),
+                ..ItemCost::default()
+            },
+        ),
+        (
+            "unshipped".into(),
+            ItemCost {
+                source: Step::Agy(Pool::Claude, Way::Api).word().into(),
+                size: "S".into(),
+                ..ItemCost::default()
+            },
+        ),
+    ]);
+
+    let all = histories(&rec, Some(10.0));
+    assert_eq!(all.len(), 4);
+
+    let sub = &all[Step::Subscription.short_name()];
+    assert_eq!(sub.unit, CostUnit::ClaudeWeekPct);
+    assert_eq!(sub.rows.len(), 2);
+    assert_eq!(sub.rows[0].id, "sub1");
+    assert_eq!(
+        (sub.rows[0].estimate, sub.rows[0].real),
+        (Some(0.1), Some(0.15))
+    );
+    assert_eq!(sub.rows[0].error.map(f64::round), Some(50.0));
+    assert_eq!(sub.rows[1].error.map(f64::round), Some(-10.0));
+    assert_eq!(sub.median.map(f64::round), Some(20.0));
+    assert_eq!(sub.last10.map(f64::round), Some(20.0));
+
+    let api = &all[Step::Api.short_name()];
+    assert_eq!(api.unit, CostUnit::Dollars);
+    assert_eq!(api.rows.len(), 2);
+    assert_eq!(
+        (api.rows[0].estimate, api.rows[0].real),
+        (Some(2.0), Some(3.0))
+    );
+    assert_eq!(api.rows[0].error.map(f64::round), Some(50.0));
+    assert_eq!(api.rows[1].error.map(f64::round), Some(0.0));
+    assert_eq!(api.median.map(f64::round), Some(25.0));
+    assert_eq!(api.last10.map(f64::round), Some(25.0));
+
+    let quota = &all[agy_claude.short_name()];
+    assert_eq!(quota.unit, CostUnit::QuotaPct);
+    assert_eq!(quota.rows.len(), 2);
+    assert_eq!(
+        (quota.rows[0].estimate, quota.rows[0].real),
+        (Some(5.0), Some(6.0))
+    );
+    assert_eq!(quota.rows[0].error.map(f64::round), Some(20.0));
+    assert_eq!(quota.rows[1].error.map(f64::round), Some(0.0));
+    assert_eq!(quota.median.map(f64::round), Some(10.0));
+    assert_eq!(quota.last10.map(f64::round), Some(10.0));
+
+    let tok = &all[agy_gemini.short_name()];
+    assert_eq!(tok.unit, CostUnit::Tokens);
+    assert_eq!(tok.rows.len(), 2);
+    assert_eq!(
+        (tok.rows[0].estimate, tok.rows[0].real),
+        (Some(0.5), Some(0.75))
+    );
+    assert_eq!(tok.rows[0].error.map(f64::round), Some(50.0));
+    assert_eq!(tok.rows[1].error.map(f64::round), Some(-10.0));
+    assert_eq!(tok.median.map(f64::round), Some(20.0));
+    assert_eq!(tok.last10.map(f64::round), Some(20.0));
+}

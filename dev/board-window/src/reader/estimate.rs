@@ -2,8 +2,9 @@ use super::buildcosts;
 use super::sources::{Pool, Step, Way};
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum CostUnit {
+    #[default]
     ClaudeWeekPct,
     Dollars,
     QuotaPct,

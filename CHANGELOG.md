@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Give every dev tab its own icon
+
+- **Changed** Every developer tab in the right stripe now has its own icon, so no two tabs share one when labels are hidden.
+- **Changed** Build usage uses a gauge, Jobs a list, Build notifications a bell, and Build errors a bug. Build sessions uses a terminal, Topics a notebook, and Digs a magnifier.
+
 ### Clear the shape guard's strays in cards
 
 - **Changed** Nothing changes for you. Cleared all 6 shape guard strays in `prw-cards` (`code_shape.json` `cards` down from 6 to 0).

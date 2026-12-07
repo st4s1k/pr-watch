@@ -449,6 +449,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
             settings: Some(&set),
             lane_key: "bugs",
             now: at("2026-12-05 12:00"),
+            log: &[],
         },
     );
     let est = rows[0].estimate.as_ref().unwrap();
@@ -490,6 +491,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
             settings: Some(&set),
             lane_key: "bugs",
             now: at("2026-12-05 12:00"),
+            log: &[],
         },
     );
     let fb = fallback_rows[0].estimate.as_ref().unwrap();
@@ -778,6 +780,7 @@ fn exhausted_signin_pool_writes_rest_and_falls_through_in_chain_settings_and_gat
             settings: Some(&set),
             lane_key: "bugs",
             now: before,
+            log: &[],
         },
     );
     assert_eq!(rows[0].source, Some(Step::Subscription));

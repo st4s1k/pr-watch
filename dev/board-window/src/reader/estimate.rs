@@ -28,6 +28,8 @@ pub struct SourceTotal {
 }
 
 impl Estimate {
+    pub const SMALL_PCT: f64 = 0.1;
+
     pub fn unit_of(step: Step, has_quota_pct: bool) -> CostUnit {
         match step {
             Step::Subscription => CostUnit::ClaudeWeekPct,
@@ -64,13 +66,51 @@ impl Estimate {
         }
     }
 
+    pub fn format_value(unit: CostUnit, value: f64, is_estimate: bool) -> String {
+        let tilde = if is_estimate { "~" } else { "" };
+        match unit {
+            CostUnit::ClaudeWeekPct => {
+                if value < Self::SMALL_PCT {
+                    "<0.1 %".to_string()
+                } else {
+                    format!("{tilde}{value:.1} %")
+                }
+            }
+            CostUnit::Dollars => format!("{tilde}${value:.2}"),
+            CostUnit::QuotaPct => {
+                if value < Self::SMALL_PCT {
+                    "<0.1 %".to_string()
+                } else {
+                    format!("{tilde}{} %", Self::whole_or_tenth(value))
+                }
+            }
+            CostUnit::Tokens => format!("{tilde}{}", Self::format_tokens(value)),
+        }
+    }
+
+    pub fn table_text(&self) -> Option<String> {
+        self.value.map(|v| Self::format_value(self.unit, v, true))
+    }
+
+    pub fn real_text(&self) -> Option<String> {
+        self.value.map(|v| Self::format_value(self.unit, v, false))
+    }
+
+    pub fn week_share(pct: f64) -> String {
+        if pct < Self::SMALL_PCT {
+            "under 0.1 %".to_string()
+        } else {
+            format!("about {pct:.1} %")
+        }
+    }
+
     pub fn short(&self) -> String {
         let Some(v) = self.value else {
             return format!("no estimate on {} yet", self.source.short_name());
         };
         match self.unit {
             CostUnit::ClaudeWeekPct => {
-                if v < 0.1 {
+                if v < Self::SMALL_PCT {
                     "under 0.1 % Claude week".to_string()
                 } else {
                     format!("~{v:.1} % Claude week")

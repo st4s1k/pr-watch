@@ -192,7 +192,20 @@ impl<'a> Cells<'a> {
         ui.min_rect().height()
     }
 
-    pub fn show(&self, ui: &mut Ui, kind: Cell, words: &str) {
+    fn is_quiet(&self, col: usize, words: &str) -> bool {
+        words == "unknown" || self.row.cell_quiet.get(col).copied().unwrap_or(false)
+    }
+
+    fn cell_hover(&self, col: usize, res: &egui::Response) {
+        if let Some(hover) = self.row.cell_hovers.get(col).and_then(Option::as_deref) {
+            if !hover.is_empty() {
+                let res = res.clone().on_hover_text(hover);
+                RowMenu::own_tip(&res);
+            }
+        }
+    }
+
+    pub fn show(&self, ui: &mut Ui, col: usize, kind: Cell, words: &str) {
         let (r, faded) = (self.row, self.faded);
         match kind {
             Cell::Number => {
@@ -235,12 +248,43 @@ impl<'a> Cells<'a> {
                 );
             }
             Cell::Pill if !words.is_empty() => {
+                let width = pill_width(ui.ctx(), words);
+                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
                 pill(ui, words, Self::pill_tone(words), false);
             }
             Cell::Pill => {}
             Cell::Size => self.size_pills(ui, words, r.priority.goes_first()),
             Cell::Letter => self.size_pills(ui, words, false),
-            Cell::Priority => PriorityPill(r.priority).show(ui),
+            Cell::Priority => {
+                let width = pill_width(ui.ctx(), r.priority.label());
+                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                PriorityPill(r.priority).show(ui);
+            }
+            Cell::Fixed => {
+                let ink = if self.is_quiet(col, words) {
+                    TEXT3
+                } else {
+                    TEXT2
+                };
+                let width = Widths::text(ui.ctx(), words, regular(BODY));
+                ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
+                let res = ui
+                    .add(Label::new(RichText::new(words).color(Self::fade(ink, faded))).truncate());
+                self.cell_hover(col, &res);
+            }
+            Cell::Cost => {
+                let ink = if self.is_quiet(col, words) {
+                    TEXT3
+                } else {
+                    TEXT2
+                };
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    let res = ui.add(
+                        Label::new(RichText::new(words).color(Self::fade(ink, faded))).truncate(),
+                    );
+                    self.cell_hover(col, &res);
+                });
+            }
             Cell::Quiet => {
                 Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));
             }

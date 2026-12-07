@@ -4,6 +4,8 @@ use eframe::egui::{Context, FontId};
 
 pub const NUMBER: f32 = 28.0;
 pub const CAP: f32 = 200.0;
+pub const MIN_TITLE: f32 = 60.0;
+pub const MIN_COL: f32 = 30.0;
 const TITLE: f32 = 160.0;
 const SIDES: f32 = 10.0;
 const PILL: f32 = 16.0;
@@ -92,11 +94,61 @@ impl<'a> Widths<'a> {
         {
             *l += slot;
         }
-        let spare = (room - TITLE - w.iter().sum::<f32>()).min(0.0);
-        if let Some(i) = (0..w.len()).max_by(|&a, &b| w[a].total_cmp(&w[b])) {
+        let gaps = u16::try_from(cols.len().saturating_sub(1)).map_or(0.0, f32::from) * GAP.x;
+        let has_title = cols.iter().any(|c| c.cell == Cell::Title);
+        let used = |w: &[f32]| -> f32 {
+            cols.iter()
+                .enumerate()
+                .filter(|(_, c)| c.cell != Cell::Title)
+                .map(|(i, _)| w[i].max(MIN_COL))
+                .sum()
+        };
+        let title_want = if has_title { TITLE } else { 0.0 };
+        let spare = (room - gaps - title_want - used(&w)).min(0.0);
+        if let Some(i) = (0..w.len())
+            .filter(|&i| cols[i].cell != Cell::Title)
+            .max_by(|&a, &b| w[a].total_cmp(&w[b]))
+        {
             w[i] = (w[i] + spare).max(40.0);
         }
+        let min_title = if has_title { MIN_TITLE } else { 0.0 };
+        let excess = used(&w) + gaps + min_title - room;
+        if excess > 0.0 {
+            Self::shrink_to_fit(&mut w, cols, excess);
+        }
         w
+    }
+
+    fn shrink_to_fit(w: &mut [f32], cols: &[Col], mut excess: f32) {
+        while excess > 0.5 {
+            let top = cols
+                .iter()
+                .enumerate()
+                .filter(|(i, c)| c.cell != Cell::Title && w[*i] > MIN_COL)
+                .map(|(i, _)| w[i])
+                .fold(0.0_f32, f32::max);
+            if top <= MIN_COL {
+                break;
+            }
+            let next = cols
+                .iter()
+                .enumerate()
+                .filter(|(i, c)| c.cell != Cell::Title && w[*i] < top - 0.5)
+                .map(|(i, _)| w[i])
+                .fold(MIN_COL, f32::max);
+            let at_top: Vec<usize> = cols
+                .iter()
+                .enumerate()
+                .filter(|(i, c)| c.cell != Cell::Title && w[*i] >= top - 0.5)
+                .map(|(i, _)| i)
+                .collect();
+            let count = u16::try_from(at_top.len()).map_or(1.0, f32::from);
+            let drop = (top - next).min(excess / count);
+            for i in at_top {
+                w[i] = (w[i] - drop).max(MIN_COL);
+            }
+            excess -= drop * count;
+        }
     }
 }
 

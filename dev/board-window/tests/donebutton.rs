@@ -13,11 +13,8 @@ fn row() -> DoneRow {
     DoneRow {
         day: "11-19 10:00".into(),
         title: "T".into(),
-        sha: String::new(),
-        sonar: String::new(),
-        md: String::new(),
-        size: String::new(),
         priority: prw_dev::reader::items::Priority::Medium,
+        ..DoneRow::default()
     }
 }
 

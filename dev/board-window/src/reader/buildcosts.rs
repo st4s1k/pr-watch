@@ -1231,77 +1231,90 @@ pub struct PriceOn<'a> {
     pub settings: Option<&'a Settings>,
     pub lane_key: &'a str,
     pub now: Timestamp,
+    pub log: &'a [String],
 }
 
-fn price_row(
-    row: &mut QueueRow,
+pub struct RowEstimate {
+    pub cost: Option<f64>,
+    pub window_pct: Option<f64>,
+    pub estimate: Estimate,
+}
+
+pub fn estimate_for(
     on: &PriceOn,
-    step: Step,
-    has_fallback: bool,
-    by: (&str, &str),
-    record_source: bool,
-) {
-    let (size, kind) = (
-        row.size.map_or("", Size::word),
-        row.kind.as_ref().map_or("", Kind::word),
-    );
-    row.source = record_source.then_some(step);
-    match step {
+    resolved: &super::settings::ResolvedBuild,
+    size: &str,
+    kind: &str,
+) -> RowEstimate {
+    let by = (resolved.model.as_str(), resolved.effort.as_str());
+    match resolved.step {
         Step::Subscription => {
-            let units = itemcosts::estimate(on.items, on.built, step, size, kind, by);
-            row.cost = units;
-            row.window_pct = units
+            let cloud_units = resolved
+                .cloud
+                .then(|| {
+                    super::cloudcompare::Compare::estimate(on.log, &format!("{} · {}", by.0, by.1))
+                })
+                .flatten();
+            let units = cloud_units
+                .or_else(|| itemcosts::estimate(on.items, on.built, resolved.step, size, kind, by));
+            let pct = units
                 .zip(on.unit)
                 .map(|(cost, unit)| window_pct(cost, unit));
-            row.estimate = if record_source {
-                Some(Estimate {
-                    source: step,
+            RowEstimate {
+                cost: units,
+                window_pct: pct,
+                estimate: Estimate {
+                    source: resolved.step,
                     unit: CostUnit::ClaudeWeekPct,
-                    value: row.window_pct,
-                    has_fallback,
-                })
-            } else {
-                row.window_pct.map(|pct| Estimate {
-                    source: step,
-                    unit: CostUnit::ClaudeWeekPct,
-                    value: Some(pct),
-                    has_fallback: false,
-                })
-            };
+                    value: pct,
+                    has_fallback: resolved.has_fallback,
+                },
+            }
         }
         s if s.is_api() => {
-            row.cost = None;
-            row.window_pct = None;
-            let usd = itemcosts::estimate_usd(on.items, on.built, step, size, kind, by);
-            row.estimate = Some(Estimate {
-                source: step,
-                unit: CostUnit::Dollars,
-                value: usd,
-                has_fallback,
-            });
+            let usd = itemcosts::estimate_usd(on.items, on.built, s, size, kind, by);
+            RowEstimate {
+                cost: None,
+                window_pct: None,
+                estimate: Estimate {
+                    source: s,
+                    unit: CostUnit::Dollars,
+                    value: usd,
+                    has_fallback: resolved.has_fallback,
+                },
+            }
         }
         _ => {
-            row.cost = None;
-            row.window_pct = None;
-            let pct = itemcosts::estimate_quota_pct(on.items, on.built, step, size, kind, by);
-            if pct.is_some() {
-                row.estimate = Some(Estimate {
-                    source: step,
+            let pct =
+                itemcosts::estimate_quota_pct(on.items, on.built, resolved.step, size, kind, by);
+            let estimate = if pct.is_some() {
+                Estimate {
+                    source: resolved.step,
                     unit: CostUnit::QuotaPct,
                     value: pct,
-                    has_fallback,
-                });
+                    has_fallback: resolved.has_fallback,
+                }
             } else {
-                let tokens = itemcosts::estimate(on.items, on.built, step, size, kind, by);
-                row.estimate = Some(Estimate {
-                    source: step,
+                let tokens = itemcosts::estimate(on.items, on.built, resolved.step, size, kind, by);
+                Estimate {
+                    source: resolved.step,
                     unit: CostUnit::Tokens,
                     value: tokens,
-                    has_fallback,
-                });
+                    has_fallback: resolved.has_fallback,
+                }
+            };
+            RowEstimate {
+                cost: None,
+                window_pct: None,
+                estimate,
             }
         }
     }
+}
+
+fn set_time_and_building(row: &mut QueueRow, on: &PriceOn) {
+    let size = row.size.map_or("", Size::word);
+    let kind = row.kind.as_ref().map_or("", Kind::word);
     row.minutes = minutes_of(on.built, size, kind)
         .or(on.usual)
         .filter(|m| *m != 0.0);
@@ -1316,22 +1329,67 @@ fn price_row(
 
 pub fn price_on(rows: &mut [QueueRow], on: &PriceOn) {
     for row in rows.iter_mut() {
-        let size = row.size.map_or("", Size::word);
-        let (step, has_fallback, by, record_source) = if let Some(s) = on.settings {
-            let (step, has_fallback) = s.first_step(on.lane_key, "build", size, on.now);
-            let lane = s.lanes.get(on.lane_key).cloned().unwrap_or_default();
-            let by = lane.resolved(&s.by_size, step.word(), "build", size);
-            (step, has_fallback, by, true)
+        let (size, kind) = (
+            row.size.map_or("", Size::word),
+            row.kind.as_ref().map_or("", Kind::word),
+        );
+        if let Some(s) = on.settings {
+            match s.build_step(on.lane_key, row.size, on.now) {
+                Ok(resolved) => {
+                    let priced = estimate_for(on, &resolved, size, kind);
+                    row.source = Some(resolved.step);
+                    row.model = Some(resolved.model);
+                    row.effort = Some(resolved.effort);
+                    row.cost = priced.cost;
+                    row.window_pct = priced.window_pct;
+                    row.estimate = Some(priced.estimate);
+                    row.unknown_why = None;
+                }
+                Err(why) => {
+                    row.source = None;
+                    row.model = None;
+                    row.effort = None;
+                    row.cost = None;
+                    row.window_pct = None;
+                    row.estimate = None;
+                    row.unknown_why = Some(why.to_string());
+                }
+            }
         } else {
-            let by = LaneSet::default().resolved(
-                &BySizes::default(),
-                Step::Subscription.word(),
-                "build",
-                size,
-            );
-            (Step::Subscription, false, by, false)
-        };
-        price_row(row, on, step, has_fallback, (&by.0, &by.1), record_source);
+            row.source = None;
+            row.model = None;
+            row.effort = None;
+            row.estimate = None;
+            row.unknown_why = Some(if row.size.is_none() {
+                "No size on this item.".to_string()
+            } else {
+                "Settings were not read.".to_string()
+            });
+            if row.size.is_some() {
+                let by = LaneSet::default().resolved(
+                    &BySizes::default(),
+                    Step::Subscription.word(),
+                    "build",
+                    size,
+                );
+                let units = itemcosts::estimate(
+                    on.items,
+                    on.built,
+                    Step::Subscription,
+                    size,
+                    kind,
+                    (&by.0, &by.1),
+                );
+                row.cost = units;
+                row.window_pct = units
+                    .zip(on.unit)
+                    .map(|(cost, unit)| window_pct(cost, unit));
+            } else {
+                row.cost = None;
+                row.window_pct = None;
+            }
+        }
+        set_time_and_building(row, on);
     }
 }
 
@@ -1353,12 +1411,34 @@ pub fn price(
         settings: None,
         lane_key: "",
         now: Timestamp::now(),
+        log: &[],
     };
     for row in rows.iter_mut() {
-        let size = row.size.map_or("", Size::word);
+        let (size, kind) = (
+            row.size.map_or("", Size::word),
+            row.kind.as_ref().map_or("", Kind::word),
+        );
         let by = set
             .0
             .resolved(set.1, Step::Subscription.word(), "build", size);
-        price_row(row, &on, Step::Subscription, false, (&by.0, &by.1), false);
+        let units = itemcosts::estimate(
+            on.items,
+            on.built,
+            Step::Subscription,
+            size,
+            kind,
+            (&by.0, &by.1),
+        );
+        row.cost = units;
+        row.window_pct = units
+            .zip(on.unit)
+            .map(|(cost, unit)| window_pct(cost, unit));
+        row.estimate = row.window_pct.map(|pct| Estimate {
+            source: Step::Subscription,
+            unit: CostUnit::ClaudeWeekPct,
+            value: Some(pct),
+            has_fallback: false,
+        });
+        set_time_and_building(row, &on);
     }
 }

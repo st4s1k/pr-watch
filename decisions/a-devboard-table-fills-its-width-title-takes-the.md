@@ -17,3 +17,4 @@ limit on the width of the name column, title column can use up as much as possib
 limited"; 01:32, "Yes, 200 px" to [nested-table-width-1]. Tools item nested-table-width.
 Then (2026-11-15, 12:29). A Parked row with a long reason squeezed Title to about 70 px. The maintainer, "yes" to
 [parked-name-1], the same cap for "Waits for".
+Then (2026-12-03). Queue, Done, and Parked tables carry `Model`, `Effort`, and `Est.` or `Used` after `Size`, each at its fitted width.

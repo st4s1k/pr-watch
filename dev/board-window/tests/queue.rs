@@ -41,6 +41,7 @@ fn no_prices() -> Prices<'static> {
         tools_ran: None,
         tools_spent: None,
         settings: None,
+        log: &[],
     }
 }
 
@@ -472,6 +473,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
         tools_ran: None,
         tools_spent: None,
         settings: None,
+        log: &[],
     };
     let rows = lane(&t, "bugs", &[], &prices);
     let r = &rows.rows[0];
@@ -523,6 +525,7 @@ fn three_s_bug_builds_give_their_middle_cost() {
             tools_ran: None,
             tools_spent: None,
             settings: None,
+            log: &[],
         },
     );
     assert_eq!(
@@ -550,6 +553,7 @@ fn the_building_item_has_spent_and_ran() {
             tools_ran: None,
             tools_spent: None,
             settings: None,
+            log: &[],
         },
     );
     let (first, second) = (&rows.rows[0], &rows.rows[1]);
@@ -633,6 +637,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         tools_ran: Some(7),
         tools_spent: Some(0.5),
         settings: None,
+        log: &[],
     };
     let read = |record: &_| {
         queue::read(&mut Kept::default(), t.path(), &[], record, &prices, now())
@@ -666,6 +671,7 @@ fn the_tools_rows_are_read_from_dev_queue_tools_and_priced_like_the_others() {
         tools_ran: None,
         tools_spent: None,
         settings: None,
+        log: &[],
     };
     let rows = queue::read(
         &mut Kept::default(),
@@ -1243,6 +1249,7 @@ fn queue_row_shows_first_ready_source_and_falls_back_when_resting() {
         tools_ran: None,
         tools_spent: None,
         settings: Some(&set),
+        log: &[],
     };
     let rows = lane(&t, "bugs", &[], &prices);
     let r = &rows.rows[0];
@@ -1271,6 +1278,7 @@ fn queue_row_shows_first_ready_source_and_falls_back_when_resting() {
         tools_ran: None,
         tools_spent: None,
         settings: Some(&set),
+        log: &[],
     };
     let rows = lane(&t, "bugs", &[], &prices);
     let r = &rows.rows[0];
@@ -1336,4 +1344,307 @@ fn pre_migration_drifted_and_two_file_items_read_their_legacy_content() {
     );
     let after = rows.rows.iter().find(|r| r.id == "after").unwrap();
     assert_eq!(after.waits, "");
+}
+
+#[test]
+fn queue_table_shows_model_effort_and_estimates_for_each_source() {
+    use prw_dev::reader::buildcosts::{price_on, PriceOn};
+    use prw_dev::reader::estimate::{CostUnit, Estimate};
+    use prw_dev::reader::settings::{RunsWhere, Settings, Source};
+    use prw_dev::reader::sources::{Pool, Step, Way};
+
+    let set = Settings::default();
+    let built_rows = [
+        Built {
+            model: "sonnet".into(),
+            effort: "low".into(),
+            ..built(3.0, "S", "fix", Some(10.0))
+        },
+        Built {
+            model: "opus".into(),
+            effort: "high".into(),
+            ..built(24.0, "XL", "feature", Some(30.0))
+        },
+    ];
+    let mut rows = vec![
+        QueueRow {
+            id: "small".into(),
+            title: "Small fix".into(),
+            size: Some(Size::S),
+            kind: Some(Kind::Other("fix".into())),
+            priority: Priority::High,
+            ..QueueRow::default()
+        },
+        QueueRow {
+            id: "large".into(),
+            title: "Large feature".into(),
+            size: Some(Size::XL),
+            kind: Some(Kind::Feature),
+            priority: Priority::High,
+            ..QueueRow::default()
+        },
+    ];
+    price_on(
+        &mut rows,
+        &PriceOn {
+            built: &built_rows,
+            items: &NONE,
+            usual: None,
+            unit: Some(10.0),
+            building: None,
+            settings: Some(&set),
+            lane_key: "",
+            now: now(),
+            log: &[],
+        },
+    );
+    assert_eq!(rows[0].model.as_deref(), Some("sonnet"));
+    assert_eq!(rows[0].effort.as_deref(), Some("low"));
+    assert_eq!(
+        rows[0]
+            .estimate
+            .as_ref()
+            .and_then(Estimate::table_text)
+            .as_deref(),
+        Some("~0.3 %")
+    );
+    assert_eq!(rows[1].model.as_deref(), Some("opus"));
+    assert_eq!(rows[1].effort.as_deref(), Some("high"));
+    assert_eq!(
+        rows[1]
+            .estimate
+            .as_ref()
+            .and_then(Estimate::table_text)
+            .as_deref(),
+        Some("~2.4 %")
+    );
+
+    let mut read = saved();
+    common::queue(&mut read, "queue", |q| q.rows = rows.clone());
+    let h = common::drawn_from(Board::new(read), WIDE);
+    let frame = common::card(&h, "FEATURES QUEUE").frame;
+    for word in [
+        "Model", "Effort", "Est.", "sonnet", "low", "~0.3 %", "opus", "high", "~2.4 %",
+    ] {
+        assert!(
+            h.query_all_by_label(word)
+                .any(|n| frame.contains(n.rect().center())),
+            "missing {word} in FEATURES QUEUE"
+        );
+    }
+
+    let under = Estimate {
+        source: Step::Subscription,
+        unit: CostUnit::ClaudeWeekPct,
+        value: Some(0.04),
+        has_fallback: false,
+    };
+    assert_eq!(under.table_text().as_deref(), Some("<0.1 %"));
+    assert_eq!(under.short(), "under 0.1 % Claude week");
+
+    let api = Estimate {
+        source: Step::Api,
+        unit: CostUnit::Dollars,
+        value: Some(1.2),
+        has_fallback: false,
+    };
+    assert_eq!(api.table_text().as_deref(), Some("~$1.20"));
+    assert_eq!(api.real_text().as_deref(), Some("$1.20"));
+
+    let quota = Estimate {
+        source: Step::Agy(Pool::Gemini, Way::Subscription),
+        unit: CostUnit::QuotaPct,
+        value: Some(4.0),
+        has_fallback: false,
+    };
+    assert_eq!(quota.table_text().as_deref(), Some("~4 %"));
+
+    let tokens = Estimate {
+        source: Step::Agy(Pool::Gemini, Way::Subscription),
+        unit: CostUnit::Tokens,
+        value: Some(0.12),
+        has_fallback: false,
+    };
+    assert_eq!(tokens.table_text().as_deref(), Some("~120k tokens"));
+
+    let mut cloud_set = Settings::default();
+    if let Some(lane) = cloud_set.lanes.get_mut("") {
+        lane.runs_on = Ok(RunsWhere::Cloud);
+        lane.source = Ok(Source::Subscription);
+    }
+    let cloud_log = vec![
+        "2026-10-30 09:00 [queue]   build session: READY abc1234 One · 5.00 M units (3 replies) · sonnet · low · workflows off".to_string(),
+    ];
+    let mut cloud_rows = vec![QueueRow {
+        id: "cloud-one".into(),
+        title: "Cloud item".into(),
+        size: Some(Size::S),
+        kind: Some(Kind::Feature),
+        ..QueueRow::default()
+    }];
+    price_on(
+        &mut cloud_rows,
+        &PriceOn {
+            built: &built_rows,
+            items: &NONE,
+            usual: None,
+            unit: Some(10.0),
+            building: None,
+            settings: Some(&cloud_set),
+            lane_key: "",
+            now: now(),
+            log: &cloud_log,
+        },
+    );
+    assert_eq!(
+        cloud_rows[0]
+            .estimate
+            .as_ref()
+            .and_then(Estimate::table_text)
+            .as_deref(),
+        Some("~0.5 %")
+    );
+}
+
+#[test]
+fn queue_table_shows_unknown_with_hover_when_size_missing_or_settings_unread() {
+    use prw_dev::reader::buildcosts::{price_on, PriceOn};
+    use prw_dev::reader::settings::Settings;
+
+    let set = Settings::default();
+    let mut no_size = vec![QueueRow {
+        id: "nosize".into(),
+        title: "No size item".into(),
+        size: None,
+        kind: Some(Kind::Feature),
+        ..QueueRow::default()
+    }];
+    price_on(
+        &mut no_size,
+        &PriceOn {
+            built: &[],
+            items: &NONE,
+            usual: None,
+            unit: Some(10.0),
+            building: None,
+            settings: Some(&set),
+            lane_key: "",
+            now: now(),
+            log: &[],
+        },
+    );
+    assert_eq!(no_size[0].model, None);
+    assert_eq!(no_size[0].effort, None);
+    assert_eq!(no_size[0].estimate, None);
+    assert_eq!(
+        no_size[0].unknown_why.as_deref(),
+        Some("No size on this item.")
+    );
+
+    let mut unread = Settings::default();
+    unread.lanes.get_mut("").unwrap().source = Err("state/sessions.json does not parse".into());
+    let mut bad_rows = vec![QueueRow {
+        id: "badset".into(),
+        title: "Unread settings item".into(),
+        size: Some(Size::S),
+        kind: Some(Kind::Feature),
+        ..QueueRow::default()
+    }];
+    price_on(
+        &mut bad_rows,
+        &PriceOn {
+            built: &[],
+            items: &NONE,
+            usual: None,
+            unit: Some(10.0),
+            building: None,
+            settings: Some(&unread),
+            lane_key: "",
+            now: now(),
+            log: &[],
+        },
+    );
+    assert_eq!(bad_rows[0].model, None);
+    assert_eq!(bad_rows[0].effort, None);
+    assert!(bad_rows[0]
+        .unknown_why
+        .as_deref()
+        .unwrap()
+        .contains("does not parse"));
+
+    let mut read = saved();
+    common::queue(&mut read, "queue", |q| {
+        q.rows = vec![no_size[0].clone(), bad_rows[0].clone()];
+    });
+    let mut h = common::drawn_from(Board::new(read), WIDE);
+    let frame = common::card(&h, "FEATURES QUEUE").frame;
+    let unknowns: Vec<_> = h
+        .query_all(By::new().label("unknown").role(Role::Label))
+        .filter(|n| frame.contains(n.rect().center()))
+        .map(|n| n.rect())
+        .collect();
+    assert_eq!(unknowns.len(), 6, "Model, Effort and Est. for both rows");
+    h.hover_at(unknowns[0].center());
+    settle(&mut h);
+    assert!(
+        h.query_all_by_label("No size on this item.")
+            .next()
+            .is_some(),
+        "hover explains why the value is unknown"
+    );
+}
+
+#[test]
+fn queue_table_sorts_est_by_number_not_text() {
+    use prw_dev::reader::estimate::{CostUnit, Estimate};
+    use prw_dev::reader::sources::Step;
+
+    let row = |id: &str, title: &str, value: Option<f64>| QueueRow {
+        id: id.into(),
+        title: title.into(),
+        size: Some(Size::M),
+        kind: Some(Kind::Feature),
+        model: Some("sonnet".into()),
+        effort: Some("medium".into()),
+        estimate: value.map(|v| Estimate {
+            source: Step::Subscription,
+            unit: CostUnit::ClaudeWeekPct,
+            value: Some(v),
+            has_fallback: false,
+        }),
+        ..QueueRow::default()
+    };
+    let mut read = saved();
+    common::queue(&mut read, "queue", |q| {
+        q.rows = vec![
+            row("r-big", "Big cost", Some(10.0)),
+            row("r-unk", "Unknown cost", None),
+            row("r-mid", "Mid cost", Some(2.4)),
+            row("r-low", "Low cost", Some(0.3)),
+            row("r-tiny", "Tiny cost", Some(0.05)),
+        ];
+    });
+    let mut b = Board::new(read);
+    b.rows.insert("FEATURES QUEUE".into(), 10);
+    b.selected = Some("FEATURES QUEUE".into());
+    let mut h = common::drawn_from(b, WIDE);
+    let frame = common::card(&h, "FEATURES QUEUE").frame;
+    let est_head = h
+        .query_all(By::new().label("Est.").role(Role::Button))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("Est. header");
+    est_head.click();
+    settle(&mut h);
+    let y_of = |title: &str| {
+        h.query_all_by_label(title)
+            .find(|n| frame.contains(n.rect().center()))
+            .unwrap_or_else(|| panic!("no row {title}"))
+            .rect()
+            .center()
+            .y
+    };
+    assert!(y_of("Tiny cost") < y_of("Low cost"));
+    assert!(y_of("Low cost") < y_of("Mid cost"));
+    assert!(y_of("Mid cost") < y_of("Big cost"));
+    assert!(y_of("Big cost") < y_of("Unknown cost"));
 }

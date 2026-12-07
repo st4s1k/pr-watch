@@ -32,11 +32,26 @@ pub enum Cell {
     Size,
     Letter,
     Priority,
+    Fixed,
+    Cost,
     Quiet,
     Time,
     Hash,
     Commit,
     Name,
+}
+
+impl Cell {
+    fn is_centered(self) -> bool {
+        matches!(
+            self,
+            Cell::Priority | Cell::Size | Cell::Letter | Cell::Pill | Cell::Fixed
+        )
+    }
+
+    fn is_right(self) -> bool {
+        matches!(self, Cell::Number | Cell::Mark | Cell::Cost)
+    }
 }
 
 pub struct Col<'a> {
@@ -84,6 +99,8 @@ pub struct Row {
     pub url: String,
     pub parts: Option<PartsRow>,
     pub cut: Option<RowCut>,
+    pub cell_hovers: Vec<Option<String>>,
+    pub cell_quiet: Vec<bool>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -129,16 +146,16 @@ fn open_id(key: &str, title: &str) -> Id {
 fn column(c: &Col, fitted: f32) -> Column {
     match c.cell {
         Cell::Title => Column::remainder()
-            .at_least(60.0)
+            .at_least(widths::MIN_TITLE)
             .clip(true)
             .resizable(false),
         Cell::Name | Cell::Quiet => Column::initial(fitted)
-            .at_least(30.0)
+            .at_least(widths::MIN_COL)
             .at_most(widths::CAP.max(fitted))
             .clip(true)
             .resizable(true),
         _ => Column::initial(fitted)
-            .at_least(30.0)
+            .at_least(widths::MIN_COL)
             .clip(true)
             .resizable(true),
     }
@@ -257,16 +274,18 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                 h.col(|ui| {
                     head_cell(ui);
                     if c.cell == Cell::Number {
-                        let head = prw_ui::controls::button(
-                            RichText::new(c.name).font(regular(SMALL)).color(TEXT3),
-                        )
-                        .frame(false);
-                        if ui.add(head).on_hover_text("Queue order").clicked() && armed {
-                            b.sorts.off(t.key);
-                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            let head = prw_ui::controls::button(
+                                RichText::new(c.name).font(regular(SMALL)).color(TEXT3),
+                            )
+                            .frame(false);
+                            if ui.add(head).on_hover_text("Queue order").clicked() && armed {
+                                b.sorts.off(t.key);
+                            }
+                        });
                         return;
                     }
-                    let side = if c.cell == Cell::Mark {
+                    let side = if c.cell.is_right() {
                         Layout::right_to_left(Align::Center)
                     } else {
                         Layout::left_to_right(Align::Center)
@@ -278,8 +297,13 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             .filter(|(col, _)| *col == i)
                             .map(|(_, up)| *up);
                         let colour = if sorted_here.is_some() { TEXT2 } else { TEXT3 };
-                        if matches!(c.cell, Cell::Size | Cell::Letter) {
-                            let own = Widths::text(&ctx, c.name, regular(SMALL));
+                        if c.cell.is_centered() {
+                            let own = Widths::text(&ctx, c.name, regular(SMALL))
+                                + if sorted_here.is_some() {
+                                    11.0 + ui.spacing().item_spacing.x
+                                } else {
+                                    0.0
+                                };
                             ui.add_space(((ui.available_width() - own) / 2.0).max(0.0));
                         }
                         let name = prw_ui::controls::button(
@@ -361,13 +385,13 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                             } else {
                                 let mut draw = |ui: &mut Ui| {
                                     if room == 0.0 {
-                                        return cells.show(ui, kind, cell);
+                                        return cells.show(ui, c, kind, cell);
                                     }
                                     let line = Layout::left_to_right(Align::Center);
                                     let words =
                                         vec2((ui.available_width() - room).max(0.0), closed);
                                     ui.allocate_ui_with_layout(words, line, |ui| {
-                                        cells.show(ui, kind, cell);
+                                        cells.show(ui, c, kind, cell);
                                     });
                                     if acts {
                                         ui.with_layout(line, |ui| {

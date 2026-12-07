@@ -218,13 +218,11 @@ impl FlightPart {
     }
 
     fn share(units: Option<f64>, unit: Option<f64>) -> String {
-        units.zip(unit.filter(|u| *u > 0.0)).map_or(
-            "not known yet".to_string(),
-            |(u, unit)| match u / unit {
-                x if x < 0.1 => "under 0.1 %".to_string(),
-                x => format!("about {x:.1} %"),
-            },
-        )
+        units
+            .zip(unit.filter(|u| *u > 0.0))
+            .map_or("not known yet".to_string(), |(u, unit)| {
+                crate::reader::estimate::Estimate::week_share(u / unit)
+            })
     }
 
     fn this_build(f: &Flight, row: Option<&QueueRow>, unit: Option<f64>) -> String {

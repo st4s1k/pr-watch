@@ -361,6 +361,7 @@ impl Moment {
             tools_ran: tools_build.map(|s| s.minutes),
             tools_spent,
             settings: Some(&set),
+            log: &log,
         };
         let queues = queue::read(kept, tools, &runners, &record, &prices, now);
         let queued: Vec<(&str, usize)> =
@@ -382,7 +383,8 @@ impl Moment {
         rows.extend(stuck::net_failed(&state));
         rows.extend(stuck::compact_failed(&state));
         let lock = originlock::read(kept, &state, now.as_second());
-        let made = done::read(kept, tools);
+        let mut made = done::read(kept, tools);
+        done::price(&mut made.lanes, &prices, now);
         let lanes = made
             .lanes
             .iter()
@@ -398,7 +400,8 @@ impl Moment {
                     .collect(),
             ),
         );
-        let (parked, later) = (parked::read(kept, tools), later::read(kept, tools));
+        let (mut parked, later) = (parked::read(kept, tools), later::read(kept, tools));
+        parked::price(&mut parked, &prices, now);
         let waiting = waiting::read(&parked);
         let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner, &held);
         let shares = match table {

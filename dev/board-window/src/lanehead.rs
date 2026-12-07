@@ -21,6 +21,7 @@ struct Counts {
     urgent: usize,
     done: Option<usize>,
     parked: usize,
+    held: usize,
     later: usize,
 }
 
@@ -68,6 +69,16 @@ impl LaneHead {
         }
     }
 
+    fn held_fact(count: usize) -> Fact {
+        match count {
+            0 => fact(0, "held", Tone::Plain),
+            n => Fact {
+                lit: true,
+                ..fact(n, "held", Tone::Warn)
+            },
+        }
+    }
+
     fn later_fact(count: usize) -> Fact {
         match count {
             0 => fact(0, "later", Tone::Plain),
@@ -91,6 +102,7 @@ impl LaneHead {
         facts.extend(Self::urgent_fact(c.urgent));
         facts.push(Self::done_fact(c.done));
         facts.push(Self::parked_fact(c.parked));
+        facts.push(Self::held_fact(c.held));
         facts.push(Self::later_fact(c.later));
         facts
     }
@@ -102,6 +114,7 @@ impl LaneHead {
             urgent: waiting().filter(|x| x.priority == Priority::Urgent).count(),
             done: l.done.as_ref().ok().map(Vec::len),
             parked: l.parked.rows.len(),
+            held: waiting().filter(|x| x.held()).count(),
             later: l.later.rows.len(),
         }
     }
@@ -249,11 +262,16 @@ impl LaneHead {
 
     pub fn totals(lanes: &[Lane], r: &serde_json::Value) -> Vec<Fact> {
         let each: Vec<_> = lanes.iter().map(Self::lane_counts).collect();
+        let in_flight_urgent = lanes
+            .iter()
+            .filter(|l| Self::item(l).is_some_and(|f| f.priority == Priority::Urgent))
+            .count();
         let counts = Self::counts(&Counts {
             waiting: each.iter().map(|c| c.waiting).sum(),
-            urgent: each.iter().map(|c| c.urgent).sum(),
+            urgent: each.iter().map(|c| c.urgent).sum::<usize>() + in_flight_urgent,
             done: Self::done_total(lanes),
             parked: each.iter().map(|c| c.parked).sum(),
+            held: each.iter().map(|c| c.held).sum(),
             later: each.iter().map(|c| c.later).sum(),
         });
         let rows: Vec<QueueRow> = lanes
@@ -315,9 +333,13 @@ impl LaneHead {
                 .filter(|full| *full != words)
         });
         let facts = Self::with_totals(Self::counts(&Self::lane_counts(l)), &l.queue.rows, r);
+        let urgent_flight = Self::item(l)
+            .map(|f| f.priority)
+            .filter(|p| *p == Priority::Urgent);
         Head::new(l.title, l.name)
             .pill(words, tone, busy)
             .pill_tip(tip.unwrap_or_default())
+            .priority_pill(urgent_flight)
             .facts(facts)
             .icon(Some(Self::icon(l.key)))
             .column(Column::Full)

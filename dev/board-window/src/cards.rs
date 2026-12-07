@@ -1,5 +1,7 @@
 use crate::icons::Icon;
 use crate::parts::{facts, pill_within, record, Fact};
+use crate::prioritypill::PriorityPill;
+use crate::reader::items::Priority;
 use crate::theme::{semibold, Tone, LINE, TEXT, TEXT2, TEXT3, TITLE};
 use crate::Board;
 use eframe::egui::{
@@ -34,6 +36,7 @@ pub struct Head<'a> {
     pub after: Option<&'a dyn Fn(&mut Ui)>,
     pub pill: Option<(String, Tone, bool)>,
     pub pill_tip: String,
+    pub priority_pill: Option<Priority>,
     pub facts: Vec<Fact>,
     pub icon: Option<Icon>,
     pub title_colour: Option<Color32>,
@@ -51,6 +54,7 @@ impl<'a> Head<'a> {
             after: None,
             pill: None,
             pill_tip: String::new(),
+            priority_pill: None,
             facts: vec![],
             icon: None,
             title_colour: None,
@@ -111,6 +115,12 @@ impl<'a> Head<'a> {
     #[must_use]
     pub fn pill_tip(mut self, tip: impl Into<String>) -> Self {
         self.pill_tip = tip.into();
+        self
+    }
+
+    #[must_use]
+    pub fn priority_pill(mut self, priority: Option<Priority>) -> Self {
+        self.priority_pill = priority;
         self
     }
 
@@ -192,6 +202,9 @@ pub(crate) fn header(
         if !head.pill_tip.is_empty() {
             res.on_hover_text(&head.pill_tip);
         }
+    }
+    if let Some(priority) = head.priority_pill {
+        PriorityPill(priority).show(&mut inner);
     }
     let after = inner.cursor().min.x;
     inner.with_layout(Layout::right_to_left(Align::Center), |ui| {

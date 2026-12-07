@@ -67,6 +67,10 @@ impl QueueRow {
         self.source.is_none_or(|s| s == Step::Subscription)
     }
 
+    pub fn held(&self) -> bool {
+        !self.waits.is_empty()
+    }
+
     pub fn left_cost(&self) -> f64 {
         if self.building {
             0.0

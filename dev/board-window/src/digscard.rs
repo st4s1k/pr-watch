@@ -1,6 +1,5 @@
 use crate::cards::{section, Head};
 use crate::controls::{Controls, Kind};
-use crate::icons::Icon;
 use crate::loops::digs::{Dig, Real};
 use crate::parts::{fact, Fact};
 use crate::read::{job_session, usage};
@@ -11,6 +10,7 @@ use crate::theme::{
 };
 use crate::Board;
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextWrapMode, Ui, UiBuilder};
+use prw_ui::icons::Icon;
 
 pub struct DigsCard;
 
@@ -136,7 +136,7 @@ impl DigsCard {
         let gate = usage(&b.read).held;
         let head = Head::new(Self::KEY, "Digs")
             .facts(Self::heading_facts(&all, minutes, gate.as_ref()))
-            .icon(Some(Icon::Log));
+            .icon(Some(Icon::Logs));
         section(ui, b, false, &head, |_, _| {}, Self::body);
     }
 
@@ -174,7 +174,7 @@ impl DigsCard {
             if Controls::action(
                 &mut inner,
                 b,
-                Icon::Session,
+                Icon::Sessions,
                 "Session",
                 &d.topic,
                 Kind::Plain,
@@ -185,7 +185,7 @@ impl DigsCard {
             if Controls::action(
                 &mut inner,
                 b,
-                Icon::Log,
+                Icon::Logs,
                 "Log",
                 &d.topic,
                 Kind::Plain,

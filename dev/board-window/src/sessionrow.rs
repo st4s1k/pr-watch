@@ -1,6 +1,5 @@
 use crate::cells::ROW_HIGH;
 use crate::controls::{dot, Controls};
-use crate::icons::Icon;
 use crate::run::Cmd;
 use crate::sessionview::Target;
 use crate::theme::{regular, RED, SMALL, TEXT, TEXT3};
@@ -9,6 +8,7 @@ use eframe::egui::{
     self, containers::Sides, vec2, Align, Color32, Context, FontId, Label, Layout, RichText,
     TextStyle, Ui,
 };
+use prw_ui::icons::Icon;
 use std::cell::RefCell;
 
 pub enum End<'a> {
@@ -60,7 +60,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
                     if Controls::quiet_why(
                         ui,
                         &mut b.borrow_mut(),
-                        Icon::Session,
+                        Icon::Sessions,
                         "Session",
                         owner,
                         None,
@@ -114,7 +114,7 @@ pub fn session_row(ui: &mut Ui, b: &mut Board, r: SessionRow) {
     });
     if let End::Menu(way, cmd) = &end {
         scope.response.container_context_menu(|ui| {
-            if ui.button(*way).clicked() {
+            if prw_ui::controls::menu_item(ui, *way).clicked() {
                 b.borrow_mut().press(*way, cmd.clone());
             }
         });

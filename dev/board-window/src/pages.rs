@@ -1,8 +1,8 @@
 use crate::controls::Controls;
-use crate::icons::Icon;
 use crate::theme::{regular, SMALL, TEXT3};
 use crate::Board;
 use eframe::egui::{Align, Layout, RichText, Ui};
+use prw_ui::icons::Icon;
 
 const PICKS: [&str; 5] = ["4", "6", "8", "10", "all"];
 

@@ -3,7 +3,6 @@ use crate::cells::ROW_HIGH;
 use crate::cmds::files::alive;
 use crate::cmds::livestream::parse_step;
 use crate::controls::Controls;
-use crate::icons::Icon;
 use crate::reader::sessions::{On, Own, RunnerSession};
 use crate::reader::transcripts::{logs_of, record_of};
 use crate::steps::{self, Step, Tone};
@@ -13,6 +12,7 @@ use crate::Board;
 use eframe::egui::{
     self, scroll_area::ScrollSource, vec2, Align, Label, Layout, RichText, ScrollArea, Ui,
 };
+use prw_ui::icons::Icon;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::io::{Read, Seek, SeekFrom};
@@ -317,7 +317,7 @@ impl View {
             false,
             &Head::new(KEY, &title),
             |ui, b| {
-                if Controls::quiet(ui, b, Icon::Close, "Close", "session", true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Cross, "Close", "session", true, vec![]) {
                     b.session = None;
                 }
             },

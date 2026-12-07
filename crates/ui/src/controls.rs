@@ -1,4 +1,4 @@
-use crate::theme::{self, regular, Palette, BODY, SMALL};
+use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
 use egui::{
     self, accesskit::Role, pos2, vec2, Color32, Context, Id, Image, Rect, Response, RichText,
     Sense, Stroke, Ui, WidgetInfo,
@@ -44,6 +44,71 @@ pub fn button_face<'a>(icon: Image<'a>, words: &str, kind: Kind, t: &Palette) ->
 pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Response {
     let t = theme::tokens(ui.ctx());
     ui.add(button_face(icon, words, kind, t))
+}
+
+const QUIET_PAD: f32 = (CONTROL_HIGH - ICON_BOX) / 2.0;
+
+pub fn row_button(
+    ui: &mut Ui,
+    icon: Image<'_>,
+    words: &str,
+    enabled: bool,
+    tip: &str,
+    why: Option<&str>,
+) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let face = image_button(icon, RichText::new(words).color(t.muted))
+        .image_tint_follows_text_color(true)
+        .frame_when_inactive(theme::forced_hover(ui.ctx()));
+    let mut res = ui.add_enabled(enabled, face);
+    if !tip.is_empty() {
+        res = crate::widgets::tooltip(res, tip);
+    }
+    if let Some(why) = why.filter(|w| !w.is_empty()) {
+        res = res.on_disabled_hover_text(why);
+    }
+    res
+}
+
+pub fn quiet_button(
+    ui: &mut Ui,
+    icon: Image<'_>,
+    name: &str,
+    tip: &str,
+    enabled: bool,
+    why: Option<&str>,
+) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let face = egui::Button::image(icon.tint(t.muted))
+        .image_tint_follows_text_color(true)
+        .frame_when_inactive(theme::forced_hover(ui.ctx()))
+        .min_size(vec2(CONTROL_HIGH, CONTROL_HIGH));
+    let pad = vec2(QUIET_PAD, QUIET_PAD);
+    let mut res = ui
+        .scope(|ui| {
+            ui.spacing_mut().button_padding = pad;
+            ui.add_enabled(enabled, face)
+        })
+        .inner;
+    if !tip.is_empty() {
+        res = crate::widgets::tooltip(res, tip);
+    }
+    if let Some(why) = why.filter(|w| !w.is_empty()) {
+        res = res.on_disabled_hover_text(why);
+    }
+    res.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
+    res
+}
+
+pub fn menu_item(ui: &mut Ui, words: &str) -> Response {
+    ui.add(button(words))
+}
+
+pub fn word_button(ui: &mut Ui, words: &str, colour: Color32) -> Response {
+    ui.add(
+        button(RichText::new(words).color(colour))
+            .frame_when_inactive(theme::forced_hover(ui.ctx())),
+    )
 }
 
 pub fn walk(ui: &mut Ui, icon: Image<'_>, words: &str, before: bool) -> bool {

@@ -1,4 +1,3 @@
-use crate::icons::Icon;
 use crate::parts::{facts, pill_within, record, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
@@ -9,6 +8,7 @@ use eframe::egui::{
     Margin, Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder,
 };
 use num_traits::ToPrimitive;
+use prw_ui::icons::Icon;
 use std::f32::consts::FRAC_PI_2;
 
 pub const SIDE: i8 = 16;
@@ -141,7 +141,8 @@ fn chevron_at(ui: &mut Ui, openness: f32, size: f32, title: &str) -> Response {
         )
     });
     let colour = if res.hovered() { TEXT } else { TEXT3 };
-    egui::Image::new(Icon::Right.source())
+    Icon::Right
+        .image(size)
         .tint(colour)
         .rotate(openness * FRAC_PI_2, vec2(0.5, 0.5))
         .paint_at(ui, Rect::from_center_size(rect.center(), vec2(size, size)));
@@ -185,7 +186,7 @@ pub(crate) fn header(
         .title_colour
         .unwrap_or(if level == Level::Part { TEXT2 } else { TEXT });
     if let Some(icon) = head.icon {
-        inner.add(icon.image(16.0, colour));
+        inner.add(icon.image(16.0).tint(colour));
     }
     let title = inner.add(
         Label::new(RichText::new(head.title).font(font).color(colour))

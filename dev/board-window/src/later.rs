@@ -1,5 +1,4 @@
 use crate::cards::{part, Head};
-use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::read::{folder, Lane};
 use crate::run::cmd;
@@ -7,6 +6,7 @@ use crate::tables::{col, table, Cell, Col, Row, Table};
 use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
+use prw_ui::icons::Icon;
 
 const LATER: [Col; 3] = [
     col("Queued", Cell::Time),

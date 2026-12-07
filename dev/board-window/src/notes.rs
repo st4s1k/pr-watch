@@ -1,6 +1,5 @@
 use crate::cards::{chevron, section, Head};
 use crate::controls::{dot, Controls, Kind};
-use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
@@ -16,6 +15,7 @@ use crate::theme::{Tone, CONTROL_HIGH, TEXT, TEXT2};
 use crate::whatsnew::head;
 use crate::{Board, Error};
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
+use prw_ui::icons::Icon;
 
 struct Note {
     key: String,
@@ -218,7 +218,7 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
                 },
             );
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if Controls::quiet(ui, b, Icon::Close, "Dismiss", &words, true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Cross, "Dismiss", &words, true, vec![]) {
                     b.seen.mark([key.clone()]);
                 }
                 ui.vertical(|ui| {
@@ -368,7 +368,7 @@ fn errors_check_action(ui: &mut Ui, b: &mut Board, found: &Result<Errors, Error>
         ui,
         b,
         &ActionFace {
-            icon: Icon::Restart,
+            icon: Icon::Refresh,
             words: "Check now",
             kind: Kind::Plain,
         },

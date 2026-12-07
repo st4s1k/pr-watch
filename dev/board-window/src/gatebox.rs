@@ -2,7 +2,6 @@ use crate::controls::Controls;
 use crate::curve::{pause_cal, shape_in};
 use crate::gate::{calendar_of, now_ms, points_of};
 use crate::gatewords::GateWords;
-use crate::icons::Icon;
 use crate::limits::Limits;
 use crate::parts::fill;
 use crate::pause::PauseLine;
@@ -23,6 +22,7 @@ use eframe::egui::{
 };
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
+use prw_ui::icons::Icon;
 use serde_json::{json, Map, Value};
 
 const FIELD: f32 = 74.0;
@@ -245,7 +245,8 @@ impl Spec {
                     Color32::from_white_alpha(18),
                 );
             }
-            icon.image(10.0, TEXT2)
+            icon.image(10.0)
+                .tint(TEXT2)
                 .paint_at(ui, Rect::from_center_size(r.center(), vec2(10.0, 10.0)));
             if res.clicked() {
                 by = way;

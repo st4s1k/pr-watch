@@ -1,11 +1,11 @@
 use crate::controls;
-use crate::icons::Icon;
 use crate::run::{cmd, Then};
 use crate::theme::{regular, ACCENT, BODY, ICON_BOX, RED, SMALL, TEXT2, TEXT3};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2};
+use prw_ui::icons::Icon;
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -149,8 +149,9 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
             .color(TEXT3),
     );
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-        let button = prw_ui::controls::image_button(Icon::Restart.image(ICON_BOX, TEXT2), "Update")
-            .image_tint_follows_text_color(true);
+        let button =
+            prw_ui::controls::image_button(Icon::Refresh.image(ICON_BOX).tint(TEXT2), "Update")
+                .image_tint_follows_text_color(true);
         let soon = due(
             newer,
             on,
@@ -173,7 +174,7 @@ fn face(ui: &mut Ui, words: &str, colour: egui::Color32) -> egui::Response {
     ui.add_space(4.0);
     let r = ui.add(
         prw_ui::controls::image_button(
-            Icon::Restart.image(ICON_BOX, colour),
+            Icon::Refresh.image(ICON_BOX).tint(colour),
             RichText::new(words).color(colour),
         )
         .image_tint_follows_text_color(true)

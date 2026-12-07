@@ -4,7 +4,6 @@ use crate::controls::{Controls, Kind};
 use crate::costtable::CostTable;
 use crate::digscard::DigsCard;
 use crate::flight::FlightPart;
-use crate::icons::Icon;
 use crate::lanecmd::LaneCmd;
 use crate::lanehead::LaneHead;
 use crate::later::LaterPart;
@@ -21,6 +20,7 @@ use crate::theme::{Tone, RED};
 use crate::topicscard::TopicsCard;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
+use prw_ui::icons::Icon;
 use std::sync::Arc;
 
 const LANE_GAP: f32 = 10.0;

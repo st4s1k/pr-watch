@@ -1,6 +1,5 @@
 use crate::cards::{part, Head};
 use crate::controls::Controls;
-use crate::icons::Icon;
 use crate::parts::{self, pill, quiet};
 use crate::reader::checklog::{self, CheckLog};
 use crate::reader::stagelog::Want;
@@ -8,6 +7,7 @@ use crate::reader::stages::StageName;
 use crate::theme::{semibold, Tone, BODY, RED, SMALL, TEXT3};
 use crate::Board;
 use eframe::egui::{FontId, Label, RichText, Ui};
+use prw_ui::icons::Icon;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
@@ -153,7 +153,7 @@ impl Open {
                         );
                     }
                 }
-                if Controls::quiet(ui, b, Icon::Close, "Close log", "check", true, vec![]) {
+                if Controls::quiet(ui, b, Icon::Cross, "Close log", "check", true, vec![]) {
                     b.check = None;
                 }
             },

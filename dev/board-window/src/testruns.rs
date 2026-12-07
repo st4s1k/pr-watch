@@ -1,5 +1,4 @@
 use crate::cards::{part, Head};
-use crate::icons::Icon;
 use crate::lanecmd::LaneCmd;
 use crate::parts::{grid, row};
 use crate::read::tests_job;
@@ -7,6 +6,7 @@ use crate::reader::testsjob::{JobState, Outcome, TestsJob};
 use crate::theme::{semibold, Tone, BODY, RED, TEXT, TEXT3};
 use crate::{Board, Error};
 use eframe::egui::{RichText, Ui};
+use prw_ui::icons::Icon;
 
 pub struct TestRuns;
 
@@ -61,7 +61,7 @@ impl TestRuns {
         if !job.tag.is_empty() {
             ui.label(RichText::new(&job.tag).font(semibold(BODY)).color(TEXT));
         }
-        ui.add(icon.image(16.0, tone.colour()));
+        ui.add(icon.image(16.0).tint(tone.colour()));
         ui.label(RichText::new(words).color(tone.colour()));
     }
 }

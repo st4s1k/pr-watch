@@ -5,7 +5,7 @@ section: product
 state: in force
 ---
 
-# PR Watch calls the Jira and GitHub APIs itself, with its own sign-in, and needs neither acli nor gh (2026-12-06).
+# PR Watch calls the Jira and GitHub APIs itself, with a token you paste in the app, and needs neither acli nor gh (2026-12-08).
 
 PR Watch reads and writes Jira by running `acli`, the way it runs `gh` for GitHub. It keeps no Jira email or API token
 of its own. The sign-in is acli's (`acli jira auth login --web`), done once. PR Watch only checks that acli is
@@ -29,5 +29,7 @@ Watch then signs in with GitHub's device code, with one app for each host. Why: 
 our app won't need extra apps as dependencies". acli lacks 13 calls that PR Watch uses. gh and acli also keep their
 sign-ins in the Keychain, so the CLIs keep no sign-in off the Mac. Answers: [no-clis-1] "Drop acli, test first",
 [no-clis-2] "After goal 2".
+
+Then (2026-12-08, topic no-clis): there is no OAuth sign-in and no app registered anywhere. You paste a token in the app, as IntelliJ takes a GitHub token. Settings › Jira already works so. Settings › GitHub gets one row per host with a token field and a "Create a token" link. The link opens the host's token page with the scopes ticked, as Homebrew's link does. The app checks the token at once and shows who signed in. No environment variable is read. Why: the maintainer, 2026-12-08, "I don't like no-clis-3", "keep the token", "need a simple way to authorize jira and github from the app, least friction", "why not paste token into the app?". An app registered at the company shows to its admins, and each host needs steps from the maintainer. Answers: [no-clis-3] dropped, [no-clis-4] replaced by the pasted token.
 
 Was: Jira goes through Atlassian's acli, as GitHub goes through gh (2026-11-24).

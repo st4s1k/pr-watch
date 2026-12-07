@@ -76,7 +76,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The working hours are the whole checker's, and optional: off (a new install's default) means always working.](decisions/the-working-hours-are-the-whole-checkers-and.md)** — 2026-09-29
 - **[A PR whose event came outside the working hours gets its background pass when the hours start](decisions/a-pr-whose-event-came-outside-the-working-hours.md)** — 2026-09-26
 - **[No PR waits forever behind smaller ones.](decisions/no-pr-waits-forever-behind-smaller-ones.md)** — 2026-10-01
-- **[A pass stopped at its time limit is tried once more by itself; a second stop there, or a Stop you press, is not tried again: Review now on its card, or its next event, starts another.](decisions/a-pass-stopped-at-its-time-limit-is-tried-once.md)** — 2026-09-28
+- **[A pass that stops is tried once more by itself, never after your Stop, and a second stop shows why each try stopped.](decisions/a-pass-stopped-at-its-time-limit-is-tried-once.md)** — 2026-09-28
 - **[A pass that meets the Claude plan's limit ends at once and waits for the reset; that is no try.](decisions/a-pass-that-meets-the-claude-plans-limit-ends-at.md)** — 2026-10-13
 - **[What you press runs now; the working hours only pace what runs on its own.](decisions/what-you-press-runs-now-the-working-hours-only.md)** — 2026-10-01
 - **[Review now is always there and runs a full review, on others' PRs and on yours.](decisions/review-now-is-always-there-and-runs-a-full-review.md)** — 2026-10-22

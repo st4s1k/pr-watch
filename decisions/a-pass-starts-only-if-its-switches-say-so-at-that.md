@@ -19,3 +19,9 @@ stops one. On Not reviewed it runs Comments only.
 Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off,
 because the check had read the settings before). The repo switch is for the passes that start by themselves.
 A Review now is asked for.
+Then (2026-12-06 22:39): each PR gets its own Auto review switch in its Details view. The switch starts from the
+repo, team and author rules, and once you set it, it beats them. After a review, a push or a reply starts the next
+pass only when that switch is on. Review now asks whether to review once or to turn auto review on for the PR. Why:
+the maintainer, 2026-12-06 22:39, "we don't need to start next review by itself with some hidden magic, but with a
+user's intent". This replaces the quiz answer of 22:17 on [review-bands-2], where PR Watch started the next review by
+itself in every repo.

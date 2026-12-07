@@ -1,10 +1,10 @@
-use crate::accounts::Accounts;
+use crate::accounts::{Accounts, JiraAccount};
 use crate::prw::Prw;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
-use prw_ui::theme;
+use prw_ui::theme::{self, Palette};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -114,6 +114,42 @@ impl JiraSection<'_> {
             return;
         };
 
+        Self::status_row(ui, &jira, t);
+
+        ui.add_space(theme::KIT_SECTION_GAP);
+        if let Some(set) = Settings::text_field(
+            self.settings,
+            ui,
+            "jira_site",
+            "Site",
+            &jira.site,
+            "https://acme.atlassian.net",
+            "Your Jira address, such as https://acme.atlassian.net. My tickets and ticket reviews need it.",
+        ) {
+            asks.push(set);
+        }
+
+        let busy = self.settings.jira.is_busy();
+        self.email_field(ui, &jira, busy, t);
+        self.token_field(ui, &jira, busy, t);
+        self.token_actions(ui, &jira, busy, t, asks);
+        self.feedback(ui, t);
+
+        ui.add_space(theme::KIT_SECTION_GAP);
+        if let Some(set) = Settings::text_field(
+            self.settings,
+            ui,
+            "jira_team",
+            "Jira team",
+            &jira.team,
+            "Platform",
+            "Your team's value in a ticket's Team field. Optional.",
+        ) {
+            asks.push(set);
+        }
+    }
+
+    fn status_row(ui: &mut Ui, jira: &JiraAccount, t: &Palette) {
         if jira.signed_in {
             ui.horizontal_wrapped(|ui| {
                 controls::dot(ui, t.green, true);
@@ -137,20 +173,9 @@ impl JiraSection<'_> {
                 .color(t.muted),
             );
         }
+    }
 
-        ui.add_space(theme::KIT_SECTION_GAP);
-        if let Some(set) = Settings::text_field(
-            self.settings,
-            ui,
-            "jira_site",
-            "Site",
-            &jira.site,
-            "https://acme.atlassian.net",
-            "Your Jira address, such as https://acme.atlassian.net. My tickets and ticket reviews need it.",
-        ) {
-            asks.push(set);
-        }
-
+    fn email_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool, t: &Palette) {
         ui.add_space(theme::KIT_SECTION_GAP);
         let email_label = ui.label(
             RichText::new("Work email")
@@ -158,7 +183,6 @@ impl JiraSection<'_> {
                 .color(t.text),
         );
         ui.add_space(theme::ROW_GAP);
-        let busy = self.settings.jira.is_busy();
         let mut email = self
             .settings
             .jira
@@ -184,7 +208,9 @@ impl JiraSection<'_> {
             )
             .color(t.muted),
         );
+    }
 
+    fn token_field(&mut self, ui: &mut Ui, jira: &JiraAccount, busy: bool, t: &Palette) {
         ui.add_space(theme::KIT_SECTION_GAP);
         let token_label = ui.label(
             RichText::new("API token")
@@ -209,7 +235,16 @@ impl JiraSection<'_> {
         if token_res.changed() {
             self.settings.jira.result = None;
         }
+    }
 
+    fn token_actions(
+        &self,
+        ui: &mut Ui,
+        jira: &JiraAccount,
+        busy: bool,
+        t: &Palette,
+        asks: &mut Vec<SettingsAsk>,
+    ) {
         ui.add_space(theme::ROW_GAP);
         let current_site = self
             .settings
@@ -259,7 +294,9 @@ impl JiraSection<'_> {
             )
             .color(t.muted),
         );
+    }
 
+    fn feedback(&self, ui: &mut Ui, t: &Palette) {
         if self.settings.jira.is_testing() {
             ui.add_space(theme::ROW_GAP);
             Settings::busy(ui, "Testing Jira…");
@@ -273,19 +310,6 @@ impl JiraSection<'_> {
                 JiraResult::Err(text) => (text.as_str(), t.red),
             };
             ui.label(RichText::new(text).color(colour));
-        }
-
-        ui.add_space(theme::KIT_SECTION_GAP);
-        if let Some(set) = Settings::text_field(
-            self.settings,
-            ui,
-            "jira_team",
-            "Jira team",
-            &jira.team,
-            "Platform",
-            "Your team's value in a ticket's Team field. Optional.",
-        ) {
-            asks.push(set);
         }
     }
 }

@@ -257,6 +257,10 @@ impl CardRoutes {
         answer["bothProviders"] =
             json!(prw_core::cli::providers::Providers::new(state_dir).both_signed_in());
         answer["providerNote"] = Self::provider_note(shared, conn);
+        answer["cliSource"] = json!(prw_core::cli::sourcewords::SourceWords::for_state(
+            state_dir,
+            &Settings::of(state_dir),
+        ));
     }
 
     pub(crate) fn provider_note(shared: &Shared, conn: &Connection) -> Value {

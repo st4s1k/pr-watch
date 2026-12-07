@@ -46,7 +46,7 @@ impl<'a> Panel<'a> {
             "errors": {"open": self.answer["errors"]["open"].as_u64().unwrap_or(0), "worst": self.answer["errors"]["worst"]},
             "running": self.running(),
             "update": self.update(),
-            "version": bar.version(), "pauseNote": bar.pause_note(), "providerNote": bar.provider_note(), "banner": bar.banner(), "check": bar.check(),
+            "version": bar.version(), "cliSource": bar.cli_source(), "pauseNote": bar.pause_note(), "providerNote": bar.provider_note(), "banner": bar.banner(), "check": bar.check(),
         })
     }
 

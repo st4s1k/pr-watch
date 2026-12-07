@@ -46,6 +46,7 @@ pub enum Fix {
 }
 
 pub const FLAG: &str = "state/.settle-clear";
+pub const HANDOVER: &str = "state/settle-handover.md";
 const ASKED: &str = "state/.settle-asked";
 pub const STALE_SECS: u64 = 300;
 const GRANTS: &str = "state/.settle-grant";
@@ -221,10 +222,7 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::create_dir_all(path.parent().unwrap_or(tools))?;
         fs::write(path, text).at(path.display().to_string())
     };
-    write(
-        &DevHome::of(tools).join("state/settle-handover.md"),
-        &handover(&s),
-    )?;
+    write(&DevHome::of(tools).join(HANDOVER), &handover(&s))?;
     if !s.lessons.is_empty() {
         let table = tools.join("memory/checks.md");
         let mut text = fs::read_to_string(&table).unwrap_or_else(|_| TABLE.to_string());
@@ -254,14 +252,32 @@ fn flag_owner() -> String {
     std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
 }
 
+fn dock_owned(flag: &Path) -> bool {
+    fs::read_to_string(flag).is_ok_and(|owner| DevChat::is_name(owner.trim()))
+}
+
+pub fn clear_started(tools: &Path) {
+    let flag = DevHome::of(tools).join(FLAG);
+    if !dock_owned(&flag) {
+        let _ = fs::remove_file(&flag);
+    }
+}
+
+fn clear_waits(tools: &Path) -> bool {
+    fs::metadata(DevHome::of(tools).join(HANDOVER))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age.as_secs() <= STALE_SECS)
+}
+
 fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
     let flag = DevHome::of(tools).join(FLAG);
     let age = fs::metadata(&flag)
         .and_then(|m| m.modified())
         .ok()
         .and_then(|t| t.elapsed().ok());
-    let dock_owned = fs::read_to_string(&flag).is_ok_and(|owner| DevChat::is_name(owner.trim()));
-    if !dock_owned
+    if !dock_owned(&flag)
         && fs::remove_file(&flag).is_ok()
         && age.is_some_and(|a| a.as_secs() <= STALE_SECS)
     {
@@ -271,6 +287,9 @@ fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
 }
 
 fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
+    if clear_waits(tools) {
+        return None;
+    }
     let mut settled: Vec<String> = topics::open(tools)
         .into_iter()
         .filter(|t| topics::state_word(&t.state) == "settled")
@@ -384,7 +403,7 @@ pub fn fresh_flag(
     let young = now
         .duration_since(made)
         .map_or(true, |age| age.as_secs() <= STALE_SECS);
-    let mine = fs::read_to_string(&flag).is_ok_and(|owner| DevChat::is_name(owner.trim()));
+    let mine = dock_owned(&flag);
     mine && made >= busy_at && young && fs::remove_file(&flag).is_ok()
 }
 

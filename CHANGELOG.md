@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A violet Dev chat button in the developer edition
+
+- **Added** In the developer edition, a violet **Dev chat** button on the right side bar opens the one dev chat, or
+  brings its tab forward. Its tab has a violet dot. No press opens a second dev chat.
+- **Changed** The chat's **+** opens a new chat at once in both editions.
+
 ### My PRs, Detail and PR reviews keep their parts apart
 
 - **Fixed** Narrow panes on My PRs, Detail and PR reviews draw no words over buttons or other rows. The four-step bar in Detail wraps to two lines under 340 px, and a PR review card's bar wraps when narrow.

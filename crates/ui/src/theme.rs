@@ -40,6 +40,8 @@ pub struct Palette {
     pub blue_edge: Color32,
     pub red_wash: Color32,
     pub red_edge: Color32,
+    pub violet_wash: Color32,
+    pub violet_press: Color32,
     pub hovered_fill: Color32,
     pub active_fill: Color32,
     pub active_weak: Color32,
@@ -88,6 +90,8 @@ pub const SPRING_NIGHT: Palette = Palette {
     blue_edge: Color32::from_rgb(0x2f, 0x52, 0x72),
     red_wash: Color32::from_rgb(0x3b, 0x1c, 0x1b),
     red_edge: Color32::from_rgb(0x8a, 0x4a, 0x47),
+    violet_wash: Color32::from_rgb(0x23, 0x23, 0x2f),
+    violet_press: Color32::from_rgb(0x2c, 0x2b, 0x3d),
     hovered_fill: Color32::from_rgb(0x34, 0x3c, 0x42),
     active_fill: Color32::from_rgb(0x3c, 0x45, 0x4b),
     active_weak: Color32::from_rgb(0x3c, 0x45, 0x4b),
@@ -143,6 +147,8 @@ impl Palette {
             ("blue_edge", self.blue_edge),
             ("red_wash", self.red_wash),
             ("red_edge", self.red_edge),
+            ("violet_wash", self.violet_wash),
+            ("violet_press", self.violet_press),
             ("hovered_fill", self.hovered_fill),
             ("active_fill", self.active_fill),
             ("active_weak", self.active_weak),
@@ -386,6 +392,8 @@ impl Palette {
             blue_edge: mix(r.bg, r.blue, 42),
             red_wash: mix(r.bg, r.red, 16),
             red_edge: mix(r.bg, r.red, 42),
+            violet_wash: mix(r.side, r.violet, 8),
+            violet_press: mix(r.side, r.violet, 14),
             hovered_fill: fill,
             active_fill: press,
             active_weak: press,
@@ -591,6 +599,7 @@ pub const KIT_FIELDS_MIN: f32 = 260.0;
 pub const KIT_ICON_SAMPLE: egui::Vec2 = egui::vec2(24.0, 24.0);
 pub const KIT_CHIP_SIZE: egui::Vec2 = egui::vec2(72.0, 22.0);
 pub const KIT_BADGE_SIZE: egui::Vec2 = egui::vec2(28.0, 18.0);
+pub const KIT_STRIPE_WIDTH: f32 = 96.0;
 pub const ICON_BUTTON: egui::Vec2 = egui::vec2(28.0, 24.0);
 pub const COMPOSER_BUTTON: egui::Vec2 = egui::vec2(32.0, 32.0);
 pub const COMPOSER_PAD: i8 = 14;

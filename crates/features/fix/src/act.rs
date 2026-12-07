@@ -395,6 +395,7 @@ impl Act<'_> {
             input: &text,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         match Launcher::of(
             fixes.state_dir,

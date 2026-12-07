@@ -157,7 +157,11 @@ impl<'a> Event<'a> {
                 Record::set_conversation(&mut conn, &session_id, conv)?;
             }
             let started = Change {
-                state: Some(Session::Working),
+                state: Some(if session.first.is_empty() {
+                    Session::unprompted(session.kind)
+                } else {
+                    Session::Working
+                }),
                 event: "start",
                 heard: true,
                 ..Change::default()

@@ -37,6 +37,9 @@ impl World {
             at: 0,
             last: 0,
             seen: 0,
+            model: String::new(),
+            effort: String::new(),
+            restart: false,
         };
         Origin::of(&self.state_dir, &self.conn, &chat)
     }

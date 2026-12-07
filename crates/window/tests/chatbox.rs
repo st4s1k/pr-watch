@@ -270,3 +270,46 @@ fn send_is_a_32px_icon_button_faint_when_empty_and_attach_sits_at_the_left() {
         vec![json!({"id": "ab12cd34", "text": "Ship it", "texts": [], "files": []})]
     );
 }
+
+#[test]
+fn the_picker_sits_between_attach_and_send_and_sends_a_pick() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_dock("chatbox-model.json", prw);
+    let picker = harness.get_by_label("Opus \u{b7} medium").rect();
+    let attach = harness.get_by_label("Attach").rect();
+    let send = harness.get_by_label("Send").rect();
+    assert!(
+        attach.right() < picker.left() && picker.right() < send.left(),
+        "the picker is between Attach {attach:?} and Send {send:?}, got {picker:?}"
+    );
+    assert!((picker.height() - 32.0).abs() < 0.5, "{picker:?}");
+
+    harness.get_by_label("Opus \u{b7} medium").click();
+    harness.run_steps(3);
+    harness.get_by_label("Sonnet").click();
+    harness.run_steps(3);
+
+    assert_eq!(
+        posted(&seen, "/api/chat/model"),
+        [json!({"id": "ab12cd34", "model": "sonnet", "effort": "medium"})]
+    );
+}
+
+#[test]
+fn a_pick_shows_on_the_picker_before_the_request_answers() {
+    let (prw, _) = Watching::new();
+    let mut harness = chat_dock(
+        "chatbox-model-held.json",
+        prw.holding_tool_posts("/api/chat/model"),
+    );
+
+    harness.get_by_label("Opus \u{b7} medium").click();
+    harness.run_steps(3);
+    harness.get_by_label("Sonnet").click();
+    harness.run_steps(3);
+
+    assert_eq!(
+        harness.query_all_by_label("Sonnet \u{b7} medium").count(),
+        1
+    );
+}

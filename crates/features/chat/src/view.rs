@@ -1,5 +1,6 @@
 use prw_core::chat::{Chat, ENDED};
 use prw_core::claimed::{self, Claims};
+use prw_core::cli::models::Models;
 use prw_core::config::Settings;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
@@ -88,6 +89,17 @@ impl<'a> View<'a> {
         })
     }
 
+    fn model(&self, chat: &Chat) -> Value {
+        let (cli, model) = ChatSession::model(self.state_dir, self.conn, chat);
+        let models: Vec<Value> = Models::of(cli, self.state_dir)
+            .list()
+            .iter()
+            .map(|one| json!({"id": one.id, "name": one.name, "efforts": one.efforts}))
+            .collect();
+        json!({"face": ChatSession::face(self.state_dir, cli, &model), "id": model.name,
+            "effort": model.effort, "models": models, "restart": chat.restart})
+    }
+
     pub fn read(&self, id: &str, since: i64, now: i64) -> (u16, Value) {
         let Some(chat) = Chat::get(self.conn, id) else {
             return (
@@ -119,6 +131,7 @@ impl<'a> View<'a> {
             .into_iter()
             .filter(|one| one["n"].as_i64().unwrap_or(0) > since)
             .collect();
+        let model = self.model(&chat);
         let terminal = doing.as_ref().map_or(
             Value::Null,
             |record| json!({"id": record.id, "name": "The chat's session"}),
@@ -146,7 +159,8 @@ impl<'a> View<'a> {
             200,
             json!({"ok": true, "chat": public, "messages": messages, "live": live, "busy": busy,
                 "now": doing_now, "nowSince": since_tool, "noAnswer": unanswered, "seen": chat.seen, "working": working,
-                "terminal": terminal, "waits": waits, "unread": unread, "session": session, "links": self.links()}),
+                "terminal": terminal, "waits": waits, "unread": unread, "session": session, "links": self.links(),
+                "model": model}),
         )
     }
 

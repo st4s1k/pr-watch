@@ -112,14 +112,16 @@ Each provider keeps its own model and effort for every kind of session. Each row
 
 When you switch a kind to another provider, its saved values for the first provider stay. They return when you switch back.
 
-Every kind has a default model and effort on each provider. Full reviews, private first reviews, and ticket planning use a strong model at high effort. Rechecks, conflict passes, answering your session, and local work use a mid-tier model at medium effort. Failing-check passes and building a ticket use high effort. Description-only passes use a light model at low effort.
+Every kind has a default model and effort on each provider. Full reviews, private first reviews, and ticket planning use a strong model at high effort. Rechecks, conflict passes, answering your session, local work, chats, and fixes use a mid-tier model at medium effort. Failing-check passes and building a ticket use high effort. Description-only passes use a light model at low effort.
 
 - On Claude Code, defaults use `opus`, `sonnet`, and `haiku` at `high`, `medium`, or `low` effort.
 - On Antigravity, defaults use `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).
 - A recheck that turns into a full review keeps the recheck row's model and effort.
+- **Chat (default for new chats)** is what a chat takes at its first start. A pick in the chat's message box then wins for that chat.
+- **Fix** is for the sessions that fix your PRs.
 - Each session's model shows on its card and in Sessions. Activity shows a line per kind and model for the week.
 
-Key `auto_review.models.<provider>.<kind>` holds `{"model", "effort"}`. Providers are `claude` and `agy`. Kinds are `full`, `recheck`, `mine_first`, `mine_recheck`, `description`, `conflict`, `checks`, `channel`, `planning`, `building`, and `local`. Existing flat keys under `auto_review.models.<kind>` move to `auto_review.models.claude` once on save. An empty value falls back to that provider's default for the kind.
+Key `auto_review.models.<provider>.<kind>` holds `{"model", "effort"}`. Providers are `claude` and `agy`. Kinds are `full`, `recheck`, `mine_first`, `mine_recheck`, `description`, `conflict`, `checks`, `channel`, `planning`, `building`, `local`, `chat`, and `fix`. Existing flat keys under `auto_review.models.<kind>` move to `auto_review.models.claude` once on save. An empty value falls back to that provider's default for the kind.
 
 Key `auto_review.model`, default `""`, older single-model key kept for compatibility.
 

@@ -38,6 +38,7 @@ pub fn session_id(
         input: "",
         short: false,
         pass: prw_sessions::options::Pass::Full,
+        model: None,
     };
     Box::leak(job.name().into_boxed_str())
 }

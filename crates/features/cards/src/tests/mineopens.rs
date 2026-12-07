@@ -16,6 +16,7 @@ fn session_id(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {
         input: "",
         short: false,
         pass: Pass::Full,
+        model: None,
     }
     .name()
 }

@@ -34,6 +34,7 @@ impl ChatRoutes {
                 post(Self::send).layer(DefaultBodyLimit::disable()),
             )
             .route("/api/chat/stop", post(Self::stop))
+            .route("/api/chat/model", post(Self::model))
             .route("/api/chat/close", post(Self::close))
             .route("/api/chat/clear", post(Self::clear))
             .route("/api/chat/undo", post(Self::undo))
@@ -215,6 +216,12 @@ impl ChatRoutes {
                 Self::finish(shared, conn, &request);
                 answer
             })
+            .await
+    }
+
+    async fn model(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .on_db(move |shared, conn| Self::api(shared, conn, clock::now()).model(&request))
             .await
     }
 

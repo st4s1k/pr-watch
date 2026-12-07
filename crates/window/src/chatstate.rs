@@ -216,6 +216,24 @@ impl ChatState {
         self.acts("/api/chat/stop")
     }
 
+    pub fn is_picking(&self) -> bool {
+        self.acts("/api/chat/model")
+    }
+
+    fn pick_model(&mut self, prw: &dyn Prw, model: &str, effort: &str) {
+        if self.is_acting() {
+            return;
+        }
+        if let Some(thread) = self.thread.as_mut() {
+            Arc::make_mut(thread).model.take(model, effort);
+        }
+        self.act(
+            prw,
+            "/api/chat/model",
+            &json!({"model": model, "effort": effort}),
+        );
+    }
+
     fn acts(&self, path: &str) -> bool {
         self.pressing
             .iter()
@@ -339,6 +357,7 @@ impl ChatState {
             Some(ChatGo::WidgetWrite(n, id, held)) => self.write_widget(n, &id, held),
             Some(ChatGo::CloseWidget(n)) => self.close_widget(prw, n),
             Some(ChatGo::Files) => self.pick(desk.pick_files()),
+            Some(ChatGo::Model(model, effort)) => self.pick_model(prw, &model, &effort),
             _ => {}
         }
         None

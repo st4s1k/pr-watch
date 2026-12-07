@@ -340,6 +340,25 @@ fn write_story(state_dir: &StateDir, key: &str, text: &str) {
 }
 
 #[test]
+fn a_chat_started_with_no_prompt_is_idle_at_its_start_hook() {
+    let dir = Dir::new("quiet-start");
+    let state_dir = StateDir::new(&dir.0);
+    insert_agy(&state_dir, "quiet-chat", Kind::Chat, "", "/work");
+
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    Event::of(&state_dir, &sessions, &programs, None, "quiet-chat")
+        .apply("start", "{}")
+        .unwrap();
+
+    let conn = store::open(&state_dir.db()).unwrap();
+    let record = Record::get(&conn, &"quiet-chat".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    assert_eq!(record.state, "idle");
+}
+
+#[test]
 fn hook_start_replies_for_both_providers() {
     let dir = Dir::new("hook-start");
     let state_dir = StateDir::new(&dir.0);

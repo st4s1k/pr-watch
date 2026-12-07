@@ -12,7 +12,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-const STEPS: [&str; 19] = ["
+const STEPS: [&str; 20] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -102,6 +102,10 @@ ALTER TABLE sessions ADD COLUMN cli_effort TEXT NOT NULL DEFAULT '';
 ALTER TABLE sessions ADD COLUMN continued_from TEXT NOT NULL DEFAULT '';
 ", "
 CREATE TABLE pr_links (pr TEXT PRIMARY KEY, ticket TEXT NOT NULL, story TEXT NOT NULL, sprint TEXT NOT NULL);
+", "
+ALTER TABLE chats ADD COLUMN model TEXT NOT NULL DEFAULT '';
+ALTER TABLE chats ADD COLUMN effort TEXT NOT NULL DEFAULT '';
+ALTER TABLE chats ADD COLUMN restart INTEGER NOT NULL DEFAULT 0;
 "];
 
 pub const SCHEMA: usize = STEPS.len();

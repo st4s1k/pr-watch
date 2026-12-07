@@ -71,6 +71,7 @@ impl<'a> Mine<'a> {
             input: "",
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         let id: SessionId = job
             .name()

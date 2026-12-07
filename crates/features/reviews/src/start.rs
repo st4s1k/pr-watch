@@ -421,6 +421,7 @@ impl<'a> Start<'a> {
             input: &words,
             short: short.is_some(),
             pass,
+            model: None,
         };
         match self.launch_session(ctx, key, &job, resuming || picture.mine) {
             Ok(Started::Started(id)) => {
@@ -509,6 +510,7 @@ impl<'a> Start<'a> {
             input: "",
             short: false,
             pass,
+            model: None,
         }
         .name();
         let session_id =

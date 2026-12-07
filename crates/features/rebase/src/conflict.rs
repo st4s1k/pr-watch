@@ -115,6 +115,7 @@ impl<'a> ConflictJob<'a> {
             input: &text,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         let tree = self.rebases.worktree(&pr);
         let launcher = Launcher::of(

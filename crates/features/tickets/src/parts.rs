@@ -198,6 +198,7 @@ impl Parts<'_> {
             input: &input,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         match Launcher::of(
             state_dir,

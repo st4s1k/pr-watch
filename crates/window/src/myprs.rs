@@ -5,6 +5,8 @@ use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
 use serde::{Deserialize, Deserializer};
 
+const META_ROOM: usize = 96;
+
 pub(crate) fn null_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: Deserializer<'de>,
@@ -621,8 +623,8 @@ impl Card {
     }
 
     pub fn meta(&self) -> String {
-        let mut meta = self.repo.clone();
-        meta.push_str(&self.meta_tail());
+        let mut meta = String::with_capacity(META_ROOM);
+        self.push_meta(&mut meta, "");
         meta
     }
 
@@ -632,12 +634,9 @@ impl Card {
             .as_deref()
             .filter(|key| !key.is_empty())
             .unwrap_or("no subtask");
-        let meta = self.meta();
-        let mut line = if meta.is_empty() {
-            ticket.to_string()
-        } else {
-            format!("{ticket} · {meta}")
-        };
+        let mut line = String::with_capacity(META_ROOM);
+        line.push_str(ticket);
+        self.push_meta(&mut line, " · ");
         if let Some(claim) = self.ticket_claim.as_ref().filter(|c| !c.closed.is_empty()) {
             line.push_str(" · ");
             line.push_str(&claim.closed);
@@ -645,28 +644,28 @@ impl Card {
         line
     }
 
-    fn meta_tail(&self) -> String {
+    fn push_meta(&self, line: &mut String, lead: &str) {
         use std::fmt::Write as _;
-        let age = self.age.as_deref().filter(|age| !age.is_empty());
-        if self.lines.is_none() && !self.draft && age.is_none() {
-            return String::new();
+        let start = line.len();
+        let separate = |line: &mut String| {
+            line.push_str(if line.len() == start { lead } else { " · " });
+        };
+        if !self.repo.is_empty() {
+            separate(line);
+            line.push_str(&self.repo);
         }
-        let mut tail = String::from(if self.repo.is_empty() { "" } else { " · " });
-        let mut separator = "";
         if let Some(lines) = self.lines {
-            let _ = write!(tail, "{lines} lines");
-            separator = " · ";
+            separate(line);
+            let _ = write!(line, "{lines} lines");
         }
         if self.draft {
-            tail.push_str(separator);
-            tail.push_str("draft");
-            separator = " · ";
+            separate(line);
+            line.push_str("draft");
         }
-        if let Some(age) = age {
-            tail.push_str(separator);
-            tail.push_str(age);
+        if let Some(age) = self.age.as_deref().filter(|age| !age.is_empty()) {
+            separate(line);
+            line.push_str(age);
         }
-        tail
     }
 
     pub fn calls_words(&self) -> Option<String> {

@@ -133,7 +133,7 @@ pass at once.
 
 **Model and effort.** ⚙ Settings → Reviews → **Model per kind of session**: a model and an effort per kind of session (full
 review, recheck, your first private review, your private recheck, description-only, conflict, failing-check,
-answering your session, planning a ticket, building a ticket).
+answering your session, planning a ticket, building a ticket, local work, chat, fix).
 
 - Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, the
   model list is Claude Code's `/model` list: Default (recommended), Opus, Fable, Sonnet, Haiku, each with its

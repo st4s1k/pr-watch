@@ -233,10 +233,10 @@ prw jira create <body.md> --project <KEY> --type Task --like <recent sibling> --
 
 ## In PR Watch's New ticket chat
 
-When PR Watch started this session for its New ticket chat (its first prompt says so), you only draft: PR Watch's own
-server creates or edits the ticket, only when your user presses Create it, in the draft row or its view. Never run
-`prw jira create` or `prw jira description put` there, and never write to Jira. Sections 1 to 8 apply; use these commands
-instead of section 9, with the chat's id from your first prompt:
+When PR Watch started this session for its New ticket chat (its first prompt says so), you draft with
+`prw ticket-draft`, and PR Watch's own server creates or edits the ticket when your user presses Create it (or Update)
+or asks you in chat. Never run `prw jira create` or `prw jira description put` there, and never write to Jira. Sections
+1 to 8 apply; use these commands instead of section 9, with the chat's id from your first prompt:
 
 - `prw ticket-draft <id> set <field>=<value>...`: the type (a Task unless your user says otherwise), the
   project, the parent, the summary, labels, priority, and the ticket to copy fields from (`like=<KEY>`: the newest
@@ -251,6 +251,8 @@ instead of section 9, with the chat's id from your first prompt:
   say it is ready) and posts the draft card that shows the draft row with Create it, once for each version of the draft. A ticket that may be the same: name it first and
   `set looks-like=<KEY>`.
 - `... edit <KEY>` when your user asks to rewrite a ticket that exists: its summary and body then show before and after.
+- `... create` (or `... create anyway` when a similar ticket exists) and `... update`: create or update the ticket in
+  Jira when your user asks in chat.
 
 Why: the maintainer, 2026-10-17: "too many controls, check write-ticket skill, it handles many parts, it should be
 used to autofill values".

@@ -17,14 +17,12 @@ The status next to the title says whether the watcher works. Look at it first wh
   now** while a check runs. Outside the working hours **next 08:00**: the time of the next slow check.
 - In Manual: the last check's result and age, as in every mode (**OK · 14 h ago**, **no check yet**), with a still
   hand instead of the countdown; after a failed check its age comes next (**3 h ago**). The picker says **manual**.
-- Amber: **Paused · can't reach GitHub since 12:36** (or Claude, or both): no network, or the VPN is off. Checks,
-  reviews, rebases and the update check wait; PR Watch asks every 30 s and goes on by itself when they answer. There
-  is no Pause button: Manual stays the only off switch. This line, the amber banner and the cover show once the drop
-  has lasted a minute; a shorter drop shows nothing, and the page keeps its last cards meanwhile.
-- Amber: **Can't reach GitHub · VPN?** (no network, or the VPN is off), **GitHub down since 14:02** (GitHub answers
-  502–504), **Checking… slow** (a check that runs long), **GitHub error in api, web**, **api: repo not found or no
-  access** (renamed, deleted, or not visible to this login) or **api: watch failed**.
-- Red: **Stopped** (press **Power on**), **gh not logged in** or **Not installed**.
+- Amber: **Can't reach GitHub · VPN?** with its time (no network, VPN off, or GitHub answers 502 to 504). Checks, reviews, rebases and
+  the update check wait; PR Watch asks every 30 s and goes on by itself when GitHub answers. There is no Pause button:
+  Manual stays the only off switch. This line, the amber banner and the cover show once the drop has lasted a minute; a
+  shorter drop shows nothing, and the page keeps its last cards meanwhile.
+- Red: **Last check failed** when the last check could not complete. Grey: **Off** when stopped. GitHub errors show in
+  the banner below.
 - Shut down: a red dot, **Shut down**, **since 00:54**, then what is stopped: **no checks · no reviews · no
   updates**, and only when true **api #212 finishing** (a review let finish) and **3 queued**. One line, cut with …
   when long (all of it in the hover); on a phone what is stopped goes on a second line.

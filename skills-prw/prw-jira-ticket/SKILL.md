@@ -43,8 +43,7 @@ prw jira login
 #   JIRA_TOKEN=<the api token>
 ```
 
-PR Watch's Settings › Jira does the same and tests the token. An older file that still has
-`JIRA_SITE=` keeps working; `jira_site` in the config wins when both are set.
+PR Watch's Settings › Jira does the same and tests the token. The site comes only from `jira_site` in the config.
 
 If that file is missing, **stop and ask for it** — do not guess, do not fall back to scraping, and
 do not claim to know the ticket. Say exactly which file is missing and the URL to create the token.

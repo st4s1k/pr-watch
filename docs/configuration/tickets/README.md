@@ -43,6 +43,7 @@ merged, also the PR of a ticket with no story). The statuses are your project's 
 day; **Read again** under the rows reads them now. When that read fails, the page says so in red and the lists
 keep the last read. The time is your Mac's. **— (no move)** moves nothing. **How** is **By itself** (PR Watch
 moves it at the next check) or **Ask me** (the ticket's row on **My tickets** asks first: **Move** or **Not now**).
+With **Fully automatic** on, every move is made by itself, even on an **Ask me** row.
 The defaults, for a new install only: In Progress, Pending and Closed by itself, Ready to Test asked. A team with no
 Pending picks its own.
 

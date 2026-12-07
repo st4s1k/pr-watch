@@ -43,7 +43,7 @@ descriptions.
 **A PR Watch problem you notice is reported, never asked about.** One of its commands fails, says something wrong
 or does the wrong thing: report it in one call and go on, with no question to anyone:
 `prw report "<what went wrong>" --pr <repo> <number> [--detail <what it printed>]`
-It shows in the dashboard's Errors panel as a warning, "reported by" this session, and prints the record's id.
+It shows in the PR Watch window's Errors tab as an error, "reported by" this session, and prints the record's id.
 Why: the maintainer: sessions bring what went wrong, PR Watch owns how it travels; a question asked in a session's
 window ("should I tell the pr-watch session?") is one nobody reads.
 

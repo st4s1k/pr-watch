@@ -21,8 +21,8 @@ Breeze, Cosmic or Steampunk. Then pick its **Mode**: Light, Dark or Auto, the on
 Light by day and its Dark by night, as macOS switches. The default is Plain · Auto. The menu-bar icon follows the menu
 bar, never the theme. A pick that PR Watch could not keep says so in red under the tiles.
 
-Kept by pr-watch, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also after a
-restart. Not in `config.json`: in `<state_dir>/ui.json`. `?theme=<id>` in the address shows one on that page without
+Kept by pr-watch, so the app and the menu-bar panel show the same theme, also after a
+restart. Not in `config.json`: in `pr-watch.db` ([Themes](../../using/themes/README.md)). `?theme=<id>` in the address shows one on that page without
 keeping it.
 
 ### Reduce animations
@@ -31,7 +31,7 @@ Stops the pulsing, sweeping and spinning on every page: the review's light, the 
 a PR's steps, the spinners (a still "…" instead). The clocks still tick. Not set, it follows macOS (System Settings ›
 Accessibility › Display › Reduce motion). The switch, On or Off, wins over macOS.
 
-Kept by pr-watch like the theme, so every page agrees: key `motion` in `<state_dir>/ui.json`, `reduce` or `full`. Not
+Kept by pr-watch like the theme: key `motion` in `pr-watch.db`, `reduce` or `full`. Not
 in `config.json`, and it makes no Save.
 
 ### Merged PRs stay for

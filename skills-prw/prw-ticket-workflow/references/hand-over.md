@@ -10,7 +10,7 @@
   comment with `prw settled` (or `prw reply` for a teammate's thread), then push the fixes, folded into the one commit with a lease, only
   after PR Watch's "push the fixes" message. Auto-push on is the user's yes, so don't ask. Right after that push run
   `prw post-replies <repo> <pr>`, then resolve the fixed threads. A "not changed" reply waits for the
-  user's Post on the card (it works from the phone too), or for the user telling you to post that reply, then with `gh`
+  user's Post on the card in the PR Watch window, or for the user telling you to post that reply, then with `gh`
   in its thread. A yes to the decision behind it (open the ticket) is not a yes to posting it. **An open "your call"
   holds PR Watch's push message for the whole PR**, so put a question for the user (a new Jira ticket, a scope call)
   to them first, and push only after PR Watch's message. A push PR Watch did not ask for only moves its review, and

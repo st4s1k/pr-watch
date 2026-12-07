@@ -16,10 +16,10 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
   The new window shows the same in its top bar, beside Check now: with auto-update on, a green download icon,
   "v1.261.17 available" and the reason in grey ("· Uncommitted changes: commit or stash them first."), and nothing when the release installs by
   itself; with auto-update off, the Update button. A click opens "Update available" with the notes, formatted (bullets, bold and code), and **Update now**.
-- **Check for updates**, in the links at the top of the side column: looks now. With auto-update on it installs what it finds at
+- **Check for updates**, in Settings › **Updates**: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now:
   Uncommitted changes: commit or stash them first.".
-- **The version** in the header (`v1.50.0`): a click shows **What's new** in it. A dot after it: auto-update is on.
+- **The version** in the top bar (`v1.50.0`): a click shows **What's new** in it.
 - **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
   automatically**. Off by default. On, a new release installs by itself, also in Manual, also while sessions work
   (below).
@@ -56,13 +56,7 @@ reuses a dashboard on older code: it stops that one and starts the new one on th
 
 ![What's new after an update: the releases since your version, and Don't show this after updates](updates-whats-new.png)
 
-After an update, **What's new** opens by itself, once, with every release since the one it last showed you. It waits
-while Settings or a dialog is open, and never brings the app to the front.
+Click the version button in the top bar to open **What's new** with the current version's notes.
 
-- **Close** marks it seen. pr-watch keeps that in its state folder (`pr-watch.db`), so a dashboard that came back on
-  another port still knows it.
-- **Earlier releases**, at the end: five older releases a click, also in the one the version opens.
-- An update's row in [Recent](../recent/README.md) or in [Activity](../activity/README.md) opens What's new at the
-  release it installed.
-- **Don't show this after updates**: a short note "Updated to v1.51.0" instead, with What's new. ⚙ Settings →
-  Updates → **Show What's new** turns it back on.
+- **Close** closes it.
+- **Show What's new**, in Settings › **Updates**, controls whether it opens after an update.

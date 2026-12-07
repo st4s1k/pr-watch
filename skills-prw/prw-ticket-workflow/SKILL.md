@@ -206,6 +206,8 @@ Fan this out across several readers when the story is large; one reader per area
 
 ## 5. Decide the order of the subtasks
 
+*Sort the subtasks by what each needs to exist first, not by their Jira numbers.*
+
 Read `references/order.md` when you decide the order of the subtasks.
 
 ## 6. Write `WORK.md`
@@ -302,13 +304,31 @@ Read `references/other-repos.md` when work belongs to another repo, another sess
 
 ## 7. Branch — one per subtask
 
+*One branch, one commit and one PR per subtask, named `feature/<KEY>`, in the repo's own folder.*
+
 Read `references/branch.md` when you branch, commit or push a subtask.
 
 ## 8. Write the code
 
+*Follow the team's code-style rules, stay inside the subtask, and leave what you touch a bit cleaner.*
+
 Read `references/code-and-tests.md` when you write the code, the tests or verify.
 
+## 9. Write the tests
+
+*Every new behaviour gets a test, and the test must fail without the change.*
+
+Read `references/code-and-tests.md` when you write the tests.
+
+## 10. Verify
+
+*Run the smallest sufficient check once, read its output correctly, and fix a red required check even when it is not ours.*
+
+Read `references/code-and-tests.md` when you verify.
+
 ## 11. Hand over
+
+*Stage the work for the user, open and keep true the PR and Jira texts, and report what is left ranked by what is wrong.*
 
 Read `references/hand-over.md` when you hand over, sweep comments or descriptions, estimate work, or learn from a correction.
 

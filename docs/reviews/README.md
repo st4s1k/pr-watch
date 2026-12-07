@@ -34,9 +34,9 @@ code: `crates/features/guard/`.
 prw-pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
-only `git add`, `git rm` and `git mv`; it stages its fixes with `prw fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
+`git add`, `git rm`, `git mv` and `git update-index --chmod=+x` in its own folder; it stages its fixes with `prw fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
 note from a file. It holds `prw` with prw-pr-fix's words only: `ack`, `settled`, `your-call`, `open`, `reply`,
-`claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `unwait`, `question`,
+`claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `waiting`, `unwait`, `question`,
 `decided`, `change`, `fixes-staged`, `threads`, `resolve`, `net-failed`, `step`, `config`, `writing check`, the Jira reads and
 `read refs`. Only prw-pr-fix, tests, diagnose, check-reference, writing-std, prw-verify-changes, jira-ticket and code-style-rules load as skills (by their `prw-` name or your small skill's plain name), and your own verify-changes when you have one. A command it needs and is refused,
 it reports in the Errors panel.

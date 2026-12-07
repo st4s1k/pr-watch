@@ -5,8 +5,8 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Activity: review passes, holds and releases, newest first](activity.png)
 
-**Activity**, in the links at the top of the side column, opens the [Logs](../logs/README.md) sheet at its **Activity** tab. 50 a page, with
-‹ 1 2 › over the list at the right, as in Recent; the foot says how many and **newest first**.
+**Activity**, in the window status bar, opens its own **Activity** tab. 50 a page, with
+**Newer**, **Page N of M** and **Older** when there is more than one page; the foot says how many and **newest first**.
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
   started, finished, stopped or closed.
@@ -23,8 +23,8 @@ a new finding on a file the PR did not change since), and its use in units, a pa
 use. It is how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does,
 so the shares compare. ⚙ Settings → Usage shows them in % of your plan, once you turn the read on.
 
-Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR, ⚙ Settings
-or **What's new** at the release an update installed.
+Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR or Settings.
+An update row opens nothing.
 
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
 Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval,
@@ -35,7 +35,7 @@ page, `prw`, a team preset saved or deleted.
 
 **Sessions**, next to **Activity**: every session PR Watch started, live or ended, kept as long as the logs (7 days), live first.
 A row takes two lines: its name, state and time, with Stop and Export at the right, then what it does in grey.
-A cut name or line shows whole on hover. Its link counts the ones that run now (red with the rogue ones); so does the menu-bar panel's **Sessions** row.
+A cut name or line shows whole on hover. The status bar **Sessions** item counts the ones that run now (red with the rogue ones); the menu-bar panel's **Sessions** row shows no count.
 More than a page: ‹ 1 2 › under the rows, at the right.
 
 PR Watch watches every long session once a minute, for free. A live row's grey line ends with its watch log: a line every
@@ -56,12 +56,12 @@ One row per session. Its job reads review, fix session, conflict pass, check ses
 Each row says its PR and its job, then what it is now: **running**,
 **idle, open for questions until 18:27** (**idle, open until it answers your session** while it owes your session an
 answer), or **ended**, which shows the time only. Head, model, actions and units are empty. The buttons that
-apply: **Open terminal**, **Stop** or **End session**, **Export** (on the Mac itself).
+apply: **Stop** or **End session**, **Export** (on the Mac itself).
 
-A session's name is a link: it opens its screen as it is now, in Claude's colors, in a big dialog over the dimmed page (a
-sheet over the lower half on a phone). It is for watching only: no key is sent, so type in **Open terminal**. The screen
-reads again every 2 s while it shows. An ended session shows its last screen, greyed, with when it ended. **×**, **Esc**, a press on the dimmed page or the same
-name closes it; another session's name switches it. The side column and the ticket chat stay where they are.
+Clicking a session row opens its view-only screen in a big dialog over the dimmed window. No key is sent unless you
+turn on **Allow input**; to type in your own terminal, run `prw attach`. The screen reads again every 2 s while it
+shows. An ended session shows its last screen, greyed, with when it ended. **×**, **Esc** or a press on the dimmed
+window closes it.
 
 **End it** on a red row asks first and cannot be undone. A **rogue** session is one of these:
 

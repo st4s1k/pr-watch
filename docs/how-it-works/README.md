@@ -13,8 +13,8 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
         ▼
  watcher  (`prw serve`: checks by itself, no LaunchAgent)
    ├── notifications ─────────── macOS (a click opens the PR)
-   ├── events.log · actions.log ─ state folder, health.json (what the last check found), errors.log
-   ├── background reviews ─────── Claude Code or Antigravity in tmux, one per queue by default, up to 8 at once (automatic review on)
+   ├── logs/<name>.log · pr-watch.db ─ state folder (errors, health and main's CI in pr-watch.db)
+   ├── background reviews ─────── Claude Code or Antigravity in prw's own host (no tmux), one per queue by default, up to 8 at once (automatic review on)
    └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
                                  a quick look at the release list every 5 min
         ▲
@@ -42,22 +42,16 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 
 **In the state folder** (every path, its owner and its lifetime: `crates/core/src/paths.rs`):
 
-- `events.log` and `actions.log`: what the watcher saw and what PR Watch did, its own lines only (a press that took
-  over 2 s gets one line). A log holds today; each past day is
-  `archive/<name>-<day>.log.gz` (read with `zless`), kept 7 days (`bin/logs/`). `errors.log`, the open errors, stays.
-- `main-ci.json`: each repo's main as last settled, red or green, and since when it is red: the notifications when
-  main goes red or green again (`bin/mainred/`).
-- `health.json`: what the last check found. `errors.log`: one record per distinct error.
-- `errors-history.log`: every error as it happened, one line each (`.1` past 5 MB): the Logs sheet's Errors tab.
-- `settings.log`: each change to `config.json`.
+- `pr-watch.db`: errors, health, main's CI (`crates/features/pr/src/mainred/`), review marks, sessions and UI state.
+- `logs/<name>.log` (such as `events.log`, `actions.log`, `settings.log`): what the watcher saw, what PR Watch did and
+  each change to `config.json`. A log holds today; each past day is `logs/archive/<name>-YYYY-MM-DD.log.gz` (read with
+  `zless`), kept 7 days (`crates/core/src/log.rs`).
 - `presets.json`: your own team presets.
 - `skills/` and `skills-base/`: your copy of the skills, and the release's copy they merge against.
 - `checkouts/`: the clones background reviews run in, for repos without a `folder`.
-- `background/`: the background sessions' own folders.
+- `jobs/<session>/`: the working folders of sessions that have no repo folder given.
 - `session-agents/`: the per-session folders of Antigravity sessions (`.agents/skills/`, `.agents/hooks.json`, `.agents/AGENTS.md`).
 - `backups/`: copies of the files pr-watch edits outside it, such as `~/.claude/settings.json`.
-- `gh-etags/`: the last answer of each REST read and its ETag, one file each; one not read for a week goes.
-- `pr-watchd.out`: the watcher's own output, for when it will not start.
 
 **Elsewhere:**
 

@@ -352,3 +352,23 @@ fn a_refused_docker_ps_in_a_build_session_is_info_with_the_same_line() {
     let info = bash(&s, &build, &folder, "docker info");
     assert_eq!(info.code, 0, "{}", info.err);
 }
+
+#[test]
+fn a_refused_helm_is_info_and_names_the_charts_files() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let helm = bash(
+        &s,
+        &build,
+        &folder,
+        "helm template orders helm --show-only templates/job.yaml",
+    );
+    assert!(refused(&helm), "{}", helm.err);
+    assert!(
+        helm.err.contains("Read the chart's own files"),
+        "{}",
+        helm.err
+    );
+    nothing_to_add(&s, "helm template");
+}

@@ -16,7 +16,7 @@ const SERVERS: &str = "https://api.anthropic.com/";
 pub fn is_logged_out(why: &str) -> bool {
     Cli::ALL
         .into_iter()
-        .any(|cli| cli.provider().is_logged_out_error(why))
+        .any(|cli| cli.provider().info().is_logged_out_error(why))
 }
 
 struct CachedLogin {
@@ -144,7 +144,7 @@ impl ClaudeNet<'_> {
         if !self
             .used_clis()
             .into_iter()
-            .any(|cli| cli.provider().needs_network_probe())
+            .any(|cli| cli.provider().info().needs_network_probe())
         {
             return false;
         }

@@ -19,7 +19,7 @@ const PROGRAM: &str = "board-window/target/release/dev-git-hook";
 fn is_attribution(line: &str) -> bool {
     prw_core::cli::Cli::ALL
         .iter()
-        .any(|cli| cli.provider().is_attribution_line(line))
+        .any(|cli| cli.provider().info().is_attribution_line(line))
 }
 
 pub struct GitHooks;

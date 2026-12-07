@@ -410,7 +410,7 @@ impl<'a> Launcher<'a> {
     fn go(&self, conn: &mut store::Connection, args: &RunArgs) -> Result<(), Error> {
         let state_dir = self.state_dir;
         let (job, session) = (args.job, args.session);
-        if session.cli.provider().needs_session_folder() {
+        if session.cli.provider().info().needs_session_folder {
             Models::refresh_if_stale(state_dir);
         }
         let mut options = Options::of(job, state_dir, &session.id, args.pick);
@@ -484,13 +484,13 @@ impl<'a> Launcher<'a> {
         for dir in &added {
             session.cli.trusts(dir)?;
         }
-        if session.cli.provider().needs_session_folder() {
+        if session.cli.provider().info().needs_session_folder {
             self.prepare_agy(&prw, job, session, options)?;
         }
         let command = self.build_command(args, options, &prw);
         let unset = env::MARKS
             .into_iter()
-            .chain(session.cli.provider().unset_env().iter().copied())
+            .chain(session.cli.provider().info().unset_env.iter().copied())
             .map(String::from)
             .collect();
         let setup = start::Setup {
@@ -540,7 +540,7 @@ impl<'a> Launcher<'a> {
         let tickets = Self::tickets_folder(tickets_setting.as_str().unwrap_or(""), options.words);
         let work = self.ticket_work(options.words, job.ticket);
         let mut added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
-        let launch = if session.cli.provider().needs_session_folder() {
+        let launch = if session.cli.provider().info().needs_session_folder {
             let flags = session
                 .cli
                 .provider()
@@ -640,7 +640,7 @@ impl<'a> Launcher<'a> {
                 let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir).link(&release);
             }
         }
-        if session.cli.provider().needs_session_folder() {
+        if session.cli.provider().info().needs_session_folder {
             return Ok(());
         }
         if skillcheck::Plugin::of(self.state_dir).has(skill) {
@@ -789,7 +789,7 @@ impl<'a> Launcher<'a> {
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));
         let mut read = self.read_folders(options.words, on_ticket);
-        if cli.provider().guard_reads_session_agents() {
+        if cli.provider().info().guard_reads_session_agents {
             read.push(state_dir.session_agents(id).display().to_string());
         }
         let handed = matches!(options.words, Kind::Review);

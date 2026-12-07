@@ -1,8 +1,8 @@
 use prw_core::action::Word;
+use prw_core::cli::hookpayload::HookPayload;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;
 use prw_core::cli::Cli;
-use serde_json::Value;
 
 use crate::record::Record;
 
@@ -49,20 +49,14 @@ impl<'a> Transcript<'a> {
             .is_some_and(|(began, background)| background && began.is_none_or(|at| at >= since))
     }
 
-    pub fn owed(session: &Record, hook: &Value) -> &'static str {
+    pub fn owed(session: &Record, payload: &HookPayload) -> &'static str {
         if !prw_guard::has_word(session.kind, Word::Now) {
             return "";
         }
-        let path = match session.cli {
-            Cli::Claude => hook["transcript_path"].as_str(),
-            Cli::Agy => hook["transcriptPath"]
-                .as_str()
-                .or_else(|| hook["transcript_path"].as_str()),
-        };
-        let Some(path) = path else {
+        let Some(path) = payload.transcript_path.as_deref() else {
             return "";
         };
-        if hook["stop_hook_active"] == true || hook["continuationActive"] == true {
+        if payload.stop_active {
             return "";
         }
         match Transcript::for_cli(session.cli, path).latest_turn() {

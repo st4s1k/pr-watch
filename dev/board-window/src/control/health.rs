@@ -28,7 +28,11 @@ pub enum AgyTelemetry {
 
 impl AgyTelemetry {
     pub fn read(home: &std::path::Path) -> AgyTelemetry {
-        let Some(path) = prw_core::cli::Cli::Agy.provider().settings_file_in(home) else {
+        let Some(path) = prw_core::cli::Cli::Agy
+            .provider()
+            .info()
+            .settings_file_in(home)
+        else {
             return AgyTelemetry::NotOff;
         };
         let Ok(text) = std::fs::read_to_string(path) else {

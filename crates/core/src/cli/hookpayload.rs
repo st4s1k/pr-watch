@@ -1,0 +1,15 @@
+use serde_json::Value;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HookPayload {
+    pub detected: bool,
+    pub session_id: Option<String>,
+    pub conversation_id: Option<String>,
+    pub transcript_path: Option<String>,
+    pub tool_name: Option<String>,
+    pub tool_input: Option<Value>,
+    pub tool_call_id: Option<String>,
+    pub last_assistant_message: Option<String>,
+    pub stop_active: bool,
+    pub stop_incomplete: bool,
+}

@@ -29,10 +29,10 @@ impl Guard {
     pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
         let (tool, input) = crate::devchat::DevChat::tool_and_input(hook)?;
         let text = |k: &str| input.get(k).and_then(Value::as_str);
-        if let Some(late) = note_time(tool, input, now) {
+        if let Some(late) = note_time(&tool, &input, now) {
             return Some(late);
         }
-        match tool {
+        match tool.as_str() {
             "Bash" | "run_command" => bash(text("command").or_else(|| text("CommandLine"))?),
             "Glob" | "find_by_name" => glob(
                 text("path").or_else(|| text("SearchDirectory"))?,
@@ -45,7 +45,7 @@ impl Guard {
                 .map(|_| {
                     "queue-edit: never edit a file under dev/queue/ or ~/.pr-watch-dev/queue/. Change an item with `prw-dev run queuedir replace <lane> <item> <file>` (whole text, first part), `replace-part <lane> <item> <part> <file>` (one part) or `drop-part <lane> <item> <part> <why>` (take a part out); a new item: `prw-dev run queue-add`.".to_string()
                 }),
-            "Agent" | "invoke_subagent" => agent(input),
+            "Agent" | "invoke_subagent" => agent(&input),
             _ => None,
         }
     }

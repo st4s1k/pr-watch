@@ -244,7 +244,9 @@ fn start(tools: &Path) -> Option<()> {
     if source == "clear" {
         crate::settle::grant(
             tools,
-            crate::devchat::DevChat::session_id(&hook).unwrap_or(""),
+            crate::devchat::DevChat::session_id(&hook)
+                .as_deref()
+                .unwrap_or(""),
         );
     }
     let handover_file = DevHome::of(tools).join("state/settle-handover.md");

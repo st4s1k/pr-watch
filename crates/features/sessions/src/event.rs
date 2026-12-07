@@ -1,8 +1,9 @@
 use std::path::Path;
 
 use crate::Error;
+use prw_core::cli::hookpayload::HookPayload;
+use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::log::SessionLog;
-use prw_core::cli::Cli;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::statedir::StateDir;
@@ -60,18 +61,9 @@ impl<'a> Event<'a> {
         Self::cut(text, LINE)
     }
 
-    fn tool_parts(hook: &Value) -> (&str, &Value) {
-        if let Some(name) = hook["tool_name"].as_str() {
-            (name, &hook["tool_input"])
-        } else if let Some(name) = hook["toolCall"]["name"].as_str() {
-            (name, &hook["toolCall"]["args"])
-        } else {
-            ("", &Value::Null)
-        }
-    }
-
-    fn tool_line(hook: &Value) -> String {
-        let (tool, input) = Self::tool_parts(hook);
+    fn tool_line(payload: &HookPayload) -> String {
+        let tool = payload.tool_name.as_deref().unwrap_or("");
+        let input = payload.tool_input.as_ref().unwrap_or(&Value::Null);
         let described = input["description"]
             .as_str()
             .or_else(|| input["toolSummary"].as_str())
@@ -83,18 +75,15 @@ impl<'a> Event<'a> {
         }
     }
 
-    fn answer(session: &Record, hook: &Value) -> Option<String> {
-        let transcript = match session.cli {
-            Cli::Claude => hook["transcript_path"].as_str(),
-            Cli::Agy => hook["transcriptPath"]
-                .as_str()
-                .or_else(|| hook["transcript_path"].as_str()),
-        };
-        hook["last_assistant_message"]
-            .as_str()
-            .map(String::from)
+    fn answer(session: &Record, payload: &HookPayload) -> Option<String> {
+        payload
+            .last_assistant_message
+            .clone()
             .or_else(|| {
-                transcript.and_then(|path| Transcript::for_cli(session.cli, path).last_answer())
+                payload
+                    .transcript_path
+                    .as_deref()
+                    .and_then(|path| Transcript::for_cli(session.cli, path).last_answer())
             })
             .or_else(|| {
                 SessionLog::of(session.cli, Path::new(&session.folder), &session.claude)
@@ -102,20 +91,13 @@ impl<'a> Event<'a> {
             })
     }
 
-    fn ok_line(cli: Cli, id: &str, word: &str) -> String {
-        match cli {
-            Cli::Claude => format!("{id}: {word}\n"),
-            Cli::Agy => "{}\n".into(),
-        }
-    }
-
     fn remember_conversation(
         conn: &mut store::Connection,
         session: &Record,
-        hook: &Value,
+        payload: &HookPayload,
     ) -> Result<(), Error> {
-        if session.cli == Cli::Agy && session.claude.is_empty() {
-            if let Some(conv) = hook["conversationId"].as_str().filter(|id| !id.is_empty()) {
+        if session.claude.is_empty() {
+            if let Some(conv) = payload.conversation_id.as_deref() {
                 Record::set_claude_id(conn, &session.id, conv)?;
             }
         }
@@ -146,18 +128,26 @@ impl<'a> Event<'a> {
                 shown + "\n"
             });
         }
+        let provider = session.cli.provider();
         if session.state == "ended" {
-            return Ok(match (session.cli, word) {
-                (Cli::Agy, "ask") => "{\"decision\":\"allow\"}\n".into(),
-                (Cli::Agy, _) => "{}\n".into(),
-                (Cli::Claude, "prompt") => StoryLine::of(state_dir).block(&session),
-                (Cli::Claude, _) => format!("{id} has ended\n"),
-            });
+            let story = if word == "prompt" {
+                StoryLine::of(state_dir).block(&session)
+            } else {
+                String::new()
+            };
+            return Ok(provider
+                .hook_reply(HookReply::Ended {
+                    id,
+                    word,
+                    story: &story,
+                })
+                .unwrap_or_default());
         }
+        let payload = provider.read_hook(&hook);
         let at = clock::now();
         if word == "start" {
             Self::clear_asking(&conn, id);
-            if let Some(conv) = hook["conversationId"].as_str().filter(|id| !id.is_empty()) {
+            if let Some(conv) = payload.conversation_id.as_deref() {
                 Record::set_claude_id(&mut conn, id, conv)?;
             }
             let started = Change {
@@ -167,54 +157,47 @@ impl<'a> Event<'a> {
                 ..Change::default()
             };
             Record::change(&mut conn, id, &started, at)?;
-            if session.cli == Cli::Agy {
-                let block = StoryLine::of(state_dir).block(&session);
-                if !block.trim().is_empty() {
-                    return Ok(format!(
-                        "{}\n",
-                        json!({"injectSteps": [{"systemMessage": {"systemMessage": block}}]})
-                    ));
-                }
-                return Ok("{}\n".into());
-            }
-            return Ok(format!("{id}: start\n"));
+            let story = StoryLine::of(state_dir).block(&session);
+            return Ok(provider
+                .hook_reply(HookReply::Start { id, story: &story })
+                .unwrap_or_default());
         }
         if word == "ask" {
-            Self::remember_conversation(&mut conn, &session, &hook)?;
-            let ask_id = hook["toolCall"]["id"]
-                .as_str()
-                .filter(|s| !s.is_empty())
+            Self::remember_conversation(&mut conn, &session, &payload)?;
+            let ask_id = payload
+                .tool_call_id
+                .as_deref()
                 .map_or_else(|| format!("ask-{at}"), String::from);
-            let note = json!({"id": ask_id, "args": hook["toolCall"]["args"]});
+            let args = payload.tool_input.as_ref().unwrap_or(&Value::Null);
+            let note = json!({"id": ask_id, "args": args});
             keep::Keep::on(&conn).note_put(ASKING, id, &note.to_string())?;
-            return Ok(match session.cli {
-                Cli::Agy => "{\"decision\":\"allow\"}\n".into(),
-                Cli::Claude => format!("{id}: ask\n"),
-            });
+            return Ok(provider
+                .hook_reply(HookReply::Ask { id })
+                .unwrap_or_default());
         }
-        if word == "stop" && session.cli == Cli::Agy && hook["fullyIdle"] == false {
-            return Ok("{}\n".into());
+        if word == "stop" && payload.stop_incomplete {
+            return Ok(provider
+                .hook_reply(HookReply::Ok { id, word })
+                .unwrap_or_default());
         }
         if word == "stop" {
-            let owed = if Transcript::owed(&session, &hook).is_empty() {
-                unanswered::Unanswered::new(&conn, &session, &hook)
+            let owed = if Transcript::owed(&session, &payload).is_empty() {
+                unanswered::Unanswered::new(&conn, &session, &payload)
                     .owed()
                     .map(Error::SayInChat)
             } else {
                 Some(Error::SayFirst)
             };
             if let Some(why) = owed {
-                return match session.cli {
-                    Cli::Claude => Err(why),
-                    Cli::Agy => Ok(format!(
-                        "{}\n",
-                        json!({"decision": "continue", "reason": why.to_string()})
-                    )),
+                let reason = why.to_string();
+                return match provider.hook_reply(HookReply::StopOwed { reason: &reason }) {
+                    Some(reply) => Ok(reply),
+                    None => Err(why),
                 };
             }
         }
-        Self::remember_conversation(&mut conn, &session, &hook)?;
-        let (tool_name, _) = Self::tool_parts(&hook);
+        Self::remember_conversation(&mut conn, &session, &payload)?;
+        let tool_name = payload.tool_name.as_deref().unwrap_or("");
         if matches!(word, "prompt" | "stop" | "end")
             || (word == "tool" && matches!(tool_name, "ask_question" | "AskUserQuestion"))
         {
@@ -226,10 +209,10 @@ impl<'a> Event<'a> {
             ..Change::default()
         };
         let answer = matches!(word, "idle" | "stop")
-            .then(|| Self::answer(&session, &hook))
+            .then(|| Self::answer(&session, &payload))
             .flatten();
         let said = answer.as_deref().map(Self::one_line);
-        let line = Self::tool_line(&hook);
+        let line = Self::tool_line(&payload);
         let change = match word {
             "prompt" => Change {
                 state: Some(Session::Working),
@@ -256,7 +239,9 @@ impl<'a> Event<'a> {
             },
             _ => {
                 self.ended(&mut conn, &session, at)?;
-                return Ok(Self::ok_line(session.cli, id, "end"));
+                return Ok(provider
+                    .hook_reply(HookReply::Ok { id, word: "end" })
+                    .unwrap_or_default());
             }
         };
         Record::change(&mut conn, id, &change, at)?;
@@ -264,10 +249,10 @@ impl<'a> Event<'a> {
             NetStop::of(&conn, id).turn_ended(answer.as_deref())?;
         }
         if word == "prompt" {
-            return Ok(match session.cli {
-                Cli::Claude => StoryLine::of(state_dir).block(&session),
-                Cli::Agy => "{}\n".into(),
-            });
+            let story = StoryLine::of(state_dir).block(&session);
+            return Ok(provider
+                .hook_reply(HookReply::Prompt { story: &story })
+                .unwrap_or_default());
         }
         if word == "tool" {
             Done::keep(&mut conn, id, session.kind, &hook, at)?;
@@ -276,7 +261,9 @@ impl<'a> Event<'a> {
             End::of(state_dir, self.sessions, self.programs, self.jira)
                 .close(&mut conn, &session)?;
         }
-        Ok(Self::ok_line(session.cli, id, word))
+        Ok(provider
+            .hook_reply(HookReply::Ok { id, word })
+            .unwrap_or_default())
     }
 
     fn ended(&self, conn: &mut store::Connection, session: &Record, at: i64) -> Result<(), Error> {

@@ -36,12 +36,12 @@ impl SizeReminder {
         if !crate::devchat::DevChat::is(&hook) {
             return None;
         }
-        let path = crate::devchat::DevChat::transcript_path(&hook).unwrap_or("");
-        let session = crate::devchat::DevChat::session_id(&hook).unwrap_or("");
+        let path = crate::devchat::DevChat::transcript_path(&hook).unwrap_or_default();
+        let session = crate::devchat::DevChat::session_id(&hook).unwrap_or_default();
         let size_mb = if path.is_empty() {
             0.0
         } else {
-            fs::metadata(path).map_or(0.0, |m| m.len().to_f64().unwrap_or_default() / 1e6)
+            fs::metadata(&path).map_or(0.0, |m| m.len().to_f64().unwrap_or_default() / 1e6)
         };
         if size_mb < FIRST_MB {
             return None;
@@ -53,10 +53,10 @@ impl SizeReminder {
             .unwrap_or_default();
         let note = Self::reminder(
             size_mb,
-            state.get(session).and_then(Value::as_f64),
+            state.get(&session).and_then(Value::as_f64),
             &DevHome::of(tools).join("topics").to_string_lossy(),
         )?;
-        state.insert(session.to_string(), json!(size_mb));
+        state.insert(session, json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;
         Some(Self::output(&note, crate::devchat::DevChat::is_agy(&hook)))
     }

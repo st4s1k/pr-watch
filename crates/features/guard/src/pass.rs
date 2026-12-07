@@ -84,14 +84,14 @@ pub fn hook_for(
         })
         .map_err(|why| why.to_string())
     });
-    let (code, out, err) = cli.provider().guard_reply(mapped);
-    if let Some(line) = out {
+    let reply = cli.provider().guard_reply(mapped);
+    if let Some(line) = reply.stdout {
         println!("{line}");
     }
-    if let Some(line) = err {
+    if let Some(line) = reply.stderr {
         eprintln!("{line}");
     }
-    ExitCode::from(code)
+    ExitCode::from(reply.code)
 }
 
 pub fn mac_waits(state_dir: &StateDir, args: &Args) -> Reply {

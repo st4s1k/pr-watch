@@ -275,3 +275,460 @@ fn agy_start_clears_a_stale_asking_note() {
         .unwrap()
         .is_none());
 }
+
+fn insert_provider_session(
+    state_dir: &StateDir,
+    id: &str,
+    cli: Cli,
+    kind: Kind,
+    key: &str,
+    state: &str,
+) {
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let rec = Record {
+        id: id.into(),
+        kind,
+        key: crate::sessionkey::SessionKey::parse(key),
+        job: kind.word().into(),
+        host: id.into(),
+        claude: String::new(),
+        since: 1_000_000,
+        began: 1_000_000,
+        state: state.into(),
+        folder: "/work".into(),
+        cli,
+        ..Record::default()
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    if state != "starting" {
+        Record::change(
+            &mut conn,
+            id,
+            &crate::record::Change {
+                state: Some(match state {
+                    "ended" => crate::Session::Ended,
+                    "working" => crate::Session::Working,
+                    _ => crate::Session::Idle,
+                }),
+                event: "start",
+                ..crate::record::Change::default()
+            },
+            1_000_001,
+        )
+        .unwrap();
+    }
+}
+
+fn write_story(state_dir: &StateDir, key: &str, text: &str) {
+    let file = crate::story::StoryLine::of(state_dir).file(key);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(file, text).unwrap();
+}
+
+#[test]
+fn hook_start_replies_for_both_providers() {
+    let dir = Dir::new("hook-start");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    insert_provider_session(
+        &state_dir,
+        "c-start",
+        Cli::Claude,
+        Kind::Plan,
+        "T-1",
+        "starting",
+    );
+    let claude_out = Event::of(&state_dir, &sessions, &programs, None, "c-start")
+        .apply("start", "{}")
+        .unwrap();
+    assert_eq!(claude_out, "c-start: start\n");
+
+    insert_provider_session(
+        &state_dir,
+        "a-start-empty",
+        Cli::Agy,
+        Kind::Review,
+        "",
+        "starting",
+    );
+    let agy_empty = Event::of(&state_dir, &sessions, &programs, None, "a-start-empty")
+        .apply("start", &json!({"conversationId": "c1"}).to_string())
+        .unwrap();
+    assert_eq!(agy_empty, "{}\n");
+
+    write_story(&state_dir, "T-2", "PR #1 open");
+    insert_provider_session(
+        &state_dir,
+        "a-start-story",
+        Cli::Agy,
+        Kind::Plan,
+        "T-2",
+        "starting",
+    );
+    let agy_story = Event::of(&state_dir, &sessions, &programs, None, "a-start-story")
+        .apply("start", &json!({"conversationId": "c2"}).to_string())
+        .unwrap();
+    let expected = format!(
+        "{}\n",
+        json!({"injectSteps": [{"systemMessage": {"systemMessage": "Your story's PRs now:\nPR #1 open"}}]})
+    );
+    assert_eq!(agy_story, expected);
+}
+
+#[test]
+fn hook_ask_replies_for_both_providers() {
+    let dir = Dir::new("hook-ask");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    insert_provider_session(
+        &state_dir,
+        "c-ask",
+        Cli::Claude,
+        Kind::Plan,
+        "T-1",
+        "starting",
+    );
+    let claude_out = Event::of(&state_dir, &sessions, &programs, None, "c-ask")
+        .apply("ask", "{}")
+        .unwrap();
+    assert_eq!(claude_out, "c-ask: ask\n");
+
+    insert_provider_session(&state_dir, "a-ask", Cli::Agy, Kind::Plan, "T-2", "starting");
+    let agy_out = Event::of(&state_dir, &sessions, &programs, None, "a-ask")
+        .apply(
+            "ask",
+            &json!({"toolCall": {"id": "q1", "name": "ask_question", "args": {}}}).to_string(),
+        )
+        .unwrap();
+    assert_eq!(agy_out, "{\"decision\":\"allow\"}\n");
+}
+
+#[test]
+fn hook_stop_replies_for_both_providers() {
+    let dir = Dir::new("hook-stop");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    insert_provider_session(
+        &state_dir,
+        "c-stop",
+        Cli::Claude,
+        Kind::Review,
+        "",
+        "working",
+    );
+    let claude_out = Event::of(&state_dir, &sessions, &programs, None, "c-stop")
+        .apply("stop", "{}")
+        .unwrap();
+    assert_eq!(claude_out, "c-stop: stop\n");
+
+    insert_provider_session(
+        &state_dir,
+        "c-owed",
+        Cli::Claude,
+        Kind::Chat,
+        "c1",
+        "working",
+    );
+    insert_provider_session(&state_dir, "a-owed", Cli::Agy, Kind::Chat, "c2", "working");
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        for (chat_id, session_id) in [("c1", "c-owed"), ("c2", "a-owed")] {
+            conn.execute(
+                "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES (?1, 'Chat', '{}', ?2, 'started', 0, 0)",
+                [chat_id, session_id],
+            )
+            .unwrap();
+            conn.execute(
+                "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES (?1, 1, 1, 'you', 'say', 'hi', '{}')",
+                [chat_id],
+            )
+            .unwrap();
+        }
+    }
+    let claude_owed =
+        Event::of(&state_dir, &sessions, &programs, None, "c-owed").apply("stop", "{}");
+    assert!(matches!(claude_owed, Err(crate::Error::SayInChat(ref id)) if id == "c1"));
+
+    insert_provider_session(&state_dir, "a-stop", Cli::Agy, Kind::Review, "", "working");
+    let agy_incomplete = Event::of(&state_dir, &sessions, &programs, None, "a-stop")
+        .apply("stop", &json!({"fullyIdle": false}).to_string())
+        .unwrap();
+    assert_eq!(agy_incomplete, "{}\n");
+
+    let agy_idle = Event::of(&state_dir, &sessions, &programs, None, "a-stop")
+        .apply("stop", &json!({"fullyIdle": true}).to_string())
+        .unwrap();
+    assert_eq!(agy_idle, "{}\n");
+
+    let agy_owed = Event::of(&state_dir, &sessions, &programs, None, "a-owed")
+        .apply(
+            "stop",
+            &json!({"fullyIdle": true, "continuationActive": false}).to_string(),
+        )
+        .unwrap();
+    let expected_reason = crate::Error::SayInChat("c2".into()).to_string();
+    assert_eq!(
+        agy_owed,
+        format!(
+            "{}\n",
+            json!({"decision": "continue", "reason": expected_reason})
+        )
+    );
+}
+
+#[test]
+fn hook_prompt_replies_for_both_providers() {
+    let dir = Dir::new("hook-prompt");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    insert_provider_session(
+        &state_dir,
+        "c-prompt-empty",
+        Cli::Claude,
+        Kind::Plan,
+        "T-1",
+        "working",
+    );
+    let claude_empty = Event::of(&state_dir, &sessions, &programs, None, "c-prompt-empty")
+        .apply("prompt", "{}")
+        .unwrap();
+    assert_eq!(claude_empty, "");
+
+    write_story(&state_dir, "T-2", "PR #2 open");
+    insert_provider_session(
+        &state_dir,
+        "c-prompt-story",
+        Cli::Claude,
+        Kind::Plan,
+        "T-2",
+        "working",
+    );
+    let claude_story = Event::of(&state_dir, &sessions, &programs, None, "c-prompt-story")
+        .apply("prompt", "{}")
+        .unwrap();
+    assert_eq!(claude_story, "Your story's PRs now:\nPR #2 open");
+
+    insert_provider_session(
+        &state_dir,
+        "a-prompt",
+        Cli::Agy,
+        Kind::Plan,
+        "T-3",
+        "working",
+    );
+    let agy_out = Event::of(&state_dir, &sessions, &programs, None, "a-prompt")
+        .apply("prompt", "{}")
+        .unwrap();
+    assert_eq!(agy_out, "{}\n");
+}
+
+#[test]
+fn hook_status_replies_for_both_providers() {
+    let dir = Dir::new("hook-status");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    insert_provider_session(
+        &state_dir,
+        "c-status-empty",
+        Cli::Claude,
+        Kind::Plan,
+        "T-1",
+        "working",
+    );
+    insert_provider_session(
+        &state_dir,
+        "a-status-empty",
+        Cli::Agy,
+        Kind::Plan,
+        "T-2",
+        "working",
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "c-status-empty")
+            .apply("status", "{}")
+            .unwrap(),
+        ""
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "a-status-empty")
+            .apply("status", "{}")
+            .unwrap(),
+        ""
+    );
+
+    write_story(&state_dir, "T-3", "PR #3 open");
+    write_story(&state_dir, "T-4", "PR #3 open");
+    insert_provider_session(
+        &state_dir,
+        "c-status-story",
+        Cli::Claude,
+        Kind::Plan,
+        "T-3",
+        "working",
+    );
+    insert_provider_session(
+        &state_dir,
+        "a-status-story",
+        Cli::Agy,
+        Kind::Plan,
+        "T-4",
+        "working",
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "c-status-story")
+            .apply("status", "{}")
+            .unwrap(),
+        "PR #3 open\n"
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "a-status-story")
+            .apply("status", "{}")
+            .unwrap(),
+        "PR #3 open\n"
+    );
+}
+
+#[test]
+fn hook_ended_replies_for_both_providers() {
+    let dir = Dir::new("hook-ended");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    write_story(&state_dir, "T-1", "PR #4 open");
+    insert_provider_session(
+        &state_dir,
+        "c-ended",
+        Cli::Claude,
+        Kind::Plan,
+        "T-1",
+        "ended",
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "c-ended")
+            .apply("stop", "{}")
+            .unwrap(),
+        "c-ended has ended\n"
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "c-ended")
+            .apply("prompt", "{}")
+            .unwrap(),
+        "Your story's PRs now:\nPR #4 open"
+    );
+
+    insert_provider_session(&state_dir, "a-ended", Cli::Agy, Kind::Plan, "T-1", "ended");
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "a-ended")
+            .apply("ask", "{}")
+            .unwrap(),
+        "{\"decision\":\"allow\"}\n"
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "a-ended")
+            .apply("stop", "{}")
+            .unwrap(),
+        "{}\n"
+    );
+    assert_eq!(
+        Event::of(&state_dir, &sessions, &programs, None, "a-ended")
+            .apply("prompt", "{}")
+            .unwrap(),
+        "{}\n"
+    );
+}
+
+#[test]
+fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
+    let dir = Dir::new("tool-no-args");
+    let state_dir = StateDir::new(&dir.0);
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    insert_provider_session(
+        &state_dir,
+        "c-no-args",
+        Cli::Claude,
+        Kind::Plan,
+        "T-1",
+        "working",
+    );
+    let claude = Event::of(&state_dir, &sessions, &programs, None, "c-no-args");
+    claude.apply("ask", "{}").unwrap();
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        assert!(keep::Keep::on(&conn)
+            .note_get(ASKING, "c-no-args")
+            .unwrap()
+            .is_some());
+    }
+    claude
+        .apply("tool", &json!({"tool_name": "Read"}).to_string())
+        .unwrap();
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        assert_eq!(
+            Record::get(&conn, "c-no-args").unwrap().unwrap().tool,
+            "reading the code"
+        );
+    }
+    claude
+        .apply("tool", &json!({"tool_name": "AskUserQuestion"}).to_string())
+        .unwrap();
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        assert!(keep::Keep::on(&conn)
+            .note_get(ASKING, "c-no-args")
+            .unwrap()
+            .is_none());
+    }
+
+    insert_provider_session(
+        &state_dir,
+        "a-no-args",
+        Cli::Agy,
+        Kind::Plan,
+        "T-2",
+        "working",
+    );
+    let agy = Event::of(&state_dir, &sessions, &programs, None, "a-no-args");
+    agy.apply(
+        "ask",
+        &json!({"toolCall": {"id": "q-1", "name": "ask_question"}}).to_string(),
+    )
+    .unwrap();
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        assert!(keep::Keep::on(&conn)
+            .note_get(ASKING, "a-no-args")
+            .unwrap()
+            .is_some());
+    }
+    agy.apply(
+        "tool",
+        &json!({"toolCall": {"name": "read_file"}}).to_string(),
+    )
+    .unwrap();
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        assert_eq!(
+            Record::get(&conn, "a-no-args").unwrap().unwrap().tool,
+            "reading the code"
+        );
+    }
+    agy.apply(
+        "tool",
+        &json!({"toolCall": {"name": "ask_question"}}).to_string(),
+    )
+    .unwrap();
+    {
+        let conn = store::open(&state_dir.db()).unwrap();
+        assert!(keep::Keep::on(&conn)
+            .note_get(ASKING, "a-no-args")
+            .unwrap()
+            .is_none());
+    }
+}

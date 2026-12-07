@@ -7,7 +7,11 @@ pub struct AgyLog;
 
 impl AgyLog {
     pub fn dir(home: &Path) -> PathBuf {
-        Cli::Agy.provider().log_dir_in(home).unwrap_or_default()
+        Cli::Agy
+            .provider()
+            .info()
+            .log_dir_in(home)
+            .unwrap_or_default()
     }
 
     pub fn signed_in(dir: &Path, conversation: &str, since: SystemTime) -> Option<String> {

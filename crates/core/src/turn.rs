@@ -60,7 +60,7 @@ pub(crate) fn agy_args(turn: &Turn) -> Vec<String> {
 }
 
 pub(crate) fn ask(turn: &Turn) -> Result<String, TurnError> {
-    turn.cli.provider().ask(turn)
+    turn.cli.provider().turn(turn)
 }
 
 #[cfg(test)]

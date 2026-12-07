@@ -122,7 +122,7 @@ impl ScreenGuard {
     }
 
     pub fn is_agy_payload(hook: &Value) -> bool {
-        Cli::Agy.provider().detect_payload(hook)
+        Cli::Agy.provider().read_hook(hook).detected
     }
 
     pub fn guard_agy(hook: &Value) -> String {
@@ -178,11 +178,11 @@ impl ScreenGuard {
         } else {
             Ok(Ok(GuardVerdict::Deny(why)))
         };
-        let (code, out, err) = cli.provider().guard_reply(outcome);
+        let reply = cli.provider().guard_reply(outcome);
         (
-            i32::from(code),
-            out.unwrap_or_default(),
-            err.unwrap_or_default(),
+            i32::from(reply.code),
+            reply.stdout.unwrap_or_default(),
+            reply.stderr.unwrap_or_default(),
         )
     }
 

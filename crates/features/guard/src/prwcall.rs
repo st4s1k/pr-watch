@@ -150,7 +150,13 @@ impl PrwCall<'_> {
     fn job(&self) -> Result<(), Error> {
         let call = self.call;
         match self.args.get(4) {
-            Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
+            Some(file)
+                if call
+                    .limits
+                    .is_own_scratchpad(file, &call.cwd, call.session.as_deref()) =>
+            {
+                Ok(())
+            }
             _ => Err(Error::WrongForm(format!(
                 "prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> {}/<job-id>.log",
                 self.scratchpad()
@@ -161,7 +167,13 @@ impl PrwCall<'_> {
     fn save(&self) -> Result<(), Error> {
         let call = self.call;
         match self.args.get(5) {
-            Some(file) if call.limits.is_own_scratchpad(file, &call.cwd, call.session) => Ok(()),
+            Some(file)
+                if call
+                    .limits
+                    .is_own_scratchpad(file, &call.cwd, call.session.as_deref()) =>
+            {
+                Ok(())
+            }
             _ => Err(Error::WrongForm(format!(
                 "prw read save writes only into your session's scratchpad: prw read save <repo> <pr> <path> {}/<name>",
                 self.scratchpad()
@@ -172,7 +184,7 @@ impl PrwCall<'_> {
     fn scratchpad(&self) -> String {
         self.call
             .limits
-            .scratchpad_folder(&self.call.cwd, self.call.session)
+            .scratchpad_folder(&self.call.cwd, self.call.session.as_deref())
             .map_or_else(
                 || "<scratchpad>".to_string(),
                 |folder| folder.display().to_string(),

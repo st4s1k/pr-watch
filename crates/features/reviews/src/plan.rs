@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::limithit::LimitSource;
 use prw_core::cli::log::SessionLog;
-use prw_core::cli::logwho::LogWho;
 use prw_core::cli::Cli;
 use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
@@ -35,7 +35,6 @@ const STOPPED: &str = "plan-stopped";
 const SOURCE: &str = "plan-limit";
 
 const TAIL: u64 = 64 * 1024;
-const LAST_LINES: usize = 15;
 const NO_TIME: i64 = 3600;
 const LONGEST: i64 = 8 * clock::DAY;
 const MONTHS: [&str; 12] = [
@@ -46,14 +45,15 @@ pub struct PlanLimit;
 
 impl PlanLimit {
     fn source(cli: Cli) -> String {
-        cli.provider().log_source(SOURCE)
+        cli.provider().info().log_source(SOURCE)
     }
 
     pub fn until(conn: &Connection, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
         let keep = keep::Keep::on(conn);
         let kept = keep.note_get(HOLD, cli.word())?.or_else(|| {
             cli.provider()
-                .has_local_usage_hold()
+                .info()
+                .has_local_usage_hold
                 .then(|| keep.note_get(HOLD, "all").ok().flatten())
                 .flatten()
         });
@@ -74,68 +74,32 @@ impl PlanLimit {
         keep::Keep::on(conn).note_del(STOPPED, key)
     }
 
-    fn says(text: &str) -> bool {
-        let lower = text.to_lowercase();
-        ((lower.contains("hit your") || lower.contains("reached your")) && lower.contains("limit"))
-            || lower.contains("limit reached")
+    #[cfg(test)]
+    pub(crate) fn says(text: &str) -> bool {
+        prw_core::cli::limithit::LimitHit::says(text)
     }
 
-    fn starts(line: &str) -> bool {
-        let lower = line.to_lowercase();
-        lower.starts_with("you've hit your")
-            || lower.starts_with("you've reached your")
-            || lower
-                .split_once("limit reached")
-                .is_some_and(|(before, _)| before.split_whitespace().count() <= 2)
+    #[cfg(test)]
+    pub(crate) fn starts(line: &str) -> bool {
+        prw_core::cli::limithit::LimitHit::starts(line)
     }
 
+    #[cfg(test)]
     pub fn on_screen(lines: &[String]) -> Option<String> {
-        let shown: Vec<&str> = lines
-            .iter()
-            .map(|line| line.trim())
-            .filter(|line| !line.is_empty())
-            .collect();
-        let from = shown.len().saturating_sub(LAST_LINES);
-        shown[from..].iter().rev().find_map(|line| {
-            let said = line.trim_start_matches('⎿').trim().replace('’', "'");
-            (Self::starts(&said) && Self::says(&said)).then_some(said)
-        })
+        prw_core::cli::limithit::LimitHit::on_screen(lines)
     }
 
     pub fn on_screen_for(cli: Cli, lines: &[String]) -> Option<String> {
-        if let Some(said) = Self::on_screen(lines) {
-            return Some(said);
-        }
-        let shown: Vec<&str> = lines
-            .iter()
-            .map(|line| line.trim())
-            .filter(|line| !line.is_empty())
-            .collect();
-        let from = shown.len().saturating_sub(LAST_LINES);
-        shown[from..].iter().rev().find_map(|line| {
-            let said = line.trim_start_matches('⎿').trim().replace('’', "'");
-            cli.provider().is_limit_text(&said).then_some(said)
-        })
+        cli.provider()
+            .limit_hit(LimitSource::Screen(lines))
+            .map(|hit| hit.text)
     }
 
     pub fn in_log_for(cli: Cli, path: &Path) -> Option<(String, Option<i64>)> {
         let entries = SessionLog::at(cli, path).tail_entries(TAIL);
-        let provider = cli.provider();
-        for entry in entries.into_iter().rev() {
-            if entry.who == LogWho::Other
-                && !(provider.log_includes_other_api_error() && entry.api_error)
-            {
-                continue;
-            }
-            let said = if entry.text.is_empty() {
-                entry.error_code.trim().to_string()
-            } else {
-                entry.text.trim().to_string()
-            };
-            let limit = provider.is_plan_limit_error(&entry, Self::says(&said));
-            return limit.then_some((said, entry.at));
-        }
-        None
+        cli.provider()
+            .limit_hit(LimitSource::Log(&entries))
+            .map(|hit| (hit.text, hit.at))
     }
 
     pub fn reset_at(said: &str, since: i64) -> i64 {
@@ -244,7 +208,7 @@ impl PlanLimit {
         board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
-            let legacy = cli.provider().has_local_usage_hold()
+            let legacy = cli.provider().info().has_local_usage_hold
                 && keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some();
             let has_own = keep::Keep::on(ctx.conn)
                 .note_get(HOLD, cli.word())?

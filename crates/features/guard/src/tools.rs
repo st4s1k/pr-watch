@@ -34,7 +34,7 @@ const JIRA_WRITES: [&str; 8] = [
 pub(crate) struct ToolCall<'a> {
     parsed: Tools,
     pub(crate) cwd: PathBuf,
-    pub(crate) session: Option<&'a str>,
+    pub(crate) session: Option<String>,
     pub(crate) limits: &'a Limits,
     pub(crate) state_dir: Option<&'a StateDir>,
 }
@@ -47,7 +47,7 @@ impl<'a> ToolCall<'a> {
     ) -> ToolCall<'a> {
         let parsed = Tools::parse(limits.cli, call);
         let cwd = parsed.cwd.clone();
-        let session = limits.cli.provider().guard_session_id(call);
+        let session = limits.cli.provider().read_hook(call).session_id;
         ToolCall {
             parsed,
             cwd,
@@ -72,6 +72,7 @@ impl<'a> ToolCall<'a> {
                     .limits
                     .cli
                     .provider()
+                    .info()
                     .guard_allows_helper(self.limits.orchestrator)
                 {
                     Ok(Pass::Plain)
@@ -83,7 +84,7 @@ impl<'a> ToolCall<'a> {
                 }
             }
             Call::Schedule | Call::Other(_) => {
-                if self.limits.cli.provider().guard_allows_other() {
+                if self.limits.cli.provider().info().guard_allows_other {
                     Ok(Pass::Plain)
                 } else {
                     Err(Error::Refused(format!(
@@ -109,7 +110,9 @@ impl<'a> ToolCall<'a> {
 
     fn read(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
-        if limits.may_read(path, cwd) || limits.is_own_tool_output(path, cwd, self.session) {
+        if limits.may_read(path, cwd)
+            || limits.is_own_tool_output(path, cwd, self.session.as_deref())
+        {
             Ok(())
         } else {
             Err(limits.outside_read(path, cwd))
@@ -120,7 +123,7 @@ impl<'a> ToolCall<'a> {
         let (limits, cwd) = (self.limits, &self.cwd);
         if !path.is_empty()
             && (limits.may_write(path, cwd)
-                || limits.is_own_scratchpad(path, cwd, self.session)
+                || limits.is_own_scratchpad(path, cwd, self.session.as_deref())
                 || limits.is_own_memory(path, cwd))
         {
             Ok(())

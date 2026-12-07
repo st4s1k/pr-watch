@@ -1,30 +1,27 @@
 use prw_core::chat::Chat;
+use prw_core::cli::hookpayload::HookPayload;
 use prw_core::session::Kind;
 use prw_core::store::Connection;
-use serde_json::Value;
 
 use crate::record::Record;
 
 pub struct Unanswered<'a> {
     conn: &'a Connection,
     session: &'a Record,
-    hook: &'a Value,
+    payload: &'a HookPayload,
 }
 
 impl<'a> Unanswered<'a> {
-    pub fn new(conn: &'a Connection, session: &'a Record, hook: &'a Value) -> Self {
+    pub fn new(conn: &'a Connection, session: &'a Record, payload: &'a HookPayload) -> Self {
         Self {
             conn,
             session,
-            hook,
+            payload,
         }
     }
 
     pub fn owed(&self) -> Option<String> {
-        if self.session.kind != Kind::Chat
-            || self.hook["stop_hook_active"] == true
-            || self.hook["continuationActive"] == true
-        {
+        if self.session.kind != Kind::Chat || self.payload.stop_active {
             return None;
         }
         let chat = Chat::for_session(self.conn, &self.session.id)?;

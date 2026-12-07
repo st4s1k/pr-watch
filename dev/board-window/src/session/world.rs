@@ -460,7 +460,7 @@ impl SessionConfig for Real {
 
     fn probe(&self) -> bool {
         let mut claude = Command::new(Self::bin(Cli::Claude.word()));
-        claude.args(Cli::Claude.provider().login_probe_args());
+        claude.args(Cli::Claude.provider().info().login_probe_args);
         let Ok(Some(ran)) = Process::output_within(&mut claude, PROBE_LIMIT) else {
             return false;
         };
@@ -667,7 +667,7 @@ impl Sessions for Real {
         });
         run.stdout(live.stdin.take().map_or_else(Stdio::null, Stdio::from));
         if bin == Cli::Agy.word() {
-            for key in Cli::Agy.provider().unset_env() {
+            for key in Cli::Agy.provider().info().unset_env {
                 run.env_remove(key);
             }
         }

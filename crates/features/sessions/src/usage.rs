@@ -50,7 +50,7 @@ impl SessionUsage {
         claude: &dyn ClaudeLink,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
-        if !cli.provider().has_local_usage_hold() {
+        if !cli.provider().info().has_local_usage_hold {
             return Ok(None);
         }
         let passes = Self::passes(conn)?;

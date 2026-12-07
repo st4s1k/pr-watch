@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const TAKEN: [&str; 19] = [
+const TAKEN: [&str; 21] = [
     "LANE",
     "WORKER",
     "HELD",
@@ -25,6 +25,8 @@ const TAKEN: [&str; 19] = [
     "PR_WATCH_WORK",
     "PR_WATCH_TOOLS",
     "PR_WATCH_DEV_HOME",
+    "QUEUE_BY",
+    "LIFTED",
 ];
 
 pub struct Process;

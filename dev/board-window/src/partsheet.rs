@@ -1,11 +1,11 @@
 use crate::controls::{self, Barred, Controls, Kind, QuietTip};
-use crate::icons::Icon;
 use crate::parts::{self, fact};
 use crate::tables::{col, nothing, table, Cell, Row, Table};
 use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use egui_extras::Column;
+use prw_ui::icons::Icon;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Look {
@@ -78,7 +78,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             ui.horizontal(|ui| parts::facts(ui, &[fact(3, "waiting", tone(l))]));
         });
         part(ui, b, "callout", TONED, |ui, _, l, _| {
-            parts::callout(ui, tone(l), Icon::Alert, "Stopped", "");
+            parts::callout(ui, tone(l), Icon::Warning, "Stopped", "");
         });
         part(ui, b, "quiet", TONED, |ui, _, l, _| {
             parts::quiet(
@@ -145,7 +145,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             Controls::row_action_why(
                 ui,
                 b,
-                Icon::Restart,
+                Icon::Refresh,
                 "Let groom decide",
                 id,
                 Some("Groom already sets this"),
@@ -156,13 +156,13 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
             Controls::walk(ui, Icon::Left, "Yesterday", true);
         });
         part(ui, b, "controls::quiet", NORMAL, |ui, b, l, id| {
-            Controls::quiet(ui, b, Icon::Close, "Close", id, l == Look::Normal, vec![]);
+            Controls::quiet(ui, b, Icon::Cross, "Close", id, l == Look::Normal, vec![]);
         });
         part(ui, b, "quiet_why", NORMAL, |ui, b, _, id| {
             Controls::quiet_why(
                 ui,
                 b,
-                Icon::Session,
+                Icon::Sessions,
                 "Session",
                 id,
                 Some("No session runs"),
@@ -174,7 +174,7 @@ pub fn sheet(ui: &mut Ui, b: &mut Board) {
                 ui,
                 b,
                 &QuietTip {
-                    icon: Icon::Restart,
+                    icon: Icon::Refresh,
                     name: "Run now",
                     owner: id,
                     tip: "Starts it",

@@ -1,5 +1,4 @@
 use crate::controls::{sized, Controls};
-use crate::icons::Icon;
 use crate::reader::settings::Settings;
 use crate::reader::sources::Step;
 use crate::run::cmd;
@@ -11,6 +10,7 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use egui_extras::Column;
+use prw_ui::icons::Icon;
 
 const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
@@ -136,7 +136,7 @@ impl OrdersTable {
                             Controls::quiet(
                                 ui,
                                 b,
-                                Icon::Close,
+                                Icon::Cross,
                                 "Remove step",
                                 &o,
                                 true,

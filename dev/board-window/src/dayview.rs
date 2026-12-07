@@ -1,7 +1,6 @@
 use crate::area::Area;
 use crate::controls::Controls;
 use crate::dayscale::DayScale;
-use crate::icons::Icon;
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
 use crate::read::{list, num, point, points};
@@ -21,6 +20,7 @@ use egui_plot::{
     Points, VLine,
 };
 use num_traits::ToPrimitive;
+use prw_ui::icons::Icon;
 use serde_json::Value;
 
 pub const WHO: [(&str, &str, egui::Color32); 3] = [

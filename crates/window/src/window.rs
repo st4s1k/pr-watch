@@ -2,7 +2,6 @@ use crate::app::App;
 use crate::appstart::AppStart;
 #[cfg(target_os = "macos")]
 use crate::dock::Dock;
-use crate::fonts::SystemFont;
 use crate::icon::AppIcon;
 #[cfg(target_os = "macos")]
 use crate::macbar::MacBar;
@@ -12,6 +11,7 @@ use crate::systemdesk::SystemDesk;
 use crate::tray::Tray;
 use crate::wake::Wake;
 use eframe::egui;
+use prw_ui::fonts::SystemFont;
 use prw_ui::theme;
 use std::path::PathBuf;
 

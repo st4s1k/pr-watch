@@ -1,13 +1,13 @@
-use crate::icons::Icon;
 use crate::run::Cmd;
-use crate::theme::{CONTROL_HIGH, ICON_BOX, TEXT, TEXT2};
+use crate::theme::{ICON_BOX, TEXT, TEXT2};
 use crate::tips::Tips;
 use crate::Board;
-use eframe::egui::{self, accesskit::Role, vec2, Rect, Response, RichText, Ui, WidgetInfo};
+use eframe::egui::{self, vec2, Rect, Response, Ui};
 pub use prw_ui::controls::{checkbox, dot, sized, switch, web_link, widest_face, Barred, Kind};
+use prw_ui::icons::Icon;
 
 const ICON: f32 = ICON_BOX;
-const QUIET: f32 = CONTROL_HIGH;
+const CHEVRON: f32 = 12.0;
 
 pub struct Controls;
 
@@ -28,12 +28,7 @@ impl Controls {
 
     pub(crate) fn plain_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
         let colour = kind.colour(&prw_ui::theme::DEVBOARD);
-        prw_ui::controls::plain_button(ui, icon.image(ICON, colour), words, kind)
-    }
-
-    pub(crate) fn button_face(icon: Icon, words: &str, kind: Kind) -> egui::Button<'static> {
-        let t = &prw_ui::theme::DEVBOARD;
-        prw_ui::controls::button_face(icon.image(ICON, kind.colour(t)), words, kind, t)
+        prw_ui::controls::plain_button(ui, icon.image(ICON).tint(colour), words, kind)
     }
 
     pub fn action(
@@ -83,7 +78,7 @@ impl Controls {
         egui::Popup::menu(&res)
             .show(|ui| {
                 ways.iter()
-                    .find(|(way, _)| ui.button(*way).clicked())
+                    .find(|(way, _)| prw_ui::controls::menu_item(ui, *way).clicked())
                     .map(|(way, cmd)| (way.to_string(), cmd.clone()))
             })
             .and_then(|r| r.inner)
@@ -109,22 +104,16 @@ impl Controls {
         why: Option<&str>,
         cmd: Cmd,
     ) -> bool {
-        let button = prw_ui::controls::image_button(
-            icon.image(ICON, TEXT2),
-            RichText::new(words).color(TEXT2),
-        )
-        .image_tint_follows_text_color(true)
-        .frame_when_inactive(false);
         let what = format!("{words} {owner}");
         let busy = b.busy(ui.ctx(), what.trim_end());
-        let mut res = ui.add_enabled(why.is_none() && !busy, button);
-        match Tips::tip(words, "") {
-            "" => {}
-            tip => res = res.on_hover_text(tip),
-        }
-        if let Some(why) = why.filter(|w| !w.is_empty()) {
-            res = res.on_disabled_hover_text(why);
-        }
+        let res = prw_ui::controls::row_button(
+            ui,
+            icon.image(ICON),
+            words,
+            why.is_none() && !busy,
+            Tips::tip(words, ""),
+            why,
+        );
         crate::rowmenu::RowMenu::own_tip(&res);
         let pressed = res.clicked();
         if pressed {
@@ -134,7 +123,7 @@ impl Controls {
     }
 
     pub fn walk(ui: &mut Ui, icon: Icon, words: &str, before: bool) -> bool {
-        prw_ui::controls::walk(ui, icon.image(ICON, TEXT2), words, before)
+        prw_ui::controls::walk(ui, icon.image(ICON).tint(TEXT2), words, before)
     }
 
     pub fn quiet(
@@ -181,22 +170,7 @@ impl Controls {
             tip,
         } = *face;
         let enabled = why.is_none() && !b.busy(ui.ctx(), format!("{name} {owner}").trim());
-        let button = egui::Button::image(icon.image(ICON, TEXT2))
-            .image_tint_follows_text_color(true)
-            .frame_when_inactive(false)
-            .min_size(vec2(QUIET, QUIET));
-        let pad = vec2((QUIET - ICON) / 2.0, (QUIET - ICON) / 2.0);
-        let mut res = ui
-            .scope(|ui| {
-                ui.spacing_mut().button_padding = pad;
-                ui.add_enabled(enabled, button)
-            })
-            .inner
-            .on_hover_text(tip);
-        if let Some(why) = why.filter(|w| !w.is_empty()) {
-            res = res.on_disabled_hover_text(why);
-        }
-        res.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, name));
+        let res = prw_ui::controls::quiet_button(ui, icon.image(ICON), name, tip, enabled, why);
         let pressed = res.clicked();
         if pressed {
             b.press(format!("{name} {owner}").trim(), cmd);
@@ -238,8 +212,11 @@ impl Controls {
 
     fn chevron(ui: &Ui, rect: Rect, open: bool) {
         let icon = if open { Icon::Up } else { Icon::Down };
-        icon.image(12.0, TEXT)
-            .paint_at(ui, Rect::from_center_size(rect.center(), vec2(12.0, 12.0)));
+        icon.paint(
+            ui,
+            Rect::from_center_size(rect.center(), vec2(CHEVRON, CHEVRON)),
+            TEXT,
+        );
     }
 
     fn face<S: AsRef<str>>(

@@ -1,5 +1,4 @@
 use crate::controls::Controls;
-use crate::icons::Icon;
 use crate::pausewhy;
 use crate::queue::priority::Setter;
 use crate::reader::items::Priority;
@@ -9,6 +8,7 @@ use crate::theme::{ACCENT, AMBER, ICON_BOX, RED, TEXT2, VIOLET};
 use crate::tips::Tips;
 use crate::Board;
 use eframe::egui::{self, vec2, Rect, Response, RichText, Ui};
+use prw_ui::icons::Icon;
 
 pub const TIP: &str = "Right-click: Park, Priority, Pause here";
 pub const PRIORITY: &str = "Priority";
@@ -63,9 +63,7 @@ impl RowMenu {
     }
 
     fn word_button(ui: &mut Ui, words: &str, colour: egui::Color32) -> bool {
-        let res = ui.add(
-            prw_ui::controls::button(RichText::new(words).color(colour)).frame_when_inactive(false),
-        );
+        let res = prw_ui::controls::word_button(ui, words, colour);
         Self::own_tip(&res);
         res.clicked()
     }
@@ -123,7 +121,7 @@ impl RowMenu {
                 continue;
             }
             let (icon, words) = match orig {
-                "Pause here" if r.pause == PauseMark::Yours => (Icon::Close, "Unpause"),
+                "Pause here" if r.pause == PauseMark::Yours => (Icon::Cross, "Unpause"),
                 _ => (icon, orig),
             };
             if words == "Pause here" {
@@ -144,7 +142,7 @@ impl RowMenu {
     }
 
     fn priority_menu(ui: &mut Ui, b: &mut Board, icon: Icon, act: &Act, r: &Row) {
-        ui.menu_button((icon.image(ICON_BOX, TEXT2), PRIORITY), |ui| {
+        ui.menu_button((icon.image(ICON_BOX).tint(TEXT2), PRIORITY), |ui| {
             for level in Priority::ALL {
                 let mark = if level == r.priority {
                     Icon::Fine
@@ -163,7 +161,7 @@ impl RowMenu {
             } else {
                 None
             };
-            Controls::row_action_why(ui, b, Icon::Restart, words, &r.title, why, act(words, r));
+            Controls::row_action_why(ui, b, Icon::Refresh, words, &r.title, why, act(words, r));
         });
     }
 

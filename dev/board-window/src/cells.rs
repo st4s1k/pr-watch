@@ -1,4 +1,3 @@
-use crate::icons::Icon;
 use crate::markdown::Markdown;
 use crate::parts::{cut, pill};
 use crate::prioritypill::PriorityPill;
@@ -14,6 +13,7 @@ use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
     Sense, Ui, UiBuilder, WidgetInfo,
 };
+use prw_ui::icons::Icon;
 use prw_ui::parts::pill_width;
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
@@ -77,7 +77,7 @@ impl<'a> Cells<'a> {
                 _ => (format!("{STOPS} · {}", r.hold), AMBER),
             };
             let mark = ui
-                .add(Icon::Pause.image(14.0, colour))
+                .add(Icon::Pause.image(14.0).tint(colour))
                 .on_hover_text(&hover);
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, &hover));
             RowMenu::own_tip(&mark);
@@ -85,7 +85,7 @@ impl<'a> Cells<'a> {
         if r.flags.release {
             let hover = "Not in the next release";
             let mark = ui
-                .add(Icon::Release.image(14.0, PRWATCH))
+                .add(Icon::Release.image(14.0).tint(PRWATCH))
                 .on_hover_text(hover);
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, hover));
             RowMenu::own_tip(&mark);
@@ -137,7 +137,10 @@ impl<'a> Cells<'a> {
         let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
         match self.row.mark {
             Some(PartMark::Done) => {
-                drop(ui.put(box_, Icon::Check.image(MARK_BOX, Self::fade(GREEN, faded))));
+                drop(ui.put(
+                    box_,
+                    Icon::Check.image(MARK_BOX).tint(Self::fade(GREEN, faded)),
+                ));
             }
             Some(PartMark::Hand | PartMark::Check) => crate::spin::Spin::paint(
                 ui,
@@ -146,7 +149,7 @@ impl<'a> Cells<'a> {
             ),
             _ => drop(ui.put(
                 box_,
-                Icon::Pending.image(MARK_BOX, Self::fade(TEXT3, faded)),
+                Icon::Pending.image(MARK_BOX).tint(Self::fade(TEXT3, faded)),
             )),
         }
         ui.add_space(GAP.x - ui.spacing().item_spacing.x);

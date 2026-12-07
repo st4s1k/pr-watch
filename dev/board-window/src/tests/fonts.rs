@@ -1,4 +1,4 @@
-use super::{Fonts, DISPLAY, SEMIBOLD};
+use super::{Fonts, SEMIBOLD};
 use crate::Board;
 use eframe::egui::{Context, FontFamily};
 
@@ -11,7 +11,6 @@ fn definitions_cache_and_bundle_symbols() {
         FontFamily::Proportional,
         FontFamily::Monospace,
         FontFamily::Name(SEMIBOLD.into()),
-        FontFamily::Name(DISPLAY.into()),
     ];
     for name in ["symbols", "symbols 2"] {
         assert!(first.font_data.contains_key(name), "missing {name}");

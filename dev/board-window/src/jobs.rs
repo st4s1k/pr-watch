@@ -1,6 +1,5 @@
 use crate::cards::{part, section, Head};
 use crate::controls::{dot, Controls, QuietTip};
-use crate::icons::Icon;
 use crate::parts::Fact;
 use crate::pausewhy;
 use crate::read::{
@@ -19,7 +18,9 @@ use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
-use egui_extras::{Column, TableBuilder};
+use egui_extras::Column;
+use prw_ui::icons::Icon;
+use prw_ui::tables::TableParts;
 
 pub struct Jobs;
 
@@ -110,7 +111,15 @@ impl Jobs {
                     .or_else(|| Some("No session runs now.".into())),
             },
         };
-        if Controls::quiet_why(ui, b, Icon::Session, "Session", key, why.as_deref(), vec![]) {
+        if Controls::quiet_why(
+            ui,
+            b,
+            Icon::Sessions,
+            "Session",
+            key,
+            why.as_deref(),
+            vec![],
+        ) {
             match (key, live) {
                 ("tests", _) => b.read_suite(&tag),
                 (_, Some(live)) => b.open_session("jobs", Target::of_runner(&live)),
@@ -159,11 +168,7 @@ impl Jobs {
                 ui.set_max_width(room);
                 inset(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 3.0;
-                    TableBuilder::new(ui)
-                        .id_salt("jobs")
-                        .vscroll(false)
-                        .striped(true)
-                        .cell_layout(Layout::left_to_right(Align::Center))
+                    TableParts::striped(ui, "jobs")
                         .column(Column::exact(CONTROL_HIGH))
                         .column(Column::exact(CONTROL_HIGH))
                         .column(Column::exact(job_w))
@@ -307,7 +312,7 @@ impl Jobs {
                                             ui,
                                             b,
                                             &QuietTip {
-                                                icon: Icon::Restart,
+                                                icon: Icon::Refresh,
                                                 name: "Run now",
                                                 owner: &j.key,
                                                 tip: hover,

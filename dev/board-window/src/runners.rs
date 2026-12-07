@@ -2,7 +2,6 @@ use crate::cards::{part, section, Head};
 use crate::confirm::{self, Ask};
 use crate::controls::{dot, Controls, Kind};
 use crate::gatewords::GateWords;
-use crate::icons::Icon;
 use crate::nosession::NoSession;
 use crate::parts::callout;
 use crate::pausewhy;
@@ -20,9 +19,11 @@ use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::theme::{regular, Tone, BODY, CONTROL_HIGH, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{self, Align, Layout, RichText, Ui};
-use egui_extras::{Column, TableBuilder};
+use egui_extras::Column;
 use jiff::tz::TimeZone;
 use num_traits::ToPrimitive;
+use prw_ui::icons::Icon;
+use prw_ui::tables::TableParts;
 use serde_json::Value;
 
 pub const APP_FEATURES: &str = "App features";
@@ -258,11 +259,7 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .show(ui, |ui| {
             ui.set_max_width(room);
             inset(ui, |ui| {
-                TableBuilder::new(ui)
-                    .id_salt("now")
-                    .vscroll(false)
-                    .striped(true)
-                    .cell_layout(Layout::left_to_right(Align::Center))
+                TableParts::striped(ui, "now")
                     .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
                     .column(Column::auto().at_least(100.0))
                     .column(Column::auto().at_least(110.0))
@@ -418,7 +415,7 @@ fn row_buttons(
             ),
         );
     }
-    if Controls::quiet_why(ui, b, Icon::Session, "Session", owner, why, vec![]) {
+    if Controls::quiet_why(ui, b, Icon::Sessions, "Session", owner, why, vec![]) {
         if let Some(s) = runner_session(&b.read, lane) {
             if let Some(l) = lanes(&b.read).iter().find(|l| l.key == lane) {
                 b.folded.remove(l.title);

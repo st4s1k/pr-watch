@@ -1,5 +1,4 @@
 use crate::cards::{part, Head};
-use crate::icons::Icon;
 use crate::lane::Lanes;
 use crate::lanecmd::LaneCmd;
 use crate::links::Links;
@@ -14,6 +13,7 @@ use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
 use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
+use prw_ui::icons::Icon;
 
 const QUEUE: [Col; 9] = [
     col("#", Cell::Number),
@@ -216,7 +216,7 @@ impl QueueCard {
                     actions: Self::actions(&l.queue.rows),
                     menu: &[
                         (Icon::Park, "Park"),
-                        (Icon::SortUp, PRIORITY),
+                        (Icon::ArrowUp, PRIORITY),
                         (Icon::Pause, "Pause here"),
                     ],
                     act: &|what, row| {

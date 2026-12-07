@@ -21,7 +21,6 @@ eframe.workspace = true
 egui_commonmark.workspace = true
 egui_extras.workspace = true
 egui_plot.workspace = true
-fontique.workspace = true
 image.workspace = true
 jc-adf.workspace = true
 num-traits.workspace = true

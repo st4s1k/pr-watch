@@ -3,7 +3,7 @@ use prw_core::account::{Account, MockAccount};
 use prw_core::github::Unread;
 use prw_core::process::{Failed, STOPPED};
 use prw_core::reach::Reach;
-use prw_core::reposlug::RepoSlug;
+use prw_types::reposlug::RepoSlug;
 use serde_json::{json, Value};
 
 use super::GithubChecks;

@@ -2,7 +2,7 @@
 
 use prw_core::jira::{RestBoard, WorklogEntry, Wrote};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 use testkit::FakeJira;
 
@@ -476,7 +476,7 @@ fn rest_board_reuses_http_client_connections_across_calls() {
             .expect("first")
             .account_id
             .as_ref()
-            .map(prw_core::AccountId::as_str),
+            .map(prw_types::AccountId::as_str),
         Some("me")
     );
     assert_eq!(
@@ -484,7 +484,7 @@ fn rest_board_reuses_http_client_connections_across_calls() {
             .expect("second")
             .account_id
             .as_ref()
-            .map(prw_core::AccountId::as_str),
+            .map(prw_types::AccountId::as_str),
         Some("me")
     );
     drop(rest);

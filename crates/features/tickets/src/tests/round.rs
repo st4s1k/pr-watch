@@ -6,9 +6,9 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 
 use super::*;
 use crate::words::Words;
@@ -35,7 +35,7 @@ fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Connection, Regi
     let mut reg = Registry::default();
     crate::register(&mut reg);
     if with_session {
-        let sid: prw_core::SessionId = SESSION.parse().unwrap();
+        let sid: prw_types::SessionId = SESSION.parse().unwrap();
         let record = Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse(KEY),
@@ -78,7 +78,7 @@ fn one_question_is_its_own_line_and_several_are_numbered() {
 fn a_round_shows_as_questions_and_goes_to_the_session_as_one_message() {
     let (path, dir, mut conn, reg) = world("one-msg", true);
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)

@@ -2,15 +2,15 @@ use prw_core::cli::providers::Providers;
 use prw_core::keep::Keep;
 use prw_core::log;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::{usage, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::netstop::NetStop;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 use crate::tell::Tell;
 

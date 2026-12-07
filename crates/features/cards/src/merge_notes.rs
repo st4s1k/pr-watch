@@ -1,13 +1,13 @@
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::call::Call;
 use prw_pr::engine::HAND_TICKED;
 use prw_pr::picture::Picture;
 use prw_pr::refusal::Refusal;
 use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 pub struct BranchState {
@@ -68,8 +68,8 @@ impl MergeNotes {
         })
     }
 
-    pub fn wait(&self, ticket: Option<&prw_core::TicketKey>) -> Value {
-        let ticket = ticket.map_or("", prw_core::TicketKey::as_str);
+    pub fn wait(&self, ticket: Option<&prw_types::TicketKey>) -> Value {
+        let ticket = ticket.map_or("", prw_types::TicketKey::as_str);
         match &self.held {
             Some(held) => json!({
                 "mark": held.mark.as_ref().map(|kept| Self::mark(held, kept, ticket)),

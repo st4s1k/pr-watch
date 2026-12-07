@@ -1,4 +1,4 @@
-use prw_core::inline::inline;
+use prw_types::inline::inline;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, said, text, truthy};

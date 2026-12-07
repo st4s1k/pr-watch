@@ -23,7 +23,7 @@ fn world(name: &str) -> (PathBuf, StateDir, Connection, Registry) {
     let mut conn = store::open(&dir.db()).unwrap();
     let mut reg = Registry::default();
     crate::register(&mut reg);
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse(KEY),
@@ -53,7 +53,7 @@ fn a_move_question_names_its_repo() {
 fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidden_copy() {
     let (path, dir, mut conn, reg) = world("unsent");
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)
@@ -102,7 +102,7 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
 fn an_answer_reaches_the_session_once_and_closes_the_question() {
     let (path, dir, mut conn, reg) = world("sent");
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)

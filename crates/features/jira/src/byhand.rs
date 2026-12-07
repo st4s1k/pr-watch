@@ -1,8 +1,8 @@
 use prw_core::jira::adf;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::Failure;
-use prw_core::TicketKey;
+use prw_types::failure::Failure;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::failure;

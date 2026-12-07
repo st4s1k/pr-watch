@@ -1,12 +1,12 @@
 use prw_core::checkouts::{self, Checkouts};
 use prw_core::git;
-use prw_core::prkey::PrKey;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -214,7 +214,7 @@ impl Pressed<'_> {
             return Ok(None);
         }
         let held = prw_sessions::record::Record::of_pr(ctx.conn, self.key)
-            .map_err(prw_core::wire::usage)?;
+            .map_err(prw_types::failure::usage)?;
         if held.is_some() {
             return Ok(None);
         }

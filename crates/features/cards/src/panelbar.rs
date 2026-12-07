@@ -1,5 +1,5 @@
-use prw_core::clock;
 use prw_settings::actions::interval_text;
+use prw_types::clock;
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 

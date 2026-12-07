@@ -5,16 +5,16 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::github::{Facts, Inline, Thread};
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, usage, Failure};
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::fmt::Write as _;
 
@@ -372,7 +372,7 @@ impl<'a> SessionWords<'a> {
             }
             Some(author) => Err(refused(format!(
                 "{thread} was begun by {author}, not by {}: only its author closes it",
-                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str)
+                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str)
             ))),
             None => Err(refused(format!("{thread} is not a thread on GitHub"))),
         }
@@ -404,10 +404,10 @@ impl<'a> SessionWords<'a> {
             })
             .collect();
         let body = review["body"].as_str().unwrap_or_default();
-        let head: prw_core::commitsha::CommitSha = claim
+        let head: prw_types::commitsha::CommitSha = claim
             .head
             .parse()
-            .map_err(|why: prw_core::commitsha::BadCommitSha| refused(why.to_string()))?;
+            .map_err(|why: prw_types::commitsha::BadCommitSha| refused(why.to_string()))?;
         let id = Posting {
             writes: self.writes,
             reads: self.reads,
@@ -458,7 +458,7 @@ impl<'a> SessionWords<'a> {
             ),
             Some(author) => Err(refused(format!(
                 "comment {comment} was written by {author}, not by {}: only your own comment is edited",
-                repo.me.as_ref().map_or("", prw_core::GitLogin::as_str)
+                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str)
             ))),
             None => Err(refused(format!(
                 "comment {comment} is not a comment on GitHub"
@@ -627,7 +627,7 @@ impl<'a> SessionWords<'a> {
         );
         error.fix_hint = Some(format!(
             "It blocks the merge: dismiss that review on the PR (the link), as {}.",
-            repo.me.as_ref().map_or("", prw_core::GitLogin::as_str)
+            repo.me.as_ref().map_or("", prw_types::GitLogin::as_str)
         ));
         error.link = Some(format!("https://{}/{}/pull/{number}", repo.host, repo.repo));
         error.repo = Some(repo.name.to_string());

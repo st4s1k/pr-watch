@@ -1,7 +1,7 @@
 use std::path::Path;
 
-use prw_core::prkey::PrKey;
 use prw_core::programs::MockPrograms;
+use prw_types::prkey::PrKey;
 
 use crate::world::{picture, Mocks, World, KEY};
 

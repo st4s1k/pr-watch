@@ -1,10 +1,10 @@
 use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use prw_core::clock;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::auto::{queued, Auto};

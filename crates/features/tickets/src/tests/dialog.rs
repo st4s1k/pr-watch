@@ -1,9 +1,9 @@
 use mockall::predicate::eq;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::*;
@@ -74,7 +74,7 @@ fn a_click_on_a_choice_of_the_dialog_presses_its_keys_in_the_window() {
     }
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_press()
         .times(1)

@@ -7,12 +7,13 @@ use prw_core::cli::provider::Provider;
 use prw_core::jira::adf;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::turn::Turn;
-use prw_core::{clock, keep, log, TicketKey};
+use prw_core::{keep, log};
 use prw_errors::Report;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, TicketKey};
 use serde_json::{json, Value};
 
 use crate::button::Button;
@@ -248,7 +249,7 @@ impl Triage {
         data: &Value,
         now: i64,
     ) -> (Vec<String>, Option<String>) {
-        let me: Option<prw_core::AccountId> = data["meId"].as_str().and_then(|id| id.parse().ok());
+        let me: Option<prw_types::AccountId> = data["meId"].as_str().and_then(|id| id.parse().ok());
         let mut all = Self::kept(conn);
         let todo: Vec<TicketKey> = Self::untouched(conn, &read::all(data))
             .iter()

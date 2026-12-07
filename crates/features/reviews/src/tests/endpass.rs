@@ -423,7 +423,7 @@ fn a_comment_end_posts_one_verdict_takes_the_lock_off_and_marks_the_head() {
     w.writes
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
-            *number == prw_core::PrNumber::new(301)
+            *number == prw_types::PrNumber::new(301)
                 && *event == ReviewEvent::Comment
                 && head.as_str() == "a000301"
                 && body == NOTHING_OUT
@@ -497,7 +497,7 @@ fn a_triage_from_an_earlier_pass_is_folded_once_when_the_next_one_lands() {
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
     w.writes
         .expect_hide_review()
-        .withf(|_, number, id| *number == prw_core::PrNumber::new(301) && id == "4400")
+        .withf(|_, number, id| *number == prw_types::PrNumber::new(301) && id == "4400")
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     w.finish();
@@ -544,7 +544,9 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
     w.lock_comes_off();
     w.writes
         .expect_review()
-        .withf(|repo, _, _, _, _, _| repo.me.as_ref().map(prw_core::GitLogin::as_str) == Some("me"))
+        .withf(|repo, _, _, _, _, _| {
+            repo.me.as_ref().map(prw_types::GitLogin::as_str) == Some("me")
+        })
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
     let mut account = MockAccount::new();

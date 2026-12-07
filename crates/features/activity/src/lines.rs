@@ -2,8 +2,9 @@ use std::fs::{self, File};
 use std::io::Read;
 
 use flate2::read::MultiGzDecoder;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, log};
+use prw_core::log;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 pub struct LogFile<'a> {
     pub state_dir: &'a StateDir,

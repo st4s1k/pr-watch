@@ -1,6 +1,6 @@
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
 use serde_json::Value;
 
 pub(crate) struct Note<'a> {

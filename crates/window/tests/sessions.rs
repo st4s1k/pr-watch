@@ -100,7 +100,7 @@ fn every_row_draws_its_name_facts_and_what_it_does() {
 #[test]
 fn a_row_says_how_long_it_has_run() {
     fix_clock();
-    let now = prw_core::clock::now();
+    let now = prw_types::clock::now();
     let answer = sessions_world();
     let ran: Vec<String> = answer.rows.iter().map(|row| row.ran(now)).collect();
     assert_eq!(
@@ -791,7 +791,7 @@ fn session_press(id: &str, repo: Option<&str>, pr: Option<u64>, word: &str) -> C
     CardAction::Session {
         id: id.into(),
         repo: repo.map(String::from),
-        pr: pr.map(prw_core::PrNumber::new),
+        pr: pr.map(prw_types::PrNumber::new),
         key: String::new(),
         word: word.into(),
     }
@@ -842,7 +842,7 @@ fn a_rows_presses_parse_and_each_row_draws_its_own() {
     let first = &answer.rows[0];
     assert_eq!(
         (first.repo.as_deref(), first.pr),
-        (Some("api"), Some(prw_core::PrNumber::new(212))),
+        (Some("api"), Some(prw_types::PrNumber::new(212))),
         "a review names its PR"
     );
     assert!(first.presses[0].ask.is_none(), "Export asks nothing");
@@ -1279,7 +1279,7 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
     fix_clock();
     let answer = sessions_world();
     let row = &answer.rows[0];
-    let now = prw_core::clock::now();
+    let now = prw_types::clock::now();
     for scheme in prw_ui::themes::Scheme::ALL {
         for wide in [360.0_f32, 240.0_f32] {
             let palette = scheme.palette;

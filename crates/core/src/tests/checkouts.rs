@@ -5,10 +5,11 @@ use mockall::Sequence;
 
 use crate::branches::MockBranches;
 use crate::git::{Failed, Files, MockGit};
-use crate::prkey::PrKey;
-use crate::settings::Repo;
-use crate::statedir::StateDir;
-use crate::{clock, CheckoutsError};
+use crate::CheckoutsError;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use super::*;
 
@@ -41,7 +42,7 @@ impl Home {
     }
 
     fn pr() -> PrKey {
-        PrKey::new("orders".parse().unwrap(), crate::PrNumber::new(167))
+        PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167))
     }
 
     fn git_folder(place: PathBuf) -> PathBuf {

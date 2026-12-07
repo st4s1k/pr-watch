@@ -1,7 +1,7 @@
 use eframe::egui::{
     CursorIcon, Frame, Margin, Pos2, Rect, Response, RichText, Role, Sense, Ui, Vec2, WidgetInfo,
 };
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
 use std::borrow::Cow;

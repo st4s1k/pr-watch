@@ -2,13 +2,13 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::waits::Mark;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::Error;
@@ -129,7 +129,7 @@ impl Plan {
                             .filter(|key| !found[**key].is_null())
                             .map(|key| (key.to_string(), found[*key].clone()))
                             .collect();
-                        let number = prw_core::PrNumber::new(number);
+                        let number = prw_types::PrNumber::new(number);
                         let pr = name
                             .parse()
                             .map_or_else(|_| PrKey::empty(number), |repo| PrKey::new(repo, number))
@@ -207,7 +207,7 @@ impl Final {
         reg: &Registry,
         conn: &mut Connection,
         now: i64,
-    ) -> Result<(), prw_core::wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         let item = PrItem::of(&self.pr, &self.id).machine(conn)?;
         if item.row().is_some() {
             return Ok(());

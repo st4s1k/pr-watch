@@ -40,7 +40,7 @@ impl SizeReminder {
         let session_id = crate::devchat::DevChat::session_id(&hook);
         let session = session_id
             .as_ref()
-            .map_or("", prw_core::ConversationId::as_str);
+            .map_or("", prw_types::ConversationId::as_str);
         let size_mb = if path.is_empty() {
             0.0
         } else {

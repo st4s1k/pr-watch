@@ -3,8 +3,9 @@ use std::fmt::Write as _;
 use prw_core::jira::metadata::FieldSpec;
 use prw_core::jira::{adf, Fail};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::{usage, Args, Failure, Reply};
-use prw_core::TicketKey;
+use prw_core::wire::Args;
+use prw_types::failure::{usage, Failure, Reply};
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::wiki::Wiki;

@@ -2,7 +2,7 @@ use crate::Error;
 use std::collections::HashSet;
 
 use prw_core::branches::Branches;
-use prw_core::settings::Repo;
+use prw_types::settings::Repo;
 
 const NAMES_MAX: usize = 12;
 

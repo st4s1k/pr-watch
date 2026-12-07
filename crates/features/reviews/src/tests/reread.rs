@@ -54,7 +54,7 @@ impl World {
     }
 
     fn session(&mut self, kind: Kind, ended: bool) {
-        let sid: prw_core::SessionId = "review-1".parse().unwrap();
+        let sid: prw_types::SessionId = "review-1".parse().unwrap();
         let record = Record {
             kind,
             pr: PR_KEY.into(),
@@ -70,7 +70,7 @@ impl World {
     }
 
     fn each(&mut self, tbl: &str, key: &str, minutes: i64) -> Option<String> {
-        let state_dir = prw_core::statedir::StateDir::new(&self.dir);
+        let state_dir = prw_types::statedir::StateDir::new(&self.dir);
         let mut ctx = Ctx {
             conn: &mut self.conn,
             state_dir: &state_dir,

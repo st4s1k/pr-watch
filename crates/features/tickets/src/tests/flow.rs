@@ -3,7 +3,7 @@ use super::*;
 fn pr(merged: bool, closed: bool) -> Pr {
     Pr {
         repo: "orders".into(),
-        number: prw_core::PrNumber::new(1),
+        number: prw_types::PrNumber::new(1),
         merged,
         closed,
     }
@@ -182,7 +182,7 @@ fn one_not_yours_read_moves_nothing_and_two_move_to_not_yours() {
 #[test]
 fn back_from_not_yours_with_an_open_pr_of_yours_goes_to_pr() {
     let mut open = pr(false, false);
-    open.number = prw_core::PrNumber::new(287);
+    open.number = prw_types::PrNumber::new(287);
     assert_eq!(
         facts(std::slice::from_ref(&open), false).event(Step::NotYours),
         Some((StepEvent::PrOpened, "a PR of yours is open: #287".into()))

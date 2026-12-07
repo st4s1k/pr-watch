@@ -3,9 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 
 use prw_core::cli::Cli;
-use prw_core::computer::Computer;
 use prw_core::log::{self, Logs};
-use prw_core::statedir::StateDir;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::changes::Changes;

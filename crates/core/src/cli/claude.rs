@@ -4,15 +4,15 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::computer::Computer;
-use crate::conversationid::ConversationId;
 use crate::plan::{self, Plan};
 use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::{env, EnvError};
-use crate::statedir::StateDir;
 use crate::turn::{Turn, TOOLS};
 use crate::{PlanError, TurnError};
+use prw_types::computer::Computer;
+use prw_types::conversationid::ConversationId;
+use prw_types::statedir::StateDir;
 
 use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;

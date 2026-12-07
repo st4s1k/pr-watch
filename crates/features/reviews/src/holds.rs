@@ -1,6 +1,7 @@
+use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
-use prw_core::{clock, keep};
+use prw_types::clock;
+use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 

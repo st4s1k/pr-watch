@@ -11,6 +11,7 @@ workspace = true
 
 [dependencies]
 prw-core.workspace = true
+prw-types.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true
 prw-sessions.workspace = true

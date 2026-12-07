@@ -33,8 +33,9 @@ pub use watch::{Watch, WatchMove};
 pub use word::Word;
 
 use crate::chat::Chat;
-use crate::prkey::PrKey;
-use crate::wire::{usage, Args, Failure};
+use crate::wire::Args;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Action<'a> {

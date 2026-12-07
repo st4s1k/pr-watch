@@ -5,7 +5,7 @@ use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::apply::Apply;
@@ -147,7 +147,7 @@ impl<'a> Updates<'a> {
                     .filter(|entry| crate::releases::Release::full(entry))
                     .filter_map(|entry| entry["tag_name"].as_str().map(String::from))
                     .collect();
-                let sorted = prw_core::version::Version::newest_first(tags);
+                let sorted = prw_types::version::Version::newest_first(tags);
                 json!({"ok": true, "releases": sorted})
             }
             Err(why) => json!({"ok": false, "message": look::cut(&why)}),

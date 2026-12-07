@@ -1,5 +1,5 @@
-use prw_core::prkey::PrKey;
 use prw_pr::check::Said;
+use prw_types::prkey::PrKey;
 
 pub struct Acts(pub [Vec<String>; 4]);
 

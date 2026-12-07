@@ -143,13 +143,13 @@ fn setup_work_env(
     repos: &[&str],
 ) -> (
     std::path::PathBuf,
-    prw_core::statedir::StateDir,
+    prw_types::statedir::StateDir,
     prw_core::store::Connection,
 ) {
     let path = std::env::temp_dir().join(format!("prw-pick-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
-    let state_dir = prw_core::statedir::StateDir::new(path.clone());
+    let state_dir = prw_types::statedir::StateDir::new(path.clone());
     let repos: Vec<_> = repos
         .iter()
         .map(|name| serde_json::json!({"repo": format!("acme/{name}"), "name": name}))

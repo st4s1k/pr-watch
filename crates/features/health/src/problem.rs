@@ -1,9 +1,10 @@
 use prw_core::checkouts::Refused;
 use prw_core::door::Machine;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, store};
+use prw_core::store;
 use prw_pr::pr::Pr;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 pub struct Problem {
     pub id: String,
     pub text: String,

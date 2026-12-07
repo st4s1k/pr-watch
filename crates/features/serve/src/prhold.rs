@@ -1,6 +1,4 @@
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::table::{Owner, Who};
 use prw_fix::message::Open;
 use prw_fix::Act;
@@ -13,6 +11,8 @@ use prw_rebase::conflict::ConflictJob;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use prw_tickets::TicketRun;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::error::Hold;
 use crate::parts::ServeParts;
@@ -118,7 +118,7 @@ impl PrHold {
         left: Pr,
         key: &str,
         repo: &str,
-        ticket: Option<&prw_core::TicketKey>,
+        ticket: Option<&prw_types::TicketKey>,
         session: &Record,
     ) -> bool {
         let Owner::Session(kind) = prw_pr::pr::def(left).owner else {

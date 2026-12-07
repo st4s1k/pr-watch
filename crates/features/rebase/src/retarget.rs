@@ -1,12 +1,12 @@
 use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
+use prw_types::prkey::PrKey;
 use std::path::Path;
 
 use prw_core::log;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use prw_types::failure::{refused, Failure};
 
 use crate::guards::Skip;
 use crate::rebase::Rebase;
@@ -16,8 +16,8 @@ use crate::result::Last;
 const NONE: &str = "squash-none";
 
 pub struct Under {
-    pub number: prw_core::PrNumber,
-    pub head: prw_core::commitsha::CommitSha,
+    pub number: prw_types::PrNumber,
+    pub head: prw_types::commitsha::CommitSha,
     pub default: String,
     pub base_set: bool,
 }

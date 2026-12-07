@@ -1,12 +1,13 @@
 use crate::Error;
 use prw_core::door::{self, Machine};
 use prw_core::events;
+use prw_core::keep;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::store::Connection;
 use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
-use prw_core::{clock, keep};
 use prw_pr::engine::QUESTIONS;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 states!(Question { Asked, Answered });

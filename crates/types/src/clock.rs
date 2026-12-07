@@ -3,6 +3,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use chrono::{Local, Offset, TimeZone};
 use num_traits::ToPrimitive;
 
+#[cfg(any(test, feature = "mocks"))]
 use crate::clocks::{Clock, Sleeping};
 use crate::whole::Whole;
 
@@ -21,26 +22,6 @@ pub fn now() -> i64 {
                 .duration_since(UNIX_EPOCH)
                 .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0))
         })
-}
-
-pub struct SystemClock;
-
-impl Clock for SystemClock {
-    fn now(&self) -> i64 {
-        now()
-    }
-
-    fn begin(&self) -> Instant {
-        begin()
-    }
-
-    fn elapsed(&self, since: Instant) -> f64 {
-        elapsed(since)
-    }
-
-    fn sleep(&self, secs: f64) -> Sleeping {
-        Box::pin(tokio::time::sleep(real(secs)))
-    }
 }
 
 #[cfg(any(test, feature = "mocks"))]

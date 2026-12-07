@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use serde_json::Value;
 
 use crate::cli::Cli;
-use crate::conversationid::ConversationId;
+use prw_types::conversationid::ConversationId;
 
 #[derive(Clone, Debug, Default)]
 pub struct Launch {

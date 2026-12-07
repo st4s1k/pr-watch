@@ -5,12 +5,12 @@ use prw_core::environment::Environment;
 use prw_core::gh::Failed;
 use prw_core::memory::Memory;
 use prw_core::prreads::PrReads;
-use prw_core::reponame::RepoName;
-use prw_core::reposlug::RepoSlug;
-use prw_core::settings::Repo;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_core::GithubError;
+use prw_types::failure::Failure;
+use prw_types::reponame::RepoName;
+use prw_types::reposlug::RepoSlug;
+use prw_types::settings::Repo;
 use serde_json::{json, Map, Value};
 
 const KEY: &str = "deploys";

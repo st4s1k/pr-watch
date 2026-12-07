@@ -1,6 +1,6 @@
 use super::*;
-use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
+use prw_types::statedir::StateDir;
 
 #[test]
 fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {

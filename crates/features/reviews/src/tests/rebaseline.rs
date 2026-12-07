@@ -62,7 +62,7 @@ impl World {
         let state_dir = StateDir::new(&self.dir);
         RebaseLine::of(&state_dir, &self.git, &self.branches).line(
             &orders(),
-            prw_core::PrNumber::new(301),
+            prw_types::PrNumber::new(301),
             &facts(),
             "0000111",
         )

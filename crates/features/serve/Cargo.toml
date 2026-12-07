@@ -14,6 +14,7 @@ prw-activity.workspace = true
 prw-cards.workspace = true
 prw-chat.workspace = true
 prw-core.workspace = true
+prw-types.workspace = true
 prw-errors.workspace = true
 prw-firstrun.workspace = true
 prw-fix.workspace = true

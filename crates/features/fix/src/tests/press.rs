@@ -1,8 +1,8 @@
 use prw_core::git::Failed;
 use prw_core::github::{Why, Wrote};
-use prw_core::prkey::PrKey;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_types::prkey::PrKey;
 
 use crate::world::{picture, Mocks, World, KEY, NOW};
 
@@ -36,7 +36,7 @@ fn mark_ready_marks_the_pr_ready_once_and_clears_the_draft() {
         .writes
         .expect_ready()
         .withf(|repo, number| {
-            repo.repo.as_str() == "acme/orders" && *number == prw_core::PrNumber::new(167)
+            repo.repo.as_str() == "acme/orders" && *number == prw_types::PrNumber::new(167)
         })
         .times(1)
         .returning(|_, _| Wrote::Done(String::new()));

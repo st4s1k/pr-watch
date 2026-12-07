@@ -1,6 +1,6 @@
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, Failure, Reply};
-use prw_core::{AccountId, TicketKey};
+use prw_types::failure::{refused, Failure, Reply};
+use prw_types::{AccountId, TicketKey};
 
 use crate::{failure, Match, Word};
 

@@ -62,7 +62,7 @@ fn the_world_parses_into_bands_with_their_rows_and_words() {
     assert_eq!(first.key, "api#212");
     assert_eq!(
         (first.number, first.lines),
-        (prw_core::PrNumber::new(212), Some(142))
+        (prw_types::PrNumber::new(212), Some(142))
     );
     assert_eq!(first.words, "Lena asked you for a review");
     assert_eq!((first.mark, first.checks), (RowKind::You, Checks::Green));
@@ -91,7 +91,7 @@ fn an_empty_answer_parses_and_a_band_with_no_pr_has_no_count() {
 #[test]
 fn a_row_says_how_long_it_waited_and_who_wrote_it() {
     fix_clock();
-    let now = prw_core::clock::now();
+    let now = prw_types::clock::now();
     let answer = reviews_world();
     let first = &answer.band.bands[0].rows[0];
     assert_eq!(first.age(now).as_deref(), Some("26 min"));
@@ -503,7 +503,7 @@ fn approve_press() -> CardAction {
     CardAction::Approve {
         key: "api#220".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(220),
+        number: prw_types::PrNumber::new(220),
         head: HEAD.into(),
     }
 }
@@ -811,7 +811,7 @@ fn approve_again_is_the_same_press_on_its_own_pr() {
         [CardAction::Approve {
             key: "api#209".into(),
             repo: "api".into(),
-            number: prw_core::PrNumber::new(209),
+            number: prw_types::PrNumber::new(209),
             head: "9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c3b2a1908".into(),
         }]
     );
@@ -880,7 +880,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
     let pause = || CardAction::Press {
         key: "web#81".into(),
         repo: "web".into(),
-        number: prw_core::PrNumber::new(81),
+        number: prw_types::PrNumber::new(81),
         word: "review-pause".into(),
     };
     harness
@@ -918,7 +918,7 @@ fn a_running_card_pauses_and_stop_asks_first() {
         CardAction::Press {
             key: "web#81".into(),
             repo: "web".into(),
-            number: prw_core::PrNumber::new(81),
+            number: prw_types::PrNumber::new(81),
             word: "review-stop".into(),
         },
         "the red button sends Stop"
@@ -975,7 +975,7 @@ fn a_quiet_row_has_no_card_to_open() {
 #[test]
 fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
     fix_clock();
-    let since = prw_core::clock::now();
+    let since = prw_types::clock::now();
     let reviewing = Reviews {
         band: Bands {
             bands: vec![prw_window::reviews::ReviewBand {
@@ -986,7 +986,7 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
                 rows: vec![prw_window::reviews::ReviewRow {
                     key: "auth#276".into(),
                     repo: "auth".into(),
-                    number: prw_core::PrNumber::new(276),
+                    number: prw_types::PrNumber::new(276),
                     title: "Fix verdict lag".into(),
                     mark: RowKind::Run,
                     words: "Verdict".into(),
@@ -1011,7 +1011,7 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
                 rows: vec![prw_window::reviews::ReviewRow {
                     key: "auth#276".into(),
                     repo: "auth".into(),
-                    number: prw_core::PrNumber::new(276),
+                    number: prw_types::PrNumber::new(276),
                     title: "Fix verdict lag".into(),
                     mark: RowKind::You,
                     words: "Ready to approve".into(),
@@ -1066,7 +1066,7 @@ fn lags_after_looking_away(
     back: impl FnOnce(&mut Harness<'static, App>),
 ) -> Vec<(String, String, i64)> {
     fix_clock();
-    let since = prw_core::clock::now() - 1553;
+    let since = prw_types::clock::now() - 1553;
     let (prw, seen) = Watching::new();
     let (prw, notify) = prw.with_changes();
     let prw = prw.review_answers(vec![
@@ -1120,7 +1120,7 @@ fn a_pass_that_ended_while_the_window_was_minimized_is_not_a_lag() {
 #[test]
 fn a_pass_that_ended_while_the_window_was_unfocused_is_not_a_lag() {
     fix_clock();
-    let since = prw_core::clock::now();
+    let since = prw_types::clock::now();
     let (prw, seen) = Watching::new();
     let (prw, notify) = prw.with_changes();
     let prw = prw.review_answers(vec![

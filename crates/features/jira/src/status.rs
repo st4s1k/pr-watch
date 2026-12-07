@@ -2,8 +2,8 @@ use prw_core::claimed;
 use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, Failure, Reply};
-use prw_core::TicketKey;
+use prw_types::failure::{refused, Failure, Reply};
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::comment::OWN;

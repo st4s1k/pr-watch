@@ -1,14 +1,14 @@
-use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
-use prw_core::wire::Failure;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::sender::Sender;
 use prw_sessions::{record::Record, tell::Tell};
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 
 use crate::guards::Skip;
@@ -79,7 +79,10 @@ impl Last {
             ctx,
             &picture.key,
             picture.head_str(),
-            picture.tip.as_ref().map_or("", prw_core::CommitSha::as_str),
+            picture
+                .tip
+                .as_ref()
+                .map_or("", prw_types::CommitSha::as_str),
         );
         last.state = "skipped".into();
         last.why = skip.why.into();

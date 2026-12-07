@@ -1,7 +1,6 @@
 use crate::read::Read;
 use crate::Error;
 use prw_core::branches::Branches;
-use prw_core::claim::Holder;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -11,12 +10,13 @@ use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::mine::Mine;
 use prw_sessions::record::Record;
+use prw_types::claim::Holder;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::claims::Claims;

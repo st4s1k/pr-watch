@@ -2,8 +2,9 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::statedir::StateDir;
-use prw_core::{keep, settings, store};
+use prw_core::{keep, store};
+use prw_types::settings;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::pulled::Pulled;
@@ -11,7 +12,7 @@ use crate::pulled::Pulled;
 pub struct OpenPr {
     pub key: String,
     pub repo: String,
-    pub number: prw_core::PrNumber,
+    pub number: prw_types::PrNumber,
     pub title: String,
     pub word: String,
     pub owner: String,

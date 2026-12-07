@@ -10,14 +10,11 @@ use prw_core::git::{Failed, MockGit};
 use prw_core::github::Wrote;
 use prw_core::keep;
 use prw_core::notifier::MockNotifier;
-use prw_core::prkey::PrKey;
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
@@ -26,6 +23,9 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::rebases::Rebases;
@@ -122,7 +122,7 @@ impl Mocks {
         self.writes
             .expect_comment_once()
             .withf(move |_, number, body| {
-                *number == prw_core::PrNumber::new(167) && body.contains(said)
+                *number == prw_types::PrNumber::new(167) && body.contains(said)
             })
             .times(1)
             .returning(|_, _, _| Wrote::Done(String::new()));
@@ -132,7 +132,7 @@ impl Mocks {
     pub fn squash_merged(&mut self) {
         self.branches.expect_merged_into().returning(|_, _| {
             Ok(vec![(
-                prw_core::PrNumber::new(166),
+                prw_types::PrNumber::new(166),
                 "aaaa166".parse().unwrap(),
             )])
         });
@@ -263,7 +263,7 @@ impl World {
     }
 
     pub fn session(&mut self, folder: &str) {
-        let sid: prw_core::SessionId = "fix167".parse().unwrap();
+        let sid: prw_types::SessionId = "fix167".parse().unwrap();
         let record = Record {
             kind: Kind::Fix,
             pr: KEY.into(),

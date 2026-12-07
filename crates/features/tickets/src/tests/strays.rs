@@ -15,7 +15,7 @@ fn an_idle_stray_fix_session_whose_ticket_and_pr_ended_is_ended_once() {
         rusqlite::params![PR, "orders#167"],
     )
     .unwrap();
-    let sid: prw_core::SessionId = "PRJ-1-orders-167-fix-owned".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-orders-167-fix-owned".parse().unwrap();
     let owned = Record {
         kind: Kind::Fix,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
@@ -36,7 +36,7 @@ fn an_idle_stray_fix_session_whose_ticket_and_pr_ended_is_ended_once() {
     ];
     let mut sessions = MockSessions::new();
     sessions.expect_list().return_const(hosts);
-    let sid: prw_core::SessionId = "PRJ-1-orders-167-fix".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-orders-167-fix".parse().unwrap();
     sessions
         .expect_end()
         .times(1)

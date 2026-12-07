@@ -1,7 +1,8 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use prw_core::{clock, open};
+use prw_core::open;
+use prw_types::clock;
 use serde_json::json;
 
 use crate::app::App;

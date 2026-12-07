@@ -231,7 +231,7 @@ fn stop_on_the_story_ends_the_chain() {
     Ticket::of(&conn, "PRJ-13").wait(&mut conn, &reg, 1);
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-12-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-12-orders-plan".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
@@ -365,7 +365,7 @@ mod start_tests {
                     && command.iter().any(|arg| arg.contains("PRJ-12"))
             })
             .returning(|_, _, _, _| Ok(()));
-        let sid: prw_core::SessionId = "PRJ-12-orders-plan".parse().unwrap();
+        let sid: prw_types::SessionId = "PRJ-12-orders-plan".parse().unwrap();
         sessions
             .expect_end()
             .times(1)

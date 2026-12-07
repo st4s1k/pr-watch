@@ -1,7 +1,7 @@
 use num_traits::ToPrimitive;
 use std::fmt::Write;
 
-use prw_core::html::Html;
+use crate::html::Html;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pt {

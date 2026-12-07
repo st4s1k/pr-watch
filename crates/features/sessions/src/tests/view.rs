@@ -7,7 +7,7 @@ fn world(name: &str) -> Connection {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
-    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
     let record = Record {
         host: Some(sid.clone()),
         pr: "orders#167".into(),

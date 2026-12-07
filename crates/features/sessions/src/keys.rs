@@ -2,8 +2,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use prw_core::claimed::{self, Claims};
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::record::Record;

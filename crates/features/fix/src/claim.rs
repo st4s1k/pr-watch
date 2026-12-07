@@ -1,14 +1,14 @@
 use prw_core::git::Git;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::autofix::{CLAIMED as KIND, CLAIMED_SESSION as SESSION};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
 
 const TERMINAL: &str = "a terminal";
 

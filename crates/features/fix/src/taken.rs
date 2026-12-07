@@ -1,9 +1,9 @@
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
 
 pub struct Taken<'a>(pub &'a PrKey);
 

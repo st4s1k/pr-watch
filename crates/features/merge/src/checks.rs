@@ -4,18 +4,14 @@ use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Failure};
-use prw_core::{clock, keep, log};
+use prw_core::{keep, log};
 use prw_pr::engine::{main_key, Ctx, MAIN_RED, RERUN};
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
@@ -25,6 +21,11 @@ use prw_push::checkout::Checkout;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
+use prw_types::clock;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::Error;
 
@@ -262,7 +263,7 @@ impl<'a> Checks<'a> {
             ticket: picture
                 .ticket
                 .as_ref()
-                .map_or("", prw_core::TicketKey::as_str),
+                .map_or("", prw_types::TicketKey::as_str),
             folder: Some(folder),
             input: &text,
             short: false,

@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
-use prw_core::clock;
-use prw_core::whole::Whole;
+use prw_types::clock;
+use prw_types::whole::Whole;
 
 use crate::reading::{Reading, Wait};
 use crate::share::KindRow;

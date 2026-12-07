@@ -1,4 +1,4 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::collections::HashMap;
 
 use axum::extract::{Query, State};

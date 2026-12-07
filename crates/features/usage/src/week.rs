@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
 use prw_core::cli::Cli;
-use prw_core::whole::Whole;
+use prw_types::whole::Whole;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};

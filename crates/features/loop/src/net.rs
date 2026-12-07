@@ -1,7 +1,7 @@
 use prw_core::account::Account;
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Place {

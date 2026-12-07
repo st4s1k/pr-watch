@@ -26,8 +26,8 @@ pub enum WorkError {
     Instructions(#[from] InstructionsError),
 }
 
-impl From<prw_core::wire::Failure> for WorkError {
-    fn from(failure: prw_core::wire::Failure) -> Self {
+impl From<prw_types::failure::Failure> for WorkError {
+    fn from(failure: prw_types::failure::Failure) -> Self {
         Self::Stored(failure.line)
     }
 }

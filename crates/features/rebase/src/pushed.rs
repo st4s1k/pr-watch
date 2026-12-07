@@ -1,11 +1,11 @@
 use prw_core::config::Settings;
-use prw_core::footer::Footer;
-use prw_core::prkey::PrKey;
-use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, REBASED_SAME};
 use prw_push::carry::Carry;
 use prw_push::rangediff::Span;
+use prw_types::failure::Failure;
+use prw_types::footer::Footer;
+use prw_types::prkey::PrKey;
 
 use crate::note::Why;
 use crate::rebase::Rebase;

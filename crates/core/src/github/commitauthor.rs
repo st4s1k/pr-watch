@@ -1,4 +1,4 @@
-use crate::gitlogin::GitLogin;
+use prw_types::gitlogin::GitLogin;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommitAuthor {

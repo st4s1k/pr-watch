@@ -12,7 +12,7 @@ pub struct Mirror<'a> {
 impl Mirror<'_> {
     pub fn show(&self, conn: &mut Connection, kind: &str, text: &str, who: &str, fields: Value) {
         let Self { key, now } = *self;
-        let Ok(ticket) = key.parse::<prw_core::TicketKey>() else {
+        let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return;
         };
         let story = Story::of(conn, &ticket).key;

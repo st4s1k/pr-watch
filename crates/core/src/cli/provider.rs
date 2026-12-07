@@ -2,13 +2,13 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::conversationid::ConversationId;
 use crate::plan::Plan;
 use crate::process::Failed;
 use crate::session::EnvError;
-use crate::statedir::StateDir;
 use crate::turn::Turn;
 use crate::{PlanError, TurnError};
+use prw_types::conversationid::ConversationId;
+use prw_types::statedir::StateDir;
 
 use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;

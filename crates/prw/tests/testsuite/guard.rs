@@ -1725,7 +1725,7 @@ mod agy {
         let fix = limits("fix", &folder, &[]);
         let rebase = "git rebase --onto 1111111 2222222";
         assert!(denied(&agy_run(&s, &fix, &folder, rebase)).is_some());
-        let state = prw_core::statedir::StateDir::new(s.state());
+        let state = prw_types::statedir::StateDir::new(s.state());
         let commands = prw_core::lent::wanted(rebase);
         prw_core::lent::Lent::new(&state)
             .set("orders#1", std::path::Path::new(&folder), &commands)

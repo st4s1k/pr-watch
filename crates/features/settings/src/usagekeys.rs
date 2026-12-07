@@ -1,5 +1,5 @@
-use prw_core::usagelimits::UsageChoices;
-use prw_core::whole::Whole;
+use prw_types::usagelimits::UsageChoices;
+use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
 use crate::fields::whole;

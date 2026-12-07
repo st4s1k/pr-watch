@@ -1,7 +1,7 @@
 use super::Settings;
 use crate::github::MergeMethod;
-use crate::gitlogin::GitLogin;
-use crate::reponame::RepoName;
+use prw_types::gitlogin::GitLogin;
+use prw_types::reponame::RepoName;
 use serde_json::json;
 use std::collections::BTreeSet;
 

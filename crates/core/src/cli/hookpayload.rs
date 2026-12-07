@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::conversationid::ConversationId;
+use prw_types::conversationid::ConversationId;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HookPayload {

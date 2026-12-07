@@ -2,8 +2,8 @@ use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
 use prw_core::claimed;
-use prw_core::clock;
-use prw_core::prkey::PrKey;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::prlinks::{Link, SprintPick};

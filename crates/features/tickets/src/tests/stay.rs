@@ -91,7 +91,7 @@ fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
         rusqlite::params![PR, "orders#167", MERGED_AT],
     )
     .unwrap();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     let record = Record {
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse(KEY),
@@ -129,7 +129,7 @@ fn a_session_ends_once_its_pr_merged_and_the_stay_open_time_passed() {
     );
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_end()
         .times(1)
@@ -202,7 +202,7 @@ fn a_session_that_owes_its_delivery_runs_on_after_the_stay_open_time_until_it_sa
     .unwrap();
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_end()
         .times(1)

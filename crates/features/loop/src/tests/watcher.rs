@@ -5,11 +5,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use prw_core::clock::{self, FixedClock};
-use prw_core::clocks::Sleeping;
 use prw_core::notifier::MockNotifier;
-use prw_core::wire::{refused, Failure};
 use prw_pr::check::{JiraStep, Progress, Report};
+use prw_types::clock::{self, FixedClock};
+use prw_types::clocks::Sleeping;
+use prw_types::failure::{refused, Failure};
 
 use super::*;
 

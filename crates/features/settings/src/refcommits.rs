@@ -2,7 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::refdocs::RefDocs;

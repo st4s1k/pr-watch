@@ -1,9 +1,9 @@
 use axum::http::StatusCode;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::parts::ServeParts;
@@ -18,7 +18,7 @@ impl<'a> Asked<'a> {
 
     pub(crate) fn pick(&self, conn: &store::Connection) -> Result<Record, Refused> {
         let number = match &self.0["pr"] {
-            Value::Number(number) => number.as_u64().map(prw_core::PrNumber::new),
+            Value::Number(number) => number.as_u64().map(prw_types::PrNumber::new),
             Value::String(number) => number.parse().ok(),
             _ => None,
         };

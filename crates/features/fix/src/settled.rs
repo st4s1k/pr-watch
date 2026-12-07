@@ -1,11 +1,8 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_core::keep;
 use prw_core::table::Who;
-use prw_core::wire::{refused, usage, Failure};
-use prw_core::{clock, keep};
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
@@ -15,6 +12,10 @@ use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
 use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
+use prw_types::clock;
+use prw_types::failure::{refused, usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::ask::Ask;
 use crate::comments::Comments;

@@ -2,7 +2,7 @@ use super::{Apply, READ_STARTS_WITH};
 use crate::refcommits::RefCommits;
 use prw_core::account::MockAccount;
 use prw_core::git::{Failed, MockGit};
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 

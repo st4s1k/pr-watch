@@ -229,8 +229,8 @@ impl Fixed {
                 ..
             } => {
                 let pr = repo.parse().map_or_else(
-                    |_| prw_core::PrKey::empty(*number),
-                    |name| prw_core::PrKey::new(name, *number),
+                    |_| prw_types::PrKey::empty(*number),
+                    |name| prw_types::PrKey::new(name, *number),
                 );
                 let (path, body) = press.wire(&pr);
                 match body["action"].as_str() {
@@ -408,7 +408,7 @@ impl Prw for Fixed {
         receive
     }
 
-    fn review_now(&self, _pr: prw_core::PrKey) -> Receiver<Result<Pressed, String>> {
+    fn review_now(&self, _pr: prw_types::PrKey) -> Receiver<Result<Pressed, String>> {
         self.log("POST /api/action review-now");
         let (send, receive) = mpsc::channel();
         if self.hold_presses.load(Ordering::SeqCst) {

@@ -2,7 +2,7 @@ use crate::door::{Call, Kept, Moved};
 use crate::state::{Event, State};
 use crate::store::Connection;
 use crate::table::{Registry, Who};
-use crate::wire::Failure;
+use prw_types::failure::Failure;
 
 pub struct Machine<S: State> {
     key: String,

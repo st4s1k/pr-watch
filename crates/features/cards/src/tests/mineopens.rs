@@ -3,7 +3,7 @@ use prw_sessions::options::{Job, Pass};
 
 use crate::minefold::MineFold;
 use crate::mineopens::opened;
-use prw_core::clock;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 fn session_id(kind: Kind, ticket: &str, repo: &str, pr: &str) -> String {

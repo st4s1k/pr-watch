@@ -1,7 +1,7 @@
 use crate::Error;
-use prw_core::clock;
 use prw_core::sessions::Sessions;
 use prw_core::store::Connection;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::record::Record;
@@ -27,9 +27,9 @@ impl<'a> View<'a> {
     pub fn record(record: &Record) -> Value {
         json!({
             "id": record.id, "kind": record.kind, "key": record.key, "pr": record.pr, "job": record.job,
-            "claude": record.conversation.as_ref().map_or("", prw_core::ConversationId::as_str),
+            "claude": record.conversation.as_ref().map_or("", prw_types::ConversationId::as_str),
             "cli": record.cli.word(), "cliName": record.cli.name(),
-            "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
+            "cliWhy": record.cli_why, "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
             "since": clock::stamp(record.since), "state": record.state,
             "folder": record.folder, "now": record.now, "tool": record.tool, "tool_at": Self::stamp(record.tool_at),
             "event": record.event, "event_at": Self::stamp(record.event_at),

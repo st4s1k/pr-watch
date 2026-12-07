@@ -62,7 +62,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     std::fs::write(project.join("claude-move-1.jsonl"), "{}\n").unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
-    let sid: prw_core::SessionId = "PRJ-1-billing-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-billing-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),
@@ -75,7 +75,7 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
     drop(conn);
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-1-billing-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-billing-plan".parse().unwrap();
     sessions
         .expect_end()
         .times(1)
@@ -163,7 +163,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
     }
     .keep(&mut conn, "PRJ-1")
     .unwrap();
-    let sid: prw_core::SessionId = "PRJ-1-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-1-orders-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-1"),

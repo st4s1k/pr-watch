@@ -1,7 +1,7 @@
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 pub struct Images<'a> {
     state_dir: &'a StateDir,

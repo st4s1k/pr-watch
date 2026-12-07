@@ -1,10 +1,10 @@
-use prw_core::commitsha::CommitSha;
 use prw_core::github::{Inline, ReviewEvent, Wrote};
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::wire::{refused, Failure};
+use prw_types::commitsha::CommitSha;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 
 pub(crate) struct Posting<'a> {
     pub(crate) writes: &'a dyn PrWrites,

@@ -3,10 +3,10 @@ use std::path::PathBuf;
 use prw_core::chat::Chat;
 use prw_core::config::Settings;
 use prw_core::keep::Keep;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::TicketKey;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use serde_json::Value;
 
 const TICKET_WORK: &str = "ticket-work";

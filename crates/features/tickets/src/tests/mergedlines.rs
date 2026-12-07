@@ -5,11 +5,11 @@ use std::sync::{Arc, Mutex};
 use prw_core::jira::ticket::Comment;
 use prw_core::jira::Fail;
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::MockTicketBoard;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::MergedLines;

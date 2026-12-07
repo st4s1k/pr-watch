@@ -6,9 +6,9 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 
 fn conn() -> Connection {
     store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
@@ -74,7 +74,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
-    let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-2121"),
@@ -100,7 +100,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     assert_eq!(id, "q1");
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)

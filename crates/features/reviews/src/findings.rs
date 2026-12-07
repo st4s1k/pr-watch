@@ -1,13 +1,13 @@
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{mark_of, ItemRow, PrItem, DETAIL};
 use prw_pr::request::PullRequest;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 

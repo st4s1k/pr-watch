@@ -1,8 +1,8 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::filelock::FileLock;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
@@ -13,13 +13,13 @@ use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Failure};
 use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
+use prw_types::failure::{refused, usage, Failure};
 
 use crate::nopush::NoPush;
 use crate::note::PushNote;

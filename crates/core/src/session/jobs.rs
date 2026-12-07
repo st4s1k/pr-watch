@@ -2,8 +2,8 @@ use std::collections::HashSet;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
-use crate::clock;
-use crate::statedir::StateDir;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 pub struct JobFolders<'a> {
     state: &'a StateDir,

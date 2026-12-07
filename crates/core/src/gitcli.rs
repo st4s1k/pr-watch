@@ -2,9 +2,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
-use crate::commitsha::{BadCommitSha, CommitSha};
 use crate::git::{Failed, Files, Git};
 use crate::GitError;
+use prw_types::commitsha::{BadCommitSha, CommitSha};
 
 fn parse_sha(text: &str) -> Result<CommitSha, Failed> {
     text.parse()

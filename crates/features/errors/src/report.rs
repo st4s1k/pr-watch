@@ -1,10 +1,10 @@
 use std::sync::OnceLock;
 
-use prw_core::clock;
 use prw_core::config::Settings;
 use prw_core::power::Power;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use rusqlite::params;
 
 use crate::record::{Record, COLUMNS};

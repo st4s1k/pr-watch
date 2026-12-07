@@ -11,12 +11,12 @@ use prw_core::keep;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Moves;
@@ -199,7 +199,7 @@ fn reopen_moves_closed_ticket_and_refuses_open_or_missing_jira() {
     board
         .expect_move_ticket()
         .with(
-            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2".parse::<prw_types::TicketKey>().unwrap()),
             eq("31"),
         )
         .times(1)
@@ -293,7 +293,7 @@ fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
     board
         .expect_move_ticket()
         .with(
-            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2".parse::<prw_types::TicketKey>().unwrap()),
             eq("11"),
         )
         .times(1)
@@ -459,7 +459,7 @@ fn no_way_goes_to_your_call_recovers_on_way_or_hand_move_and_not_now_gives_done(
     moves_on_way
         .expect_move_ticket()
         .with(
-            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2".parse::<prw_types::TicketKey>().unwrap()),
             eq("51"),
         )
         .times(1)
@@ -551,7 +551,7 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
     board
         .expect_move_ticket()
         .with(
-            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2".parse::<prw_types::TicketKey>().unwrap()),
             eq("21"),
         )
         .times(1)
@@ -607,7 +607,7 @@ fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
         .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
     good.expect_move_ticket()
         .with(
-            eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-2".parse::<prw_types::TicketKey>().unwrap()),
             eq("21"),
         )
         .times(1)
@@ -661,7 +661,7 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
         board
             .expect_move_ticket()
             .with(
-                eq("PRJ-2".parse::<prw_core::TicketKey>().unwrap()),
+                eq("PRJ-2".parse::<prw_types::TicketKey>().unwrap()),
                 eq(expected_id),
             )
             .times(1)
@@ -751,7 +751,7 @@ fn closing_board(posts: usize, edits: Arc<Mutex<Vec<Value>>>) -> MockTicketBoard
     board
         .expect_move_ticket()
         .with(
-            eq("PRJ-3".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-3".parse::<prw_types::TicketKey>().unwrap()),
             eq("31"),
         )
         .times(posts)
@@ -894,7 +894,7 @@ fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>,
     board
         .expect_move_ticket()
         .with(
-            eq("PRJ-3".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-3".parse::<prw_types::TicketKey>().unwrap()),
             eq("21"),
         )
         .times(1)

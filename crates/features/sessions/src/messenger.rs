@@ -2,7 +2,7 @@ use crate::MessengerError;
 
 use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
 use prw_core::process::Failed;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use crate::listed::Listed;
 

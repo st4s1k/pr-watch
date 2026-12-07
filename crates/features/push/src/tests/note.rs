@@ -20,7 +20,7 @@ fn a_note_not_posted_is_due_and_the_next_try_posts_it_once() {
     writes
         .expect_comment_once()
         .withf(|_, number, body| {
-            *number == prw_core::PrNumber::new(167)
+            *number == prw_types::PrNumber::new(167)
                 && body.starts_with(MARKER)
                 && body.contains(NOTE)
         })

@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use crate::clock;
+use prw_types::clock;
 use serde_json::Value;
 
 const FRESH: f64 = 10.0;

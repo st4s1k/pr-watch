@@ -1,9 +1,9 @@
-use crate::commitsha::CommitSha;
 use crate::github::{Edit, Inline, MergeMethod, ReviewEvent, Wrote};
-use crate::gitlogin::GitLogin;
-use crate::prkey::PrNumber;
-use crate::settings::Repo;
 use crate::GithubError;
+use prw_types::commitsha::CommitSha;
+use prw_types::gitlogin::GitLogin;
+use prw_types::prkey::PrNumber;
+use prw_types::settings::Repo;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait PrWrites: Send + Sync {

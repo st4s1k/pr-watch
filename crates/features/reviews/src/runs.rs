@@ -1,10 +1,11 @@
 use prw_core::pass::PRIVATE;
-use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
-use prw_core::{clock, door, keep};
+use prw_core::{door, keep};
 use prw_pr::engine::{Ctx, REVIEW_MOVES};
 use prw_sessions::did::Done;
+use prw_types::clock;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::lock::Lock;
@@ -277,7 +278,7 @@ impl Runs {
 
     pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
         let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
-            let number = prw_core::PrNumber::new(card["number"].as_u64().unwrap_or(0));
+            let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
             let key = card["repo"]
                 .as_str()
                 .unwrap_or_default()

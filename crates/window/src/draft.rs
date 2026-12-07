@@ -29,7 +29,7 @@ impl Change {
     }
 
     pub fn clock(&self) -> String {
-        prw_core::clock::parse(&self.at).map_or_else(String::new, prw_core::clock::local_time)
+        prw_types::clock::parse(&self.at).map_or_else(String::new, prw_types::clock::local_time)
     }
 }
 

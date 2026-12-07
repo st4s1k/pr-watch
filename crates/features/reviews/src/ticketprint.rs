@@ -5,10 +5,10 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::keep;
 use prw_core::story::Story;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::Failure;
-use prw_core::TicketKey;
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PRIVATE};
+use prw_types::failure::Failure;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 

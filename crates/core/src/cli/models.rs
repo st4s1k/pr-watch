@@ -9,7 +9,7 @@ use crate::cli::modelflags::ModelFlags;
 use crate::cli::Cli;
 use crate::process;
 use crate::session::EnvError;
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 const REFRESH_LIMIT: Duration = Duration::from_secs(20);
 const STALE_AFTER: Duration = Duration::from_hours(24);

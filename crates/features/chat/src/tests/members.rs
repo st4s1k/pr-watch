@@ -127,19 +127,19 @@ fn your_own_session_comes_first_among_the_same_sessions_with_its_state_and_no_te
         [
             format!(
                 "yours  PRJ-1-orders-mine  running, busy or idle unknown  since {}",
-                prw_core::clock::stamp(106)
+                prw_types::clock::stamp(106)
             ),
             format!(
                 "review#5  orders-5-review  ended  since {}",
-                prw_core::clock::stamp(103)
+                prw_types::clock::stamp(103)
             ),
             format!(
                 "fix#5  PRJ-1-orders-5-fix  waits for approval  since {}",
-                prw_core::clock::stamp(102)
+                prw_types::clock::stamp(102)
             ),
             format!(
                 "story  PRJ-1-build  working  since {}",
-                prw_core::clock::stamp(101)
+                prw_types::clock::stamp(101)
             ),
         ]
     );

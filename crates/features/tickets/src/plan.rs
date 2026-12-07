@@ -1,5 +1,5 @@
-use prw_core::statedir::StateDir;
-use prw_core::TicketKey;
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 
 const STATUSES: [&str; 3] = ["planned", "test written", "done"];
 const HAND: &str = "By hand:";

@@ -1,7 +1,7 @@
 use prw_core::github::Wrote;
-use prw_core::prkey::PrKey;
 use prw_core::GithubError;
 use prw_pr::pr::Pr;
+use prw_types::prkey::PrKey;
 
 use crate::world::{picture, Mocks, World, KEY, NOW, UPSTREAM};
 
@@ -31,10 +31,8 @@ fn under_a_merged_pr(found: Option<(u64, &'static str)>) -> Mocks {
         .expect_merged_under()
         .withf(|_, branch, default| branch == PARENT && default == "main")
         .returning(move |_, _, _| {
-            Ok(
-                found
-                    .map(|(number, head)| (prw_core::PrNumber::new(number), head.parse().unwrap())),
-            )
+            Ok(found
+                .map(|(number, head)| (prw_types::PrNumber::new(number), head.parse().unwrap())))
         });
     mocks
 }
@@ -43,7 +41,7 @@ fn base_set_to_main(mocks: &mut Mocks) {
     mocks
         .writes
         .expect_set_base()
-        .withf(|_, number, base| *number == prw_core::PrNumber::new(167) && base == "main")
+        .withf(|_, number, base| *number == prw_types::PrNumber::new(167) && base == "main")
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
 }
@@ -74,7 +72,7 @@ fn a_pr_on_the_branch_of_a_merged_pr_of_yours_gets_main_as_its_base() {
         .unwrap();
     assert_eq!(
         (found.number, found.head.as_str(), found.base_set),
-        (prw_core::PrNumber::new(166), "aaaa166", true)
+        (prw_types::PrNumber::new(166), "aaaa166", true)
     );
     assert_eq!(world.pictured(KEY).base, "main");
 }
@@ -89,7 +87,7 @@ fn find_sets_main_as_the_base_of_a_pr_in_conflicts_under_a_merged_pr() {
     let found = Under::find(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY).unwrap();
     assert_eq!(
         found.map(|under| under.number),
-        Some(prw_core::PrNumber::new(166))
+        Some(prw_types::PrNumber::new(166))
     );
 }
 
@@ -110,9 +108,9 @@ fn a_squash_merged_parent_is_found_in_the_history() {
     mocks.checked_out("0000111");
     mocks.branches.expect_merged_into().returning(|_, _| {
         Ok(vec![
-            (prw_core::PrNumber::new(167), "1111167".parse().unwrap()),
-            (prw_core::PrNumber::new(165), "1111165".parse().unwrap()),
-            (prw_core::PrNumber::new(166), "1111166".parse().unwrap()),
+            (prw_types::PrNumber::new(167), "1111167".parse().unwrap()),
+            (prw_types::PrNumber::new(165), "1111165".parse().unwrap()),
+            (prw_types::PrNumber::new(166), "1111166".parse().unwrap()),
         ])
     });
     mocks
@@ -128,7 +126,7 @@ fn a_squash_merged_parent_is_found_in_the_history() {
         .unwrap();
     assert_eq!(
         (found.number, found.default.as_str(), found.base_set),
-        (prw_core::PrNumber::new(166), "main", false)
+        (prw_types::PrNumber::new(166), "main", false)
     );
 }
 

@@ -10,8 +10,6 @@ use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::sessions::MockSessions;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
@@ -22,6 +20,8 @@ use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use crate::fixes::Fixes;

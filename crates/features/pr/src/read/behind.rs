@@ -2,7 +2,7 @@ use crate::answer::Pull;
 use crate::picture::Picture;
 use crate::Error;
 use prw_core::log;
-use prw_core::prkey::PrKey;
+use prw_types::prkey::PrKey;
 use serde::Deserialize;
 
 use super::ask::Ask;
@@ -58,7 +58,7 @@ impl Behind {
         }
     }
 
-    fn sibling_tip(&self, base: &str) -> Option<(prw_core::CommitSha, prw_core::PrNumber)> {
+    fn sibling_tip(&self, base: &str) -> Option<(prw_types::CommitSha, prw_types::PrNumber)> {
         self.pictures
             .iter()
             .find(|pic| open(pic) && pic.branch == base)
@@ -70,7 +70,7 @@ impl Behind {
             let sibling = self.sibling_tip(&self.pictures[at].base);
             self.pictures[at].base_pr = sibling
                 .as_ref()
-                .map_or(prw_core::PrNumber::default(), |(_, number)| *number);
+                .map_or(prw_types::PrNumber::default(), |(_, number)| *number);
             if !wanted(&self.pictures[at]) {
                 continue;
             }
@@ -90,9 +90,9 @@ impl Behind {
 
     fn base_tip(
         pic: &Picture,
-        sibling: Option<prw_core::CommitSha>,
+        sibling: Option<prw_types::CommitSha>,
         ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
-    ) -> Option<prw_core::CommitSha> {
+    ) -> Option<prw_types::CommitSha> {
         if sibling.is_some() {
             return sibling;
         }
@@ -102,9 +102,9 @@ impl Behind {
 
     fn compare(
         pic: &Picture,
-        tip: &prw_core::CommitSha,
+        tip: &prw_types::CommitSha,
         ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
-    ) -> Option<(u32, prw_core::CommitSha)> {
+    ) -> Option<(u32, prw_types::CommitSha)> {
         let args = Ask::Compare {
             tip: tip.to_string(),
             head: pic.head_str().to_string(),
@@ -131,9 +131,9 @@ fn wanted(pic: &Picture) -> bool {
             .is_none_or(|stale| stale.state == "red")
 }
 
-fn number_of(key: &str) -> prw_core::PrNumber {
+fn number_of(key: &str) -> prw_types::PrNumber {
     key.parse::<PrKey>()
-        .map_or(prw_core::PrNumber::default(), |pr| pr.number())
+        .map_or(prw_types::PrNumber::default(), |pr| pr.number())
 }
 
 fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option<T> {
@@ -141,7 +141,7 @@ fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option
         .ok()
 }
 
-fn some_sha(sha: &str) -> Result<prw_core::CommitSha, serde_json::Error> {
+fn some_sha(sha: &str) -> Result<prw_types::CommitSha, serde_json::Error> {
     sha.parse().map_err(serde::de::Error::custom)
 }
 
@@ -150,7 +150,7 @@ struct Tip {
     sha: String,
 }
 
-fn tip_of(out: &str) -> Result<prw_core::CommitSha, serde_json::Error> {
+fn tip_of(out: &str) -> Result<prw_types::CommitSha, serde_json::Error> {
     some_sha(&serde_json::from_str::<Tip>(out)?.sha)
 }
 
@@ -160,7 +160,7 @@ struct Compared {
     base: String,
 }
 
-fn compared(out: &str) -> Result<(u32, prw_core::CommitSha), serde_json::Error> {
+fn compared(out: &str) -> Result<(u32, prw_types::CommitSha), serde_json::Error> {
     let read: Compared = serde_json::from_str(out)?;
     Ok((read.behind, some_sha(&read.base)?.short()))
 }

@@ -2,8 +2,8 @@ use std::convert::Infallible;
 use std::fmt;
 use std::str::FromStr;
 
-use prw_core::prkey::PrKey;
-use prw_core::TicketKey;
+use prw_types::prkey::PrKey;
+use prw_types::TicketKey;
 use rusqlite::types::{FromSql, FromSqlResult, ToSqlOutput, Value, ValueRef};
 use rusqlite::ToSql;
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 #[serde(from = "String")]
 pub enum SessionKey {
     Ticket(TicketKey),
-    Part(TicketKey, prw_core::reponame::RepoName),
+    Part(TicketKey, prw_types::reponame::RepoName),
     Pr(PrKey),
     Chat(String),
     #[default]
@@ -36,7 +36,7 @@ impl SessionKey {
         Self::Chat(text.to_string())
     }
 
-    pub fn part(ticket: TicketKey, repo: prw_core::reponame::RepoName) -> Self {
+    pub fn part(ticket: TicketKey, repo: prw_types::reponame::RepoName) -> Self {
         Self::Part(ticket, repo)
     }
 
@@ -47,7 +47,7 @@ impl SessionKey {
         }
     }
 
-    pub fn part_repo(&self) -> Option<&prw_core::reponame::RepoName> {
+    pub fn part_repo(&self) -> Option<&prw_types::reponame::RepoName> {
         match self {
             Self::Part(_, repo) => Some(repo),
             Self::Ticket(_) | Self::Pr(_) | Self::Chat(_) | Self::Empty => None,

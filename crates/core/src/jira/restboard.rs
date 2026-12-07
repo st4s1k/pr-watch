@@ -11,9 +11,9 @@ use super::metadata::{
 };
 use super::ticket::{Comment, Person, Ticket, TicketList};
 use super::{credentials_file, save, saved, Fail, Jira, Login, WorklogEntry, Wrote};
-use crate::statedir::StateDir;
 use crate::ticketboard::{BatchItem, TicketBoard, TicketScope};
-use crate::ticketkey::TicketKey;
+use prw_types::statedir::StateDir;
+use prw_types::ticketkey::TicketKey;
 
 const BASE_FIELDS: [&str; 10] = [
     "summary",
@@ -871,7 +871,7 @@ impl TicketBoard for RestBoard {
     fn assign_ticket(
         &self,
         key: &TicketKey,
-        account_id: &crate::accountid::AccountId,
+        account_id: &prw_types::accountid::AccountId,
     ) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/assignee"),

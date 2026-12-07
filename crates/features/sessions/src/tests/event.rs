@@ -5,8 +5,8 @@ use prw_core::keep;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::did::Done;
@@ -20,7 +20,7 @@ impl Dir {
         let dir = std::env::temp_dir().join(format!(
             "prw-event-{tag}-{}-{}",
             std::process::id(),
-            prw_core::clock::now()
+            prw_types::clock::now()
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
@@ -36,7 +36,7 @@ impl Drop for Dir {
 
 fn insert_agy(state_dir: &StateDir, id: &str, kind: Kind, key: &str, folder: &str) {
     let mut conn = store::open(&state_dir.db()).unwrap();
-    let sid: prw_core::SessionId = id.parse().unwrap();
+    let sid: prw_types::SessionId = id.parse().unwrap();
     let rec = Record {
         kind,
         key: crate::sessionkey::SessionKey::parse(key),
@@ -299,7 +299,7 @@ fn insert_provider_session(
     state: &str,
 ) {
     let mut conn = store::open(&state_dir.db()).unwrap();
-    let sid: prw_core::SessionId = id.parse().unwrap();
+    let sid: prw_types::SessionId = id.parse().unwrap();
     let rec = Record {
         kind,
         key: crate::sessionkey::SessionKey::parse(key),

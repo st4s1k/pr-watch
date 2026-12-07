@@ -235,7 +235,7 @@ fn hide_folds_the_review_away_once() {
     let mut w = World::new();
     w.writes
         .expect_hide_review()
-        .withf(|_, number, id| *number == prw_core::PrNumber::new(301) && id == "77")
+        .withf(|_, number, id| *number == prw_types::PrNumber::new(301) && id == "77")
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let said = w.run(|words, _| words.hide(&repo(), &pr(), "77"));
@@ -307,7 +307,7 @@ fn a_post_sends_one_comment_review_with_each_finding_at_the_claims_head() {
                 .iter()
                 .map(|one| (one.path.as_str(), one.line, one.body.as_str()))
                 .collect();
-            *number == prw_core::PrNumber::new(301)
+            *number == prw_types::PrNumber::new(301)
                 && *event == ReviewEvent::Comment
                 && head.as_str() == "a000301"
                 && body.is_empty()
@@ -413,7 +413,7 @@ fn start_pass_is_idempotent_for_the_same_session_and_head() {
     w.writes
         .expect_review()
         .withf(|_, number, event, head, body, inline| {
-            *number == prw_core::PrNumber::new(301)
+            *number == prw_types::PrNumber::new(301)
                 && *event == ReviewEvent::RequestChanges
                 && head.as_str() == "a000301"
                 && body.contains("**Reviewing** · step 2 of 6")

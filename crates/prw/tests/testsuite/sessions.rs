@@ -384,7 +384,7 @@ mod sessions_end_and_flow {
         };
         assert!(late("2026-11-02T09:30:00Z"), "no session beats");
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        let at = prw_core::clock::parse("2026-11-02T09:25:00Z").unwrap();
+        let at = prw_types::clock::parse("2026-11-02T09:25:00Z").unwrap();
         db.execute(
             "INSERT INTO serve (name, value) VALUES ('note:ownerbeat:orders#182', ?1)",
             [at.to_string()],
@@ -724,7 +724,7 @@ mod session_events {
         let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
         db.execute(
         "INSERT INTO dones (key, job, outcome, at, taken) VALUES ('orders#121', ?1, 'staged', ?2, 1)",
-        params![job, prw_core::clock::parse(at).unwrap()],
+        params![job, prw_types::clock::parse(at).unwrap()],
     )
     .unwrap();
     }

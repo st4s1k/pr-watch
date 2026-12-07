@@ -2,8 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{self, Files, Git};
-use prw_core::statedir::StateDir;
 use prw_core::GitError;
+use prw_types::statedir::StateDir;
 
 use super::tally::Tally;
 use crate::Error;

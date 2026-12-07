@@ -7,7 +7,7 @@ pub enum Error {
     #[error("{0}")]
     Sessions(#[from] prw_sessions::Error),
     #[error("{0}")]
-    NotAKey(#[from] prw_core::prkey::NotAKey),
+    NotAKey(#[from] prw_types::prkey::NotAKey),
     #[error("{0}")]
     Stored(String),
     #[error("{0:?}")]
@@ -16,8 +16,8 @@ pub enum Error {
     Refused(String),
 }
 
-impl From<prw_core::wire::Failure> for Error {
-    fn from(failure: prw_core::wire::Failure) -> Self {
+impl From<prw_types::failure::Failure> for Error {
+    fn from(failure: prw_types::failure::Failure) -> Self {
         Self::Stored(failure.line)
     }
 }

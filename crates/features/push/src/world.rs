@@ -1,11 +1,11 @@
 use prw_core::checkouts::Checkouts;
 use prw_core::claimed;
 use prw_core::git::Git;
-use prw_core::prkey::PrKey;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::reread::World;
 use prw_sessions::record::Record;
+use prw_types::prkey::PrKey;
 
 use crate::checkout::Checkout;
 
@@ -16,7 +16,7 @@ pub struct WorldOf<'a> {
 }
 
 impl WorldOf<'_> {
-    fn tickets_of(ctx: &Ctx, key: &str) -> Vec<prw_core::TicketKey> {
+    fn tickets_of(ctx: &Ctx, key: &str) -> Vec<prw_types::TicketKey> {
         let Some(ticket) = ctx.picture(key).ok().and_then(|picture| picture.ticket) else {
             return Vec::new();
         };
@@ -28,7 +28,7 @@ impl WorldOf<'_> {
         one: &Record,
         owner: Option<Kind>,
         key: &str,
-        tickets: &[prw_core::TicketKey],
+        tickets: &[prw_types::TicketKey],
     ) -> bool {
         match owner {
             Some(Kind::Build) => {

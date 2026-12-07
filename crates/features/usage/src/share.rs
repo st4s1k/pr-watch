@@ -5,7 +5,7 @@ use prw_core::cli::Cli;
 
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
 
 use crate::reading::Reading;
 use crate::units;

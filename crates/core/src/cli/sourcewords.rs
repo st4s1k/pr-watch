@@ -5,7 +5,7 @@ use crate::cli::providers::Providers;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct SourceWords {

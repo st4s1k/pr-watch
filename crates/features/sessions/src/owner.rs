@@ -3,11 +3,11 @@ use std::path::Path;
 use prw_core::claimed;
 use prw_core::git::Git;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{SessionId, TicketKey};
 use prw_pr::autofix;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::{SessionId, TicketKey};
 
 use crate::listed::Listed;
 use crate::record::Record;

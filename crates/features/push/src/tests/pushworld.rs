@@ -5,8 +5,6 @@ use prw_core::git::MockGit;
 use prw_core::keep::{self, Reply};
 use prw_core::prreads::MockPrReads;
 use prw_core::session::Kind;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
@@ -17,6 +15,8 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 pub(crate) const KEY: &str = "orders#167";
@@ -109,7 +109,7 @@ impl World {
     }
 
     pub fn session(&mut self, id: &str, kind: Kind) {
-        let sid: prw_core::SessionId = id.parse().unwrap();
+        let sid: prw_types::SessionId = id.parse().unwrap();
         let record = Record {
             kind,
             pr: KEY.into(),

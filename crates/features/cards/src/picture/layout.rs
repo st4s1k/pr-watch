@@ -1,7 +1,7 @@
 use num_traits::ToPrimitive;
 use std::fmt::Write;
 
-use prw_core::html::Html;
+use crate::html::Html;
 use prw_core::table::{Owner, StateDef, TableDef};
 use serde_json::{json, Value};
 

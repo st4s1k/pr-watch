@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::clock;
+use prw_types::clock;
 
 fn ended(at: &str) -> ReviewNotes {
     ReviewNotes {

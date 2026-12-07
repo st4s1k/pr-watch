@@ -195,5 +195,5 @@ impl Lit<'_> {
 }
 
 pub fn when(stamp: &str, now: i64) -> String {
-    prw_core::clock::parse(stamp).map_or(String::new(), |secs| prw_core::clock::when(secs, now))
+    prw_types::clock::parse(stamp).map_or(String::new(), |secs| prw_types::clock::when(secs, now))
 }

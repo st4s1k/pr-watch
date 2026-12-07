@@ -1,8 +1,9 @@
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{claimed, clock, door, store};
+use prw_core::{claimed, door, store};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::problem::Problem;

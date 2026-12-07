@@ -247,7 +247,7 @@ fn start(tools: &Path) -> Option<()> {
             tools,
             session
                 .as_ref()
-                .map_or("", prw_core::ConversationId::as_str),
+                .map_or("", prw_types::ConversationId::as_str),
         );
     }
     let handover_file = DevHome::of(tools).join("state/settle-handover.md");

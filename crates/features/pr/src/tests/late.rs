@@ -1,7 +1,7 @@
 use prw_core::door::Call;
 use prw_core::store;
 use prw_core::table::{Limit, Owner, Registry};
-use prw_core::uncounted;
+use prw_types::uncounted;
 
 use crate::engine::PASS;
 

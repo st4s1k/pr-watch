@@ -1,6 +1,6 @@
 use crate::answer::AUTHOR;
 use crate::conversation::Conversation;
-use prw_core::PrNumber;
+use prw_types::PrNumber;
 
 pub const BATCH: usize = 10;
 

@@ -4,9 +4,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::log;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -15,6 +13,8 @@ use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::once::{self, Once};
 use prw_sessions::owner::Owner;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 
 use crate::claim::Claim;
 use crate::message::Open;
@@ -28,7 +28,7 @@ const COMMANDS: &str = ", one command each: `prw ack`, or `prw settled <repo> <p
 pub struct Held<'a> {
     pub conn: &'a Connection,
     pub key: &'a str,
-    pub ticket: Option<&'a prw_core::TicketKey>,
+    pub ticket: Option<&'a prw_types::TicketKey>,
 }
 
 impl Held<'_> {
@@ -169,7 +169,7 @@ impl Held<'_> {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         key: &str,
-        ticket: Option<&prw_core::TicketKey>,
+        ticket: Option<&prw_types::TicketKey>,
         open: &[String],
         one: &Listed,
         link: &dyn Provider,

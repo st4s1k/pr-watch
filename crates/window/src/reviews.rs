@@ -6,7 +6,7 @@ use crate::pending::{Listed, Pending};
 use crate::prw::{CardAction, Prw};
 use crate::reviewnow::ReviewNow;
 use eframe::egui::Ui;
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::{self, Mark};
 use serde::Deserialize;
@@ -327,7 +327,7 @@ pub struct ReviewRow {
     #[serde(deserialize_with = "null_default")]
     pub repo: String,
     #[serde(deserialize_with = "null_default")]
-    pub number: prw_core::PrNumber,
+    pub number: prw_types::PrNumber,
     #[serde(deserialize_with = "null_default")]
     pub title: String,
     #[serde(deserialize_with = "null_default")]

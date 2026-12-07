@@ -73,7 +73,7 @@ pub struct PanelRow {
     #[serde(deserialize_with = "null_default")]
     pub repo: String,
     #[serde(deserialize_with = "null_default")]
-    pub number: prw_core::PrNumber,
+    pub number: prw_types::PrNumber,
     #[serde(deserialize_with = "null_default")]
     pub title: String,
     #[serde(deserialize_with = "null_default")]

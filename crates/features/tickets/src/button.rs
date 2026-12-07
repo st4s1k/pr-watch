@@ -1,8 +1,8 @@
 use prw_core::claimed;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::claims::{Claims, Yours};
@@ -77,7 +77,7 @@ impl Button<'_> {
             return Value::Null;
         }
         if key
-            .parse::<prw_core::TicketKey>()
+            .parse::<prw_types::TicketKey>()
             .is_ok_and(|ticket| claimed::Claims(conn).kept(&ticket).is_some())
         {
             return if Claims::own_task(conn, key).is_none() {

@@ -1,8 +1,9 @@
 use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
+use prw_core::keep;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep, TicketKey};
+use prw_types::{clock, TicketKey};
 
 use crate::testing::Testing;
 use serde_json::{json, Value};
@@ -76,7 +77,7 @@ fn blocked_by(ticket: &Ticket) -> Vec<&str> {
         .collect()
 }
 
-fn row(site: &str, ticket: &Ticket, me: Option<&prw_core::AccountId>) -> Value {
+fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value {
     let sprints = ticket.sprints.as_deref().unwrap_or(&[]);
     let parent = ticket
         .parent
@@ -153,7 +154,7 @@ impl Read {
             "site": site,
             "at": clock::stamp(now),
             "me": me.display_name,
-            "meId": me_id.map_or("", prw_core::AccountId::as_str),
+            "meId": me_id.map_or("", prw_types::AccountId::as_str),
             "rows": mine,
             "family": family,
             "sprints": list.has_sprints,

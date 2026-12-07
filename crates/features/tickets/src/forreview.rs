@@ -1,8 +1,8 @@
 use prw_core::cli::Cli;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::collections::HashSet;
 
@@ -25,7 +25,7 @@ pub struct ForReview<'a> {
 
 impl ForReview<'_> {
     fn made_in(&self, conn: &Connection, repo: &str) -> bool {
-        let Ok(ticket) = self.ticket.parse::<prw_core::TicketKey>() else {
+        let Ok(ticket) = self.ticket.parse::<prw_types::TicketKey>() else {
             return false;
         };
         let story = Story::of(conn, &ticket).key;
@@ -66,7 +66,7 @@ impl ForReview<'_> {
     }
 
     pub fn decision_lines(&self, conn: &Connection) -> Vec<String> {
-        let Ok(ticket) = self.ticket.parse::<prw_core::TicketKey>() else {
+        let Ok(ticket) = self.ticket.parse::<prw_types::TicketKey>() else {
             return Vec::new();
         };
         let mut said = Story::of(conn, &ticket).lines(conn);
@@ -109,7 +109,7 @@ impl ForReview<'_> {
         verdicts: &[Value],
         now: i64,
     ) -> Result<Vec<String>, Error> {
-        let ticket: prw_core::TicketKey = self
+        let ticket: prw_types::TicketKey = self
             .ticket
             .parse()
             .map_err(|_| Error::NoJiraKey(self.ticket.to_string()))?;

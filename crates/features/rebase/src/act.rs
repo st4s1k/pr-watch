@@ -12,11 +12,11 @@ use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
+use prw_types::failure::Failure;
 
 use crate::conflict::ConflictJob;
 use crate::rebase::{By, Ran, Rebase};
@@ -82,8 +82,8 @@ impl Act<'_> {
             return Ok(None);
         }
         let picture = ctx.picture(key)?;
-        let held =
-            prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
+        let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
+            .map_err(prw_types::failure::usage)?;
         if !picture.mine
             || !picture.main_diff.behind_main
             || picture.main_diff.conflicts
@@ -103,8 +103,8 @@ impl Act<'_> {
     ) -> Result<Option<Ran>, Failure> {
         let key = pr.key();
         let picture = ctx.picture(key)?;
-        let held =
-            prw_sessions::record::Record::of_pr(ctx.conn, key).map_err(prw_core::wire::usage)?;
+        let held = prw_sessions::record::Record::of_pr(ctx.conn, key)
+            .map_err(prw_types::failure::usage)?;
         let (_, pr_key) = Rebase::repo_of(rebases.state_dir, key, Some(rebases.account))?;
         if !picture.mine
             || held.is_some()

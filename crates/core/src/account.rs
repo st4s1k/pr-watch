@@ -1,8 +1,8 @@
 use crate::gh::Failed;
 use crate::github::Unread;
-use crate::gitlogin::GitLogin;
-use crate::reposlug::RepoSlug;
 use crate::GithubError;
+use prw_types::gitlogin::GitLogin;
+use prw_types::reposlug::RepoSlug;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Account: Send + Sync {

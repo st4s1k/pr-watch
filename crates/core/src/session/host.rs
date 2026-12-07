@@ -13,11 +13,12 @@ use super::frame::{Frame, Kind, PROTOCOL};
 use super::last::LastScreens;
 use super::termscreen::TermScreen;
 use super::HostError;
+use crate::log;
 use crate::log::Logs;
-use crate::sessionid::SessionId;
-use crate::statedir::StateDir;
 use crate::wire::{split_command, Args};
-use crate::{clock, log};
+use prw_types::clock;
+use prw_types::sessionid::SessionId;
+use prw_types::statedir::StateDir;
 
 const START_SIZE: (u16, u16) = (80, 24);
 
@@ -76,7 +77,8 @@ impl Terminal {
 pub fn run(raw: &[String]) -> ExitCode {
     let (head, command) = split_command(raw);
     let parsed = Args::parse(head).and_then(|args| {
-        let state_dir = StateDir::find(args.flag("--state-dir")).map_err(crate::wire::usage)?;
+        let state_dir =
+            StateDir::find(args.flag("--state-dir")).map_err(prw_types::failure::usage)?;
         Ok((args, state_dir))
     });
     let Ok((args, state_dir)) = parsed else {

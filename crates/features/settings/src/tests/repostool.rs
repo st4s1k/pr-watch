@@ -1,6 +1,6 @@
 use super::ReposTool;
 use prw_core::git::{Failed, MockGit};
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
 

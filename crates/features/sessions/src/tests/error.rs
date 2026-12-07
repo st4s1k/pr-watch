@@ -24,7 +24,10 @@ fn the_sessions_errors_keep_their_words() {
         }),
         "/some/folder cannot be made: no room"
     );
-    assert_eq!(said(&Error::from(prw_core::wire::refused("kept"))), "kept");
+    assert_eq!(
+        said(&Error::from(prw_types::failure::refused("kept"))),
+        "kept"
+    );
     assert_eq!(
         said(&Error::Start(prw_core::session::StartError::Io {
             step: "the host is not copied",

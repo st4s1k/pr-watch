@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use prw_core::computer::Computer;
 use prw_core::session::Kind;
+use prw_types::computer::Computer;
 use prw_usage::units;
 use serde_json::Value;
 

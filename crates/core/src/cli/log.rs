@@ -2,8 +2,8 @@ use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use crate::clock;
-use crate::conversationid::ConversationId;
+use prw_types::clock;
+use prw_types::conversationid::ConversationId;
 
 use super::logentry::LogEntry;
 use super::logwho::LogWho;

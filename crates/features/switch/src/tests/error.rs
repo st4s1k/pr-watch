@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use prw_core::wire::refused;
+use prw_types::failure::refused;
 
 use super::Error;
 

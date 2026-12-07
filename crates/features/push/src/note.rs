@@ -1,10 +1,10 @@
-use prw_core::footer::Footer;
 use prw_core::keep;
 use prw_core::log;
-use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
-use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE};
+use prw_types::failure::{usage, Failure};
+use prw_types::footer::Footer;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
 
 use crate::post::Post;
 

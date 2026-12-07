@@ -675,8 +675,8 @@ impl SettingsState {
     ) -> (prw_core::cli::models::Models, prw_core::cli::models::Models) {
         self.provider_models
             .get_or_insert_with(|| {
-                let state_dir = prw_core::statedir::StateDir::find(None)
-                    .unwrap_or_else(|_| prw_core::statedir::StateDir::new(""));
+                let state_dir = prw_types::statedir::StateDir::find(None)
+                    .unwrap_or_else(|_| prw_types::statedir::StateDir::new(""));
                 (
                     prw_core::cli::models::Models::claude(),
                     prw_core::cli::models::Models::of(prw_core::cli::Cli::Agy, &state_dir),

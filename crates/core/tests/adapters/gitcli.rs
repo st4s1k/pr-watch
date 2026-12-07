@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{Files, Git};
 use prw_core::gitcli::GitCli;
-use prw_core::CommitSha;
+use prw_types::CommitSha;
 use serde_json::json;
 use testkit::Sandbox;
 

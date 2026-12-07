@@ -1,6 +1,6 @@
 use prw_core::action::{Parsed, ReviewQueue};
-use prw_core::wire::{refused, Reply};
 use prw_reviews::{Press, Said};
+use prw_types::failure::{refused, Reply};
 use std::fmt::Write as _;
 
 use crate::app::App;

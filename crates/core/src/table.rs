@@ -5,8 +5,8 @@ use rusqlite::Connection;
 use crate::check::{Place, Round, Step};
 use crate::config::Settings;
 use crate::session::Kind;
-use crate::uncounted;
 use crate::TableError;
+use prw_types::uncounted;
 
 #[macro_export]
 macro_rules! states {

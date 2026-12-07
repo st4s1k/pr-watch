@@ -1,5 +1,5 @@
-use prw_core::statedir::StateDir;
 use prw_core::wire::Args;
+use prw_types::statedir::StateDir;
 
 use super::*;
 use crate::comment::Comment;

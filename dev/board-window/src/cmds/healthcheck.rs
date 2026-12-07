@@ -2,7 +2,7 @@ use crate::cmds::devhome::DevHome;
 use crate::slow;
 use num_traits::ToPrimitive;
 use prw_core::cli::Cli;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::path::{Path, PathBuf};

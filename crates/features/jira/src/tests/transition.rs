@@ -2,7 +2,7 @@ use mockall::predicate::eq;
 use prw_core::jira::metadata::Transition as BoardTransition;
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;

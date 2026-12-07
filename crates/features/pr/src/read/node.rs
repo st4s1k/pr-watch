@@ -1,7 +1,7 @@
 use crate::answer::{Author, Context, Pull, Reviewer, Say as Line, ThreadNode};
 use crate::conversation::Conversation;
 use crate::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
-use prw_core::prkey::PrKey;
+use prw_types::prkey::PrKey;
 
 const SHORT_MARKERS: [&str; 3] = [
     "<!-- pr-watch:failing-checks-comment -->",
@@ -47,7 +47,7 @@ impl<'a> Node<'a> {
         !self.me.is_empty() && login.eq_ignore_ascii_case(self.me)
     }
 
-    pub fn picture(&self) -> (Picture, Option<(prw_core::GitLogin, String)>) {
+    pub fn picture(&self) -> (Picture, Option<(prw_types::GitLogin, String)>) {
         let (pull, me) = (self.pull, self.me);
         let author = login(pull.author.as_ref());
         let is_me = |login: &str| self.is_me(login);
@@ -298,11 +298,11 @@ impl<'a> Node<'a> {
         })
     }
 
-    pub fn ticket(&self) -> Option<prw_core::TicketKey> {
+    pub fn ticket(&self) -> Option<prw_types::TicketKey> {
         Self::ticket_in(&self.pull.head_ref_name, &self.pull.title, &self.pull.body)
     }
 
-    pub fn ticket_in(branch: &str, title: &str, body: &str) -> Option<prw_core::TicketKey> {
+    pub fn ticket_in(branch: &str, title: &str, body: &str) -> Option<prw_types::TicketKey> {
         keys(branch, true)
             .into_iter()
             .chain(keys(title, false))

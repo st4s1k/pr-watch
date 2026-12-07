@@ -5,7 +5,7 @@ fn settings() -> Settings {
 }
 
 fn record(id: &str, kind: Kind, key: &str, pr: &str, folder: &str) -> Record {
-    let sid: prw_core::SessionId = id.parse().unwrap();
+    let sid: prw_types::SessionId = id.parse().unwrap();
     Record {
         kind,
         key: crate::sessionkey::SessionKey::parse(key),

@@ -8,9 +8,9 @@ pub const MARKER: &str = "<!-- pr-watch:rebase -->";
 
 pub enum Why {
     Main,
-    Merged(prw_core::PrNumber),
-    Squashed(prw_core::PrNumber),
-    Moved(prw_core::PrNumber),
+    Merged(prw_types::PrNumber),
+    Squashed(prw_types::PrNumber),
+    Moved(prw_types::PrNumber),
 }
 
 impl Why {

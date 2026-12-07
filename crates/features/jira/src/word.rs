@@ -4,9 +4,10 @@ use prw_core::action::{JiraWord, Parsed};
 use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::prreads::PrReads;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Args, Failure, Reply};
+use prw_core::wire::Args;
+use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::assign::Assign;

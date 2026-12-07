@@ -1,8 +1,10 @@
+use prw_core::keep;
 use prw_core::state::State;
+use prw_core::store::Connection;
 use prw_core::table::{Limit, Owner, StateDef};
-use prw_core::uncounted;
-use prw_core::wire::Failure;
-use prw_core::{keep, store::Connection, TicketKey};
+use prw_types::failure::Failure;
+use prw_types::uncounted;
+use prw_types::TicketKey;
 
 use crate::engine::PR;
 use crate::pr::Pr;

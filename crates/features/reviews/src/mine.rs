@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +12,6 @@ use prw_core::session::Kind;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, Failure};
 use prw_core::GitError;
 use prw_pr::engine::{Ctx, PRIVATE};
 use prw_pr::event::PrEvent;
@@ -21,6 +20,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::failure::{refused, Failure};
 use serde::Deserialize;
 
 use crate::closes::Close;
@@ -154,7 +154,7 @@ impl<'a> PrivateReview<'a> {
         }
     }
 
-    fn yours(ctx: &Ctx, ticket: Option<&prw_core::TicketKey>) -> String {
+    fn yours(ctx: &Ctx, ticket: Option<&prw_types::TicketKey>) -> String {
         let found = ticket.and_then(|ticket| Record::story_of(ctx.conn, ticket).ok().flatten());
         found.map_or_else(|| "nobody".into(), |session| session.id.to_string())
     }
@@ -207,7 +207,7 @@ impl<'a> PrivateReview<'a> {
     }
 
     fn hand_reads(state_dir: &StateDir, session: &str, places: &[String]) -> Result<(), Failure> {
-        let id: prw_core::SessionId = session.parse()?;
+        let id: prw_types::SessionId = session.parse()?;
         let file = state_dir.session_reads(&id);
         std::fs::create_dir_all(file.parent().unwrap_or(state_dir))
             .and_then(|()| std::fs::write(&file, places.join("\n")))
@@ -244,7 +244,7 @@ impl<'a> PrivateReview<'a> {
         let ticket = picture
             .ticket
             .as_ref()
-            .map_or("", prw_core::TicketKey::as_str);
+            .map_or("", prw_types::TicketKey::as_str);
         if !short {
             TicketPrint::of(self.board).take(ctx, key, ticket)?;
         }
@@ -331,7 +331,12 @@ impl<'a> PrivateReview<'a> {
             let base = staged
                 .as_ref()
                 .filter(|staged| staged.folder == place)
-                .map(|staged| staged.head.as_ref().map_or("", prw_core::CommitSha::as_str));
+                .map(|staged| {
+                    staged
+                        .head
+                        .as_ref()
+                        .map_or("", prw_types::CommitSha::as_str)
+                });
             let (change, cut) = self.change_in(&place, base);
             whole &= !cut;
             let _ = writeln!(said, "staged work in {place}:\n{change}");
@@ -378,7 +383,7 @@ impl<'a> PrivateReview<'a> {
             (false, false) => Read::Code,
         };
         let ticket_opt = ctx.picture(key)?.ticket;
-        let ticket = ticket_opt.as_ref().map_or("", prw_core::TicketKey::as_str);
+        let ticket = ticket_opt.as_ref().map_or("", prw_types::TicketKey::as_str);
         let mut found = written.findings;
         let table = match read {
             Read::Code => Criteria::next(

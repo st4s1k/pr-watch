@@ -41,7 +41,7 @@ impl<'a> Told<'a> {
             .and_then(|id| Record::get(self.conn, &id).ok().flatten())
             .filter(|one| one.state != "ended")
             .or_else(|| {
-                let story: prw_core::TicketKey = ask["story"].as_str()?.parse().ok()?;
+                let story: prw_types::TicketKey = ask["story"].as_str()?.parse().ok()?;
                 Record::story_of(self.conn, &story).ok()?
             })
     }

@@ -2,12 +2,12 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use prw_core::computer::Computer;
 use prw_core::git::MockGit;
 use prw_core::memory::Memory;
 use prw_core::programs::MockPrograms;
-use prw_core::statedir::StateDir;
 use prw_core::store;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 
 pub(crate) struct World {
     pub folder: PathBuf,

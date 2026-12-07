@@ -2,16 +2,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::branches::Branches;
-use crate::clock;
-use crate::commitsha::CommitSha;
 use crate::git::{said, Failed, Files, Git};
 use crate::keep;
-use crate::prkey::{PrKey, PrNumber};
-use crate::settings::Repo;
-use crate::statedir::StateDir;
 use crate::store::Connection;
-use crate::ticketkey::TicketKey;
 use crate::{CheckoutsError, GitError};
+use prw_types::clock;
+use prw_types::commitsha::CommitSha;
+use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
+use prw_types::ticketkey::TicketKey;
 
 fn repo_said(repo: &str, why: Failed) -> CheckoutsError {
     GitError::Git(format!("{repo}: {}", said(why))).into()
@@ -219,7 +219,7 @@ impl<'a> Checkouts<'a> {
         Ok(place)
     }
 
-    pub fn all(&self) -> Vec<(crate::reponame::RepoName, PrNumber, PathBuf)> {
+    pub fn all(&self) -> Vec<(prw_types::reponame::RepoName, PrNumber, PathBuf)> {
         let Ok(entries) = fs::read_dir(self.state.checkouts()) else {
             return Vec::new();
         };

@@ -800,7 +800,7 @@ fn the_implement_skill_writes_the_words_the_empty_note_check_reads() {
 
 #[test]
 fn a_session_only_skill_links_only_to_session_only_skills() {
-    let session_only = prw_core::paths::SESSION_ONLY;
+    let session_only = prw_types::paths::SESSION_ONLY;
     let tree = skills();
     for name in session_only {
         for file in files(&tree.join(name)) {

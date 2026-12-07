@@ -9,14 +9,11 @@ use prw_core::door;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::notifier::Notifier;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::Failure;
 use prw_pr::call::REREAD_WHY;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::pictures::Pictures;
@@ -26,6 +23,9 @@ use prw_pr::reread::Reread as Said;
 use prw_push::world::WorldOf;
 use prw_push::yourcall::YourCall;
 use prw_sessions::judge::{Judge, KeyLook};
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 const OLD_PARK: &str = " minutes: parked";
 

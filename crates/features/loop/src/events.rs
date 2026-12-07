@@ -1,6 +1,6 @@
-use prw_core::prkey::PrKey;
 use prw_pr::check::Report;
 use prw_pr::picture::Picture;
+use prw_types::prkey::PrKey;
 
 pub struct Event {
     pub kind: &'static str,

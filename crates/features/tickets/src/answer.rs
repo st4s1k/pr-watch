@@ -1,10 +1,10 @@
 use crate::Error;
 use crate::InstructionsError;
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::TicketKey;
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use serde_json::Value;
 
 use crate::question::Question;

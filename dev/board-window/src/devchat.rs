@@ -9,11 +9,11 @@ use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::SessionId;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
+use prw_types::statedir::StateDir;
+use prw_types::SessionId;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -52,7 +52,7 @@ impl DevChat {
             .find_map(|cli| cli.provider().read_hook(hook).transcript_path)
     }
 
-    pub fn session_id(hook: &Value) -> Option<prw_core::ConversationId> {
+    pub fn session_id(hook: &Value) -> Option<prw_types::ConversationId> {
         Cli::ALL
             .into_iter()
             .find_map(|cli| cli.provider().read_hook(hook).session_id)

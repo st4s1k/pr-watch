@@ -1,6 +1,6 @@
 use super::*;
 use crate::action::Action;
-use crate::wire::refused;
+use prw_types::failure::refused;
 
 fn parsed<'a>(words: &'a [&'a str], flags: &[&str]) -> Action<'a> {
     let flags: Vec<String> = flags.iter().map(std::string::ToString::to_string).collect();
@@ -8,7 +8,7 @@ fn parsed<'a>(words: &'a [&'a str], flags: &[&str]) -> Action<'a> {
 }
 
 fn orders(number: u64) -> PrKey {
-    PrKey::new("orders".parse().unwrap(), crate::PrNumber::new(number))
+    PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(number))
 }
 
 #[test]

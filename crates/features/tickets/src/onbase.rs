@@ -3,11 +3,11 @@ use std::path::Path;
 use prw_core::cli::log::SessionLog;
 use prw_core::git::{self, Files, Git};
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::{keep, log, GitError};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
+use prw_types::statedir::StateDir;
 
 use crate::firstpr::FirstPr;
 use crate::ticket::Ticket;

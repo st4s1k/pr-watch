@@ -2,7 +2,7 @@ use crate::errors::Severity;
 use crate::logdays::{Day, LogDays};
 use crate::logrow::LogRow;
 use crate::prw::Prw;
-use prw_core::{clock, PrNumber};
+use prw_types::{clock, PrNumber};
 use serde::Deserialize;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};

@@ -9,6 +9,7 @@ mod handsteps;
 pub mod historyfind;
 pub mod historygroups;
 pub mod historylink;
+mod html;
 mod items;
 mod map;
 mod merge_notes;

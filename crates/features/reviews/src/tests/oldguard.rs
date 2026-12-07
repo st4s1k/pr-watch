@@ -46,7 +46,7 @@ fn picture(number: u64, mine: bool) -> Picture {
 fn listed(reads: &mut MockPrReads, number: u64, reviews: Vec<Value>) {
     reads
         .expect_reviews()
-        .withf(move |_, asked| *asked == prw_core::PrNumber::new(number))
+        .withf(move |_, asked| *asked == prw_types::PrNumber::new(number))
         .returning(move |_, _| Ok(reviews.clone()));
 }
 
@@ -60,7 +60,7 @@ fn dismissed(writes: &mut MockPrWrites, number: u64, id: &'static str) {
     writes
         .expect_dismiss()
         .withf(move |_, asked, review, message| {
-            *asked == prw_core::PrNumber::new(number)
+            *asked == prw_types::PrNumber::new(number)
                 && review == id
                 && message == format!("released: {GONE}")
         })

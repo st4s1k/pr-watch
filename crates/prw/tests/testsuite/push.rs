@@ -1656,12 +1656,12 @@ mod pr_push {
 }
 
 mod push_moved_mergeable {
-    use prw_core::statedir::StateDir;
     use prw_core::table::Registry;
     use prw_core::{keep, store};
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::picture::Picture;
     use prw_reviews::Standing;
+    use prw_types::statedir::StateDir;
     use testkit::Sandbox;
 
     use crate::common::PRW;

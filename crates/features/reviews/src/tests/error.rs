@@ -1,4 +1,4 @@
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
 
 use super::Error;
 

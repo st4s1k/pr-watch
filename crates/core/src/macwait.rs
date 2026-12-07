@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
-use crate::clock;
-use crate::computer::Computer;
-use crate::statedir::StateDir;
+use prw_types::clock;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 
 const POLL_MS: u64 = 10_000;
 const LIMIT_S: u64 = 540;

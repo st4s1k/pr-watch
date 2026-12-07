@@ -1,5 +1,5 @@
-use prw_core::wire::Failure;
 use prw_core::{keep, log};
+use prw_types::failure::Failure;
 
 use crate::engine::Ctx;
 use crate::picture::Picture;

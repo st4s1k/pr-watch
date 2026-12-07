@@ -1,10 +1,10 @@
 use prw_core::config::Settings;
 use prw_core::keep;
-use prw_core::prkey::PrKey;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
+use prw_types::failure::{refused, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 
 use crate::short::{Kind, CHECKS};

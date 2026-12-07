@@ -3,12 +3,13 @@ use std::time::Duration;
 
 use prw_core::git::Git;
 use prw_core::here::{Here, BUILT_FOR};
+use prw_core::log;
 use prw_core::power::Power;
 use prw_core::process::{self, Failed};
-use prw_core::statedir::StateDir;
-use prw_core::version::Version;
-use prw_core::{clock, log};
 use prw_errors::Report;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
+use prw_types::version::Version;
 use serde_json::json;
 
 use crate::between::Between;

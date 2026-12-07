@@ -2,7 +2,7 @@ use mockall::predicate::eq;
 use prw_core::jira::ticket::Person;
 use prw_core::jira::WorklogEntry;
 use prw_core::ticketboard::MockTicketBoard;
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 
 use super::*;
 

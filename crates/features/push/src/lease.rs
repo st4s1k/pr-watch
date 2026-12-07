@@ -2,7 +2,7 @@ use std::path::Path;
 
 use prw_core::git::{said, Git};
 use prw_core::reach::reach;
-use prw_core::CommitSha;
+use prw_types::CommitSha;
 
 use crate::Error;
 

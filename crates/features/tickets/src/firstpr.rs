@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::github::Wrote;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{log, settings, GitError, GithubError, TicketKey};
+use prw_core::{log, GitError, GithubError};
 use prw_pr::picture::Picture;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::{settings, TicketKey};
 
 use crate::prs::Pr;
 use crate::ticket::Ticket;

@@ -1,5 +1,5 @@
 use super::{ButtonWord, TicketWord};
-use crate::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

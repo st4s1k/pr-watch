@@ -1,5 +1,6 @@
 use super::Parsed;
-use crate::wire::{usage, Args};
+use crate::wire::Args;
+use prw_types::failure::usage;
 
 crate::worded! {
     ChatTool {

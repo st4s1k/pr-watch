@@ -1,12 +1,12 @@
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
-use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_sessions::listed::Listed;
 use prw_sessions::once::Once;
 use prw_sessions::owner::Owner;
+use prw_types::statedir::StateDir;
 
 pub(crate) struct Told<'a> {
     pub state_dir: &'a StateDir,
@@ -25,7 +25,7 @@ impl Told<'_> {
         let tip = picture
             .tip
             .as_ref()
-            .map_or(picture.base.as_str(), prw_core::CommitSha::as_str);
+            .map_or(picture.base.as_str(), prw_types::CommitSha::as_str);
         let key = self.key;
         let (repo, number) = self.pr();
         let (base, branch) = (&picture.base, &picture.branch);

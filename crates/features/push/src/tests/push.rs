@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
-use prw_core::footer::Footer;
 use prw_core::git::{Failed, MockGit};
 use prw_core::github::Wrote;
 use prw_core::programs::MockPrograms;
@@ -11,6 +10,7 @@ use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PRIVATE, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
+use prw_types::footer::Footer;
 
 use crate::note::MARKER;
 use crate::pushworld::{no_local_branch, picture, quiet_thread, World, BRANCH, KEY, NOW};
@@ -113,7 +113,7 @@ fn posting_the_note() -> MockPrWrites {
         .expect_comment_open()
         .withf(|_, number, body| {
             let footer = Footer::Short.text();
-            *number == prw_core::PrNumber::new(167)
+            *number == prw_types::PrNumber::new(167)
                 && body.starts_with(&format!("{MARKER}\n{NOTE}"))
                 && body.matches(footer).count() == 1
                 && body.trim_end().ends_with(footer)

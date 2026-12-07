@@ -8,7 +8,7 @@ use prw_core::session::client::Client;
 use prw_core::session::start;
 use prw_core::session::start::Launch;
 use prw_core::session::Kind;
-use prw_core::wire::{json, refused, usage, Args, Reply};
+use prw_core::wire::{json, Args};
 use prw_sessions::end::End;
 use prw_sessions::event::Event;
 use prw_sessions::launch::{Launcher, Started};
@@ -16,6 +16,7 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::yours::{OpenPr, Yours};
+use prw_types::failure::{refused, usage, Reply};
 use serde_json::{json, Value};
 
 use crate::app::App;
@@ -28,7 +29,7 @@ pub struct SessionsWords<'a> {
 impl SessionsWords<'_> {
     pub fn host(&self, id: &str, command: &[String]) -> Reply {
         let args = self.args;
-        let session_id: prw_core::SessionId = id.parse()?;
+        let session_id: prw_types::SessionId = id.parse()?;
         let job = start::Job {
             job: args.flag("--job").unwrap_or_default(),
             ticket: args.flag("--ticket").unwrap_or_default(),
@@ -41,7 +42,7 @@ impl SessionsWords<'_> {
     }
 
     pub fn attach(&self, id: &str) -> Reply {
-        let session_id: prw_core::SessionId = id.parse()?;
+        let session_id: prw_types::SessionId = id.parse()?;
         match Attach::new(self.app.state_dir())
             .run(&session_id)
             .map_err(refused)?
@@ -52,7 +53,7 @@ impl SessionsWords<'_> {
     }
 
     pub fn send(&self, id: &str, text: &str) -> Reply {
-        let session_id: prw_core::SessionId = id.parse()?;
+        let session_id: prw_types::SessionId = id.parse()?;
         Client::new(self.app.state_dir())
             .send(&session_id, text)
             .map_err(refused)?;
@@ -60,7 +61,7 @@ impl SessionsWords<'_> {
     }
 
     pub fn screen(&self, id: &str) -> Reply {
-        let session_id: prw_core::SessionId = id.parse()?;
+        let session_id: prw_types::SessionId = id.parse()?;
         let screen = Client::new(self.app.state_dir())
             .screen(&session_id)
             .map_err(refused)?;
@@ -185,7 +186,7 @@ impl SessionsWords<'_> {
 
     pub fn restart(&self, id: &str, text: &str) -> Reply {
         let (state_dir, mut conn) = (self.app.state_dir(), self.app.open()?);
-        let sid: prw_core::SessionId = id
+        let sid: prw_types::SessionId = id
             .parse()
             .map_err(|_| refused(format!("no session {id} is kept")))?;
         let session = Record::get(&conn, &sid)

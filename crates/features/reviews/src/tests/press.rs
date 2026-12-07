@@ -24,7 +24,7 @@ fn pressed(w: &mut World, word: &str) -> Said {
 }
 
 fn sent(w: &mut World, text: &'static str) {
-    let sid: prw_core::SessionId = ID.parse().unwrap();
+    let sid: prw_types::SessionId = ID.parse().unwrap();
     w.sessions
         .expect_send()
         .with(eq(sid), eq(text))
@@ -392,7 +392,7 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
         pass.started(ctx, "orders-302-review", false).unwrap();
     });
-    let other_id: prw_core::SessionId = "orders-302-review".parse().unwrap();
+    let other_id: prw_types::SessionId = "orders-302-review".parse().unwrap();
     let other = Record {
         kind: Kind::Review,
         pr: "orders#302".into(),
@@ -473,7 +473,7 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
         pass.started(ctx, "orders-302-review", false).unwrap();
     });
-    let other_id: prw_core::SessionId = "orders-302-review".parse().unwrap();
+    let other_id: prw_types::SessionId = "orders-302-review".parse().unwrap();
     let other = Record {
         kind: Kind::Review,
         pr: "orders#302".into(),

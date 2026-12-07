@@ -1,6 +1,7 @@
 use super::{not_how, Word};
-use crate::prkey::PrKey;
-use crate::wire::{usage, Args, Failure};
+use crate::wire::Args;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 
 pub type Parsed<T> = Result<T, Failure>;
 

@@ -1,16 +1,16 @@
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
 use prw_pr::picture::Thread;
+use prw_types::failure::{refused, Failure};
 
 use crate::fixes::Staged;
 use crate::post::Post;

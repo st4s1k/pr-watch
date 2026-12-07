@@ -5,7 +5,7 @@ fn memory() -> Connection {
     prw_core::store::open(std::path::Path::new(":memory:")).unwrap()
 }
 
-fn sid(id: &str) -> prw_core::SessionId {
+fn sid(id: &str) -> prw_types::SessionId {
     id.parse().unwrap()
 }
 
@@ -337,7 +337,7 @@ fn pre_change_sqlite_rows_read_every_session_key_shape() {
         let loaded = Record::get(&conn, &sid(id)).unwrap().unwrap();
         assert_eq!(loaded.key, SessionKey::parse(raw_key));
     }
-    let tk: prw_core::TicketKey = "PRJ-1".parse().unwrap();
+    let tk: prw_types::TicketKey = "PRJ-1".parse().unwrap();
     assert_eq!(
         Record::of_ticket(&conn, &tk).unwrap().unwrap().id.as_str(),
         "s-ticket"
@@ -367,14 +367,14 @@ fn pre_change_sqlite_rows_read_conversation_id_and_empty_as_none() {
         rec_uuid
             .conversation
             .as_ref()
-            .map(prw_core::ConversationId::as_str),
+            .map(prw_types::ConversationId::as_str),
         Some(uuid)
     );
     assert_eq!(
         rec_conv
             .conversation
             .as_ref()
-            .map(prw_core::ConversationId::as_str),
+            .map(prw_types::ConversationId::as_str),
         Some("conv-abc")
     );
     assert_eq!(rec_none.conversation, None);
@@ -396,13 +396,13 @@ fn pre_change_sqlite_rows_read_session_id_host_and_continued_from() {
         .unwrap();
     assert_eq!(full.id.as_str(), "s-full");
     assert_eq!(
-        full.host.as_ref().map(prw_core::SessionId::as_str),
+        full.host.as_ref().map(prw_types::SessionId::as_str),
         Some("s-full-host")
     );
     assert_eq!(
         full.continued_from
             .as_ref()
-            .map(prw_core::SessionId::as_str),
+            .map(prw_types::SessionId::as_str),
         Some("s-prior")
     );
     let empty = Record::get(&conn, &"s-empty".parse().unwrap())

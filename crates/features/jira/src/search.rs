@@ -1,5 +1,5 @@
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::Reply;
+use prw_types::failure::Reply;
 use std::fmt::Write as _;
 
 use crate::{failure, Word};

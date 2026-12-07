@@ -1,7 +1,5 @@
 use super::*;
-use crate::store;
-use crate::wire::Failure;
-use std::path::Path;
+use crate::failure::Failure;
 
 #[test]
 fn valid_commit_shas_parse_and_shorten_to_seven() {
@@ -40,7 +38,7 @@ fn commit_sha_roundtrips_json_and_sqlite() {
     assert_eq!(serde_json::from_str::<CommitSha>(&json).unwrap(), sha);
     assert!(serde_json::from_str::<CommitSha>("\"bad\"").is_err());
 
-    let conn = store::open(Path::new(":memory:")).unwrap();
+    let conn = rusqlite::Connection::open_in_memory().unwrap();
     conn.execute("CREATE TABLE t (sha TEXT NOT NULL)", [])
         .unwrap();
     conn.execute("INSERT INTO t (sha) VALUES (?1)", [&sha])

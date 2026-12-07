@@ -8,9 +8,9 @@ use serde_json::{json, Map, Value};
 
 use super::EnvError;
 use crate::cli::Cli;
-use crate::computer::Computer;
-use crate::conversationid::ConversationId;
-use crate::statedir::StateDir;
+use prw_types::computer::Computer;
+use prw_types::conversationid::ConversationId;
+use prw_types::statedir::StateDir;
 
 pub const MARKS: [&str; 15] = [
     "CLAUDECODE",
@@ -58,14 +58,15 @@ pub fn new_claude_id() -> Result<ConversationId, EnvError> {
         let _ = write!(out, "{byte:02x}");
         out
     });
-    Ok(ConversationId::from_known(format!(
+    Ok(format!(
         "{}-{}-{}-{}-{}",
         &hex[..8],
         &hex[8..12],
         &hex[12..16],
         &hex[16..20],
         &hex[20..]
-    )))
+    )
+    .parse()?)
 }
 
 pub fn claude() -> Result<PathBuf, EnvError> {

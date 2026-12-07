@@ -1,8 +1,8 @@
-use prw_core::clock;
 use prw_core::keep;
-use prw_core::settings;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::settings;
 
 const MINUTE: i64 = 60;
 const DAY_MINUTES: i64 = 24 * 60;

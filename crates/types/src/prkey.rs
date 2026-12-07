@@ -1,7 +1,7 @@
+use crate::failure::{refused, Failure};
 use crate::reponame::RepoName;
 use crate::reporef::RepoRef;
 use crate::reposlug::RepoSlug;
-use crate::wire::{refused, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;

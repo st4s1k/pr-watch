@@ -1,8 +1,8 @@
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::engine::CARRIED;
 use prw_pr::pr::Pr;
+use prw_types::failure::Failure;
 use serde_json::{json, Value};
 
 pub struct PushNotes {

@@ -1,8 +1,8 @@
 use prw_core::keep;
-use prw_core::prkey::PrKey;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::picture::Picture;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
 
 const KIND: &str = "queue";

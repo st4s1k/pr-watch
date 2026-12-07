@@ -3,7 +3,7 @@ use prw_core::chat::Chat;
 use prw_core::cli::pick::Pick;
 use prw_core::config::Settings;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::attach::Offered;

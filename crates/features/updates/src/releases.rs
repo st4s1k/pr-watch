@@ -1,7 +1,7 @@
 use prw_core::branches::Branches;
-use prw_core::reposlug::RepoSlug;
-use prw_core::version::Version;
 use prw_core::GithubError;
+use prw_types::reposlug::RepoSlug;
+use prw_types::version::Version;
 use serde_json::Value;
 
 use crate::Error;

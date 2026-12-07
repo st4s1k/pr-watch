@@ -3,8 +3,8 @@ use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::attach::Offered;

@@ -2,10 +2,11 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use prw_core::cli::Cli;
-use prw_core::paths;
+use prw_types::paths;
 
 use prw_core::session::Kind;
-use prw_core::wire::{json, usage, Args, Reply};
+use prw_core::wire::{json, Args};
+use prw_types::failure::{usage, Reply};
 
 use crate::kinds::{self, spec};
 use crate::reads;

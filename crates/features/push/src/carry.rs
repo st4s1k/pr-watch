@@ -5,12 +5,12 @@ use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
-use prw_core::prkey::PrKey;
-use prw_core::wire::Failure;
 use prw_core::{keep, log};
 use prw_pr::engine::{pass_active, Ctx, CARRIED, PRIVATE};
 use prw_pr::items::DETAIL;
 use prw_pr::pictures::Pictures;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::linemap::LineMap;
@@ -184,8 +184,8 @@ impl Carry<'_> {
         ctx: &mut Ctx,
         checkouts: &Checkouts,
         git: &dyn Git,
-        repo: &prw_core::settings::Repo,
-        number: prw_core::PrNumber,
+        repo: &prw_types::settings::Repo,
+        number: prw_types::PrNumber,
         heads: &Heads<'_>,
     ) -> Result<(), Error> {
         let clone = checkouts

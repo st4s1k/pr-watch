@@ -1,6 +1,6 @@
 use prw_core::jira::ticket::{Ticket, TicketStatus};
 use prw_core::ticketboard::MockTicketBoard;
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 
 use super::*;
 

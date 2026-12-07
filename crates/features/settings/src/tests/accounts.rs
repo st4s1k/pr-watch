@@ -6,8 +6,8 @@ use prw_core::account::MockAccount;
 use prw_core::cli::providers::Providers;
 use prw_core::github::Unread;
 use prw_core::reach::Reach;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::Accounts;

@@ -1,4 +1,4 @@
-use prw_core::version::Version;
+use prw_types::version::Version;
 use serde_json::{json, Value};
 
 type Part = (String, Vec<String>);

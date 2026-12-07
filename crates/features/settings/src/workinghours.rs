@@ -1,4 +1,4 @@
-use prw_core::settings;
+use prw_types::settings;
 use serde_json::{json, Value};
 
 use crate::pattern;

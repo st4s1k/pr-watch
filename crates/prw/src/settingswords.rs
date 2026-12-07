@@ -1,13 +1,14 @@
 use prw_core::action::{Hours, Parsed, Refs};
 use prw_core::notify;
-use prw_core::prkey::PrKey;
-use prw_core::wire::{refused, usage, Args, Reply};
+use prw_core::wire::Args;
 use prw_settings::actions::Press;
 use prw_settings::file::ConfigFile;
 use prw_settings::permissions::Permissions;
 use prw_settings::prswitches::PrSwitches;
 use prw_settings::refsread::RefRead;
 use prw_settings::switches::Switch;
+use prw_types::failure::{refused, usage, Reply};
+use prw_types::prkey::PrKey;
 use std::fmt::Write as _;
 
 use crate::app::App;
@@ -90,6 +91,6 @@ impl SettingsWords<'_> {
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {
         RefRead::of(self.app.state_dir(), self.app.adapters().git())
             .run(self.args.json(), &said?)
-            .map_err(|(code, line)| prw_core::wire::Failure { code, line })
+            .map_err(|(code, line)| prw_types::failure::Failure { code, line })
     }
 }

@@ -70,7 +70,7 @@ fn local_work_comes_only_after_finishing_with_a_part_by_hand() {
 #[test]
 fn a_waiting_subtask_names_its_sibling_once() {
     use prw_core::door::Call;
-    use prw_core::statedir::StateDir;
+    use prw_types::statedir::StateDir;
 
     let path = std::env::temp_dir().join(format!("prw-step-waits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -103,7 +103,7 @@ fn a_waiting_subtask_names_its_sibling_once() {
 #[test]
 fn only_a_plain_yours_stage_says_yours() {
     use prw_core::door::Call;
-    use prw_core::statedir::StateDir;
+    use prw_types::statedir::StateDir;
 
     let path = std::env::temp_dir().join(format!("prw-step-yours-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);

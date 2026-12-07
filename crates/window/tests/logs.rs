@@ -3,7 +3,7 @@ use crate::common;
 use common::watching::{errors_world, events_world, fix_clock, window, Seen, Watching};
 use eframe::egui::{accesskit::Role, Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
-use prw_core::clock;
+use prw_types::clock;
 use prw_window::app::App;
 use prw_window::errors::{Reveal, Severity};
 use prw_window::logs::{
@@ -25,7 +25,7 @@ fn event(n: i64, at: &str, repo: &str, text: &str) -> LogLine {
         n,
         at: at.into(),
         repo: Some(repo.into()),
-        number: Some(prw_core::PrNumber::new(7)),
+        number: Some(prw_types::PrNumber::new(7)),
         kind: "update".into(),
         text: text.into(),
         ..LogLine::default()
@@ -72,7 +72,7 @@ fn the_logs_worlds_parse_into_lines() {
     let first = &events.lines[0];
     assert_eq!(
         (first.n, first.repo.as_deref(), first.number),
-        (120, Some("web"), Some(prw_core::PrNumber::new(81)))
+        (120, Some("web"), Some(prw_types::PrNumber::new(81)))
     );
     assert!(events.lines[4].repo.is_none() && events.lines[4].url.is_none());
     let errors = errors_world();

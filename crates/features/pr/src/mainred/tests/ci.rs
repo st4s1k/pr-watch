@@ -39,7 +39,7 @@ mod read {
 
     use super::super::Ci;
     use super::AT;
-    use prw_core::settings::Repo;
+    use prw_types::settings::Repo;
 
     fn orders() -> Repo {
         Repo {

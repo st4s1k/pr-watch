@@ -40,7 +40,7 @@ fn working(w: &mut World, id: &str, kind: Kind) -> Record {
     on(w, (id, kind), ("acme-orders#171", ""))
 }
 
-fn sid(id: &str) -> prw_core::SessionId {
+fn sid(id: &str) -> prw_types::SessionId {
     id.parse().unwrap()
 }
 
@@ -730,7 +730,7 @@ fn a_message_of_an_old_sender_is_no_message() {
 
 fn background_turn(w: &World, at: i64) -> std::path::PathBuf {
     let path = w.dir.join("transcript.jsonl");
-    let user = serde_json::json!({"type": "user", "timestamp": prw_core::clock::stamp(at),
+    let user = serde_json::json!({"type": "user", "timestamp": prw_types::clock::stamp(at),
         "message": {"content": "go on"}});
     let run = serde_json::json!({"type": "assistant", "message": {"content": [
         {"type": "tool_use", "input": {"command": "cargo test", "run_in_background": true}}]}});

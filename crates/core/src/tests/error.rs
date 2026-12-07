@@ -1,10 +1,11 @@
 use crate::process::Failed;
 use crate::session::{AttachError, ClientError, EnvError, HostError, StartError};
-use crate::statedir::NoHome;
 use crate::{
     ChatError, CheckoutsError, ClaudeError, ConfigError, GitError, GithubError, HereError,
-    OpenError, PlanError, ProgramsError, SettingsError, StoreError, TableError, TurnError,
+    OpenError, PlanError, ProgramsError, StoreError, TableError, TurnError,
 };
+use prw_types::statedir::NoHome;
+use prw_types::SettingsError;
 
 #[test]
 fn errors_keep_their_words() {

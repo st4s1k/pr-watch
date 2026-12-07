@@ -1,4 +1,4 @@
-use prw_core::wire::{refused, Failure};
+use prw_types::failure::{refused, Failure};
 
 pub(crate) struct Promise;
 

@@ -208,7 +208,7 @@ mod cards_calls {
         ];
         let run = at(&w, B, &moved);
         assert_eq!(run.code, 0, "{}", run.err);
-        let now = prw_core::clock::parse(B).unwrap();
+        let now = prw_types::clock::parse(B).unwrap();
         let fold = MineFold::json(&my_card(&w, B), now);
         let rows = fold["rows"].as_array().cloned().unwrap_or_default();
         let change = rows
@@ -1589,7 +1589,7 @@ mod my_prs_band {
     use common::ticketworld::{check as ticket_check, jira_of, sub, world as jira_world, T0};
     use common::PRW;
     use prw_cards::{mineband::MineBand, minestate};
-    use prw_core::clock;
+    use prw_types::clock;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
@@ -1913,7 +1913,7 @@ mod my_prs_band {
     fn the_window_reads_my_prs_from_serve() {
         let s = watching(&[(401, node(401, "me", "ORD-5 Mine", &json!({})))]);
         let plan_dir =
-            prw_core::statedir::StateDir::new(s.state()).ticket_work(&"ORD-5".parse().unwrap());
+            prw_types::statedir::StateDir::new(s.state()).ticket_work(&"ORD-5".parse().unwrap());
         std::fs::create_dir_all(&plan_dir).unwrap();
         std::fs::write(
             plan_dir.join("plan.md"),
@@ -1927,7 +1927,7 @@ mod my_prs_band {
         let parsed = prw_window::myprs::MyPrs::parse(&reply.body).expect("parse /api/my-prs");
         assert_eq!(parsed.band.count, 1);
         assert_eq!(parsed.band.cards.len(), 1);
-        assert_eq!(parsed.band.cards[0].number, prw_core::PrNumber::new(401));
+        assert_eq!(parsed.band.cards[0].number, prw_types::PrNumber::new(401));
         assert_eq!(parsed.band.cards[0].word, "Not reviewed yet");
         assert!(parsed.cover.is_none());
         let raw: Value = serde_json::from_str(&reply.body).unwrap();

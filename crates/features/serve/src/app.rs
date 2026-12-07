@@ -10,13 +10,14 @@ use axum::Json;
 
 use prw_core::laststatus::LastStatus;
 use prw_core::log;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::table::Registry;
-use prw_core::wire::{usage, Args, Reply};
+use prw_core::wire::Args;
 use prw_firstrun::login::CliLogin;
 use prw_loop::Watcher;
 use prw_pr::check::Check;
+use prw_types::failure::{usage, Reply};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use tokio::sync::{broadcast, watch};
 
@@ -63,7 +64,7 @@ impl App {
         parts: Arc<dyn ServeParts>,
         app: Arc<crate::appwatch::AppWatch>,
         after_listen: Box<dyn FnOnce() + Send>,
-    ) -> Result<(), prw_core::wire::Failure> {
+    ) -> Result<(), prw_types::failure::Failure> {
         let db = state_dir.db();
         let mut conn = store::open(&db).map_err(usage)?;
         let mut address = Address::of(&mut conn);

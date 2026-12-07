@@ -53,7 +53,7 @@ fn activity_world_parses_rows_kinds_repos_and_models() {
     let first = &answer.items[0];
     assert_eq!(
         (first.repo.as_deref(), first.number),
-        (Some("api"), Some(prw_core::PrNumber::new(215)))
+        (Some("api"), Some(prw_types::PrNumber::new(215)))
     );
     assert_eq!(first.text, "api #215: review pass, changes requested");
     assert!(answer.items[2].repo.is_none() && answer.items[2].url.is_none());

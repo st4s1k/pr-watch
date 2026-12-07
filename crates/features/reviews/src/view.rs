@@ -1,10 +1,11 @@
 use prw_core::config::Settings;
 use prw_core::pass::PassEvent;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
-use prw_core::wire::Failure;
-use prw_core::{clock, door, keep, uncounted};
+use prw_core::{door, keep};
 use prw_pr::engine::Ctx;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 use serde_json::{json, Value};
 
 use crate::act::NOT_STARTED;
@@ -200,7 +201,7 @@ impl View {
                     phase["continuedFrom"] = json!(record
                         .continued_from
                         .as_ref()
-                        .map_or("", prw_core::SessionId::as_str));
+                        .map_or("", prw_types::SessionId::as_str));
                 }
                 if let Some((kind, _)) = Kind::of(ctx.conn, &key) {
                     phase[kind.key] = json!(true);

@@ -164,8 +164,8 @@ impl Message {
         let mut messages: Vec<Self> = null_default(from)?;
         for message in &mut messages {
             message.blocks = ChatText::blocks(&message.text);
-            message.time = prw_core::clock::parse(&message.at)
-                .map_or_else(String::new, prw_core::clock::local_time);
+            message.time = prw_types::clock::parse(&message.at)
+                .map_or_else(String::new, prw_types::clock::local_time);
         }
         Ok(messages)
     }

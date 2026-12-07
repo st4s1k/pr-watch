@@ -40,7 +40,7 @@ fn the_third_failed_fix_start_puts_the_pr_in_your_call_with_the_reason() {
 #[test]
 fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
     use prw_core::git::Files;
-    use prw_core::prkey::PrKey;
+    use prw_types::prkey::PrKey;
 
     let mut world = World::holding("third-read", Pr::Fixing, commented());
     world.found("f1");
@@ -86,7 +86,7 @@ fn the_third_failed_fix_start_s_your_call_says_what_the_read_found() {
 
 #[test]
 fn a_start_that_works_in_between_clears_the_count() {
-    use prw_core::prkey::PrKey;
+    use prw_types::prkey::PrKey;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::Arc;
 

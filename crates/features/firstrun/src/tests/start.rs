@@ -1,5 +1,5 @@
 use prw_core::account::MockAccount;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Ask;

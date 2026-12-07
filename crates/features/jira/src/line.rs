@@ -3,7 +3,7 @@ use std::ops::Range;
 use prw_core::jira::adf;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Failure, Reply};
+use prw_types::failure::{refused, usage, Failure, Reply};
 use serde_json::{json, Value};
 
 use crate::mention::Mentions;

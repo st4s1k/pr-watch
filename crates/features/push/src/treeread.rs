@@ -4,10 +4,10 @@ use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::log;
 use prw_core::table::Who;
-use prw_core::wire::Failure;
 use prw_pr::engine::{Ctx, PassEnded, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem};
+use prw_types::failure::Failure;
 use serde_json::{json, Value};
 
 const READ_TREE: &str = "read-tree";
@@ -34,8 +34,8 @@ impl TreeRead {
         let has_finding = rows.iter().any(|row| row.kind == "finding");
         if !whole
             || !has_finding
-            || staged.head.as_ref().map(prw_core::CommitSha::as_str) != Some(head)
-            || staged.read.as_ref().map(prw_core::CommitSha::as_str) != Some(head)
+            || staged.head.as_ref().map(prw_types::CommitSha::as_str) != Some(head)
+            || staged.read.as_ref().map(prw_types::CommitSha::as_str) != Some(head)
         {
             return Ok(());
         }
@@ -43,7 +43,7 @@ impl TreeRead {
             .head(folder)
             .ok()
             .as_ref()
-            .map(prw_core::CommitSha::as_str)
+            .map(prw_types::CommitSha::as_str)
             != Some(head)
             || git.unsaved(folder)
         {

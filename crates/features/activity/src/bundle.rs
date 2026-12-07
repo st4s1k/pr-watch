@@ -2,10 +2,10 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::PathBuf;
 
-use prw_core::clock;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_errors::{Message, Record};
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 use zip::write::SimpleFileOptions;
 

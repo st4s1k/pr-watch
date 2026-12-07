@@ -25,7 +25,7 @@ proptest! {
     #[test]
     fn broken_tips_are_an_error_or_the_whole_sha(text in tip().broken()) {
         let read = tip_of(&text).ok();
-        prop_assert!(read.is_none() || read.as_ref().map(prw_core::CommitSha::as_str) == Some("aaaa1111234"), "{read:?} from {text:?}");
+        prop_assert!(read.is_none() || read.as_ref().map(prw_types::CommitSha::as_str) == Some("aaaa1111234"), "{read:?} from {text:?}");
     }
 }
 

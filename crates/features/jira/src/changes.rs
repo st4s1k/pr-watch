@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use chrono::{DateTime, FixedOffset};
 use prw_core::jira::ticket::Person;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::{usage, Failure, Reply};
-use prw_core::TicketKey;
+use prw_types::failure::{usage, Failure, Reply};
+use prw_types::TicketKey;
 
 use crate::issue::moment;
 use crate::{failure, Filing, IssueXml, Word};
@@ -90,7 +90,7 @@ impl Changes<'_> {
         out.join("\n")
     }
 
-    fn who(author: &Person, me: Option<&prw_core::AccountId>) -> String {
+    fn who(author: &Person, me: Option<&prw_types::AccountId>) -> String {
         if me.is_some_and(|me| author.account_id.as_ref() == Some(me)) {
             "you".into()
         } else if !author.display_name.is_empty() {
@@ -104,7 +104,7 @@ impl Changes<'_> {
         &self,
         key: &TicketKey,
         since: Option<DateTime<FixedOffset>>,
-        me: Option<&prw_core::AccountId>,
+        me: Option<&prw_types::AccountId>,
     ) -> Result<String, Failure> {
         let mut out = String::new();
         for history in self.board.changelog(key).map_err(failure)? {

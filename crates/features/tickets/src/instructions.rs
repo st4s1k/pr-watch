@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use prw_core::cli::Cli;
-use prw_core::computer::Computer;
 use prw_core::log::{self, Logs};
-use prw_core::statedir::StateDir;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
 
 use serde_json::{json, Value};
 

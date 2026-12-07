@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use prw_core::paths;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
+use prw_types::paths;
+use prw_types::statedir::StateDir;
 
 use crate::record::Record;
 use crate::tail::Call;

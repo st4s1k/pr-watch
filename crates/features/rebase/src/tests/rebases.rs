@@ -50,7 +50,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
     });
     mocks.branches.expect_merged_into().returning(|_, _| {
         Ok(vec![(
-            prw_core::PrNumber::new(166),
+            prw_types::PrNumber::new(166),
             "aaaa166".parse().unwrap(),
         )])
     });
@@ -83,7 +83,8 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .writes
         .expect_comment_once()
         .withf(|_, number, body| {
-            *number == prw_core::PrNumber::new(167) && body.contains("#166 merged; rebased on main")
+            *number == prw_types::PrNumber::new(167)
+                && body.contains("#166 merged; rebased on main")
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));

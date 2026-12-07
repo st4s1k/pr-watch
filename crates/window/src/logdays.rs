@@ -1,5 +1,5 @@
 use crate::logs::{LogFilter, LogLine, LogName};
-use prw_core::clock;
+use prw_types::clock;
 
 struct Key {
     picked: LogName,

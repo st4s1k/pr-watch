@@ -1,9 +1,10 @@
+use prw_core::keep;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::{clock::stamp, keep};
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_types::clock::stamp;
+use prw_types::statedir::StateDir;
 
 use crate::tell::{Tell, TOLD, TOLD_AT};
 use crate::Error;

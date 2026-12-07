@@ -6,16 +6,13 @@ use prw_core::cli::provider::Provider;
 use prw_core::door::{self, Kept};
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
-use prw_core::prkey::PrKey;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{usage, Failure};
 use prw_core::{keep, log};
 use prw_pr::call::{ENDED_FIXES, WAITS_FOR_CALL};
 use prw_pr::engine::{Ctx, PR};
@@ -29,6 +26,9 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
 use crate::autofix::Wait;
 use crate::claim::Claim;
@@ -390,7 +390,7 @@ impl Act<'_> {
             ticket: picture
                 .ticket
                 .as_ref()
-                .map_or("", prw_core::TicketKey::as_str),
+                .map_or("", prw_types::TicketKey::as_str),
             folder: Some(folder),
             input: &text,
             short: false,

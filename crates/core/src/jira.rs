@@ -8,10 +8,10 @@ use std::time::Duration;
 use reqwest::blocking::{Client, RequestBuilder};
 use serde_json::Value;
 
-use crate::clock;
-use crate::computer::Computer;
-use crate::statedir::StateDir;
-use crate::ticketkey::TicketKey;
+use prw_types::clock;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
+use prw_types::ticketkey::TicketKey;
 
 pub mod adf;
 pub mod metadata;

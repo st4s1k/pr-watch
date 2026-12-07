@@ -3,12 +3,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use prw_core::clock;
 use prw_core::git::{Files, Git};
 use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
-use prw_core::statedir::StateDir;
 use prw_errors::Report;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 use crate::time;
 use crate::Error;

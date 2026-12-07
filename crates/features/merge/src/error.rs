@@ -3,7 +3,7 @@ pub enum Error {
     #[error(transparent)]
     Github(#[from] prw_core::GithubError),
     #[error("{0}")]
-    NotAKey(#[from] prw_core::prkey::NotAKey),
+    NotAKey(#[from] prw_types::prkey::NotAKey),
     #[error("{0}")]
     Stored(String),
     #[error("{0}")]
@@ -12,8 +12,8 @@ pub enum Error {
     NoAnswer(String),
 }
 
-impl From<prw_core::wire::Failure> for Error {
-    fn from(failure: prw_core::wire::Failure) -> Error {
+impl From<prw_types::failure::Failure> for Error {
+    fn from(failure: prw_types::failure::Failure) -> Error {
         Error::Stored(failure.line)
     }
 }

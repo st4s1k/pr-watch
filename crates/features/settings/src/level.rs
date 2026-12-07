@@ -1,4 +1,4 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use crate::effective;
 use crate::file::ConfigFile;

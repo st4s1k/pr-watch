@@ -23,7 +23,7 @@ fn card(repo: &str, number: u64, title: &str) -> Card {
     Card {
         key: format!("{repo}#{number}"),
         repo: repo.into(),
-        number: prw_core::PrNumber::new(number),
+        number: prw_types::PrNumber::new(number),
         title: title.into(),
         ..Card::default()
     }

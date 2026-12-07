@@ -1,6 +1,6 @@
-use prw_core::clock;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
+use prw_types::clock;
+use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
 const NOT_MAINS: [&str; 2] = ["stale main", "dependabot"];

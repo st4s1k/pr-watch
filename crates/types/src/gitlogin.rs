@@ -8,68 +8,75 @@ use serde::{Deserialize, Serialize};
 #[repr(transparent)]
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
 #[serde(try_from = "String")]
-pub struct ConversationId(String);
+pub struct GitLogin(String);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BadConversationId(String);
+pub struct BadGitLogin(String);
 
-impl ConversationId {
+impl GitLogin {
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
-    pub(crate) fn from_known(text: String) -> ConversationId {
-        ConversationId(text)
+    pub fn eq_ignore_ascii_case(&self, other: &GitLogin) -> bool {
+        self.0.eq_ignore_ascii_case(&other.0)
+    }
+
+    pub fn someone() -> GitLogin {
+        GitLogin("someone".into())
     }
 
     pub(crate) fn valid(text: &str) -> bool {
         !text.is_empty()
+            && !text.starts_with('.')
+            && !text.ends_with('.')
             && !text.contains("..")
-            && !text.contains(['/', '\\'])
-            && !text.chars().any(|ch| ch.is_whitespace() || ch.is_control())
+            && text
+                .chars()
+                .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | '[' | ']'))
     }
 }
 
-impl fmt::Display for ConversationId {
+impl fmt::Display for GitLogin {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(&self.0)
     }
 }
 
-impl Serialize for ConversationId {
+impl Serialize for GitLogin {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.0)
     }
 }
 
-impl FromStr for ConversationId {
-    type Err = BadConversationId;
+impl FromStr for GitLogin {
+    type Err = BadGitLogin;
 
-    fn from_str(text: &str) -> Result<ConversationId, BadConversationId> {
+    fn from_str(text: &str) -> Result<GitLogin, BadGitLogin> {
         if Self::valid(text) {
-            Ok(ConversationId(text.to_string()))
+            Ok(GitLogin(text.to_string()))
         } else {
-            Err(BadConversationId(text.to_string()))
+            Err(BadGitLogin(text.to_string()))
         }
     }
 }
 
-impl TryFrom<String> for ConversationId {
-    type Error = BadConversationId;
+impl TryFrom<String> for GitLogin {
+    type Error = BadGitLogin;
 
-    fn try_from(text: String) -> Result<ConversationId, BadConversationId> {
+    fn try_from(text: String) -> Result<GitLogin, BadGitLogin> {
         text.parse()
     }
 }
 
-impl ToSql for ConversationId {
+impl ToSql for GitLogin {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
         Ok(ToSqlOutput::Borrowed(ValueRef::Text(self.0.as_bytes())))
     }
 }
 
-impl FromSql for ConversationId {
-    fn column_result(value: ValueRef<'_>) -> FromSqlResult<ConversationId> {
+impl FromSql for GitLogin {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<GitLogin> {
         value
             .as_str()?
             .parse()
@@ -77,14 +84,14 @@ impl FromSql for ConversationId {
     }
 }
 
-impl fmt::Display for BadConversationId {
+impl fmt::Display for BadGitLogin {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(out, "{} is not a conversation id", self.0)
+        write!(out, "{} is not a git login", self.0)
     }
 }
 
-impl std::error::Error for BadConversationId {}
+impl std::error::Error for BadGitLogin {}
 
 #[cfg(test)]
-#[path = "tests/conversationid.rs"]
+#[path = "tests/gitlogin.rs"]
 mod tests;

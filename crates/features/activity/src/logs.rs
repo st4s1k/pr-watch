@@ -1,9 +1,10 @@
 use prw_core::config::Settings;
 use std::fs;
 
-use prw_core::statedir::StateDir;
+use prw_core::log;
 use prw_core::store::Connection;
-use prw_core::{log, settings};
+use prw_types::settings;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use prw_errors::Occurrence;
@@ -171,7 +172,7 @@ fn event(line: &str, repos: &[settings::Repo]) -> Value {
         let (repo, number) = key.split_once(" #")?;
         Some((
             repo,
-            prw_core::PrNumber::new(number.parse::<u64>().ok()?),
+            prw_types::PrNumber::new(number.parse::<u64>().ok()?),
             rest,
         ))
     });

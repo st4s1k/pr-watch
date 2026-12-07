@@ -42,7 +42,7 @@ impl DeployRead {
             })
             .collect();
         let mut deploys = Deploys::of(round.conn);
-        let envs = |name: &prw_core::reponame::RepoName| settings.environments(name);
+        let envs = |name: &prw_types::reponame::RepoName| settings.environments(name);
         deploys.refresh(&shown, &envs, reads, branches);
         if let Err(why) = deploys.keep(round.conn, round.now) {
             log::action(&format!("deploys: {}", why.line));

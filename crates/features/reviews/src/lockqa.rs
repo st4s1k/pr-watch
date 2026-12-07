@@ -1,9 +1,9 @@
 use prw_core::action::{Parsed, PlanWord};
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
 use prw_settings::refs::{Kind, RefRepos};
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
 use std::fmt::Write as _;
 

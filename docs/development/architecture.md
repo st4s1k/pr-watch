@@ -11,7 +11,7 @@ PR Watch is a Rust program, `prw`, one session host and the egui window (`prw wi
 ```
 Cargo.toml       the workspace; each crate's version pinned once
 crates/
-  core/          prw-core: the only crate that touches the outside world (clock, files, git, gh, Claude, Antigravity,
+  core/          prw-core: the crate that touches the outside world (files, git, gh, Claude, Antigravity,
                  Jira, the state folder, pr-watch.db), each with a stand-in for tests
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
@@ -19,6 +19,8 @@ crates/
   prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
                  server; its tests (tests/testsuite) are one program
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, agy, tmux, launchctl, Jira); depends on no prw crate
+  types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
+                 names no other prw crate and no network crate, so an edit in core rebuilds none of it
   ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the shared parts, tables, Usage drawing,
                  the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only; its tests (tests/all.rs) are one program
@@ -39,9 +41,9 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | git | `Git` | core | `Command::new` calls, see clippy | none queued |
 | Jira | `Jira` | core | none counted | none queued |
 | AI provider | `Cli` and `Provider` (`cli`) | core | not counted | none queued |
-| the clock | `Clock` (today `prw_core::clock`) | core | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
+| the clock | `Clock` (`prw_types::clock`) | types | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
 | session kind | `Kind` (today `core::session::frame`) | core | text matches, see `owners.json` | kind-in-core |
-| PR key | `PrKey` | core | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
+| PR key | `PrKey` (`prw_types::prkey`) | types | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | core | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
 | root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
@@ -51,4 +53,4 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums).
 `code.rs` block `code_comments` fails on any comment in a Rust file under `crates/` or `dev/`. Clippy bans `Gh::find`,
-`Command::new` and the clock reads outside `core` (`crates/clippy.toml`).
+`Command::new` outside `core`, and the clock reads outside `core` and `types` (`crates/clippy.toml`).

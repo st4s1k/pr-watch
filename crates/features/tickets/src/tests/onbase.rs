@@ -363,7 +363,7 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
         .returning(|_, _| Ok("1234567".parse().unwrap()));
     git.expect_count().returning(|_, _, _| Ok(0));
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-9-orders-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-9-orders-build".parse().unwrap();
     sessions
         .expect_send()
         .times(1)

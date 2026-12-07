@@ -8,12 +8,12 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use prw_core::action::LoopButton;
-use prw_core::clock;
 use prw_core::here::Here;
 use prw_core::programs::HostPrograms;
-use prw_core::statedir::StateDir;
 use prw_errors::Report;
 use prw_serve::Serve;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use prw_window::around::Around;
 use prw_window::systemerror::SystemError;
 use serde_json::json;
@@ -120,7 +120,7 @@ impl Shared {
                 return;
             }
         }
-        let user = prw_core::computer::Computer::user_dir().unwrap_or_default();
+        let user = prw_types::computer::Computer::user_dir().unwrap_or_default();
         let log = self.state_dir.log("dashboard");
         if let Some(folder) = log.parent() {
             let _ = std::fs::create_dir_all(folder);

@@ -1,6 +1,6 @@
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 use serde::{Deserialize, Serialize};
 
 pub(crate) struct Note;

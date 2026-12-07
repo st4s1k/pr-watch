@@ -1,8 +1,10 @@
 use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
 use prw_core::table::{Limit, StateDef, TableDef};
-use prw_core::wire::{self, usage, Args, Reply};
-use prw_core::{clock, open, paths, store};
+use prw_core::wire::{self, Args};
+use prw_core::{open, store};
+use prw_types::failure::{usage, Reply};
+use prw_types::{clock, paths};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 

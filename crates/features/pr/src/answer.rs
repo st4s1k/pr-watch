@@ -298,7 +298,7 @@ impl Batch {
             .map_or("", |branch| &branch.name)
     }
 
-    pub fn node(&self, number: prw_core::PrNumber) -> Option<&Value> {
+    pub fn node(&self, number: prw_types::PrNumber) -> Option<&Value> {
         self.pulls.get(&format!("pr{number}"))
     }
 }
@@ -330,7 +330,7 @@ pub struct PullFlags {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Pull {
-    pub number: prw_core::PrNumber,
+    pub number: prw_types::PrNumber,
     pub title: String,
     pub body: String,
     pub created_at: String,

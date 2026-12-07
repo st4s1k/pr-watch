@@ -1,17 +1,18 @@
-use prw_core::prkey::PrKey;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_sessions::sender::Sender;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 
+use prw_core::keep;
 use prw_core::lent::{self, Lent};
 use prw_core::table::Who;
-use prw_core::wire::{refused, Failure};
-use prw_core::{clock, keep};
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL, OPEN_FINDING};
 use prw_pr::moves::{Moves, WHAT};
 use prw_pr::request::PullRequest;
+use prw_types::clock;
+use prw_types::failure::{refused, Failure};
 use serde_json::json;
 
 use crate::tell::Tell;

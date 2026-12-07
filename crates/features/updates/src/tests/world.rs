@@ -7,8 +7,8 @@ use prw_core::git::{Files, MockGit};
 use prw_core::here::Here;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
-use prw_core::statedir::StateDir;
 use prw_core::GithubError;
+use prw_types::statedir::StateDir;
 
 use crate::appswap::AppSwap;
 

@@ -6,13 +6,13 @@ use super::{
     CommitAuthor, Edit, Facts, GhCli, Inline, MergeMethod, PrState, ReviewEvent, Standing, Thread,
     Why, Wrote, REPLY,
 };
-use crate::commitsha::CommitSha;
-use crate::footer::Footer;
-use crate::gitlogin::GitLogin;
-use crate::prkey::PrNumber;
 use crate::prwrites::PrWrites;
-use crate::settings::Repo;
 use crate::GithubError as Error;
+use prw_types::commitsha::CommitSha;
+use prw_types::footer::Footer;
+use prw_types::gitlogin::GitLogin;
+use prw_types::prkey::PrNumber;
+use prw_types::settings::Repo;
 
 pub(super) struct GithubPr<'a> {
     pub(super) github: &'a GhCli,

@@ -10,10 +10,10 @@ use prw_core::jira::Fail;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::api::NewTicketApi;
@@ -219,7 +219,7 @@ pub(crate) fn found_people(query: &str) -> Vec<Person> {
         .collect()
 }
 
-pub(crate) fn screen_ticket(key: &prw_core::TicketKey) -> Result<Ticket, Fail> {
+pub(crate) fn screen_ticket(key: &prw_types::TicketKey) -> Result<Ticket, Fail> {
     let raw = read(&format!("/rest/api/3/issue/{key}"))?;
     Ticket::from_rest(&raw, None, &[], true)
 }
@@ -277,7 +277,7 @@ pub(crate) fn screen_board() -> MockTicketBoard {
     board
 }
 
-pub(crate) fn creating(answer: Result<prw_core::TicketKey, Fail>) -> (MockTicketBoard, Sent) {
+pub(crate) fn creating(answer: Result<prw_types::TicketKey, Fail>) -> (MockTicketBoard, Sent) {
     let mut board = screen_board();
     let sent = Sent::default();
     let kept = Arc::clone(&sent);
@@ -291,14 +291,14 @@ pub(crate) fn creating(answer: Result<prw_core::TicketKey, Fail>) -> (MockTicket
     (board, sent)
 }
 
-pub(crate) fn refused(line: &str) -> Result<prw_core::TicketKey, Fail> {
+pub(crate) fn refused(line: &str) -> Result<prw_types::TicketKey, Fail> {
     Err(Fail::Failed {
         status: Some(400),
         line: line.to_string(),
     })
 }
 
-pub(crate) fn made() -> prw_core::TicketKey {
+pub(crate) fn made() -> prw_types::TicketKey {
     "PRJ-2300".parse().unwrap()
 }
 

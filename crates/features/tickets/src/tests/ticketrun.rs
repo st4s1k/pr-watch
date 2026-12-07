@@ -57,7 +57,7 @@ fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
         .send(&mut conn, &reg, T0)
         .unwrap();
     }
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     let record = Record {
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse(KEY),
@@ -97,7 +97,7 @@ fn the_merge_tells_the_running_session_to_finish_once() {
     let (path, dir, mut conn, reg) = setup("finish-once", true);
     let data = Read::kept(&conn);
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = SESSION.parse().unwrap();
+    let sid: prw_types::SessionId = SESSION.parse().unwrap();
     sessions
         .expect_send()
         .times(1)
@@ -193,7 +193,7 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
     std::fs::write(ticket_dir.join("prs-status.txt"), "#167 1 finding\n").unwrap();
     let dir = StateDir::new(&path);
     let mut conn = store::open(&dir.db()).unwrap();
-    let sid: prw_core::SessionId = "PRJ-3004-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-3004-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-3004"),
@@ -203,7 +203,7 @@ fn a_message_pr_watch_sends_the_session_carries_the_lines_under_it() {
     Record::claim(&mut conn, &record, false).unwrap();
 
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "PRJ-3004-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-3004-plan".parse().unwrap();
     sessions
         .expect_send()
         .times(1)
@@ -280,7 +280,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         .send(&mut conn, &reg, T0)
         .unwrap();
     }
-    let sid: prw_core::SessionId = "PRJ-88-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-88-orders-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-88"),
@@ -458,7 +458,7 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     }
     .keep(&mut conn, "PRJ-2121")
     .unwrap();
-    let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
     let record = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("PRJ-2121"),
@@ -786,7 +786,7 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#904", T0, &pic.to_string())
         .unwrap();
-    let sid: prw_core::SessionId = "PRJ-2124-orders-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-2124-orders-build".parse().unwrap();
     let rec = Record {
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-2124@orders"),
@@ -937,7 +937,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
     keep::Keep::on(&conn)
         .put_picture(PR, "orders#905", T0, &pic.to_string())
         .unwrap();
-    let sid: prw_core::SessionId = "PRJ-2125-orders-build".parse().unwrap();
+    let sid: prw_types::SessionId = "PRJ-2125-orders-build".parse().unwrap();
     let rec = Record {
         kind: Kind::Build,
         key: prw_sessions::SessionKey::parse("PRJ-2125@orders"),

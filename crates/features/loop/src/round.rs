@@ -1,11 +1,11 @@
 use prw_core::account::Account;
-use prw_core::clocks::Clock;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
-use prw_core::statedir::StateDir;
 use prw_core::{log, process};
 use prw_errors::Report;
 use prw_pr::check::Check;
+use prw_types::clocks::Clock;
+use prw_types::statedir::StateDir;
 
 use crate::events;
 use crate::net::Place;

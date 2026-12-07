@@ -1,10 +1,10 @@
-use prw_core::clock;
 use prw_core::door;
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::engine::{PASS, PASS_ENDED, PASS_ENDED_AT};
 use prw_pr::items::CRITERIA;
+use prw_types::clock;
+use prw_types::failure::Failure;
 use serde_json::Value;
 
 const REVIEW: &str = "reviewcard";
@@ -36,7 +36,7 @@ impl ReviewNotes {
     pub(crate) fn of(
         conn: &Connection,
         key: &str,
-        ticket: Option<&prw_core::TicketKey>,
+        ticket: Option<&prw_types::TicketKey>,
     ) -> Result<Self, Failure> {
         Ok(Self {
             note: keep::Keep::on(conn)
@@ -75,7 +75,7 @@ impl ReviewNotes {
                 .note_get(CRITERIA, key)?
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .filter(|table: &Value| {
-                    table["ticket"] == ticket.map_or("", prw_core::TicketKey::as_str)
+                    table["ticket"] == ticket.map_or("", prw_types::TicketKey::as_str)
                 })
                 .unwrap_or_default(),
         })

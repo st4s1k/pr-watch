@@ -3,9 +3,9 @@ use std::ops::Deref;
 use prw_core::door::KeyState;
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::items::{mark_of, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
+use prw_types::failure::Failure;
 use serde_json::{json, Map, Value};
 
 pub struct Item {

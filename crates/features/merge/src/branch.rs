@@ -1,11 +1,11 @@
 use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::github::Wrote;
-use prw_core::prkey::PrKey;
 use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 pub const REFUSED: &str = "branch-refused";
@@ -121,7 +121,7 @@ impl Branch<'_> {
         Some(
             PrKey::new(
                 request["repo"].as_str()?.parse().ok()?,
-                prw_core::PrNumber::new(request["pr"].as_u64()?),
+                prw_types::PrNumber::new(request["pr"].as_u64()?),
             )
             .to_string(),
         )

@@ -1,11 +1,11 @@
 use std::fs;
 use std::time::{Duration, UNIX_EPOCH};
 
-use prw_core::clock;
 use prw_core::here::Here;
 use prw_core::log;
 use prw_core::process::Failed;
-use prw_core::statedir::StateDir;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 
 use super::OldFiles;
 use crate::switch::VERSION;

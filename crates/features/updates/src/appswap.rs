@@ -3,11 +3,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use prw_core::branches::Branches;
-use prw_core::clock;
 use prw_core::here::{self, Here};
 use prw_core::programs::{Programs, SignatureFault};
-use prw_core::reposlug::RepoSlug;
-use prw_core::statedir::StateDir;
+use prw_types::clock;
+use prw_types::reposlug::RepoSlug;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 use sha2::{Digest, Sha256};
 

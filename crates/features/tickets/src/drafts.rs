@@ -1,10 +1,10 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::io::Read;
 use std::path::Path;
 
 use serde_json::{json, Value};
 
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 
 const QUOTES: [char; 5] = ['"', '\'', '`', '(', '<'];
 const ENDINGS: [char; 9] = [',', ';', ':', '.', '?', '!', ')', '>', '"'];

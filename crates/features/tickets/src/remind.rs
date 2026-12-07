@@ -2,13 +2,14 @@ use crate::claims::Claims;
 use crate::steps::Steps;
 use prw_core::config::Settings;
 use prw_core::door;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::whole::Whole;
-use prw_core::{clock, keep, log, notify};
+use prw_core::{keep, log, notify};
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
+use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
 const KIND: &str = "reminded";

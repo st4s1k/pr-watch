@@ -4,11 +4,11 @@ use super::*;
 use crate::action::Word;
 
 fn none() -> PrKey {
-    PrKey::empty(crate::PrNumber::new(0))
+    PrKey::empty(prw_types::PrNumber::new(0))
 }
 
 fn orders() -> PrKey {
-    PrKey::new("orders".parse().unwrap(), crate::PrNumber::new(7))
+    PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(7))
 }
 
 fn bare(word: ButtonWord) -> Button<'static> {
@@ -143,12 +143,14 @@ fn a_press_parses_once_into_its_button_and_a_word_of_no_button_into_none() {
         Button::parse(&json!({"action": "conflict-solve", "repo": "orders", "pr": 7})),
         Some(Button::ConflictSolve(PrKey::new(
             "orders".parse().unwrap(),
-            crate::PrNumber::new(7)
+            prw_types::PrNumber::new(7)
         )))
     );
     assert_eq!(
         Button::parse(&json!({"action": "conflict-solve"})),
-        Some(Button::ConflictSolve(PrKey::empty(crate::PrNumber::new(0))))
+        Some(Button::ConflictSolve(PrKey::empty(
+            prw_types::PrNumber::new(0)
+        )))
     );
     assert_eq!(
         Button::parse(&json!({"action": "end-rogue", "tmux": "prw-1", "id": "other"})),

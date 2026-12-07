@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 pub const QUEUES: [(&str, &str); 2] = [("prs", "PR-review"), ("mine", "My PRs")];
 const AT_ONCE_MOST: u64 = 8;

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use mockall::predicate::eq;
 use prw_core::account::MockAccount;
 use prw_core::programs::{Fix, MockPrograms};
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use super::{Check, Item, State};
 use prw_core::account::Account;

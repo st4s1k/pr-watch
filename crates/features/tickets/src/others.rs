@@ -1,8 +1,8 @@
 use crate::read::Read;
 use crate::Error;
-use prw_core::clock;
 use prw_core::store::Connection;
 use prw_core::story::{Decision, Story};
+use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::answer::Answer;
@@ -41,7 +41,7 @@ impl Others<'_> {
     }
 
     pub fn shown(&self, conn: &Connection) -> Vec<Value> {
-        let Ok(story) = self.key.parse::<prw_core::TicketKey>() else {
+        let Ok(story) = self.key.parse::<prw_types::TicketKey>() else {
             return Vec::new();
         };
         let mut found = Story::named(story).standing(conn);
@@ -141,7 +141,7 @@ impl Others<'_> {
         now: i64,
     ) -> Result<String, Error> {
         let key = self.key;
-        let ticket: prw_core::TicketKey =
+        let ticket: prw_types::TicketKey =
             key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let said = Decision {
             text,
@@ -192,7 +192,7 @@ impl Others<'_> {
         })?;
         Question::keep_all(conn, key, &all)?;
         let from = format!("{key}/{id}");
-        let ticket: prw_core::TicketKey =
+        let ticket: prw_types::TicketKey =
             key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let said = Decision {
             text: &text,

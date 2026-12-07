@@ -7,11 +7,11 @@ use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
 use prw_push::checkout::Checkout;
 use prw_push::post::Post;
 use prw_push::push::Push;
+use prw_types::statedir::StateDir;
 
 #[derive(Clone, Copy)]
 pub struct Fixes<'a> {

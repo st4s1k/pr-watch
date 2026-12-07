@@ -1,9 +1,9 @@
 use prw_core::cli::providers::Providers;
-use prw_core::inline::inline;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_sessions::record::Record;
+use prw_types::inline::inline;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::autofix::AutoFix;
@@ -193,7 +193,7 @@ impl Card<'_> {
                 "cli": record.cli.word(),
                 "cliName": record.cli.name(),
                 "cliWhy": record.cli_why,
-                "continuedFrom": record.continued_from.as_ref().map_or("", prw_core::SessionId::as_str),
+                "continuedFrom": record.continued_from.as_ref().map_or("", prw_types::SessionId::as_str),
                 "state": record.state,
             }));
             current = prev

@@ -1,6 +1,6 @@
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use crate::problem::Problem;
 
@@ -37,7 +37,7 @@ impl Line {
             let repos = settings.watched();
             let mut hosts: Vec<&str> = repos
                 .iter()
-                .map(prw_core::settings::Repo::host_or_default)
+                .map(prw_types::settings::Repo::host_or_default)
                 .collect();
             if hosts.is_empty() {
                 hosts.push("github.com");

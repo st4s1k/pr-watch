@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use prw_core::clock;
-use prw_core::prkey::PrKey;
+use prw_types::clock;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Map, Value};
 
 use crate::app::Shared;
@@ -32,7 +32,7 @@ impl Sent {
             .map(|pr| (pr["repo"].as_str().unwrap_or_default().to_string(), pr));
         let mut cards = Map::new();
         for (repo, pr) in others.chain(mine) {
-            let number = prw_core::PrNumber::new(pr["number"].as_u64().unwrap_or(0));
+            let number = prw_types::PrNumber::new(pr["number"].as_u64().unwrap_or(0));
             let key = repo
                 .parse()
                 .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))

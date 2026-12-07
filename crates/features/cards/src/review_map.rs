@@ -1,8 +1,9 @@
 use prw_core::door::{self, MoveRow};
-use prw_core::prkey::PrKey;
+use prw_core::store::Connection;
 use prw_core::table::TableDef;
-use prw_core::wire::Failure;
-use prw_core::{clock, store::Connection};
+use prw_types::clock;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
 use crate::card::Card;
@@ -149,7 +150,7 @@ impl<'a> ReviewMap<'a> {
             .pic
             .ticket
             .as_ref()
-            .map_or("", prw_core::TicketKey::as_str);
+            .map_or("", prw_types::TicketKey::as_str);
         let (repo, number) = PrKey::parts_of(key);
         Ok(json!({
             "ok": true, "pr": key, "title": "", "ticket": (!ticket.is_empty()).then_some(ticket), "story": null,

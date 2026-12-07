@@ -2,8 +2,8 @@ use std::fs::{File, OpenOptions, TryLockError};
 use std::io::Write;
 use std::time::Duration;
 
-use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 pub struct Once<'a>(&'a StateDir);
 
@@ -24,7 +24,7 @@ impl<'a> Once<'a> {
             .write(true)
             .open(self.0.serve_lock())
             .map_err(|why| usage(format!("serve: no lock file: {why}")))?;
-        let began = prw_core::clock::begin();
+        let began = prw_types::clock::begin();
         let limit = if restarted { RESTART_WAIT } else { WAIT };
         loop {
             match file.try_lock() {

@@ -3,9 +3,9 @@ use serde_json::Value;
 use super::client::Client;
 use super::start::{Job, Launch, Setup};
 use super::{ClientError, StartError};
-use crate::sessionid::SessionId;
 use crate::sessions::Sessions;
-use crate::statedir::StateDir;
+use prw_types::sessionid::SessionId;
+use prw_types::statedir::StateDir;
 
 pub struct SessionHost {
     state: StateDir,

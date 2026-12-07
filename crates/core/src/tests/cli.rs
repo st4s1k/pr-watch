@@ -7,7 +7,7 @@ use crate::cli::providerrule::ProviderRule;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
-use crate::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 #[test]
 fn provider_rule_matches_session_kind_and_leaves_other_kinds_on_default() {

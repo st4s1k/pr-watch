@@ -15,8 +15,8 @@ fn idle_counts_awake_minutes() {
     let settings = Settings::from(serde_json::json!({}));
     let minutes = |count: i64| count * 60;
     let wake = minutes(40);
-    prw_core::uncounted::paused(true, minutes(5));
-    prw_core::uncounted::paused(false, minutes(25));
+    prw_types::uncounted::paused(true, minutes(5));
+    prw_types::uncounted::paused(false, minutes(25));
     assert!(
         !Session::overdue("idle", 0, wake, &settings),
         "40 minutes with 20 asleep are 20 awake"

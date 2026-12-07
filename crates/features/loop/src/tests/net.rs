@@ -1,6 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::account::MockAccount;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 
 use super::Place;
 

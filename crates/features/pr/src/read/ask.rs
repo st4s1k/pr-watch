@@ -1,9 +1,9 @@
 use std::time::Duration;
 
 use prw_core::gh::Failed;
-use prw_core::prkey::PrNumber;
 use prw_core::prreads::PrReads;
-use prw_core::settings::Repo;
+use prw_types::prkey::PrNumber;
+use prw_types::settings::Repo;
 
 use super::query::Query;
 

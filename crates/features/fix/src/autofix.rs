@@ -1,9 +1,9 @@
 use prw_core::config::Settings;
 use prw_core::door::Kept;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::wire::Failure;
 use prw_pr::engine::PR;
+use prw_types::failure::Failure;
+use prw_types::statedir::StateDir;
 
 pub struct Wait {
     pub since: i64,

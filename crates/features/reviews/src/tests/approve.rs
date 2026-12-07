@@ -37,7 +37,7 @@ fn a_pressed_approval_is_posted_once_at_the_offered_head_and_the_offer_goes() {
         .expect_approve()
         .withf(|repo, number, head| {
             repo.repo.as_str() == "acme/orders"
-                && *number == prw_core::PrNumber::new(301)
+                && *number == prw_types::PrNumber::new(301)
                 && head.as_str() == "a000301"
         })
         .times(1)

@@ -10,7 +10,7 @@ const PLAN: &str = "plan-b";
 fn world(mine: bool) -> World {
     let mut w = World::new("reported");
     w.live(REVIEW, Kind::Review, "working", NOW - 60);
-    let sid: prw_core::SessionId = PLAN.parse().unwrap();
+    let sid: prw_types::SessionId = PLAN.parse().unwrap();
     let plan = Record {
         kind: Kind::Plan,
         key: prw_sessions::SessionKey::parse("ORD-5"),
@@ -33,7 +33,7 @@ fn world(mine: bool) -> World {
 #[test]
 fn a_report_of_a_private_review_reaches_the_story_s_session_once_with_its_words() {
     let mut w = world(true);
-    let plan: prw_core::SessionId = PLAN.parse().unwrap();
+    let plan: prw_types::SessionId = PLAN.parse().unwrap();
     w.sessions
         .expect_send()
         .with(

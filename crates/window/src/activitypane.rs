@@ -5,7 +5,7 @@ use crate::logrow::LogRow;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
 use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};

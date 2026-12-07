@@ -1,8 +1,8 @@
-use prw_core::clock;
 use prw_core::jira::{WorklogEntry as Entry, Wrote};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{usage, Failure, Reply};
-use prw_core::TicketKey;
+use prw_types::clock;
+use prw_types::failure::{usage, Failure, Reply};
+use prw_types::TicketKey;
 
 use crate::create::unwrap;
 use crate::mention::Mentions;

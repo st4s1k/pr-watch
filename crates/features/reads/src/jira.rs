@@ -1,10 +1,10 @@
 use prw_core::config::Settings;
 use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::{usage, Failure};
-use prw_core::TicketKey;
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
+use prw_types::TicketKey;
 use std::fmt::Write as _;
 
 fn prw_jira_failure(fail: &Fail) -> Failure {

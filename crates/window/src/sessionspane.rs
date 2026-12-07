@@ -6,7 +6,7 @@ use crate::prw::CardAction;
 use crate::sessionrow::SessionRowView;
 use crate::sessions::{SessionRow, SessionsAnswer, SessionsState};
 use eframe::egui::{Frame, Margin, RichText, ScrollArea, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::theme;
 
 const NO_SESSION: &str = "No session yet. Each review PR Watch starts shows here, live or ended, as long as the logs are kept (Settings › General).";

@@ -35,7 +35,7 @@ impl Header {
         let source = loadmeter::MeterSource {
             show_builds: true,
             read_reading: crate::buildsdisk::BuildsDisk::reading,
-            run_command: prw_core::computer::Computer::command_output,
+            run_command: prw_types::computer::Computer::command_output,
         };
         let show_load = |ui: &mut Ui| {
             loadmeter::show_with(
@@ -112,7 +112,7 @@ impl Header {
                     loadmeter::MeterSource {
                         show_builds: true,
                         read_reading: crate::buildsdisk::BuildsDisk::reading,
-                        run_command: prw_core::computer::Computer::command_output,
+                        run_command: prw_types::computer::Computer::command_output,
                     },
                 );
                 ui.add_space(BETWEEN);

@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use prw_core::notify::Notice;
-use prw_core::wire::Failure;
+use prw_types::failure::Failure;
 use serde_json::{json, Value};
 
 use crate::engine::Answer;
@@ -20,7 +20,7 @@ pub struct Report {
     pub secs: f64,
     pub names: usize,
     pub read: Vec<RepoRead>,
-    pub unread: Vec<(String, prw_core::PrNumber, String)>,
+    pub unread: Vec<(String, prw_types::PrNumber, String)>,
     pub seen: HashSet<String>,
     pub failed: Vec<(String, String)>,
     pub stuck: Vec<(String, String)>,

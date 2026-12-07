@@ -64,7 +64,7 @@ fn read_with(
     keep::Keep::on(&conn)
         .put_picture(PR, KEY, BEGAN, &facts)
         .unwrap();
-    let state_dir = prw_core::statedir::StateDir::new(&path);
+    let state_dir = prw_types::statedir::StateDir::new(&path);
     let ctx = Ctx {
         conn: &mut conn,
         state_dir: &state_dir,

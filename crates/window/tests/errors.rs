@@ -7,7 +7,7 @@ use egui_kittest::{
     Harness,
 };
 use prw_core::action::Button;
-use prw_core::clock;
+use prw_types::clock;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::SeenRepo;
 use prw_window::app::App;

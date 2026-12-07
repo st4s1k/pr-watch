@@ -4,15 +4,16 @@ use std::time::{Duration, Instant};
 
 use prw_core::account::Account;
 use prw_core::action::LoopButton;
-use prw_core::clocks::Clock;
 use prw_core::config::Settings;
 use prw_core::daily::Daily;
 use prw_core::notifier::Notifier;
 use prw_core::power::Power;
-use prw_core::statedir::StateDir;
 use prw_core::table::Registry;
-use prw_core::{clock, keep, log, process, store, uncounted};
+use prw_core::{keep, log, process, store};
 use prw_pr::check::Check;
+use prw_types::clocks::Clock;
+use prw_types::statedir::StateDir;
+use prw_types::{clock, uncounted};
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 use tokio::task::JoinHandle;
@@ -137,7 +138,7 @@ impl Watcher {
         if schedule::starts_on_power_on(timing.mode(minutes)) {
             let names: Vec<_> = joined
                 .iter()
-                .map(prw_core::reponame::RepoName::as_str)
+                .map(prw_types::reponame::RepoName::as_str)
                 .collect();
             log::action(&format!(
                 "Automatic review on for {}: checking now",
@@ -295,7 +296,7 @@ impl Watcher {
         Self::kept(Power::of(&self.state_dir).set(true), "powered on")
     }
 
-    fn kept(saved: Result<(), prw_core::wire::Failure>, said: &str) -> Value {
+    fn kept(saved: Result<(), prw_types::failure::Failure>, said: &str) -> Value {
         match saved {
             Ok(()) => Self::answer(true, said),
             Err(why) => Self::answer(false, &why.line),

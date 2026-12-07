@@ -1,5 +1,5 @@
 use prw_core::sessions::Sessions;
-use prw_core::SessionId;
+use prw_types::SessionId;
 
 pub(crate) struct Screen<'a> {
     sessions: &'a dyn Sessions,

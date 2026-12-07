@@ -2,16 +2,16 @@ use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::prkey::PrKey;
-use prw_core::statedir::StateDir;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
-use prw_core::settings::Repo;
-use prw_core::wire::{refused, Failure};
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_types::failure::{refused, Failure};
+use prw_types::settings::Repo;
 
 use crate::stopped::Stopped;
 use crate::Error;

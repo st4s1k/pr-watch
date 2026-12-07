@@ -15,6 +15,7 @@ workspace = true
 
 [dependencies]
 prw-core.workspace = true
+prw-types.workspace = true
 prw-cards.workspace = true
 prw-chat.workspace = true
 prw-errors.workspace = true

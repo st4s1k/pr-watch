@@ -6,9 +6,10 @@ use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
-use prw_core::{clock, log, GithubError};
+use prw_core::{log, GithubError};
 use prw_errors::Report;
+use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::appswap::{AppSwap, Refusal};

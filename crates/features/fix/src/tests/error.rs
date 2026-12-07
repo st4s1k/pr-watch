@@ -1,4 +1,4 @@
-use prw_core::wire::refused;
+use prw_types::failure::refused;
 
 use super::*;
 
@@ -14,7 +14,7 @@ fn the_fix_errors_keep_their_words() {
         "s1 is not kept"
     );
     assert_eq!(Error::from(refused("kept")).to_string(), "kept");
-    let bad = "nonsense".parse::<prw_core::prkey::PrKey>().unwrap_err();
+    let bad = "nonsense".parse::<prw_types::prkey::PrKey>().unwrap_err();
     let said = bad.to_string();
     assert_eq!(Error::from(bad).to_string(), said);
 }

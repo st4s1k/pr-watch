@@ -1,4 +1,4 @@
-use prw_core::footer::Footer;
+use prw_types::footer::Footer;
 
 use crate::answer::{Author, ReviewNode, Talk, ThreadNode, AUTHOR};
 use crate::named::Comment;

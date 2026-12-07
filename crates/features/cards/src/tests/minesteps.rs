@@ -1,5 +1,5 @@
 use crate::minesteps::MineSteps;
-use prw_core::clock;
+use prw_types::clock;
 use serde_json::{json, Value};
 
 const NOW: &str = "2026-11-02T10:00:00Z";

@@ -1,5 +1,5 @@
 use prw_core::log::{self, Logs};
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::fs;
 use std::sync::Mutex;
 

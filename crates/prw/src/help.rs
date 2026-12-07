@@ -1,5 +1,5 @@
 use prw_core::action::Word;
-use prw_core::wire::{usage, Reply};
+use prw_types::failure::{usage, Reply};
 
 use crate::settingswords::SettingsWords;
 

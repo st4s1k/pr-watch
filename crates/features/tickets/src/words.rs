@@ -1,10 +1,10 @@
 use crate::Error;
 use prw_core::config::Settings;
 use prw_core::keep;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::story::Story;
 use prw_core::table::{Registry, Who};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
@@ -338,7 +338,7 @@ impl Words<'_> {
         const USAGE: &str =
             "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"";
         let key = self.key;
-        let Ok(ticket) = key.parse::<prw_core::TicketKey>() else {
+        let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return Err(Error::Usage(USAGE));
         };
         if what.trim().is_empty() || why.trim().is_empty() {
@@ -374,7 +374,7 @@ impl Words<'_> {
     ) -> Result<String, Error> {
         const USAGE: &str = "usage: prw ticket-needed-done <KEY> <id> --why \"<one line>\"";
         let Self { session, key } = *self;
-        let Ok(ticket) = key.parse::<prw_core::TicketKey>() else {
+        let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return Err(Error::Usage(USAGE));
         };
         if id.is_empty() || why.trim().is_empty() {

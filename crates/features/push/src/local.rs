@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::git::Git;
-use prw_core::settings::Repo;
-use prw_core::CommitSha;
+use prw_types::settings::Repo;
+use prw_types::CommitSha;
 
 pub struct Local<'a> {
     git: &'a dyn Git,

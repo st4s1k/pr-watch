@@ -1,6 +1,6 @@
 use prw_core::branches::MockBranches;
 use prw_core::git::{Files, MockGit};
-use prw_core::prkey::PrKey;
+use prw_types::prkey::PrKey;
 
 use crate::world::{World, KEY, NOW};
 

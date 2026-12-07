@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;
-use prw_core::clock::{self, when};
-use prw_core::statedir::StateDir;
+use prw_types::clock::{self, when};
+use prw_types::statedir::StateDir;
 
 use crate::turn::Turn;
 use crate::Error;

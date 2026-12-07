@@ -1,6 +1,6 @@
 use prw_core::door;
 use prw_core::keep;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 
 use crate::engine::{Ctx, PR};
 use crate::jobs::Job;

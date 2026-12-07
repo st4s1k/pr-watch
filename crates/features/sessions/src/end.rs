@@ -7,10 +7,11 @@ use prw_core::programs::Programs;
 use prw_core::session::env;
 use prw_core::session::ClientError;
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{clock, keep, log, SessionId};
+use prw_core::{keep, log};
+use prw_types::statedir::StateDir;
+use prw_types::{clock, SessionId};
 
 use crate::images::Images;
 use crate::launch::Launcher;

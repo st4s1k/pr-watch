@@ -1743,7 +1743,7 @@ mod owners {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
     }
 
-    fn edges() -> Vec<String> {
+    pub(super) fn metadata() -> Value {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
         let out = Command::new(cargo)
             .current_dir(root())
@@ -1761,7 +1761,11 @@ mod owners {
             "cargo metadata failed: {}",
             String::from_utf8_lossy(&out.stderr)
         );
-        let meta: Value = serde_json::from_slice(&out.stdout).unwrap();
+        serde_json::from_slice(&out.stdout).unwrap()
+    }
+
+    fn edges() -> Vec<String> {
+        let meta = metadata();
         let packages = meta["packages"].as_array().unwrap();
         let names: BTreeSet<&str> = packages.iter().filter_map(|p| p["name"].as_str()).collect();
         let mut found = BTreeSet::new();
@@ -2027,6 +2031,48 @@ enum Which { A }
             &lines,
             &json!({ "depth": was["depth"], "edges": was["edges"], "text": now }),
         );
+    }
+}
+
+mod layers {
+    use super::owners::metadata;
+    use serde_json::Value;
+
+    const IO_CRATES: [&str; 8] = [
+        "reqwest",
+        "tokio",
+        "portable-pty",
+        "keyring",
+        "which",
+        "crossterm",
+        "vt100",
+        "flate2",
+    ];
+
+    fn dependencies_of(meta: &Value, name: &str) -> Option<Vec<String>> {
+        let package = meta["packages"]
+            .as_array()?
+            .iter()
+            .find(|package| package["name"] == name)?;
+        Some(
+            package["dependencies"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|dep| dep["name"].as_str().map(String::from))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn the_types_crate_names_no_workspace_crate_and_no_io_crate() {
+        let deps =
+            dependencies_of(&metadata(), "prw-types").expect("prw-types is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| dep.starts_with("prw-") || IO_CRATES.contains(&dep.as_str()))
+            .collect();
+        assert!(wrong.is_empty(), "prw-types names {wrong:?}");
     }
 }
 
@@ -3698,7 +3744,7 @@ pub fn point(number: u32) {}
     fn no_code_outside_prkey_uses_a_bare_pr_number() {
         let mut found = Vec::new();
         for (_crate_name, path, text) in sources() {
-            if path == "crates/core/src/prkey.rs" {
+            if path == "crates/types/src/prkey.rs" {
                 continue;
             }
             for hit in hits(&text) {
@@ -3940,14 +3986,14 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/settings.rs",
+            file: "crates/types/src/settings.rs",
             fns: &["at"],
             params: &["repo"],
             ret_fns: &[],
             fields: &[("Repo", "repo"), ("Repo", "name")],
         },
         PortRule {
-            file: "crates/core/src/statedir.rs",
+            file: "crates/types/src/statedir.rs",
             fns: &["ticket_worktree"],
             params: &["repo", "key"],
             ret_fns: &[],
@@ -4021,7 +4067,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/statedir.rs",
+            file: "crates/types/src/statedir.rs",
             fns: &[
                 "session_agents",
                 "session_screen",
@@ -4086,7 +4132,7 @@ mod adapter_id_types {
             fields: &[("Thread", "resolved_by")],
         },
         PortRule {
-            file: "crates/core/src/settings.rs",
+            file: "crates/types/src/settings.rs",
             fns: &[],
             params: &[],
             ret_fns: &[],

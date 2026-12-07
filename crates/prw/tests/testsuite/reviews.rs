@@ -8606,7 +8606,7 @@ mod leftovers_locks {
 
 mod act_review_post {
     use crate::common;
-    use prw_core::statedir::StateDir;
+    use prw_types::statedir::StateDir;
 
     use common::ghworld::{answer, no_threads};
     use common::server::Server;

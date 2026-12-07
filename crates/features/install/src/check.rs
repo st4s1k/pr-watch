@@ -1,7 +1,7 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::programs::{Fix, Programs};
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 
 use crate::release::Release;

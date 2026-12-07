@@ -1,4 +1,4 @@
-use prw_core::clock;
+use prw_types::clock;
 use prw_window::logdays::LogDays;
 use prw_window::logs::{LogFilter, LogLine, LogName};
 

@@ -4,7 +4,7 @@ use prw_core::session::Kind;
 use serde_json::json;
 
 fn is_key(key: &str) -> bool {
-    key.parse::<prw_core::TicketKey>().is_ok()
+    key.parse::<prw_types::TicketKey>().is_ok()
 }
 
 #[test]
@@ -339,7 +339,7 @@ mod siblings {
             ],
         );
         go(&mut conn, &reg, "PRJ-3", &["plan", "written", "build_it"]);
-        let sid: prw_core::SessionId = "PRJ-3-build".parse().unwrap();
+        let sid: prw_types::SessionId = "PRJ-3-build".parse().unwrap();
         let live = Record {
             kind: Kind::Build,
             key: prw_sessions::SessionKey::parse("PRJ-3"),
@@ -353,7 +353,7 @@ mod siblings {
         assert_eq!(done_before.state, "done");
 
         let mut sessions = MockSessions::new();
-        let sid: prw_core::SessionId = "PRJ-3-build".parse().unwrap();
+        let sid: prw_types::SessionId = "PRJ-3-build".parse().unwrap();
         sessions
             .expect_end()
             .times(1)
@@ -560,7 +560,7 @@ mod own_and_give_back {
         });
         let (path, dir, mut conn, reg) = env("own-end", &rows);
         plan_ticket(&mut conn, &reg, "PRJ-2121");
-        let live_id: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
+        let live_id: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
         let live = Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("PRJ-2121"),
@@ -570,7 +570,7 @@ mod own_and_give_back {
         Record::claim(&mut conn, &live, false).unwrap();
 
         let mut sessions = MockSessions::new();
-        let sid: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
+        let sid: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
         sessions
             .expect_end()
             .times(1)
@@ -887,7 +887,7 @@ mod own_and_give_back {
         }
         .keep(&mut conn, "PRJ-2121")
         .unwrap();
-        let ended_id: prw_core::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
+        let ended_id: prw_types::SessionId = "PRJ-2121-orders-plan".parse().unwrap();
         let ended = Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("PRJ-2121"),
@@ -1091,7 +1091,7 @@ mod own_and_give_back {
             "hold stops counting the old session at once"
         );
 
-        let plan_id: prw_core::SessionId = "ABC-101-orders-plan".parse().unwrap();
+        let plan_id: prw_types::SessionId = "ABC-101-orders-plan".parse().unwrap();
         let plan_session = Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("ABC-101"),

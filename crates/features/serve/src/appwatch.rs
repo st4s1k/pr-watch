@@ -33,7 +33,7 @@ pub struct AppHold(Arc<AppWatch>);
 impl Drop for AppHold {
     fn drop(&mut self) {
         self.0.held.fetch_sub(1, Ordering::SeqCst);
-        self.0.rest(prw_core::clock::begin());
+        self.0.rest(prw_types::clock::begin());
     }
 }
 
@@ -43,7 +43,7 @@ impl AppWatch {
             keep: args.has("--app") || args.has("--restarted"),
             reopen: args.flag("--reopen").and_then(Window::from_word),
             held: AtomicUsize::new(0),
-            since: Mutex::new(prw_core::clock::begin()),
+            since: Mutex::new(prw_types::clock::begin()),
             leaving: Mutex::new(None),
         })
     }
@@ -61,7 +61,7 @@ impl AppWatch {
             .since
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if now.saturating_duration_since(*since) < prw_core::clock::real(MINUTE) {
+        if now.saturating_duration_since(*since) < prw_types::clock::real(MINUTE) {
             return false;
         }
         *since = now;
@@ -81,7 +81,7 @@ impl AppWatch {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         match *leaving {
-            Some((pid, window)) if !prw_core::computer::Computer::alive(pid) => {
+            Some((pid, window)) if !prw_types::computer::Computer::alive(pid) => {
                 leaving.take().map(|_| window)
             }
             _ => None,
@@ -89,7 +89,7 @@ impl AppWatch {
     }
 
     pub async fn gone(&self, within: Duration) -> Option<Window> {
-        let began = prw_core::clock::begin();
+        let began = prw_types::clock::begin();
         loop {
             if let Some(window) = self.take_gone() {
                 return Some(window);
@@ -148,10 +148,10 @@ pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
     }
     loop {
         tokio::select! {
-            () = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
+            () = tokio::time::sleep(prw_types::clock::real(TURN)) => {}
             _ = stop.changed() => return,
         }
-        let now = prw_core::clock::begin();
+        let now = prw_types::clock::begin();
         if Power::of(&shared.state_dir).is_off() {
             watch.rest(now);
         } else if let Some(window) = watch.take_gone() {

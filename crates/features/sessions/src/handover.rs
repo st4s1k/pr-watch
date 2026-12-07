@@ -13,9 +13,9 @@ use prw_core::config::Settings;
 use prw_core::keep;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
-use prw_core::SessionId;
+use prw_types::statedir::StateDir;
+use prw_types::SessionId;
 
 use crate::launch::Launcher;
 use crate::record::Record;

@@ -54,7 +54,7 @@ fn the_repos_you_see_come_from_the_accounts_list() {
 #[test]
 fn the_repos_you_worked_in_come_from_your_two_searches_busiest_first() {
     let now = 1_792_490_400;
-    let since = prw_core::clock::day(now - 90 * 86_400);
+    let since = prw_types::clock::day(now - 90 * 86_400);
     let line = |repo: &str, date: &str| format!("https://x/repos/{repo}\t{date}T00:00:00Z\n");
     let opened = line("o/api", &since) + &line("o/web", &since) + &line("o/old", "2001-01-01");
     let reviewed = line("o/web", &since);

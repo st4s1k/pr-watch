@@ -9,12 +9,12 @@ use crate::account::Account;
 use crate::cli::Cli;
 use crate::environment::Environment;
 use crate::github::MergeMethod;
-use crate::gitlogin::GitLogin;
-use crate::reponame::RepoName;
-use crate::reposlug::RepoSlug;
-use crate::settings::{hours_of, within, Repo};
-use crate::statedir::StateDir;
 use crate::ConfigError;
+use prw_types::gitlogin::GitLogin;
+use prw_types::reponame::RepoName;
+use prw_types::reposlug::RepoSlug;
+use prw_types::settings::{hours_of, within, Repo};
+use prw_types::statedir::StateDir;
 
 const KEEP_LOGS_DAYS: u32 = 7;
 const MERGED_KEEP: i64 = 86_400;
@@ -119,7 +119,7 @@ impl Settings {
                         .unwrap_or_else(|| host.clone()),
                     me: Some(text(entry, "me"))
                         .filter(|m| !m.is_empty())
-                        .and_then(|raw| raw.parse::<crate::gitlogin::GitLogin>().ok()),
+                        .and_then(|raw| raw.parse::<prw_types::gitlogin::GitLogin>().ok()),
                     folder: text(entry, "folder"),
                     repo,
                 })
@@ -430,7 +430,7 @@ impl Settings {
     }
 
     pub fn working_at(&self, now: i64) -> bool {
-        within(self.working_hours(), crate::clock::local_minutes(now))
+        within(self.working_hours(), prw_types::clock::local_minutes(now))
     }
 
     pub fn notifications_on(&self) -> bool {

@@ -175,7 +175,7 @@ impl Cli {
     pub fn conversation_log(
         self,
         folder: &Path,
-        id: &crate::conversationid::ConversationId,
+        id: &prw_types::conversationid::ConversationId,
     ) -> Option<PathBuf> {
         self.provider().conversation_log(folder, id)
     }

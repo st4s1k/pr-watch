@@ -2,14 +2,14 @@ use prw_core::branches::Branches;
 use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
 use prw_core::log;
-use prw_core::prkey::PrKey;
 use prw_core::table::{TableDef, Who};
-use prw_core::wire::{usage, Failure};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::event::PrEvent;
 use prw_pr::fact::{Fact, CALLED_FOR};
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 
 use crate::world::WorldOf;
 

@@ -1118,7 +1118,7 @@ mod status_reviews {
     use common::server::Server;
     use common::shape::reads;
     use common::{tag_env, World};
-    use prw_core::clock;
+    use prw_types::clock;
     use serde_json::{json, Value};
 
     fn status(server: &Server) -> Value {

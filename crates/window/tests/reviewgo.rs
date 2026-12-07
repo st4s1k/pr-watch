@@ -44,7 +44,7 @@ fn reads(seen: &Arc<Mutex<Seen>>) -> usize {
     seen.lock().unwrap().reviews
 }
 
-fn pressed_now(seen: &Arc<Mutex<Seen>>) -> Vec<(String, prw_core::PrNumber)> {
+fn pressed_now(seen: &Arc<Mutex<Seen>>) -> Vec<(String, prw_types::PrNumber)> {
     seen.lock().unwrap().review_now.clone()
 }
 
@@ -96,7 +96,7 @@ fn busy_press(how: &str, always: bool) -> CardAction {
     CardAction::Busy {
         key: "api#212".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(212),
+        number: prw_types::PrNumber::new(212),
         how: how.into(),
         always,
     }
@@ -143,7 +143,7 @@ fn review_now_goes_out_once_and_shows_queuing() {
     harness.run_steps(4);
     assert_eq!(
         pressed_now(&seen),
-        [("api".to_string(), prw_core::PrNumber::new(212))],
+        [("api".to_string(), prw_types::PrNumber::new(212))],
         "once while it is in flight, on the PR the card is of"
     );
 
@@ -387,7 +387,7 @@ fn go_first_is_the_same_press() {
     harness.run_steps(6);
     assert_eq!(
         pressed_now(&seen),
-        [("api".to_string(), prw_core::PrNumber::new(217))]
+        [("api".to_string(), prw_types::PrNumber::new(217))]
     );
 }
 
@@ -491,7 +491,7 @@ fn move_to_quiet_and_back_send_their_press_and_read_again() {
         [CardAction::Press {
             key: "api#212".into(),
             repo: "api".into(),
-            number: prw_core::PrNumber::new(212),
+            number: prw_types::PrNumber::new(212),
             word: "quiet-move".into(),
         }]
     );
@@ -507,7 +507,7 @@ fn move_to_quiet_and_back_send_their_press_and_read_again() {
         CardAction::Press {
             key: "api#201".into(),
             repo: "api".into(),
-            number: prw_core::PrNumber::new(201),
+            number: prw_types::PrNumber::new(201),
             word: "quiet-back".into(),
         },
         "Back to Your turn is the press of its own row"

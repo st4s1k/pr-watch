@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn a_review_is_told_its_folder_is_no_checkout_and_which_repo_to_name() {
     let words = Start::first_words(
-        &PrKey::new("api".parse().unwrap(), prw_core::PrNumber::new(7)),
+        &PrKey::new("api".parse().unwrap(), prw_types::PrNumber::new(7)),
         "ghe.acme.test/acme/api",
         "abcdef0123",
         false,
@@ -123,7 +123,7 @@ mod parts {
             pass.advance(ctx, PassEvent::Pause, Who::You).unwrap();
             pass.resume_next(ctx, Some("")).unwrap();
         });
-        let sid: prw_core::SessionId = ID.parse().unwrap();
+        let sid: prw_types::SessionId = ID.parse().unwrap();
         w.sessions
             .expect_send()
             .with(eq(sid), eq("continue"))
@@ -147,7 +147,7 @@ mod parts {
         let mut w = World::new("tell");
         w.running(ID);
         w.live(ID, Kind::Review, "working", NOW - 60);
-        let sid: prw_core::SessionId = ID.parse().unwrap();
+        let sid: prw_types::SessionId = ID.parse().unwrap();
         w.sessions
             .expect_send()
             .with(eq(sid), eq("continue"))
@@ -446,7 +446,7 @@ mod parts {
         writes
             .expect_review()
             .withf(|_, number, event, head, body, inline| {
-                *number == prw_core::PrNumber::new(301)
+                *number == prw_types::PrNumber::new(301)
                     && *event == prw_core::github::ReviewEvent::RequestChanges
                     && head.as_str() == "a000301"
                     && body.contains("**Reviewing** · step 2 of 6")
@@ -658,7 +658,7 @@ mod parts {
             .times(1)
             .returning(move |_, _, _, _, _, _| {
                 let mut conn = prw_core::store::open(&db_path).unwrap();
-                let sid: prw_core::SessionId = ID.parse().unwrap();
+                let sid: prw_types::SessionId = ID.parse().unwrap();
                 let concurrent = Record {
                     kind: Kind::Review,
                     pr: KEY.into(),

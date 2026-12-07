@@ -7,11 +7,11 @@ use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
 use prw_core::keep;
 use prw_core::notifier::MockNotifier;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::Triage;
@@ -96,15 +96,15 @@ fn an_untouched_storys_unassigned_subtasks_are_sorted_once_and_yours_is_assigned
     board
         .expect_read_ticket()
         .with(
-            eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
+            eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
             eq(TicketScope::Assignee),
         )
         .returning(|_, _| Ok(Ticket::stub("PRJ-11".parse().unwrap())));
     board
         .expect_assign_ticket()
         .with(
-            eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
-            eq("me-id".parse::<prw_core::AccountId>().unwrap()),
+            eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
+            eq("me-id".parse::<prw_types::AccountId>().unwrap()),
         )
         .times(1)
         .returning(|_, _| Ok(()));
@@ -199,8 +199,8 @@ fn an_answer_that_does_not_read_is_unsure_and_a_failed_write_is_in_errors_and_tr
     board
         .expect_assign_ticket()
         .with(
-            eq("PRJ-11".parse::<prw_core::TicketKey>().unwrap()),
-            eq("me-id".parse::<prw_core::AccountId>().unwrap()),
+            eq("PRJ-11".parse::<prw_types::TicketKey>().unwrap()),
+            eq("me-id".parse::<prw_types::AccountId>().unwrap()),
         )
         .times(2)
         .returning(|_, _| {

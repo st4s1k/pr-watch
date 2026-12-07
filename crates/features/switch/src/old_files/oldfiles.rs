@@ -1,15 +1,16 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::computer::Computer;
 use prw_core::git::Git;
 use prw_core::here::Here;
+use prw_core::log;
 use prw_core::memory::Memory;
 use prw_core::programs::Programs;
-use prw_core::statedir::StateDir;
 use prw_core::store::{self, Connection};
-use prw_core::version::Version;
-use prw_core::{clock, log};
+use prw_types::clock;
+use prw_types::computer::Computer;
+use prw_types::statedir::StateDir;
+use prw_types::version::Version;
 
 use super::names::{KINDS, SKILLS_PATH};
 use super::remove::Remove;

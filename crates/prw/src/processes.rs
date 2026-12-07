@@ -1,5 +1,5 @@
 use prw_core::programs::Programs;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 
 #[derive(Clone)]
 pub(crate) struct Running {

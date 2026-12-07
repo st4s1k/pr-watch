@@ -1,11 +1,11 @@
-use prw_core::commitsha::CommitSha;
 use prw_core::github::{ReviewEvent, Standing, Wrote};
-use prw_core::prkey::PrKey;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings::Repo;
-use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
+use prw_types::commitsha::CommitSha;
+use prw_types::prkey::PrKey;
+use prw_types::settings::Repo;
+use prw_types::statedir::StateDir;
 
 use crate::lock::{Lock, Off, OFF};
 use crate::Error;

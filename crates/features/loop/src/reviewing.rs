@@ -1,4 +1,4 @@
-use prw_core::reponame::RepoName;
+use prw_types::reponame::RepoName;
 use std::collections::BTreeSet;
 
 #[derive(Default)]

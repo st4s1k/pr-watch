@@ -13,7 +13,7 @@ fn auto_fix(key: &str, on: bool) -> CardAction {
     CardAction::AutoFix {
         key: key.into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(221),
+        number: prw_types::PrNumber::new(221),
         on,
     }
 }
@@ -22,7 +22,7 @@ fn rebase(keys: &[&str]) -> CardAction {
     CardAction::Mine {
         key: keys[0].into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(221),
+        number: prw_types::PrNumber::new(221),
         press: MinePress::Rebase {
             keys: keys.iter().map(std::string::ToString::to_string).collect(),
         },
@@ -61,7 +61,7 @@ fn a_picked_mark_shows_until_its_list_is_read() {
     let mark = CardAction::Mine {
         key: "api#221".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(221),
+        number: prw_types::PrNumber::new(221),
         press: MinePress::Mark {
             id: "f1".into(),
             mark: "done".into(),
@@ -239,7 +239,7 @@ fn a_review_press_holds_until_pr_reviews_is_read() {
     let approve = CardAction::Approve {
         key: "api#220".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(220),
+        number: prw_types::PrNumber::new(220),
         head: "5baf4e2".into(),
     };
     holds_until_listed(
@@ -312,7 +312,7 @@ fn a_review_press_holds_in_each_list_until_that_list_is_read() {
     let pause = CardAction::Press {
         key: "web#77".into(),
         repo: "web".into(),
-        number: prw_core::PrNumber::new(77),
+        number: prw_types::PrNumber::new(77),
         word: "review-pause".into(),
     };
     let send = press(&mut pending, pause).expect("sent");
@@ -337,7 +337,7 @@ fn review_now() -> CardAction {
     CardAction::ReviewNow {
         key: "api#212".into(),
         repo: "api".into(),
-        number: prw_core::PrNumber::new(212),
+        number: prw_types::PrNumber::new(212),
     }
 }
 

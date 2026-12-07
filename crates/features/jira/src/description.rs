@@ -1,8 +1,8 @@
 use std::fs;
 
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::{usage, Reply};
-use prw_core::TicketKey;
+use prw_types::failure::{usage, Reply};
+use prw_types::TicketKey;
 use serde_json::Value;
 
 use crate::{failure, Word};

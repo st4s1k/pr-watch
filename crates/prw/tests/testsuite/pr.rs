@@ -1306,12 +1306,12 @@ mod pr_type {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use prw_core::statedir::StateDir;
     use prw_core::store;
     use prw_core::table::Registry;
     use prw_pr::engine::Ctx;
     use prw_pr::pr::Pr;
     use prw_pr::request::PullRequest;
+    use prw_types::statedir::StateDir;
     use serde_json::json;
     use testkit::Sandbox;
 

@@ -1,6 +1,6 @@
 use prw_core::ticketboard::{TicketBoard, TicketScope};
-use prw_core::wire::Reply;
-use prw_core::TicketKey;
+use prw_types::failure::Reply;
+use prw_types::TicketKey;
 use std::fmt::Write as _;
 
 use crate::{failure, Word};

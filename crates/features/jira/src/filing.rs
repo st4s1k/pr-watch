@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::computer::Computer;
 use prw_core::config::Settings;
-use prw_core::statedir::StateDir;
-use prw_core::wire::{usage, Failure};
+use prw_types::computer::Computer;
+use prw_types::failure::{usage, Failure};
+use prw_types::statedir::StateDir;
 
 const EXTERNAL: &str = "_external";
 

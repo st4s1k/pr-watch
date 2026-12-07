@@ -40,7 +40,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - The app's own log: `~/Library/Logs/PR Watch`. A dashboard that does not start: the app shows its error and **Open the
   Log**.
 
-**In the state folder** (every path, its owner and its lifetime: `crates/core/src/paths.rs`):
+**In the state folder** (every path, its owner and its lifetime: `crates/types/src/paths.rs`):
 
 - `pr-watch.db`: errors, health, main's CI (`crates/features/pr/src/mainred/`), review marks, sessions and UI state.
 - `logs/<name>.log` (such as `events.log`, `actions.log`, `settings.log`): what the watcher saw, what PR Watch did and

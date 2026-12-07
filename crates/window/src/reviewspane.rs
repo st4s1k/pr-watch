@@ -13,7 +13,7 @@ use crate::reviewrow::ReviewRowView;
 use crate::reviews::{ReviewBand, ReviewRow, Reviews, ReviewsState};
 use crate::sessions::Watch;
 use eframe::egui::{text::LayoutJob, Align, ScrollArea, TextFormat, Ui};
-use prw_core::clock;
+use prw_types::clock;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
@@ -31,7 +31,7 @@ pub enum ReviewsGo {
     ReviewNow {
         key: String,
         repo: String,
-        number: prw_core::PrNumber,
+        number: prw_types::PrNumber,
     },
     Copy(String),
     Ask(Ask),
@@ -41,7 +41,7 @@ pub enum ReviewsGo {
     },
     Did {
         repo: String,
-        number: prw_core::PrNumber,
+        number: prw_types::PrNumber,
         panel: Box<DidPanel>,
     },
     Merged(MergedGo),

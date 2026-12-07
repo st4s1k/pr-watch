@@ -6,7 +6,7 @@ use prw_core::cli::Cli;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::end::End;
@@ -202,7 +202,7 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
     SessionFolder::remove(&state, &"missing-id".parse().unwrap());
 
     for id in ["live-1", "ended-1"] {
-        let sid: prw_core::SessionId = id.parse().unwrap();
+        let sid: prw_types::SessionId = id.parse().unwrap();
         let rec = Record {
             kind: Kind::Review,
             pr: format!("orders#{id}"),

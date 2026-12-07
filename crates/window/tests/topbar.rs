@@ -358,7 +358,7 @@ fn topbar_pictures() {
 
 #[test]
 fn the_chip_counts_its_age_on_with_the_clock_and_reads_nothing_new() {
-    let finished = prw_core::clock::parse("2026-11-23T14:45:37Z").unwrap();
+    let finished = prw_types::clock::parse("2026-11-23T14:45:37Z").unwrap();
     let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
     world["state"]["at"] = serde_json::json!(finished);
     std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");

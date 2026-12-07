@@ -231,7 +231,7 @@ fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
         .withf(|_, branch, default| branch == "feature/under" && default == "main")
         .returning(|_, _, _| {
             Ok(Some((
-                prw_core::PrNumber::new(12),
+                prw_types::PrNumber::new(12),
                 "abcdef0".parse().unwrap(),
             )))
         });
@@ -259,7 +259,7 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
     writes
         .expect_edit()
         .withf(|_, number, edit| {
-            *number == prw_core::PrNumber::new(167) && edit.title.as_deref() == Some("New title")
+            *number == prw_types::PrNumber::new(167) && edit.title.as_deref() == Some("New title")
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));

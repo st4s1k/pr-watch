@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 use prw_core::git::Git;
 use prw_core::here::Here;
-use prw_core::version::Version;
+use prw_types::version::Version;
 
 use crate::notes::Notes;
 

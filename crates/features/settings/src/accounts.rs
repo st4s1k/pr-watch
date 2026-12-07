@@ -6,8 +6,8 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::statedir::StateDir;
 use prw_core::ticketboard::TicketBoard;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
 use crate::check::asked;

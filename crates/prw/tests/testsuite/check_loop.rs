@@ -1,6 +1,6 @@
 use crate::common;
 use num_traits::ToPrimitive;
-use prw_core::whole::Whole;
+use prw_types::whole::Whole;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::PathBuf;

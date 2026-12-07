@@ -5,11 +5,12 @@ use crate::check::Call;
 use crate::picture::Picture;
 use prw_core::gh::Failed;
 use prw_core::github;
-use prw_core::prkey::{PrKey, PrNumber};
+use prw_core::log;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::settings;
-use prw_core::{clock, log};
+use prw_types::clock;
+use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::settings;
 use serde_json::Value;
 
 use super::ask::Ask;
@@ -28,7 +29,7 @@ pub struct Timed {
 #[derive(Default)]
 pub struct Got {
     pub pictures: Vec<Picture>,
-    pub names: Vec<(prw_core::GitLogin, String)>,
+    pub names: Vec<(prw_types::GitLogin, String)>,
     pub cut: Vec<(PrNumber, String)>,
 }
 
@@ -169,7 +170,7 @@ impl<'a> Repo<'a> {
                 let Some(pull) = got.pull(*number, node) else {
                     continue;
                 };
-                let me = repo.me.as_ref().map_or("", prw_core::GitLogin::as_str);
+                let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
                 let (mut picture, who) = Node::of(repo.name.as_str(), me, &pull).picture();
                 picture.main = batched.main().into();
                 if let Some(node) = node.filter(|_| picture.mine) {

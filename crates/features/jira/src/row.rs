@@ -1,9 +1,9 @@
 use prw_core::config::Settings;
 use prw_core::jira::adf;
-use prw_core::settings::Repo;
 use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::wire::{refused, usage, Failure, Reply};
+use prw_types::failure::{refused, usage, Failure, Reply};
+use prw_types::settings::Repo;
 use serde_json::Value;
 
 use crate::mention::Mentions;
@@ -18,7 +18,7 @@ pub(crate) struct Row<'a> {
     conn: &'a Connection,
     key: &'a str,
     pr: &'a str,
-    pull: Option<(String, prw_core::PrNumber)>,
+    pull: Option<(String, prw_types::PrNumber)>,
     dry_run: bool,
 }
 
@@ -50,9 +50,9 @@ impl<'a> Row<'a> {
         }
     }
 
-    fn pull_named(word: &Word, pr: &str) -> Option<(String, prw_core::PrNumber)> {
+    fn pull_named(word: &Word, pr: &str) -> Option<(String, prw_types::PrNumber)> {
         let (name, number) = pr.rsplit_once('#')?;
-        let number = prw_core::PrNumber::new(number.trim().parse().ok()?);
+        let number = prw_types::PrNumber::new(number.trim().parse().ok()?);
         let repo = Settings::of(word.state_dir()).repo_called(name.trim())?;
         Some((repo.repo.to_string(), number))
     }

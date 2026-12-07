@@ -1068,7 +1068,7 @@ fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_core::store::Conn
 fn stop_from_each_stoppable_state_leads_to_stopped() {
     for state in STOPPABLE {
         let (path, mut conn, reg) = pr_world(&format!("stop-{}", state.id()), state);
-        let dir = prw_core::statedir::StateDir::new(&path);
+        let dir = prw_types::statedir::StateDir::new(&path);
         let mut ctx = crate::engine::Ctx {
             conn: &mut conn,
             state_dir: &dir,
@@ -1105,7 +1105,7 @@ fn stop_from_any_other_state_is_refused() {
             continue;
         }
         let (path, mut conn, reg) = pr_world(&format!("refuse-{}", state.id()), *state);
-        let dir = prw_core::statedir::StateDir::new(&path);
+        let dir = prw_types::statedir::StateDir::new(&path);
         let mut ctx = crate::engine::Ctx {
             conn: &mut conn,
             state_dir: &dir,
@@ -1137,7 +1137,7 @@ fn stop_from_any_other_state_is_refused() {
 fn resume_leads_back_to_the_state_it_left() {
     for state in STOPPABLE {
         let (path, mut conn, reg) = pr_world(&format!("resume-{}", state.id()), state);
-        let dir = prw_core::statedir::StateDir::new(&path);
+        let dir = prw_types::statedir::StateDir::new(&path);
         let mut ctx = crate::engine::Ctx {
             conn: &mut conn,
             state_dir: &dir,

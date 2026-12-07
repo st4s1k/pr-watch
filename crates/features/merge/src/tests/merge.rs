@@ -41,7 +41,7 @@ fn signed_in(login: &'static str) -> MockAccount {
 fn merges(writes: &mut MockPrWrites, number: u64, said: Wrote, times: usize) {
     writes
         .expect_merge()
-        .withf(move |_, merged, _, _| *merged == prw_core::PrNumber::new(number))
+        .withf(move |_, merged, _, _| *merged == prw_types::PrNumber::new(number))
         .times(times)
         .returning(move |_, _, _, _| said.clone());
     writes
@@ -62,7 +62,7 @@ fn a_merging_pr_is_merged_once_with_the_head_it_read() {
         .expect_merge()
         .withf(|repo, number, method, head| {
             repo.repo.as_str() == "acme/orders"
-                && *number == prw_core::PrNumber::new(167)
+                && *number == prw_types::PrNumber::new(167)
                 && *method == MergeMethod::Squash
                 && head.as_str() == "a000167"
         })
@@ -70,7 +70,7 @@ fn a_merging_pr_is_merged_once_with_the_head_it_read() {
         .returning(|_, _, _, _| Wrote::Done(String::new()));
     writes
         .expect_fold_notes_after_merge()
-        .withf(|_, number| *number == prw_core::PrNumber::new(167))
+        .withf(|_, number| *number == prw_types::PrNumber::new(167))
         .times(1)
         .returning(|_, _| Ok(()));
     run(&mut world, &writes, &account, NOON);
@@ -192,8 +192,8 @@ fn a_merging_pr_merges_without_me_in_config() {
     writes
         .expect_merge()
         .withf(|repo, number, _, _| {
-            repo.me.as_ref().map(prw_core::GitLogin::as_str) == Some("me")
-                && *number == prw_core::PrNumber::new(167)
+            repo.me.as_ref().map(prw_types::GitLogin::as_str) == Some("me")
+                && *number == prw_types::PrNumber::new(167)
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));

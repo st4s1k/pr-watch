@@ -1,7 +1,7 @@
 use prw_core::jira::ticket::Comment;
 use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use crate::read;

@@ -60,8 +60,8 @@ fn staged_rows_roundtrip_commit_shas_and_empty_read_falls_back_to_head() {
     let s1 = keep.staged("o#1").unwrap().unwrap();
     assert_eq!((&s1.head, &s1.read), (&None, &None));
     let s2 = keep.staged("o#2").unwrap().unwrap();
-    let aaaa: crate::CommitSha = "aaaa111".parse().unwrap();
-    let bbbb: crate::CommitSha = "bbbb222".parse().unwrap();
+    let aaaa: prw_types::CommitSha = "aaaa111".parse().unwrap();
+    let bbbb: prw_types::CommitSha = "bbbb222".parse().unwrap();
     assert_eq!(
         (s2.head.as_ref(), s2.read.as_ref()),
         (Some(&aaaa), Some(&aaaa))
@@ -94,8 +94,8 @@ fn names_table_roundtrips_git_logins() {
     )
     .unwrap();
     let keep = Keep::on(&conn);
-    let ann: crate::gitlogin::GitLogin = "ann-dev".parse().unwrap();
-    let bob: crate::gitlogin::GitLogin = "bob[bot]".parse().unwrap();
+    let ann: prw_types::gitlogin::GitLogin = "ann-dev".parse().unwrap();
+    let bob: prw_types::gitlogin::GitLogin = "bob[bot]".parse().unwrap();
     assert_eq!(keep.name_of(&ann).unwrap().as_deref(), Some("Ann Dev"));
     let kept = keep
         .put_names(

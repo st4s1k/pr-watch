@@ -99,7 +99,7 @@ impl Done {
         let Some(done) = Self::keeps(kind).then(|| Self::row(hook, at)).flatten() else {
             return Ok(());
         };
-        let micros = prw_core::clock::subsec_micros();
+        let micros = prw_types::clock::subsec_micros();
         let key = format!("{id}/{at:012}{micros:06}{:07}", std::process::id());
         let note = json!({"at": done.at, "what": done.what, "why": done.why, "book": done.book});
         keep::Keep::on(conn)

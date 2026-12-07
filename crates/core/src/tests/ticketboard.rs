@@ -10,7 +10,7 @@ use crate::jira::metadata::{
 use crate::jira::ticket::{Comment, LinkSide, Person, Ticket, TicketList};
 use crate::jira::{Fail, WorklogEntry, Wrote};
 use crate::ticketboard::{TicketBoard, TicketScope};
-use crate::ticketkey::TicketKey;
+use prw_types::ticketkey::TicketKey;
 
 struct FakeSingle {
     fail_on: &'static str,
@@ -200,7 +200,7 @@ impl TicketBoard for FakeSingle {
         Ok(())
     }
 
-    fn assign_ticket(&self, _: &TicketKey, _: &crate::AccountId) -> Result<(), Fail> {
+    fn assign_ticket(&self, _: &TicketKey, _: &prw_types::AccountId) -> Result<(), Fail> {
         Ok(())
     }
 
@@ -354,7 +354,7 @@ fn ticket_from_rest_reads_parent_labels_sprint_points_comments_and_adf() {
         full.assignee
             .as_ref()
             .and_then(|who| who.account_id.as_ref())
-            .map(crate::AccountId::as_str),
+            .map(prw_types::AccountId::as_str),
         Some("me-1")
     );
     assert!(full.assignee.as_ref().unwrap().active);

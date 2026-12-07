@@ -2,7 +2,7 @@ use mockall::predicate::eq;
 use prw_core::jira::ticket::Comment;
 use prw_core::keep;
 use prw_core::ticketboard::MockTicketBoard;
-use prw_core::TicketKey;
+use prw_types::TicketKey;
 use serde_json::json;
 
 use super::*;

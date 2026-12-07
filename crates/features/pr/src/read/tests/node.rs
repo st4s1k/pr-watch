@@ -6,7 +6,7 @@ use super::Node;
 use crate::answer::Pull;
 use crate::picture::Picture;
 
-type Read = (Picture, Option<(prw_core::GitLogin, String)>);
+type Read = (Picture, Option<(prw_types::GitLogin, String)>);
 
 fn node() -> Value {
     serde_json::from_str(include_str!("node.json")).expect("the node")

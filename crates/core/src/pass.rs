@@ -5,7 +5,7 @@ use crate::state::{link, Link, State};
 use crate::states;
 use crate::store::Connection;
 use crate::table::{Limit, Minutes, Owner, StateDef, Then, Who};
-use crate::wire::Failure;
+use prw_types::failure::Failure;
 
 states!(Pass {
     Queued,

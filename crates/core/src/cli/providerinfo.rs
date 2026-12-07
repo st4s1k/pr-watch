@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::conversationid::ConversationId;
+use prw_types::conversationid::ConversationId;
 
 use super::modeldefault::ModelDefault;
 use super::Cli;
@@ -86,7 +86,7 @@ impl ProviderInfo {
 
     pub fn skill_name(&self, skill: &str) -> String {
         match self.session_skill_prefix {
-            Some(prefix) if crate::paths::SESSION_ONLY.contains(&skill) => {
+            Some(prefix) if prw_types::paths::SESSION_ONLY.contains(&skill) => {
                 format!("{prefix}{skill}")
             }
             _ => skill.to_string(),

@@ -1,4 +1,4 @@
-use prw_core::statedir::StateDir;
+use prw_types::statedir::StateDir;
 use std::fs::{self, File, OpenOptions, TryLockError};
 
 const FILE: &str = ".update.lock";

@@ -138,7 +138,7 @@ impl UpdatePress {
                 Self::restart(Arc::clone(&shared));
             }
             tokio::select! {
-                () = tokio::time::sleep(prw_core::clock::real(TURN)) => {}
+                () = tokio::time::sleep(prw_types::clock::real(TURN)) => {}
                 _ = stop.changed() => return,
             }
         }

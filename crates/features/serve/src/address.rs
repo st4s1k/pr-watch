@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use prw_core::keep;
 use prw_core::store::Connection;
-use prw_core::wire::{usage, Failure};
+use prw_types::failure::{usage, Failure};
 use tokio::net::TcpListener;
 
 pub struct Address<'a>(&'a mut Connection);
@@ -44,7 +44,7 @@ impl<'a> Address<'a> {
         let saved: Option<u16> = keep::Keep::on(self.0)
             .serve_get("port")?
             .and_then(|port| port.parse().ok());
-        let began = prw_core::clock::begin();
+        let began = prw_types::clock::begin();
         loop {
             match TcpListener::bind(SocketAddr::from(([127, 0, 0, 1], saved.unwrap_or(0)))).await {
                 Ok(listener) => {

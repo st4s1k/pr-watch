@@ -3,7 +3,7 @@ use prw_core::door::{self, Kept, Machine, Moved};
 use prw_core::keep::{self, Done};
 use prw_core::state::State;
 use prw_core::table::{Owner, Who};
-use prw_core::wire::{refused, usage, Failure};
+use prw_types::failure::{refused, usage, Failure};
 
 use crate::engine::{
     Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE, STOPPED_FROM,

@@ -1,6 +1,6 @@
 use prw_core::sessions::Sessions;
-use prw_core::statedir::StateDir;
-use prw_core::SessionId;
+use prw_types::statedir::StateDir;
+use prw_types::SessionId;
 use std::fs;
 
 use crate::hook::Hook;
@@ -101,7 +101,7 @@ impl<'a> Uninstall<'a> {
 
     fn purge(&self) -> Result<String, Error> {
         let state_dir = self.state_dir;
-        let home = prw_core::computer::Computer::user_dir();
+        let home = prw_types::computer::Computer::user_dir();
         if state_dir.as_os_str().is_empty()
             || state_dir.parent().is_none()
             || home.as_deref() == Some(state_dir)

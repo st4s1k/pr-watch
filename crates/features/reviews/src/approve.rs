@@ -1,9 +1,9 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prkey::PrKey;
 use prw_core::prwrites::PrWrites;
-use prw_core::statedir::StateDir;
 use prw_pr::engine::Ctx;
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::claim::Claim;
@@ -35,7 +35,7 @@ impl<'a> Approve<'a> {
             request["repo"].as_str().unwrap_or_default(),
             request["head"].as_str().unwrap_or_default(),
         );
-        let number = prw_core::PrNumber::new(request["pr"].as_u64().unwrap_or(0));
+        let number = prw_types::PrNumber::new(request["pr"].as_u64().unwrap_or(0));
         let said =
             |code: u16, ok: bool, message: String| (code, json!({"ok": ok, "message": message}));
         let Some(repo) = name

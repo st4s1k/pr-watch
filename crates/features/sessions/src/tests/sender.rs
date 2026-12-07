@@ -11,7 +11,7 @@ fn world(name: &str) -> (StateDir, Connection, Record) {
     let _ = std::fs::remove_dir_all(&*dir);
     std::fs::create_dir_all(&*dir).unwrap();
     let conn = store::open(&dir.db()).unwrap();
-    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
     let session = Record {
         host: Some(sid.clone()),
         pr: "orders#167".into(),
@@ -22,7 +22,7 @@ fn world(name: &str) -> (StateDir, Connection, Record) {
 
 fn hears(text: &'static str, times: usize) -> MockSessions {
     let mut sessions = MockSessions::new();
-    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
     sessions
         .expect_send()
         .with(eq(sid), eq(text))
@@ -90,7 +90,7 @@ fn a_send_that_fails_keeps_no_mark_so_the_next_run_tells_again() {
         Ok(()),
         Err(ClientError::NotRunning("fix-orders-167".into())),
     ];
-    let sid: prw_core::SessionId = "fix-orders-167".parse().unwrap();
+    let sid: prw_types::SessionId = "fix-orders-167".parse().unwrap();
     sessions
         .expect_send()
         .with(eq(sid), eq("fix c1"))

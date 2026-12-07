@@ -259,7 +259,7 @@ fn a_number_gate_json_holds_wrongly_is_red_at_its_control_and_a_mode_it_does_not
             .iter()
             .find(|x| x.words == why)
             .unwrap_or_else(|| panic!("{why} is not drawn"));
-        assert_eq!(found.colour, prw_dev::theme::RED);
+        assert_eq!(found.colour, prw_ui::theme::SPRING_NIGHT.red);
     }
     let (row, under) = (
         words.iter().find(|x| x.words == points).unwrap(),

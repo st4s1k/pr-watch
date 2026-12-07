@@ -19,7 +19,7 @@ fn a_ps_that_exits_1_is_red_not_off() {
     );
     assert_eq!(w.running.as_ref().unwrap_err(), &why);
     let (_, tone, words) = prw_dev::watchdog_words(&w);
-    assert_eq!(tone, prw_dev::theme::Tone::Bad);
+    assert_eq!(tone, prw_ui::theme::Tone::Red);
     assert!(
         words.starts_with("ps: exit 1") && !words.contains("Off"),
         "{words}"

@@ -16,11 +16,11 @@ use crate::run::Then;
 use crate::sessionview::View;
 use crate::tables::{col, nothing, table, Cell, Col, Row, RowCut, Table};
 use crate::testruns::TestRuns;
-use crate::theme::{Tone, RED};
 use crate::topicscard::TopicsCard;
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, Tone};
 use std::sync::Arc;
 
 const LANE_GAP: f32 = 10.0;
@@ -217,7 +217,7 @@ impl Lanes {
         let head = Head::new(&key, "Done").facts(vec![fact(
             all.len(),
             "since you last marked",
-            Tone::Good,
+            Tone::Green,
         )]);
         let owner = l.name.to_lowercase();
         part(
@@ -254,7 +254,7 @@ impl Lanes {
     }
 
     fn unread_done(ui: &mut Ui, b: &mut Board, key: &str, why: &str) {
-        let head = Head::new(key, "Done").facts(vec![fact("not read", "", Tone::Bad)]);
+        let head = Head::new(key, "Done").facts(vec![fact("not read", "", Tone::Red)]);
         part(
             ui,
             b,
@@ -266,15 +266,16 @@ impl Lanes {
     }
 
     pub fn unread_lines(ui: &mut Ui, bad: &[String]) {
+        let t = theme::tokens(ui.ctx());
         for why in bad {
-            ui.add(Label::new(RichText::new(why).color(RED)).wrap());
+            ui.add(Label::new(RichText::new(why).color(t.red)).wrap());
         }
     }
 
     pub fn count_facts(rows: usize, bad: usize, tone: Tone) -> Vec<Fact> {
         let mut facts = vec![fact(rows, "", tone)];
         if bad > 0 {
-            facts.push(fact(bad, "not read", Tone::Bad));
+            facts.push(fact(bad, "not read", Tone::Red));
         }
         facts
     }
@@ -356,7 +357,7 @@ impl Lanes {
             })
             .collect();
         let head =
-            Head::new(&key, "Parked").facts(Self::count_facts(all.len(), bad.len(), Tone::Warn));
+            Head::new(&key, "Parked").facts(Self::count_facts(all.len(), bad.len(), Tone::Amber));
         part(
             ui,
             b,

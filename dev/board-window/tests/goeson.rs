@@ -4,9 +4,9 @@ use common::*;
 use egui_kittest::kittest::Queryable;
 use prw_dev::reader::gateheld::GatePause;
 use prw_dev::reader::runner::State;
-use prw_dev::theme::Tone;
 use prw_dev::Board;
 use prw_dev::GateWords;
+use prw_ui::theme::Tone;
 use serde_json::Value;
 
 fn read() -> Value {
@@ -113,16 +113,16 @@ fn the_words_are_grey_in_all_three_forms() {
     };
     assert_eq!(
         gate("17:35", "07:07"),
-        ("Waits for room until 17:35".to_string(), Tone::Plain)
+        ("Waits for room until 17:35".to_string(), Tone::Muted)
     );
     assert_eq!(
         gate("", "07:07"),
         (
             "Waits for room · gate looks again 07:07".to_string(),
-            Tone::Plain
+            Tone::Muted
         )
     );
-    assert_eq!(gate("", ""), ("Waits for room".to_string(), Tone::Plain));
+    assert_eq!(gate("", ""), ("Waits for room".to_string(), Tone::Muted));
 }
 
 #[test]

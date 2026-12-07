@@ -195,7 +195,7 @@ fn a_stored_effort_the_model_lacks_is_red_and_kept() {
         .iter()
         .find(|x| x.words == "max" && jobs.contains(x.rect.center()))
         .expect("no max on the face");
-    assert_eq!(shown.colour, prw_dev::theme::RED);
+    assert_eq!(shown.colour, prw_ui::theme::SPRING_NIGHT.red);
 }
 
 #[test]

@@ -70,7 +70,7 @@ impl DevCard {
                 egui::Frame::new()
                     .inner_margin(egui::Margin::symmetric(SIDE, TOP))
                     .show(ui, |ui| {
-                        ui.spacing_mut().item_spacing.y = crate::theme::SMALL_GAP;
+                        ui.spacing_mut().item_spacing.y = prw_ui::theme::SMALL_GAP;
                         match self {
                             DevCard::BuildUsage => UsageCard::body(ui, board),
                             DevCard::Runners => runners::body(ui, board),

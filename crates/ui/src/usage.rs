@@ -1,5 +1,5 @@
 use crate::parts::{grid, pill, pill_width, text_width};
-use crate::theme::{self, board::Tone, regular, semibold, BODY, SMALL};
+use crate::theme::{self, regular, semibold, Tone, BODY, SMALL};
 use egui::{self, vec2, Color32, Label, RichText, Sense, Ui};
 use num_traits::ToPrimitive;
 
@@ -56,7 +56,7 @@ fn stacked(ui: &mut Ui, f: &Figure, above: bool) {
         let colour = if f.tone == Tone::Plain {
             t.text
         } else {
-            f.tone.colour_in(t)
+            f.tone.colour(t)
         };
         ui.label(RichText::new(&f.value).font(semibold(BODY)).color(colour));
         if !f.pills.is_empty() {

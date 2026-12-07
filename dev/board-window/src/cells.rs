@@ -4,17 +4,16 @@ use crate::prioritypill::PriorityPill;
 use crate::reader::parts::PartMark;
 use crate::rowmenu::{RowMenu, STOPS};
 use crate::tables::{jump_to, Cell, PauseMark, Row};
-use crate::theme::{
-    regular, Tone, ACCENT, AMBER, BODY, GAP, GREEN, MARK_BOX, PRWATCH, SMALL, TEXT, TEXT2, TEXT3,
-};
+use prw_ui::icons::Icon;
+use prw_ui::parts::pill_width;
+use prw_ui::theme::{self, regular, Palette, Tone, BODY, GAP, MARK_BOX, SMALL};
+
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
     Sense, Ui, UiBuilder, WidgetInfo,
 };
-use prw_ui::icons::Icon;
-use prw_ui::parts::pill_width;
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
 pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH;
@@ -31,12 +30,12 @@ impl<'a> Cells<'a> {
 
     fn pill_tone(words: &str) -> Tone {
         match words {
-            "L" | "XL" | "warning" | "parked" => Tone::Warn,
-            "error" | "critical" | "came back" => Tone::Bad,
-            "flow" | "watching" => Tone::Accent,
-            "clean" => Tone::Good,
-            w if w.starts_with("fixed") => Tone::Good,
-            _ => Tone::Plain,
+            "L" | "XL" | "warning" | "parked" => Tone::Amber,
+            "error" | "critical" | "came back" => Tone::Red,
+            "flow" | "watching" => Tone::Blue,
+            "clean" => Tone::Green,
+            w if w.starts_with("fixed") => Tone::Green,
+            _ => Tone::Muted,
         }
     }
 
@@ -68,13 +67,13 @@ impl<'a> Cells<'a> {
         }
     }
 
-    fn marks(&self, ui: &mut Ui) {
+    fn marks(&self, ui: &mut Ui, t: &Palette) {
         let r = self.row;
         if r.pause != PauseMark::None {
             let (hover, colour) = match r.pause {
-                PauseMark::Builds => (r.hold.clone(), TEXT2),
-                _ if r.hold.is_empty() => (STOPS.to_string(), AMBER),
-                _ => (format!("{STOPS} · {}", r.hold), AMBER),
+                PauseMark::Builds => (r.hold.clone(), t.muted),
+                _ if r.hold.is_empty() => (STOPS.to_string(), t.amber),
+                _ => (format!("{STOPS} · {}", r.hold), t.amber),
             };
             let mark = ui
                 .add(Icon::Pause.image(14.0).tint(colour))
@@ -85,7 +84,7 @@ impl<'a> Cells<'a> {
         if r.flags.release {
             let hover = "Not in the next release";
             let mark = ui
-                .add(Icon::Release.image(14.0).tint(PRWATCH))
+                .add(Icon::Release.image(14.0).tint(t.prwatch))
                 .on_hover_text(hover);
             mark.widget_info(|| WidgetInfo::labeled(Role::Image, true, hover));
             RowMenu::own_tip(&mark);
@@ -99,9 +98,13 @@ impl<'a> Cells<'a> {
         }
     }
 
-    fn note(&self, ui: &mut Ui) {
+    fn note(&self, ui: &mut Ui, t: &Palette) {
         let r = self.row;
-        let ink = if r.warn { Tone::Warn.colour() } else { TEXT3 };
+        let ink = if r.warn {
+            Tone::Amber.colour(t)
+        } else {
+            t.faint
+        };
         let words = RichText::new(&r.note)
             .font(regular(SMALL))
             .color(Self::fade(ink, self.faded));
@@ -116,51 +119,55 @@ impl<'a> Cells<'a> {
         }
     }
 
-    fn title_ink(&self) -> Color32 {
+    fn title_ink(&self, t: &Palette) -> Color32 {
         match self.row.mark {
-            Some(PartMark::ToCome) => TEXT2,
-            _ => TEXT,
+            Some(PartMark::ToCome) => t.muted,
+            _ => t.text,
         }
     }
 
     const SPINNER: f32 = 13.0;
 
-    fn time_ink(&self) -> Color32 {
+    fn time_ink(&self, t: &Palette) -> Color32 {
         match self.row.mark {
-            Some(PartMark::Hand | PartMark::Check) => ACCENT,
-            _ => TEXT3,
+            Some(PartMark::Hand | PartMark::Check) => t.blue,
+            _ => t.faint,
         }
     }
 
-    fn part_mark(&self, ui: &mut Ui, number: &str) {
+    fn part_mark(&self, ui: &mut Ui, t: &Palette, number: &str) {
         let faded = self.faded;
         let (box_, _) = ui.allocate_exact_size(vec2(MARK_BOX, MARK_BOX), Sense::hover());
         match self.row.mark {
             Some(PartMark::Done) => {
                 drop(ui.put(
                     box_,
-                    Icon::Check.image(MARK_BOX).tint(Self::fade(GREEN, faded)),
+                    Icon::Check.image(MARK_BOX).tint(Self::fade(t.green, faded)),
                 ));
             }
             Some(PartMark::Hand | PartMark::Check) => crate::spin::Spin::paint(
                 ui,
                 Rect::from_center_size(box_.center(), vec2(Self::SPINNER, Self::SPINNER)),
-                Tone::Accent.colour(),
+                Tone::Blue.colour(t),
             ),
-            _ => drop(ui.put(
-                box_,
-                Icon::Pending.image(MARK_BOX).tint(Self::fade(TEXT3, faded)),
-            )),
+            _ => drop(
+                ui.put(
+                    box_,
+                    Icon::Pending
+                        .image(MARK_BOX)
+                        .tint(Self::fade(t.faint, faded)),
+                ),
+            ),
         }
         ui.add_space(GAP.x - ui.spacing().item_spacing.x);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.label(RichText::new(number).color(Self::fade(self.time_ink(), faded)));
+            ui.label(RichText::new(number).color(Self::fade(self.time_ink(t), faded)));
         });
     }
 
-    fn titled(&self, ui: &mut Ui, words: &str) {
+    fn titled(&self, ui: &mut Ui, t: &Palette, words: &str) {
         let r = self.row;
-        let ink = Self::fade(self.title_ink(), self.faded);
+        let ink = Self::fade(self.title_ink(t), self.faded);
         if r.note.is_empty() {
             return Self::cut_here(ui, words, regular(BODY), ink);
         }
@@ -171,24 +178,25 @@ impl<'a> Cells<'a> {
             Self::cut_here(ui, words, regular(BODY), ink);
         });
         ui.add_space(gap - ui.spacing().item_spacing.x);
-        self.note(ui);
+        self.note(ui, t);
     }
 
     pub fn open_title(&self, ui: &mut Ui, words: &str) -> f32 {
+        let t = theme::tokens(ui.ctx());
         let line = ui.ctx().fonts_mut(|f| f.row_height(&regular(BODY)));
         let pad = ((ROW_HIGH - line) / 2.0).max(0.0);
         ui.add_space(pad);
         ui.horizontal_wrapped(|ui| {
-            self.marks(ui);
+            self.marks(ui, t);
             let job = crate::parts::code_job(
                 words,
                 regular(BODY),
-                Self::fade(self.title_ink(), self.faded),
+                Self::fade(self.title_ink(t), self.faded),
                 ui,
             );
             ui.add(Label::new(job).wrap());
             if !self.row.note.is_empty() {
-                self.note(ui);
+                self.note(ui, t);
             }
         });
         ui.add_space(pad);
@@ -209,14 +217,15 @@ impl<'a> Cells<'a> {
     }
 
     pub fn show(&self, ui: &mut Ui, col: usize, kind: Cell, words: &str) {
+        let t = theme::tokens(ui.ctx());
         let (r, faded) = (self.row, self.faded);
         match kind {
             Cell::Number => {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(words).color(Self::fade(TEXT3, faded)));
+                    ui.label(RichText::new(words).color(Self::fade(t.faint, faded)));
                 });
             }
-            Cell::Mark => self.part_mark(ui, words),
+            Cell::Mark => self.part_mark(ui, t, words),
             Cell::Commit if !r.url.is_empty() && !words.is_empty() => {
                 crate::controls::web_link(ui, words, &r.url);
             }
@@ -225,15 +234,15 @@ impl<'a> Cells<'a> {
                     Label::new(
                         RichText::new(words)
                             .monospace()
-                            .color(Self::fade(TEXT3, faded)),
+                            .color(Self::fade(t.faint, faded)),
                     )
                     .truncate(),
                 );
             }
             Cell::Title => {
-                self.marks(ui);
+                self.marks(ui, t);
                 if r.under.is_empty() {
-                    return self.titled(ui, words);
+                    return self.titled(ui, t, words);
                 }
                 let (top, low) = (regular(BODY), regular(SMALL));
                 let high = ui
@@ -245,8 +254,8 @@ impl<'a> Cells<'a> {
                     Layout::top_down(Align::Min),
                     |ui| {
                         ui.spacing_mut().item_spacing.y = 2.0;
-                        Self::cut_here(ui, words, top, Self::fade(TEXT, faded));
-                        Self::cut_here(ui, &r.under, low, Self::fade(TEXT3, faded));
+                        Self::cut_here(ui, words, top, Self::fade(t.text, faded));
+                        Self::cut_here(ui, &r.under, low, Self::fade(t.faint, faded));
                     },
                 );
             }
@@ -265,9 +274,9 @@ impl<'a> Cells<'a> {
             }
             Cell::Fixed => {
                 let ink = if self.is_quiet(col, words) {
-                    TEXT3
+                    t.faint
                 } else {
-                    TEXT2
+                    t.muted
                 };
                 let width = Widths::text(ui.ctx(), words, regular(BODY));
                 ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
@@ -277,9 +286,9 @@ impl<'a> Cells<'a> {
             }
             Cell::Cost => {
                 let ink = if self.is_quiet(col, words) {
-                    TEXT3
+                    t.faint
                 } else {
-                    TEXT2
+                    t.muted
                 };
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     let res = ui.add(
@@ -289,16 +298,21 @@ impl<'a> Cells<'a> {
                 });
             }
             Cell::Quiet => {
-                Self::cut_here(ui, words, regular(BODY), Self::fade(TEXT2, faded));
+                Self::cut_here(ui, words, regular(BODY), Self::fade(t.muted, faded));
             }
             Cell::Time => {
                 ui.add(
-                    Label::new(RichText::new(words).color(Self::fade(self.time_ink(), faded)))
+                    Label::new(RichText::new(words).color(Self::fade(self.time_ink(t), faded)))
                         .truncate(),
                 );
             }
             Cell::Name => {
-                Self::cut_here(ui, words, FontId::monospace(12.0), Self::fade(TEXT3, faded));
+                Self::cut_here(
+                    ui,
+                    words,
+                    FontId::monospace(12.0),
+                    Self::fade(t.faint, faded),
+                );
             }
         }
     }
@@ -314,6 +328,7 @@ impl<'a> Cells<'a> {
     }
 
     pub fn open_text(&self, ui: &mut Ui, area: Rect, b: &mut Board) -> f32 {
+        let t = theme::tokens(ui.ctx());
         let (r, faded) = (self.row, self.faded);
         let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
         let all = ui.scope_builder(
@@ -331,13 +346,15 @@ impl<'a> Cells<'a> {
                         Label::new(
                             RichText::new(&r.under)
                                 .font(regular(SMALL))
-                                .color(Self::fade(TEXT3, faded)),
+                                .color(Self::fade(t.faint, faded)),
                         )
                         .wrap(),
                     );
                 }
                 for line in &r.more {
-                    ui.add(Label::new(RichText::new(line).color(Self::fade(TEXT2, faded))).wrap());
+                    ui.add(
+                        Label::new(RichText::new(line).color(Self::fade(t.muted, faded))).wrap(),
+                    );
                 }
                 if let Some((words, url)) = &r.link {
                     crate::controls::web_link(ui, words, url);

@@ -8,11 +8,11 @@ use crate::reader::when::When;
 use crate::run::{cmd, Cmd};
 use crate::session::chain::Chain;
 use crate::settings::{owner, red_pick};
-use crate::theme::{Tone, RED, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
+use prw_ui::theme::{self, Tone};
 
 type Base = (
     crate::session::Settings,
@@ -283,7 +283,8 @@ impl Sources {
     }
 
     pub(crate) fn red_note(ui: &mut Ui, why: &str) {
-        ui.add(Label::new(RichText::new(why).color(RED)).truncate())
+        let t = theme::tokens(ui.ctx());
+        ui.add(Label::new(RichText::new(why).color(t.red)).truncate())
             .on_hover_text(why);
     }
 
@@ -324,8 +325,9 @@ impl Sources {
     }
 
     fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
+        let t = theme::tokens(ui.ctx());
         grid(ui, "credit and antigravity", 3, |ui| {
-            ui.label(RichText::new("Claude API credit").color(TEXT2));
+            ui.label(RichText::new("Claude API credit").color(t.muted));
             Controls::flip(ui, b, "Claude API credit", s.api_credit, |on| {
                 Self::on_off("api-credit", on)
             });
@@ -333,7 +335,7 @@ impl Sources {
                 fill(ui);
                 match &s.used_up {
                     Ok(Some(at)) => {
-                        ui.label(RichText::new(Self::used_up_note(*at)).color(TEXT3));
+                        ui.label(RichText::new(Self::used_up_note(*at)).color(t.faint));
                     }
                     Ok(None) => {}
                     Err(why) => Self::red_note(ui, why),
@@ -345,7 +347,7 @@ impl Sources {
                 );
             });
             ui.end_row();
-            ui.label(RichText::new("Antigravity").color(TEXT2));
+            ui.label(RichText::new("Antigravity").color(t.muted));
             Controls::flip(ui, b, "antigravity", s.antigravity_on, |on| {
                 Self::on_off("antigravity", on)
             });
@@ -370,11 +372,11 @@ impl Sources {
                 if !notes.is_empty() {
                     ui.vertical(|ui| {
                         for note in notes {
-                            ui.label(RichText::new(note).color(TEXT3));
+                            ui.label(RichText::new(note).color(t.faint));
                         }
                     });
                 } else if let (false, Ok(Some(at))) = (s.antigravity_on, &s.antigravity_off_at) {
-                    ui.label(RichText::new(Self::off_note(*at)).color(Tone::Warn.colour()));
+                    ui.label(RichText::new(Self::off_note(*at)).color(Tone::Amber.colour(t)));
                 }
             });
             ui.end_row();

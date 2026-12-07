@@ -1,10 +1,10 @@
 use crate::run::Cmd;
-use crate::theme::{ICON_BOX, TEXT, TEXT2};
 use crate::tips::Tips;
 use crate::Board;
 use eframe::egui::{self, vec2, Rect, Response, Ui};
 pub use prw_ui::controls::{checkbox, dot, sized, switch, web_link, widest_face, Barred, Kind};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, ICON_BOX};
 
 const ICON: f32 = ICON_BOX;
 const CHEVRON: f32 = 12.0;
@@ -27,8 +27,8 @@ impl Controls {
     }
 
     pub(crate) fn plain_button(ui: &mut Ui, icon: Icon, words: &str, kind: Kind) -> Response {
-        let colour = kind.colour(&prw_ui::theme::DEVBOARD);
-        prw_ui::controls::plain_button(ui, icon.image(ICON).tint(colour), words, kind)
+        let t = theme::tokens(ui.ctx());
+        prw_ui::controls::plain_button(ui, icon.image(ICON).tint(kind.colour(t)), words, kind)
     }
 
     pub fn action(
@@ -123,7 +123,8 @@ impl Controls {
     }
 
     pub fn walk(ui: &mut Ui, icon: Icon, words: &str, before: bool) -> bool {
-        prw_ui::controls::walk(ui, icon.image(ICON).tint(TEXT2), words, before)
+        let t = theme::tokens(ui.ctx());
+        prw_ui::controls::walk(ui, icon.image(ICON).tint(t.muted), words, before)
     }
 
     pub fn quiet(
@@ -211,11 +212,12 @@ impl Controls {
     }
 
     fn chevron(ui: &Ui, rect: Rect, open: bool) {
+        let t = theme::tokens(ui.ctx());
         let icon = if open { Icon::Up } else { Icon::Down };
         icon.paint(
             ui,
             Rect::from_center_size(rect.center(), vec2(CHEVRON, CHEVRON)),
-            TEXT,
+            t.text,
         );
     }
 

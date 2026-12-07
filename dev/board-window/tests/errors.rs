@@ -324,7 +324,7 @@ fn a_kind_banana_is_red_and_counted() {
         .position(|x| x.words == "not read")
         .expect("the head says not read");
     assert!(
-        head[n - 1].words == "1" && head[n - 1].colour == prw_dev::theme::RED,
+        head[n - 1].words == "1" && head[n - 1].colour == prw_ui::theme::SPRING_NIGHT.red,
         "its count is red"
     );
     fold(&mut h, "Errors");
@@ -333,7 +333,7 @@ fn a_kind_banana_is_red_and_counted() {
         .iter()
         .find(|x| x.words == why)
         .expect("the reason is drawn");
-    assert_eq!(red.colour, prw_dev::theme::RED);
+    assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
     assert!(
         texts
             .iter()
-            .any(|x| x.words == "not read" && x.colour == prw_dev::theme::RED),
+            .any(|x| x.words == "not read" && x.colour == prw_ui::theme::SPRING_NIGHT.red),
         "the head says so"
     );
     fold(&mut h, "Errors");
@@ -382,7 +382,7 @@ fn an_errors_json_that_is_no_json_is_red_not_0_counts() {
         .iter()
         .find(|x| x.words.starts_with("state/errors.json is not JSON"))
         .expect("the reason is drawn");
-    assert_eq!(red.colour, prw_dev::theme::RED);
+    assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
 }
 
 #[test]

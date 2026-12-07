@@ -3,11 +3,11 @@ use crate::lanehead::LaneHead;
 use crate::parts::{drawn, Drawn, Fact};
 use crate::read::lanes;
 use crate::tables::HEAD_HIGH;
-use crate::theme::{regular, COLUMNS, LINE, SMALL, SURFACE, TEXT3};
 use crate::Board;
 use eframe::egui::{
     pos2, Align, Context, Id, Label, Layout, Rect, RichText, Sense, Stroke, Ui, UiBuilder,
 };
+use prw_ui::theme::{self, regular, SMALL};
 use std::sync::Arc;
 
 #[derive(Clone, Default)]
@@ -73,11 +73,12 @@ fn row(ui: &mut Ui, b: &mut Board, level: Level, head: Head, frame: Rect, y: f32
 }
 
 fn columns(ui: &mut Ui, view: Rect, key: &str, names: &[(String, Rect)], y: f32) {
-    let strip = bar(ui, view, y, HEAD_HIGH, COLUMNS);
+    let t = theme::tokens(ui.ctx());
+    let strip = bar(ui, view, y, HEAD_HIGH, t.head);
     ui.painter().hline(
         strip.x_range(),
         strip.bottom() - 0.5,
-        Stroke::new(1.0, LINE),
+        Stroke::new(1.0, t.hair),
     );
     for (name, at) in names {
         let cell = Rect::from_min_max(pos2(at.left(), y), pos2(at.right() + 1.0, y + HEAD_HIGH));
@@ -86,12 +87,13 @@ fn columns(ui: &mut Ui, view: Rect, key: &str, names: &[(String, Rect)], y: f32)
                 .max_rect(cell)
                 .layout(Layout::left_to_right(Align::Center)),
         );
-        inner.add(Label::new(RichText::new(name).font(regular(SMALL)).color(TEXT3)).extend());
+        inner.add(Label::new(RichText::new(name).font(regular(SMALL)).color(t.faint)).extend());
     }
     ui.interact(strip, Id::unique(("pinned columns", key)), Sense::click());
 }
 
 pub fn pinned(ui: &mut Ui, b: &mut Board) {
+    let t = theme::tokens(ui.ctx());
     let view = ui.clip_rect();
     let ctx = ui.ctx().clone();
     let (cards, seen) = (
@@ -108,7 +110,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
         return;
     };
     let y = view.top().min(l.max.y - TITLE_HIGH);
-    bar(ui, view, y, TITLE_HIGH, SURFACE);
+    bar(ui, view, y, TITLE_HIGH, t.bg);
     row(ui, b, Level::Section, LaneHead::of(&lane, &b.read), l, y);
     let mut under = y + TITLE_HIGH;
     let prefix = format!("{} ", lane.title);
@@ -123,7 +125,7 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
         });
     if let Some((Drawn { frame, content, .. }, key, title, facts)) = part {
         let y = under.min(frame.max.y - TITLE_HIGH);
-        bar(ui, view, y, TITLE_HIGH, SURFACE);
+        bar(ui, view, y, TITLE_HIGH, t.bg);
         row(
             ui,
             b,
@@ -144,5 +146,5 @@ pub fn pinned(ui: &mut Ui, b: &mut Board) {
         }
     }
     ui.painter()
-        .hline(view.x_range(), under - 0.5, Stroke::new(1.0, LINE));
+        .hline(view.x_range(), under - 0.5, Stroke::new(1.0, t.hair));
 }

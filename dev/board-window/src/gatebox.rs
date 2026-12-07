@@ -10,10 +10,6 @@ use crate::reader::gaterule::{Mode, SPEND_LANES};
 use crate::reader::usage::Usage;
 use crate::run::cmd;
 use crate::spend::{end_ms, lane_eta, read_key, sloping, spend_now, when_hm, SLOPE_MS};
-use crate::theme::{
-    Tone, ACCENT, AMBER, CONTROL_CORNER, CONTROL_HIGH, LINE, RAISED, RED, SURFACE, TEXT, TEXT2,
-    TEXT3,
-};
 use crate::whole::Whole;
 use crate::Board;
 use eframe::egui::{
@@ -23,11 +19,11 @@ use eframe::egui::{
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, Tone, CONTROL_CORNER, CONTROL_HIGH};
 use serde_json::{json, Map, Value};
 
 const FIELD: f32 = 74.0;
 const ARROWS: f32 = 14.0;
-const HOT: Color32 = Color32::from_rgb(0x5d, 0x66, 0x7a);
 
 const UNTILS: [(&str, &str); 5] = [
     ("tools", "the tools lane is empty"),
@@ -85,9 +81,10 @@ impl Spec {
     }
 
     fn corner(&self, ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let key = ui.scope_id().with(self.key);
         let mut v = Self::held(ui, key).unwrap_or(self.value);
-        ui.label(RichText::new("Sharp").color(TEXT3));
+        ui.label(RichText::new("Sharp").color(t.faint));
         ui.spacing_mut().slider_width = 92.0;
         let res = ui.add(
             Slider::new(&mut v, self.lo..=self.hi)
@@ -95,8 +92,8 @@ impl Spec {
                 .show_value(false)
                 .trailing_fill(true),
         );
-        ui.label(RichText::new("Soft").color(TEXT3));
-        ui.label(RichText::new(tenth(v)).color(TEXT));
+        ui.label(RichText::new("Soft").color(t.faint));
+        ui.label(RichText::new(tenth(v)).color(t.text));
         res.widget_info(|| WidgetInfo::slider(true, v, self.label));
         self.dragging(ui, b, &res, key, v);
         if res.changed() && !res.dragged() && !res.drag_stopped() {
@@ -111,6 +108,7 @@ impl Spec {
     }
 
     fn field_edit(&self, ui: &mut Ui, amber: bool, read_only: bool) -> Option<f64> {
+        let t = theme::tokens(ui.ctx());
         let key = ui.scope_id().with(self.key);
         let mut v = Self::held(ui, key).unwrap_or(self.value);
         let (rect, _) = ui.allocate_exact_size(vec2(FIELD, CONTROL_HIGH), Sense::hover());
@@ -130,22 +128,22 @@ impl Spec {
         if read_only {
             let label = format!("+{}\u{a0}%", tenth(self.value));
             inner.centered_and_justified(|ui| {
-                ui.label(RichText::new(label).color(TEXT2));
+                ui.label(RichText::new(label).color(t.muted));
             });
             ui.painter().set(
                 frame,
                 Shape::Rect(egui::epaint::RectShape::new(
                     rect,
                     round,
-                    RAISED,
-                    Stroke::new(1.0, LINE),
+                    t.raised,
+                    Stroke::new(1.0, t.edge),
                     StrokeKind::Inside,
                 )),
             );
             return None;
         }
         if amber {
-            inner.visuals_mut().override_text_color = Some(AMBER);
+            inner.visuals_mut().override_text_color = Some(t.amber);
         }
         let is_spend = self.key == "spend";
         let shown = DragValue::new(&mut v)
@@ -176,10 +174,10 @@ impl Spec {
         let kept = Self::typed(ui, &res);
         let focus = ui.memory(|m| m.has_focus(res.id));
         let (fill, edge) = match (focus, amber, res.hovered()) {
-            (true, _, _) => (SURFACE, ACCENT),
-            (_, true, _) => (RAISED, AMBER),
-            (_, _, true) => (RAISED, HOT),
-            _ => (RAISED, LINE),
+            (true, _, _) => (t.bg, t.blue),
+            (_, true, _) => (t.raised, t.amber),
+            (_, _, true) => (t.raised, t.raised_edge),
+            _ => (t.raised, t.edge),
         };
         ui.painter().set(
             frame,
@@ -227,6 +225,7 @@ impl Spec {
     }
 
     fn arrows(&self, ui: &mut Ui, field: Rect) -> f64 {
+        let t = theme::tokens(ui.ctx());
         let up = Rect::from_min_max(field.right_top() - vec2(ARROWS, 0.0), field.right_center());
         let down = Rect::from_min_max(
             field.right_center() - vec2(ARROWS, 0.0),
@@ -239,14 +238,11 @@ impl Spec {
                 WidgetInfo::labeled(Role::Button, true, format!("{} {name}", self.label))
             });
             if res.hovered() {
-                ui.painter().rect_filled(
-                    r.shrink(1.0),
-                    CornerRadius::same(2),
-                    Color32::from_white_alpha(18),
-                );
+                ui.painter()
+                    .rect_filled(r.shrink(1.0), CornerRadius::same(2), t.hover);
             }
             icon.image(10.0)
-                .tint(TEXT2)
+                .tint(t.muted)
                 .paint_at(ui, Rect::from_center_size(r.center(), vec2(10.0, 10.0)));
             if res.clicked() {
                 by = way;
@@ -483,6 +479,7 @@ fn write_spend(
 }
 
 fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
+    let t = theme::tokens(ui.ctx());
     let now = now_ms(u, tz);
     let slope = sloping(&u.gate, now);
     let active = s.value > 0.0;
@@ -517,16 +514,16 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
     if slope {
         if let Some(end) = end_ms(&u.gate) {
             let gone = when_hm(end + SLOPE_MS, tz);
-            ui.label(RichText::new(format!("sloping back, gone at {gone}")).color(TEXT3));
+            ui.label(RichText::new(format!("sloping back, gone at {gone}")).color(t.faint));
         }
         return;
     }
-    ui.label(RichText::new("until").color(TEXT3));
+    ui.label(RichText::new("until").color(t.faint));
     let labels: Vec<&str> = UNTILS.iter().map(|(_, l)| *l).collect();
     let picked = ui
         .scope(|ui| {
             if !active && refused.is_none() {
-                ui.visuals_mut().override_text_color = Some(TEXT3);
+                ui.visuals_mut().override_text_color = Some(t.faint);
             }
             Controls::dropdown(ui, "spend until", until_label(&until), &labels, &[])
         })
@@ -578,21 +575,21 @@ fn spend_row(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone, s: &Spec) {
                 write_spend(ui, b, u, s, u.gate.spend, "time", Some(at));
             }
         }
-        ui.label(RichText::new(in_words(now, target_ms)).color(TEXT3));
+        ui.label(RichText::new(in_words(now, target_ms)).color(t.faint));
         return;
     }
     if let Some(why) = refused {
-        ui.label(RichText::new(why).color(RED));
+        ui.label(RichText::new(why).color(t.red));
     } else if active {
         let (count, eta) = lane_eta(&b.read, u, &until, tz);
         let status = match eta {
             Some(at) => format!("{count} left, about {}", when_hm(at, tz)),
             None => format!("{count} left"),
         };
-        ui.label(RichText::new(status).color(TEXT3));
+        ui.label(RichText::new(status).color(t.faint));
     }
     if let Some(why) = &s.bad {
-        ui.label(RichText::new(why).color(RED));
+        ui.label(RichText::new(why).color(t.red));
     }
 }
 
@@ -602,6 +599,7 @@ pub(crate) fn snap(n: f64, step: f64) -> f64 {
 }
 
 pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
+    let t = theme::tokens(ui.ctx());
     let specs = specs(u.gate.mode, u, tz);
     if specs.is_empty() {
         Limits::light(ui.ctx(), None);
@@ -611,7 +609,7 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
     crate::parts::grid(ui, "gate rows", 2, |ui| {
         for s in specs {
             let label = ui
-                .add(Label::new(RichText::new(s.label).color(TEXT2)).sense(Sense::hover()))
+                .add(Label::new(RichText::new(s.label).color(t.muted)).sense(Sense::hover()))
                 .on_hover_text(s.hover);
             let row = ui
                 .horizontal(|ui| {
@@ -622,12 +620,12 @@ pub fn grid(ui: &mut Ui, b: &mut Board, u: &Usage, tz: &TimeZone) {
                         s.control(ui, b);
                         ui.scope(|ui| {
                             ui.spacing_mut().item_spacing.x = 4.0;
-                            ui.label(RichText::new(&s.note).color(TEXT3));
+                            ui.label(RichText::new(&s.note).color(t.faint));
                             if let Some(then) = &s.then {
-                                ui.label(RichText::new(then).color(Tone::Good.colour()));
+                                ui.label(RichText::new(then).color(Tone::Green.colour(t)));
                             }
                             if let Some(why) = &s.bad {
-                                ui.label(RichText::new(why).color(RED));
+                                ui.label(RichText::new(why).color(t.red));
                             }
                         });
                     }

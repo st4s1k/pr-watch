@@ -9,10 +9,10 @@ use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::run::{cmd, now_iso, Cmd};
 use crate::tables::{PauseMark, Row};
-use crate::theme::{regular, semibold, Tone, BODY, RED, SMALL, TEXT, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
 use serde_json::Value;
 
 const BY_YOU: &str = "parked by you";
@@ -97,20 +97,23 @@ impl LaneCmd {
                     b.suite = None;
                 }
             },
-            |ui, b| match &log {
-                Err(why) => quiet(ui, why.as_str(), RED),
-                Ok(log) => {
-                    for failure in &log.failed {
-                        cut(ui, &failure.name, semibold(BODY), TEXT);
-                        failure
-                            .lines
-                            .iter()
-                            .for_each(|line| drop(cut(ui, line, regular(SMALL), TEXT3)));
+            |ui, b| {
+                let t = theme::tokens(ui.ctx());
+                match &log {
+                    Err(why) => quiet(ui, why.as_str(), t.red),
+                    Ok(log) => {
+                        for failure in &log.failed {
+                            cut(ui, &failure.name, semibold(BODY), t.text);
+                            failure
+                                .lines
+                                .iter()
+                                .for_each(|line| drop(cut(ui, line, regular(SMALL), t.faint)));
+                        }
+                        if log.log.is_empty() && log.failed.is_empty() {
+                            quiet(ui, "no lines yet", t.faint);
+                        }
+                        parts::log_box(ui, b, "Suite log", &log.log, live);
                     }
-                    if log.log.is_empty() && log.failed.is_empty() {
-                        quiet(ui, "no lines yet", TEXT3);
-                    }
-                    parts::log_box(ui, b, "Suite log", &log.log, live);
                 }
             },
         );
@@ -165,6 +168,7 @@ impl LaneCmd {
     }
 
     pub fn worker_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
+        let t = theme::tokens(ui.ctx());
         let own = if l.key == "queue" { "" } else { l.key };
         let n = crate::read::settings(&b.read)
             .lanes
@@ -185,7 +189,7 @@ impl LaneCmd {
             Kind::Plain,
             steps,
         );
-        ui.label(RichText::new(n.to_string()).color(TEXT2));
+        ui.label(RichText::new(n.to_string()).color(t.muted));
         Controls::quiet_tip(
             ui,
             b,
@@ -198,9 +202,9 @@ impl LaneCmd {
             (n < 2).then_some("One worker is the least."),
             set(n.saturating_sub(1).max(1)),
         );
-        ui.label(RichText::new("Workers").color(TEXT2));
+        ui.label(RichText::new("Workers").color(t.muted));
         if let Some(words) = LaneHead::short_workers(&b.read, l) {
-            ui.label(RichText::new(words).color(Tone::Warn.colour()));
+            ui.label(RichText::new(words).color(Tone::Amber.colour(t)));
         }
     }
 }

@@ -6,8 +6,8 @@ use prw_dev::flightfacts::FlightFacts;
 use prw_dev::reader::flight::{Flight, InFlight};
 use prw_dev::reader::items::{Kind, Size};
 use prw_dev::reader::queue::QueueRow;
-use prw_dev::theme::{regular, BODY};
 use prw_dev::Board;
+use prw_ui::theme::{regular, BODY};
 use serde_json::Value;
 
 const TABLE_MD: &str = "\

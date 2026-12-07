@@ -1,7 +1,7 @@
 use crate::parts::pill;
 use crate::reader::items::Priority;
-use crate::theme::Tone;
 use eframe::egui::Ui;
+use prw_ui::theme::Tone;
 
 const FAINT: f32 = 0.55;
 
@@ -10,9 +10,9 @@ pub(crate) struct PriorityPill(pub Priority);
 impl PriorityPill {
     pub(crate) fn tone(&self) -> Tone {
         match self.0 {
-            Priority::Urgent => Tone::Bad,
-            Priority::High => Tone::Vip,
-            Priority::Medium | Priority::Low => Tone::Plain,
+            Priority::Urgent => Tone::Red,
+            Priority::High => Tone::Violet,
+            Priority::Medium | Priority::Low => Tone::Muted,
         }
     }
 

@@ -74,7 +74,7 @@ fn single_line_button_max(ctx: &egui::Context) -> f32 {
 }
 
 fn set_up(ctx: &egui::Context) {
-    prw_dev::theme::style(ctx);
+    prw_ui::theme::install(ctx, &prw_ui::theme::SPRING_NIGHT);
     prw_dev::fonts::Fonts::install(ctx);
     egui_extras::install_image_loaders(ctx);
 }

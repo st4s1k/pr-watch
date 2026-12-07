@@ -2,29 +2,26 @@ use crate::cards::{part, section, Column, Head};
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
-use crate::theme::{
-    regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH, STRIPE, TEXT, TEXT2, TEXT3,
-};
 use crate::topics::{grouped, open, state_label, state_order, state_word, Topic};
 use crate::Board;
 use eframe::egui::{
-    self, vec2, Align, Color32, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui,
-    UiBuilder,
+    self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
 };
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH};
 
 struct StateStyle {
-    title: Option<Color32>,
+    title: Option<Tone>,
     tone: Tone,
 }
 
 fn state_style(word: &str) -> StateStyle {
     match word {
         "asking" => StateStyle {
-            title: Some(Tone::Warn.colour()),
-            tone: Tone::Warn,
+            title: Some(Tone::Amber),
+            tone: Tone::Amber,
         },
         "waiting" => StateStyle {
-            title: Some(TEXT3),
+            title: Some(Tone::Muted),
             tone: Tone::Plain,
         },
         _ => StateStyle {
@@ -45,13 +42,9 @@ impl StateGroup {
     }
 
     fn head<'a>(&'a self, key: &'a str) -> Head<'a> {
-        let mut head = Head::new(key, state_label(&self.word))
+        Head::new(key, state_label(&self.word))
             .column(Column::Full)
-            .facts(vec![fact(self.topics.len(), "", Tone::Plain)]);
-        if let Some(colour) = state_style(&self.word).title {
-            head = head.title_colour(colour);
-        }
-        head
+            .facts(vec![fact(self.topics.len(), "", Tone::Plain)])
     }
 }
 
@@ -91,7 +84,7 @@ impl TopicsCard {
             .chain(counts.into_iter().map(|(w, n)| {
                 let style = state_style(w);
                 Fact {
-                    lit: style.tone == Tone::Warn,
+                    lit: style.tone == Tone::Amber,
                     ..fact(n, state_label(w), style.tone)
                 }
             }))
@@ -116,11 +109,12 @@ impl TopicsCard {
     }
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
+        let t = theme::tokens(ui.ctx());
         let Some(tools) = b.tools.clone() else {
             ui.add(Label::new(
                 RichText::new("No open topics.")
                     .font(regular(BODY))
-                    .color(TEXT3),
+                    .color(t.faint),
             ));
             return;
         };
@@ -131,7 +125,7 @@ impl TopicsCard {
             ui.add(Label::new(
                 RichText::new("No open topics.")
                     .font(regular(BODY))
-                    .color(TEXT3),
+                    .color(t.faint),
             ));
             return;
         }
@@ -140,7 +134,10 @@ impl TopicsCard {
             if group.word != "asking" {
                 Self::fold_first(b, &key);
             }
-            let head = group.head(&key);
+            let mut head = group.head(&key);
+            if let Some(tone) = state_style(&group.word).title {
+                head = head.title_colour(tone.colour(t));
+            }
             part(
                 ui,
                 b,
@@ -167,6 +164,7 @@ impl TopicsCard {
     }
 
     fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
+        let tok = theme::tokens(ui.ctx());
         let open = b
             .opened
             .as_ref()
@@ -181,7 +179,7 @@ impl TopicsCard {
             )
         });
         if res.hovered() || open {
-            ui.painter().rect_filled(rect, CONTROL_CORNER, STRIPE);
+            ui.painter().rect_filled(rect, CONTROL_CORNER, tok.stripe);
         }
         let mut inner = ui.new_child(
             UiBuilder::new()
@@ -193,10 +191,12 @@ impl TopicsCard {
             PriorityPill(level).show(&mut inner);
         }
         inner.add(
-            Label::new(RichText::new(&t.name).font(semibold(BODY)).color(TEXT))
+            Label::new(RichText::new(&t.name).font(semibold(BODY)).color(tok.text))
                 .wrap_mode(TextWrapMode::Extend),
         );
-        inner.add(Label::new(RichText::new(&t.line).font(regular(BODY)).color(TEXT2)).truncate());
+        inner.add(
+            Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted)).truncate(),
+        );
         if res.clicked() {
             b.opened = (!open).then(|| (Self::KEY.to_string(), t.stem.clone()));
         }
@@ -206,12 +206,13 @@ impl TopicsCard {
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.add(
-                        Label::new(RichText::new(&t.line).font(regular(BODY)).color(TEXT)).wrap(),
+                        Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.text))
+                            .wrap(),
                     );
                     ui.add(Label::new(
                         RichText::new(format!("~/.pr-watch-dev/topics/{}.md", t.stem))
                             .font(regular(BODY))
-                            .color(TEXT3),
+                            .color(tok.faint),
                     ));
                 });
         }

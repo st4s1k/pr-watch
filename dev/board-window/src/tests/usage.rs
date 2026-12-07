@@ -2,8 +2,8 @@ use super::*;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
-use crate::theme::{regular, BODY, RED, VIOLET};
 use eframe::egui::vec2;
+use prw_ui::theme::{regular, BODY, SPRING_NIGHT};
 
 #[test]
 fn pr_watch_with_no_use_says_0_never_minus_0() {
@@ -44,12 +44,12 @@ fn pr_watch_with_no_use_says_0_never_minus_0() {
 fn the_week_takes_its_tone_from_the_number_only() {
     for held in [false, true] {
         for (used, want) in [
-            (58.8, Tone::Bad),
-            (55.1, Tone::Bad),
-            (55.0, Tone::Warn),
-            (53.0, Tone::Warn),
-            (50.0, Tone::Plain),
-            (40.0, Tone::Plain),
+            (58.8, Tone::Red),
+            (55.1, Tone::Red),
+            (55.0, Tone::Amber),
+            (53.0, Tone::Amber),
+            (50.0, Tone::Muted),
+            (40.0, Tone::Muted),
         ] {
             let line = Line {
                 week_used: Some(used),
@@ -67,7 +67,7 @@ fn the_week_takes_its_tone_from_the_number_only() {
     }
     assert_eq!(
         UsageCard::tone(&Usage::default()),
-        Tone::Plain,
+        Tone::Muted,
         "no line: no claim"
     );
 }
@@ -250,7 +250,7 @@ fn the_credit_counts_this_weeks_sessions_only() {
         credit: Ok(Some(c)),
         ..Usage::default()
     };
-    let rows = UsageCard::source_rows(&u, true);
+    let rows = UsageCard::source_rows(&u, true, &SPRING_NIGHT);
     assert_eq!(rows[0].words, "$0.30 this week · $137.24 since on");
 }
 
@@ -264,18 +264,25 @@ fn a_credit_file_with_a_bad_session_says_why() {
             ..Usage::default()
         },
         false,
+        &SPRING_NIGHT,
     );
     assert_eq!(
         (rows[0].name.as_str(), rows[0].colour),
-        ("Claude API credit", RED)
+        ("Claude API credit", SPRING_NIGHT.red)
     );
 }
 
 #[test]
 fn the_credit_row_shows_while_on_or_spent_this_week() {
-    assert!(UsageCard::source_rows(&with_credit(0.0), false).is_empty());
-    assert_eq!(UsageCard::source_rows(&with_credit(0.3), false).len(), 1);
-    assert_eq!(UsageCard::source_rows(&with_credit(0.0), true).len(), 1);
+    assert!(UsageCard::source_rows(&with_credit(0.0), false, &SPRING_NIGHT).is_empty());
+    assert_eq!(
+        UsageCard::source_rows(&with_credit(0.3), false, &SPRING_NIGHT).len(),
+        1
+    );
+    assert_eq!(
+        UsageCard::source_rows(&with_credit(0.0), true, &SPRING_NIGHT).len(),
+        1
+    );
 }
 
 #[test]
@@ -292,12 +299,13 @@ fn extra_usage_says_dollars_of_the_cap() {
                 ..Usage::default()
             },
             false,
+            &SPRING_NIGHT,
         )
     };
     let rows = of(Some(12.4), Some(50.0));
     assert_eq!(
         (rows[0].words.as_str(), rows[0].colour),
-        ("$12.40 of $50 this month · 25 %", VIOLET)
+        ("$12.40 of $50 this month · 25 %", SPRING_NIGHT.violet)
     );
     assert_eq!(of(Some(12.4), None)[0].words, "$12.40 this month");
     assert!(of(None, None).is_empty());
@@ -328,12 +336,12 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
             ..Usage::default()
         };
         let mut shown = if rows {
-            UsageCard::source_rows(&u, true)
+            UsageCard::source_rows(&u, true, &SPRING_NIGHT)
         } else {
             vec![]
         };
         if rows {
-            shown.extend(UsageCard::agy_rows(true, None));
+            shown.extend(UsageCard::agy_rows(true, None, &SPRING_NIGHT));
         }
         let mut h = egui_kittest::Harness::builder()
             .with_size(vec2(600.0, 160.0))
@@ -355,13 +363,13 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
 
 #[test]
 fn the_antigravity_row_shows_not_read_yet_before_the_first_read() {
-    let rows = UsageCard::agy_rows(true, None);
+    let rows = UsageCard::agy_rows(true, None, &SPRING_NIGHT);
     let said: Vec<_> = rows
         .iter()
         .map(|r| (r.name.as_str(), r.words.as_str(), r.colour))
         .collect();
-    assert_eq!(said, [("Antigravity", "not read yet", TEXT3)]);
-    assert!(UsageCard::agy_rows(false, None).is_empty());
+    assert_eq!(said, [("Antigravity", "not read yet", SPRING_NIGHT.faint)]);
+    assert!(UsageCard::agy_rows(false, None, &SPRING_NIGHT).is_empty());
 }
 
 fn gemini_settings() -> Settings {
@@ -457,7 +465,7 @@ fn claude_row_formats_week_window_and_reset() {
         line: Ok(line),
         ..Usage::default()
     };
-    let row = UsageCard::claude_row(&u);
+    let row = UsageCard::claude_row(&u, &SPRING_NIGHT);
     assert_eq!(row.name, "Claude");
     assert_eq!(
         row.words,
@@ -471,11 +479,11 @@ fn empty_pool_row_shows_back_day_and_time() {
     let tz = TimeZone::system();
     let at = Timestamp::from_second(q.at).unwrap();
     let back = When::ends("2026-12-11T15:02:00Z".parse().unwrap(), at, &tz, "");
-    let rows = UsageCard::agy_rows_except(true, Some(&q), Some(Pool::Gemini));
+    let rows = UsageCard::agy_rows_except(true, Some(&q), Some(Pool::Gemini), &SPRING_NIGHT);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name, "Antigravity Claude");
     assert_eq!(rows[0].words, format!("0 % week left · back {back}"));
-    assert_eq!(rows[0].colour, RED);
+    assert_eq!(rows[0].colour, SPRING_NIGHT.red);
 }
 
 #[test]
@@ -564,7 +572,7 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
             let plot = WeekPlot {
                 id: "narrow-axis-tag",
                 top: 100.0,
-                week_colour: TEXT2,
+                week_colour: SPRING_NIGHT.muted,
                 day_marks: WeekAxis::days(),
                 lit_day: None,
                 staircase: vec![],
@@ -588,7 +596,7 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
                 lit_line: None,
                 tags: vec![AxisTag {
                     words: "7.7 % until 07:00".into(),
-                    colour: RED,
+                    colour: SPRING_NIGHT.red,
                     y: 40.0,
                 }],
             };

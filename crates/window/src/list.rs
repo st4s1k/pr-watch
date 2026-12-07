@@ -18,7 +18,7 @@ use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::parts;
 use prw_ui::spin::Spin;
-use prw_ui::theme::{self, board::Tone as BoardTone, Palette, Tone};
+use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, FoldNote};
 
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -288,7 +288,7 @@ impl List<'_> {
                     |ui| {
                         parts::callout(
                             ui,
-                            BoardTone::Bad,
+                            Tone::Red,
                             Icon::Warning.image(theme::ICON).tint(t.red),
                             line,
                             sub,

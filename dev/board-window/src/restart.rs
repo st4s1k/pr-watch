@@ -1,11 +1,11 @@
 use crate::controls;
 use crate::run::{cmd, Then};
-use crate::theme::{regular, ACCENT, BODY, ICON_BOX, RED, SMALL, TEXT2, TEXT3};
 use crate::tips::Tips;
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{self, pos2, vec2, Align, Layout, Pos2, RichText, Ui, Vec2};
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, BODY, ICON_BOX, SMALL};
 use std::path::Path;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -103,10 +103,11 @@ pub fn auto(b: &Board) -> Option<bool> {
 }
 
 pub fn button(ui: &mut Ui, b: &mut Board) {
+    let t = theme::tokens(ui.ctx());
     let newer = b.restart.newer.get() == Some(true);
     let auto = auto(b);
     if b.restart.building {
-        ui.add_enabled_ui(false, |ui| face(ui, "Building…", TEXT3));
+        ui.add_enabled_ui(false, |ui| face(ui, "Building…", t.faint));
         return;
     }
     let words = if auto == Some(false) {
@@ -114,7 +115,7 @@ pub fn button(ui: &mut Ui, b: &mut Board) {
     } else {
         "Update"
     };
-    let r = face(ui, words, if newer { ACCENT } else { TEXT2 });
+    let r = face(ui, words, if newer { t.blue } else { t.muted });
     egui::Popup::from_toggle_button_response(&r)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .gap(3.0)
@@ -123,10 +124,11 @@ pub fn button(ui: &mut Ui, b: &mut Board) {
 }
 
 fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
+    let t = theme::tokens(ui.ctx());
     ui.set_width(240.0);
     let failed = b.restart.failed;
     if failed {
-        ui.label(RichText::new("The last build failed. Update tries again.").color(RED));
+        ui.label(RichText::new("The last build failed. Update tries again.").color(t.red));
     } else {
         ui.label(if newer {
             "A newer devboard is ready."
@@ -146,11 +148,11 @@ fn popup(ui: &mut Ui, b: &mut Board, newer: bool, auto: bool) {
     ui.label(
         RichText::new("Restarts this window by itself when newer code is ready.")
             .font(regular(SMALL))
-            .color(TEXT3),
+            .color(t.faint),
     );
     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
         let button =
-            prw_ui::controls::image_button(Icon::Refresh.image(ICON_BOX).tint(TEXT2), "Update")
+            prw_ui::controls::image_button(Icon::Refresh.image(ICON_BOX).tint(t.muted), "Update")
                 .image_tint_follows_text_color(true);
         let soon = due(
             newer,

@@ -10,10 +10,10 @@ use crate::reader::items::{Kind, Priority, Size};
 use crate::reader::queue::QueueRow;
 use crate::rowmenu::PRIORITY;
 use crate::tables::{col, table, Cell, Col, PauseMark, Row, Table};
-use crate::theme::Tone;
 use crate::Board;
 use eframe::egui::Ui;
 use prw_ui::icons::Icon;
+use prw_ui::theme::Tone;
 
 const QUEUE: [Col; 9] = [
     col("#", Cell::Number),
@@ -85,7 +85,7 @@ impl QueueCard {
             }
         }
         if !l.queue.bad.is_empty() {
-            facts.push(fact(l.queue.bad.len(), "not read", Tone::Bad));
+            facts.push(fact(l.queue.bad.len(), "not read", Tone::Red));
         }
         let (wait, yours) = (gate_wait(l), LaneCmd::pause_at(l, &b.read, &next));
         let ids: Vec<&str> = next.iter().map(|x| x.id.as_str()).collect();

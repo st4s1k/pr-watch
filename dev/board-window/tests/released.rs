@@ -325,7 +325,7 @@ fn a_git_that_fails_is_red() {
         .iter()
         .find(|x| x.words.starts_with("Released: git log of main failed"))
         .expect("the reason is drawn");
-    assert_eq!(red.colour, prw_dev::theme::RED);
+    assert_eq!(red.colour, prw_ui::theme::SPRING_NIGHT.red);
     assert!(
         texts.iter().any(|x| x.words == "not read"),
         "the head says what it could not read"

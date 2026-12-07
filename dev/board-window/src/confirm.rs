@@ -1,11 +1,10 @@
 use crate::controls::Kind;
 use crate::run::Cmd;
-use crate::theme::ICON_BOX;
 use crate::Board;
 use eframe::egui::{self, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
-use prw_ui::theme::DEVBOARD;
+use prw_ui::theme::{self, ICON_BOX};
 
 #[derive(Clone)]
 pub struct Ask {
@@ -68,10 +67,8 @@ pub fn show_ctx(ctx: &egui::Context, b: &mut Board) {
     let Some(mut asked) = ctx.data(|d| d.get_temp::<Ask>(slot())) else {
         return;
     };
-    let icon = asked
-        .icon
-        .image(ICON_BOX)
-        .tint(Kind::Danger.colour(&DEVBOARD));
+    let t = theme::tokens(ctx);
+    let icon = asked.icon.image(ICON_BOX).tint(Kind::Danger.colour(t));
     let question = Question {
         title: &asked.title,
         lines: &asked.lines,

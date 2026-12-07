@@ -193,6 +193,5 @@ Surfaces and panels
 
 ## The devboard
 
-The page covers the app. The devboard shares only these behaviour rules. A dangerous press asks first. A vague
-button has a hover text. Every row is shown. Amber is yours, blue runs, red is broken, green is done. The
-devboard's values stay in `dev/board-window/src/theme.rs`.
+The dev panes draw with `prw-ui` widgets and the active app theme tokens. A dangerous press asks first.
+A vague button has a hover text. Every row is shown. Amber is yours, blue runs, red is broken, green is done.

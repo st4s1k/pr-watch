@@ -1,10 +1,10 @@
 use crate::reader::items::Priority;
 use crate::rowmenu::PRIORITY;
 use crate::tables::{Row, Table};
-use crate::theme::ACCENT;
 use crate::Board;
 use eframe::egui::{Response, Sense, Stroke};
 use egui_extras::TableBuilder;
+use prw_ui::theme;
 
 #[derive(Clone)]
 struct Dragged {
@@ -48,10 +48,11 @@ impl DragRow {
                 } else {
                     res.rect.top()
                 };
+                let t = theme::tokens(&res.ctx);
                 res.ctx.layer_painter(res.layer_id).hline(
                     res.rect.x_range(),
                     edge,
-                    Stroke::new(2.0, ACCENT),
+                    Stroke::new(2.0, t.blue),
                 );
             }
         }

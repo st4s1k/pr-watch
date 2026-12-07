@@ -8,9 +8,9 @@ use crate::reader::itemcosts::{History, SizeRow};
 use crate::reader::sources::Step;
 use crate::sources::Sources;
 use crate::tables::{col, nothing, table, Cell, Col, Row, Table};
-use crate::theme::{Tone, TEXT2, TEXT3};
 use crate::Board;
 use eframe::egui::{RichText, Ui};
+use prw_ui::theme::{self, Tone};
 use std::collections::BTreeMap;
 
 pub const ESTIMATES_SOURCE: &str = "estimates source";
@@ -88,8 +88,9 @@ impl CostTable {
     }
 
     fn body(ui: &mut Ui, b: &mut Board, rows: &[SizeRow], histories: &BTreeMap<Step, History>) {
+        let tok = theme::tokens(ui.ctx());
         if rows.is_empty() {
-            ui.label(RichText::new(NONE).color(TEXT3));
+            ui.label(RichText::new(NONE).color(tok.faint));
             return;
         }
         let current = Sources::in_use(&read::settings(&b.read));
@@ -113,7 +114,7 @@ impl CostTable {
             }
         }
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Source").color(TEXT2));
+            ui.label(RichText::new("Source").color(tok.muted));
             if let Some(name) =
                 Controls::dropdown(ui, ESTIMATES_SOURCE, picked.short_name(), &options, &notes)
             {
@@ -170,7 +171,7 @@ impl CostTable {
                     "No item shipped on {} in 14 days.",
                     picked.short_name()
                 ))
-                .color(TEXT3),
+                .color(tok.faint),
             );
         }
     }

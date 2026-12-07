@@ -4,9 +4,9 @@ use crate::links::Links;
 use crate::reader::parts::{PartLine, PartMark};
 use crate::reader::partsrow::PartsRow;
 use crate::tables::{self, col, table, Cell, Row, Table};
-use crate::theme::TEXT3;
 use crate::Board;
 use eframe::egui::{RichText, Ui};
+use prw_ui::theme;
 
 const COLUMNS: [tables::Col; 5] = [
     col("#", Cell::Mark),
@@ -28,8 +28,9 @@ fn when(l: &PartLine, since: &str) -> String {
 }
 
 fn said_ended(ui: &mut Ui, p: &PartsRow) {
+    let t = theme::tokens(ui.ctx());
     for line in &p.ended {
-        ui.label(RichText::new(line).color(TEXT3));
+        ui.label(RichText::new(line).color(t.faint));
     }
 }
 
@@ -78,11 +79,12 @@ impl PartsList<'_> {
         if !self.in_row && b.later_seen.insert(key.clone()) && !b.touched.contains_key(&key) {
             b.folded.insert(key.clone());
         }
+        let t = theme::tokens(ui.ctx());
         let terse = !b.folded.contains(&key) && !p.queued;
         let (head, before, after) = p.words(terse);
         let said = |ui: &mut Ui, words: &str| {
             if !words.is_empty() {
-                ui.label(RichText::new(words.trim_start()).color(TEXT3));
+                ui.label(RichText::new(words.trim_start()).color(t.faint));
             }
         };
         let rest = |ui: &mut Ui| {

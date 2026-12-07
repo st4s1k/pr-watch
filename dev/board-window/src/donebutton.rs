@@ -1,8 +1,8 @@
 use crate::lanehead::LaneHead;
 use crate::read::Lane;
-use crate::theme::{regular, semibold, BODY};
 use crate::widths::Widths;
 use eframe::egui::{self, Popup, PopupCloseBehavior, RichText, Ui};
+use prw_ui::theme::{regular, semibold, BODY};
 use serde_json::Value;
 
 #[derive(Debug, PartialEq)]

@@ -5,29 +5,28 @@ use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
 use crate::read::{list, num, point, points};
 use crate::reader::usage::Usage;
-use crate::theme::{
-    regular, semibold, Tone, AMBER, BUILDS, GREEN, LINE, PRWATCH, RED, SESSIONS, SMALL, SURFACE,
-    TEXT, TEXT2, TEXT3, VIOLET,
-};
 use crate::usage::{legend, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::whole::Whole;
 use crate::Board;
-use eframe::egui::{self, Align, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Color32, Layout, RichText, Ui};
 use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints,
     Points, VLine,
 };
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
+use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY, SMALL};
 use serde_json::Value;
 
-pub const WHO: [(&str, &str, egui::Color32); 3] = [
-    ("Builds", "builds", BUILDS),
-    ("PR Watch", "prwatch", PRWATCH),
-    ("Your sessions", "sessions", SESSIONS),
-];
+fn who(t: &Palette) -> [(&'static str, &'static str, Color32); 3] {
+    [
+        ("Builds", "builds", t.builds),
+        ("PR Watch", "prwatch", t.prwatch),
+        ("Your sessions", "sessions", t.sessions),
+    ]
+}
 
 const CHART_HIGH: f32 = 230.0;
 const Y_LABEL_FULL: f32 = 14.0;
@@ -41,6 +40,7 @@ impl DayView {
     }
 
     pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
+        let t = theme::tokens(ui.ctx());
         let days = list(&u.chart["days"]).to_vec();
         let at = days
             .iter()
@@ -48,39 +48,39 @@ impl DayView {
             .or_else(|| days.iter().position(|d| d["today"].as_bool() == Some(true)))
             .or(days.len().checked_sub(1));
         let Some(i) = at else {
-            ui.label(RichText::new("The day's hours are not read yet.").color(TEXT3));
+            ui.label(RichText::new("The day's hours are not read yet.").color(t.faint));
             ui.horizontal_wrapped(|ui| UsageCard::mode_pick(ui, b, u));
             return;
         };
         let d = &days[i];
         Self::nav(ui, b, u, &days, i);
         ui.horizontal_wrapped(|ui| {
-            let mut marks: Vec<Swatch> = WHO
+            let mut marks: Vec<Swatch> = who(t)
                 .iter()
                 .map(|(name, _, colour)| Swatch::band(*name, *colour))
                 .collect();
             marks.extend([
-                Swatch::line("Calendar", TEXT3),
-                Swatch::dashed("The week allows", TEXT2),
+                Swatch::line("Calendar", t.faint),
+                Swatch::dashed("The week allows", t.muted),
             ]);
             if Self::has_week_from_now(d) {
                 marks.push(Swatch::dotted(
                     "Week from now",
-                    UsageCard::tone(u).colour().gamma_multiply(0.8),
+                    UsageCard::tone(u).colour(t).gamma_multiply(0.8),
                 ));
             }
             let high = num(d, "high");
             if !DayScale::runs(&points(&d["extra"]), num(d, "floor"), high).is_empty() {
-                marks.push(Swatch::line(WeekChart::extra_name(u), VIOLET));
+                marks.push(Swatch::line(WeekChart::extra_name(u), t.violet));
             }
             if !DayScale::runs(&DayScale::steps(d), num(d, "floor"), high).is_empty() {
-                marks.push(Swatch::dashed("Builds stop", RED));
+                marks.push(Swatch::dashed("Builds stop", t.red));
             }
             legend(ui, &marks);
         });
         Self::chart(ui, u, d);
         if let Some(words) = Self::calendar_under(d) {
-            ui.label(RichText::new(words).color(TEXT3));
+            ui.label(RichText::new(words).color(t.faint));
         }
         if d["today"].as_bool() == Some(true) {
             ui.add_space(4.0);
@@ -106,6 +106,7 @@ impl DayView {
     }
 
     fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
+        let t = theme::tokens(ui.ctx());
         ui.horizontal(|ui| {
             UsageCard::chart_pick(ui, b);
             UsageCard::mode_pick(ui, b, u);
@@ -126,8 +127,8 @@ impl DayView {
                     "{}, {first}:00 to {first}:00",
                     WeekChart::day_name(u, &days[i])
                 ))
-                .font(semibold(crate::theme::BODY))
-                .color(TEXT),
+                .font(semibold(BODY))
+                .color(t.text),
             );
             if let Some(after) = days.get(i + 1) {
                 if Controls::walk(ui, Icon::Right, &short(after), false) {
@@ -144,15 +145,17 @@ impl DayView {
     }
 
     fn pace(ui: &mut Ui, d: &Value) {
+        let t = theme::tokens(ui.ctx());
         let end = format!("{}:00", WeekAxis::hour(0));
         let words = match point(&d["cross"]) {
             Some(_) => "At this week's pace, the week runs out within this day.".to_string(),
             None => format!("At this week's pace, the week lasts past {end}, this day's end."),
         };
-        ui.label(RichText::new(words).color(TEXT3));
+        ui.label(RichText::new(words).color(t.faint));
     }
 
     fn room(ui: &mut Ui, u: &Usage, d: &Value) {
+        let t = theme::tokens(ui.ctx());
         let r = &d["room"];
         if !r.is_object() {
             return;
@@ -166,62 +169,64 @@ impl DayView {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
             if r["fits"].as_bool() == Some(true) {
-                ui.label(RichText::new("The next build fits").color(Tone::Good.colour()));
-                ui.label(RichText::new(format!("under the builds' line: {size}.")).color(TEXT3));
+                ui.label(RichText::new("The next build fits").color(Tone::Green.colour(t)));
+                ui.label(RichText::new(format!("under the builds' line: {size}.")).color(t.faint));
                 return;
             }
             let at = r["at"]
                 .as_f64()
                 .and_then(|ms| WeekAxis::x_at(ms, u.series().map_or("", |s| s.start.as_str())));
-            ui.label(RichText::new("The next build waits").color(RED));
+            ui.label(RichText::new("The next build waits").color(t.red));
             if let Some(x) = at {
-                ui.label(RichText::new("till").color(TEXT3));
+                ui.label(RichText::new("till").color(t.faint));
                 ui.label(
                     RichText::new(WeekAxis::when(x).replace(' ', "\u{a0}"))
-                        .font(semibold(crate::theme::BODY))
-                        .color(AMBER),
+                        .font(semibold(BODY))
+                        .color(t.amber),
                 );
             }
             ui.label(
-                RichText::new(format!("for room under the builds' line: {size}.")).color(TEXT3),
+                RichText::new(format!("for room under the builds' line: {size}.")).color(t.faint),
             );
         });
     }
 
     fn table(ui: &mut Ui, d: &Value) {
+        let t = theme::tokens(ui.ctx());
+        let w = who(t);
         let (total, most) = (&d["who"]["total"], &d["who"]["most"]);
         egui::Grid::new(("day table", Self::start(d)))
             .num_columns(3)
             .spacing([24.0, 4.0])
             .show(ui, |ui| {
                 for head in ["", "That day", "An hour at most"] {
-                    ui.label(RichText::new(head).font(semibold(SMALL)).color(TEXT3));
+                    ui.label(RichText::new(head).font(semibold(SMALL)).color(t.faint));
                 }
                 ui.end_row();
-                for (name, key, colour) in [WHO[0], WHO[2], WHO[1]] {
+                for (name, key, colour) in [w[0], w[2], w[1]] {
                     ui.horizontal(|ui| {
                         swatch(ui, &Swatch::band(name, colour));
-                        ui.label(RichText::new(name).color(TEXT2));
+                        ui.label(RichText::new(name).color(t.muted));
                     });
                     ui.label(
                         RichText::new(format!("{:.1} %", num(total, key)))
-                            .font(semibold(crate::theme::BODY))
-                            .color(TEXT),
+                            .font(semibold(BODY))
+                            .color(t.text),
                     );
-                    ui.label(RichText::new(format!("{:.1} %", num(most, key))).color(TEXT2));
+                    ui.label(RichText::new(format!("{:.1} %", num(most, key))).color(t.muted));
                     ui.end_row();
                 }
-                ui.label(RichText::new("All").color(TEXT2));
+                ui.label(RichText::new("All").color(t.muted));
                 ui.label(
                     RichText::new(format!("{:.1} %", num(total, "all")))
-                        .font(semibold(crate::theme::BODY))
-                        .color(TEXT),
+                        .font(semibold(BODY))
+                        .color(t.text),
                 );
-                ui.label(RichText::new(format!("{:.1} %", num(most, "all"))).color(TEXT2));
+                ui.label(RichText::new(format!("{:.1} %", num(most, "all"))).color(t.muted));
                 ui.end_row();
                 if let Some(back) = d["who"]["gave_back"].as_f64() {
-                    ui.label(RichText::new("Resets gave back").color(TEXT3));
-                    ui.label(RichText::new(format!("≈ {back:.0} %")).color(TEXT2));
+                    ui.label(RichText::new("Resets gave back").color(t.faint));
+                    ui.label(RichText::new(format!("≈ {back:.0} %")).color(t.muted));
                     ui.end_row();
                 }
             });
@@ -233,11 +238,12 @@ impl DayView {
             RichText::new(format!(
                 "The week allowed {allowed:.1}\u{a0}% that day: {left:.1}\u{a0}% left over {days:.0} days."
             ))
-            .color(TEXT3),
+            .color(t.faint),
         );
     }
 
     pub fn hover(ui: &mut Ui, d: &Value, h: usize) {
+        let t = theme::tokens(ui.ctx());
         let row = &list(&d["who"]["hours"])
             .get(h)
             .cloned()
@@ -249,35 +255,36 @@ impl DayView {
                 WeekAxis::hour(h + 1)
             ))
             .font(semibold(SMALL))
-            .color(TEXT),
+            .color(t.text),
         );
         egui::Grid::new("day hour")
             .num_columns(2)
             .spacing([12.0, 2.0])
             .show(ui, |ui| {
-                for (name, key, colour) in WHO {
+                for (name, key, colour) in who(t) {
                     ui.horizontal(|ui| {
                         swatch(ui, &Swatch::band(name, colour));
-                        ui.label(RichText::new(name).font(regular(SMALL)).color(TEXT2));
+                        ui.label(RichText::new(name).font(regular(SMALL)).color(t.muted));
                     });
                     ui.label(
                         RichText::new(format!("{:.2} %", num(row, key)))
                             .font(semibold(SMALL))
-                            .color(TEXT),
+                            .color(t.text),
                     );
                     ui.end_row();
                 }
-                ui.label(RichText::new("All").font(regular(SMALL)).color(TEXT2));
+                ui.label(RichText::new("All").font(regular(SMALL)).color(t.muted));
                 ui.label(
                     RichText::new(format!("{:.2} %", num(row, "all")))
                         .font(semibold(SMALL))
-                        .color(TEXT),
+                        .color(t.text),
                 );
                 ui.end_row();
             });
     }
 
     fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
+        let t = theme::tokens(ui.ctx());
         let (from, to) = (num(d, "from"), num(d, "to"));
         let high = num(d, "high").max(1.0);
         let hour_x = (to - from) / 24.0;
@@ -289,10 +296,10 @@ impl DayView {
         let tall = high - floor;
         let strip = tall * STRIP;
         let foot = floor - (strip + tall * 0.04);
-        let week = UsageCard::tone(u).colour();
+        let week = UsageCard::tone(u).colour(t);
         let used = points(&d["used"]);
         let today = d["today"].as_bool() == Some(true);
-        ui.visuals_mut().override_text_color = Some(TEXT3);
+        ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new("day chart")
             .id(egui::Id::unique(("day chart", Self::start(d))))
             .height(CHART_HIGH)
@@ -303,7 +310,7 @@ impl DayView {
             .allow_boxed_zoom(false)
             .allow_double_click_reset(false)
             .show_crosshair(false)
-            .grid_color(LINE)
+            .grid_color(t.edge)
             .default_x_bounds(from, to)
             .default_y_bounds(foot, high * 1.04)
             .reset()
@@ -347,20 +354,24 @@ impl DayView {
             .show(ui, |p| {
                 let line =
                     |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
-                for (key, colour) in [("all", SESSIONS), ("prwatch", PRWATCH), ("builds", BUILDS)] {
+                for (key, colour) in [
+                    ("all", t.sessions),
+                    ("prwatch", t.prwatch),
+                    ("builds", t.builds),
+                ] {
                     let band = points(&d["who"]["bands"][key]);
                     Area::under(p, &band, floor, colour, 0.85);
                     for run in DayScale::runs(&band, floor, high) {
-                        p.line(line(run).color(SURFACE).width(1.0));
+                        p.line(line(run).color(t.bg).width(1.0));
                     }
                 }
-                Self::hours(p, d, from, hour_x, foot, strip);
+                Self::hours(p, t, d, from, hour_x, foot, strip);
                 for (path, colour, dashed) in [
-                    (points(&d["calendar"]), TEXT3, false),
-                    (points(&d["allowed"]), TEXT2, true),
+                    (points(&d["calendar"]), t.faint, false),
+                    (points(&d["allowed"]), t.muted, true),
                 ] {
                     for run in DayScale::runs(&path, floor, high) {
-                        p.line(line(run.clone()).color(SURFACE).width(4.0));
+                        p.line(line(run.clone()).color(t.bg).width(4.0));
                         let l = line(run).color(colour).width(1.5);
                         p.line(if dashed {
                             l.style(LineStyle::Dashed { length: 6.0 })
@@ -373,7 +384,7 @@ impl DayView {
                 for run in DayScale::runs(&DayScale::steps(d), floor, high) {
                     p.line(
                         line(run)
-                            .color(RED.gamma_multiply(0.8))
+                            .color(t.red.gamma_multiply(0.8))
                             .width(1.0)
                             .style(LineStyle::Dashed { length: 4.0 }),
                     );
@@ -389,7 +400,7 @@ impl DayView {
                 if let Some(top) = top {
                     p.hline(
                         HLine::new("", top)
-                            .color(RED.gamma_multiply(0.8))
+                            .color(t.red.gamma_multiply(0.8))
                             .width(1.0)
                             .style(LineStyle::Dashed { length: 4.0 }),
                     );
@@ -413,7 +424,7 @@ impl DayView {
                     }
                 }
                 for run in DayScale::runs(&points(&d["extra"]), floor, high) {
-                    p.line(line(run).color(VIOLET).width(2.0));
+                    p.line(line(run).color(t.violet).width(2.0));
                 }
                 p.line(line(used.clone()).color(week).width(2.0));
                 if let Some(now) = used.last().copied() {
@@ -425,12 +436,12 @@ impl DayView {
                             .color(week),
                     );
                     if today {
-                        Self::room_bar(p, d, now, week);
+                        Self::room_bar(p, t, d, now, week);
                     }
                 }
                 let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
                 if let Some(at) = at.filter(|at| (from..=to).contains(&at.x)) {
-                    p.vline(VLine::new("", at.x).color(TEXT3).width(1.0));
+                    p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
                 }
                 at
             });
@@ -447,6 +458,7 @@ impl DayView {
 
     fn hours(
         p: &mut egui_plot::PlotUi<'_>,
+        t: &Palette,
         d: &Value,
         from: f64,
         hour_x: f64,
@@ -454,12 +466,13 @@ impl DayView {
         strip: f64,
     ) {
         let rows = list(&d["who"]["hours"]);
+        let w = who(t);
         let most = rows
             .iter()
-            .map(|h| WHO.iter().map(|(_, key, _)| num(h, key)).sum::<f64>())
+            .map(|h| w.iter().map(|(_, key, _)| num(h, key)).sum::<f64>())
             .fold(1e-9, f64::max);
         let mut base = vec![foot; rows.len()];
-        for (name, key, colour) in WHO {
+        for (name, key, colour) in w {
             let bars = rows
                 .iter()
                 .enumerate()
@@ -479,7 +492,13 @@ impl DayView {
         }
     }
 
-    fn room_bar(plot: &mut egui_plot::PlotUi<'_>, day: &Value, now: [f64; 2], week: egui::Color32) {
+    fn room_bar(
+        plot: &mut egui_plot::PlotUi<'_>,
+        t: &Palette,
+        day: &Value,
+        now: [f64; 2],
+        week: egui::Color32,
+    ) {
         let room = &day["room"];
         if !room.is_object() {
             return;
@@ -492,11 +511,11 @@ impl DayView {
                 .allow_hover(false)
         };
         plot.line(bar(y, y + running).color(week.gamma_multiply(0.7)));
-        plot.line(bar(y + running, y + running + cost).color(if fits { GREEN } else { RED }));
+        plot.line(bar(y + running, y + running + cost).color(if fits { t.green } else { t.red }));
         if let Some(ring) = point(&day["ring"]) {
             plot.line(
                 Line::new("", PlotPoints::from(vec![[x, y + running + cost], ring]))
-                    .color(RED)
+                    .color(t.red)
                     .width(1.0)
                     .style(LineStyle::Dotted { spacing: 4.0 }),
             );
@@ -505,7 +524,7 @@ impl DayView {
                     .shape(MarkerShape::Circle)
                     .radius(5.0)
                     .filled(false)
-                    .color(AMBER),
+                    .color(t.amber),
             );
         }
     }

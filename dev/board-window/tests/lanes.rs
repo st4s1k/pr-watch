@@ -326,7 +326,7 @@ fn a_waiting_row_has_a_place_and_a_grey_note() {
         note.rect.left() >= title.right(),
         "the note is right of the title"
     );
-    let grey = prw_dev::theme::TEXT3;
+    let grey = prw_ui::theme::SPRING_NIGHT.faint;
     assert!(
         note.colour == grey || note.colour == grey.gamma_multiply(0.55),
         "grey, faded like the rest"
@@ -437,7 +437,8 @@ fn fills(h: &H, colour: egui::Color32) -> Vec<Rect> {
 
 #[test]
 fn urgent_and_high_rows_have_a_bar_and_a_tint() {
-    use prw_dev::theme::VIOLET;
+    use prw_ui::theme::SPRING_NIGHT;
+    let violet = SPRING_NIGHT.violet;
     let mut r = world(false);
     common::queue(&mut r, "refactor", |q| {
         q.rows
@@ -459,7 +460,7 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
             words(&h, "Title of rust-serve").remove(0),
             words(&h, "Title of rust-chat").remove(0),
         );
-        let bars: Vec<Rect> = fills(&h, VIOLET)
+        let bars: Vec<Rect> = fills(&h, violet)
             .into_iter()
             .filter(|r| r.width() < 3.0 && frame.contains_rect(*r))
             .collect();
@@ -478,7 +479,7 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
                 .all(|r| (r.height() - 22.0).abs() < 1.0 && r.left() < marked.rect.left()),
             "a bar is a row high"
         );
-        let tints = fills(&h, VIOLET.gamma_multiply(0.10));
+        let tints = fills(&h, violet.gamma_multiply(0.10));
         assert!(
             on(&tints, &marked) && !on(&tints, &plain),
             "the tint is on the high rows only (sorted: {sorted})"
@@ -498,7 +499,7 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
     assert_eq!(in_queue("high").len(), 1, "the head says high once");
     assert_eq!(in_queue("High").len(), 2, "a pill on each high row");
     assert!(
-        in_queue("2").iter().any(|t| t.colour == VIOLET),
+        in_queue("2").iter().any(|t| t.colour == violet),
         "its count is violet"
     );
     common::picture(&mut h, "priority-bar-and-tint", Some(frame));
@@ -548,7 +549,7 @@ fn running(priority: Priority) -> H {
 
 #[test]
 fn a_high_item_in_flight_has_a_tag_and_a_violet_bar() {
-    use prw_dev::theme::{GREEN, VIOLET};
+    use prw_ui::theme::SPRING_NIGHT;
     for priority in [Priority::High, Priority::Medium] {
         let mut h = running(priority);
         let frame = card(&h, "REFACTOR IN FLIGHT").frame;
@@ -573,18 +574,26 @@ fn a_high_item_in_flight_has_a_tag_and_a_violet_bar() {
                     && (tags[0].rect.center().y - title.rect.center().y).abs() < 3.0,
                 "the tag is right of the title"
             );
-            assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
+            assert_eq!(
+                (bar(SPRING_NIGHT.violet), bar(SPRING_NIGHT.green)),
+                (1, 0),
+                "the bar is violet"
+            );
             common::picture(&mut h, "high-in-flight", Some(frame));
         } else {
             assert!(tags.is_empty(), "no tag on a medium item");
-            assert_eq!((bar(VIOLET), bar(GREEN)), (0, 1), "the bar is green");
+            assert_eq!(
+                (bar(SPRING_NIGHT.violet), bar(SPRING_NIGHT.green)),
+                (0, 1),
+                "the bar is green"
+            );
         }
     }
 }
 
 #[test]
 fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_line() {
-    use prw_dev::theme::{GREEN, VIOLET};
+    use prw_ui::theme::SPRING_NIGHT;
     let case = common::Case::new("lanes");
     let title = "My tickets in Rust: Start and the plan as the old app did them";
     case.tools.item(
@@ -641,7 +650,11 @@ fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_
             .filter(|r| r.height() < 5.0 && r.height() > 3.0 && frame.contains_rect(*r))
             .count()
     };
-    assert_eq!((bar(VIOLET), bar(GREEN)), (1, 0), "the bar is violet");
+    assert_eq!(
+        (bar(SPRING_NIGHT.violet), bar(SPRING_NIGHT.green)),
+        (1, 0),
+        "the bar is violet"
+    );
     common::picture(&mut h, "high-in-flight-real", Some(frame));
 }
 
@@ -777,7 +790,9 @@ fn a_zero_count_and_its_word_draw_in_the_dim_grey() {
         let found = words(&h, word);
         assert!(!found.is_empty(), "a lane head says {word}");
         assert!(
-            found.iter().all(|t| t.colour == prw_dev::theme::TEXT3),
+            found
+                .iter()
+                .all(|t| t.colour == prw_ui::theme::SPRING_NIGHT.faint),
             "a 0 {word}: its word is dim"
         );
     }
@@ -906,7 +921,7 @@ fn done_table_shows_real_cost_without_tilde_and_fallback_estimate_quiet() {
         .into_iter()
         .find(|t| frame.contains(t.rect.center()))
         .expect("estimated Used cell");
-    assert_eq!(est_text.colour, prw_dev::theme::TEXT3);
+    assert_eq!(est_text.colour, prw_ui::theme::SPRING_NIGHT.faint);
     h.hover_at(est_text.rect.center());
     settle(&mut h);
     assert!(

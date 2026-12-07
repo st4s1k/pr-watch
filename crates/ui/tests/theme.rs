@@ -1,4 +1,4 @@
-use prw_ui::theme::{install_board, tokens, Palette, TermHue, DEVBOARD, SPRING_NIGHT, TERM_WASH};
+use prw_ui::theme::{tokens, Palette, TermHue, SPRING_NIGHT, TERM_WASH};
 use std::collections::BTreeSet;
 
 fn check_palette(palette: &Palette) {
@@ -22,11 +22,6 @@ fn spring_night_gives_every_token() {
 }
 
 #[test]
-fn devboard_gives_every_token() {
-    check_palette(&DEVBOARD);
-}
-
-#[test]
 fn a_context_reads_the_palette_installed_in_it() {
     static OTHER: Palette = {
         let mut p = SPRING_NIGHT;
@@ -41,13 +36,6 @@ fn a_context_reads_the_palette_installed_in_it() {
     );
     prw_ui::theme::install(&ctx, &OTHER);
     assert_eq!(tokens(&ctx).bg, OTHER.bg);
-}
-
-#[test]
-fn install_board_sets_the_devboard_palette() {
-    let ctx = egui::Context::default();
-    install_board(&ctx);
-    assert_eq!(*tokens(&ctx), DEVBOARD);
 }
 
 #[test]

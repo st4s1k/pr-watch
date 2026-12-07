@@ -145,3 +145,29 @@ fn any_wait_behind_a_cargo_slot_holder_waits_and_the_turn_line_starts_the_clock_
     assert_eq!((r.since, r.waiting.queued), (at("04:40"), false));
     assert!(hang::stuck(at("06:40"), r.since, None, r.usual, &[]));
 }
+
+#[test]
+fn a_fix_session_stays_open_across_skipped_source_and_fallback_notices_until_its_end_line() {
+    let notices = [
+        "Antigravity Claude API has no key in the keychain, so it is skipped",
+        "Antigravity dropped, gemini-3 is not in agy's model list",
+        "the API credit ran out: it goes on at once on Claude subscription",
+        "cloud https://claude.ai/code/session_1 on feat/x",
+        "the cloud build needs macOS (AppKit): it builds on this machine",
+        "the READY sha 1234567 is not a commit, its folder's HEAD 12345678 starts the same: used",
+    ];
+    for notice in notices {
+        let mut lines = vec![
+            "2026-11-04 04:14   216f2fa fails cargo".into(),
+            format!("2026-11-04 04:15   fix session: {notice}"),
+        ];
+        let u = hang::usuals(&lines, &lines);
+        let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+        assert_eq!(r.session, Some("fix"), "{notice}");
+        assert_eq!(r.usual, u.fix, "{notice}");
+        lines.push("2026-11-04 04:20   fix session: READY abc1234 · 1 % · 6 min".into());
+        let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+        assert_eq!(r.session, None, "{notice}");
+        assert_eq!(r.usual, u.check, "{notice}");
+    }
+}

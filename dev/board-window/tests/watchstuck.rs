@@ -966,3 +966,99 @@ fn a_lane_paused_for_the_network_is_not_stuck_and_its_clock_restarts_when_it_end
     k.net_at = Some(mins_ago(1));
     assert_eq!(k.stuck_in(&lane), None);
 }
+
+#[test]
+fn a_build_or_triage_session_stays_open_across_skipped_source_and_fallback_notices() {
+    let notices = [
+        "Antigravity Claude API has no key in the keychain, so it is skipped",
+        "Antigravity dropped, gemini-3 is not in agy's model list",
+        "the API credit ran out: it goes on at once on Claude subscription",
+        "cloud https://claude.ai/code/session_1 on feat/x",
+        "the cloud build needs macOS (AppKit): it builds on this machine",
+        "the READY sha 1234567 is not a commit, its folder's HEAD 12345678 starts the same: used",
+    ];
+    let build_procs = vec![
+        proc(
+            "101",
+            "100",
+            7200,
+            "/t/board-window/target/release/prw-dev run loop",
+        ),
+        proc(
+            "102",
+            "101",
+            7200,
+            "/t/board-window/target/release/prw-dev run live /t/s/1-build.txt build",
+        ),
+        proc("103", "101", 7200, "claude -p"),
+    ];
+    let runner_lane = Lane::of("runner").unwrap();
+    let errors_lane = Lane::of("errors").unwrap();
+    for notice in notices {
+        let mut build_log = vec![
+            ago(120, "start: Fix something"),
+            ago(119, &format!("  build session: {notice}")),
+        ];
+        let c = case(&build_log, build_procs.clone());
+        let k = look(&c, "runner");
+        assert_eq!(
+            k.running(&runner_lane)
+                .iter()
+                .map(|s| s.stage)
+                .collect::<Vec<_>>(),
+            vec!["Build"],
+            "{notice}"
+        );
+        assert_eq!(
+            stage(
+                "runner",
+                &Look {
+                    steps: steps("build", 1),
+                    ..look(&c, "runner")
+                }
+            ),
+            None,
+            "{notice}"
+        );
+        assert_eq!(stage("runner", &k), Some("Build"), "{notice}");
+        build_log.push(ago(1, "  build session: READY abc1234 · 1 % · 5 min"));
+        let done = case(&build_log, build_procs.clone());
+        assert!(
+            look(&done, "runner").running(&runner_lane).is_empty(),
+            "{notice}"
+        );
+
+        let mut triage_log = vec![
+            ago(60, "errors: 2 new: a, b"),
+            ago(59, &format!("errors:   triage session: {notice}")),
+        ];
+        let c = case(&triage_log, vec![]);
+        let k = look(&c, "errors");
+        assert_eq!(
+            k.running(&errors_lane)
+                .iter()
+                .map(|s| s.stage)
+                .collect::<Vec<_>>(),
+            vec!["triage"],
+            "{notice}"
+        );
+        assert_eq!(
+            stage(
+                "errors",
+                &Look {
+                    steps: steps("triage", 1),
+                    ..look(&c, "errors")
+                }
+            ),
+            None,
+            "{notice}"
+        );
+        assert_eq!(stage("errors", &k), Some("triage"), "{notice}");
+        triage_log.push(ago(1, "errors:   triage session: READY · 1 % · 5 min"));
+        let done = case(&triage_log, vec![]);
+        assert!(
+            look(&done, "errors").running(&errors_lane).is_empty(),
+            "{notice}"
+        );
+    }
+}

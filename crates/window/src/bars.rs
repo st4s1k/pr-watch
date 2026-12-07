@@ -493,12 +493,13 @@ impl Bars<'_> {
         let views = MainView::shown(self.app.state.jira_signed_in, dev_tools);
         let left_top = self.visible_tools(Slot::LeftTop);
         let left_bottom = self.visible_tools(Slot::LeftBottom);
-        let titles = views
+        let titles: Vec<Cow<'static, str>> = views
             .iter()
-            .map(|view| view.pane().title())
-            .chain(left_top.iter().map(|tool| tool.pane().title()))
-            .chain(left_bottom.iter().map(|tool| tool.pane().title()));
-        let button_width = Self::stripe_width(ui, labels, titles);
+            .map(|view| self.view_stripe_label(*view))
+            .chain(left_top.iter().map(|tool| self.tool_stripe_label(*tool)))
+            .chain(left_bottom.iter().map(|tool| self.tool_stripe_label(*tool)))
+            .collect();
+        let button_width = Self::stripe_width(ui, labels, titles.iter().map(AsRef::as_ref));
         let panel_width = button_width + 2.0 * f32::from(theme::ICON_BAR_PAD_X);
         let bar = Panel::left("icon_bar")
             .exact_size(panel_width)
@@ -532,11 +533,16 @@ impl Bars<'_> {
         let labels = self.app.frame.right_labels;
         let right_top = self.visible_tools(Slot::RightTop);
         let right_bottom = self.visible_tools(Slot::RightBottom);
-        let titles = right_top
+        let titles: Vec<Cow<'static, str>> = right_top
             .iter()
-            .map(|tool| tool.pane().title())
-            .chain(right_bottom.iter().map(|tool| tool.pane().title()));
-        let button_width = Self::stripe_width(ui, labels, titles);
+            .map(|tool| self.tool_stripe_label(*tool))
+            .chain(
+                right_bottom
+                    .iter()
+                    .map(|tool| self.tool_stripe_label(*tool)),
+            )
+            .collect();
+        let button_width = Self::stripe_width(ui, labels, titles.iter().map(AsRef::as_ref));
         let panel_width = button_width + 2.0 * f32::from(theme::ICON_BAR_PAD_X);
         let bar = Panel::right("right_icon_bar")
             .exact_size(panel_width)
@@ -555,15 +561,36 @@ impl Bars<'_> {
             .saw_bar(Slot::RightTop, Slot::RightBottom, bar.response.rect);
     }
 
+    fn view_stripe_label(&self, view: MainView) -> Cow<'static, str> {
+        if view.is_dev() {
+            self.view_label_and_badge(view).0
+        } else {
+            Cow::Borrowed(view.pane().title())
+        }
+    }
+
+    fn tool_stripe_label(&self, tool: Tool) -> Cow<'static, str> {
+        if tool.is_dev() {
+            self.tool_label_and_badge(tool).0
+        } else {
+            Cow::Borrowed(tool.pane().title())
+        }
+    }
+
     fn view_button(&mut self, ui: &mut Ui, view: MainView, labels: bool, button_width: f32) {
         let picked = self.app.frame.middle_pane() == view.pane();
         let (name, badge) = self.view_label_and_badge(view);
+        let stripe_label = if view.is_dev() {
+            name.as_ref()
+        } else {
+            view.pane().title()
+        };
         if Self::draw_icon_button(
             ui,
             StripeButton {
                 icon: view.icon(),
                 name: &name,
-                label: labels.then(|| view.pane().title()),
+                label: labels.then_some(stripe_label),
                 width: button_width,
                 badge,
             },
@@ -576,7 +603,36 @@ impl Bars<'_> {
         }
     }
 
-    fn view_label_and_badge(&self, view: MainView) -> (Cow<'static, str>, Option<(String, Tone)>) {
+    #[cfg(feature = "dev")]
+    fn dev_badge(
+        &self,
+        card: Option<prw_dev::panes::DevCard>,
+        plain: Cow<'static, str>,
+    ) -> (Cow<'static, str>, Option<(String, Tone)>) {
+        let Some(card) = card else {
+            return (plain, None);
+        };
+        let Some(board) = self.app.state.dev_panes.board() else {
+            return (plain, None);
+        };
+        match prw_dev::badges::TabBadge::of(card, board) {
+            Some(badge) => (
+                Cow::Owned(badge.label),
+                Some((badge.count.to_string(), badge.tone)),
+            ),
+            None => (plain, None),
+        }
+    }
+
+    pub fn view_label_and_badge(
+        &self,
+        view: MainView,
+    ) -> (Cow<'static, str>, Option<(String, Tone)>) {
+        let plain = Cow::Borrowed(view.pane().title());
+        #[cfg(feature = "dev")]
+        if view == MainView::Lanes {
+            return self.dev_badge(view.pane().dev_card(), plain);
+        }
         let waiting = match view {
             MainView::MyTickets => self
                 .app
@@ -595,7 +651,7 @@ impl Bars<'_> {
                 Some((waiting.to_string(), Tone::Amber)),
             )
         } else {
-            (Cow::Borrowed(view.pane().title()), None)
+            (plain, None)
         }
     }
 
@@ -609,12 +665,17 @@ impl Bars<'_> {
     ) {
         let picked = self.app.on_screen(tool.pane());
         let (name, badge) = self.tool_label_and_badge(tool);
+        let stripe_label = if tool.is_dev() {
+            name.as_ref()
+        } else {
+            tool.pane().title()
+        };
         let response = Self::draw_icon_button(
             ui,
             StripeButton {
                 icon: tool.icon(),
                 name: &name,
-                label: labels.then(|| tool.pane().title()),
+                label: labels.then_some(stripe_label),
                 width: button_width,
                 badge,
             },
@@ -627,7 +688,7 @@ impl Bars<'_> {
         }
     }
 
-    fn tool_label_and_badge(&self, tool: Tool) -> (Cow<'static, str>, Option<(String, Tone)>) {
+    pub fn tool_label_and_badge(&self, tool: Tool) -> (Cow<'static, str>, Option<(String, Tone)>) {
         let plain = Cow::Borrowed(tool.pane().title());
         match tool {
             Tool::Sessions => match &self.app.state.sessions.answer {
@@ -676,7 +737,7 @@ impl Bars<'_> {
             | Tool::BuildSessions
             | Tool::Released
             | Tool::Topics
-            | Tool::Digs => (plain, None),
+            | Tool::Digs => self.dev_badge(tool.pane().dev_card(), plain),
         }
     }
 

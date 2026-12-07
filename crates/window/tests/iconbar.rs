@@ -428,6 +428,34 @@ fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
     assert!(!has_separator(left_bar), "no separator in left stripe");
 }
 
+#[cfg(not(feature = "dev"))]
+#[test]
+fn standard_edition_has_no_dev_badges() {
+    use prw_window::bars::Bars;
+    use prw_window::mainview::MainView;
+
+    assert!(Tool::ALL.iter().all(|tool| !tool.is_dev()));
+    assert_eq!(
+        MainView::shown(true, true),
+        &[MainView::Reviews, MainView::MyPrs, MainView::MyTickets]
+    );
+    let mut harness = open();
+    let app = harness.state_mut();
+    for tool in Tool::ALL {
+        if matches!(tool, Tool::Sessions | Tool::Errors) {
+            continue;
+        }
+        let (label, badge) = Bars { app }.tool_label_and_badge(tool);
+        assert_eq!(label, tool.pane().title(), "{tool:?}");
+        assert_eq!(badge, None, "{tool:?}");
+    }
+    for view in [MainView::Reviews, MainView::MyPrs] {
+        let (label, badge) = Bars { app }.view_label_and_badge(view);
+        assert_eq!(label, view.pane().title(), "{view:?}");
+        assert_eq!(badge, None, "{view:?}");
+    }
+}
+
 #[test]
 fn stripe_labels_show_by_default_fold_independently_and_persist() {
     let file = fresh("stripe-labels.json");
@@ -486,6 +514,69 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
             .count(),
         1,
         "right stripe remains open after reload"
+    );
+}
+
+#[test]
+fn standard_tabs_keep_plain_stripe_labels_when_badged() {
+    use prw_window::bars::Bars;
+    use prw_window::mainview::MainView;
+    use prw_window::tickets::Tickets;
+
+    let mut harness = open();
+    harness.state_mut().state.jira_signed_in = true;
+    harness.state_mut().state.tickets.answer = Some(Tickets {
+        waiting: 2,
+        ..Tickets::default()
+    });
+    harness.run_steps(4);
+
+    let (sessions_name, sessions_badge) = Bars {
+        app: harness.state_mut(),
+    }
+    .tool_label_and_badge(Tool::Sessions);
+    assert!(sessions_badge.is_some());
+    assert_ne!(sessions_name, "Sessions");
+    let sessions_painted = painted_on(&harness, "Sessions");
+    assert!(
+        sessions_painted.iter().any(|t| t == "Sessions"),
+        "expected plain Sessions label, got {sessions_painted:?}"
+    );
+    assert!(
+        !sessions_painted.iter().any(|t| t == sessions_name.as_ref()),
+        "standard Sessions tab should not paint count label {sessions_name:?}"
+    );
+
+    let (errors_name, errors_badge) = Bars {
+        app: harness.state_mut(),
+    }
+    .tool_label_and_badge(Tool::Errors);
+    assert!(errors_badge.is_some());
+    assert_ne!(errors_name, "Errors");
+    let errors_painted = painted_on(&harness, "Errors");
+    assert!(
+        errors_painted.iter().any(|t| t == "Errors"),
+        "expected plain Errors label, got {errors_painted:?}"
+    );
+    assert!(
+        !errors_painted.iter().any(|t| t == errors_name.as_ref()),
+        "standard Errors tab should not paint count label {errors_name:?}"
+    );
+
+    let (tickets_name, tickets_badge) = Bars {
+        app: harness.state_mut(),
+    }
+    .view_label_and_badge(MainView::MyTickets);
+    assert!(tickets_badge.is_some());
+    assert_eq!(tickets_name, "My tickets: 2 waiting");
+    let tickets_painted = painted_on(&harness, "My tickets");
+    assert!(
+        tickets_painted.iter().any(|t| t == "My tickets"),
+        "expected plain My tickets label, got {tickets_painted:?}"
+    );
+    assert!(
+        !tickets_painted.iter().any(|t| t == tickets_name.as_ref()),
+        "standard My tickets tab should not paint count label {tickets_name:?}"
     );
 }
 

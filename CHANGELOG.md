@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Dev tabs show live state counts on their icons
+
+- **Added** In the developer edition, dev tabs on both stripes show a count badge on their icon and in their label.
+  Red marks stopped runners, parked items, failed jobs, open errors, or bad sessions. Amber marks waiting topics and unread notifications. Muted marks running work.
+
 ### Status bar shows session CLI and dev builds source
 
 - **Added** The bottom status bar now shows which CLI new sessions start on, left of the version. It reads `Claude Code` or `Antigravity`, or both when a provider rule splits session kinds. Hovering lists each session kind with its CLI and model.

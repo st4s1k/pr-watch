@@ -1125,3 +1125,476 @@ fn dev_status_bar_builds_pictures() {
         shot(&format!("status-bar-dev-off-{phase}-{tone}"), dark, false);
     }
 }
+
+fn error_row(id: &str, severity: &str, status: &str) -> serde_json::Value {
+    json!({
+        "id": id,
+        "when": "12:00",
+        "severity": severity,
+        "source": "prw",
+        "message": format!("error {id}"),
+        "link": "",
+        "lane": "bugs",
+        "outcome": null,
+        "status": status
+    })
+}
+
+fn stopped_runner() -> serde_json::Value {
+    json!({
+        "Ok": {
+            "running": false,
+            "state": "Stopped",
+            "paused": null,
+            "stopped": {
+                "item": "item",
+                "why": "stopped",
+                "said": "stopped",
+                "time": "12:00"
+            },
+            "bugs_wait": 0,
+            "building": null,
+            "ship": null
+        }
+    })
+}
+
+fn running_runner() -> serde_json::Value {
+    json!({
+        "Ok": {
+            "running": true,
+            "state": "Running",
+            "paused": null,
+            "stopped": null,
+            "bugs_wait": 0,
+            "building": null,
+            "ship": null
+        }
+    })
+}
+
+fn parked_row(title: &str) -> serde_json::Value {
+    json!({
+        "title": title,
+        "day": "2026-12-07",
+        "why": "needs answer"
+    })
+}
+
+fn runner_session_row(label: &str) -> serde_json::Value {
+    json!({
+        "label": label,
+        "pid": "100",
+        "minutes": 5,
+        "lane": "bugs",
+        "cost": { "Ok": "NoReply" },
+        "runs_on": {
+            "Ok": {
+                "on": "Antigravity",
+                "model": "gemini",
+                "effort": "medium",
+                "out_till": null
+            }
+        }
+    })
+}
+
+fn job_row(key: &str, running: bool, last_tone: &str) -> serde_json::Value {
+    json!({
+        "key": key,
+        "name": key,
+        "state": if running { "Running" } else { "Idle" },
+        "running": running,
+        "last": "5m ago",
+        "last_tone": last_tone,
+        "next": "10m",
+        "tip": ""
+    })
+}
+
+fn seeded_badge_board() -> Board {
+    let mut read = board_fixture();
+    read["errors"] = json!({
+        "Ok": {
+            "none_yet": false,
+            "rows": [
+                error_row("e1", "error", "Queued"),
+                error_row("e2", "warning", "Building"),
+                error_row("e3", "info", "Looked"),
+                error_row("e4", "error", "Done"),
+                error_row("e5", "critical", "Watching")
+            ],
+            "bad": [],
+            "counts": { "came_back": 0, "handled_today": 1, "in_progress": 3, "done": 1, "flow": 0 }
+        }
+    });
+    read["runners"] = json!({
+        "queue": stopped_runner(),
+        "bugs": stopped_runner(),
+        "tools": running_runner()
+    });
+    read["parked"] = json!({
+        "queue": { "rows": [parked_row("p1"), parked_row("p2")], "bad": [] },
+        "bugs": { "rows": [parked_row("p3"), parked_row("p4")], "bad": [] }
+    });
+    read["sessions"] = json!({
+        "runner": [
+            runner_session_row("build-1"),
+            runner_session_row("build-2"),
+            runner_session_row("build-3")
+        ],
+        "other": [],
+        "away": [],
+        "cleanup": [],
+        "bad": [],
+        "ps": null
+    });
+    read["jobs"] = json!([
+        job_row("groom", false, "Bad"),
+        job_row("dig", true, "Plain"),
+        job_row("docsweep", true, "Good")
+    ]);
+    let mut board = Board::new(read);
+    board.topics = Some(vec![
+        prw_dev::topics::Topic {
+            stem: "t1".into(),
+            name: "Topic 1".into(),
+            line: "Line 1".into(),
+            state: "waiting".into(),
+        },
+        prw_dev::topics::Topic {
+            stem: "t2".into(),
+            name: "Topic 2".into(),
+            line: "Line 2".into(),
+            state: "waiting, VIP".into(),
+        },
+        prw_dev::topics::Topic {
+            stem: "t3".into(),
+            name: "Topic 3".into(),
+            line: "Line 3".into(),
+            state: "open".into(),
+        },
+    ]);
+    board.digs = Some(vec![
+        prw_dev::loops::digs::Dig {
+            topic: "t1".into(),
+            brief: "Find".into(),
+            queued: "2026-12-07".into(),
+            tries: 0,
+            state: prw_dev::loops::digs::Dig::RUNNING.into(),
+        },
+        prw_dev::loops::digs::Dig {
+            topic: "t2".into(),
+            brief: "Find".into(),
+            queued: "2026-12-07".into(),
+            tries: 0,
+            state: prw_dev::loops::digs::Dig::QUEUED.into(),
+        },
+    ]);
+    board.fail("Build failed once", 1);
+    board.fail("Ship failed once", 2);
+    board
+}
+
+#[test]
+fn stripe_badges_pictures() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let dir = Path::new(&folder);
+    std::fs::create_dir_all(dir).unwrap();
+    for (suffix, dark) in [("dark", true), ("light", false)] {
+        let (prw, _) = Watching::new();
+        let mut harness = window_on(
+            common::watching::fresh(&format!("stripe-badges-{suffix}.json")),
+            prw,
+            vec2(1400.0, 900.0),
+        );
+        harness
+            .state_mut()
+            .state
+            .dev_panes
+            .set_board(seeded_badge_board());
+        let look = prw_window::appearance::Appearance {
+            mode: if dark {
+                prw_ui::themes::Mode::Dark
+            } else {
+                prw_ui::themes::Mode::Light
+            },
+            ..prw_window::appearance::Appearance::default()
+        };
+        harness.state_mut().keep_look(look.clone());
+        prw_ui::theme::install(&harness.ctx, look.shown(None).palette);
+        harness.run_steps(6);
+        harness
+            .render()
+            .expect("render stripe badges")
+            .save(dir.join(format!("stripe-badges-after-{suffix}.png")))
+            .unwrap();
+    }
+}
+
+fn app_with_board(name: &str, board: Board) -> App {
+    let (prw, _) = Watching::new();
+    let mut app = App::new(common::watching::fresh(name), Box::new(prw));
+    app.state.dev_panes.set_board(board);
+    app
+}
+
+#[test]
+fn build_errors_badge_uses_open_count_and_worst_severity() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut app = app_with_board("badge-errors.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildErrors);
+    assert_eq!(label, "Build errors: 3 open");
+    assert_eq!(badge, Some(("3".into(), Tone::Red)));
+
+    let mut warn_read = board_fixture();
+    warn_read["errors"] = json!({
+        "Ok": {
+            "none_yet": false,
+            "rows": [
+                error_row("e1", "warning", "Queued"),
+                error_row("e2", "info", "Looked")
+            ],
+            "bad": [],
+            "counts": { "came_back": 0, "handled_today": 0, "in_progress": 2, "done": 0, "flow": 0 }
+        }
+    });
+    let mut warn_app = app_with_board("badge-errors-warn.json", Board::new(warn_read));
+    let (label, badge) = Bars { app: &mut warn_app }.tool_label_and_badge(Tool::BuildErrors);
+    assert_eq!(label, "Build errors: 2 open");
+    assert_eq!(badge, Some(("2".into(), Tone::Amber)));
+
+    let mut info_read = board_fixture();
+    info_read["errors"] = json!({
+        "Ok": {
+            "none_yet": false,
+            "rows": [error_row("e1", "info", "Queued")],
+            "bad": [],
+            "counts": { "came_back": 0, "handled_today": 0, "in_progress": 1, "done": 0, "flow": 0 }
+        }
+    });
+    let mut info_app = app_with_board("badge-errors-info.json", Board::new(info_read));
+    let (label, badge) = Bars { app: &mut info_app }.tool_label_and_badge(Tool::BuildErrors);
+    assert_eq!(label, "Build errors: 1 open");
+    assert_eq!(badge, Some(("1".into(), Tone::Muted)));
+}
+
+#[test]
+fn runners_badge_counts_stopped_lanes() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut app = app_with_board("badge-runners.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Runners);
+    assert_eq!(label, "Runners: 2 stopped");
+    assert_eq!(badge, Some(("2".into(), Tone::Red)));
+}
+
+#[test]
+fn lanes_view_badge_counts_parked_items() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+    use prw_window::mainview::MainView;
+
+    let mut app = app_with_board("badge-lanes.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.view_label_and_badge(MainView::Lanes);
+    assert_eq!(label, "Lanes: 4 parked");
+    assert_eq!(badge, Some(("4".into(), Tone::Red)));
+}
+
+#[test]
+fn topics_badge_counts_waiting_topics() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut app = app_with_board("badge-topics.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Topics);
+    assert_eq!(label, "Topics: 2 waiting");
+    assert_eq!(badge, Some(("2".into(), Tone::Amber)));
+}
+
+#[test]
+fn digs_badge_counts_running_digs() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut app = app_with_board("badge-digs.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Digs);
+    assert_eq!(label, "Digs: 1 running");
+    assert_eq!(badge, Some(("1".into(), Tone::Muted)));
+}
+
+#[test]
+fn build_sessions_badge_shows_running_muted_and_cleanup_or_bad_red() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut app = app_with_board("badge-sessions.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildSessions);
+    assert_eq!(label, "Build sessions: 3");
+    assert_eq!(badge, Some(("3".into(), Tone::Muted)));
+
+    let mut bad_read = board_fixture();
+    bad_read["sessions"] = json!({
+        "runner": [runner_session_row("build-1")],
+        "other": [],
+        "away": [],
+        "cleanup": [{ "name": "rogue", "folder": "", "state": "", "pid": "1", "sid": "", "minutes": 1, "byHand": false }],
+        "bad": ["unreadable"],
+        "ps": null
+    });
+    let mut bad_app = app_with_board("badge-sessions-bad.json", Board::new(bad_read));
+    let (label, badge) = Bars { app: &mut bad_app }.tool_label_and_badge(Tool::BuildSessions);
+    assert_eq!(label, "Build sessions: 2");
+    assert_eq!(badge, Some(("2".into(), Tone::Red)));
+}
+
+#[test]
+fn build_notifications_badge_drops_seen_items() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut board = seeded_badge_board();
+    let mut app = app_with_board("badge-notes.json", board);
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::BuildNotifications);
+    assert_eq!(label, "Build notifications: 2 unread");
+    assert_eq!(badge, Some(("2".into(), Tone::Amber)));
+
+    board = seeded_badge_board();
+    board.seen.mark([
+        "failed:1:Build failed once".to_string(),
+        "failed:2:Ship failed once".to_string(),
+    ]);
+    let mut seen_app = app_with_board("badge-notes-seen.json", board);
+    let (label, badge) = Bars { app: &mut seen_app }.tool_label_and_badge(Tool::BuildNotifications);
+    assert_eq!(label, "Build notifications");
+    assert_eq!(badge, None);
+}
+
+#[test]
+fn jobs_badge_prefers_failed_over_running() {
+    use prw_ui::theme::Tone;
+    use prw_window::bars::Bars;
+
+    let mut app = app_with_board("badge-jobs-failed.json", seeded_badge_board());
+    let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(Tool::Jobs);
+    assert_eq!(label, "Jobs: 1 failed");
+    assert_eq!(badge, Some(("1".into(), Tone::Red)));
+
+    let mut run_read = board_fixture();
+    run_read["jobs"] = json!([
+        job_row("groom", true, "Plain"),
+        job_row("dig", true, "Good")
+    ]);
+    let mut run_app = app_with_board("badge-jobs-running.json", Board::new(run_read));
+    let (label, badge) = Bars { app: &mut run_app }.tool_label_and_badge(Tool::Jobs);
+    assert_eq!(label, "Jobs: 2 running");
+    assert_eq!(badge, Some(("2".into(), Tone::Muted)));
+
+    let mut idle_read = board_fixture();
+    idle_read["jobs"] = json!([job_row("groom", false, "Good")]);
+    let mut idle_app = app_with_board("badge-jobs-idle.json", Board::new(idle_read));
+    let (label, badge) = Bars { app: &mut idle_app }.tool_label_and_badge(Tool::Jobs);
+    assert_eq!(label, "Jobs");
+    assert_eq!(badge, None);
+}
+
+#[test]
+fn unbadged_dev_tabs_never_show_a_badge() {
+    use prw_window::bars::Bars;
+    use prw_window::mainview::MainView;
+
+    let mut app = app_with_board("badge-none.json", seeded_badge_board());
+    for tool in [
+        Tool::BuildUsage,
+        Tool::BuildSettings,
+        Tool::Sources,
+        Tool::Released,
+    ] {
+        let (label, badge) = Bars { app: &mut app }.tool_label_and_badge(tool);
+        assert_eq!(label, tool.pane().title(), "{tool:?}");
+        assert_eq!(badge, None, "{tool:?}");
+    }
+    let (label, badge) = Bars { app: &mut app }.view_label_and_badge(MainView::UiKit);
+    assert_eq!(label, "UI kit");
+    assert_eq!(badge, None);
+}
+
+#[test]
+fn zero_counts_and_failed_reads_show_no_badge() {
+    use prw_window::bars::Bars;
+    use prw_window::mainview::MainView;
+
+    let mut empty = app_with_board("badge-zero.json", Board::new(board_fixture()));
+    for tool in DEV_TOOLS {
+        let (label, badge) = Bars { app: &mut empty }.tool_label_and_badge(tool);
+        assert_eq!(label, tool.pane().title(), "{tool:?}");
+        assert_eq!(badge, None, "{tool:?}");
+    }
+    let (label, badge) = Bars { app: &mut empty }.view_label_and_badge(MainView::Lanes);
+    assert_eq!(label, "Lanes");
+    assert_eq!(badge, None);
+
+    let failed_read = json!({
+        "errors": { "Err": "cannot read errors" },
+        "runners": { "queue": { "Err": "cannot read runner" } },
+        "jobs": { "Err": "cannot read jobs" },
+        "sessions": null
+    });
+    let mut failed = app_with_board("badge-err.json", Board::new(failed_read));
+    for tool in DEV_TOOLS {
+        let (label, badge) = Bars { app: &mut failed }.tool_label_and_badge(tool);
+        assert_eq!(label, tool.pane().title(), "{tool:?}");
+        assert_eq!(badge, None, "{tool:?}");
+    }
+    let (label, badge) = Bars { app: &mut failed }.view_label_and_badge(MainView::Lanes);
+    assert_eq!(label, "Lanes");
+    assert_eq!(badge, None);
+}
+
+#[test]
+fn open_stripe_renders_dev_badge_labels_and_counts() {
+    use eframe::egui::epaint::Shape;
+
+    let (prw, _) = Watching::new();
+    let mut harness = window_on(
+        common::watching::fresh("badge-open-stripe.json"),
+        prw,
+        vec2(1400.0, 900.0),
+    );
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(seeded_badge_board());
+    harness.run_steps(4);
+
+    let texts: Vec<String> = harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) => Some(text.galley.text().to_owned()),
+            _ => None,
+        })
+        .collect();
+    for expected in [
+        "Build errors: 3 open",
+        "Runners: 2 stopped",
+        "Lanes: 4 parked",
+        "Topics: 2 waiting",
+        "Digs: 1 running",
+        "Build sessions: 3",
+        "Build notifications: 2 unread",
+        "Jobs: 1 failed",
+    ] {
+        assert!(
+            texts.iter().any(|t| t == expected),
+            "missing rendered stripe label {expected:?}"
+        );
+    }
+}

@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: ada48d82-2319-4de7-ad8d-b9c73b26712c
-  modified: 2026-11-12T10:30:55.412Z
+  modified: 2026-12-07T00:12:25.802Z
 ---
 
 Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill or agent file) live there, not here. The other rules sit in their topic notes. This table holds only what memory alone enforces.
@@ -39,7 +39,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A held settle ends when the chat nears its size limit | dev/memory/checks.md | Held the settle for the resume fix and let the chat grow to 6% before auto-compact |
 | A named person in a comment is a real mention, checked before posting | dev/memory/checks.md | Posted @Nicu Dadu as plain text on API-4738 though the dry run showed it |
 | A worker tab may run git inside its own worktree. | dev/memory/machine-and-tools.md | A worker tab edited a build by hand and could not commit it, since its allow list had no git inside the worktree. |
-| A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
 | A size is named only for folders that were measured one by one | dev/memory/checks.md | Said the 266 sandbox folders held 20 GB, but had measured only the whole temp folder; the 20 GB was the prw-alone folders |
 | A yes to edit a test for a refactor names every test the change breaks: grep the tests for the old names and call shapes first. | dev/memory/checks.md | 2026-11-11 the yes for machine-shape part 2 ([refactor-wait-1]) named only table_senders.rs. ticket_type.rs and pr_type.rs import the old `Machine` trait, and ticket_type.rs passes "you" to `Ticket::advance`, so the build waited a second time. |
 | Grep the queue before a note says a fix is still to queue. | dev/memory/queuing.md | The topic note said the mock.py fix was still to offer, but it was queued the day before as tools mock-tools-retired. The queue grep before offering caught it. |
@@ -203,3 +202,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | The Follows line holds only the quoted decision title. | dev/memory/queuing.md | The brief to the item agent put a note after the quoted title on the Follows line, and queue-add refused it twice (2026-12-06). |
 | A push that waits on a release rebases on origin main first and ends with the push's own exit code. | dev/memory/checks.md | On 2026-12-06 the decision commit's push lost the race with release v1.405.0. The job said push exit 1 but ended 0, so main stayed one commit ahead until the next chat pushed it. |
 | A mod's hook on a command acts only where the mod added that command. | plugins/ticket-settle/tests/clear.test.ts | On 2026-12-06 the ticket-settle mod caught the dev chat's /settle after a clear and ran the ticket workflow's Settle section. |
+| While the maintainer writes, answer first and keep each turn short. A long turn holds their slash commands until it ends. | memory only | 2026-12-07 02:05: a resume turn ran many checks, and the mode mod's /mode away waited. The maintainer asked why the message took so long. |

@@ -422,3 +422,35 @@ fn a_read_of_a_watched_repos_clone_names_gh_api_and_is_info() {
     assert!(hint.contains("kept off on purpose"), "{hint}");
     assert!(!hint.contains("has a prw command"), "{hint}");
 }
+
+#[test]
+fn a_refused_file_shellcheck_hash_object_or_repo_clone_is_info_and_names_what_to_use() {
+    let (s, folder) = world();
+    for (kind, command, step, instead) in [
+        ("plan", "file a.txt", "file a.txt", "file stays off"),
+        (
+            "build",
+            "shellcheck a.sh",
+            "shellcheck",
+            "shellcheck stays off",
+        ),
+        (
+            "build",
+            "git hash-object a.txt",
+            "git hash-object",
+            "git hash-object stays off",
+        ),
+        (
+            "build",
+            "gh repo clone o/r x",
+            "gh repo clone",
+            "gh repo clone stays off",
+        ),
+    ] {
+        let run = bash(&s, &limits(kind, &folder, &[]), &folder, command);
+        assert!(refused(&run), "{command}: {}", run.err);
+        assert!(run.err.contains(instead), "{command}: {}", run.err);
+        nothing_to_add(&s, step);
+    }
+    assert_eq!(refusal_records(&s), 4);
+}

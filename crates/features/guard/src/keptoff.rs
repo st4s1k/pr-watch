@@ -7,7 +7,7 @@ pub(crate) struct KeptOff {
     line: &'static str,
 }
 
-const STEPS: [KeptOff; 6] = [
+const STEPS: [KeptOff; 10] = [
     KeptOff {
         step: "git grep",
         line: "git grep stays off, because its -O option runs a command. Search with the Grep tool, or `grep` or `rg` on \
@@ -34,6 +34,23 @@ const STEPS: [KeptOff; 6] = [
     KeptOff {
         step: "helm",
         line: "helm stays off. Read the chart's own files (Chart.yaml, values.yaml, templates/) with the Read tool",
+    },
+    KeptOff {
+        step: "file",
+        line: "file stays off. Read the file with the Read tool",
+    },
+    KeptOff {
+        step: "shellcheck",
+        line: "shellcheck stays off. Check a script's syntax with `bash -n <script>`",
+    },
+    KeptOff {
+        step: "git hash-object",
+        line: "git hash-object stays off. Compare files with `git diff` or by reading both",
+    },
+    KeptOff {
+        step: "gh repo clone",
+        line: "gh repo clone stays off. Read another repo with `gh api repos/<owner>/<repo>/contents/<path>` or \
+               `gh search code <text> --repo <owner>/<repo>`",
     },
 ];
 

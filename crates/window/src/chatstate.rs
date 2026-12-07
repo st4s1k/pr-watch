@@ -212,10 +212,6 @@ impl ChatState {
             .any(|pressing| matches!(pressing.doing, Doing::Act(_)))
     }
 
-    pub fn is_ending(&self) -> bool {
-        self.acts("/api/chat/close")
-    }
-
     pub fn is_stopping(&self) -> bool {
         self.acts("/api/chat/stop")
     }
@@ -337,7 +333,6 @@ impl ChatState {
             Some(ChatGo::Say(text)) => self.say(prw, &text),
             Some(ChatGo::Again) => self.start_again(prw),
             Some(ChatGo::Stop) => self.act(prw, "/api/chat/stop", &serde_json::json!({})),
-            Some(ChatGo::End) => self.act(prw, "/api/chat/close", &serde_json::json!({})),
             Some(ChatGo::Undo(n)) => self.undo(prw, n),
             Some(ChatGo::Card(n, label)) => self.card(prw, n, &label),
             Some(ChatGo::Widget(n, id)) => return self.widget(prw, n, &id),

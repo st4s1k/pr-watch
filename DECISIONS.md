@@ -426,7 +426,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[Stages: the diagram fills its pane and zooms (2026-10-24).](decisions/stages-the-diagram-fills-its-pane-and-zooms.md)** — 2026-10-24
 - **[Planning and building sessions find a place with a cheap search agent; only a place (2026-10-24).](decisions/planning-and-building-sessions-find-a-place-with-a.md)** — 2026-10-24
 - **[The header's interval picker fits its value; "between checks" is readable on a coloured header (2026-10-24).](decisions/the-headers-interval-picker-fits-its-value-between.md)** — 2026-10-24
-- **[A chat's × hides it; its chat button continues it; "End chat session" is a small button; Clear wipes the tab in place (2026-10-24, Clear 2026-11-22).](decisions/a-chats-hides-it-its-chat-button-continues-it-end.md)** — 2026-10-24
+- **[A chat's × hides it; its button continues it; Clear is an icon that wipes the tab (2026-10-24, 2026-12-07).](decisions/a-chats-hides-it-its-chat-button-continues-it-end.md)** — 2026-10-24
 - **[My tickets: every subtask row stands 8 px apart from the next (2026-10-24).](decisions/my-tickets-every-subtask-row-stands-8-px-apart.md)** — 2026-10-24
 - **[The tab row is split over the side column on every tab, and My tickets gets a side column too (2026-10-24).](decisions/the-tab-row-is-split-over-the-side-column-on-every.md)** — 2026-10-24
 - **[My tickets' heading shows the read time in its own line; Add a decision lives in the side column (2026-10-24).](decisions/my-tickets-heading-shows-the-read-time-in-its-own.md)** — 2026-10-24

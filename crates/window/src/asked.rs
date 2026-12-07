@@ -10,6 +10,7 @@ use crate::reviewspane::ReviewsGo;
 use crate::sessionspane::SessionsGo;
 use crate::settings::SettingsAsk;
 use crate::tickets::TicketsRead;
+use crate::tool::Tool;
 use crate::usagepane::UsageGo;
 use crate::welcome::Go;
 
@@ -29,4 +30,5 @@ pub struct Asked {
     pub usage_go: Option<UsageGo>,
     pub recent_go: Option<RecentGo>,
     pub chat_go: Option<ChatGo>,
+    pub close_tool: Option<Tool>,
 }

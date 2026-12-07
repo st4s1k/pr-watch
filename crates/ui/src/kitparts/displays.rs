@@ -831,6 +831,7 @@ impl Part for ChatTabPart {
         TabStrip {
             tabs: &tabs,
             picked: 0,
+            extra: &[],
         }
         .show(ui);
     }

@@ -24,6 +24,7 @@ mod chatattach;
 mod chatbox;
 mod chatdraft;
 mod chatentries;
+mod chathead;
 mod chatnohead;
 mod chatpictures;
 mod chattabs;
@@ -56,6 +57,7 @@ mod minepictures;
 mod minepress;
 mod myprs;
 mod mytickets;
+mod panelclose;
 mod pending;
 #[cfg(feature = "dev")]
 mod profile;

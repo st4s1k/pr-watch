@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Close mark on every open side and bottom panel
+
+- **Added** Every open side or bottom panel now ends its head row with a close X button (`Close <title>`). Pressing it closes the panel, just like pressing its stripe button again.
+- **Changed** The Chat panel with one tab now uses the shared close X instead of a separate hide button. It shows one X and keeps its head row height.
+- **Changed** In the chat's head, **Clear** is now an eraser icon with its word on hover, and **End chat session** is gone.
+- **Fixed** In the developer edition, the chat's **+** opens a menu with **New chat** and **Dev chat**, also with chats open.
+
 ### Ids that cross adapters are newtypes
 
 - **Changed** Nothing changes for you. Cross-adapter identifiers now use validated newtypes in `prw-core` instead of bare strings or integers.

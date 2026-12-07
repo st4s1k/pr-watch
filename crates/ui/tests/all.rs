@@ -9,6 +9,7 @@ mod rules;
 mod spin;
 mod stepbar;
 mod surface;
+mod tabadd;
 mod theme;
 mod themes;
 mod usage;

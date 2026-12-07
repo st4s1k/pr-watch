@@ -61,7 +61,9 @@ impl Look<'_> {
             | Tool::Topics
             | Tool::Digs => Cow::Borrowed(pane.title()),
         };
-        Self::panel_title(ui, pane, &title, |ui| self.title_controls(ui, tool));
+        if Self::panel_title(ui, pane, &title, |ui| self.title_controls(ui, tool)) {
+            self.asked.close_tool = Some(tool);
+        }
         self.draw(ui, pane);
     }
 
@@ -118,8 +120,9 @@ impl Look<'_> {
             .unwrap_or(0.0)
     }
 
-    fn panel_title(ui: &mut Ui, pane: Pane, title: &str, controls: impl FnOnce(&mut Ui)) {
+    fn panel_title(ui: &mut Ui, pane: Pane, title: &str, controls: impl FnOnce(&mut Ui)) -> bool {
         let t = theme::tokens(ui.ctx());
+        let mut close = false;
         let bar = Frame::new()
             .fill(t.head)
             .inner_margin(Margin::symmetric(theme::COVER_PAD_X, theme::NO_MARGIN))
@@ -138,7 +141,20 @@ impl Look<'_> {
                         });
                     },
                     |ui| {
-                        let width = ui.scope(controls).response.rect.width();
+                        let width = ui
+                            .scope(|ui| {
+                                close = prw_ui::widgets::icon_button(
+                                    ui,
+                                    prw_ui::icons::Icon::Cross,
+                                    &format!("Close {title}"),
+                                    false,
+                                )
+                                .clicked();
+                                controls(ui);
+                            })
+                            .response
+                            .rect
+                            .width();
                         let need = width + 2.0 * f32::from(theme::COVER_PAD_X) + theme::HEAD_ROW;
                         ui.ctx().data_mut(|data| {
                             data.insert_temp(egui::Id::NULL.with(("title_need", pane)), need)
@@ -153,6 +169,7 @@ impl Look<'_> {
             rect.bottom(),
             Stroke::new(theme::KIT_STROKE, t.edge),
         );
+        close
     }
 
     pub fn draw(&mut self, ui: &mut Ui, pane: Pane) {

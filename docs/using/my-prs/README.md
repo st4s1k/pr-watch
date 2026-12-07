@@ -85,13 +85,13 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
   text again, fresh.
 - The chat has a session of its own. Your first message starts it, opening starts nothing, and after 30 idle minutes your
   next message starts it again in the same session. A new chat on the card starts clean, with no memory of an earlier
-  chat's. **End chat session** shows only while the session runs. It says **Ending…** until PR Watch answers.
+  chat's.
   **Stop** on the ticket's card stays. The session is named `<ticket>-<repo>-ticket-chat`
   (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session on its ticket.
 - What you paste in a message reaches the session as you typed it: nothing is cut out of it.
 - Each chat is a tab of the Chat panel. A mark on a tab says it waits for you (amber), has news (blue) or works
   (three dots); a stopped or ended chat is dim. **×** hides the tab and its session runs on; the card's Chat brings it
-  back. **+** opens a clean chat. With one chat, **×** and **+** sit in the chat's title. **Clear** ends the tab's session and starts a clean chat in the same tab; the old
+  back. **+** opens a clean chat. With one chat, **+** sits in the chat's title. The eraser there (**Clear**) ends the tab's session and starts a clean chat in the same tab; the old
   thread stays kept but is no longer shown. The box's placeholder names the session it speaks to, and the box speaks
   only to that session.
 - An empty thread offers **Why is it stuck?**, which sends itself.

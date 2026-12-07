@@ -187,6 +187,45 @@ mod jira_time {
     }
 
     #[test]
+    fn each_part_of_a_ticket_logs_its_own_time_on_the_ticket_and_closes_its_error() {
+        let (w, jira) = world(
+            &[parent("PRJ-2"), (WORKLOG.into(), r#"{"id": "1"}"#.into())],
+            false,
+        );
+        let parts = ["orders", "auth"].map(|repo| {
+            let ticket = format!("PRJ-2@{repo}");
+            let id = start(&w, repo, "build", &ticket, None);
+            log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
+            let source = format!("jira-worklog:{id}:{ticket}");
+            let what = format!("{ticket}: its time in Jira failed");
+            let run = w.s.prw(&["report", &what]);
+            assert_eq!(run.code, 0, "{}", run.err);
+            let named = db(&w).execute(
+                "update errors set source = ?1 where source = 'report'",
+                [&source],
+            );
+            assert_eq!(named.unwrap(), 1);
+            id
+        });
+        for id in &parts {
+            ends(&w, id);
+        }
+        let times: Vec<(String, i64)> = logged(&jira)
+            .into_iter()
+            .map(|(key, seconds, _)| (key, seconds))
+            .collect();
+        assert_eq!(times, vec![("PRJ-2".to_string(), 900); 2]);
+        let open: i64 = db(&w)
+            .query_row(
+                "select count(*) from errors where recovered_at is null",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(open, 0, "{}", errors(&w));
+    }
+
+    #[test]
     fn a_session_with_one_entry_or_under_a_minute_logs_nothing() {
         let (w, jira) = world(
             &[parent("PRJ-2"), (WORKLOG.into(), r#"{"id": "1"}"#.into())],

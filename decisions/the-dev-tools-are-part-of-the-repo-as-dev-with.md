@@ -29,3 +29,9 @@ Then (2026-11-22): the ticket board moves from `plugins/ticketboard/` to `dev/ti
 its own Jira client over `~/.config/jira/credentials`, its own config and its own folder of exports. It makes no `prw`
 call and shares no file with PR Watch. `prw-dev run setup ticketboard` builds and links it. Why: the maintainer,
 2026-11-22: "I want this to be a separate tool, isolated, independent", "keep it local".
+Then (2026-12-07): the general parts of the memory notes and `~/.claude/CLAUDE.md` are in git too, as `dev/user-rules/`
+and `dev/user-claude.md`. `prw-dev run setup user-rules` links them into `~/.claude`, so another Mac gets them from the
+same setup run. Was: `~/.claude/CLAUDE.md` was a file on this Mac only, in no git. Why: at about 11:56 the maintainer
+asked for the general notes in every Claude Code session, and at 15:39 picked "Link it from git" for
+`~/.claude/CLAUDE.md` ([global-memory-2]). The cost is that an edit to `~/.claude/CLAUDE.md` is a pr-watch commit, and
+the history rewrite before the repository goes public covers these files too.

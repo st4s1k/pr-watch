@@ -392,7 +392,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[A card's Map opens "Where it is": a state waits in amber and runs in blue, by one function.](decisions/a-cards-map-opens-where-it-is-a-state-waits-in.md)** — 2026-10-21
 - **["Where it is" lights the PR's own diagram, with no second drawing.](decisions/where-it-is-lights-the-prs-own-diagram-with-no.md)** — 2026-10-21
 - **[A story's Stages map keeps every box readable and highlights the boxes that hold a subtask (2026-10-30).](decisions/a-storys-stages-map-keeps-every-box-readable-and.md)** — 2026-10-30
-- **[A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours, and you can move one to Quiet by hand.](decisions/a-teammates-pr-is-in-one-band-by-who-moves-it-on.md)** — 2026-10-22
+- **[A teammate's PR sits in the first section it matches, from Merged today to Not reviewed, and a tag names its state.](decisions/a-teammates-pr-is-in-one-band-by-who-moves-it-on.md)** — 2026-10-22
 - **[One optional extra: ticket-workflow (one source, a local TEAM.md updates never touch); the ticket board is a local tool, never shipped (2026-11-22).](decisions/two-optional-extras-ticket-workflow-one-source-a.md)** — 2026-10-22
 - **[A question is kept in parts, listed at the top of My tickets as "Questions", and decided in the chat (2026-10-13, no others 2026-11-22).](decisions/a-question-for-someone-else-is-kept-in-parts.md)** — 2026-10-13
 - **[A story keeps its decisions, and the review reads them: the newest wins.](decisions/a-story-keeps-its-decisions-and-the-review-reads.md)** — 2026-10-19

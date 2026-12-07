@@ -281,6 +281,7 @@ fn agy_non_command_tools_without_args_are_allowed_and_schedule_is_still_denied()
     for allowed in [
         json!({"conversationId": "c-1", "hookEventName": "PreToolUse", "toolCall": {"name": "list_dir"}}),
         json!({"conversationId": "c-1", "hookEventName": "PreToolUse", "toolCall": {"name": "list_dir", "args": null}}),
+        json!({"conversationId": "c-1", "hookEventName": "PreToolUse", "toolCall": {"name": "search_web"}}),
     ] {
         let (code, out, err) = hook_with_env(&allowed.to_string(), &[]);
         assert_eq!((code, err.as_str()), (Some(0), ""), "{allowed}");

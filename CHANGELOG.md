@@ -11,6 +11,41 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A build session may search PRs
+
+- **Changed** A build session may now run `gh search prs`. `--web` and `-w` stay refused.
+
+### A refused web search or `python3` script run is info
+
+- **Fixed** Errors shows a refused `search_web` call or `python3` script run as info, not as a warning.
+
+### A refused `docker ps` is info
+
+- **Fixed** Errors shows a build session's refused `docker ps` as info, not as a warning.
+
+### A refused `helm` is info
+
+- **Fixed** A session that tries `helm` is told to read the chart's own files. Errors shows it as info.
+
+### A refused read of all ticket checkouts is info
+
+- **Fixed** A session that reads the folder of all checkouts is told to work in its own folder. Errors shows it
+  as info.
+
+### A refused read of all ticket notes is info
+
+- **Fixed** A session that reads the folder of all ticket notes is told to read only its own. Errors shows it
+  as info.
+
+### A refused read of a watched repo's clone says how to read the repo
+
+- **Fixed** A session that reads another watched repo's clone is told which `gh` reads to use. Errors shows it
+  as info.
+
+### A refused `file`, `shellcheck`, `git hash-object` or `gh repo clone` is info
+
+- **Fixed** A session that tries one of these four is told what to use instead. Errors shows it as info.
+
 ### A ticket's plan session stays ended once the plan is ready
 
 - **Fixed** A ticket's plan session is no longer started again or told to build once the plan is ready.

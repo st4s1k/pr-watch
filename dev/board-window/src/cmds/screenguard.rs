@@ -142,7 +142,7 @@ impl ScreenGuard {
             return "Refused: screenguard payload is missing tool call.".to_string();
         }
         match parsed.call {
-            Call::Schedule if cli == Cli::Agy => {
+            Call::KeptOff if cli == Cli::Agy && parsed.name == "schedule" => {
                 "Refused: a runner session sets no timers or schedules.".to_string()
             }
             Call::Shell(command) => {

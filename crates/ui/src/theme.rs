@@ -600,6 +600,7 @@ pub const KIT_PLOT_WIDTH: f32 = 340.0;
 pub const KIT_PLOT_HEIGHT: f32 = 110.0;
 pub const USAGE_PLOT_HIGH: f32 = 190.0;
 pub const KIT_CUT_WIDTH: f32 = 160.0;
+pub const HISTORY_TITLE_MIN: f32 = 160.0;
 pub const KIT_SCROLL_ROWS: usize = 12;
 pub const KIT_SURFACE: egui::Vec2 = egui::vec2(96.0, 44.0);
 pub const KIT_STROKE: f32 = 1.0;

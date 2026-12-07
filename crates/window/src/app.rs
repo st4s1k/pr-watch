@@ -245,6 +245,7 @@ impl App {
         self.poll_queue();
         self.poll_usage();
         self.poll_merged();
+        self.state.history.poll(&*self.prw);
         self.poll_recent();
         self.poll_chat(now);
         self.state.update.poll(&*self.prw);
@@ -406,6 +407,10 @@ impl App {
         self.state.queue.read_round(&*self.prw);
         self.state.update.read_round(&*self.prw);
         self.read_merged_and_recent();
+        if self.on_screen(Pane::List) {
+            let open = self.state.folds.open(&Folds::history("all"), false);
+            self.state.history.read(&*self.prw, open);
+        }
     }
 
     fn read_my_prs_fresh(&mut self) {
@@ -1661,6 +1666,7 @@ impl App {
             Some(ListAction::Refresh) => self.read_my_prs(),
             Some(ListAction::CheckNow) => self.act(Act::CheckNow),
             Some(ListAction::Merged(go)) => self.merged_go(go),
+            Some(ListAction::HistoryOpened) => self.state.history.read(&*self.prw, true),
             None => {}
         }
     }

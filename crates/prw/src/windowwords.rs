@@ -21,6 +21,7 @@ use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::expand::Comments;
 use prw_window::fields::Fields;
 use prw_window::health::Health;
+use prw_window::history::HistoryAnswer;
 use prw_window::icon::AppIcon;
 use prw_window::logs::{LogsAnswer, LogsAsk};
 use prw_window::merged::{MergedAnswer, MergedPr, MergedPress};
@@ -474,6 +475,14 @@ impl Prw for Served {
             None => "/api/merged".into(),
         };
         self.read(path, "Merged", MergedAnswer::parse)
+    }
+
+    fn history(&self, open: bool) -> Receiver<Result<HistoryAnswer, String>> {
+        self.read(
+            format!("/api/history?open={}", u8::from(open)),
+            "History",
+            HistoryAnswer::parse,
+        )
     }
 
     fn merged_press(&self, press: MergedPress) -> Receiver<Result<String, String>> {

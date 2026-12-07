@@ -144,6 +144,30 @@ impl Stage {
                 return Err(format!("\"{label}\" does not show before the press"));
             }
         }
+        if let (Expect::Opens(url), None) = (scene.expect, scene.ask) {
+            stage.shown.bring(scene.press);
+            let opened = stage
+                .shown
+                .click_opening(scene.press)
+                .map_err(|missed| match missed {
+                    Missed::Absent(found) => format!(
+                        "no control labelled \"{}\" ({found} with that label); the pane has: {}",
+                        scene.press.label,
+                        stage.shown.labels()
+                    ),
+                    Missed::Locked => format!(
+                        "the control labelled \"{}\" is drawn disabled, and its line does not say why",
+                        scene.press.label
+                    ),
+                })?;
+            if let Some(sent) = stage.pressed().first() {
+                return Err(format!("it sent {sent}, and the line names no request"));
+            }
+            if !opened.iter().any(|one| one == url) {
+                return Err(format!("did not open `{url}`; it opened {opened:?}"));
+            }
+            return Ok(());
+        }
         let before_toggled = (at_once == Some("flipped") && scene.ask.is_none())
             .then(|| stage.shown.toggled(scene.press))
             .flatten();
@@ -223,6 +247,7 @@ impl Stage {
                 }
                 Ok(())
             }
+            (Expect::Opens(_), _) => Err("asks first is not used with Opens".into()),
         }
     }
 

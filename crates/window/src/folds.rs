@@ -31,6 +31,10 @@ impl Folds {
         Fold::of(["merged ", list, "", ""])
     }
 
+    pub fn history(key: &str) -> Fold<'_> {
+        Fold::of(["history ", key, "", ""])
+    }
+
     pub fn status(id: &str) -> Fold<'_> {
         Fold::of(["status ", id, "", ""])
     }

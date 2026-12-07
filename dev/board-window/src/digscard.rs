@@ -4,7 +4,8 @@ use crate::loops::digs::{Dig, Real};
 use crate::parts::{fact, Fact};
 use crate::read::{job_session, usage};
 use crate::reader::gateheld::GatePause;
-use crate::sessionview::Target;
+use crate::sessionview::{Target, View};
+use crate::side::Side;
 use crate::Board;
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextWrapMode, Ui, UiBuilder};
 use prw_ui::icons::Icon;
@@ -124,6 +125,10 @@ impl DigsCard {
             let shown = live.as_ref().filter(|_| all[at].state == Dig::RUNNING);
             Self::row(ui, b, &all[at], &words, shown);
         }
+        if b.log {
+            Side::log_fold(ui, b);
+        }
+        View::under(ui, b, "digs");
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board) {

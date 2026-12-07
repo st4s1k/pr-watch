@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed Repos auto-review controls, row overlap, and Digs/Runners session views
+
+- **Fixed** Turning off Auto review in the Repos heading now disables automatic reviews and greys out each repo's switch in Repos and Settings.
+- **Fixed** Long repo names in the Repos sidebar now end with an ellipsis before the Chat button and switch instead of overlapping them.
+- **Fixed** Session and Log in Digs, and Session in Runners, now open inside their own pane.
+
 ### My PRs History fold
 
 - **Added** My PRs now has a **History** fold at the bottom of the pane. It lists your merged and closed PRs by sprint, story and ticket.

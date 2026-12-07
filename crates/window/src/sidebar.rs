@@ -27,6 +27,15 @@ impl Sidebar<'_> {
 
     fn repos(&mut self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
+        let mut master_on = match self.state.pending.intent(&Control::AutoReview, "") {
+            Some(Intent::On(on)) => on,
+            _ => self
+                .state
+                .my_prs
+                .as_ref()
+                .is_none_or(|read| read.auto_review),
+        };
+        let master_waits = self.state.pending.waits(&Control::AutoReview, "");
         ui.horizontal(|ui| {
             ui.set_height(theme::HEAD_ROW);
             ui.add_space(8.0);
@@ -35,7 +44,13 @@ impl Sidebar<'_> {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 ui.add_space(4.0);
-                widgets::switch(ui, &mut self.state.auto_review, "Auto review, all repos");
+                let flipped = widgets::pending(ui, master_waits, |ui| {
+                    widgets::switch(ui, &mut master_on, "Auto review, all repos")
+                })
+                .changed();
+                if flipped {
+                    self.state.repo_switch = Some(CardAction::AutoReview { on: master_on });
+                }
                 ui.label(RichText::new("Auto review").color(t.muted).size(11.5));
             });
         });
@@ -64,11 +79,12 @@ impl Sidebar<'_> {
             .as_ref()
             .map_or(&[][..], |read| read.watched.as_slice());
         for repo in watched {
+            let keep = 36.0 + theme::WIDE_GAP + theme::ICON_BUTTON.x;
             let (rect, response) = Self::item(
                 ui,
                 &repo.name,
                 repo_filter.as_deref() == Some(repo.name.as_str()),
-                theme::ICON_BUTTON.x,
+                keep,
             );
             let dot = match (repo.error.is_empty(), repo.waiting) {
                 (false, _) => t.red,
@@ -107,10 +123,13 @@ impl Sidebar<'_> {
             let waits = pending.waits(&Control::RepoAutoReview, &repo.repo);
             let flipped = ui
                 .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
-                    widgets::pending(ui, waits, |ui| {
-                        widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
+                    ui.add_enabled_ui(master_on, |ui| {
+                        widgets::pending(ui, waits, |ui| {
+                            widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
+                        })
+                        .changed()
                     })
-                    .changed()
+                    .inner
                 })
                 .inner;
             if flipped {
@@ -151,7 +170,7 @@ impl Sidebar<'_> {
         } else {
             theme::regular(theme::BODY)
         };
-        let room = rect.width() - theme::SIDEBAR_INDENT - theme::PAD - keep;
+        let room = (rect.width() - theme::SIDEBAR_INDENT - theme::PAD - keep).max(0.0);
         let galley = widgets::truncated(ui, name, font, t.text, room);
         let at = Pos2::new(
             rect.left() + theme::SIDEBAR_INDENT,

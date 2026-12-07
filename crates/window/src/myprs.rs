@@ -13,6 +13,17 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+fn default_true() -> bool {
+    true
+}
+
+fn null_true<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(Option::<bool>::deserialize(deserializer)?.unwrap_or(true))
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct MyPrs {
@@ -21,6 +32,12 @@ pub struct MyPrs {
     pub cover: Option<Cover>,
     #[serde(deserialize_with = "null_default")]
     pub watched: Vec<Watched>,
+    #[serde(
+        rename = "autoReview",
+        default = "default_true",
+        deserialize_with = "null_true"
+    )]
+    pub auto_review: bool,
     #[serde(rename = "jiraSignedIn", deserialize_with = "null_default")]
     pub jira_signed_in: bool,
 }

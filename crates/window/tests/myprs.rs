@@ -248,6 +248,7 @@ impl Prw for FakePrw {
                 | CardAction::Session { .. }
                 | CardAction::Mine { .. }
                 | CardAction::RepoAutoReview { .. }
+                | CardAction::AutoReview { .. }
                 | CardAction::Queue { .. }
                 | CardAction::Ticket { .. } => {}
             }
@@ -1396,6 +1397,7 @@ fn watched_world() -> MyPrs {
     };
     MyPrs {
         watched: vec![repo("orders", true), repo("ledger", false)],
+        auto_review: true,
         ..MyPrs::default()
     }
 }
@@ -1460,6 +1462,107 @@ fn a_repos_auto_review_switch_sends_its_action_and_does_not_pick_the_repo() {
         harness.state().state.repo_filter.as_deref(),
         Some("ledger"),
         "a press on the row still picks it"
+    );
+}
+
+#[test]
+fn repos_master_switch_disables_repo_switches_and_long_name_clears_controls() {
+    let long_name = "extremely-long-repository-name-that-must-truncate-with-ellipsis";
+    let body_on = prw_window::myprs::MyPrs::parse(
+        &serde_json::json!({
+            "band": {},
+            "autoReview": true,
+            "watched": [
+                {"name": long_name, "repo": format!("acme/{long_name}"), "autoReview": true, "waiting": false, "error": ""},
+                {"name": "ledger", "repo": "acme/ledger", "autoReview": true, "waiting": false, "error": ""}
+            ]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut body_off = body_on.clone();
+    body_off.auto_review = false;
+    let (prw, _, _, actions) = FakePrw::recording(vec![], Ok(body_on));
+    let mut harness = harness_with_repos_open("repos-master-switch.json", prw);
+
+    let row_rect = harness
+        .get_by_role_and_label(egui::Role::Button, long_name)
+        .rect();
+    let chat_rect = harness
+        .get_by_label(&format!("Chat about {long_name}"))
+        .rect();
+    let switch_rect = harness
+        .get_by_label(&format!("Auto review, {long_name}"))
+        .rect();
+    assert!(
+        chat_rect.right() < switch_rect.left(),
+        "chat button must end before the repo switch"
+    );
+    let keep = 36.0 + prw_ui::theme::WIDE_GAP + prw_ui::theme::ICON_BUTTON.x;
+    let room =
+        (row_rect.width() - prw_ui::theme::SIDEBAR_INDENT - prw_ui::theme::PAD - keep).max(0.0);
+    let name_right = row_rect.left() + prw_ui::theme::SIDEBAR_INDENT + room;
+    assert!(
+        name_right <= chat_rect.left(),
+        "truncated repo name ({name_right}) must end before chat button ({})",
+        chat_rect.left()
+    );
+
+    if let Some(folder) = std::env::var_os("PRW_PICTURES") {
+        let dir = std::path::Path::new(&folder);
+        std::fs::create_dir_all(dir).unwrap();
+        harness
+            .render()
+            .unwrap()
+            .save(dir.join("repos-master-on.png"))
+            .unwrap();
+    }
+
+    assert!(!harness
+        .get_by_label(&format!("Auto review, {long_name}"))
+        .accesskit_node()
+        .is_disabled());
+    assert!(!harness
+        .get_by_label("Auto review, ledger")
+        .accesskit_node()
+        .is_disabled());
+
+    harness.get_by_label("Auto review, all repos").click();
+    harness.run_steps(4);
+    assert_eq!(
+        *actions.lock().unwrap(),
+        [CardAction::AutoReview { on: false }]
+    );
+    harness.state_mut().state.my_prs = Some(body_off);
+    harness.run_steps(2);
+    assert!(harness
+        .get_by_label(&format!("Auto review, {long_name}"))
+        .accesskit_node()
+        .is_disabled());
+    assert!(harness
+        .get_by_label("Auto review, ledger")
+        .accesskit_node()
+        .is_disabled());
+
+    if let Some(folder) = std::env::var_os("PRW_PICTURES") {
+        let dir = std::path::Path::new(&folder);
+        harness
+            .render()
+            .unwrap()
+            .save(dir.join("repos-master-off.png"))
+            .unwrap();
+    }
+
+    let cfg = prw_core::config::Settings::from(serde_json::json!({
+        "auto_review": {"on": false},
+        "repos": [
+            {"name": long_name, "repo": format!("acme/{long_name}"), "auto_review": true},
+            {"name": "ledger", "repo": "acme/ledger", "auto_review": true}
+        ]
+    }));
+    assert!(
+        cfg.auto_reviewed().is_empty(),
+        "auto_reviewed must be empty when master auto_review is off"
     );
 }
 

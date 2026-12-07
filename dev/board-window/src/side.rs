@@ -118,26 +118,30 @@ impl Side {
         Self::away_sessions(ui, b, &s.others);
     }
 
-    fn sessions_extra(ui: &mut Ui, b: &mut Board) {
+    pub fn log_fold(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
+        section(
+            ui,
+            b,
+            false,
+            &Head::new("LOG", "Log"),
+            |_, _| {},
+            |ui, b| match log_of(&b.read) {
+                Ok(lines) => {
+                    for x in &lines {
+                        cut(ui, x, regular(SMALL), t.faint);
+                    }
+                }
+                Err(why) => {
+                    cut(ui, &format!("Log: {why}"), regular(SMALL), t.red);
+                }
+            },
+        );
+    }
+
+    fn sessions_extra(ui: &mut Ui, b: &mut Board) {
         if b.log {
-            section(
-                ui,
-                b,
-                false,
-                &Head::new("LOG", "Log"),
-                |_, _| {},
-                |ui, b| match log_of(&b.read) {
-                    Ok(lines) => {
-                        for x in &lines {
-                            cut(ui, x, regular(SMALL), t.faint);
-                        }
-                    }
-                    Err(why) => {
-                        cut(ui, &format!("Log: {why}"), regular(SMALL), t.red);
-                    }
-                },
-            );
+            Self::log_fold(ui, b);
         }
         View::under(ui, b, "SESSIONS");
     }

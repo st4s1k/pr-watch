@@ -206,6 +206,11 @@ impl Fixed {
             } else {
                 "repo-auto-review-off"
             }),
+            CardAction::AutoReview { on } => action_word(if *on {
+                "auto-review-on"
+            } else {
+                "auto-review-off"
+            }),
             CardAction::HeldMine { .. } => "POST /api/usage/mine".into(),
             CardAction::ReviewNow { .. } => action_word("review-now"),
             CardAction::ReviewResume { .. } => action_word("review-resume"),

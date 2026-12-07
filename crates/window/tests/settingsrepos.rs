@@ -662,3 +662,17 @@ fn a_rules_set_switch_reads_as_its_choice() {
         Some("auto")
     );
 }
+
+#[test]
+fn repo_switch_is_disabled_when_auto_review_is_off() {
+    let mut body = world();
+    body["review_off"] = json!(true);
+    let (prw, _) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, vec![Told { ok: true, body }]);
+    let harness = repos_window("repos-review-off.json", prw);
+    let switch = harness.get_by_role_and_label(Role::CheckBox, "Auto review acme/api");
+    assert!(
+        switch.accesskit_node().is_disabled(),
+        "repo switch must be disabled when automatic review is off for all repos"
+    );
+}

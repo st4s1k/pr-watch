@@ -84,12 +84,12 @@ impl<'a> ToolCall<'a> {
                     )))
                 }
             }
-            Call::Schedule | Call::Other(_) => {
+            Call::KeptOff | Call::Other(_) => {
                 if self.limits.cli.provider().info().guard_allows_other() {
                     Ok(Pass::Plain)
                 } else {
                     let message = format!("PR Watch's sessions do not use {}", self.parsed.name);
-                    if matches!(self.parsed.call, Call::Schedule) {
+                    if matches!(self.parsed.call, Call::KeptOff) {
                         Err(Error::KeptOff(message))
                     } else {
                         Err(Error::Refused(message))

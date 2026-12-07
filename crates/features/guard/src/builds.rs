@@ -128,7 +128,7 @@ impl BuildCall<'_> {
                 } else {
                     ""
                 };
-                Err(Error::Refused(format!(
+                Err(Error::KeptOff(format!(
                     "python3 runs only as python3 -I {CLOUDBEAVER_SCRIPT} <connection id> \"select ...\"{tracked}{pytest}"
                 )))
             }

@@ -714,11 +714,11 @@ fn a_folds_check_names_the_part_that_failed() {
         .item
     };
     assert_eq!(
-        item("fails cargo: test prw::testsuite a::the_red_one"),
+        item("fails cargo: test: prw::testsuite a::the_red_one"),
         "The item, 2 of 3 pass · part 2 fails: a::the_red_one"
     );
     assert_eq!(
-        item("fails cargo: test prw::testsuite b::other"),
+        item("fails cargo: test: prw::testsuite b::other"),
         "The item, 3 of 3 pass · fails outside the parts: b::other"
     );
     assert_eq!(

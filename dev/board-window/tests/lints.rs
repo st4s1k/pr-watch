@@ -84,11 +84,14 @@ fn the_ships_clippy_step_fails_on_a_warning_and_its_log_names_it() {
         log: &log,
         program: &cargo,
     }
-    .free(&Checks {
-        app: true,
-        ..Default::default()
-    });
-    assert_eq!(bad, ["clippy"]);
+    .free(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+    );
+    assert_eq!(bad, ["clippy", "dev clippy"]);
     let said = fs::read_to_string(&log).unwrap();
     assert!(
         said.contains("warning: clippy::needless_return src/a.rs:12\n"),
@@ -110,7 +113,10 @@ fn the_ships_clippy_step_keeps_no_copy_of_clippys_json_when_it_fails_or_passes()
         log: &log,
         program: &cargo,
     };
-    assert_eq!(failing.free(&app), ["clippy"]);
+    assert_eq!(
+        failing.free(&app, &mut |run| run()),
+        ["clippy", "dev clippy"]
+    );
     assert!(!copy.exists(), "kept after a failing step");
     let clean = clean_cargo(&dir);
     let passing = Cargo {
@@ -118,7 +124,7 @@ fn the_ships_clippy_step_keeps_no_copy_of_clippys_json_when_it_fails_or_passes()
         log: &log,
         program: &clean,
     };
-    assert_eq!(passing.free(&app), Vec::<String>::new());
+    assert_eq!(passing.free(&app, &mut |run| run()), Vec::<String>::new());
     assert!(!copy.exists(), "kept after a passing step");
 }
 
@@ -198,10 +204,13 @@ fn the_ships_free_steps_also_run_clippy_with_the_dev_feature_and_a_failure_names
         log: &log,
         program: &cargo,
     }
-    .free(&Checks {
-        app: true,
-        ..Default::default()
-    });
+    .free(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+    );
     assert_eq!(bad, ["dev clippy"]);
     let said = fs::read_to_string(dir.join("said")).unwrap();
     assert!(
@@ -224,11 +233,14 @@ fn a_baseline_file_left_in_a_folder_hides_no_warning() {
         log: &log,
         program: &cargo,
     }
-    .free(&Checks {
-        app: true,
-        ..Default::default()
-    });
-    assert_eq!(bad, ["clippy"]);
+    .free(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+    );
+    assert_eq!(bad, ["clippy", "dev clippy"]);
     let said = fs::read_to_string(&log).unwrap();
     assert!(
         said.contains("warning: clippy::needless_return src/a.rs:12\n"),

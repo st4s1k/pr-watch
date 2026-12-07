@@ -9,6 +9,7 @@ use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::world::Real;
+use prw_dev::ship::wrong::Wrong;
 use prw_dev::ship::{Commit, ShipRelease, ShipWorld};
 use serde_json::json;
 use shipkit::{ended, kit, Kit};
@@ -20,6 +21,10 @@ use std::time::Duration;
 const SHA: &str = "abc1234def";
 const TITLE: &str = "First item.";
 const RUST_FILE: &str = "crates/prw/src/lib.rs";
+const GUARD_PRW: &str = "nextest run --no-fail-fast -p prw -E test(/^code::/)";
+const GUARD_RULES: &str =
+    "nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E test(/^rules::/)";
+const APP_TEST: &str = "nextest run --no-fail-fast -E not ((package(=prw) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))";
 
 fn lane(name: &str) -> Lane {
     Lane::of(name, "", "", "")
@@ -57,6 +62,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
     );
     let steps = [
         "flight app First item.",
+        "fetch",
         "parse run.sh",
         "close joins",
         "hold",
@@ -86,7 +92,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
 
 #[test]
 fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
-    let mut w = cargo_fails(&[&["test", "prw::jobs a_job_fails"]]);
+    let mut w = cargo_fails(&[&["test: prw::jobs a_job_fails"]]);
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
         shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
@@ -108,7 +114,7 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
             && at("push fixed00") < at("done bugs First item. fixed00")
     );
     assert!(
-        said(&w, "  abc1234 fails cargo: test prw::jobs a_job_fails")
+        said(&w, "  abc1234 fails cargo: test: prw::jobs a_job_fails")
             && said(&w, "  fixed00 passes cargo"),
         "{:?}",
         w.said
@@ -116,7 +122,7 @@ fn a_failing_cargo_check_gets_one_fix_session_and_the_fixed_sha_ships() {
     let [prompt] = w.prompts.as_slice() else {
         panic!("one fix session: {:?}", w.prompts)
     };
-    assert!(prompt.starts_with("Cargo fails on commit abc1234def (test prw::jobs a_job_fails; log: /t/sessions/cargo-abc1234.log). You are a fresh pr-watch session"), "{prompt}");
+    assert!(prompt.starts_with("Cargo fails on commit abc1234def (test: prw::jobs a_job_fails; log: /t/sessions/cargo-abc1234.log). You are a fresh pr-watch session"), "{prompt}");
     assert!(prompt.contains("The commit is checked out in ../pr-watch-work/bugfix: fix the code or the test there and amend the commit there;"), "{prompt}");
     assert!(
         prompt.contains("Do not touch ../pr-watch-work/bugs: the next item is being built in it"),
@@ -369,10 +375,7 @@ fn the_guard_alone_runs_its_tests_under_the_lock() {
             .unwrap()
             .lines()
             .collect::<Vec<_>>(),
-        [
-            "nextest run --no-fail-fast -p prw -E test(each_crate_holds_its_baseline) | test(no_file_holds_a_comment)",
-            "nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E test(/^rules::/)",
-        ]
+        [GUARD_PRW, GUARD_RULES,]
     );
 }
 
@@ -673,6 +676,7 @@ fn an_item_changed_since_the_build_began_is_held() {
         w.steps,
         [
             "flight app First item.",
+            "fetch",
             "close joins",
             "flight app none",
             "open joins"
@@ -779,7 +783,7 @@ fn bugs_queued_hold_the_feature_runners_push() {
 #[test]
 fn a_push_that_cannot_land_is_unpushed() {
     let mut w = kit();
-    w.ancestors = vec![false];
+    w.ancestors = vec![true, false];
     w.replays = vec![String::new()];
     assert_eq!(
         shipkit::ship(&mut w, &lane(""), SHA, TITLE),
@@ -1003,10 +1007,10 @@ fn program(path: &Path, text: &str) {
 
 const CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "$CALLS"
-if [ "$*" = "nextest run --no-fail-fast" ]; then
+case "$*" in "nextest run --no-fail-fast -E not "*)
   echo "        FAIL [   0.9s] ( 3/9) prw::jobs a_job_fails"
   exit 100
-fi
+;; esac
 echo ok
 "#;
 
@@ -1070,7 +1074,11 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         },
         &mut |run| {
             locked += 1;
-            assert!(!calls.exists(), "cargo ran before the slot was held");
+            assert_eq!(
+                fs::read_to_string(&calls).unwrap(),
+                "fmt --check\n",
+                "only fmt runs before the slot is held"
+            );
             run()
         },
         &mut |tests| flakes.extend_from_slice(tests),
@@ -1086,7 +1094,9 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         "fmt --check",
         "clippy --all-targets --message-format=json",
         "clippy -p prw-window --all-targets --features dev --message-format=json",
-        "nextest run --no-fail-fast",
+        GUARD_PRW,
+        GUARD_RULES,
+        APP_TEST,
         &format!("nextest run --no-fail-fast --test-threads 4 -E {filter}"),
         "nextest run --no-fail-fast -p prw-window --features dev",
         "test --doc",
@@ -1111,7 +1121,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
             .iter()
             .filter(|l| l.starts_with("took ") && l.ends_with('s'))
             .count(),
-        6,
+        8,
         "{said}"
     );
     assert!(
@@ -1142,14 +1152,14 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
 
 const STOPPED_CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "$CALLS"
-if [ "$*" = "nextest run --no-fail-fast" ]; then
-  n=$(grep -c '^nextest run --no-fail-fast$' "$CALLS")
+case "$*" in "nextest run --no-fail-fast -E not "*)
+  n=$(grep -c '^nextest run --no-fail-fast -E not ' "$CALLS")
   if [ "$n" = 1 ] || [ -n "$ALWAYS" ]; then
     echo "  Cancelling due to signal: 1 tests still running"
     echo "     SIGTERM [   0.5s] ( 1/9) prw::testsuite newticket::the_x"
     exit 100
   fi
-fi
+;; esac
 echo ok
 "#;
 
@@ -1182,8 +1192,10 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         "fmt --check",
         "clippy --all-targets --message-format=json",
         "clippy -p prw-window --all-targets --features dev --message-format=json",
-        "nextest run --no-fail-fast",
-        "nextest run --no-fail-fast",
+        GUARD_PRW,
+        GUARD_RULES,
+        APP_TEST,
+        APP_TEST,
         "nextest run --no-fail-fast -p prw-window --features dev",
         "test --doc",
     ];
@@ -1546,36 +1558,34 @@ fn replay_steps(w: &Kit) -> usize {
     w.steps.iter().filter(|s| s.starts_with("replay ")).count()
 }
 
+fn at(w: &Kit, step: &str) -> usize {
+    w.steps
+        .iter()
+        .position(|s| s == step)
+        .unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps))
+}
+
 #[test]
-fn a_failing_cargo_check_on_a_stale_base_is_replayed_and_checked_again() {
-    let mut w = cargo_fails(&[&["test", "prw-window profile a_test"], &[]]);
+fn a_build_behind_main_is_rebased_before_its_first_cargo_step() {
+    let mut w = cargo_fails(&[]);
     w.ancestors = vec![false];
     w.replays = vec!["moved00".into()];
     assert_eq!(
         shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
         Shipped::Shipped
     );
-    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def", "cargo moved00"]);
-    let at = |step: &str| {
-        w.steps
-            .iter()
-            .position(|s| s == step)
-            .unwrap_or_else(|| panic!("no step {step}: {:?}", w.steps))
-    };
-    assert!(at("replay abc1234def") < at("cargo moved00"));
-    assert_eq!(replay_steps(&w), 1);
-    assert!(w.prompts.is_empty(), "{:?}", w.prompts);
-    assert!(at("push moved00") > at("cargo moved00"));
+    assert_eq!(w.steps_of("cargo"), ["cargo moved00"]);
+    assert!(at(&w, "replay abc1234def") < at(&w, "cargo moved00"));
     assert!(
-        said(&w, "  abc1234 replayed over main: moved00") && said(&w, "  moved00 passes cargo"),
+        said(&w, "  abc1234 rebased onto main: moved00"),
         "{:?}",
         w.said
     );
 }
 
 #[test]
-fn a_replayed_commit_that_still_fails_gets_its_fix_session() {
-    let mut w = cargo_fails(&[&["test", "a"], &["test", "a"]]);
+fn a_failing_cargo_check_gets_a_fix_session_and_no_replay() {
+    let mut w = cargo_fails(&[&["test: a"]]);
     w.ancestors = vec![false];
     w.replays = vec!["moved00".into()];
     w.ends = vec![ended("READY fixed00 fix", "sonnet")];
@@ -1584,33 +1594,178 @@ fn a_replayed_commit_that_still_fails_gets_its_fix_session() {
         Shipped::Shipped
     );
     assert_eq!(replay_steps(&w), 1);
-    assert!(w.steps.iter().any(|s| s == "fix session on moved00"));
-    assert!(w.steps.iter().any(|s| s == "push fixed00"));
+    assert_eq!(w.steps_of("cargo"), ["cargo moved00", "cargo fixed00"]);
+    assert!(at(&w, "fix session on moved00") < at(&w, "push fixed00"));
 }
 
-#[test]
-fn a_clashing_replay_goes_to_the_fix_session_once() {
-    let mut w = cargo_fails(&[&["test", "a"], &["test", "a"]]);
-    w.ancestors = vec![false];
-    w.replays = vec![String::new()];
-    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
-    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
-    assert_eq!(replay_steps(&w), 1);
-    assert!(w.steps.iter().any(|s| s == "fix session on abc1234def"));
-}
-
-#[test]
-fn a_replay_that_waits_for_a_source_goes_to_the_fix_session() {
-    let mut w = cargo_fails(&[&["test", "a"], &["test", "a"]]);
-    w.ancestors = vec![false];
-    w.waits = vec![true];
-    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
-    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
-    assert!(w.steps.iter().any(|s| s == "fix session on abc1234def"));
+fn checked_as_it_is(w: &mut Kit, line: &str) {
+    shipkit::ship(w, &lane("bugs"), SHA, TITLE);
+    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"]);
+    assert!(said(w, line), "{:?}", w.said);
     assert_eq!(
         w.steps.iter().filter(|s| *s == "hold").count(),
         w.steps.iter().filter(|s| *s == "let go").count()
     );
+}
+
+#[test]
+fn a_rebase_that_clashes_is_checked_as_it_is() {
+    let mut w = cargo_fails(&[]);
+    w.ancestors = vec![false];
+    w.replays = vec![String::new()];
+    checked_as_it_is(
+        &mut w,
+        "  abc1234 did not rebase onto main: checked as it is",
+    );
+}
+
+#[test]
+fn a_rebase_that_waits_for_a_source_is_checked_as_it_is() {
+    let mut w = cargo_fails(&[]);
+    w.ancestors = vec![false];
+    w.waits = vec![true];
+    checked_as_it_is(
+        &mut w,
+        "  the rebase onto main waits for a source: checked as it is",
+    );
+}
+
+#[test]
+fn a_joined_part_clears_the_cargo_fix_count() {
+    let mut w = cargo_fails(&[&["fmt"], &["fmt"], &[], &["fmt"]]);
+    w.joined = Some("Pass a repeat too.".into());
+    w.ends = vec![
+        ended("READY fixed01 fix", "sonnet"),
+        ended("READY fixed02 fix", "opus"),
+        ended("READY fixed03 fix", "sonnet"),
+        ended("READY fixed04 fix", "sonnet"),
+    ];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped,
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.prompts.len(), 4, "{:?}", w.steps);
+}
+
+const EVERY_SUITE_CARGO: &str = r#"#!/bin/sh
+fail() { echo "        FAIL [   0.9s] ( 3/9) $1"; exit 100; }
+case "$*" in
+  nextest*"--features dev"*) fail "prw-window::all dev_one" ;;
+  nextest*"--manifest-path dev/board-window"*) fail "prw-dev::all board_one" ;;
+  "nextest run --no-fail-fast -E not "*|"nextest run --no-fail-fast --test-threads"*) fail "prw::jobs app_one" ;;
+esac
+echo ok
+"#;
+
+const QUICK_CARGO: &str = r#"#!/bin/sh
+echo "$*" >> "${0%/*}/calls.txt"
+case "$*" in
+  clippy*) echo "error: could not compile"; exit 101 ;;
+  "nextest run --no-fail-fast -p prw -E"*|"nextest run --no-fail-fast --test-threads"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
+esac
+echo ok
+"#;
+
+fn ran(name: &str, script: &str, checks: &Checks) -> (std::path::PathBuf, Vec<String>) {
+    let dir = temp(name);
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, script);
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(checks, &mut |run| run(), &mut |_| {});
+    (dir, bad)
+}
+
+#[test]
+fn every_slow_suite_runs_and_each_failure_is_named() {
+    let checks = Checks {
+        app: true,
+        devboard: true,
+        ..Default::default()
+    };
+    let (_, bad) = ran("everysuite", EVERY_SUITE_CARGO, &checks);
+    let named = [
+        "test: prw::jobs app_one",
+        "dev test: prw-window::all dev_one",
+        "devboard test: prw-dev::all board_one",
+    ];
+    assert_eq!(bad, named);
+    let prompt = Wrong::cargo_failing(SHA, &bad, "log", &checks).fix_prompt("f", "d", None);
+    assert!(prompt.contains(&named.join("; ")), "{prompt}");
+}
+
+#[test]
+fn a_clippy_and_guard_failure_are_both_named_and_no_slow_suite_runs() {
+    let checks = Checks {
+        guard: true,
+        crates: vec!["dev/board-window"],
+        devboard: true,
+        ..Default::default()
+    };
+    let (dir, bad) = ran("quickfails", QUICK_CARGO, &checks);
+    assert_eq!(bad, ["clippy", "guard test: prw::testsuite code::one"]);
+    let calls = fs::read_to_string(dir.join("calls.txt")).unwrap();
+    assert!(!calls.contains("--no-fail-fast --manifest-path"), "{calls}");
+}
+
+const FLAKY_GUARD_CARGO: &str = r#"#!/bin/sh
+case "$*" in
+  "nextest run --no-fail-fast -p prw -E"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
+esac
+echo ok
+"#;
+
+#[test]
+fn a_guard_test_that_passes_alone_is_a_flake() {
+    let dir = temp("guardflake");
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, FLAKY_GUARD_CARGO);
+    let mut flakes = vec![];
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            guard: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!(bad, Vec::<String>::new());
+    assert_eq!(flakes, ["prw::testsuite code::one"]);
+}
+
+#[test]
+fn a_failing_fmt_takes_no_slot() {
+    let dir = temp("fmtslot");
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, "#!/bin/sh\n[ \"$1\" = fmt ] && exit 1\necho ok\n");
+    let mut locked = 0;
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| {
+            locked += 1;
+            run()
+        },
+        &mut |_| {},
+    );
+    assert_eq!((bad, locked), (vec!["fmt".to_string()], 0));
 }
 
 fn devboard_of(files: &[&str]) -> bool {

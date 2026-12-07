@@ -131,6 +131,7 @@ fn checking(kept: &mut Kept, repo: &Path, run: &ShipRun) -> Result<Ship, Error> 
 fn moved_to(line: &str, sha: &str) -> Option<String> {
     let (_, new) = line
         .split_once(&format!("  {sha} replayed over main: "))
+        .or_else(|| line.split_once(&format!("  {sha} rebased onto main: ")))
         .or_else(|| line.split_once("  rebased on main: "))?;
     new.split_whitespace()
         .next()
@@ -155,6 +156,7 @@ pub(crate) fn replayed_at(lines: &[String], commit: &str) -> Option<usize> {
     lines.iter().rposition(|l| {
         l.contains(&format!("replayed over main: {commit}"))
             || l.contains(&format!("rebased on main: {commit}"))
+            || l.contains(&format!("rebased onto main: {commit}"))
     })
 }
 

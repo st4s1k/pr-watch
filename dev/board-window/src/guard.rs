@@ -6,7 +6,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("stash", "git stash without a message, and stash pop: the stash is shared by every worktree and session"),
     ("stdin-script", "a bare `python3 -` (or node, perl, ruby) with nothing fed in waits on stdin and hangs the shell line: use a heredoc or a file"),
     ("worktree-force", "git worktree remove with --force or -f can delete work nobody pushed: run prw-dev run target-sweep drop <path> first, then remove plainly, and report the files left if it still refuses"),
-    ("pkill-self", "pkill/pgrep -f with a pattern that matches its own command line: it kills the calling shell"),
+    ("pkill-self", "pkill -f with a pattern that matches its own command line: it kills the calling shell"),
     ("pkill-wide", "pkill -f with a pattern that names no absolute folder: it ends what other sessions and the runners run"),
     ("airport", "networksetup -getairportnetwork says Wi-Fi is off on working Wi-Fi: use the curl check"),
     ("wide-glob", "a ** glob over the whole Workspace folder runs for minutes: grep the writer's code for the path"),
@@ -72,7 +72,6 @@ fn bash(cmd: &str) -> Option<String> {
         match first {
             "git" => stash(words).or_else(|| worktree_force(words)),
             "pkill" => pkill_self(words, cmd).or_else(|| pkill_wide(words)),
-            "pgrep" => pkill_self(words, cmd),
             _ => None,
         }
     })

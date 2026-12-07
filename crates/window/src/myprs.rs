@@ -397,6 +397,8 @@ pub struct CardReview {
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     pub criteria: Option<ReviewCriteria>,
+    #[serde(deserialize_with = "null_default")]
+    pub rows: Vec<FoldRow>,
     #[serde(flatten)]
     pub run: Run,
 }

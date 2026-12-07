@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::ops::Deref;
 
 use num_traits::ToPrimitive;
@@ -22,10 +23,18 @@ impl<'a> Entry<'a> {
         truthy(&self["review"]) && truthy(&self["current"])
     }
 
-    pub(crate) fn open_findings(&self) -> Vec<&'a Value> {
+    pub(crate) fn found_findings(&self) -> Vec<&'a Value> {
         let found = self.current().then(|| list(&self.0["review"]["findings"]));
-        let open = |finding: &&Value| !truthy(&finding["mark"]);
-        found.into_iter().flatten().filter(open).collect()
+        found
+            .into_iter()
+            .flatten()
+            .filter(|finding| unmarked(finding))
+            .collect()
+    }
+
+    pub(crate) fn open_findings(&self) -> Vec<&'a Value> {
+        let found = self.found_findings().into_iter();
+        found.filter(|finding| !already_there(finding)).collect()
     }
 
     pub(crate) fn open_comments(&self) -> Vec<&'a Value> {
@@ -104,13 +113,29 @@ pub(crate) fn minutes_since(since: &Value, now: i64) -> i64 {
     Whole::of((seconds / 60.0).round())
 }
 
-pub(crate) fn findings_word(open: &[&Value]) -> String {
-    let critical = |finding: &&&Value| finding["severity"] == "critical";
-    let count = plural(tally(open.len()), "finding");
-    match open.iter().filter(critical).count() {
-        0 => count,
-        critical => format!("{count} · {critical} critical"),
+pub(crate) fn unmarked(finding: &Value) -> bool {
+    !truthy(&finding["mark"])
+}
+
+pub(crate) fn already_there(finding: &Value) -> bool {
+    finding["existing"] == true
+}
+
+pub(crate) fn findings_word(found: &[&Value]) -> String {
+    let critical = found
+        .iter()
+        .filter(|finding| finding["severity"] == "critical");
+    let there = found.iter().filter(|finding| already_there(finding));
+    let mut word = plural(tally(found.len()), "finding");
+    for (count, said) in [
+        (critical.count(), "critical"),
+        (there.count(), "already there"),
+    ] {
+        if count > 0 {
+            let _ = write!(word, " · {count} {said}");
+        }
     }
+    word
 }
 
 pub(crate) fn span(stamp: &str, now: i64) -> String {

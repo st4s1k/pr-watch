@@ -312,3 +312,48 @@ fn a_fix_session_at_work_breathes_with_its_words() {
         (&json!(""), &json!(""))
     );
 }
+
+#[test]
+fn fix_counts_only_findings_that_hold() {
+    let old = json!([{"id": "f1", "existing": true}, {"id": "f2", "existing": true}]);
+    let steps = steps(&reviewed(old, json!({})));
+    assert_eq!(said(&steps, "Fix"), pair("done", "nothing to fix"));
+}
+
+#[test]
+fn fix_names_pr_watch_while_auto_fix_moves() {
+    let pr = reviewed(json!([{"id": "f1"}]), json!({"autoFix": {"on": true}}));
+    assert_eq!(
+        said(&steps(&pr), "Fix"),
+        pair("wait", "0 of 1 · PR Watch starts a session")
+    );
+}
+
+#[test]
+fn the_header_the_review_step_and_the_list_count_the_same_findings() {
+    let pr = reviewed(
+        json!([{"id": "f1"}, {"id": "f2", "existing": true}, {"id": "f3", "mark": "not relevant"}]),
+        json!({}),
+    );
+    let now = clock::parse(NOW).unwrap();
+    assert_eq!(said(&steps(&pr), "Review"), pair("done", "09:22 · 2 found"));
+    let header = crate::minestate::MineState::of(&pr, &json!({}), now).json();
+    assert_eq!(header["word"], "2 findings · 1 already there");
+    assert_eq!(crate::minefold::MineFold::review_rows(&pr, now).len(), 2);
+
+    let mut stale = pr;
+    stale["current"] = json!(false);
+    assert_eq!(said(&steps(&stale), "Review"), pair("wait", "new push"));
+    let header = crate::minestate::MineState::of(&stale, &json!({}), now).json();
+    assert_eq!(header["word"], "Not reviewed yet");
+    assert_eq!(crate::minefold::MineFold::review_rows(&stale, now).len(), 0);
+}
+
+#[test]
+fn review_says_nothing_open_when_every_finding_has_a_mark() {
+    let pr = reviewed(json!([{"id": "f1", "mark": "done"}]), json!({}));
+    assert_eq!(
+        said(&steps(&pr), "Review"),
+        pair("done", "09:22 · nothing open")
+    );
+}

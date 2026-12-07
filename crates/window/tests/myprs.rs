@@ -3588,3 +3588,38 @@ fn each_card_starts_where_the_one_above_ends() {
         "the chat button does not pull the next card up"
     );
 }
+
+#[test]
+fn only_a_review_row_already_there_draws_the_tag() {
+    for (said, expected) in [("Already there", 1), ("", 0)] {
+        let mut card = calm_card("Tagged findings");
+        card.review = Some(CardReview {
+            count: "Summary".into(),
+            rows: vec![FoldRow {
+                id: "f1".into(),
+                kind: "finding".into(),
+                mark: RowMark::Crit,
+                title: "Old race · limits.rs:25".into(),
+                part: "review f1".into(),
+                owner: FoldOwner {
+                    kind: "plain".into(),
+                    said: said.into(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        let mut harness = detail_of(card, 600.0);
+        harness
+            .get_by_role_and_label(egui::Role::Button, "Review")
+            .click();
+        harness.run();
+        assert!(harness.query_by_label("Old race · limits.rs:25").is_some());
+        let tags = painted_texts(&harness)
+            .iter()
+            .filter(|text| text.galley.text() == "Already there")
+            .count();
+        assert_eq!(tags, expected, "owner said {said:?}");
+    }
+}

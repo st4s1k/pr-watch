@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use crate::mineentry::{list, text, truthy};
+use crate::mineentry::{list, text, truthy, unmarked};
 use crate::mineitems::js_string;
 use crate::mineowners::Groups;
 
@@ -49,7 +49,7 @@ impl<'a> MineTell<'a> {
         let told = |finding: &Value| truthy(&self.pr["thread"]["told"][js_string(&finding["id"])]);
         list(&self.pr["review"]["findings"])
             .iter()
-            .any(|finding| !truthy(&finding["mark"]) && !told(finding))
+            .any(|finding| unmarked(finding) && !told(finding))
     }
 
     fn telling(tell: &Value) -> bool {

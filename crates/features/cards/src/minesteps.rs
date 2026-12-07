@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
-use crate::mineentry::{list, said, short, span, text, truthy, Entry};
+use crate::mineentry::{already_there, list, said, short, span, text, truthy, Entry};
 
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 const CHECK: &str = "check:";
@@ -206,9 +206,9 @@ impl<'a> MineSteps<'a> {
 
     fn found(&self) -> String {
         let review = &self.pr["review"];
-        let found = list(&review["findings"]).len();
-        let count = match found {
-            0 => "nothing found".to_string(),
+        let count = match self.pr.found_findings().len() {
+            0 if list(&review["findings"]).is_empty() => "nothing found".to_string(),
+            0 => "nothing open".to_string(),
             found => format!("{found} found"),
         };
         let when = self.when(&review["reviewedAt"]);
@@ -231,13 +231,16 @@ impl<'a> MineSteps<'a> {
                 None => Step::new("Fix", State::Wait, "no session at work".to_string()),
             };
         }
-        let all = list(&pr["review"]["findings"]);
-        let left = all.iter().filter(|found| !truthy(&found["mark"])).count();
+        let all = list(&pr["review"]["findings"])
+            .iter()
+            .filter(|found| !already_there(found))
+            .count();
+        let left = pr.open_findings().len();
         let comments = list(&pr["fromReviewers"]["threads"]).len();
         let team = pr.open_comments().len();
-        let settled = (all.len() - left) + (comments - team);
+        let settled = (all - left) + (comments - team);
         if left == 0 && team == 0 {
-            let fact = if all.is_empty() && comments == 0 {
+            let fact = if all == 0 && comments == 0 {
                 "nothing to fix".to_string()
             } else {
                 format!("{settled} settled")
@@ -248,7 +251,7 @@ impl<'a> MineSteps<'a> {
         let step = self.holder(&owners);
         let on_it = kind(&owners, "idle").or_else(|| kind(&owners, "on it"));
         Step {
-            fact: format!("{settled} of {} · {}", all.len() + comments, step.fact),
+            fact: format!("{settled} of {} · {}", all + comments, step.fact),
             since: on_it.map_or("", |owner| text(&owner["since"])).to_string(),
             ..step
         }
@@ -321,6 +324,9 @@ impl<'a> MineSteps<'a> {
         }
         if !list(&pr["calls"]).is_empty() {
             return fix(State::You, "your call".to_string());
+        }
+        if truthy(&pr["autoFix"]["on"]) {
+            return fix(State::Wait, "PR Watch starts a session".to_string());
         }
         fix(State::You, "yours".to_string())
     }

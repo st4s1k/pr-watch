@@ -517,7 +517,11 @@ impl Detail<'_> {
                 });
             }
         }
-        None
+        let mut action = None;
+        for row in &review.rows {
+            action = Self::fold_row(ui, card, row, outs).or(action);
+        }
+        action
     }
 
     fn fold_header(

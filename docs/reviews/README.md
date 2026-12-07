@@ -525,9 +525,10 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 - **Approve again**: a review whose findings stand never puts back your approval its lock dropped. `end-pass
   --verdict request` writes that commit in the PR's mark (`dropped`), and the card says so and offers Approve again
   at that commit. A later pass at the same commit with no verdict, or with findings again, keeps it.
-- **Already there**: a finding on a line the PR did not change (`"existing": true`) is tagged so on the card and starts
-  its comment with "Already there: ". It holds no approval and no Ready to merge; `end-pass --verdict request` is
-  refused when every open finding of yours is one.
+- **Already there**: a finding whose defect is on main without the PR (`"existing": true`) is tagged so on the card and
+  starts its comment with "Already there: ". It holds no approval and no Ready to merge; `end-pass --verdict request` is
+  refused when every open finding of yours is one. A defect the PR makes reachable or worse is not one, even on a line
+  the PR did not change. A private review ends with "N open, M already there".
 - `start-pass` prints the PR's level and the verdicts it allows, and locks a Comments-only PR like any other;
   `end-pass` takes the lock off and refuses an approval or a change request the settings forbid, so a slip of the
   model posts nothing.

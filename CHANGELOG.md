@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A defect your PR causes in old code holds it
+
+- **Fixed** A defect that your PR makes reachable or worse now holds the PR, even on a line the diff did not change.
+  Only a defect that main has without the PR is tagged "Already there".
+- **Changed** A private review now ends with `N open, M already there`.
+- **Fixed** The **Review** part of the **Detail** pane lists every finding the card counts, with its severity, file and
+  line. Findings already on main are tagged "Already there".
+- **Changed** The ticket row says "You:" while a finding holds the PR back. The Fix step counts only those findings,
+  and it names PR Watch while Auto-fix has yet to start a session.
+
 ### A part session's time is logged on its ticket in Jira
 - **Fixed** The time of a session on one repo's part of a ticket is now logged on the ticket in
   Jira. Before, no time was logged and Errors said `invalid ticket key`.

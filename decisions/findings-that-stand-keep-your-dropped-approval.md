@@ -21,3 +21,7 @@ Then (2026-11-08 20:40): a finding on code the PR did not change carries the tag
 (and in a comment on others' PRs). It holds neither the dropped approval nor Ready to merge, because the bug is
 already on main. Why: the post "How the Claude Code team does code review" tags findings that were there before; the
 maintainer's "yes" to [review-lessons-1].
+Then (2026-12-07): a finding is "Already there" only when main has the same defect without the PR. A defect the PR
+makes reachable or worse holds, even on a line the PR did not change. On your own PR, a finding that holds it back
+means the card needs you, even while a session works on it. Why: two critical defects a PR caused in files it did not
+touch held nothing; the maintainer's quiz answer "List every counted one" to [findings-hidden-1].

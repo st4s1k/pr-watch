@@ -153,10 +153,10 @@ impl MineState {
                 ..Self::new(Kind::Queued, "Queued", Colour::Grey, 3)
             };
         }
-        let left = pr.open_findings();
+        let left = pr.found_findings();
         if !left.is_empty() || pr.fixed_locally() {
             return MineState {
-                needs: pr.yours(&FIXES),
+                needs: !pr.open_findings().is_empty() || pr.yours(&FIXES),
                 when: reviewed(),
                 ..Self::new(Kind::Findings, pr.top(&left), Colour::Amber, 0)
             };
@@ -287,7 +287,7 @@ impl MineState {
             return self;
         }
         let mine = if self.kind == Kind::Findings {
-            pr.open_findings()
+            pr.found_findings()
         } else {
             Vec::new()
         };

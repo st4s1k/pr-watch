@@ -240,30 +240,18 @@ fn a_queued_pr_says_where_it_waits() {
 }
 
 #[test]
-fn findings_need_you_only_when_their_point_is_yours() {
+fn a_push_or_comments_need_you_only_when_their_point_is_yours() {
     let missing = |owner: &str, kind: &str| json!({"ready": {"missing": [{"point": 1, "kind": kind, "owner": owner}]}});
-    let s = state(&reviewed(two_open(), missing("API-12", "findings")));
-    assert_eq!(
-        (&s["word"], &s["colour"], &s["needs"]),
-        (
-            &json!("2 findings · 1 critical"),
-            &json!("amber"),
-            &json!(false)
-        )
-    );
-    let s = state(&reviewed(two_open(), missing("you", "findings")));
-    assert_eq!(s["needs"], json!(true), "Auto-fix off: the owner is you");
     let local = json!([{"id": "f1", "mark": "fixed locally"}]);
     let s = state(&reviewed(local, missing("you", "local")));
     assert_eq!(s["needs"], json!(true), "a push you must press");
-    let threads = json!({"threads": [{"id": "t1"}]});
     let mut more = missing("API-12", "comments");
-    more["fromReviewers"] = threads;
+    more["fromReviewers"] = json!({"threads": [{"id": "t1"}]});
     let s = state(&reviewed(json!([]), more));
     assert_eq!(s["needs"], json!(false), "a session answers the comments");
     let mut more = missing("API-12", "findings");
     more["fromReviewers"] = json!({"changesRequested": ["lena"]});
-    let s = state(&reviewed(two_open(), more));
+    let s = state(&reviewed(json!([]), more));
     assert_eq!(
         s["needs"],
         json!(true),
@@ -849,4 +837,20 @@ fn a_stopped_pr_clears_a_waiting_line() {
     let s = state(&pr);
     assert_eq!(s["kind"], "stopped");
     assert_eq!(s["line"], Value::Null);
+}
+
+#[test]
+fn a_finding_that_holds_needs_you() {
+    let watch =
+        json!({"ready": {"missing": [{"point": 1, "kind": "findings", "owner": "PR Watch"}]}});
+    let s = state(&reviewed(json!([{"id": "f1"}]), watch));
+    assert_eq!(s["needs"], true);
+}
+
+#[test]
+fn findings_already_there_are_named_and_need_nobody() {
+    let old = json!([{"id": "f1", "existing": true}, {"id": "f2", "existing": true}]);
+    let s = state(&reviewed(old, json!({})));
+    assert_eq!(s["needs"], false);
+    assert_eq!(s["word"], "2 findings · 2 already there");
 }

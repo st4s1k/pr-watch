@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::store;
+use prw_store::store;
 
 fn kept(said: Option<&str>) -> Connection {
     let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");

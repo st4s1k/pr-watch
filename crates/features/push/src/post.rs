@@ -1,12 +1,12 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::github::Wrote;
-use prw_core::keep::{self, Reply};
 use prw_core::log;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
 use prw_pr::named::Comment;
+use prw_store::keep::{self, Reply};
 use prw_types::clock;
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;

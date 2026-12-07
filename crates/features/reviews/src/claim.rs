@@ -1,6 +1,6 @@
-use prw_core::keep;
 use prw_core::prwrites::PrWrites;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;

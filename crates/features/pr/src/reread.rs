@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
-use prw_core::door::{self, Kept};
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, StateDef, Who};
+use prw_store::door::{self, Kept};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 
 use crate::engine::Ctx;

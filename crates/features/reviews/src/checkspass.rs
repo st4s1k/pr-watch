@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
-use prw_core::keep;
 use prw_pr::engine::Ctx;
+use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;

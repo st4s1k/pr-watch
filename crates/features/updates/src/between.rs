@@ -1,7 +1,7 @@
 use std::thread::sleep;
 use std::time::Duration;
 
-use prw_core::power::Power;
+use prw_store::power::Power;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 

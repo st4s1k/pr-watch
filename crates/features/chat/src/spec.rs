@@ -1,5 +1,5 @@
 use prw_action::action::ChatTool;
-use prw_core::chat::Chat;
+use prw_store::chat::Chat;
 use serde_json::{json, Value};
 
 pub struct Spec;

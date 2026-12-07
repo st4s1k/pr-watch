@@ -1,7 +1,8 @@
 use prw_core::cli::provider::Provider;
-use prw_core::store::Connection;
-use prw_core::{keep, log};
+use prw_core::log;
 use prw_pr::engine::Ctx;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 
 use crate::listed::Listed;

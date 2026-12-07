@@ -1,7 +1,7 @@
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{claimed, door, store};
+use prw_store::keep;
+use prw_store::store::Connection;
+use prw_store::{claimed, door, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;

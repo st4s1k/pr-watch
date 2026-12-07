@@ -1,15 +1,16 @@
 use std::cell::OnceCell;
 
 use prw_core::branches::Branches;
-use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
+use prw_core::log;
 use prw_core::sessions::Sessions;
-use prw_core::{keep, log};
 use prw_pr::engine::Ctx;
 use prw_pr::items::SAID;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::request::PullRequest;
+use prw_store::checkouts::Checkouts;
+use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

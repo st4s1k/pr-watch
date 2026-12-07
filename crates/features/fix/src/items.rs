@@ -1,7 +1,6 @@
 use prw_types::prkey::PrKey;
 use std::fmt::Write as _;
 
-use prw_core::keep;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
@@ -9,6 +8,7 @@ use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::reword::Reword;
+use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 
 use crate::finding::Finding;

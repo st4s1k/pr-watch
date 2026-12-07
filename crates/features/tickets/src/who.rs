@@ -1,4 +1,4 @@
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use serde_json::{json, Value};
 
 use crate::branches::Branches;

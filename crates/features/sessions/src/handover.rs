@@ -10,10 +10,10 @@ use prw_core::cli::providers::Providers;
 use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::keep;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
 

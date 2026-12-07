@@ -1,10 +1,10 @@
 use super::*;
 use crate::runs::Runs;
-use prw_core::door::Call;
-use prw_core::pass::Pass;
 use prw_core::session::Kind;
-use prw_core::store;
 use prw_core::table::Registry;
+use prw_store::door::Call;
+use prw_store::pass::Pass;
+use prw_store::store;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -15,7 +15,7 @@ const SESSION_ID: &str = "orders-201-review";
 const BEGAN: i64 = 1_000_000;
 
 struct World {
-    conn: prw_core::store::Connection,
+    conn: prw_store::store::Connection,
     reg: Registry,
     dir: PathBuf,
 }

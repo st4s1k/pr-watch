@@ -3,7 +3,7 @@ use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
 use prw_core::keymap::KeyMap;
-use prw_core::memory::Memory;
+use prw_store::memory::Memory;
 use prw_types::clock;
 use serde_json::{json, Value};
 

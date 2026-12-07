@@ -3,8 +3,8 @@ use prw_core::config::Settings;
 use std::collections::HashMap;
 
 use prw_core::log;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -59,7 +59,7 @@ fn parents<'a>(rows: &[&'a Value]) -> HashMap<&'a str, &'a str> {
 }
 
 fn blocked_outside(row: &Value, parents: &HashMap<&str, &str>) -> bool {
-    let story = prw_core::claimed::story_in(row);
+    let story = prw_store::claimed::story_in(row);
     row["blockedBy"]
         .as_array()
         .into_iter()

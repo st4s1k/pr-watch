@@ -1,5 +1,5 @@
-use prw_core::keep;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{refused, Failure};
 use prw_types::optid::OptionId;
 use prw_types::{CommitSha, TicketKey};
@@ -427,12 +427,12 @@ impl Picture {
         self.teammate_comments = u32::try_from(open.max(0)).unwrap_or(0);
     }
 
-    pub fn is_mine_at(conn: &prw_core::store::Connection, key: &str) -> bool {
+    pub fn is_mine_at(conn: &prw_store::store::Connection, key: &str) -> bool {
         Self::kept(conn, key).is_none_or(|picture| picture.mine)
     }
 
-    pub fn kept(conn: &prw_core::store::Connection, key: &str) -> Option<Picture> {
-        prw_core::keep::Keep::on(conn)
+    pub fn kept(conn: &prw_store::store::Connection, key: &str) -> Option<Picture> {
+        prw_store::keep::Keep::on(conn)
             .picture(crate::engine::PR, key)
             .ok()
             .flatten()

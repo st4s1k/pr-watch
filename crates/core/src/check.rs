@@ -2,10 +2,10 @@ use std::any::Any;
 use std::sync::Arc;
 
 use crate::reach::says_network;
-use crate::store::Connection;
 use crate::table::Registry;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
+use rusqlite::Connection;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {

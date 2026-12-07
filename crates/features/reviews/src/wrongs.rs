@@ -4,9 +4,9 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use prw_core::log;
-use prw_core::store::Connection;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::{Mark, Resolved};
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::json;

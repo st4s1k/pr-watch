@@ -1,6 +1,6 @@
 use super::*;
-use prw_core::store;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_store::store;
 
 fn board() -> MockTicketBoard {
     let mut board = MockTicketBoard::new();
@@ -121,7 +121,7 @@ fn the_links_hold_the_projects_of_the_kept_tickets_read_and_none_before_one() {
         |conn: &Connection| View::of(&state_dir, conn, &board).links()["projects"].clone();
     assert_eq!(projects(&conn), json!([]));
     let read = json!({"rows": [{"key": "ABC-12"}, {"key": "ABC-13"}, {"key": "DEF-1"}]});
-    prw_core::claimed::Claims(&conn).keep_read(&read).unwrap();
+    prw_store::claimed::Claims(&conn).keep_read(&read).unwrap();
     assert_eq!(projects(&conn), json!(["ABC", "DEF"]));
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);

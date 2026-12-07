@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::power::Power;
+use prw_store::power::Power;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

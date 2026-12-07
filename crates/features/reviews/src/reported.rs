@@ -1,13 +1,13 @@
-use prw_core::keep;
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 

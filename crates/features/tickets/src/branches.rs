@@ -1,9 +1,10 @@
 use crate::Error;
 use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
-use prw_core::store::Connection;
-use prw_core::{keep, GithubError};
+use prw_core::GithubError;
 use prw_errors::{Message, Report};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};

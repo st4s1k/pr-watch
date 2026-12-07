@@ -1,12 +1,12 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::store::Connection;
 use prw_core::table::{Owner, Registry};
-use prw_core::{door, keep};
 use prw_pr::picture::Picture;
 use prw_pr::pr::def;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
+use prw_store::store::Connection;
+use prw_store::{door, keep};
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -245,14 +245,14 @@ fn host_of(host: &str) -> &str {
 
 pub struct Status<'a> {
     state_dir: &'a StateDir,
-    conn: &'a prw_core::store::Connection,
+    conn: &'a prw_store::store::Connection,
     reg: &'a Registry,
 }
 
 impl<'a> Status<'a> {
     pub fn of(
         state_dir: &'a StateDir,
-        conn: &'a prw_core::store::Connection,
+        conn: &'a prw_store::store::Connection,
         reg: &'a Registry,
     ) -> Self {
         Self {

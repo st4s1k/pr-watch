@@ -1,13 +1,14 @@
 use prw_core::config::Settings;
-use prw_core::door::{self, Moved};
+use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, log};
 use prw_errors::Report;
 use prw_sessions::end::End;
+use prw_store::door::{self, Moved};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 

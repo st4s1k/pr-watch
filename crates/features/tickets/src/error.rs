@@ -17,7 +17,7 @@ pub enum Error {
     #[error(transparent)]
     Github(#[from] prw_core::GithubError),
     #[error(transparent)]
-    Store(#[from] prw_core::StoreError),
+    Store(#[from] prw_store::StoreError),
     #[error(transparent)]
     Settings(#[from] prw_types::SettingsError),
     #[error(transparent)]

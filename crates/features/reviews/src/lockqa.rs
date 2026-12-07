@@ -1,7 +1,7 @@
 use prw_action::action::{Parsed, PlanWord};
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_settings::refs::{Kind, RefRepos};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};

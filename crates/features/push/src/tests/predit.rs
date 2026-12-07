@@ -1,10 +1,10 @@
 use prw_core::branches::MockBranches;
-use prw_core::chat::Chat;
 use prw_core::github::{Edit, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_store::chat::Chat;
 use serde_json::json;
 
 use crate::pushworld::{picture, World, KEY, NOW};

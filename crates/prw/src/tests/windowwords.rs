@@ -31,11 +31,11 @@ impl Answering {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         {
-            let conn = prw_core::store::open(&state_dir.db()).unwrap();
-            prw_core::keep::Keep::on(&conn)
+            let conn = prw_store::store::open(&state_dir.db()).unwrap();
+            prw_store::keep::Keep::on(&conn)
                 .serve_put("port", &port.to_string())
                 .unwrap();
-            prw_core::keep::Keep::on(&conn)
+            prw_store::keep::Keep::on(&conn)
                 .serve_put("token", "tok")
                 .unwrap();
         }
@@ -1585,7 +1585,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
     std::fs::create_dir_all(&folder).unwrap();
     let state_dir = StateDir::new(folder.clone());
     Served::record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
-    let conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
     let count: i64 = conn
         .query_row(
             "SELECT COUNT(*) FROM errors WHERE source = 'draw lag'",

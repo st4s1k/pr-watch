@@ -1,8 +1,8 @@
 use prw_core::branches::Branches;
-use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::prreads::PrReads;
+use prw_store::checkouts::Checkouts;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;

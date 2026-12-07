@@ -72,7 +72,7 @@ fn hearer_of(sessions: &[(&str, Kind)]) -> Option<Hearer> {
         sessions.len()
     ));
     let dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     for (id, kind) in sessions {
         let sid: prw_types::SessionId = id.parse().unwrap();
         let record = Record {
@@ -105,10 +105,10 @@ fn the_merged_word_goes_to_the_build_session_and_never_to_the_plan() {
 }
 
 mod door_guards {
-    use prw_core::door::{Call, Kept};
-    use prw_core::{claimed, keep, store};
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
+    use prw_store::door::{Call, Kept};
+    use prw_store::{claimed, keep, store};
     use prw_types::claim::{Claim, Holder};
 
     use super::*;
@@ -129,7 +129,7 @@ mod door_guards {
         reg: &Registry,
         event: &str,
         by: &str,
-    ) -> Result<prw_core::door::Moved, prw_types::failure::Failure> {
+    ) -> Result<prw_store::door::Moved, prw_types::failure::Failure> {
         Call {
             tbl: TABLE,
             key: KEY,

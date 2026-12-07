@@ -35,7 +35,7 @@ fn a_moved_line_names_what_was_kept() {
 fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
     use mockall::predicate::eq;
     use prw_core::git::MockGit;
-    use prw_core::store;
+    use prw_store::store;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-move-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -101,7 +101,7 @@ fn put_moves_a_clean_folder_and_keeps_intent_to_add_when_carrying() {
 #[test]
 fn put_aborts_conflicting_rebase_strips_recorded_preimage_and_warns_once_per_sha() {
     use prw_core::git::{Failed, MockGit};
-    use prw_core::store;
+    use prw_store::store;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-fail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -153,7 +153,7 @@ fn put_aborts_conflicting_rebase_strips_recorded_preimage_and_warns_once_per_sha
 fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
     use mockall::predicate::eq;
     use prw_core::git::{Failed, MockGit};
-    use prw_core::store;
+    use prw_store::store;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-guards-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
@@ -273,14 +273,14 @@ fn put_reports_open_rebase_dirty_without_carry_missing_base_and_pop_clash() {
 fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     use mockall::predicate::{eq, function};
     use prw_core::cli::provider::MockProvider;
-    use prw_core::door::Call;
     use prw_core::git::MockGit;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
-    use prw_core::store;
     use prw_core::table::Registry;
+    use prw_store::door::Call;
+    use prw_store::store;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-follow-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);

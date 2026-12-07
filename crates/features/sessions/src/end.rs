@@ -3,13 +3,14 @@ use std::path::Path;
 use std::time::Duration;
 
 use prw_core::config::Settings;
+use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::session::env;
 use prw_core::session::ClientError;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, log};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 

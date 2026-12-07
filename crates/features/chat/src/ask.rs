@@ -1,10 +1,10 @@
 use crate::Error;
-use prw_core::chat::Chat;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::store::{self, Connection};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
+use prw_store::chat::Chat;
+use prw_store::store::{self, Connection};
 use rusqlite::{params, OptionalExtension, Row};
 
 const NO_ANSWER: i64 = 10 * 60;

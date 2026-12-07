@@ -61,7 +61,7 @@ fn a_plan_with_no_window_grows_only_its_week() {
 
 mod waiting {
     use prw_core::cli::provider::MockProvider;
-    use prw_core::store;
+    use prw_store::store;
 
     use super::*;
 

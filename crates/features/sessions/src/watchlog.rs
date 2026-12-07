@@ -1,5 +1,5 @@
-use prw_core::store::Connection;
-use prw_core::{door, keep};
+use prw_store::store::Connection;
+use prw_store::{door, keep};
 use prw_types::clock;
 
 use crate::record::Record;

@@ -1,6 +1,5 @@
 use prw_core::branches::MockBranches;
 use prw_core::cli::provider::MockProvider;
-use prw_core::door::{Kept, ParkedLine};
 use prw_core::git::MockGit;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -8,6 +7,7 @@ use prw_core::prreads::MockPrReads;
 use prw_core::sessions::MockSessions;
 use prw_pr::engine::PR;
 use prw_pr::pr::Pr;
+use prw_store::door::{Kept, ParkedLine};
 
 use crate::world::{picture, World, KEY, NOW};
 

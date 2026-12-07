@@ -1,6 +1,6 @@
 use crate::Error;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use prw_types::clock;
 use serde_json::{json, Value};
 

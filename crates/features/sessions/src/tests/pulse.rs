@@ -5,10 +5,10 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
 use prw_core::table::Who;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
+use prw_store::store;
 
 const T0: i64 = 1_000_000;
 const MINUTE: i64 = 60;

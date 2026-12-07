@@ -1,5 +1,4 @@
 use prw_core::branches::Branches;
-use prw_core::checkouts::{FIX_STOPPED, UNSAVED};
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::table::Who;
@@ -7,6 +6,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_push::checkout::Checkout;
 use prw_push::stopped::Stopped;
+use prw_store::checkouts::{FIX_STOPPED, UNSAVED};
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

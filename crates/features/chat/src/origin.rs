@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
-use prw_core::chat::Chat;
 use prw_core::config::Settings;
-use prw_core::keep::Keep;
-use prw_core::store::Connection;
+use prw_store::chat::Chat;
+use prw_store::keep::Keep;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;

@@ -5,7 +5,7 @@ fn ended_fixes_reads_only_ended_fix_sessions_for_that_pr() {
     let dir = std::env::temp_dir().join(format!("prw-card-fixes-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let conn = prw_core::store::open(&dir.join("pr-watch.db")).unwrap();
+    let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     for (id, kind, pr, state, began, event_at) in [
         (
             "PRJ-191-accounts-191-fix",
@@ -42,7 +42,7 @@ fn ended_fixes_reads_only_ended_fix_sessions_for_that_pr() {
 
 #[test]
 fn a_ticket_with_only_a_note_does_not_wait_for_a_decision() {
-    let conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let kept = json!([
         {"id": "q1", "for": "architect", "blocks": "", "note": true, "answer": null},
         {"id": "q2", "for": "lead", "blocks": "the build", "answer": null}

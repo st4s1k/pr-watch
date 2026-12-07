@@ -1,10 +1,10 @@
 use std::path::Path;
 
-use prw_core::claimed;
 use prw_core::git::Git;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_pr::autofix;
+use prw_store::claimed;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{SessionId, TicketKey};

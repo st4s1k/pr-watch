@@ -4,12 +4,13 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::Path;
 
-use prw_core::{keep, log};
+use prw_core::log;
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_push::lease::Leased;
 use prw_push::local::Local;
+use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
 

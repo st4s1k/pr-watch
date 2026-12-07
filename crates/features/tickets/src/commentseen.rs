@@ -1,8 +1,8 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use crate::Error;
-use prw_core::chat::Chat;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_store::chat::Chat;
+use prw_store::store::Connection;
 use prw_types::clock;
 use serde_json::json;
 

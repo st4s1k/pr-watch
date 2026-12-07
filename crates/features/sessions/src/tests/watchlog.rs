@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::store;
+use prw_store::store;
 
 fn conn(name: &str) -> (Connection, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("prw-watchlog-{}-{name}", std::process::id()));

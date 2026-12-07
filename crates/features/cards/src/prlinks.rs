@@ -1,4 +1,4 @@
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use rusqlite::{params, OptionalExtension};
 use serde_json::Value;

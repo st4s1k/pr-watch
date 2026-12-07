@@ -1,8 +1,8 @@
 use mockall::predicate::eq;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
 use prw_sessions::record::Record;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 

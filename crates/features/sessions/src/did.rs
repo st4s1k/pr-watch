@@ -1,7 +1,7 @@
 use crate::Error;
-use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use serde_json::{json, Value};
 
 use crate::event::Event;

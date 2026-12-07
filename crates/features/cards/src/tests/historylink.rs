@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use prw_core::claimed::Claims;
 use prw_core::prreads::MockPrReads;
-use prw_core::store::{self, Connection};
 use prw_core::GithubError;
+use prw_store::claimed::Claims;
+use prw_store::store::{self, Connection};
 use prw_types::clock;
 use serde_json::{json, Value};
 

@@ -1,5 +1,5 @@
-use prw_core::door;
-use prw_core::keep;
+use prw_store::door;
+use prw_store::keep;
 use prw_types::failure::{usage, Failure};
 
 use crate::engine::{Ctx, PR};

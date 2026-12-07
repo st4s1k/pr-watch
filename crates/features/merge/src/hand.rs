@@ -1,5 +1,5 @@
-use prw_core::keep;
 use prw_pr::engine::{Ctx, HAND_TICKED};
+use prw_store::keep;
 use serde_json::Value;
 
 use crate::branch::Branch;

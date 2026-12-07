@@ -1,8 +1,8 @@
 use prw_action::action::DraftWord;
-use prw_core::chat::Chat;
 use prw_core::session::Kind;
 use prw_sessions::record::{Claim, Record};
 use prw_sessions::Session;
+use prw_store::chat::Chat;
 use serde_json::json;
 
 use crate::api::NewTicketApi;

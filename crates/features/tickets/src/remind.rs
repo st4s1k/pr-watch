@@ -1,12 +1,13 @@
 use crate::claims::Claims;
 use crate::steps::Steps;
 use prw_core::config::Settings;
-use prw_core::door;
-use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{keep, log, notify};
+use prw_core::{log, notify};
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
+use prw_store::door;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::whole::Whole;

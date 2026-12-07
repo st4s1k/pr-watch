@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
-use prw_core::door::Kept;
-use prw_core::store::Connection;
 use prw_pr::engine::PR;
+use prw_store::door::Kept;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 

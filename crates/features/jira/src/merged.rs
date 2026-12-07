@@ -1,5 +1,5 @@
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use prw_types::TicketKey;
 

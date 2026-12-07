@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::jira::adf;
-use prw_core::store::{self, Connection};
 use prw_core::ticketboard::TicketBoard;
+use prw_store::store::{self, Connection};
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::settings::Repo;
 use serde_json::Value;

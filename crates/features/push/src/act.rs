@@ -1,23 +1,24 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
-use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
+use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::git::Git;
+use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, log};
 use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::keep;
 use prw_types::failure::usage;
 
 use crate::note::PushNote;

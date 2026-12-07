@@ -1,9 +1,10 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 
+use crate::keep;
 use crate::store::{broken, Store};
-use crate::table::{Registry, TableDef, Who};
-use crate::{keep, log};
+use prw_core::log;
+use prw_core::table::{Registry, TableDef, Who};
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 

@@ -5,7 +5,7 @@ pub enum Error {
     #[error("{0}")]
     Stored(String),
     #[error(transparent)]
-    Store(#[from] prw_core::StoreError),
+    Store(#[from] prw_store::StoreError),
     #[error("{} is the home folder or the root, not prw's state folder: nothing is deleted", .0.display())]
     TooWide(PathBuf),
     #[error("it is not a worktree (no .git file)")]

@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
 
-use crate::keymap::KeyMap;
 use crate::store::broken;
+use prw_core::keymap::KeyMap;
 use prw_types::failure::Failure;
 
 pub struct Memory<'a> {

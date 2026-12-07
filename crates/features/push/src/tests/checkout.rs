@@ -1,11 +1,11 @@
 use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
-use prw_core::checkouts::UNSAVED;
 use prw_core::git::MockGit;
 use prw_core::session::Kind;
-use prw_core::CheckoutsError;
 use prw_sessions::record::Record;
+use prw_store::checkouts::UNSAVED;
+use prw_store::CheckoutsError;
 use prw_types::prkey::PrKey;
 
 use crate::pushworld::{picture, World, KEY, NOW};

@@ -1,8 +1,8 @@
-use prw_core::keep;
 use prw_pr::items::{ItemRow, DETAIL};
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
+use prw_store::keep;
 
 use crate::world::{picture, Mocks, World, KEY, NOW};
 

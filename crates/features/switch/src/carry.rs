@@ -1,12 +1,12 @@
 use std::fs;
 use std::path::Path;
 
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::waits::Mark;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::Value;

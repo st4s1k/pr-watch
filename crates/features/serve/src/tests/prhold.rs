@@ -1,13 +1,13 @@
 use std::cell::RefCell;
 
 use prw_core::check::{AutoBranch, AutoWork};
-use prw_core::door::Call;
-use prw_core::store;
 use prw_core::table::Registry;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::pr::{Pr, STOPPABLE};
 use prw_pr::request::PullRequest;
+use prw_store::door::Call;
+use prw_store::store;
 use prw_types::statedir::StateDir;
 
 use super::{PrHold, PrStarters};
@@ -174,13 +174,13 @@ fn a_failed_start_leaves_it_stopped_and_says_why() {
 
 #[test]
 fn stop_closes_only_the_session_of_the_state_it_left() {
-    use prw_core::keep;
     use prw_core::programs::MockPrograms;
     use prw_core::session::ClientError;
     use prw_core::sessions::MockSessions;
     use prw_pr::picture::Picture;
     use prw_sessions::end::End;
     use prw_sessions::record::Record;
+    use prw_store::keep;
     use prw_types::prkey::PrKey;
 
     let path =
@@ -286,13 +286,13 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
 
 #[test]
 fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
-    use prw_core::keep;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
     use prw_pr::picture::Picture;
     use prw_sessions::end::End;
     use prw_sessions::record::Record;
+    use prw_store::keep;
     use prw_types::prkey::PrKey;
 
     let path = std::env::temp_dir().join(format!(
@@ -406,13 +406,13 @@ fn stop_from_reworking_closes_multi_repo_build_session_for_that_repo() {
 
 #[test]
 fn stop_from_reworking_moves_its_ticket_to_stopped() {
-    use prw_core::keep;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
     use prw_pr::picture::Picture;
     use prw_sessions::end::End;
     use prw_sessions::record::Record;
+    use prw_store::keep;
     use prw_tickets::ticket::Ticket;
     use prw_types::prkey::PrKey;
 
@@ -529,13 +529,13 @@ fn stop_from_reworking_moves_its_ticket_to_stopped() {
 
 #[test]
 fn stop_from_reworking_still_stops_pr_when_ticket_is_in_pr_step() {
-    use prw_core::keep;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
     use prw_core::sessions::MockSessions;
     use prw_pr::picture::Picture;
     use prw_sessions::end::End;
     use prw_sessions::record::Record;
+    use prw_store::keep;
     use prw_tickets::ticket::Ticket;
     use prw_types::prkey::PrKey;
 

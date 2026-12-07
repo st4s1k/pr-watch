@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
-use prw_core::door::{self, MoveRow};
-use prw_core::keep;
-use prw_core::store;
-use prw_core::store::Connection;
 use prw_core::table::{Expect, Registry};
+use prw_store::door::{self, MoveRow};
+use prw_store::keep;
+use prw_store::store;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;

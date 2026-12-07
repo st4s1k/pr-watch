@@ -24,7 +24,7 @@ impl Waits {
                 "{key} has no ticket: a mark on its story has nowhere to go"
             )));
         };
-        Ok(prw_core::claimed::Claims(ctx.conn)
+        Ok(prw_store::claimed::Claims(ctx.conn)
             .story_of(&ticket)
             .unwrap_or(ticket)
             .to_string())
@@ -94,7 +94,7 @@ impl Waits {
         let mut had = Mark::clear(ctx.conn, key)?;
         if let Ok(ticket) = ticket.parse::<prw_types::TicketKey>() {
             had |= Mark::clear(ctx.conn, ticket.as_str())?;
-            if let Some(story) = prw_core::claimed::Claims(ctx.conn).story_of(&ticket) {
+            if let Some(story) = prw_store::claimed::Claims(ctx.conn).story_of(&ticket) {
                 had |= Mark::clear(ctx.conn, story.as_str())?;
             }
         }

@@ -152,7 +152,7 @@ pub(crate) mod pr_fix {
         let (w, _) = auto_world();
         let plan = common::session_id(Kind::Plan, "ORD-5", "orders", "");
         let plan_id: prw_types::SessionId = plan.parse().unwrap();
-        let mut conn = prw_core::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        let mut conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let record = prw_sessions::record::Record {
             kind: Kind::Plan,
             key: prw_sessions::SessionKey::parse("ORD-5"),

@@ -10,9 +10,9 @@ fn a_slot_gives_the_pictures_it_holds_to_change_and_any_other_thing_gives_none()
 
 mod your_call_rebase {
     use super::*;
-    use prw_core::door::Call;
-    use prw_core::store;
     use prw_core::table::Registry;
+    use prw_store::door::Call;
+    use prw_store::store;
     use prw_types::clock;
     use serde_json::json;
 
@@ -39,7 +39,7 @@ mod your_call_rebase {
         events: &[(&str, &str, &str)],
     ) -> (
         std::path::PathBuf,
-        prw_core::store::Connection,
+        prw_store::store::Connection,
         Registry,
         prw_types::statedir::StateDir,
     ) {
@@ -101,7 +101,7 @@ mod your_call_rebase {
     }
 
     pub(super) fn check(
-        conn: &mut prw_core::store::Connection,
+        conn: &mut prw_store::store::Connection,
         state_dir: &prw_types::statedir::StateDir,
         reg: &Registry,
         now: i64,
@@ -203,10 +203,10 @@ mod your_call_rebase {
                 ("your_call", "session:fix-1", "fix-1 asked"),
             ],
         );
-        prw_core::keep::Keep::on(&conn)
+        prw_store::keep::Keep::on(&conn)
             .put_staged(
                 KEY,
-                &prw_core::keep::Staged {
+                &prw_store::keep::Staged {
                     folder: "/w".into(),
                     head: "aaaa001".parse().ok(),
                     read: None,

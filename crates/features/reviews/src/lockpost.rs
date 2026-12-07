@@ -1,7 +1,7 @@
 use prw_core::github::{ReviewEvent, Standing, Wrote};
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;

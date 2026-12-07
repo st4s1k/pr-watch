@@ -4,8 +4,9 @@ use std::path::Path;
 
 use prw_action::action::{GrepWords, Refs};
 use prw_core::git::{self, Git};
-use prw_core::store::Connection;
-use prw_core::{keep, store, GitError};
+use prw_core::GitError;
+use prw_store::store::Connection;
+use prw_store::{keep, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;

@@ -6,7 +6,6 @@ use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::keep;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
@@ -19,6 +18,7 @@ use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
+use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 
 use crate::nopush::NoPush;

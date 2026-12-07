@@ -1,8 +1,8 @@
-use prw_core::keep;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::clock::stamp;
 use prw_types::statedir::StateDir;
 

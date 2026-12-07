@@ -7,7 +7,7 @@ use prw_core::cli::log::SessionLog;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 use serde_json::{json, Value};

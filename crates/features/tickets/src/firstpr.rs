@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::github::Wrote;
-use prw_core::store::Connection;
 use prw_core::table::Registry;
 use prw_core::{log, GitError, GithubError};
 use prw_pr::picture::Picture;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{settings, RepoName, TicketKey};

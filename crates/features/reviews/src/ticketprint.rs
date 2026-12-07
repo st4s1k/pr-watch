@@ -2,11 +2,11 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use prw_core::jira::ticket::Ticket;
-use prw_core::keep;
-use prw_core::story::Story;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_jira::OwnComments;
 use prw_pr::engine::{Ctx, PRIVATE};
+use prw_store::keep;
+use prw_store::story::Story;
 use prw_types::failure::Failure;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -24,7 +24,7 @@ pub struct Decided {
 }
 
 impl Decided {
-    pub fn at(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
+    pub fn at(conn: &prw_store::store::Connection, key: &str) -> Option<String> {
         keep::Keep::on(conn)
             .note_get(DECIDED_AT, key)
             .ok()
@@ -45,7 +45,7 @@ impl Decided {
         })
     }
 
-    fn changed(&self, conn: &prw_core::store::Connection, now: &Story) -> bool {
+    fn changed(&self, conn: &prw_store::store::Connection, now: &Story) -> bool {
         self.story == now.key.as_str() && self.print != TicketPrint::decisions_print(conn, now)
     }
 }
@@ -145,7 +145,7 @@ impl<'a> TicketPrint<'a> {
         found
     }
 
-    fn decisions_print(conn: &prw_core::store::Connection, story: &Story) -> String {
+    fn decisions_print(conn: &prw_store::store::Connection, story: &Story) -> String {
         let found: Vec<Value> = story
             .standing(conn)
             .iter()
@@ -193,7 +193,7 @@ impl<'a> TicketPrint<'a> {
         said.join(", ")
     }
 
-    pub fn marked(conn: &prw_core::store::Connection, key: &str) -> Option<String> {
+    pub fn marked(conn: &prw_store::store::Connection, key: &str) -> Option<String> {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 

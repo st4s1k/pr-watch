@@ -2,15 +2,15 @@ use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
 use prw_core::cli::provider::MockProvider;
-use prw_core::door::Call;
-use prw_core::keep;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::store;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::door::Call;
+use prw_store::keep;
+use prw_store::store;
 use serde_json::json;
 
 use super::*;
@@ -656,7 +656,7 @@ fn a_ticket_stop_moves_its_reworking_pr_to_stopped() {
         "mine": true,
         "head": "abc1234",
     });
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .put_picture(PR, "acme-orders#903", T0, &pic.to_string())
         .unwrap();
 

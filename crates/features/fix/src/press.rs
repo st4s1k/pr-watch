@@ -2,15 +2,13 @@ use prw_action::action::{Button, FixButton, Tell, Told};
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_sessions::sender::Sender;
+use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
-use prw_core::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
 use prw_core::github::Wrote;
-use prw_core::keep;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
@@ -19,6 +17,8 @@ use prw_pr::request::PullRequest;
 use prw_push::checkout;
 use prw_push::push::Outcome as PushOutcome;
 use prw_sessions::owner::Owner;
+use prw_store::checkouts::{FIX_STOPPED, REBASE_STOPPED, UNSAVED};
+use prw_store::keep;
 
 use crate::act::Act;
 use crate::autofix::Wait;

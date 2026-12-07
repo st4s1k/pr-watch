@@ -3,8 +3,8 @@ use std::path::Path;
 use serde_json::json;
 
 use super::Memory;
-use crate::keymap::KeyMap;
 use crate::store;
+use prw_core::keymap::KeyMap;
 
 #[test]
 fn changed_keys_are_kept_and_read_back() {

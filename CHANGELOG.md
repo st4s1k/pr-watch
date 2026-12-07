@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The database moves out of the core
+
+- **Changed** Nothing changes for you. `pr-watch.db`, the door and the kept rows now live in their own crate, `prw-store`. An edit to the store rebuilds 27 crates and never the window.
+
 ### Claude Code starts with its Chrome integration off
 
 - **Fixed** The Claude sessions that PR Watch starts no longer look for the Claude in Chrome extension in your browsers.

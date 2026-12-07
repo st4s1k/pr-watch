@@ -5,8 +5,8 @@ use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
 use prw_core::table::Registry;
+use prw_store::store;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 

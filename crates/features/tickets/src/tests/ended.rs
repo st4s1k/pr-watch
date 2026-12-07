@@ -1,17 +1,17 @@
 use std::path::PathBuf;
 
 use prw_core::cli::provider::MockProvider;
-use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::store;
 use prw_core::table::Registry;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
+use prw_store::door::Call;
+use prw_store::store;
 use serde_json::{json, Value};
 
 use super::*;
@@ -714,7 +714,7 @@ fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
     let data = default_rows();
     let mut env = Env::new("watch-closed", true, &data);
     env.plan_step(KEY, SESSION, CLAUDE, "ended", "");
-    prw_core::door::ParkedLine {
+    prw_store::door::ParkedLine {
         tbl: TABLE,
         key: KEY,
         line: "it loops",

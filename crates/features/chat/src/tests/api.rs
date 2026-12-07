@@ -5,8 +5,8 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_store::store;
 
 #[test]
 fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept() {

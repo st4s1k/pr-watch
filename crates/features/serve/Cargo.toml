@@ -36,6 +36,7 @@ prw-usage.workspace = true
 axum.workspace = true
 futures-util.workspace = true
 getrandom.workspace = true
+prw-store.workspace = true
 qrcode.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

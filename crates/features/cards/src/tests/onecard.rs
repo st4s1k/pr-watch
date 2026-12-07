@@ -1,6 +1,6 @@
-use prw_core::store;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_store::store;
 use serde_json::{json, Value};
 
 use crate::card::Card;

@@ -1,6 +1,6 @@
 use prw_core::account::Account;
-use prw_core::keep;
-use prw_core::store::Connection;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::{PrKey, PrNumber};

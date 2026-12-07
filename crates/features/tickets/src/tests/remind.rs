@@ -23,8 +23,8 @@ fn a_stay_reminds_once_after_its_hours_and_never_when_stale() {
 mod tables {
     use super::*;
     use prw_core::session::Kind;
-    use prw_core::store;
     use prw_sessions::Session;
+    use prw_store::store;
 
     const SINCE: i64 = 1_700_000_000;
 

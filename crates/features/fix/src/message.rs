@@ -1,9 +1,9 @@
 use prw_core::git::Git;
-use prw_core::keep;
-use prw_core::story::Story;
 use prw_pr::engine::Ctx;
 use prw_pr::moves::WHAT;
 use prw_pr::picture::{Picture, Thread};
+use prw_store::keep;
+use prw_store::story::Story;
 use prw_types::failure::Failure;
 use std::fmt::Write as _;
 

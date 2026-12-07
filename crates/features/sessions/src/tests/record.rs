@@ -2,7 +2,7 @@ use super::*;
 use prw_core::session::Kind;
 
 fn memory() -> Connection {
-    prw_core::store::open(std::path::Path::new(":memory:")).unwrap()
+    prw_store::store::open(std::path::Path::new(":memory:")).unwrap()
 }
 
 fn sid(id: &str) -> prw_types::SessionId {

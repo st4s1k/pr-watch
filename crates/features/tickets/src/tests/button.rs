@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 
 fn button(step: &str, by_itself: bool) -> Value {
     let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");

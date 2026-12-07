@@ -1,8 +1,8 @@
-use prw_core::claimed::projects;
 use prw_core::config::Settings;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::claimed::projects;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

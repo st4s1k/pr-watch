@@ -35,7 +35,7 @@ pub enum Error {
     #[error(transparent)]
     CoreGit(#[from] prw_core::GitError),
     #[error(transparent)]
-    Store(#[from] prw_core::StoreError),
+    Store(#[from] prw_store::StoreError),
     #[error("{0}")]
     Refused(String),
 }

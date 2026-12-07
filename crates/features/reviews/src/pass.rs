@@ -1,8 +1,4 @@
-use prw_core::door::{self, Machine, MoveRow, Moved};
-use prw_core::keep;
-use prw_core::pass::{Pass, PassEvent};
 use prw_core::state::table_of;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_pr::debate::Debate;
 use prw_pr::engine::{
@@ -11,6 +7,10 @@ use prw_pr::engine::{
 use prw_pr::jobs::Job;
 use prw_pr::picture::Mark;
 use prw_pr::request::PullRequest;
+use prw_store::door::{self, Machine, MoveRow, Moved};
+use prw_store::keep;
+use prw_store::pass::{Pass, PassEvent};
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::{refused, Failure};
 

@@ -1,12 +1,12 @@
 use prw_chat::api::Api;
 use prw_chat::session::ChatSession;
-use prw_core::chat::Chat;
 use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
+use prw_store::chat::Chat;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};

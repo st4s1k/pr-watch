@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use prw_core::keep;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
+use prw_store::keep;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

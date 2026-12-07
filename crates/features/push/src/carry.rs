@@ -2,13 +2,14 @@ use std::path::Path;
 
 use prw_core::branches::Branches;
 use prw_core::check::Round;
-use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
-use prw_core::{keep, log};
+use prw_core::log;
 use prw_pr::engine::{pass_active, Ctx, CARRIED, PRIVATE};
 use prw_pr::items::DETAIL;
 use prw_pr::pictures::Pictures;
+use prw_store::checkouts::Checkouts;
+use prw_store::keep;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::json;

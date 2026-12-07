@@ -1,7 +1,7 @@
 use std::fs;
 
 use prw_core::git::{Failed, MockGit};
-use prw_core::store;
+use prw_store::store;
 use serde_json::json;
 
 use super::RefCommits;

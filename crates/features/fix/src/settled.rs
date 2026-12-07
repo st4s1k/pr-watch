@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::keep;
 use prw_core::table::Who;
 use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
@@ -12,6 +11,7 @@ use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
 use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
+use prw_store::keep;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;

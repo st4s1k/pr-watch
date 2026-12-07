@@ -10,9 +10,9 @@ use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 

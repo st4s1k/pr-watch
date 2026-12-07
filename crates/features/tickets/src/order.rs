@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use serde_json::Value;
 
 use crate::read;

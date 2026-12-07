@@ -3,6 +3,7 @@ members = [
     "crates/features/activity",
     "crates/action",
     "crates/core",
+    "crates/store",
     "crates/types",
     "crates/host",
     "crates/features/cards",
@@ -126,6 +127,7 @@ prw-reads = { path = "crates/features/reads" }
 prw-reviews = { path = "crates/features/reviews" }
 prw-serve = { path = "crates/features/serve" }
 prw-settings = { path = "crates/features/settings" }
+prw-store = { path = "crates/store" }
 prw-sessions = { path = "crates/features/sessions" }
 prw-tickets = { path = "crates/features/tickets" }
 prw-types = { path = "crates/types" }

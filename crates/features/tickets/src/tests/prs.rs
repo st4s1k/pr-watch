@@ -11,7 +11,7 @@ fn pr(repo: &str, merged: bool, closed: bool) -> Pr {
 
 #[test]
 fn a_kept_pr_row_reads_back_with_its_number() {
-    let conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let picture = Picture {
         mine: true,
         ticket: "SHOP-42".parse().ok(),

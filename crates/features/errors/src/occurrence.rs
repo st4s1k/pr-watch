@@ -1,4 +1,4 @@
-use prw_core::store::{self, Connection};
+use prw_store::store::{self, Connection};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use rusqlite::params;

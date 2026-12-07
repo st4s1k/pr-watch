@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
-use prw_core::checkouts::Checkouts;
 use prw_core::git::MockGit;
+use prw_store::checkouts::Checkouts;
 use prw_types::failure::Failure;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;

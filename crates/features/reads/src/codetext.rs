@@ -1,8 +1,8 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use prw_core::checkouts::Checkouts;
 use prw_core::git::{said, Git};
+use prw_store::checkouts::Checkouts;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 

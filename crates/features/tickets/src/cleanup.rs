@@ -4,9 +4,10 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::{Files, Git};
-use prw_core::store::Connection;
-use prw_core::{checkouts, log, GitError, GithubError};
+use prw_core::{log, GitError, GithubError};
 use prw_sessions::record::Record;
+use prw_store::checkouts;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;

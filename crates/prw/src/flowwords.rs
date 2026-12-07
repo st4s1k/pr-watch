@@ -3,13 +3,13 @@ use std::io::Read;
 
 use prw_action::action::{Flow, Parsed};
 use prw_action::wire::{self, Args};
-use prw_core::door::Moved;
 use prw_pr::engine::Answer;
 use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::job;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
 use prw_pr::request::PullRequest;
+use prw_store::door::Moved;
 use prw_types::failure::{usage, Reply};
 use serde_json::{json, Value};
 

@@ -4,7 +4,7 @@ use axum::middleware::from_fn_with_state;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
-use prw_core::keep;
+use prw_store::keep;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -80,7 +80,7 @@ impl Routes {
             .layer(from_fn_with_state(app, Guard::check))
     }
 
-    pub fn look_on(conn: &prw_core::store::Connection) -> Value {
+    pub fn look_on(conn: &prw_store::store::Connection) -> Value {
         let kept = keep::Keep::on(conn).serve_get("ui").ok().flatten();
         let saved: Value = kept
             .and_then(|text| serde_json::from_str(&text).ok())

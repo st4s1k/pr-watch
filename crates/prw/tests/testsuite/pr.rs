@@ -1306,11 +1306,11 @@ mod pr_type {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use prw_core::store;
     use prw_core::table::Registry;
     use prw_pr::engine::Ctx;
     use prw_pr::pr::Pr;
     use prw_pr::request::PullRequest;
+    use prw_store::store;
     use prw_types::statedir::StateDir;
     use serde_json::json;
     use testkit::Sandbox;
@@ -1392,6 +1392,7 @@ mod pr_type {
             }
         }
         sources(&crates.join("core/src"), &mut files);
+        sources(&crates.join("store/src"), &mut files);
         sources(&crates.join("prw/src"), &mut files);
         let state = state_words();
         let naming: Vec<String> = files

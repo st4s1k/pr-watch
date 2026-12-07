@@ -3,7 +3,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::store::Connection;
+use prw_store::store::Connection;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::usagelimits::UsageChoices;

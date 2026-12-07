@@ -175,7 +175,7 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
     assert!(!Cli::Claude.provider().info().needs_session_folder());
     assert!(!state.session_agents_root().exists());
 
-    let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
+    let mut conn = prw_store::store::open(Path::new(":memory:")).unwrap();
     let wanted = Record {
         kind: Kind::Review,
         pr: "orders#12".into(),

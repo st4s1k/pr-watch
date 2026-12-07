@@ -1,7 +1,7 @@
 use prw_core::jira::ticket::Sprint;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;

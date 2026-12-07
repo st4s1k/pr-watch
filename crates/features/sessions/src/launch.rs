@@ -9,15 +9,16 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use prw_core::cli::provider::Provider;
-use prw_core::fable::Fable;
 use prw_core::git::Git;
+use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::env::DockerEnv;
 use prw_core::session::{env, start};
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{log, store};
+use prw_store::fable::Fable;
+use prw_store::store;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
@@ -262,9 +263,9 @@ impl<'a> Launcher<'a> {
             .into_iter()
             .any(|one| one.folder == session.folder && one.id != session.id);
         if !live {
-            prw_core::checkouts::give_up_stopped(git, place);
+            prw_store::checkouts::give_up_stopped(git, place);
         }
-        prw_core::checkouts::require_clean(git, place, live)?;
+        prw_store::checkouts::require_clean(git, place, live)?;
         Ok(())
     }
 

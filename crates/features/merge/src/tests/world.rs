@@ -2,9 +2,7 @@ use std::any::Any;
 use std::path::PathBuf;
 
 use prw_core::check::Round;
-use prw_core::keep;
 use prw_core::session::Kind;
-use prw_core::store::{self, Connection};
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
@@ -12,6 +10,8 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::keep;
+use prw_store::store::{self, Connection};
 use prw_types::statedir::StateDir;
 use serde_json::json;
 

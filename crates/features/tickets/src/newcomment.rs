@@ -1,11 +1,12 @@
 use crate::remind::Remind;
 use crate::Error;
-use prw_core::door::{self, Advance, Machine};
+use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::store::Connection;
 use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
-use prw_core::{events, keep};
+use prw_store::door::{self, Advance, Machine};
+use prw_store::keep;
+use prw_store::store::Connection;
 use serde_json::{json, Value};
 
 states!(NewComment { New, Seen });

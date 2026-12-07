@@ -1,7 +1,7 @@
 use prw_core::jira::adf;
 use prw_core::prreads::PrReads;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;

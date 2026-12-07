@@ -3,9 +3,9 @@ use std::path::PathBuf;
 
 use mockall::Sequence;
 
-use crate::branches::MockBranches;
-use crate::git::{Failed, Files, MockGit};
 use crate::CheckoutsError;
+use prw_core::branches::MockBranches;
+use prw_core::git::{Failed, Files, MockGit};
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;

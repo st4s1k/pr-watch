@@ -1,11 +1,11 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
-use prw_core::door::KeyState;
 use prw_core::jira::ticket::Comment;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
 use prw_jira::OwnComments;
+use prw_store::door::KeyState;
+use prw_store::store::Connection;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 

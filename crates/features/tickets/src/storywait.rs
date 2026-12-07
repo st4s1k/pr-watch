@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::prreads::PrReads;
-use prw_core::store::Connection;
 use prw_core::GithubError;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -44,7 +44,7 @@ impl Wait {
     ) -> Option<Wait> {
         let mut tickets: Vec<String> = read::all(read)
             .into_iter()
-            .filter(|row| prw_core::claimed::story_in(row) == Some(key))
+            .filter(|row| prw_store::claimed::story_in(row) == Some(key))
             .filter_map(|row| row["key"].as_str().map(String::from))
             .collect();
         if tickets.is_empty() {

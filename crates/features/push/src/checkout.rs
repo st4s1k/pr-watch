@@ -1,7 +1,7 @@
 use prw_core::branches::Branches;
-use prw_core::checkouts::Checkouts;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
@@ -70,13 +70,13 @@ impl<'a> Checkout<'a> {
         self.checkouts()
             .ensure(repo, pr, &picture.branch, picture.head.as_ref(), live)
             .map_err(|why| match why {
-                prw_core::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
-                why @ (prw_core::CheckoutsError::OwnerWorking(_)
-                | prw_core::CheckoutsError::NoCheckout(_)
-                | prw_core::CheckoutsError::Clash(_)
-                | prw_core::CheckoutsError::NotRemoved { .. }
-                | prw_core::CheckoutsError::NotMade { .. }
-                | prw_core::CheckoutsError::Git(_)) => Error::Checkouts(why),
+                prw_store::CheckoutsError::Unsaved(_) => Error::Unsaved(why.to_string()),
+                why @ (prw_store::CheckoutsError::OwnerWorking(_)
+                | prw_store::CheckoutsError::NoCheckout(_)
+                | prw_store::CheckoutsError::Clash(_)
+                | prw_store::CheckoutsError::NotRemoved { .. }
+                | prw_store::CheckoutsError::NotMade { .. }
+                | prw_store::CheckoutsError::Git(_)) => Error::Checkouts(why),
             })
     }
 

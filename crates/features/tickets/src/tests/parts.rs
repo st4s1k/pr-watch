@@ -2,14 +2,14 @@ use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
 use prw_core::cli::provider::MockProvider;
-use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::store;
 use prw_core::table::Registry;
+use prw_store::door::Call;
+use prw_store::store;
 
 use super::*;
 use crate::flow::TABLE;
@@ -233,9 +233,9 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
 
 #[test]
 fn order_marks_second_pr_to_merge_after_the_first() {
-    use prw_core::keep;
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
+    use prw_store::keep;
 
     let (path, dir, mut conn, _reg) = setup(
         "order",

@@ -1,4 +1,4 @@
-use prw_core::power::Power;
+use prw_store::power::Power;
 
 use super::*;
 

@@ -2,8 +2,8 @@ use std::fs;
 
 use prw_core::jira::metadata::StatusSpec;
 use prw_core::jira::Fail;
-use prw_core::store;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_store::store;
 
 use super::*;
 

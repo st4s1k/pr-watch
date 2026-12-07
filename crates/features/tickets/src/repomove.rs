@@ -3,7 +3,6 @@ use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::launch::Launcher;
 use prw_sessions::{
@@ -11,6 +10,7 @@ use prw_sessions::{
     options::{Job, Pass},
     record::Record,
 };
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 
 use crate::ticket::Ticket;
@@ -34,7 +34,7 @@ impl Restart {
     ) -> Result<(), Error> {
         match self {
             Restart::Now => {
-                let mut conn = prw_core::store::open(&state_dir.db())?;
+                let mut conn = prw_store::store::open(&state_dir.db())?;
                 let session = Record::get(&conn, id)?
                     .ok_or_else(|| Error::Refused(format!("no session {id} is kept")))?;
                 End::of(state_dir, sessions, programs, jira).close(&mut conn, &session)?;

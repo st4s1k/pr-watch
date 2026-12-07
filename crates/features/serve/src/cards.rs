@@ -16,11 +16,11 @@ use prw_cards::{Part, Which};
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
 use prw_core::log;
-use prw_core::store::Connection;
 use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
 use prw_settings::fields;
 use prw_settings::file::ConfigFile;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -221,7 +221,7 @@ impl CardRoutes {
             _ => prw_cards::historyfind::HistoryFind::kept(&conn),
         };
         let links = prw_cards::prlinks::PrLinks(&conn).all()?;
-        let read = prw_core::claimed::Claims(&conn).read();
+        let read = prw_store::claimed::Claims(&conn).read();
         let groups = prw_cards::historygroups::HistoryGroups::of(
             &found,
             &links,
@@ -356,7 +356,7 @@ impl CardRoutes {
             .collect();
         Self::provider_note_for(state_dir, conn, &signed, &|value| {
             let _ =
-                shared.with_db(|w| prw_core::keep::Keep::on(w).serve_put("providers_seen", value));
+                shared.with_db(|w| prw_store::keep::Keep::on(w).serve_put("providers_seen", value));
         })
     }
 
@@ -382,7 +382,7 @@ impl CardRoutes {
         signed: &[&str],
         save_seen: &dyn Fn(&str),
     ) -> Value {
-        let kept = prw_core::keep::Keep::on(conn)
+        let kept = prw_store::keep::Keep::on(conn)
             .serve_get("providers_seen")
             .ok()
             .flatten()

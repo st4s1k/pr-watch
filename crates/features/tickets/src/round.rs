@@ -1,8 +1,8 @@
 use crate::Error;
 use prw_core::cli::Cli;
-use prw_core::keep;
-use prw_core::store::Connection;
 use prw_core::table::Registry;
+use prw_store::keep;
+use prw_store::store::Connection;
 use serde_json::{json, Value};
 
 use crate::others::Others;

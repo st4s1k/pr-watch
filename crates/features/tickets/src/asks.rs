@@ -1,6 +1,6 @@
 use crate::AsksError;
-use prw_core::chat::{Chat, ENDED};
-use prw_core::store::{self, Connection};
+use prw_store::chat::{Chat, ENDED};
+use prw_store::store::{self, Connection};
 use rusqlite::params;
 use serde_json::{json, Value};
 use std::fmt::Write as _;

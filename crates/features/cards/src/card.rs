@@ -1,15 +1,15 @@
-use prw_core::checkouts::FIX_STARTED;
 use prw_core::config::Settings;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_core::table::Registry;
-use prw_core::{door, keep};
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
+use prw_store::checkouts::FIX_STARTED;
+use prw_store::store::Connection;
+use prw_store::{door, keep};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

@@ -317,7 +317,7 @@ fn chat_launch_keeps_the_event_hooks_and_the_mark() {
 
 #[test]
 fn a_resumed_recheck_keeps_the_recheck_row() {
-    let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
+    let mut conn = prw_store::store::open(Path::new(":memory:")).unwrap();
     let wanted = Record {
         kind: Kind::Review,
         pr: "orders#201".into(),
@@ -650,7 +650,7 @@ fn orchestrator_row_passes_orchestrator_settings_without_effort() {
 
 #[test]
 fn session_resumes_on_recorded_cli_after_pick_changes() {
-    let mut conn = prw_core::store::open(Path::new(":memory:")).unwrap();
+    let mut conn = prw_store::store::open(Path::new(":memory:")).unwrap();
     let state = StateDir::new("/no/such/state");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
@@ -1092,7 +1092,7 @@ fn start_from_applies_build_provider_rule_model_effort_and_fallback() {
         r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
     )
     .unwrap();
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .note_put("plan-until", "claude", &(clock::now() + 3600).to_string())
         .unwrap();
     let job2 = Job {
@@ -1250,7 +1250,7 @@ fn resume_with_refuses_a_dirty_worktree_with_no_live_session() {
         Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
     let err = launcher.resume_with(&id, "continue").unwrap_err();
     assert!(
-        matches!(err, Error::Checkouts(prw_core::CheckoutsError::Unsaved(_))),
+        matches!(err, Error::Checkouts(prw_store::CheckoutsError::Unsaved(_))),
         "{err}"
     );
 }

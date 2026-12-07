@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::notify;
-use prw_core::power::Power;
-use prw_core::store::{self, Connection};
+use prw_store::power::Power;
+use prw_store::store::{self, Connection};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use rusqlite::{params, Row};

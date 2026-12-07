@@ -1,5 +1,5 @@
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
+use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;

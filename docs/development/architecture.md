@@ -14,12 +14,13 @@ crates/
   action/        prw-action: the words of a command, a button and a wire line (`Action`, `Word`, `Args`, A2UI); it names
                  only prw-types, so a new word rebuilds no core
   core/          prw-core: the crate that touches the outside world (files, git, gh, Claude, Antigravity,
-                 Jira, the state folder, pr-watch.db), each with a stand-in for tests
+                 Jira, the state folder), each with a stand-in for tests
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-core's session module
   prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
                  server; its tests (tests/testsuite) are one program
+  store/         prw-store: pr-watch.db, the door, and the rows kept in it; it names prw-types and prw-core
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, agy, tmux, launchctl, Jira); depends on no prw crate
   types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
                  names no other prw crate and no network crate, so an edit in core rebuilds none of it

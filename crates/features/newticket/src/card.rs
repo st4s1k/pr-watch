@@ -1,6 +1,6 @@
 use prw_chat::card::Card;
-use prw_core::chat::Chat;
-use prw_core::store::Connection;
+use prw_store::chat::Chat;
+use prw_store::store::Connection;
 
 pub struct ChatCard;
 

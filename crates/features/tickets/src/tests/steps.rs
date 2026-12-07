@@ -4,11 +4,11 @@ use crate::read::Read;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
 use prw_core::cli::provider::MockProvider;
-use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::store;
+use prw_store::door::Call;
+use prw_store::store;
 use std::path::PathBuf;
 
 const KEY: &str = "PRJ-7";

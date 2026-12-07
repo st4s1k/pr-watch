@@ -1,15 +1,15 @@
 use std::collections::HashMap;
 
-use prw_core::claimed::story_in;
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
-use prw_core::keep;
 use prw_core::log;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
+use prw_store::claimed::story_in;
+use prw_store::keep;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -407,7 +407,7 @@ impl Moves<'_> {
         now: i64,
     ) -> Option<String> {
         let moved = Ticket::of(conn, key).advance((conn, reg), (event, why), Who::Check, now);
-        let Ok(prw_core::door::Moved::Moved { from, to, .. }) = moved else {
+        let Ok(prw_store::door::Moved::Moved { from, to, .. }) = moved else {
             return None;
         };
         let line = format!("{key}: {from} → {to}: {why}");

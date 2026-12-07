@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::keep;
 use prw_pr::engine::Ctx;
+use prw_store::keep;
 use prw_types::failure::{usage, Failure};
 
 const KEPT: &str = "rebase-start";

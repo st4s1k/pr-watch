@@ -5,12 +5,12 @@ use mockall::predicate::eq;
 use prw_core::cli::provider::MockProvider;
 use prw_core::jira::ticket::Ticket;
 use prw_core::jira::Fail;
-use prw_core::keep;
 use prw_core::notifier::MockNotifier;
-use prw_core::store::{self, Connection};
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
+use prw_store::keep;
+use prw_store::store::{self, Connection};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 

@@ -1,8 +1,8 @@
 use prw_core::branches::Branches;
-use prw_core::checkouts;
 use prw_core::git::{said, Git};
 use prw_core::github::Facts;
 use prw_push::rangediff::{Compared, Span};
+use prw_store::checkouts;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use std::fmt::Write as _;

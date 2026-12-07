@@ -30,8 +30,8 @@ fn round_ended_minutes_ago(name: &str, minutes: i64, config: &str) -> Option<Pro
     let conn = store::open(&state_dir.db()).unwrap();
     let ended = clock::stamp(clock::now() - minutes * 60);
     let round = serde_json::json!({"startedAt": ended, "endedAt": ended, "prs": [], "steps": []});
-    prw_core::keep::Keep::on(&conn)
-        .serve_put(prw_core::power::CHECK, &round.to_string())
+    prw_store::keep::Keep::on(&conn)
+        .serve_put(prw_store::power::CHECK, &round.to_string())
         .unwrap();
     let found = Local {
         state_dir: &state_dir,

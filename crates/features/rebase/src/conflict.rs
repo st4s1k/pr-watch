@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use prw_core::checkouts::Checkouts;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::session::Kind;
@@ -11,6 +10,7 @@ use prw_push::stopped::Stopped;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::{owner::Owner, record::Record};
+use prw_store::checkouts::Checkouts;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

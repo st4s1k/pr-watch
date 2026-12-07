@@ -18,7 +18,7 @@ impl World {
         let config =
             json!({"repos": [{"repo": "acme/orders", "name": "orders", "folder": orders}]});
         std::fs::write(state_dir.config(), config.to_string()).unwrap();
-        let conn = prw_core::store::open(&state_dir.db()).unwrap();
+        let conn = prw_store::store::open(&state_dir.db()).unwrap();
         World {
             state_dir,
             conn,

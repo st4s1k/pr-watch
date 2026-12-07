@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 
 use prw_core::jira::metadata::StatusSpec;
 use prw_core::jira::ticket::{IssueType, Person, Ticket, TicketList, TicketStatus};
-use prw_core::store;
 use prw_core::ticketboard::MockTicketBoard;
+use prw_store::store;
 
 use super::*;
 use crate::read::Read;

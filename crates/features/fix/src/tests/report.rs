@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::github::Wrote;
-use prw_core::keep;
 use prw_pr::pr::Pr;
+use prw_store::keep;
 use prw_types::prkey::PrKey;
 use serde_json::json;
 

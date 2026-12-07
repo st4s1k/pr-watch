@@ -4,12 +4,12 @@ use prw_types::statedir::StateDir;
 use std::path::Path;
 
 use prw_core::git::Git;
-use prw_core::keep;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
 use prw_pr::picture::Thread;
+use prw_store::keep;
 use prw_types::failure::{refused, Failure};
 
 use crate::fixes::Staged;

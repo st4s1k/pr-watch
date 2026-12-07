@@ -1,7 +1,7 @@
 use std::any::Any;
 
 use prw_core::table::Who;
-use prw_core::{door, keep};
+use prw_store::{door, keep};
 use prw_types::failure::Failure;
 
 use crate::engine::{Answer, Ctx, PR};

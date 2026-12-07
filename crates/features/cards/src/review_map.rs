@@ -1,6 +1,6 @@
-use prw_core::door::{self, MoveRow};
-use prw_core::store::Connection;
 use prw_core::table::TableDef;
+use prw_store::door::{self, MoveRow};
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;

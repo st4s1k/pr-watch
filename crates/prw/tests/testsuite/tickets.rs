@@ -5247,9 +5247,9 @@ mod ticket_type {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use prw_core::store;
     use prw_core::table::Registry;
     use prw_core::table::Who;
+    use prw_store::store;
     use prw_tickets::event::StepEvent;
     use prw_tickets::ticket::Ticket;
     use serde_json::{json, Value};
@@ -5348,6 +5348,7 @@ mod ticket_type {
             }
         }
         sources(&crates.join("core/src"), &mut files);
+        sources(&crates.join("store/src"), &mut files);
         sources(&crates.join("prw/src"), &mut files);
         let words = [
             "Step::Read",

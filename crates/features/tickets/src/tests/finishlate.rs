@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
-use prw_core::door::Call;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
@@ -10,6 +9,7 @@ use prw_core::table::Limit;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
+use prw_store::door::Call;
 
 use super::*;
 use crate::step::Step;
@@ -59,7 +59,7 @@ fn setup(
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);
-    let mut conn = prw_core::store::open(&dir.db()).unwrap();
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
     let mut table = table_of::<Step>();
     if let Some(minutes) = limit_minutes {
         for state in &mut table.states {

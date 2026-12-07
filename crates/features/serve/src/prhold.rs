@@ -1,4 +1,3 @@
-use prw_core::keep;
 use prw_core::table::{Owner, Who};
 use prw_fix::message::Open;
 use prw_fix::Act;
@@ -10,6 +9,7 @@ use prw_pr::request::PullRequest;
 use prw_rebase::conflict::ConflictJob;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
+use prw_store::keep;
 use prw_tickets::TicketRun;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;

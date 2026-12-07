@@ -324,7 +324,7 @@ fn a_carried_push_keeps_the_findings_the_review_left_open() {
 fn moved_marks_the_new_heads_checks_and_approval_unread() {
     let path = std::env::temp_dir().join(format!("prw-picture-moved-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
-    let mut conn = prw_core::store::open(&path.join("pr-watch.db")).unwrap();
+    let mut conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
     let key = "acme-orders#403";
     let approved_green = Picture {
         key: key.into(),
@@ -400,7 +400,7 @@ impl Left {
             std::env::temp_dir().join(format!("prw-picture-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         let conn =
-            prw_core::store::open(&prw_types::statedir::StateDir::new(&folder).db()).unwrap();
+            prw_store::store::open(&prw_types::statedir::StateDir::new(&folder).db()).unwrap();
         let key = "acme-orders#197";
         let note = format!("{key}/R-1");
         let store = keep::Keep::on(&conn);
@@ -465,7 +465,7 @@ fn a_push_whose_only_open_thing_was_a_review_note_left_not_changed_waits_for_git
 
 #[test]
 fn pre_change_picture_sqlite_rows_roundtrip_ticket() {
-    use prw_core::{keep, store};
+    use prw_store::{keep, store};
     use prw_types::TicketKey;
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let keep = keep::Keep::on(&conn);
@@ -495,7 +495,7 @@ fn pre_change_picture_sqlite_rows_roundtrip_ticket() {
 
 #[test]
 fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
-    let mut conn = prw_core::store::open(std::path::Path::new(":memory:")).unwrap();
+    let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let ticket: TicketKey = "PRJ-1".parse().unwrap();
     Picture::opened(&mut conn, "orders#42", &ticket, 100).unwrap();
     let saved = Picture::kept(&conn, "orders#42").unwrap();
@@ -506,7 +506,7 @@ fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
 
 #[test]
 fn pre_change_picture_sqlite_rows_roundtrip_commit_shas() {
-    use prw_core::{keep, store};
+    use prw_store::{keep, store};
     use prw_types::CommitSha;
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let keep = keep::Keep::on(&conn);

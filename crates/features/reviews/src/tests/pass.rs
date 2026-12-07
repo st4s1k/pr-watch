@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::pass::def;
+use prw_store::pass::def;
 
 #[test]
 fn the_table_is_whole() {

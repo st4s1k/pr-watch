@@ -1,8 +1,8 @@
-use prw_core::door;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::store::Connection;
 use prw_sessions::record::Record;
+use prw_store::door;
+use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 

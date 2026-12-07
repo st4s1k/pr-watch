@@ -1,7 +1,7 @@
 use crate::door::{Call, Kept, Moved};
-use crate::state::{Event, State};
 use crate::store::Connection;
-use crate::table::{Registry, Who};
+use prw_core::state::{Event, State};
+use prw_core::table::{Registry, Who};
 use prw_types::failure::Failure;
 
 pub struct Machine<S: State> {
@@ -103,3 +103,7 @@ impl<'a, S: State> Advance<'a, S> {
         call.send(conn, reg, now)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/doormachine.rs"]
+mod tests;

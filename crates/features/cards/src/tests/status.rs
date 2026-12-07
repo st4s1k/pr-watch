@@ -1,12 +1,12 @@
 use prw_core::account::MockAccount;
-use prw_core::keep;
-use prw_core::store;
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_store::keep;
+use prw_store::store;
 use prw_types::clock;
 use serde_json::json;
 

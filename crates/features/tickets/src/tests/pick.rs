@@ -144,7 +144,7 @@ fn setup_work_env(
 ) -> (
     std::path::PathBuf,
     prw_types::statedir::StateDir,
-    prw_core::store::Connection,
+    prw_store::store::Connection,
 ) {
     let path = std::env::temp_dir().join(format!("prw-pick-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -159,7 +159,7 @@ fn setup_work_env(
         serde_json::json!({"me": "me", "repos": repos}).to_string(),
     )
     .unwrap();
-    let conn = prw_core::store::open(&state_dir.db()).unwrap();
+    let conn = prw_store::store::open(&state_dir.db()).unwrap();
     (path, state_dir, conn)
 }
 
@@ -258,7 +258,7 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
         merged: true,
         ..prw_pr::picture::Picture::default()
     };
-    prw_core::keep::Keep::on(&conn)
+    prw_store::keep::Keep::on(&conn)
         .put_picture(
             prw_pr::engine::PR,
             "accounts#192",

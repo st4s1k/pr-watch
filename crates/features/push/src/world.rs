@@ -1,10 +1,10 @@
-use prw_core::checkouts::Checkouts;
-use prw_core::claimed;
 use prw_core::git::Git;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::reread::World;
 use prw_sessions::record::Record;
+use prw_store::checkouts::Checkouts;
+use prw_store::claimed;
 use prw_types::prkey::PrKey;
 
 use crate::checkout::Checkout;

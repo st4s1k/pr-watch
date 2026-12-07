@@ -1,7 +1,7 @@
 use prw_core::cli::providers::Providers;
-use prw_core::store::Connection;
 use prw_core::table::Who;
 use prw_sessions::record::Record;
+use prw_store::store::Connection;
 use prw_types::inline::inline;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

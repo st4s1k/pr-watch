@@ -1,7 +1,7 @@
 use super::*;
 use crate::record::Record;
 use prw_core::session::Kind;
-use prw_core::{keep, store};
+use prw_store::{keep, store};
 
 fn world(name: &str) -> (Connection, StateDir) {
     let dir = StateDir::new(

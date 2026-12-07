@@ -192,7 +192,7 @@ fn an_open_pr_has_an_on_my_prs_line() {
 }
 
 fn memory() -> Connection {
-    prw_core::store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
+    prw_store::store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
 }
 
 fn closed(number: &str) -> Pr {
@@ -389,7 +389,7 @@ fn signed_out_answer_hides_tickets_and_asks_for_jira_login() {
     )));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let conn = prw_core::store::open(&dir.db()).unwrap();
+    let conn = prw_store::store::open(&dir.db()).unwrap();
     let mut board = prw_core::ticketboard::MockTicketBoard::new();
     board
         .expect_site()

@@ -1,7 +1,7 @@
-use prw_core::chat::Chat;
 use prw_core::cli::hookpayload::HookPayload;
 use prw_core::session::Kind;
-use prw_core::store::Connection;
+use prw_store::chat::Chat;
+use prw_store::store::Connection;
 
 use crate::record::Record;
 

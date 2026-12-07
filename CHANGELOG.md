@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A part session's time is logged on its ticket in Jira
+- **Fixed** The time of a session on one repo's part of a ticket is now logged on the ticket in
+  Jira. Before, no time was logged and Errors said `invalid ticket key`.
+
 ### The database moves out of the core
 
 - **Changed** Nothing changes for you. `pr-watch.db`, the door and the kept rows now live in their own crate, `prw-store`. An edit to the store rebuilds 27 crates and never the window.

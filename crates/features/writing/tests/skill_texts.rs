@@ -65,7 +65,7 @@ fn no_skill_forbids_find() {
 fn a_review_looks_for_work_md_with_find() {
     let text = unwrapped(&skill());
     assert!(text.contains("`find <tickets_dir>/<service> -name WORK.md`"));
-    assert!(text.contains("files found with `find` (or the Glob tool), never `ls`"));
+    assert!(text.contains("files found with `find`, `ls` or the Glob tool"));
 }
 
 #[test]

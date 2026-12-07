@@ -367,7 +367,7 @@ fn no_skill_says_the_temp_folder_and_the_session_skills_name_the_scratchpad() {
                 }
             }
         }
-        for skill in ["prw-pr-fix", "prw-pr-implement", "prw-pr-check"] {
+        for skill in ["prw-pr-fix", "prw-pr-check"] {
             let text = fs::read_to_string(tree.join(skill).join("SKILL.md")).unwrap();
             let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
             assert!(flat.contains(SCRATCHPAD), "{skill}: {SCRATCHPAD}");

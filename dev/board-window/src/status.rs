@@ -12,7 +12,7 @@ use crate::reader::stuck::Tone as Weight;
 use crate::reader::watchdog::Watchdog;
 use crate::reader::when::When;
 use crate::sources::Sources;
-use crate::theme::{regular, semibold, Tone, BODY, LINE, RAISED, TEXT, TEXT2};
+use crate::theme::{regular, semibold, Tone, BODY};
 use crate::watchdog::healthlook::Found;
 use crate::widths::Widths;
 use crate::Board;
@@ -359,10 +359,22 @@ pub fn width(ui: &Ui, b: &Board) -> f32 {
 }
 
 pub fn show(ui: &mut Ui, b: &Board) {
+    let t = prw_ui::theme::tokens(ui.ctx());
     let (things, tone) = summary(b);
     let open = Popup::is_id_open(ui.ctx(), popup_id());
-    let colour = if things == 0 { TEXT } else { tone.colour() };
-    let mut atoms = Atoms::new(mark(tone).image(ICON, tone.colour()));
+    let tone_colour = match tone {
+        Tone::Bad => t.on_chrome_tone(prw_ui::theme::Tone::Red),
+        Tone::Warn => t.on_chrome_tone(prw_ui::theme::Tone::Amber),
+        Tone::Good => t.on_chrome_tone(prw_ui::theme::Tone::Green),
+        Tone::Plain => t.on_chrome_muted,
+        Tone::Accent | Tone::Vip | Tone::Later => tone.colour_in(t),
+    };
+    let colour = if things == 0 {
+        t.on_chrome
+    } else {
+        tone_colour
+    };
+    let mut atoms = Atoms::new(mark(tone).image(ICON, tone_colour));
     atoms.push_right(RichText::new("Status").color(colour));
     if things > 0 {
         atoms.push_right(
@@ -375,8 +387,8 @@ pub fn show(ui: &mut Ui, b: &Board) {
         .scope(|ui| {
             if open {
                 let w = &mut ui.visuals_mut().widgets.inactive;
-                w.weak_bg_fill = RAISED;
-                w.bg_stroke = Stroke::new(1.0, LINE);
+                w.weak_bg_fill = t.chrome_active;
+                w.bg_stroke = Stroke::new(prw_ui::theme::KIT_STROKE, t.edge);
             }
             ui.add(
                 prw_ui::controls::button(atoms)
@@ -408,15 +420,16 @@ pub fn show(ui: &mut Ui, b: &Board) {
 const NAMES: [&str; 6] = ["Stuck", "Watchdog", "Builds", "Health", "Read", "Source"];
 
 fn row(ui: &mut Ui, c: &Check, name_w: f32) {
+    let t = prw_ui::theme::tokens(ui.ctx());
     let row = ui.horizontal_top(|ui| {
         ui.spacing_mut().item_spacing.x = 8.0;
         ui.horizontal(|ui| {
             ui.set_width(ICON);
-            ui.add(mark(c.tone).image(ICON, c.tone.colour()));
+            ui.add(mark(c.tone).image(ICON, c.tone.colour_in(t)));
         });
         ui.horizontal(|ui| {
             ui.set_width(name_w);
-            ui.label(RichText::new(c.name).color(TEXT2));
+            ui.label(RichText::new(c.name).color(t.muted));
         });
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
@@ -426,16 +439,16 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
                 color: colour,
                 ..Default::default()
             };
-            job.append(&c.state, 0.0, part(semibold(BODY), c.tone.colour()));
+            job.append(&c.state, 0.0, part(semibold(BODY), c.tone.colour_in(t)));
             if !c.more.is_empty() {
-                job.append(&c.more, 0.0, part(regular(BODY), TEXT2));
+                job.append(&c.more, 0.0, part(regular(BODY), t.muted));
             }
             ui.horizontal(|ui| ui.add(Label::new(job).wrap()));
             if !c.note.is_empty() {
-                ui.add(Label::new(RichText::new(&c.note).color(TEXT2)).wrap());
+                ui.add(Label::new(RichText::new(&c.note).color(t.muted)).wrap());
             }
             for line in &c.lines {
-                ui.add(Label::new(RichText::new(line).color(TEXT)).wrap());
+                ui.add(Label::new(RichText::new(line).color(t.text)).wrap());
             }
         });
     });

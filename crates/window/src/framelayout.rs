@@ -9,11 +9,27 @@ use crate::tool::Tool;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum DraftState {
+    #[default]
+    Closed,
+    Open,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct FrameLayout {
+    #[serde(default)]
+    pub version: u32,
     pub view: MainView,
     #[serde(default)]
     pub sizes: PanelSizes,
+    #[serde(default = "FrameLayout::default_true")]
+    pub left_labels: bool,
+    #[serde(default = "FrameLayout::default_true")]
+    pub right_labels: bool,
+    #[cfg(feature = "dev")]
+    #[serde(default = "FrameLayout::default_true")]
+    pub dev_tools: bool,
     pub left_top: SlotState,
     pub right_top: SlotState,
     pub left_bottom: SlotState,
@@ -24,14 +40,19 @@ pub struct FrameLayout {
     #[serde(skip)]
     pub modal: Option<Pane>,
     #[serde(skip)]
-    pub draft_open: bool,
+    pub draft: DraftState,
 }
 
 impl Default for FrameLayout {
     fn default() -> Self {
         let mut frame = Self {
+            version: Self::VERSION,
             view: MainView::MyPrs,
             sizes: PanelSizes::default(),
+            left_labels: true,
+            right_labels: true,
+            #[cfg(feature = "dev")]
+            dev_tools: true,
             left_top: SlotState::default(),
             right_top: SlotState::default(),
             left_bottom: SlotState::default(),
@@ -39,7 +60,7 @@ impl Default for FrameLayout {
             #[cfg(feature = "dev")]
             windows: Vec::new(),
             modal: None,
-            draft_open: false,
+            draft: DraftState::Closed,
         };
         frame.normalize();
         frame.right_top.open = Some(Tool::Detail);
@@ -48,6 +69,36 @@ impl Default for FrameLayout {
 }
 
 impl FrameLayout {
+    pub const VERSION: u32 = 2;
+
+    fn default_true() -> bool {
+        true
+    }
+
+    pub fn dev_tools_on(&self) -> bool {
+        #[cfg(feature = "dev")]
+        {
+            self.dev_tools
+        }
+        #[cfg(not(feature = "dev"))]
+        {
+            false
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn set_dev_tools(&mut self, on: bool) {
+        self.dev_tools = on;
+        if !on && self.view.is_dev() {
+            self.view = MainView::MyPrs;
+        }
+    }
+
+    pub fn open_in(&self, slot: Slot) -> Option<Tool> {
+        self.slot(slot)
+            .open
+            .filter(|tool| self.dev_tools_on() || !tool.is_dev())
+    }
     pub fn slot(&self, slot: Slot) -> &SlotState {
         match slot {
             Slot::LeftTop => &self.left_top,
@@ -73,7 +124,7 @@ impl FrameLayout {
     }
 
     pub fn middle_pane(&self) -> Pane {
-        if self.draft_open {
+        if self.draft == DraftState::Open {
             Pane::Draft
         } else {
             self.view.pane()
@@ -81,15 +132,20 @@ impl FrameLayout {
     }
 
     pub fn set_view(&mut self, view: MainView) {
+        if !self.dev_tools_on() && view.is_dev() {
+            return;
+        }
         if view != self.view {
             self.view = view;
             self.follow_view_panel(view);
         }
-        self.draft_open = false;
+        self.draft = DraftState::Closed;
     }
 
     fn follow_view_panel(&mut self, view: MainView) {
-        let own = view.panel();
+        let Some(own) = view.panel() else {
+            return;
+        };
         let Some(from) = Slot::ALL.into_iter().find(|&slot| {
             self.slot(slot)
                 .open
@@ -118,6 +174,9 @@ impl FrameLayout {
     }
 
     pub fn toggle_tool(&mut self, tool: Tool) {
+        if !self.dev_tools_on() && tool.is_dev() {
+            return;
+        }
         let state = self.slot_for(tool);
         state.open = if state.open == Some(tool) {
             None
@@ -127,6 +186,7 @@ impl FrameLayout {
     }
 
     pub fn move_tool(&mut self, tool: Tool, to: Slot, at: usize) {
+        let dev_tools = self.dev_tools_on();
         let was_open = Slot::ALL
             .into_iter()
             .any(|slot| self.slot(slot).open == Some(tool));
@@ -138,28 +198,43 @@ impl FrameLayout {
             }
         }
         let state = self.slot_mut(to);
-        let at = at.min(state.tools.len());
-        state.tools.insert(at, tool);
+        let raw_at = state
+            .tools
+            .iter()
+            .enumerate()
+            .filter(|(_, other)| dev_tools || !other.is_dev())
+            .nth(at)
+            .map_or(state.tools.len(), |(index, _)| index);
+        state.tools.insert(raw_at, tool);
         if was_open {
             state.open = Some(tool);
         }
     }
 
     pub fn open_tool(&mut self, tool: Tool) {
+        if !self.dev_tools_on() && tool.is_dev() {
+            return;
+        }
         self.slot_for(tool).open = Some(tool);
     }
 
     pub fn focus_pane(&mut self, pane: Pane) {
         if let Some(view) = pane.main_view() {
+            if !self.dev_tools_on() && view.is_dev() {
+                return;
+            }
             self.set_view(view);
             self.modal = None;
         } else if let Some(tool) = pane.tool() {
+            if !self.dev_tools_on() && tool.is_dev() {
+                return;
+            }
             self.open_tool(tool);
             self.modal = None;
         } else if pane.modal_size().is_some() {
             self.modal = Some(pane);
         } else if pane == Pane::Draft {
-            self.draft_open = true;
+            self.draft = DraftState::Open;
             self.modal = None;
         } else {
             #[cfg(feature = "dev")]
@@ -179,7 +254,7 @@ impl FrameLayout {
             self.windows.retain(|open| *open != window);
         }
         if pane == Pane::Draft {
-            self.draft_open = false;
+            self.draft = DraftState::Closed;
         }
         if pane == Pane::Tickets && self.view == MainView::MyTickets {
             self.view = MainView::MyPrs;
@@ -198,19 +273,42 @@ impl FrameLayout {
         if let Some(tool) = pane.tool() {
             Slot::ALL
                 .into_iter()
-                .any(|slot| self.slot(slot).open == Some(tool))
+                .any(|slot| self.open_in(slot) == Some(tool))
         } else if pane.modal_size().is_some() {
             self.modal == Some(pane)
         } else {
             #[cfg(feature = "dev")]
             if let Some(window) = pane.standalone() {
-                return self.windows.contains(&window);
+                return self.windows.contains(&window) || self.middle_pane() == pane;
             }
             self.middle_pane() == pane
         }
     }
 
     pub fn normalize(&mut self) {
+        #[cfg(feature = "dev")]
+        if self.version < Self::VERSION {
+            let mut moved = Vec::new();
+            let mut kept = Vec::new();
+            for tool in self.right_bottom.tools.drain(..) {
+                if tool.is_dev() {
+                    moved.push(tool);
+                } else {
+                    kept.push(tool);
+                }
+            }
+            self.right_bottom.tools = kept;
+            if !moved.is_empty() {
+                moved.append(&mut self.right_top.tools);
+                self.right_top.tools = moved;
+            }
+            if self.right_bottom.open.is_some_and(Tool::is_dev) {
+                let open = self.right_bottom.open.take();
+                if self.right_top.open.is_none() {
+                    self.right_top.open = open;
+                }
+            }
+        }
         let mut seen = HashSet::new();
         for slot in Slot::ALL {
             let state = self.slot_mut(slot);
@@ -221,10 +319,25 @@ impl FrameLayout {
                 }
             }
         }
-        for tool in Tool::ALL {
+        for tool in Tool::DEFAULT_ORDER {
             if !seen.contains(&tool) {
-                self.slot_mut(tool.default_slot()).tools.push(tool);
+                let default = tool.default_slot();
+                if tool.is_dev() && default == Slot::RightTop {
+                    let at = self
+                        .right_top
+                        .tools
+                        .iter()
+                        .position(|other| !other.is_dev())
+                        .unwrap_or(self.right_top.tools.len());
+                    self.right_top.tools.insert(at, tool);
+                } else {
+                    self.slot_mut(default).tools.push(tool);
+                }
             }
         }
+        if !self.dev_tools_on() && self.view.is_dev() {
+            self.view = MainView::MyPrs;
+        }
+        self.version = Self::VERSION;
     }
 }

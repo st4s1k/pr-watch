@@ -1,6 +1,6 @@
 use crate::lanehead::LaneHead;
 use crate::read::Lane;
-use crate::theme::{regular, semibold, Tone, BODY, RED, TEXT3};
+use crate::theme::{regular, semibold, BODY};
 use crate::widths::Widths;
 use eframe::egui::{self, Popup, PopupCloseBehavior, RichText, Ui};
 use serde_json::Value;
@@ -31,11 +31,36 @@ pub fn rows(r: &Value, lanes: &[Lane], today: &str) -> Vec<Row> {
         .collect()
 }
 
-fn figure(done: Option<usize>) -> (String, egui::Color32) {
+fn figure(
+    done: Option<usize>,
+    t: &prw_ui::theme::Palette,
+    on_chrome: bool,
+) -> (String, egui::Color32) {
     match done {
-        Some(0) => ("0".into(), TEXT3),
-        Some(n) => (n.to_string(), Tone::Good.colour()),
-        None => ("?".into(), RED),
+        Some(0) => (
+            "0".into(),
+            if on_chrome {
+                t.on_chrome_muted
+            } else {
+                t.faint
+            },
+        ),
+        Some(n) => (
+            n.to_string(),
+            if on_chrome {
+                t.on_chrome_tone(prw_ui::theme::Tone::Green)
+            } else {
+                t.green
+            },
+        ),
+        None => (
+            "?".into(),
+            if on_chrome {
+                t.on_chrome_tone(prw_ui::theme::Tone::Red)
+            } else {
+                t.red
+            },
+        ),
     }
 }
 
@@ -48,12 +73,13 @@ pub fn width(ui: &Ui, b: &crate::Board) -> f32 {
 }
 
 pub fn show(ui: &mut Ui, b: &crate::Board) {
+    let t = prw_ui::theme::tokens(ui.ctx());
     let lanes = crate::read::lanes(&b.read);
-    let (n, colour) = figure(LaneHead::done_total(&lanes));
+    let (n, colour) = figure(LaneHead::done_total(&lanes), t, true);
     let mut atoms = egui::Atoms::new(
         RichText::new("Done")
             .font(regular(BODY))
-            .color(crate::theme::TEXT2),
+            .color(t.on_chrome_muted),
     );
     atoms.push_right(RichText::new(n).font(semibold(BODY)).color(colour));
     let r = ui.add(prw_ui::controls::button(atoms).frame_when_inactive(false));
@@ -69,14 +95,14 @@ pub fn show(ui: &mut Ui, b: &crate::Board) {
                 .num_columns(3)
                 .show(ui, |ui| {
                     for row in rows(&b.read, &lanes, &today) {
-                        let (n, colour) = figure(row.done);
-                        ui.label(RichText::new(row.lane).font(regular(BODY)));
+                        let (n, colour) = figure(row.done, t, false);
+                        ui.label(RichText::new(row.lane).font(regular(BODY)).color(t.text));
                         ui.label(
                             RichText::new(format!("{n} done"))
                                 .font(semibold(BODY))
                                 .color(colour),
                         );
-                        ui.label(RichText::new(row.since).font(regular(BODY)).color(TEXT3));
+                        ui.label(RichText::new(row.since).font(regular(BODY)).color(t.faint));
                         ui.end_row();
                     }
                 });

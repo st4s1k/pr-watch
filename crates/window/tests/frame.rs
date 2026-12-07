@@ -476,15 +476,19 @@ fn keys_show_the_nth_pane_and_the_next_one() {
     let (app, _) = app_at(&fresh("tabs.json"));
     let mut harness = harness(app);
     harness.run();
-    assert!(!shown(harness.state(), Pane::Logs));
+    #[cfg(not(feature = "dev"))]
+    let (eighth, next) = (Pane::Logs, Pane::Activity);
+    #[cfg(feature = "dev")]
+    let (eighth, next) = (Pane::Jobs, Pane::Sources);
+    assert!(!shown(harness.state(), eighth));
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num8);
     settle(&mut harness);
-    assert!(shown(harness.state(), Pane::Logs));
+    assert!(shown(harness.state(), eighth));
 
     harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
     settle(&mut harness);
-    assert!(shown(harness.state(), Pane::Activity));
+    assert!(shown(harness.state(), next));
 }
 
 #[test]
@@ -517,11 +521,17 @@ fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
         harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
         settle(&mut harness);
         seen.push(
-            [Pane::Sidebar, Pane::Detail, Pane::Queue, Pane::Chat]
-                .into_iter()
+            harness
+                .state()
+                .frame
+                .right_top
+                .tools
+                .iter()
+                .map(|tool| tool.pane())
                 .find(|pane| shown(harness.state(), *pane)),
         );
     }
+    #[cfg(not(feature = "dev"))]
     assert_eq!(
         seen,
         [
@@ -529,6 +539,16 @@ fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
             Some(Pane::Chat),
             Some(Pane::Sidebar),
             Some(Pane::Detail)
+        ],
+    );
+    #[cfg(feature = "dev")]
+    assert_eq!(
+        seen,
+        [
+            Some(Pane::Queue),
+            Some(Pane::Chat),
+            Some(Pane::BuildUsage),
+            Some(Pane::Runners)
         ],
     );
 }
@@ -1366,17 +1386,10 @@ fn the_view_menu_lists_the_current_view_and_the_open_panels_as_ways_back_while_t
 #[test]
 fn a_moved_tool_sits_once_in_its_new_slot_at_the_place_given() {
     let mut frame = FrameLayout::default();
+    let mut expected = frame.right_top.tools.clone();
+    expected.insert(1, Tool::Sessions);
     frame.move_tool(Tool::Sessions, Slot::RightTop, 1);
-    assert_eq!(
-        frame.right_top.tools,
-        [
-            Tool::Repos,
-            Tool::Sessions,
-            Tool::Detail,
-            Tool::ReviewQueue,
-            Tool::Chat
-        ]
-    );
+    assert_eq!(frame.right_top.tools, expected);
     assert_eq!(
         frame.left_bottom.tools,
         [Tool::Logs, Tool::Activity, Tool::Errors, Tool::Recent]

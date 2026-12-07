@@ -119,6 +119,8 @@ impl Pane {
             | Pane::Chat
             | Pane::Draft => None,
             #[cfg(feature = "dev")]
+            Pane::Lanes => Some(MainView::Lanes),
+            #[cfg(feature = "dev")]
             Pane::UiKit
             | Pane::BuildUsage
             | Pane::Runners
@@ -129,7 +131,6 @@ impl Pane {
             | Pane::BuildErrors
             | Pane::BuildSessions
             | Pane::Released
-            | Pane::Lanes
             | Pane::Topics
             | Pane::Digs => None,
         }
@@ -165,8 +166,6 @@ impl Pane {
             #[cfg(feature = "dev")]
             Pane::Released => Some(Tool::Released),
             #[cfg(feature = "dev")]
-            Pane::Lanes => Some(Tool::Lanes),
-            #[cfg(feature = "dev")]
             Pane::Topics => Some(Tool::Topics),
             #[cfg(feature = "dev")]
             Pane::Digs => Some(Tool::Digs),
@@ -178,7 +177,7 @@ impl Pane {
             | Pane::Usage
             | Pane::Draft => None,
             #[cfg(feature = "dev")]
-            Pane::UiKit => None,
+            Pane::UiKit | Pane::Lanes => None,
         }
     }
 

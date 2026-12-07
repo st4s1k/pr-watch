@@ -23,22 +23,26 @@ impl AppMenu {
             })
             .collect();
         #[cfg(feature = "dev")]
-        let mut dev_panes: Vec<MenuBarItem> = Pane::ALL
-            .iter()
-            .copied()
-            .filter(|pane| pane.dev_card().is_some())
-            .map(|pane| MenuBarItem {
-                action: MenuAction::Show(pane),
-                name: pane.title(),
-                enabled: Self::pane_enabled(frame, pane, main_shown),
-            })
-            .collect();
-        #[cfg(feature = "dev")]
-        dev_panes.push(MenuBarItem {
-            action: MenuAction::DevChat,
-            name: "Dev chat",
-            enabled: true,
-        });
+        let dev_panes: Vec<MenuBarItem> = if frame.dev_tools_on() {
+            let mut items: Vec<MenuBarItem> = Pane::ALL
+                .iter()
+                .copied()
+                .filter(|pane| pane.dev_card().is_some())
+                .map(|pane| MenuBarItem {
+                    action: MenuAction::Show(pane),
+                    name: pane.title(),
+                    enabled: Self::pane_enabled(frame, pane, main_shown),
+                })
+                .collect();
+            items.push(MenuBarItem {
+                action: MenuAction::DevChat,
+                name: "Dev chat",
+                enabled: true,
+            });
+            items
+        } else {
+            Vec::new()
+        };
         Self {
             view_panes,
             #[cfg(feature = "dev")]

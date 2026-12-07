@@ -112,6 +112,14 @@ pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
 }
 
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
+    switch_with(ui, on, label, false)
+}
+
+pub fn switch_on_chrome(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
+    switch_with(ui, on, label, true)
+}
+
+fn switch_with(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let sense = if enabled {
@@ -128,22 +136,35 @@ pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on_now, label));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let slide = ui.ctx().animate_bool_with_time(response.id, on_now, 0.1);
-    let track = if enabled {
-        t.raised.lerp_to_gamma(t.green, slide)
+    let on_fill = if on_chrome {
+        t.on_chrome_tone(Tone::Green)
     } else {
-        t.raised.gamma_multiply(0.55)
+        t.green
+    };
+    let off_fill = if on_chrome { t.chrome_active } else { t.raised };
+    let off_edge = if on_chrome {
+        t.on_chrome_muted
+    } else {
+        t.raised_edge
+    };
+    let hover_edge = if on_chrome { t.on_chrome } else { t.text };
+    let off_knob = if on_chrome { t.on_chrome } else { t.muted };
+    let track = if enabled {
+        off_fill.lerp_to_gamma(on_fill, slide)
+    } else {
+        off_fill.gamma_multiply(0.55)
     };
     let edge = if !enabled {
         t.hair
     } else if on_now {
-        t.green
+        on_fill
     } else if hovered {
-        t.text
+        hover_edge
     } else {
-        t.raised_edge
+        off_edge
     };
     let knob = if enabled {
-        t.muted.lerp_to_gamma(theme::ink_on(t.green), slide)
+        off_knob.lerp_to_gamma(theme::ink_on(on_fill), slide)
     } else {
         t.dim
     };

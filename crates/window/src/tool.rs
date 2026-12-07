@@ -33,8 +33,6 @@ pub enum Tool {
     #[cfg(feature = "dev")]
     Released,
     #[cfg(feature = "dev")]
-    Lanes,
-    #[cfg(feature = "dev")]
     Topics,
     #[cfg(feature = "dev")]
     Digs,
@@ -55,7 +53,7 @@ impl Tool {
     ];
 
     #[cfg(feature = "dev")]
-    pub const ALL: [Tool; 21] = [
+    pub const ALL: [Tool; 20] = [
         Tool::Repos,
         Tool::Detail,
         Tool::ReviewQueue,
@@ -74,10 +72,62 @@ impl Tool {
         Tool::BuildErrors,
         Tool::BuildSessions,
         Tool::Released,
-        Tool::Lanes,
         Tool::Topics,
         Tool::Digs,
     ];
+
+    #[cfg(not(feature = "dev"))]
+    pub const DEFAULT_ORDER: [Tool; 9] = Self::ALL;
+
+    #[cfg(feature = "dev")]
+    pub const DEFAULT_ORDER: [Tool; 20] = [
+        Tool::BuildUsage,
+        Tool::Runners,
+        Tool::BuildSettings,
+        Tool::Jobs,
+        Tool::Sources,
+        Tool::BuildNotifications,
+        Tool::BuildErrors,
+        Tool::BuildSessions,
+        Tool::Released,
+        Tool::Topics,
+        Tool::Digs,
+        Tool::Repos,
+        Tool::Detail,
+        Tool::ReviewQueue,
+        Tool::Chat,
+        Tool::Sessions,
+        Tool::Logs,
+        Tool::Activity,
+        Tool::Errors,
+        Tool::Recent,
+    ];
+
+    pub fn is_dev(self) -> bool {
+        match self {
+            Tool::Repos
+            | Tool::Detail
+            | Tool::ReviewQueue
+            | Tool::Chat
+            | Tool::Sessions
+            | Tool::Logs
+            | Tool::Activity
+            | Tool::Errors
+            | Tool::Recent => false,
+            #[cfg(feature = "dev")]
+            Tool::BuildUsage
+            | Tool::Runners
+            | Tool::BuildSettings
+            | Tool::Jobs
+            | Tool::Sources
+            | Tool::BuildNotifications
+            | Tool::BuildErrors
+            | Tool::BuildSessions
+            | Tool::Released
+            | Tool::Topics
+            | Tool::Digs => true,
+        }
+    }
 
     pub fn pane(self) -> Pane {
         match self {
@@ -108,8 +158,6 @@ impl Tool {
             Tool::BuildSessions => Pane::BuildSessions,
             #[cfg(feature = "dev")]
             Tool::Released => Pane::Released,
-            #[cfg(feature = "dev")]
-            Tool::Lanes => Pane::Lanes,
             #[cfg(feature = "dev")]
             Tool::Topics => Pane::Topics,
             #[cfg(feature = "dev")]
@@ -147,8 +195,6 @@ impl Tool {
             #[cfg(feature = "dev")]
             Tool::Released => Icon::Check,
             #[cfg(feature = "dev")]
-            Tool::Lanes => Icon::Repos,
-            #[cfg(feature = "dev")]
             Tool::Topics => Icon::Comment,
             #[cfg(feature = "dev")]
             Tool::Digs => Icon::Detail,
@@ -175,9 +221,8 @@ impl Tool {
             | Tool::BuildErrors
             | Tool::BuildSessions
             | Tool::Released
-            | Tool::Lanes
             | Tool::Topics
-            | Tool::Digs => Slot::RightBottom,
+            | Tool::Digs => Slot::RightTop,
         }
     }
 }

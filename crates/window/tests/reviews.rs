@@ -1159,6 +1159,8 @@ fn a_review_row_hover_does_not_repeat_the_row() {
     let hover = |width: f32| {
         let (prw, _) = Watching::new();
         let mut harness = reviews_window("reviews-hover.json", prw);
+        harness.state_mut().frame.left_labels = false;
+        harness.state_mut().frame.right_labels = false;
         harness.set_size(egui::vec2(width, 700.0));
         harness.run_steps(4);
         harness.get_by_label(&first.label()).hover();

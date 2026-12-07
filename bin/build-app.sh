@@ -133,20 +133,8 @@ if [ -n "$LINK" ]; then
 fi
 plutil -lint -s "$APP/Contents/Info.plist"
 
-# 3. The icon: prw draws the .icns from the bundled SVG (or sips/iconutil from the dev icon PNG for --dev)
-if [ $DEV = 1 ]; then
-  ICON_PNG="$REPO_DIR/dev/board-window/assets/devboard-app-icon.png"
-  ICONSET="$WORK/AppIcon.iconset"
-  mkdir -p "$ICONSET"
-  for px in 16 32 128 256 512; do
-    sips -z "$px" "$px" "$ICON_PNG" --out "$ICONSET/icon_${px}x${px}.png" >/dev/null
-    px2=$((px * 2))
-    sips -z "$px2" "$px2" "$ICON_PNG" --out "$ICONSET/icon_${px}x${px}@2x.png" >/dev/null
-  done
-  iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns" || fail "iconutil could not build the dev app icon"
-else
-  "$WORK/prw" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "prw could not draw the app icon"
-fi
+# 3. The icon: prw draws the .icns from the bundled SVG
+"$WORK/prw" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "prw could not draw the app icon"
 
 # 4. A release carries a copy of the files prw reads (release_files), prw and the session host
 if [ -z "$LINK" ]; then

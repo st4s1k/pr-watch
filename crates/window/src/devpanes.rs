@@ -175,4 +175,10 @@ impl DevPanes {
                 });
         }
     }
+
+    pub fn draw_strip(&self, ui: &mut Ui) {
+        if let Some(board) = &self.board {
+            prw_dev::header::Header::strip(ui, board);
+        }
+    }
 }

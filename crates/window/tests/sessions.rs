@@ -1238,6 +1238,8 @@ fn a_read_asks_only_for_the_lines_after_the_ones_it_has() {
 fn a_cut_session_line_shows_in_full_on_hover() {
     let (prw, _) = Watching::new();
     let mut harness = window_sized("sessions-cut.json", prw, eframe::egui::vec2(420.0, 600.0));
+    harness.state_mut().frame.left_labels = false;
+    harness.state_mut().frame.right_labels = false;
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Sessions);

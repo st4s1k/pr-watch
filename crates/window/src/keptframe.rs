@@ -1,9 +1,16 @@
-use crate::framelayout::FrameLayout;
+use crate::framelayout::{DraftState, FrameLayout};
 use crate::mainview::MainView;
 use crate::panelsizes::PanelSizes;
 use crate::slotstate::SlotState;
 use crate::tool::Tool;
 use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum MaybeView {
+    Known(MainView),
+    Unknown(serde::de::IgnoredAny),
+}
 
 #[derive(Deserialize)]
 #[serde(untagged)]
@@ -40,9 +47,18 @@ impl KeptSlot {
 
 #[derive(Deserialize)]
 pub struct KeptFrame {
-    view: MainView,
+    #[serde(default)]
+    version: u32,
+    view: MaybeView,
     #[serde(default)]
     sizes: PanelSizes,
+    #[serde(default = "KeptFrame::default_true")]
+    left_labels: bool,
+    #[serde(default = "KeptFrame::default_true")]
+    right_labels: bool,
+    #[cfg(feature = "dev")]
+    #[serde(default = "KeptFrame::default_true")]
+    dev_tools: bool,
     left_top: KeptSlot,
     right_top: KeptSlot,
     left_bottom: KeptSlot,
@@ -50,9 +66,22 @@ pub struct KeptFrame {
 }
 
 impl KeptFrame {
+    fn default_true() -> bool {
+        true
+    }
+
     pub fn into_frame(self) -> FrameLayout {
+        let view = match self.view {
+            MaybeView::Known(view) => view,
+            MaybeView::Unknown(_) => MainView::MyPrs,
+        };
         FrameLayout {
-            view: self.view,
+            version: self.version,
+            view,
+            left_labels: self.left_labels,
+            right_labels: self.right_labels,
+            #[cfg(feature = "dev")]
+            dev_tools: self.dev_tools,
             left_top: self.left_top.into_slot(),
             right_top: self.right_top.into_slot(),
             left_bottom: self.left_bottom.into_slot(),
@@ -60,7 +89,7 @@ impl KeptFrame {
             #[cfg(feature = "dev")]
             windows: Vec::new(),
             modal: None,
-            draft_open: false,
+            draft: DraftState::Closed,
             sizes: self.sizes,
         }
     }

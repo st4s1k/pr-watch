@@ -46,6 +46,9 @@ pub enum Icon {
     Logs,
     Sessions,
     Send,
+    UiKit,
+    FoldLeft,
+    FoldRight,
 }
 
 impl Icon {
@@ -127,6 +130,15 @@ impl Icon {
             ),
             Icon::Send => {
                 svg!(r#"<path d="M14 2L7.2 8.8"/><path d="M14 2L9.5 14L7.2 8.8L2 6.5Z"/>"#)
+            }
+            Icon::UiKit => svg!(
+                r#"<path d="M8 1.8l2.2 2.2L8 6.2 5.8 4z"/><path d="M3.9 5.8L6.1 8 3.9 10.2 1.7 8z"/><path d="M12.1 5.8L14.3 8l-2.2 2.2L9.9 8z"/><path d="M8 9.8l2.2 2.2L8 14.2 5.8 12z"/>"#
+            ),
+            Icon::FoldLeft => {
+                svg!(r#"<path d="M8.5 4L4.5 8l4 4"/><path d="M12.5 4L8.5 8l4 4"/>"#)
+            }
+            Icon::FoldRight => {
+                svg!(r#"<path d="M7.5 4l4 4-4 4"/><path d="M3.5 4l4 4-4 4"/>"#)
             }
         }
     }

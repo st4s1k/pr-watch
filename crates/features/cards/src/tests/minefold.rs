@@ -407,3 +407,13 @@ fn claimed_behind_main_row_omits_rebase_act_from_title() {
         .unwrap();
     assert_eq!(plain_row["title"], "Behind main: Rebase now");
 }
+
+#[test]
+fn the_ready_fold_skips_a_finding_already_there() {
+    let findings = json!([
+        finding("f1", "major", json!({})),
+        finding("f2", "critical", json!({"existing": true})),
+    ]);
+    let items = json!([point(1, "findings", "1 finding · you", "you")]);
+    assert_eq!(ids(&fold(&card(findings, items, json!({})))), ["f1"]);
+}

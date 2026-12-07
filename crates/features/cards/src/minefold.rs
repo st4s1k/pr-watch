@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, short, text, truthy, Entry};
-use crate::mineitems::{js_string, Item};
+use crate::mineitems::{js_string, Item, MineItems};
 use crate::mineowners::{hover, Group, Groups};
 
 const NAMES: [&str; 7] = [
@@ -74,6 +74,28 @@ impl<'a> MineFold<'a> {
         } else {
             Value::Null
         }
+    }
+
+    pub(crate) fn review_rows(pr: &'a Value, now: i64) -> Vec<Value> {
+        let fold = MineFold { pr: Entry(pr), now };
+        let tool = Groups::of(pr, now);
+        let found = MineItems::of(pr).found().into_iter();
+        found.map(|item| fold.review_row(item, &tool)).collect()
+    }
+
+    fn review_row(&self, mut item: Item, tool: &Groups) -> Value {
+        item.title = format!("{} · {}", item.title, item.place);
+        let part = format!("review {}", item.id);
+        let owner = if item.age.existing {
+            json!({"kind": "plain", "said": "Already there"})
+        } else {
+            json!({"kind": "plain"})
+        };
+        let mut row = self.row(&Line::of(item, None), &[], tool);
+        row["body"] = json!(false);
+        row["part"] = json!(part);
+        row["owner"] = owner;
+        row
     }
 
     fn key(&self) -> String {
@@ -157,7 +179,7 @@ impl<'a> MineFold<'a> {
         let named = !by.is_empty();
         let found: Vec<Line> = match kind {
             _ if named => by.into_iter().filter(|line| !line.item.call).collect(),
-            "findings" => own(Some("finding"), &|item| !item.call),
+            "findings" => own(Some("finding"), &|item| !item.call && !item.age.existing),
             "comments" => own(Some("comment"), &|item| !item.call),
             "failing" => own(Some("check"), &|item| !item.soft),
             "conflict" => own(Some("conflict"), &|_| true),

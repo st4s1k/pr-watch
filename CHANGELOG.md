@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Claude Code starts with its Chrome integration off
+
+- **Fixed** The Claude sessions that PR Watch starts no longer look for the Claude in Chrome extension in your browsers.
+  This stops the macOS notice `Data Access Blocked` for PR Watch.
+- **Changed** PR Watch now sets `CLAUDE_CODE_ENABLE_CFC=0` on every Claude start. Your own Claude sessions and
+  `~/.claude.json` stay as they are.
+
 ### A chat post with no words is refused
 
 - **Fixed** `prw chat <id> say` and `ask` with no text, or only spaces, no longer post an empty bubble.

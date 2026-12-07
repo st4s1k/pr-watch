@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use prw_core::account::Account;
 use prw_core::branches::Branches;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::clocks::Clock;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
@@ -28,7 +28,7 @@ pub trait ServeParts: Send + Sync {
     fn account_or(&self) -> Result<&dyn Account, &str>;
     fn sessions(&self) -> &dyn Sessions;
     fn programs(&self) -> &dyn Programs;
-    fn claude(&self) -> &dyn ClaudeLink;
+    fn claude(&self) -> &dyn Provider;
     fn notifier(&self) -> &dyn Notifier;
     fn board(&self) -> &dyn TicketBoard;
     fn watcher_clock(&self) -> Arc<dyn Clock>;

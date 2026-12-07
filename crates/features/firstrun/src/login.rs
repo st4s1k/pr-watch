@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::Error;
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::programs::Programs;
 use prw_core::session::TermScreen;
@@ -398,7 +398,7 @@ fn finish_wait(
     if ok {
         now.outcome = Outcome::Ok;
         if matches!(target, Target::Claude | Target::Agy) {
-            ClaudeNet::clear_cache();
+            Providers::clear_cache();
         }
     } else {
         now.outcome = Outcome::Failed;

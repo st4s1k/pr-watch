@@ -193,7 +193,7 @@ mod own_task {
 mod siblings {
     use super::*;
     use mockall::predicate::eq;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door::Call;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
@@ -257,7 +257,7 @@ mod siblings {
         let (path, state_dir, mut conn, reg) = world();
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
@@ -286,7 +286,7 @@ mod siblings {
         let (path, state_dir, mut conn, reg) = world();
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
@@ -368,7 +368,7 @@ mod siblings {
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
 
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
@@ -436,7 +436,7 @@ mod siblings {
 
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
@@ -467,7 +467,7 @@ mod own_and_give_back {
 
     use mockall::predicate::eq;
     use prw_core::branches::MockBranches;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door::{Call, Kept};
     use prw_core::git::MockGit;
     use prw_core::notifier::MockNotifier;
@@ -580,7 +580,7 @@ mod own_and_give_back {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
@@ -657,7 +657,7 @@ mod own_and_give_back {
         plan_ticket(&mut conn, &reg, "PRJ-3");
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
@@ -712,7 +712,7 @@ mod own_and_give_back {
         plan_ticket(&mut conn, &reg, "PRJ-2121");
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
@@ -760,7 +760,7 @@ mod own_and_give_back {
         let mut sessions = MockSessions::new();
         sessions.expect_start().times(0);
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
@@ -821,7 +821,7 @@ mod own_and_give_back {
         plan_ticket(&mut conn, &reg, "PRJ-2121");
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
@@ -925,7 +925,7 @@ mod own_and_give_back {
             .returning(|_| Ok(String::new()));
         let git = MockGit::new();
         let branches = MockBranches::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,
@@ -1010,7 +1010,7 @@ mod own_and_give_back {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
-        let mut claude = MockClaudeLink::new();
+        let mut claude = MockProvider::new();
         claude
             .expect_message()
             .times(1)
@@ -1134,7 +1134,7 @@ mod own_and_give_back {
             "re-claiming stops PR Watch's session"
         );
 
-        let mut fail_claude = MockClaudeLink::new();
+        let mut fail_claude = MockProvider::new();
         fail_claude
             .expect_message()
             .times(1)
@@ -1218,7 +1218,7 @@ mod own_and_give_back {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
-        let mut claude = MockClaudeLink::new();
+        let mut claude = MockProvider::new();
         claude
             .expect_message()
             .times(1)
@@ -1323,7 +1323,7 @@ mod own_and_give_back {
         programs
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
             state_dir: &dir,

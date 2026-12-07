@@ -1,4 +1,4 @@
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::statedir::StateDir;
@@ -13,7 +13,7 @@ pub(crate) struct Told<'a> {
     pub key: &'a str,
     pub picture: &'a Picture,
     pub git: Option<&'a dyn Git>,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
 }
 
 impl Told<'_> {

@@ -1,6 +1,6 @@
 use prw_core::check::Round;
 use prw_core::claimed;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::keep;
 use prw_core::log;
@@ -130,7 +130,7 @@ impl Held<'_> {
         picture: &Picture,
         open: &Open,
         one: &Listed,
-        link: &dyn ClaudeLink,
+        link: &dyn Provider,
     ) {
         if one.waiting {
             return;
@@ -172,7 +172,7 @@ impl Held<'_> {
         ticket: Option<&prw_core::TicketKey>,
         open: &[String],
         one: &Listed,
-        link: &dyn ClaudeLink,
+        link: &dyn Provider,
     ) {
         let held = Held {
             conn: ctx.conn,

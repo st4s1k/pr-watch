@@ -1,6 +1,6 @@
 use crate::Error;
 use prw_core::check::Round;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
@@ -47,10 +47,10 @@ impl SessionUsage {
         cli: Cli,
         kind: Kind,
         now: i64,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
-        if !cli.provider().info().has_local_usage_hold {
+        if !cli.provider().info().has_local_usage_hold() {
             return Ok(None);
         }
         let passes = Self::passes(conn)?;

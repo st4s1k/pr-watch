@@ -32,7 +32,7 @@ impl DevChat {
         let cli = if agy { Cli::Agy } else { Cli::Claude };
         let out = cli
             .provider()
-            .hook_reply(HookReply::Context {
+            .hook_reply(&HookReply::Context {
                 event: claude_event,
                 text,
             })

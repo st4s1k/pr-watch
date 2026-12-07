@@ -2,7 +2,7 @@ use axum::extract::{Query, State};
 use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_firstrun::login::{CliLogin, Target};
 use prw_settings::accounts::Accounts;
@@ -57,7 +57,7 @@ impl AccountRoutes {
                         out.insert(key.clone(), state);
                     }
                     if clear_claude_cache {
-                        ClaudeNet::clear_cache();
+                        Providers::clear_cache();
                     }
                     for key in finished {
                         map.remove(&key);

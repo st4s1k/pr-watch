@@ -2,7 +2,7 @@ use crate::read::Read;
 use crate::Error;
 use prw_core::branches::Branches;
 use prw_core::claim::Holder;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::log;
@@ -33,7 +33,7 @@ pub struct MySession<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,

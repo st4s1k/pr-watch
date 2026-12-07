@@ -1,6 +1,6 @@
 use super::*;
 use crate::world::{hears, refuses, World, MINE, NOW};
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
@@ -76,7 +76,7 @@ fn a_message_is_typed_once_into_the_chats_live_session_and_marks_it_working() {
         &w.state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &chat,
     )
@@ -98,7 +98,7 @@ fn a_message_the_session_did_not_take_says_so_in_the_thread() {
         &w.state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &chat,
     )
@@ -133,7 +133,7 @@ fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
         &w.state_dir,
         &refuses(MINE),
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &chat,
     )
@@ -171,7 +171,7 @@ fn hear_with_no_live_session_sends_nothing() {
         &w.state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &chat,
     )
@@ -202,7 +202,7 @@ fn your_message_while_an_ask_waits_goes_to_the_told_session_with_the_ask_mark() 
         &w.state_dir,
         &sessions,
         &programs,
-        &MockClaudeLink::new(),
+        &MockProvider::new(),
         &MockNotifier::new(),
         &chat,
     )

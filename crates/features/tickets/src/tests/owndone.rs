@@ -1,5 +1,5 @@
 use prw_core::claim::{Claim, Holder};
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::{Call, Kept};
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -91,7 +91,7 @@ fn an_own_task_ends_at_the_check_when_a_pr_of_yours_is_open_on_it() {
     let rows = crate::read::all(&data);
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let own_done = OwnDone {
         state_dir: &dir,
@@ -143,7 +143,7 @@ fn a_plain_claim_with_a_pr_of_yours_open_stays() {
     let rows = crate::read::all(&data);
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let own_done = OwnDone {
         state_dir: &dir,
@@ -184,7 +184,7 @@ fn an_own_task_refused_by_a_teammates_pr_stays_and_keeps_the_note_once() {
     let rows = crate::read::all(&data);
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let own_done = OwnDone {
         state_dir: &dir,
@@ -230,7 +230,7 @@ fn an_own_task_with_steps_ends_when_its_pr_opens() {
     let rows = crate::read::all(&data);
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     OwnDone {
         state_dir: &dir,

@@ -30,7 +30,7 @@ impl CloudStart {
     }
 
     pub fn run(claude: &Path, task: &str, dir: &Path, limit: Duration) -> Self {
-        let args = Cli::Claude.provider().command(RunCommand::Cloud {
+        let args = Cli::Claude.provider().command(&RunCommand::Cloud {
             program: claude,
             task,
         });

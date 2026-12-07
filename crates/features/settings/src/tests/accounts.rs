@@ -3,7 +3,7 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
 use prw_core::account::MockAccount;
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::github::Unread;
 use prw_core::reach::Reach;
 use prw_core::statedir::StateDir;
@@ -22,7 +22,7 @@ fn github_lists_one_row_per_repo_host() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &empty_bin);
     std::env::set_var("PRW_PLACES", &empty_bin);
-    ClaudeNet::clear_cache();
+    Providers::clear_cache();
 
     let state_dir = StateDir::new(&dir);
     fs::write(
@@ -73,7 +73,7 @@ fn github_lists_one_row_per_repo_host() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    ClaudeNet::clear_cache();
+    Providers::clear_cache();
 
     assert_eq!(
         answered["github"]["hosts"],
@@ -119,7 +119,7 @@ fn accounts_caches_claude_account_label_across_polls() {
     let prev_places = std::env::var_os("PRW_PLACES");
     std::env::set_var("PATH", &bin);
     std::env::set_var("PRW_PLACES", &bin);
-    ClaudeNet::clear_cache();
+    Providers::clear_cache();
 
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
@@ -142,7 +142,7 @@ fn accounts_caches_claude_account_label_across_polls() {
         Some(v) => std::env::set_var("PRW_PLACES", v),
         None => std::env::remove_var("PRW_PLACES"),
     }
-    ClaudeNet::clear_cache();
+    Providers::clear_cache();
     let _ = fs::remove_dir_all(&dir);
 
     assert_eq!(

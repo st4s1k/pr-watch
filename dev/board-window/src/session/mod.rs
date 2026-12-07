@@ -768,18 +768,20 @@ impl<'a> Session<'a> {
     ) -> Vec<String> {
         Cli::Claude
             .provider()
-            .command(prw_core::cli::runcommand::RunCommand::Headless(&Headless {
-                prompt: prompt.to_string(),
-                conversation: sid.to_string(),
-                name: name.to_string(),
-                model: s.model.clone(),
-                effort: s.effort.clone(),
-                include_effort: true,
-                settings: guard.to_string(),
-                disallowed_tools: NO_WAKEUPS.to_string(),
-                mcp_config: mcp.to_string(),
-                ..Headless::default()
-            }))
+            .command(&prw_core::cli::runcommand::RunCommand::Headless(
+                &Headless {
+                    prompt: prompt.to_string(),
+                    conversation: sid.to_string(),
+                    name: name.to_string(),
+                    model: s.model.clone(),
+                    effort: s.effort.clone(),
+                    include_effort: true,
+                    settings: guard.to_string(),
+                    disallowed_tools: NO_WAKEUPS.to_string(),
+                    mcp_config: mcp.to_string(),
+                    ..Headless::default()
+                },
+            ))
     }
 
     pub fn mcp_without(servers: Option<&Value>) -> String {

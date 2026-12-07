@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use prw_core::account::Account;
-use prw_core::claudenet::ClaudeNet;
 use prw_core::cli::loginstatus::LoginStatus;
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -59,7 +59,7 @@ impl<'a> Accounts<'a> {
                 })
             })
             .collect();
-        let net = ClaudeNet::new(self.state_dir);
+        let net = Providers::new(self.state_dir);
         let provider_row = |cli: Cli| match net.login_status_for(cli) {
             LoginStatus::SignedIn(account) => {
                 json!({"signedIn": true, "why": "", "account": account, "signIn": null})

@@ -2,8 +2,8 @@ use std::sync::{Arc, OnceLock};
 
 use prw_core::account::Account;
 use prw_core::branches::Branches;
-use prw_core::claudecli::ClaudeCli;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::claude::Claude;
+use prw_core::cli::provider::Provider;
 use prw_core::clock::SystemClock;
 use prw_core::clocks::Clock;
 use prw_core::git::Git;
@@ -35,7 +35,7 @@ pub struct Adapters {
     git_why: String,
     sessions: SessionHost,
     programs: HostPrograms,
-    claude: ClaudeCli,
+    provider: Claude,
     notifier: Arc<HostNotifier>,
     clock: Arc<SystemClock>,
     board: RestBoard,
@@ -57,7 +57,7 @@ impl Adapters {
             git_why: GitError::NoGit.to_string(),
             sessions: SessionHost::new(state_dir),
             programs: HostPrograms,
-            claude: ClaudeCli,
+            provider: Claude,
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),
@@ -132,8 +132,8 @@ impl Adapters {
         &self.programs
     }
 
-    pub fn claude(&self) -> &dyn ClaudeLink {
-        &self.claude
+    pub fn claude(&self) -> &dyn Provider {
+        &self.provider
     }
 
     pub fn notifier(&self) -> &dyn Notifier {
@@ -217,7 +217,7 @@ impl ServeParts for Adapters {
         Adapters::programs(self)
     }
 
-    fn claude(&self) -> &dyn ClaudeLink {
+    fn claude(&self) -> &dyn Provider {
         Adapters::claude(self)
     }
 

@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use prw_core::claudelink::ClaudeLink;
 use prw_core::cli::limithit::LimitSource;
 use prw_core::cli::log::SessionLog;
+use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::clock::{self, Civil};
 use prw_core::fable::{self, Fable};
@@ -53,7 +53,7 @@ impl PlanLimit {
         let kept = keep.note_get(HOLD, cli.word())?.or_else(|| {
             cli.provider()
                 .info()
-                .has_local_usage_hold
+                .has_local_usage_hold()
                 .then(|| keep.note_get(HOLD, "all").ok().flatten())
                 .flatten()
         });
@@ -91,14 +91,14 @@ impl PlanLimit {
 
     pub fn on_screen_for(cli: Cli, lines: &[String]) -> Option<String> {
         cli.provider()
-            .limit_hit(LimitSource::Screen(lines))
+            .limit_hit(&LimitSource::Screen(lines))
             .map(|hit| hit.text)
     }
 
     pub fn in_log_for(cli: Cli, path: &Path) -> Option<(String, Option<i64>)> {
         let entries = SessionLog::at(cli, path).tail_entries(TAIL);
         cli.provider()
-            .limit_hit(LimitSource::Log(&entries))
+            .limit_hit(&LimitSource::Log(&entries))
             .map(|hit| (hit.text, hit.at))
     }
 
@@ -203,12 +203,12 @@ impl PlanLimit {
         state_dir: &StateDir,
         screen: &Screen,
         hung: &Hung,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
         board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
-            let legacy = cli.provider().info().has_local_usage_hold
+            let legacy = cli.provider().info().has_local_usage_hold()
                 && keep::Keep::on(ctx.conn).note_get(HOLD, "all")?.is_some();
             let has_own = keep::Keep::on(ctx.conn)
                 .note_get(HOLD, cli.word())?

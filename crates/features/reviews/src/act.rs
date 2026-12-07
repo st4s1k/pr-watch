@@ -1,8 +1,8 @@
 use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::check::Round;
-use prw_core::claudelink::ClaudeLink;
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::provider::Provider;
+use prw_core::cli::providers::Providers;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
 use prw_core::pass::PassEvent;
@@ -58,7 +58,7 @@ pub struct RunParts<'a> {
     pub board: Option<&'a dyn TicketBoard>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
 }
 
@@ -168,7 +168,7 @@ impl Act {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
         board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
@@ -361,7 +361,7 @@ impl Act {
         let rules = Rules::read(state_dir);
         let missing = (rules.on && rules.background)
             .then(|| {
-                ClaudeNet::new(state_dir)
+                Providers::new(state_dir)
                     .used_clis()
                     .into_iter()
                     .find(|cli| cli.program().is_err())

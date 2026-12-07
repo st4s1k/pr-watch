@@ -1,13 +1,13 @@
 use super::*;
 use crate::sessionworld::{World, KEY, NOW};
 use mockall::predicate::eq;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 
 const ID: &str = "orders-301-review";
 
 fn pressed(w: &mut World, word: &str) -> Said {
-    let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
     let pr: PrKey = KEY.parse().unwrap();
     w.ctx(|state_dir, sessions, programs, ctx| {
         let press = Press::of(state_dir, sessions, programs, &link, &notifier);
@@ -417,7 +417,7 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
         })
         .times(1)
         .returning(|_, _, _, _| Ok(()));
-    let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
     w.ctx(|state_dir, sessions, programs, ctx| {
         Start::of(state_dir, sessions, programs, &link, &notifier)
             .next(ctx)
@@ -497,7 +497,7 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
         .withf(|_, _, _, command| !command.iter().any(|arg| arg == "--resume"))
         .times(1)
         .returning(|_, _, _, _| Ok(()));
-    let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
     w.ctx(|state_dir, sessions, programs, ctx| {
         Start::of(state_dir, sessions, programs, &link, &notifier)
             .next(ctx)

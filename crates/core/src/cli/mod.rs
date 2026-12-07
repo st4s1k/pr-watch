@@ -26,6 +26,7 @@ pub mod provider;
 pub mod providererror;
 pub mod providerinfo;
 pub mod providerrule;
+pub mod providers;
 pub mod runcommand;
 pub mod stream;
 pub mod tools;
@@ -112,11 +113,11 @@ impl Cli {
     }
 
     pub fn claude_model_rules(self) -> bool {
-        self.provider().info().claude_model_rules
+        self.provider().info().claude_model_rules()
     }
 
     pub fn has_skill_tool(self) -> bool {
-        self.provider().info().has_skill_tool
+        self.provider().info().has_skill_tool()
     }
 
     pub fn skill_name(self, skill: &str) -> String {
@@ -176,7 +177,7 @@ impl Cli {
 
     pub fn command(self, launch: &launch::Launch) -> Vec<String> {
         self.provider()
-            .command(runcommand::RunCommand::Launch(launch))
+            .command(&runcommand::RunCommand::Launch(launch))
     }
 
     pub fn sign_in_command(self) -> &'static [&'static str] {

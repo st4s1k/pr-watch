@@ -1,4 +1,4 @@
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::keep;
 use prw_core::plan::Plan;
 use prw_core::store;
@@ -28,7 +28,7 @@ fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Connection)) -
     Settings::put(&state_dir, &["usage", "read"], json!(true)).unwrap();
     let mut conn = store::open(&state_dir.db()).unwrap();
     prep(&state_dir, &conn);
-    let mut link = MockClaudeLink::new();
+    let mut link = MockProvider::new();
     link.expect_plan().returning(move || Ok(read.clone()));
 
     let tab = Answer::new(&mut conn, &state_dir, &link, NOW, &[])

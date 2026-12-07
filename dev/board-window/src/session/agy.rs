@@ -137,16 +137,18 @@ impl Agy {
                 .is_none_or(|efforts| !efforts.is_empty());
         step.cli()
             .provider()
-            .command(prw_core::cli::runcommand::RunCommand::Headless(&Headless {
-                prompt: prompt.to_string(),
-                conversation: conversation.to_string(),
-                model: model.to_string(),
-                effort: effort.to_string(),
-                include_effort: takes_effort,
-                settings: Self::settings_of(step, model, &s.effort).unwrap_or_default(),
-                add_dir: guard_dir.to_string(),
-                ..Headless::default()
-            }))
+            .command(&prw_core::cli::runcommand::RunCommand::Headless(
+                &Headless {
+                    prompt: prompt.to_string(),
+                    conversation: conversation.to_string(),
+                    model: model.to_string(),
+                    effort: effort.to_string(),
+                    include_effort: takes_effort,
+                    settings: Self::settings_of(step, model, &s.effort).unwrap_or_default(),
+                    add_dir: guard_dir.to_string(),
+                    ..Headless::default()
+                },
+            ))
     }
 
     pub fn refusal_line(err: &str) -> String {

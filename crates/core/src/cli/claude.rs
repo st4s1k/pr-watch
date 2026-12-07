@@ -31,7 +31,10 @@ use super::models::Models;
 use super::ownpath::OwnPath;
 use super::provider::{Provider, MESSAGE_LIMIT};
 use super::providererror::ProviderError;
-use super::providerinfo::ProviderInfo;
+use super::providerinfo::{
+    ProviderInfo, FLAG_CLAUDE_MODEL_RULES, FLAG_GUARD_HELPER, FLAG_GUARD_OTHER,
+    FLAG_LOCAL_USAGE_HOLD, FLAG_SKILL_TOOL,
+};
 use super::runcommand::RunCommand;
 use super::stream::StreamEvent;
 use super::tools::Tools;
@@ -117,22 +120,20 @@ const INFO: ProviderInfo = ProviderInfo {
     probe_url: Some("https://api.anthropic.com/"),
     probe_env: &["PRW_CLAUDE_URL", "ANTHROPIC_BASE_URL"],
     login_probe_args: &["-p", "Say ok", "--model", "haiku", "--effort", "low", "--tools", ""],
-    needs_session_folder: false,
-    guard_reads_session_agents: false,
-    guard_allows_helper: true,
-    guard_allows_other: true,
+    flags: FLAG_GUARD_HELPER
+        | FLAG_GUARD_OTHER
+        | FLAG_SKILL_TOOL
+        | FLAG_CLAUDE_MODEL_RULES
+        | FLAG_LOCAL_USAGE_HOLD,
     guard_denies: &[],
     guard_web_denies: &[],
     refused_words: "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.",
     session_skill_prefix: Some("prw:"),
-    has_skill_tool: true,
-    claude_model_rules: true,
     defaults: &DEFAULTS,
     fallback_default: ModelDefault {
         model: "sonnet",
         effort: "medium",
     },
-    has_local_usage_hold: true,
     log_source_suffix: "",
     attribution_prefixes: &["co-authored-by:", "claude-session:"],
     attribution_contains: &["generated with claude code", "generated with [claude code"],
@@ -301,13 +302,17 @@ impl Provider for Claude {
         env::new_claude_id()
     }
 
-    fn command<'a>(&self, run: RunCommand<'a>) -> Vec<String> {
+    fn command<'a>(&self, run: &'a RunCommand<'a>) -> Vec<String> {
         match run {
             RunCommand::Launch(launch) => launch.claude_command(),
             RunCommand::Headless(headless) => headless.claude_args(),
             RunCommand::Interactive(prompt) => vec![INFO.word.to_string(), prompt.to_string()],
             RunCommand::Cloud { program, task } => {
-                vec![program.display().to_string(), "--cloud".into(), task.into()]
+                vec![
+                    program.display().to_string(),
+                    "--cloud".into(),
+                    (*task).into(),
+                ]
             }
         }
     }
@@ -388,11 +393,11 @@ impl Provider for Claude {
         }
     }
 
-    fn hook_reply<'a>(&self, reply: HookReply<'a>) -> Option<String> {
+    fn hook_reply<'a>(&self, reply: &'a HookReply<'a>) -> Option<String> {
         match reply {
             HookReply::Ok { id, word } => Some(format!("{id}: {word}\n")),
             HookReply::Ended { id, word, story } => {
-                if word == "prompt" {
+                if *word == "prompt" {
                     Some(story.to_string())
                 } else {
                     Some(format!("{id} has ended\n"))
@@ -621,7 +626,7 @@ impl Provider for Claude {
         Ok(Vec::new())
     }
 
-    fn limit_hit<'a>(&self, source: LimitSource<'a>) -> Option<LimitHit> {
+    fn limit_hit<'a>(&self, source: &'a LimitSource<'a>) -> Option<LimitHit> {
         match source {
             LimitSource::Log(entries) => {
                 for entry in entries.iter().rev() {

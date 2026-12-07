@@ -255,13 +255,13 @@ impl CardRoutes {
         answer["whatsNewSeen"] = ui["whatsNewSeen"].clone();
         answer["ui"] = ui;
         answer["bothProviders"] =
-            json!(prw_core::claudenet::ClaudeNet::new(state_dir).both_signed_in());
+            json!(prw_core::cli::providers::Providers::new(state_dir).both_signed_in());
         answer["providerNote"] = Self::provider_note(shared, conn);
     }
 
     pub(crate) fn provider_note(shared: &Shared, conn: &Connection) -> Value {
         let state_dir = &shared.state_dir;
-        let net = prw_core::claudenet::ClaudeNet::new(state_dir);
+        let net = prw_core::cli::providers::Providers::new(state_dir);
         let signed: Vec<&str> = prw_core::cli::Cli::ALL
             .into_iter()
             .filter(|cli| net.login_state_for(*cli).is_none())

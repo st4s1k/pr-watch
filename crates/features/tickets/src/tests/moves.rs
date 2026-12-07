@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use mockall::predicate::eq;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::jira::metadata::Transition;
 use prw_core::jira::ticket::{Comment, Ticket as BoardTicket};
 use prw_core::jira::Fail;
@@ -37,7 +37,7 @@ fn follow(
 ) -> Vec<String> {
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let claims = Claims {
         state_dir: moves.state_dir,
@@ -64,7 +64,7 @@ fn answer(
 ) -> (bool, String) {
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let claims = Claims {
         state_dir: moves.state_dir,
@@ -863,7 +863,7 @@ fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>,
     if own {
         let sessions = MockSessions::new();
         let programs = MockPrograms::new();
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
             state_dir: &state_dir,
@@ -1023,7 +1023,7 @@ fn steps_done_world(
     Read::keep(&mut conn, &read);
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let claims = Claims {
         state_dir: &state_dir,

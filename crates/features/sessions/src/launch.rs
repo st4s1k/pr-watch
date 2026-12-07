@@ -8,7 +8,7 @@ use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::fable::Fable;
 use prw_core::git::Git;
 use prw_core::notifier::Notifier;
@@ -53,7 +53,7 @@ pub struct Launcher<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    claude: Option<&'a dyn ClaudeLink>,
+    claude: Option<&'a dyn Provider>,
     notifier: Option<&'a dyn Notifier>,
     jira: Option<&'a dyn TicketBoard>,
     git: Option<&'a dyn Git>,
@@ -64,7 +64,7 @@ impl<'a> Launcher<'a> {
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
-        claude: &'a dyn ClaudeLink,
+        claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
         jira: Option<&'a dyn TicketBoard>,
     ) -> Self {
@@ -109,7 +109,7 @@ impl<'a> Launcher<'a> {
         self.state_dir
     }
 
-    pub(crate) fn claude(&self) -> Option<&'a dyn ClaudeLink> {
+    pub(crate) fn claude(&self) -> Option<&'a dyn Provider> {
         self.claude
     }
 
@@ -410,7 +410,7 @@ impl<'a> Launcher<'a> {
     fn go(&self, conn: &mut store::Connection, args: &RunArgs) -> Result<(), Error> {
         let state_dir = self.state_dir;
         let (job, session) = (args.job, args.session);
-        if session.cli.provider().info().needs_session_folder {
+        if session.cli.provider().info().needs_session_folder() {
             Models::refresh_if_stale(state_dir);
         }
         let mut options = Options::of(job, state_dir, &session.id, args.pick);
@@ -484,7 +484,7 @@ impl<'a> Launcher<'a> {
         for dir in &added {
             session.cli.trusts(dir)?;
         }
-        if session.cli.provider().info().needs_session_folder {
+        if session.cli.provider().info().needs_session_folder() {
             self.prepare_agy(&prw, job, session, options)?;
         }
         let command = self.build_command(args, options, &prw);
@@ -540,7 +540,7 @@ impl<'a> Launcher<'a> {
         let tickets = Self::tickets_folder(tickets_setting.as_str().unwrap_or(""), options.words);
         let work = self.ticket_work(options.words, job.ticket);
         let mut added: Vec<PathBuf> = tickets.iter().chain(work.iter()).cloned().collect();
-        let launch = if session.cli.provider().info().needs_session_folder {
+        let launch = if session.cli.provider().info().needs_session_folder() {
             let flags = session
                 .cli
                 .provider()
@@ -640,7 +640,7 @@ impl<'a> Launcher<'a> {
                 let _ = prw_core::sessionskills::SessionSkills::new(self.state_dir).link(&release);
             }
         }
-        if session.cli.provider().info().needs_session_folder {
+        if session.cli.provider().info().needs_session_folder() {
             return Ok(());
         }
         if skillcheck::Plugin::of(self.state_dir).has(skill) {
@@ -789,7 +789,7 @@ impl<'a> Launcher<'a> {
         let mut folders = vec![options.folder.clone()];
         folders.extend(self.ticket_work(options.words, job.ticket));
         let mut read = self.read_folders(options.words, on_ticket);
-        if cli.provider().info().guard_reads_session_agents {
+        if cli.provider().info().guard_reads_session_agents() {
             read.push(state_dir.session_agents(id).display().to_string());
         }
         let handed = matches!(options.words, Kind::Review);

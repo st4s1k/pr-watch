@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -114,7 +114,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
     let skill = dir.session_skills().join("skills/prw-pr-implement");
     std::fs::create_dir_all(&skill).unwrap();
     std::fs::write(skill.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -186,7 +186,7 @@ fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() 
         .times(1)
         .returning(|_, _| Ok(vec!["feat/PRJ-20".into()]));
 
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -212,7 +212,7 @@ mod plan_by_itself {
     use std::path::PathBuf;
 
     use prw_core::branches::MockBranches;
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::door::Call;
     use prw_core::git::MockGit;
     use prw_core::keep;
@@ -316,7 +316,7 @@ mod plan_by_itself {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &dir,
@@ -416,7 +416,7 @@ mod plan_by_itself {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &dir,
@@ -476,7 +476,7 @@ mod plan_by_itself {
         programs
             .expect_find()
             .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-        let claude = MockClaudeLink::new();
+        let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let run = TicketRun {
             state_dir: &dir,
@@ -541,7 +541,7 @@ fn build_by_itself_leaves_a_plan_of_only_you_steps_at_ready() {
     let data = json!({"rows": [{"key": "PRJ-10", "mine": true, "category": "indeterminate"}]});
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,

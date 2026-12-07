@@ -1,5 +1,5 @@
 use mockall::predicate::eq;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::store;
 use prw_core::PlanError;
@@ -69,7 +69,7 @@ fn told(times: usize) -> MockNotifier {
 #[test]
 fn a_wait_is_told_once_a_day_with_its_words() {
     let mut w = World::new("once", true);
-    let (link, notifier) = (MockClaudeLink::new(), told(1));
+    let (link, notifier) = (MockProvider::new(), told(1));
     let hold = Hold::new(&w.state_dir, &link, &notifier);
 
     hold.tell(&mut w.conn, &held(), NOW).unwrap();
@@ -81,7 +81,7 @@ fn a_wait_is_told_once_a_day_with_its_words() {
 #[test]
 fn the_next_day_tells_again() {
     let mut w = World::new("next", true);
-    let (link, notifier) = (MockClaudeLink::new(), told(2));
+    let (link, notifier) = (MockProvider::new(), told(2));
     let hold = Hold::new(&w.state_dir, &link, &notifier);
 
     hold.tell(&mut w.conn, &held(), NOW).unwrap();
@@ -94,7 +94,7 @@ fn the_next_day_tells_again() {
 fn with_notifications_off_nothing_is_sent() {
     let mut w = World::new("off", true);
     Settings::put(&w.state_dir, &["notifications"], json!(false)).unwrap();
-    let (link, notifier) = (MockClaudeLink::new(), told(0));
+    let (link, notifier) = (MockProvider::new(), told(0));
 
     Hold::new(&w.state_dir, &link, &notifier)
         .tell(&mut w.conn, &held(), NOW)
@@ -106,7 +106,7 @@ fn with_notifications_off_nothing_is_sent() {
 #[test]
 fn with_the_read_off_nothing_waits_and_the_plan_is_not_read() {
     let mut w = World::new("unread", false);
-    let (link, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+    let (link, notifier) = (MockProvider::new(), MockNotifier::new());
 
     let answer = Hold::new(&w.state_dir, &link, &notifier).check(&mut w.conn, "review", NOW, &[]);
 
@@ -116,7 +116,7 @@ fn with_the_read_off_nothing_waits_and_the_plan_is_not_read() {
 #[test]
 fn a_plan_that_cannot_be_read_holds_nothing() {
     let mut w = World::new("nonet", true);
-    let mut link = MockClaudeLink::new();
+    let mut link = MockProvider::new();
     link.expect_plan().returning(|| Err(PlanError::NoNetwork));
     let notifier = MockNotifier::new();
 

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
@@ -59,7 +59,7 @@ fn an_answer_the_session_did_not_get_leaves_the_question_open_and_keeps_no_hidde
         .with(eq(SESSION), eq("Your user answers: the nullable one"))
         .returning(|_, _| Err(ClientError::NotRunning(SESSION.into())));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,
@@ -110,7 +110,7 @@ fn an_answer_reaches_the_session_once_and_closes_the_question() {
         )
         .returning(|_, _| Ok(()));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
         state_dir: &dir,

@@ -3,7 +3,7 @@ use prw_chat::api::Api;
 use prw_chat::undo::Undo;
 use prw_chat::view::View;
 use prw_core::chat::Chat;
-use prw_core::claudecli::ClaudeCli;
+use prw_core::cli::claude::Claude;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::Cli;
 use prw_core::clock;
@@ -218,7 +218,7 @@ impl DevChatApi {
             &self.dev_state_dir,
             &sessions,
             &HostPrograms,
-            &ClaudeCli,
+            &Claude,
             &HostNotifier,
             conn,
             clock::now(),

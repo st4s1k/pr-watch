@@ -135,7 +135,7 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         &state_dir,
         &prw_core::sessions::MockSessions::new(),
         &prw_core::programs::MockPrograms::new(),
-        &prw_core::claudelink::MockClaudeLink::new(),
+        &prw_core::cli::provider::MockProvider::new(),
         &prw_core::notifier::MockNotifier::new(),
         None,
     )
@@ -173,7 +173,7 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         &state_dir,
         &prw_core::sessions::MockSessions::new(),
         &prw_core::programs::MockPrograms::new(),
-        &prw_core::claudelink::MockClaudeLink::new(),
+        &prw_core::cli::provider::MockProvider::new(),
         &prw_core::notifier::MockNotifier::new(),
         None,
     )
@@ -191,7 +191,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use crate::sessionworld::{World as ReviewWorld, KEY, NOW};
     use prw_core::branches::MockBranches;
     use prw_core::check::{AutoBranch, AutoWork, Round};
-    use prw_core::claudelink::MockClaudeLink;
+    use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
     use prw_core::github::{Facts, ReviewEvent, Wrote};
     use prw_core::notifier::MockNotifier;
@@ -297,7 +297,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         .returning(|_, _, _| Ok(()));
 
     let branches = MockBranches::new();
-    let link = MockClaudeLink::new();
+    let link = MockProvider::new();
     let notifier = MockNotifier::new();
     let mut found: () = ();
     let mut round = Round {

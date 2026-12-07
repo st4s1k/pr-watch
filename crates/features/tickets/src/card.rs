@@ -1,4 +1,4 @@
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::inline::inline;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -157,7 +157,7 @@ impl Card<'_> {
             .first()
             .map(|one| json!({"id": one.id, "name": format!("{key}: PR Watch's session on it")}));
         let sessions = Self::session_chain(conn, key, live.first(), ticket.last_session(conn));
-        let both_providers = ClaudeNet::new(state_dir).both_signed_in();
+        let both_providers = Providers::new(state_dir).both_signed_in();
         let stop = family
             .keys()
             .iter()

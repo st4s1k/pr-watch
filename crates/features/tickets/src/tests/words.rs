@@ -100,7 +100,7 @@ fn step_pr_at_pr_after_the_checks_move_is_no_error() {
     }
     let sessions = prw_core::sessions::MockSessions::new();
     let programs = prw_core::programs::MockPrograms::new();
-    let claude = prw_core::claudelink::MockClaudeLink::new();
+    let claude = prw_core::cli::provider::MockProvider::new();
     let notifier = prw_core::notifier::MockNotifier::new();
     let run = TicketRun {
         state_dir: &state_dir,

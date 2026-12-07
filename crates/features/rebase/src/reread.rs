@@ -3,7 +3,7 @@ use std::fmt::Write as _;
 use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::checkouts::Checkouts;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::door;
 use prw_core::git::Git;
@@ -36,7 +36,7 @@ pub struct Reread<'a> {
     pub reads: &'a dyn PrReads,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
-    pub claude: &'a dyn ClaudeLink,
+    pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
 }

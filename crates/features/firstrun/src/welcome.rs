@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use prw_core::account::Account;
-use prw_core::claudenet::ClaudeNet;
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::programs::Programs;
@@ -29,7 +29,7 @@ impl Missing {
         board: &dyn TicketBoard,
     ) -> Missing {
         let mut found = Missing::of(state_dir, programs, account, board);
-        let net = ClaudeNet::new(state_dir);
+        let net = Providers::new(state_dir);
         let claude_in = net.login_state_for(Cli::Claude).is_none();
         let agy_in = net.login_state_for(Cli::Agy).is_none();
         let settings = Settings::of(state_dir);

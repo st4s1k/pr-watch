@@ -3,6 +3,14 @@ use std::path::{Path, PathBuf};
 use super::modeldefault::ModelDefault;
 use super::Cli;
 
+pub const FLAG_SESSION_FOLDER: u8 = 1 << 0;
+pub const FLAG_GUARD_READS_AGENTS: u8 = 1 << 1;
+pub const FLAG_GUARD_HELPER: u8 = 1 << 2;
+pub const FLAG_GUARD_OTHER: u8 = 1 << 3;
+pub const FLAG_SKILL_TOOL: u8 = 1 << 4;
+pub const FLAG_CLAUDE_MODEL_RULES: u8 = 1 << 5;
+pub const FLAG_LOCAL_USAGE_HOLD: u8 = 1 << 6;
+
 pub struct ProviderInfo {
     pub id: Cli,
     pub word: &'static str,
@@ -12,19 +20,13 @@ pub struct ProviderInfo {
     pub probe_url: Option<&'static str>,
     pub probe_env: &'static [&'static str],
     pub login_probe_args: &'static [&'static str],
-    pub needs_session_folder: bool,
-    pub guard_reads_session_agents: bool,
-    pub guard_allows_helper: bool,
-    pub guard_allows_other: bool,
+    pub flags: u8,
     pub guard_denies: &'static [&'static str],
     pub guard_web_denies: &'static [&'static str],
     pub refused_words: &'static str,
     pub session_skill_prefix: Option<&'static str>,
-    pub has_skill_tool: bool,
-    pub claude_model_rules: bool,
     pub defaults: &'static [(&'static str, ModelDefault)],
     pub fallback_default: ModelDefault,
-    pub has_local_usage_hold: bool,
     pub log_source_suffix: &'static str,
     pub attribution_prefixes: &'static [&'static str],
     pub attribution_contains: &'static [&'static str],
@@ -36,16 +38,40 @@ pub struct ProviderInfo {
 }
 
 impl ProviderInfo {
+    pub const fn needs_session_folder(&self) -> bool {
+        self.flags & FLAG_SESSION_FOLDER != 0
+    }
+
+    pub const fn guard_reads_session_agents(&self) -> bool {
+        self.flags & FLAG_GUARD_READS_AGENTS != 0
+    }
+
+    pub const fn guard_allows_helper(&self, orchestrator: bool) -> bool {
+        (self.flags & FLAG_GUARD_HELPER != 0) || orchestrator
+    }
+
+    pub const fn guard_allows_other(&self) -> bool {
+        self.flags & FLAG_GUARD_OTHER != 0
+    }
+
+    pub const fn has_skill_tool(&self) -> bool {
+        self.flags & FLAG_SKILL_TOOL != 0
+    }
+
+    pub const fn claude_model_rules(&self) -> bool {
+        self.flags & FLAG_CLAUDE_MODEL_RULES != 0
+    }
+
+    pub const fn has_local_usage_hold(&self) -> bool {
+        self.flags & FLAG_LOCAL_USAGE_HOLD != 0
+    }
+
     pub fn is_logged_out_error(&self, why: &str) -> bool {
         why == self.logged_out_error
     }
 
-    pub fn needs_network_probe(&self) -> bool {
+    pub const fn needs_network_probe(&self) -> bool {
         self.probe_url.is_some()
-    }
-
-    pub fn guard_allows_helper(&self, orchestrator: bool) -> bool {
-        self.guard_allows_helper || orchestrator
     }
 
     pub fn guard_denies(&self, allow_web: bool) -> Vec<String> {

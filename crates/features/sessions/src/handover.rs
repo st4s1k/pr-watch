@@ -1,12 +1,12 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use prw_core::claudelink::ClaudeLink;
-use prw_core::claudenet::ClaudeNet;
 use prw_core::cli::limithit::LimitSource;
 use prw_core::cli::log::SessionLog;
 use prw_core::cli::logwho::LogWho;
 use prw_core::cli::pick::Pick;
+use prw_core::cli::provider::Provider;
+use prw_core::cli::providers::Providers;
 use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
@@ -34,7 +34,7 @@ impl Handover {
         let kept = keep.note_get(HOLD, cli.word()).ok().flatten().or_else(|| {
             cli.provider()
                 .info()
-                .has_local_usage_hold
+                .has_local_usage_hold()
                 .then(|| keep.note_get(HOLD, "all").ok().flatten())
                 .flatten()
         });
@@ -107,14 +107,14 @@ impl Handover {
         pick: &Pick,
         kind: Kind,
         now: i64,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Option<String>, Error> {
         let cli = pick.cli;
         if Self::plan_until(conn, cli, now).is_some() {
             return Ok(Some(format!("{} reached its usage limit", cli.name())));
         }
-        if cli.provider().info().has_local_usage_hold {
+        if cli.provider().info().has_local_usage_hold() {
             return SessionUsage::held(conn, state_dir, cli, kind, now, claude, notifier);
         }
         let chosen = if pick.model.is_empty() {
@@ -136,11 +136,11 @@ impl Handover {
         pick: Pick,
         kind: Kind,
         now: i64,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Result<Pick, Error> {
         let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
-        let net = ClaudeNet::new(state_dir);
+        let net = Providers::new(state_dir);
         let picked_cli = pick.cli;
         let picked_model = pick.model.clone();
         Self::before_start_with(
@@ -244,11 +244,11 @@ impl Handover {
         state_dir: &StateDir,
         record: &Record,
         now: i64,
-        claude: &dyn ClaudeLink,
+        claude: &dyn Provider,
         notifier: &dyn Notifier,
     ) -> Option<Cli> {
         let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
-        let net = ClaudeNet::new(state_dir);
+        let net = Providers::new(state_dir);
         Self::can_continue_with(
             record,
             fallback_on,
@@ -315,7 +315,7 @@ impl Handover {
         record
             .cli
             .provider()
-            .limit_hit(LimitSource::Log(&entries))
+            .limit_hit(&LimitSource::Log(&entries))
             .map(|hit| hit.text)
     }
 }

@@ -1,7 +1,6 @@
 use crate::MessengerError;
 
-use prw_core::claudecli::MESSAGE_LIMIT;
-use prw_core::claudelink::ClaudeLink;
+use prw_core::cli::provider::{Provider, MESSAGE_LIMIT};
 use prw_core::process::Failed;
 use prw_core::statedir::StateDir;
 
@@ -9,11 +8,11 @@ use crate::listed::Listed;
 
 pub struct Messenger<'a> {
     state_dir: &'a StateDir,
-    link: &'a dyn ClaudeLink,
+    link: &'a dyn Provider,
 }
 
 impl<'a> Messenger<'a> {
-    pub fn of(state_dir: &'a StateDir, link: &'a dyn ClaudeLink) -> Self {
+    pub fn of(state_dir: &'a StateDir, link: &'a dyn Provider) -> Self {
         Self { state_dir, link }
     }
 

@@ -1,5 +1,5 @@
 use prw_core::branches::MockBranches;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::{Kept, ParkedLine};
 use prw_core::git::MockGit;
 use prw_core::notifier::MockNotifier;
@@ -29,7 +29,7 @@ fn an_old_parked_line_is_unparked() {
     let (sessions, programs, claude, notifier) = (
         MockSessions::new(),
         MockPrograms::new(),
-        MockClaudeLink::new(),
+        MockProvider::new(),
         MockNotifier::new(),
     );
     let state_dir = world.state_dir.clone();

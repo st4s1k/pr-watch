@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::StartError;
@@ -67,7 +67,7 @@ fn start_claims_the_ticket_and_opens_your_session_once() {
         })
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
 
     let said = MySession {
@@ -100,7 +100,7 @@ fn a_failed_open_unclaims_the_ticket_it_claimed() {
         .times(1)
         .returning(|_, _, _, _| Err(StartError::EndedAtOnce("host busy".into())));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
 
     let err = MySession {
@@ -151,7 +151,7 @@ fn a_failed_open_leaves_no_taken_note() {
         .times(1)
         .returning(|_, _, _, _| Err(StartError::EndedAtOnce("host busy".into())));
     let programs = MockPrograms::new();
-    let claude = MockClaudeLink::new();
+    let claude = MockProvider::new();
     let notifier = MockNotifier::new();
 
     MySession {

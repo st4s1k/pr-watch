@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
@@ -34,7 +34,7 @@ fn a_fourth_look_in_12_hours_is_refused() {
         state_dir: &dir,
         sessions: &MockSessions::new(),
         programs: &MockPrograms::new(),
-        claude: &MockClaudeLink::new(),
+        claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
         jira: None,
         conn: &mut conn,
@@ -53,7 +53,7 @@ fn looks_older_than_12_hours_do_not_count() {
         state_dir: &dir,
         sessions: &MockSessions::new(),
         programs: &MockPrograms::new(),
-        claude: &MockClaudeLink::new(),
+        claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
         jira: None,
         conn: &mut conn,
@@ -95,7 +95,7 @@ fn a_key_gets_its_own_3_looks_in_12_hours() {
         state_dir: &dir,
         sessions: &MockSessions::new(),
         programs: &MockPrograms::new(),
-        claude: &MockClaudeLink::new(),
+        claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
         jira: None,
         conn: &mut conn,
@@ -149,7 +149,7 @@ fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
         state_dir: &dir,
         sessions: &MockSessions::new(),
         programs: &MockPrograms::new(),
-        claude: &MockClaudeLink::new(),
+        claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
         jira: None,
         conn: &mut conn,
@@ -170,7 +170,7 @@ fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
         state_dir: &dir,
         sessions: &MockSessions::new(),
         programs: &MockPrograms::new(),
-        claude: &MockClaudeLink::new(),
+        claude: &MockProvider::new(),
         notifier: &MockNotifier::new(),
         jira: None,
         conn: &mut conn

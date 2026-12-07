@@ -1,6 +1,6 @@
 use super::*;
 use prw_core::action::{ChatPost, ChatTool};
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::{MockSessions, Sessions};
@@ -58,7 +58,7 @@ impl Room {
     fn act(&mut self, sessions: &dyn Sessions, press: Press) -> Result<Vec<Value>, Failure> {
         let state_dir = StateDir::new(&self.dir);
         let programs = MockPrograms::new();
-        let (claude, notifier) = (MockClaudeLink::new(), MockNotifier::new());
+        let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
         let session = ChatSession::of(
             &state_dir, sessions, &programs, &claude, &notifier, &self.chat,
         );

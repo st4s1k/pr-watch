@@ -3,7 +3,7 @@ use crate::flow::TABLE;
 use crate::read::Read;
 use crate::say::OwnerLine;
 use crate::stage::Stage;
-use prw_core::claudelink::MockClaudeLink;
+use prw_core::cli::provider::MockProvider;
 use prw_core::door::Call;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
@@ -82,7 +82,7 @@ impl Drop for World {
 struct Mocks {
     sessions: MockSessions,
     programs: MockPrograms,
-    claude: MockClaudeLink,
+    claude: MockProvider,
     notifier: MockNotifier,
 }
 
@@ -91,7 +91,7 @@ impl Mocks {
         Self {
             sessions: MockSessions::new(),
             programs: MockPrograms::new(),
-            claude: MockClaudeLink::new(),
+            claude: MockProvider::new(),
             notifier: MockNotifier::new(),
         }
     }

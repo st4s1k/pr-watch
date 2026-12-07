@@ -352,3 +352,34 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
     assert_eq!(Sources::note_of(&s, GEMINI).as_deref(), Some("off"));
     assert_eq!(Sources::note_of(&s, Step::Api), None);
 }
+
+#[test]
+fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let mut s = Settings {
+        antigravity_on: true,
+        api_credit: false,
+        ..Settings::default()
+    };
+    s.orders.plan = vec![agy_claude, Step::Subscription];
+    s.orders.build = vec![agy_claude, Step::Subscription];
+    assert_eq!(Sources::builds_label(&s), "Builds: Antigravity Claude");
+
+    let hover = Sources::builds_hover(&s);
+    assert_eq!(hover.len(), LANES.len() + JOBS.len());
+    assert!(
+        hover.contains(&"app: Antigravity Claude".to_string()),
+        "{hover:?}"
+    );
+    assert!(
+        hover.contains(&"Dig: Antigravity Claude".to_string()),
+        "{hover:?}"
+    );
+    assert!(
+        hover.contains(&"Groom: Claude subscription".to_string()),
+        "{hover:?}"
+    );
+
+    s.orders.build = vec![Step::Subscription, agy_claude];
+    assert_eq!(Sources::builds_label(&s), "Builds: Claude subscription");
+}

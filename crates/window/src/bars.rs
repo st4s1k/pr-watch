@@ -165,9 +165,10 @@ impl Bars<'_> {
         else {
             return;
         };
-        let button = egui::Button::new(RichText::new(version).color(t.on_chrome_muted).monospace())
-            .frame(false)
-            .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
+        let button =
+            prw_ui::controls::button(RichText::new(version).color(t.on_chrome_muted).monospace())
+                .frame(false)
+                .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(button);
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "What's new"));
         if widgets::tooltip(response, &format!("What's new in version {version}")).clicked() {
@@ -179,7 +180,7 @@ impl Bars<'_> {
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let button = egui::Button::new(
+        let button = prw_ui::controls::button(
             RichText::new("Check now")
                 .color(t.green)
                 .font(theme::semibold(theme::CHECK_NOW_TEXT)),
@@ -550,7 +551,7 @@ impl Bars<'_> {
         };
         let words = RichText::new(words).size(theme::STATUS_TEXT).color(red);
         ui.label(words);
-        let close = egui::Button::new(RichText::new("\u{d7}").color(red))
+        let close = prw_ui::controls::button(RichText::new("\u{d7}").color(red))
             .frame(false)
             .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add(close);

@@ -332,7 +332,7 @@ impl ClaudeSection<'_> {
         if ui
             .add_enabled(
                 !adding,
-                egui::Button::new(if adding {
+                prw_ui::controls::button(if adding {
                     "Adding…"
                 } else {
                     "Add them for me"

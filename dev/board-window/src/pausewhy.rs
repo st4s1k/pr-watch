@@ -1,7 +1,7 @@
 use crate::run::Cmd;
 use crate::theme::{semibold, CONTROL_HIGH, HEADING, TEXT};
 use crate::Board;
-use eframe::egui::{vec2, Button, Context, Id, Key, Modal, RichText, TextEdit, Ui};
+use eframe::egui::{vec2, Context, Id, Key, Modal, RichText, TextEdit, Ui};
 use prw_ui::question::framed;
 use prw_ui::theme::{ASK_WIDTH, ROW_GAP, SECTION_GAP};
 
@@ -63,8 +63,8 @@ fn body(ui: &mut Ui, asked: &mut Ask) -> Choice {
     ui.add_space(ROW_GAP);
     framed(ui);
     for preset in PRESETS {
-        let button =
-            Button::new(RichText::new(preset).color(TEXT)).min_size(vec2(ASK_WIDTH, CONTROL_HIGH));
+        let button = prw_ui::controls::button(RichText::new(preset).color(TEXT))
+            .min_size(vec2(ASK_WIDTH, CONTROL_HIGH));
         if ui.add(button).clicked() {
             return Choice::Pick(preset.to_string());
         }
@@ -79,7 +79,7 @@ fn body(ui: &mut Ui, asked: &mut Ask) -> Choice {
         let ready = !asked.other.trim().is_empty();
         let save = ui.add_enabled(
             ready,
-            Button::new("Save").min_size(vec2(CONTROL_HIGH, CONTROL_HIGH)),
+            prw_ui::controls::button("Save").min_size(vec2(CONTROL_HIGH, CONTROL_HIGH)),
         );
         let enter = input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
         if ready && (save.clicked() || enter) {
@@ -91,7 +91,7 @@ fn body(ui: &mut Ui, asked: &mut Ask) -> Choice {
     }
     ui.add_space(SECTION_GAP);
     if ui
-        .add(Button::new("Cancel").min_size(vec2(CONTROL_HIGH, CONTROL_HIGH)))
+        .add(prw_ui::controls::button("Cancel").min_size(vec2(CONTROL_HIGH, CONTROL_HIGH)))
         .clicked()
     {
         return Choice::Cancel;

@@ -113,7 +113,7 @@ impl Header {
             .map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
         let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(TEXT2));
         atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
-        let r = ui.add(egui::Button::new(atoms).frame_when_inactive(false));
+        let r = ui.add(prw_ui::controls::button(atoms).frame_when_inactive(false));
         egui::Popup::from_toggle_button_response(&r)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .gap(3.0)

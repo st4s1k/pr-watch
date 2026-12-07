@@ -2,7 +2,7 @@ use crate::keys::{Act, KeyTable, Shortcut};
 use crate::prw::Prw;
 use crate::settings::{Settings, SettingsAsk, SettingsState};
 use eframe::egui::{
-    self, accesskit::Role, vec2, Align, Context, Event, Key, KeyboardShortcut, Layout, Modifiers,
+    accesskit::Role, vec2, Align, Context, Event, Key, KeyboardShortcut, Layout, Modifiers,
     RichText, Ui, WidgetInfo,
 };
 use prw_ui::controls::{self, Kind};
@@ -221,7 +221,7 @@ impl KeysSection<'_> {
                 (false, Some(key)) => (ui.ctx().format_shortcut(&key), t.text),
                 (false, None) => ("No key".to_string(), t.muted),
             };
-            let button = egui::Button::new(RichText::new(face).color(colour))
+            let button = controls::button(RichText::new(face).color(colour))
                 .min_size(vec2(theme::KEY_FACE_WIDTH, theme::ROW))
                 .selected(recording);
             let pressed = ui.add_enabled(!busy, button);

@@ -290,7 +290,7 @@ impl ErrorsPane<'_> {
                 } else {
                     "Acknowledge all"
                 };
-                let button = ui.add_enabled(can_acknowledge && free, egui::Button::new(words));
+                let button = ui.add_enabled(can_acknowledge && free, controls::button(words));
                 let button = if can_acknowledge {
                     button.on_disabled_hover_text(PRESS_RUNS)
                 } else {

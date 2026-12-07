@@ -6,8 +6,9 @@ use crate::chatpane::ChatGo;
 use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::DraftRow;
 use crate::picturedialog::PictureDialog;
-use eframe::egui::{Align, Button, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
+use eframe::egui::{Align, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
 use prw_core::clock;
+use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -72,7 +73,10 @@ impl ChatTabView<'_> {
             "Clear"
         };
         let cleared = widgets::pending(ui, clearing, |ui| {
-            ui.add_enabled(!clearing && self.state.id.is_some(), Button::new(words))
+            ui.add_enabled(
+                !clearing && self.state.id.is_some(),
+                controls::button(words),
+            )
         })
         .clicked()
         .then_some(ChatGo::Clear);
@@ -89,10 +93,12 @@ impl ChatTabView<'_> {
         } else {
             "End chat session"
         };
-        widgets::pending(ui, ending, |ui| ui.add_enabled(!ending, Button::new(words)))
-            .clicked()
-            .then_some(ChatGo::End)
-            .or(cleared)
+        widgets::pending(ui, ending, |ui| {
+            ui.add_enabled(!ending, controls::button(words))
+        })
+        .clicked()
+        .then_some(ChatGo::End)
+        .or(cleared)
     }
 
     fn foot(&mut self, ui: &mut Ui, go: &mut Option<ChatGo>) {

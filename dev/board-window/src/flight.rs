@@ -423,7 +423,7 @@ impl FlightPart {
                         if linked {
                             let open = b.stage_open(key, s.name);
                             let button = ui.add(
-                                egui::Button::new(name)
+                                prw_ui::controls::button(name)
                                     .selected(open)
                                     .frame_when_inactive(false)
                                     .corner_radius(3.0)

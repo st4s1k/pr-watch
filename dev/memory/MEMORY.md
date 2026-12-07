@@ -19,7 +19,7 @@
 - [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing
 - [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once; waiting topics live in ~/.pr-watch-dev/topics/; always ask to address open topics, few open
 - [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quotes only in three places; times from date; new text passes prw writing check
-- [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; no questions mid-workday; weekends quiet; job ticket states are not mine to report
+- [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; questions go out when ready, workday too; weekends quiet; job ticket states are not mine to report
 - [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays
 - [Checks](checks.md) — the few rules only memory enforces; add a row when a mistake teaches one
 - [Machine always moves](machine-always-moves.md) — every state moves towards something; a stuck card is an app bug, name who moves next

@@ -11,7 +11,7 @@ use prw_core::{log, GitError, GithubError};
 use prw_pr::picture::Picture;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use prw_types::{settings, TicketKey};
+use prw_types::{settings, RepoName, TicketKey};
 
 use crate::prs::Pr;
 use crate::ticket::Ticket;
@@ -29,19 +29,27 @@ pub struct FirstPr<'a> {
 impl FirstPr<'_> {
     pub(crate) fn base_named(state_dir: &StateDir, key: &str) -> Option<String> {
         let (ticket, repo) = TicketKey::parse_unit(key).ok()?;
-        let file = match repo {
-            Some(repo) => format!("notes-{repo}.md"),
-            None => "plan.md".into(),
-        };
-        let plan = std::fs::read_to_string(state_dir.ticket_work(&ticket).join(file)).ok()?;
+        let plan = std::fs::read_to_string(
+            state_dir
+                .ticket_work(&ticket)
+                .join(Self::base_file(repo.as_ref())),
+        )
+        .ok()?;
         let line = plan
             .lines()
             .find_map(|line| line.trim().strip_prefix("Base:"))?;
         let word = line
             .split(|c: char| c.is_whitespace() || c == ',')
             .find(|word| !word.is_empty())?
-            .trim_matches(['`', '"', '\'']);
+            .trim_matches(['`', '"', '\'', '.', ';', ':']);
         Some(word.strip_prefix("origin/").unwrap_or(word).to_string())
+    }
+
+    fn base_file(repo: Option<&RepoName>) -> String {
+        match repo {
+            Some(repo) => format!("notes-{repo}.md"),
+            None => "plan.md".into(),
+        }
     }
 
     fn titled(key: &str, title: &str) -> String {
@@ -75,17 +83,18 @@ impl FirstPr<'_> {
     fn commit(
         &self,
         watched: &settings::Repo,
-        git: &dyn Git,
         folder: &Path,
         branch: &str,
         base: &str,
+        base_file: &str,
         message: &Path,
     ) -> Result<(), FirstPrError> {
+        let git = self.git.ok_or(GitError::NoGit)?;
         git.fetch_prune(folder)?;
         let target = format!("origin/{base}");
         let to = git.resolve(folder, &target).ok_or_else(|| {
             FirstPrError::Refused(format!(
-                "the base {base} is not on origin. Change the plan's `Base:` line to main and say the word again."
+                "the base {base} is not on origin. Change {base_file}'s `Base:` line to main and say the word again."
             ))
         })?;
         if base != git.default_branch(folder)
@@ -95,7 +104,7 @@ impl FirstPr<'_> {
                 .base_merged(watched, base)?
         {
             return Err(FirstPrError::Refused(format!(
-                "the base {base} has a merged PR. Change the plan's `Base:` line to main and say the word again."
+                "the base {base} has a merged PR. Change {base_file}'s `Base:` line to main and say the word again."
             )));
         }
         let staged = git.staged(folder);
@@ -183,12 +192,13 @@ impl FirstPr<'_> {
         watched: &settings::Repo,
         folder: &Path,
         named: Option<String>,
+        base_file: &str,
         branch: &str,
         message: &Path,
     ) -> Result<String, FirstPrError> {
         let git = self.git.ok_or(GitError::NoGit)?;
         let base = named.unwrap_or_else(|| git.default_branch(folder));
-        self.commit(watched, git, folder, branch, &base, message)?;
+        self.commit(watched, folder, branch, &base, base_file, message)?;
         git.push_branch(folder, branch).map_err(|why| {
             FirstPrError::Refused(format!(
                 "the push of {branch} failed, say the word again: {}",
@@ -273,6 +283,7 @@ impl FirstPr<'_> {
             &watched,
             &folder,
             Self::base_named(state_dir, key),
+            &Self::base_file(repo_part.as_ref()),
             branch,
             &message,
         )?;

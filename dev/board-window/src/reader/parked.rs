@@ -6,6 +6,12 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct GroomCut {
+    pub id: String,
+    pub lost: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct ParkedRow {
     pub title: String,
     pub day: String,
@@ -14,6 +20,32 @@ pub struct ParkedRow {
     pub file: String,
     #[serde(default)]
     pub md: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<GroomCut>,
+}
+
+fn groom_cut(tools: &Path, id: &str, why: &str) -> Option<GroomCut> {
+    if why != format!("waits for the maintainer, delete or keep? Topic delete-{id}") {
+        return None;
+    }
+    let text =
+        std::fs::read_to_string(DevHome::of(tools).join(format!("topics/delete-{id}.md"))).ok()?;
+    let waiting = text
+        .lines()
+        .find_map(|l| l.strip_prefix("State: ").map(str::trim))
+        .is_some_and(|s| s.starts_with("waiting"));
+    if !waiting {
+        return None;
+    }
+    let lost = text
+        .lines()
+        .find_map(|l| l.strip_prefix("Lost if deleted:").map(str::trim))
+        .unwrap_or("")
+        .to_string();
+    Some(GroomCut {
+        id: id.to_string(),
+        lost,
+    })
 }
 
 fn known(wait: &str) -> bool {
@@ -79,6 +111,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRo
                 };
                 let title = plain(&item.title);
                 if key == "tools" || !back.contains(&title) {
+                    let cut = groom_cut(tools, &item.id, &why);
                     let why = match wait_label(&item.waits) {
                         w if w.is_empty() => why,
                         w => format!("{why} · {w}"),
@@ -89,6 +122,7 @@ pub fn read(kept: &mut Kept, tools: &Path) -> Vec<(&'static str, Listed<ParkedRo
                         why,
                         file: file.display().to_string(),
                         md: md.clone(),
+                        cut,
                     };
                     rows.push((at.to_string(), row));
                 }

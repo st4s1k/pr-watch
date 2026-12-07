@@ -4,11 +4,11 @@ use crate::pausewhy;
 use crate::queue::priority::Setter;
 use crate::reader::items::Priority;
 use crate::run::Cmd;
-use crate::tables::{PauseMark, Row, Table};
-use crate::theme::{AMBER, ICON_BOX, TEXT2, VIOLET};
+use crate::tables::{PauseMark, Row, RowCut, Table};
+use crate::theme::{ACCENT, AMBER, ICON_BOX, RED, TEXT2, VIOLET};
 use crate::tips::Tips;
 use crate::Board;
-use eframe::egui::{self, vec2, Rect, Response, Ui};
+use eframe::egui::{self, vec2, Rect, Response, RichText, Ui};
 
 pub const TIP: &str = "Right-click: Park, Priority, Pause here";
 pub const PRIORITY: &str = "Priority";
@@ -59,7 +59,61 @@ impl RowMenu {
     }
 
     pub fn has_action(list: &[(Icon, &str)], act: &Act, r: &Row) -> bool {
-        !r.building && list.iter().any(|(_, w)| Self::offers(act, w, r))
+        !r.building && r.cut.is_none() && list.iter().any(|(_, w)| Self::offers(act, w, r))
+    }
+
+    fn word_button(ui: &mut Ui, words: &str, colour: egui::Color32) -> bool {
+        let res = ui.add(
+            prw_ui::controls::button(RichText::new(words).color(colour)).frame_when_inactive(false),
+        );
+        Self::own_tip(&res);
+        res.clicked()
+    }
+
+    pub fn cut_actions(ui: &mut Ui, b: &mut Board, r: &Row, cut: &RowCut) {
+        if b.confirm_cut.as_deref() == Some(cut.id.as_str()) {
+            ui.label(RichText::new("Delete this cut?").color(TEXT2));
+            if Self::word_button(ui, "Delete for good", RED) {
+                b.confirm_cut = None;
+                b.settle_cut(
+                    &format!("Delete {}", r.title),
+                    &cut.lane,
+                    &r.title,
+                    &cut.id,
+                    "delete",
+                    "",
+                );
+            }
+            if Self::word_button(ui, "Cancel", TEXT2) {
+                b.confirm_cut = None;
+            }
+            return;
+        }
+        if Self::word_button(ui, "Delete", RED) {
+            b.confirm_cut = Some(cut.id.clone());
+        }
+        if Self::word_button(ui, "Keep", ACCENT) {
+            b.confirm_cut = None;
+            b.settle_cut(
+                &format!("Keep {}", r.title),
+                &cut.lane,
+                &r.title,
+                &cut.id,
+                "keep",
+                "",
+            );
+        }
+        if Self::word_button(ui, "Later", ACCENT) {
+            b.confirm_cut = None;
+            b.settle_cut(
+                &format!("Later {}", r.title),
+                &cut.lane,
+                &r.title,
+                &cut.id,
+                "later",
+                &cut.lost,
+            );
+        }
     }
 
     pub fn actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {

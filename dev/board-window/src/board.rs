@@ -1,4 +1,5 @@
 use crate::cells::ROW_HIGH;
+use crate::cmds::groomcut::{CutSettler, RealCutSettler};
 use crate::fonts;
 use crate::jobs::Jobs;
 use crate::lane::Lanes;
@@ -56,6 +57,8 @@ pub struct Board {
     pub session_high: Option<f32>,
     pub log_high: HashMap<String, f32>,
     pub marks: egui_commonmark::CommonMarkCache,
+    pub confirm_cut: Option<String>,
+    cut_settler: Arc<dyn CutSettler>,
     jobs: Sender<Job>,
     answers: Receiver<Done>,
     logs: SuiteLogChannel,
@@ -70,9 +73,27 @@ type SuiteLogChannel = (
     Receiver<Result<SuiteLog, Error>>,
 );
 
+struct NoopCutSettler;
+
+impl CutSettler for NoopCutSettler {
+    fn settle(&self, _id: &str, _pick: &str, _why: &str) -> Result<(), Error> {
+        Ok(())
+    }
+}
+
+enum Work {
+    Cmd(Cmd),
+    SettleCut {
+        settler: Arc<dyn CutSettler>,
+        id: String,
+        pick: String,
+        why: String,
+    },
+}
+
 struct Job {
     what: String,
-    steps: Cmd,
+    work: Work,
     then: Then,
 }
 
@@ -109,8 +130,16 @@ impl Board {
         let ctx: Arc<Mutex<Option<egui::Context>>> = Arc::default();
         let again = Arc::clone(&ctx);
         std::thread::spawn(move || {
-            for Job { what, steps, then } in waiting {
-                let answer = run::run_steps(runner.as_ref(), &steps);
+            for Job { what, work, then } in waiting {
+                let answer = match work {
+                    Work::Cmd(steps) => run::run_steps(runner.as_ref(), &steps),
+                    Work::SettleCut {
+                        settler,
+                        id,
+                        pick,
+                        why,
+                    } => settler.settle(&id, &pick, &why).map(|()| String::new()),
+                };
                 let _ = done.send(Done { what, then, answer });
                 if let Some(ctx) = again
                     .lock()
@@ -156,6 +185,8 @@ impl Board {
             session_high: None,
             log_high: HashMap::new(),
             marks: egui_commonmark::CommonMarkCache::default(),
+            confirm_cut: None,
+            cut_settler: Arc::new(NoopCutSettler),
             jobs,
             answers,
             logs: channel(),
@@ -213,8 +244,44 @@ impl Board {
         }
         let _ = self.jobs.send(Job {
             what: what.to_string(),
-            steps,
+            work: Work::Cmd(steps),
             then,
+        });
+    }
+
+    #[must_use]
+    pub fn with_cut_settler(mut self, settler: Arc<dyn CutSettler>) -> Self {
+        self.cut_settler = settler;
+        self
+    }
+
+    pub fn settle_cut(
+        &mut self,
+        what: &str,
+        lane: &str,
+        title: &str,
+        id: &str,
+        pick: &str,
+        why: &str,
+    ) {
+        let old = self.read.as_ref().clone();
+        let read = Arc::make_mut(&mut self.read);
+        if let Some(list) = read
+            .pointer_mut(&format!("/parked/{lane}/rows"))
+            .and_then(Value::as_array_mut)
+        {
+            list.retain(|x| x["title"].as_str() != Some(title));
+        }
+        self.undo.insert(what.to_string(), old);
+        let _ = self.jobs.send(Job {
+            what: what.to_string(),
+            work: Work::SettleCut {
+                settler: Arc::clone(&self.cut_settler),
+                id: id.to_string(),
+                pick: pick.to_string(),
+                why: why.to_string(),
+            },
+            then: Then::Nothing,
         });
     }
 
@@ -315,6 +382,9 @@ impl Board {
             tools: tools.to_path_buf(),
         });
         let mut board = Board::running(Value::Null, shell);
+        board.cut_settler = Arc::new(RealCutSettler {
+            tools: tools.to_path_buf(),
+        });
         board.tools = Some(tools.to_path_buf());
         board.keep_seen(tools);
         board.keep_built(tools, restart::BUILT);

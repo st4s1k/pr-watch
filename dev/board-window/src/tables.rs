@@ -54,6 +54,13 @@ pub struct RowFlags {
     pub fixed: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowCut {
+    pub lane: String,
+    pub id: String,
+    pub lost: String,
+}
+
 #[derive(Default)]
 pub struct Row {
     pub name: String,
@@ -76,6 +83,7 @@ pub struct Row {
     pub mark: Option<PartMark>,
     pub url: String,
     pub parts: Option<PartsRow>,
+    pub cut: Option<RowCut>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
@@ -126,7 +134,7 @@ fn column(c: &Col, fitted: f32) -> Column {
             .resizable(false),
         Cell::Name | Cell::Quiet => Column::initial(fitted)
             .at_least(30.0)
-            .at_most(widths::CAP)
+            .at_most(widths::CAP.max(fitted))
             .clip(true)
             .resizable(true),
         _ => Column::initial(fitted)
@@ -176,11 +184,24 @@ fn lit(ctx: &egui::Context, name: &str) -> f32 {
     left.to_f32().unwrap_or_default()
 }
 
-fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)]) -> f32 {
-    actions
+fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)], rows: &[Row]) -> f32 {
+    let base: f32 = actions
         .iter()
         .map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0)
-        .sum()
+        .sum();
+    if rows.iter().any(|r| r.cut.is_some()) {
+        let pick = Widths::text(ctx, "Delete", regular(BODY))
+            + Widths::text(ctx, "Keep", regular(BODY))
+            + Widths::text(ctx, "Later", regular(BODY))
+            + 60.0;
+        let ask = Widths::text(ctx, "Delete this cut?", regular(BODY))
+            + Widths::text(ctx, "Delete for good", regular(BODY))
+            + Widths::text(ctx, "Cancel", regular(BODY))
+            + 60.0;
+        base.max(pick.max(ask))
+    } else {
+        base
+    }
 }
 
 pub fn inset<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -218,7 +239,7 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let paused = |r: &Row| !sorted_now && r.pause != PauseMark::None;
     let mut faded = all.iter().take(from).any(paused);
     let ctx = ui.ctx().clone();
-    let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions));
+    let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions, &all));
     let widths = Widths::new(&ctx, &all).fit_all(t.columns, ui_room, slot);
     let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
     let top = ui.cursor().top();
@@ -308,8 +329,9 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                     row.set_hovered(open || was == Some(i));
                     for (c, cell) in r.cells.iter().enumerate() {
                         let kind = t.columns[c].cell;
-                        let acts =
-                            c == last && was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
+                        let acts = c == last
+                            && (r.cut.is_some()
+                                || (was == Some(i) && RowMenu::has_action(t.actions, t.act, r)));
                         let room = if c == last { slot } else { 0.0 };
                         row.col(|ui| {
                             RowMenu::tint(ui, r, c == 0);
@@ -329,7 +351,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                     );
                                     title_high = title_high.max(own.inner);
                                     if acts {
-                                        RowMenu::actions(ui, b, t.actions, t.act, r);
+                                        if let Some(cut) = &r.cut {
+                                            RowMenu::cut_actions(ui, b, r, cut);
+                                        } else {
+                                            RowMenu::actions(ui, b, t.actions, t.act, r);
+                                        }
                                     }
                                 });
                             } else {
@@ -345,7 +371,11 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                     });
                                     if acts {
                                         ui.with_layout(line, |ui| {
-                                            RowMenu::actions(ui, b, t.actions, t.act, r);
+                                            if let Some(cut) = &r.cut {
+                                                RowMenu::cut_actions(ui, b, r, cut);
+                                            } else {
+                                                RowMenu::actions(ui, b, t.actions, t.act, r);
+                                            }
                                         });
                                     }
                                 };

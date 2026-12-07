@@ -6,8 +6,8 @@ use super::geometry::{Pt, Rect};
 use super::layout::{place, Group, Land, Layout, Route, Say, Side};
 use super::Map;
 use crate::reviewed::Reviewed::{
-    self, Approved, AuthorsTurn, Closed, Draft, Merged, NotReviewed, Queued, Quiet, Ready,
-    ReviewingNow, YourTurn,
+    self, Approved, AuthorsTurn, Closed, Draft, Merged, Queued, Quiet, Ready, ReviewingNow,
+    Skipped, YourTurn,
 };
 
 pub enum Part {
@@ -495,7 +495,7 @@ static REVIEW: Layout = Layout {
         place(AuthorsTurn.id(), 925.0, 258.0, 210.0, 56.0).owner(AuthorsTurn.who()),
         place(Approved.id(), 925.0, 350.0, 210.0, 56.0).owner(Approved.who()),
         place(Quiet.id(), 925.0, 442.0, 210.0, 56.0).owner(Quiet.who()),
-        place(NotReviewed.id(), 170.0, 656.0, 160.0, 56.0).owner(NotReviewed.who()),
+        place(Skipped.id(), 170.0, 656.0, 160.0, 56.0).owner(Skipped.who()),
         place(Closed.id(), 590.0, 656.0, 160.0, 56.0)
             .notes(&[Closed.who()])
             .dashed(),

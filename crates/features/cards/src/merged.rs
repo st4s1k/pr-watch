@@ -71,7 +71,7 @@ pub(crate) fn shown(cards: &[Card], now: i64, keep: i64) -> Vec<&Card> {
     merged
 }
 
-pub fn list(cards: &[Card], (now, keep): (i64, i64), place: impl Fn(&Card) -> Place) -> Value {
+pub fn list(cards: &[Card], now: i64, keep: i64, place: impl Fn(&Card) -> Place) -> Value {
     let used = open_on(cards);
     let merged = shown(cards, now, keep);
     let (mine, others): (Vec<&Card>, Vec<&Card>) = merged.into_iter().partition(|c| c.pic.mine);

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut Jira settings UI into smaller functions
+
+- **Changed** Nothing changes for you, only internal code. `JiraSection::ui` in `crates/window/src/jirasettings.rs` is split into smaller helpers.
+
 ### Button labels stay on one line
 
 - **Fixed** Buttons keep their labels on one line and move whole to the next row when space runs out.

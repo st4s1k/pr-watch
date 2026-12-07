@@ -72,6 +72,9 @@ impl ChatScenes {
             Scene::of("Chat › Undo", Pane::Chat, Worlds::prs)
                 .after(&[OPEN])
                 .sends("POST /api/chat/undo"),
+            Scene::of("Chat › Sonnet", Pane::Chat, Worlds::prs)
+                .after(&[OPEN, Target::label("Opus \u{b7} medium")])
+                .sends("POST /api/chat/model"),
             Scene::of("Chat › Stop", Pane::Chat, || {
                 Worlds::prs().answering("/api/chat", WORKING)
             })

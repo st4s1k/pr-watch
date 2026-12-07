@@ -2,7 +2,11 @@ use crate::Error;
 use prw_core::a2ui::UserAction;
 use prw_core::chat::{Chat, ENDED};
 use prw_core::check::Round;
+use prw_core::cli::models::Models;
+use prw_core::cli::pick::Pick;
 use prw_core::cli::provider::Provider;
+use prw_core::cli::Cli;
+use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -12,7 +16,7 @@ use prw_core::sessions::Sessions;
 use prw_core::store::{self, Connection};
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::{Job, Pass};
+use prw_sessions::options::{Job, Model, Options, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use prw_types::statedir::StateDir;
@@ -26,13 +30,17 @@ use crate::origin::Origin;
 const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
 const UNTOLD: &str = "untold";
+const HELD: &str = "held";
+const NO_REPLY: &str =
+    "\nYour session started again on another model. Nothing waits for you: send no reply now.";
 
+#[derive(Clone, Copy)]
 pub struct ChatSession<'a> {
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
-    claude: Option<&'a dyn Provider>,
-    notifier: Option<&'a dyn Notifier>,
+    claude: &'a dyn Provider,
+    notifier: &'a dyn Notifier,
     chat: &'a Chat,
     card: &'a str,
 }
@@ -50,25 +58,8 @@ impl<'a> ChatSession<'a> {
             state_dir,
             sessions,
             programs,
-            claude: Some(claude),
-            notifier: Some(notifier),
-            chat,
-            card: "",
-        }
-    }
-
-    fn for_sweep(
-        state_dir: &'a StateDir,
-        sessions: &'a dyn Sessions,
-        programs: &'a dyn Programs,
-        chat: &'a Chat,
-    ) -> Self {
-        Self {
-            state_dir,
-            sessions,
-            programs,
-            claude: None,
-            notifier: None,
+            claude,
+            notifier,
             chat,
             card: "",
         }
@@ -131,22 +122,58 @@ impl<'a> ChatSession<'a> {
         }
     }
 
+    fn held(messages: &[Value]) -> impl Iterator<Item = i64> + '_ {
+        messages
+            .iter()
+            .filter(|message| message["fields"][HELD] == true)
+            .filter_map(|message| message["n"].as_i64())
+    }
+
+    fn first_words(&self, conn: &Connection, origin: &Origin, quiet: bool) -> String {
+        let resumable = self
+            .own_ended(conn)
+            .is_some_and(|record| record.has_conversation(&origin.folder));
+        if quiet && resumable {
+            return String::new();
+        }
+        let messages = Chat::messages(conn, &self.chat.id, 0);
+        let context =
+            Context::of(self.state_dir, self.chat).text(&origin.first, self.card, &messages);
+        if quiet {
+            format!("{context}{NO_REPLY}")
+        } else {
+            context
+        }
+    }
+
     pub fn start(&self, conn: &mut Connection, now: i64) -> Result<bool, Error> {
+        self.launch(conn, false, now)
+    }
+
+    fn launch(&self, conn: &mut Connection, quiet: bool, now: i64) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let origin = Origin::of(state_dir, conn, chat);
-        let messages = Chat::messages(conn, &chat.id, 0);
-        let input = Context::of(state_dir, chat).text(&origin.first, self.card, &messages);
-        let job = Self::job(&origin, &input);
-        let resumed = self.own_ended(conn).map(|record| record.id);
-        let (Some(claude), Some(notifier)) = (self.claude, self.notifier) else {
-            return Err(Error::NotStarted);
+        let input = self.first_words(conn, &origin, quiet);
+        let own = if chat.model.is_empty() && chat.effort.is_empty() {
+            Self::model(state_dir, conn, chat).1
+        } else {
+            Model {
+                name: chat.model.clone(),
+                effort: chat.effort.clone(),
+            }
         };
+        Chat::choose(conn, &chat.id, &own.name, &own.effort, false)?;
+        let job = Job {
+            model: Some(own),
+            ..Self::job(&origin, &input)
+        };
+        let resumed = self.own_ended(conn).map(|record| record.id);
         match Launcher::of(
             state_dir,
             self.sessions,
             self.programs,
-            claude,
-            notifier,
+            self.claude,
+            self.notifier,
             None,
         )
         .start_chat(&job, resumed.as_ref(), Self::named(chat))
@@ -154,6 +181,10 @@ impl<'a> ChatSession<'a> {
             Ok(started) => {
                 let (Started::Started(id) | Started::Has(id)) = &started;
                 Chat::set(conn, &chat.id, Some(id.as_str()), "started", "")?;
+                let carried: Vec<i64> = Self::held(&Chat::messages(conn, &chat.id, 0)).collect();
+                for n in carried {
+                    Chat::mark(conn, &chat.id, n, HELD, Value::Null);
+                }
                 Ok(matches!(started, Started::Started(_)))
             }
             Err(why) => {
@@ -178,7 +209,99 @@ impl<'a> ChatSession<'a> {
             input,
             short: false,
             pass: Pass::Full,
+            model: None,
         }
+    }
+
+    fn pick(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> Pick {
+        let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Chat);
+        let kept = chat
+            .session
+            .parse()
+            .ok()
+            .and_then(|sid| Record::get(conn, &sid).ok().flatten())
+            .filter(|record| record.kind == Kind::Chat);
+        match kept {
+            Some(record) if record.cli != pick.cli => Pick {
+                cli: record.cli,
+                model: String::new(),
+                effort: String::new(),
+                why: String::new(),
+            },
+            _ => pick,
+        }
+    }
+
+    pub fn model(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> (Cli, Model) {
+        let pick = Self::pick(state_dir, conn, chat);
+        let job = Job {
+            kind: Kind::Chat,
+            model: Some(Model {
+                name: chat.model.clone(),
+                effort: chat.effort.clone(),
+            }),
+            ..Job::default()
+        };
+        (pick.cli, Options::chosen(&job, state_dir, &pick))
+    }
+
+    pub fn face(state_dir: &StateDir, cli: Cli, model: &Model) -> String {
+        let models = Models::of(cli, state_dir);
+        let name = models
+            .list()
+            .iter()
+            .find(|one| one.id == model.name)
+            .map_or("Default", |one| one.name.as_str());
+        let effort = Some(model.effort.as_str())
+            .filter(|effort| !effort.is_empty())
+            .unwrap_or("default");
+        format!("{name} \u{b7} {effort}")
+    }
+
+    pub fn choose(
+        &self,
+        conn: &mut Connection,
+        model: &str,
+        effort: &str,
+        now: i64,
+    ) -> Result<(), Error> {
+        let chat = self.chat;
+        if chat.model == model && chat.effort == effort {
+            return Ok(());
+        }
+        let live = Self::live(conn, chat).is_some();
+        Chat::choose(conn, &chat.id, model, effort, live)?;
+        self.restart_if_due(conn, now)
+    }
+
+    fn restart_if_due(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+        let chat = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
+        let Some(record) =
+            Self::live(conn, &chat).filter(|record| chat.restart && record.state == "idle")
+        else {
+            return Ok(());
+        };
+        Record::set_state(conn, &record.id, Session::Ended)?;
+        Self::finish(self.state_dir, self.sessions, self.programs, &record);
+        let (cli, model) = Self::model(self.state_dir, conn, &chat);
+        let face = Self::face(self.state_dir, cli, &model);
+        Chat::status(
+            conn,
+            &chat.id,
+            &format!("Its session starts again on {face}."),
+            now,
+        );
+        let again = ChatSession {
+            chat: &chat,
+            ..*self
+        };
+        let quiet = Self::held(&Chat::messages(conn, &chat.id, 0))
+            .next()
+            .is_none();
+        again.launch(conn, quiet, now).map(|_| ()).or_else(|why| {
+            Chat::set(conn, &chat.id, None, "stopped", "")?;
+            Err(why)
+        })
     }
 
     pub fn name(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> String {
@@ -318,7 +441,12 @@ impl<'a> ChatSession<'a> {
                 return Err(why);
             }
         };
-        if in_prompt {
+        if chat.restart && !in_prompt {
+            Chat::mark(conn, &chat.id, n, HELD, json!(true));
+            self.restart_if_due(conn, now)
+                .inspect_err(|_| Chat::mark(conn, &chat.id, n, "sent", json!(false)))?;
+        }
+        if in_prompt || chat.restart {
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
         let host = record.host.as_ref().ok_or(Error::NotStarted)?;
@@ -389,6 +517,8 @@ impl<'a> ChatSession<'a> {
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         programs: &dyn Programs,
+        claude: &dyn Provider,
+        notifier: &dyn Notifier,
         conn: &mut Connection,
         now: i64,
     ) {
@@ -396,7 +526,7 @@ impl<'a> ChatSession<'a> {
             if chat.state != "started" {
                 continue;
             }
-            let session = ChatSession::for_sweep(state_dir, sessions, programs, &chat);
+            let session = ChatSession::of(state_dir, sessions, programs, claude, notifier, &chat);
             let outcome = if Self::live(conn, &chat).is_none() {
                 session.end(conn, "its window went", now)
             } else if Self::idle_over(chat.last, now) {
@@ -406,8 +536,9 @@ impl<'a> ChatSession<'a> {
                     }
                 })
             } else {
+                let restarted = session.restart_if_due(conn, now);
                 session.hear_again(conn);
-                Ok(())
+                restarted
             };
             if let Err(why) = outcome {
                 log::action(&format!("chat {}: {why}", chat.id));
@@ -418,8 +549,22 @@ impl<'a> ChatSession<'a> {
     }
 }
 
-pub fn sweep(round: &mut Round, sessions: &dyn Sessions, programs: &dyn Programs) {
-    ChatSession::sweep(round.state_dir, sessions, programs, round.conn, round.now);
+pub fn sweep(
+    round: &mut Round,
+    sessions: &dyn Sessions,
+    programs: &dyn Programs,
+    claude: &dyn Provider,
+    notifier: &dyn Notifier,
+) {
+    ChatSession::sweep(
+        round.state_dir,
+        sessions,
+        programs,
+        claude,
+        notifier,
+        round.conn,
+        round.now,
+    );
 }
 
 #[cfg(test)]

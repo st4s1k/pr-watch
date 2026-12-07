@@ -238,6 +238,7 @@ impl Work {
             input: &input,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         Ok(started(launcher.start(&job)?, key))
     }
@@ -275,6 +276,7 @@ impl Work {
             input: &input,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         Ok(started(launcher.start(&job)?, key))
     }

@@ -1514,7 +1514,7 @@ fn chat_box_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let render_box = |name: &str, text: &str| {
+    let render_box = |name: &str, text: &str, press: &str| {
         let (prw, _) = common::watching::Watching::new();
         let mut harness =
             common::watching::window_sized(name, prw, eframe::egui::vec2(720.0, 560.0));
@@ -1530,22 +1530,29 @@ fn chat_box_picture() {
             harness.event(eframe::egui::Event::Paste(text.into()));
             harness.run_steps(4);
         }
+        if !press.is_empty() {
+            harness.get_by_label(press).click();
+            harness.run_steps(4);
+        }
         harness.render().expect("draw chat box")
     };
-    let empty = render_box("look-chat-box-empty.json", "");
+    let empty = render_box("look-chat-box-empty.json", "", "");
     let lines = render_box(
         "look-chat-box-lines.json",
         "First line of the message\nSecond line\nThird line",
+        "",
     );
-    let width = empty.width() + lines.width();
-    let height = empty.height().max(lines.height());
-    let mut both = RgbaImage::new(width, height);
-    for (x, y, px) in empty.enumerate_pixels() {
-        both.put_pixel(x, y, *px);
-    }
-    for (x, y, px) in lines.enumerate_pixels() {
-        both.put_pixel(empty.width() + x, y, *px);
+    let menu = render_box("look-chat-box-model.json", "", "Opus \u{b7} medium");
+    let width = empty.width() + lines.width() + menu.width();
+    let height = empty.height().max(lines.height()).max(menu.height());
+    let mut all = RgbaImage::new(width, height);
+    let mut left = 0;
+    for frame in [&empty, &lines, &menu] {
+        for (x, y, px) in frame.enumerate_pixels() {
+            all.put_pixel(left + x, y, *px);
+        }
+        left += frame.width();
     }
     std::fs::create_dir_all(&folder).unwrap();
-    both.save(Path::new(&folder).join("chat-box.png")).unwrap();
+    all.save(Path::new(&folder).join("chat-box.png")).unwrap();
 }

@@ -25,6 +25,7 @@ pub mod chatinput;
 pub mod chatlinks;
 pub mod chatlook;
 pub mod chatmessage;
+pub mod chatmodel;
 pub mod chatpane;
 pub mod chatstate;
 pub mod chatsurface;

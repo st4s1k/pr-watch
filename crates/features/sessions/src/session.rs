@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::events;
+use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
@@ -134,6 +135,14 @@ impl Session {
 
     pub fn overdue(state: &str, since: i64, now: i64, settings: &Settings) -> bool {
         Self::known(state).is_some_and(|known| known.overdue(since, now, settings))
+    }
+
+    pub(crate) fn unprompted(kind: Kind) -> Self {
+        if kind == Kind::Chat {
+            Session::Idle
+        } else {
+            Session::Working
+        }
     }
 
     pub fn state_word(state: &str) -> String {

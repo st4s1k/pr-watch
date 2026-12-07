@@ -133,6 +133,7 @@ impl SessionsWords<'_> {
             input: flag("--input"),
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         let state_dir = self.app.state_dir();
         let adapters = self.app.adapters();

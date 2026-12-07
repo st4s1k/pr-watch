@@ -81,3 +81,21 @@ fn every_model_row_is_read_by_the_row_table() {
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
+
+#[test]
+fn chat_and_fix_have_model_rows() {
+    for (name, row) in [("Chat (default for new chats)", "chat"), ("Fix", "fix")] {
+        let setting = SETTINGS
+            .iter()
+            .find(|setting| setting.name == name)
+            .unwrap_or_else(|| panic!("no row {name}"));
+        let keys: Vec<&str> = setting.parts.iter().map(|part| part.key).collect();
+        assert_eq!(
+            keys,
+            [
+                format!("auto_review.models.{row}.model"),
+                format!("auto_review.models.{row}.effort")
+            ]
+        );
+    }
+}

@@ -4,6 +4,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use std::sync::{Arc, Mutex};
 
 #[test]
 fn a_chat_is_idle_after_thirty_minutes_and_not_before() {
@@ -52,6 +53,9 @@ fn a_chat_with_a_name_arg_names_its_session_so() {
         at: 0,
         last: 0,
         seen: 0,
+        model: String::new(),
+        effort: String::new(),
+        restart: false,
     };
     assert_eq!(ChatSession::name(&state_dir, &conn, &chat), "pr-watch-dev");
     chat.args = json!({});
@@ -142,6 +146,8 @@ fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
         &w.state_dir,
         &hears(MINE, line, 1),
         &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
         &mut w.conn,
         NOW + 60,
     );
@@ -149,6 +155,8 @@ fn a_key_the_session_did_not_take_is_said_in_the_chat_and_sent_once_later() {
         &w.state_dir,
         &MockSessions::new(),
         &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
         &mut w.conn,
         NOW + 120,
     );
@@ -242,6 +250,8 @@ fn a_chat_idle_for_30_minutes_stops_with_its_line_and_its_host_is_ended_once() {
         &w.state_dir,
         &sessions,
         &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
         &mut w.conn,
         w.chat.last + IDLE,
     );
@@ -260,11 +270,326 @@ fn a_started_chat_whose_session_is_gone_stops_and_says_its_window_went() {
     w.live("chat", "ended");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
 
-    ChatSession::sweep(&w.state_dir, &sessions, &programs, &mut w.conn, NOW + 60);
+    ChatSession::sweep(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW + 60,
+    );
 
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
     assert_eq!(
         w.said("status"),
         ["Its session ended: its window went. Your next message starts it again."]
     );
+}
+
+fn picked(w: &mut World, model: &str, effort: &str) {
+    Chat::choose(&mut w.conn, &w.chat.id, model, effort, false).unwrap();
+    w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+}
+
+fn choose(w: &mut World, sessions: &MockSessions, programs: &MockPrograms, model: &str) {
+    let chat = w.chat.clone();
+    ChatSession::of(
+        &w.state_dir,
+        sessions,
+        programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .choose(&mut w.conn, model, "high", NOW)
+    .unwrap();
+    w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
+}
+
+fn restarting(w: &World, started: &Arc<Mutex<Vec<Vec<String>>>>) -> MockSessions {
+    std::fs::create_dir_all(w.dir.join("home/.local/bin")).unwrap();
+    std::fs::write(w.dir.join("home/.local/bin/claude"), "").unwrap();
+    std::fs::create_dir_all(w.dir.join("release/skills")).unwrap();
+    std::env::set_var("HOME", w.dir.join("home"));
+    std::env::set_var("PRW_RELEASE_DIR", w.dir.join("release"));
+    std::env::remove_var("CLAUDE_CONFIG_DIR");
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions.expect_send().never();
+    let started = Arc::clone(started);
+    sessions
+        .expect_start()
+        .once()
+        .returning(move |_, _, _, command| {
+            started.lock().unwrap().push(command.to_vec());
+            Ok(())
+        });
+    sessions
+}
+
+fn pruning() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_docker_prune()
+        .returning(|_| Ok(String::new()));
+    programs
+}
+
+fn flag<'a>(command: &'a [String], name: &str) -> Option<&'a str> {
+    let at = command.iter().position(|word| word == name)?;
+    command.get(at + 1).map(String::as_str)
+}
+
+fn talked(w: &mut World) {
+    let conversation = "7f1c2a9e-0000-4000-8000-000000000001";
+    w.conn
+        .execute(
+            "UPDATE sessions SET claude = ?2 WHERE id = ?1",
+            [MINE, conversation],
+        )
+        .unwrap();
+    let folder = Origin::of(&w.state_dir, &w.conn, &w.chat).folder;
+    let slug: String = folder
+        .to_string_lossy()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let projects = w.dir.join("home/.claude/projects").join(slug);
+    std::fs::create_dir_all(&projects).unwrap();
+    std::fs::write(projects.join(format!("{conversation}.jsonl")), "{}\n").unwrap();
+}
+
+fn line(w: &mut World, who: &str, text: &str) {
+    Chat::add(&mut w.conn, &w.chat.id, who, "say", text, &json!({}), NOW).unwrap();
+}
+
+#[test]
+fn a_pick_equal_to_the_chats_does_nothing() {
+    let mut w = World::new("pick-same");
+    w.live("chat", "idle");
+    picked(&mut w, "sonnet", "high");
+
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+
+    assert!(!w.chat.restart);
+    assert_eq!(w.record(MINE).state, "idle");
+    assert_eq!(w.thread(), [] as [Value; 0]);
+}
+
+#[test]
+fn a_pick_with_no_live_session_only_stores() {
+    let mut w = World::new("pick-stopped");
+
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+
+    assert_eq!(
+        (w.chat.model.as_str(), w.chat.effort.as_str()),
+        ("sonnet", "high")
+    );
+    assert!(!w.chat.restart);
+    assert_eq!(w.thread(), [] as [Value; 0]);
+}
+
+#[test]
+fn a_pick_on_an_idle_session_restarts_it_at_once_with_the_new_model() {
+    let mut w = World::new("pick-idle");
+    w.live("chat", "idle");
+    line(&mut w, "you", "Why is it stuck?");
+    line(&mut w, "session", "Its check waits.");
+    talked(&mut w);
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+
+    choose(&mut w, &sessions, &pruning(), "sonnet");
+
+    let command = started.lock().unwrap()[0].clone();
+    assert_eq!(flag(&command, "--model"), Some("sonnet"), "{command:?}");
+    assert_eq!(flag(&command, "--effort"), Some("high"), "{command:?}");
+    assert!(flag(&command, "--resume").is_some(), "{command:?}");
+    assert_eq!(command[command.len() - 2], "--settings", "{command:?}");
+    assert_eq!(w.record(MINE).state, "idle");
+    assert_eq!(w.chat.session, MINE);
+    assert!(!w.chat.restart);
+    assert_eq!(w.said("say"), ["Why is it stuck?", "Its check waits."]);
+    assert_eq!(
+        w.said("status"),
+        ["Its session starts again on Sonnet \u{b7} high."]
+    );
+}
+
+#[test]
+fn a_pick_while_working_waits_for_the_reply_and_a_message_meanwhile_goes_once_after_it() {
+    let mut w = World::new("pick-working");
+    w.live("chat", "working");
+    let mut held = MockSessions::new();
+    held.expect_send().never();
+
+    choose(&mut w, &held, &MockPrograms::new(), "sonnet");
+    let chat = w.chat.clone();
+    ChatSession::of(
+        &w.state_dir,
+        &held,
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send(&mut w.conn, "And the void flag?", &nothing(), NOW)
+    .unwrap();
+
+    assert!(w.chat.restart);
+    assert_eq!(w.record(MINE).state, "working");
+    assert_eq!(w.said("say"), ["And the void flag?"]);
+    line(&mut w, "session", "The earlier answer.");
+    talked(&mut w);
+
+    w.conn
+        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .unwrap();
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+    ChatSession::sweep(
+        &w.state_dir,
+        &sessions,
+        &pruning(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW + 60,
+    );
+
+    let command = started.lock().unwrap()[0].clone();
+    assert_eq!(flag(&command, "--model"), Some("sonnet"), "{command:?}");
+    let told = command
+        .iter()
+        .map(|word| word.matches("You: And the void flag?").count())
+        .sum::<usize>();
+    assert_eq!(told, 1, "{command:?}");
+    assert!(flag(&command, "--resume").is_some(), "{command:?}");
+    assert!(!Chat::get(&w.conn, &w.chat.id).unwrap().restart);
+    assert!(w.thread().iter().all(|one| one["fields"]["held"] != true));
+}
+
+#[test]
+fn a_pick_while_working_restarts_after_the_reply_and_sends_no_turn() {
+    let mut w = World::new("pick-quiet-sweep");
+    w.live("chat", "working");
+    line(&mut w, "you", "Why is it stuck?");
+    talked(&mut w);
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+    line(&mut w, "session", "Its check waits.");
+    w.conn
+        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .unwrap();
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+
+    ChatSession::sweep(
+        &w.state_dir,
+        &sessions,
+        &pruning(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW + 60,
+    );
+
+    let command = started.lock().unwrap()[0].clone();
+    assert_eq!(command[command.len() - 2], "--settings", "{command:?}");
+    assert_eq!(w.record(MINE).state, "idle");
+}
+
+#[test]
+fn a_restart_with_no_conversation_to_resume_asks_for_no_reply() {
+    let mut w = World::new("pick-no-log");
+    w.live("chat", "idle");
+    line(&mut w, "session", "Hello.");
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+
+    choose(&mut w, &sessions, &pruning(), "sonnet");
+
+    let command = started.lock().unwrap()[0].clone();
+    let prompt = command.last().unwrap();
+    assert!(prompt.contains("Session: Hello."), "{prompt}");
+    assert!(prompt.ends_with("send no reply now."), "{prompt}");
+}
+
+#[test]
+fn a_new_chat_takes_the_chat_row_at_its_first_start_and_keeps_it() {
+    let mut w = World::new("pick-first");
+    std::fs::write(
+        w.state_dir.config(),
+        r#"{"auto_review":{"models":{"chat":{"model":"haiku","effort":"low"}}}}"#,
+    )
+    .unwrap();
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let mut sessions = restarting(&w, &started);
+    sessions.expect_list().returning(Vec::new);
+    let chat = w.chat.clone();
+
+    ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &pruning(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .start(&mut w.conn, NOW)
+    .unwrap();
+
+    let command = started.lock().unwrap()[0].clone();
+    assert_eq!(flag(&command, "--model"), Some("haiku"), "{command:?}");
+    let kept = Chat::get(&w.conn, &w.chat.id).unwrap();
+    assert_eq!(
+        (kept.model.as_str(), kept.effort.as_str()),
+        ("haiku", "low")
+    );
+}
+
+#[test]
+fn a_message_after_the_reply_ended_restarts_the_session_without_waiting_for_a_check() {
+    let mut w = World::new("pick-then-send");
+    w.live("chat", "working");
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+    w.conn
+        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .unwrap();
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+    let chat = w.chat.clone();
+
+    ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &pruning(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send(&mut w.conn, "And now?", &nothing(), NOW)
+    .unwrap();
+
+    let command = started.lock().unwrap()[0].clone();
+    assert!(
+        command.iter().any(|word| word.contains("You: And now?")),
+        "{command:?}"
+    );
+}
+
+#[test]
+fn a_pick_during_an_approval_wait_leaves_the_reply_and_its_prompt_alone() {
+    let mut w = World::new("pick-approval");
+    w.live("chat", "waits_for_approval");
+
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+
+    assert!(w.chat.restart);
+    assert_eq!(w.record(MINE).state, "waits_for_approval");
+    assert_eq!(w.thread(), [] as [Value; 0]);
 }

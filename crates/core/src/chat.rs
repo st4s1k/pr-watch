@@ -20,9 +20,13 @@ pub struct Chat {
     pub at: i64,
     pub last: i64,
     pub seen: i64,
+    pub model: String,
+    pub effort: String,
+    pub restart: bool,
 }
 
-const COLUMNS: &str = "id, spec, args, session, state, hold, at, last, seen";
+const COLUMNS: &str =
+    "id, spec, args, session, state, hold, at, last, seen, model, effort, restart";
 
 fn read(row: &Row) -> rusqlite::Result<Chat> {
     let args: String = row.get(2)?;
@@ -36,6 +40,9 @@ fn read(row: &Row) -> rusqlite::Result<Chat> {
         at: row.get(6)?,
         last: row.get(7)?,
         seen: row.get(8)?,
+        model: row.get(9)?,
+        effort: row.get(10)?,
+        restart: row.get(11)?,
     })
 }
 
@@ -136,6 +143,21 @@ impl Chat {
         tx.execute(
             "UPDATE chats SET session = COALESCE(?2, session), state = ?3, hold = ?4 WHERE id = ?1",
             params![id, session, state, hold],
+        )?;
+        Ok(tx.commit()?)
+    }
+
+    pub fn choose(
+        conn: &mut Connection,
+        id: &str,
+        model: &str,
+        effort: &str,
+        restart: bool,
+    ) -> Result<(), ChatError> {
+        let tx = Store::write(conn)?;
+        tx.execute(
+            "UPDATE chats SET model = ?2, effort = ?3, restart = ?4 WHERE id = ?1",
+            params![id, model, effort, restart],
         )?;
         Ok(tx.commit()?)
     }

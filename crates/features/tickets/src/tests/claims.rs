@@ -31,6 +31,7 @@ mod list {
             input: "",
             short: false,
             pass: Pass::Full,
+            model: None,
         }
         .name()
     }

@@ -67,6 +67,7 @@ pub struct Job<'a> {
     pub input: &'a str,
     pub short: bool,
     pub pass: Pass,
+    pub model: Option<Model>,
 }
 
 impl Job<'_> {
@@ -193,6 +194,30 @@ impl Options {
         Model { name, effort }
     }
 
+    fn take(model: &mut Model, state_dir: &StateDir, cli: Cli, name: &str, effort: &str) {
+        let models = Models::of(cli, state_dir);
+        let (name, effort) = if name.is_empty() {
+            (String::new(), models.kept(&model.name, effort).1)
+        } else {
+            models.kept(name, effort)
+        };
+        if !name.is_empty() {
+            model.name = name;
+        }
+        if !effort.is_empty() {
+            model.effort = effort;
+        }
+    }
+
+    pub fn chosen(job: &Job, state_dir: &StateDir, pick: &Pick) -> Model {
+        let mut model = Self::model(job, &Settings::of(state_dir), pick.cli, state_dir);
+        Self::take(&mut model, state_dir, pick.cli, &pick.model, &pick.effort);
+        if let Some(own) = &job.model {
+            Self::take(&mut model, state_dir, pick.cli, &own.name, &own.effort);
+        }
+        model
+    }
+
     pub fn of(job: &Job, state_dir: &StateDir, id: &str, pick: &Pick) -> Options {
         let (_, task) = Self::row_and_task(job.kind, job.pass);
         let prompt = if job.kind == Kind::Chat {
@@ -200,21 +225,7 @@ impl Options {
         } else {
             Self::first_prompt(job, task, pick.cli)
         };
-        let mut model = Self::model(job, &Settings::of(state_dir), pick.cli, state_dir);
-        if !pick.model.is_empty() {
-            let (name, effort) = Models::of(pick.cli, state_dir).kept(&pick.model, &pick.effort);
-            if !name.is_empty() {
-                model.name = name;
-            }
-            if !effort.is_empty() {
-                model.effort = effort;
-            }
-        } else if !pick.effort.is_empty() {
-            let (_, effort) = Models::of(pick.cli, state_dir).kept(&model.name, &pick.effort);
-            if !effort.is_empty() {
-                model.effort = effort;
-            }
-        }
+        let model = Self::chosen(job, state_dir, pick);
         Options {
             prompt,
             system: Self::skills_file(job, state_dir),

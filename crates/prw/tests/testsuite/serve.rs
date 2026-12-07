@@ -3058,6 +3058,7 @@ mod json_answers {
         "/api/chat/open",
         "/api/chat/seen",
         "/api/chat/send",
+        "/api/chat/model",
         "/api/chat/stop",
         "/api/chat/undo",
         "/api/chat/widget",

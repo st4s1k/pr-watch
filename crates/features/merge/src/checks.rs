@@ -268,6 +268,7 @@ impl<'a> Checks<'a> {
             input: &text,
             short: false,
             pass: Pass::Full,
+            model: None,
         };
         match Launcher::of(
             ctx.state_dir,

@@ -1,9 +1,12 @@
 use super::*;
+use crate::view::View;
+use crate::world::{World, NOW};
 use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::store;
+use prw_core::ticketboard::MockTicketBoard;
 
 #[test]
 fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept() {
@@ -48,6 +51,53 @@ fn clear_ends_the_session_and_opens_a_clean_chat_and_the_old_thread_stays_kept()
     );
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn the_model_request_stores_the_pick_and_the_view_returns_it() {
+    let mut w = World::new("model-request");
+
+    let (status, answer) = ask_model(&mut w, "sonnet", "high");
+
+    assert_eq!(status, 200, "{answer}");
+    let (_, read) = View::of(&w.state_dir, &w.conn, &board()).read(&w.chat.id, 0, NOW);
+    assert_eq!(read["model"]["id"], "sonnet");
+    assert_eq!(read["model"]["effort"], "high");
+    assert_eq!(read["model"]["face"], "Sonnet \u{b7} high");
+}
+
+#[test]
+fn a_model_outside_the_providers_list_is_refused() {
+    let mut w = World::new("model-refused");
+
+    let (status, answer) = ask_model(&mut w, "gemini-4-neon", "high");
+
+    assert_eq!(status, 409, "{answer}");
+    assert_eq!(
+        answer["message"],
+        "gemini-4-neon does not run on Claude Code"
+    );
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().model, "");
+}
+
+fn board() -> MockTicketBoard {
+    let mut board = MockTicketBoard::new();
+    board.expect_site().returning(String::new);
+    board
+}
+
+fn ask_model(w: &mut World, model: &str, effort: &str) -> (u16, Value) {
+    let id = w.chat.id.clone();
+    Api::new(
+        &w.state_dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW,
+    )
+    .model(&json!({"id": id, "model": model, "effort": effort}))
 }
 
 #[test]

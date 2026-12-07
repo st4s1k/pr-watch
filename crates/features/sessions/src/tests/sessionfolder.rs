@@ -45,6 +45,7 @@ fn review_job() -> Job<'static> {
         input: "review this",
         short: false,
         pass: Pass::Full,
+        model: None,
     }
 }
 

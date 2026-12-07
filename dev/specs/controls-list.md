@@ -128,6 +128,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, Chat about this and Dismiss close a widget (button) · `POST /api/chat/widget/close` · rust-chat · test: chat · window: Chat › Chat about this · window: Chat › Dismiss
 - Chat, Undo a message (button) · `POST /api/chat/undo` · rust-chat · test: newticket · window: Chat › Undo
 - Chat, mark seen (read) · `POST /api/chat/seen` · rust-chat · test: newticket · window: Chat › the end of the thread
+- Chat, model and effort (menu) · `POST /api/chat/model` · rust-chat · test: chats · window: Chat › Sonnet · sends POST /api/chat/model
 - Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop · at once: Stopping…
 - Chat, Clear (an eraser icon in the head): ends the tab's session and opens a clean chat in the same tab (button) · `POST /api/chat/clear` · rust-chat · test: chats · window: Chat › Clear · at once: Clearing…
 - Chat, a tab's title picks it and its × hides it, its session running on (button) · no request · rust-chat · test: chats · window: Chat › Hide Chat

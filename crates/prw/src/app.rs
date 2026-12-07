@@ -207,7 +207,7 @@ impl App {
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::After, move |round| {
-            prw_chat::sweep(round, a.sessions(), a.programs());
+            prw_chat::sweep(round, a.sessions(), a.programs(), a.claude(), a.notifier());
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::After, move |round| {

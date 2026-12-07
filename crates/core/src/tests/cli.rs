@@ -199,11 +199,13 @@ fn launch_builds_cli_specific_commands() {
 fn headless_agy_args_pass_mode_auto() {
     let args = Cli::Agy
         .provider()
-        .headless_command(&crate::cli::headless::Headless {
-            prompt: "hi".into(),
-            model: "gemini-4-neon".into(),
-            ..crate::cli::headless::Headless::default()
-        });
+        .command(crate::cli::runcommand::RunCommand::Headless(
+            &crate::cli::headless::Headless {
+                prompt: "hi".into(),
+                model: "gemini-4-neon".into(),
+                ..crate::cli::headless::Headless::default()
+            },
+        ));
     assert!(args.windows(2).any(|w| w == ["--mode", "auto"]));
 }
 
@@ -324,7 +326,7 @@ fn default_for_returns_valid_model_and_effort_for_every_row() {
     for cli in Cli::ALL {
         let catalog = Models::of(cli, &state);
         for row in rows {
-            let default = cli.provider().default_for(row);
+            let default = cli.provider().info().default_for(row);
             let (kept_model, kept_effort) = catalog.kept(default.model, default.effort);
             assert_eq!(
                 kept_model, default.model,

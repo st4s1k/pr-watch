@@ -5,6 +5,7 @@ use crate::topics;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_core::chat::Chat;
+use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::sessions::Sessions;
@@ -24,28 +25,36 @@ pub struct DevChat;
 
 impl DevChat {
     pub fn is_agy(hook: &Value) -> bool {
-        Cli::Agy.provider().detect_payload(hook)
+        Cli::Agy.provider().read_hook(hook).detected
     }
 
     pub fn context_output(agy: bool, claude_event: &str, text: &str) -> Value {
         let cli = if agy { Cli::Agy } else { Cli::Claude };
-        cli.provider().hook_context_output(claude_event, text)
+        let out = cli
+            .provider()
+            .hook_reply(HookReply::Context {
+                event: claude_event,
+                text,
+            })
+            .unwrap_or_default();
+        serde_json::from_str(&out).unwrap_or(Value::Null)
     }
 
-    pub fn tool_and_input(hook: &Value) -> Option<(&str, &Value)> {
-        Cli::of_payload(hook).provider().hook_tool_and_input(hook)
+    pub fn tool_and_input(hook: &Value) -> Option<(String, Value)> {
+        let parsed = Cli::of_payload(hook).provider().read_hook(hook);
+        Some((parsed.tool_name?, parsed.tool_input?))
     }
 
-    pub fn transcript_path(hook: &Value) -> Option<&str> {
+    pub fn transcript_path(hook: &Value) -> Option<String> {
         Cli::ALL
             .into_iter()
-            .find_map(|cli| cli.provider().hook_transcript_path(hook))
+            .find_map(|cli| cli.provider().read_hook(hook).transcript_path)
     }
 
-    pub fn session_id(hook: &Value) -> Option<&str> {
+    pub fn session_id(hook: &Value) -> Option<String> {
         Cli::ALL
             .into_iter()
-            .find_map(|cli| cli.provider().guard_session_id(hook))
+            .find_map(|cli| cli.provider().read_hook(hook).session_id)
     }
 
     pub fn name(hook: &Value) -> Option<String> {
@@ -258,7 +267,8 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
     let home = PathBuf::from(std::env::var_os("HOME")?);
     if let Some(id) = Cli::Claude
         .provider()
-        .guard_session_id(hook)
+        .read_hook(hook)
+        .session_id
         .filter(|i| !i.is_empty() && !i.contains(['/', '.']))
     {
         let projects = Cli::claude_dir()?.join("projects");
@@ -275,8 +285,10 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
     }
     let id = Cli::Agy
         .provider()
-        .guard_session_id(hook)
+        .read_hook(hook)
+        .session_id
         .filter(|i| !i.is_empty() && !i.contains(['/', '.']))?;
-    let brain = Cli::Agy.provider().brain_dir_in(&home)?;
-    Cli::Agy.provider().brain_log_in(&brain, id)
+    let info = Cli::Agy.provider().info();
+    let brain = info.brain_dir_in(&home)?;
+    info.brain_log_in(&brain, &id)
 }

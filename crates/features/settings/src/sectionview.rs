@@ -119,7 +119,7 @@ impl<'a> SectionView<'a> {
             let row_cli = Pick::of(settings, SessionKind::of_model_row(row)).cli;
             let models = Models::of(row_cli, self.state_dir);
             let (model_val, effort_val) = settings.model_of(row_cli, row);
-            let row_default = row_cli.provider().default_for(row);
+            let row_default = row_cli.provider().info().default_for(row);
             let (raw_choices, picked, fallback) = if matches!(part.kind, Kind::Model) {
                 (models.model_choices(), model_val, row_default.model)
             } else {

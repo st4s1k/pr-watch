@@ -1,10 +1,14 @@
 pub mod agy;
 pub mod call;
 pub mod claude;
+pub mod guardreply;
 pub mod guardverdict;
 pub mod headless;
+pub mod hookpayload;
+pub mod hookreply;
 pub mod hooks;
 pub mod launch;
+pub mod limithit;
 pub mod log;
 pub mod logcall;
 pub mod logentry;
@@ -16,10 +20,13 @@ pub mod model;
 pub mod modeldefault;
 pub mod modelflags;
 pub mod models;
+pub mod ownpath;
 pub mod pick;
 pub mod provider;
 pub mod providererror;
+pub mod providerinfo;
 pub mod providerrule;
+pub mod runcommand;
 pub mod stream;
 pub mod tools;
 pub mod usagebucket;
@@ -61,11 +68,11 @@ impl Cli {
     }
 
     pub fn word(self) -> &'static str {
-        self.provider().word()
+        self.provider().info().word
     }
 
     pub fn name(self) -> &'static str {
-        self.provider().name()
+        self.provider().info().name
     }
 
     pub fn parse(word: &str) -> Option<Cli> {
@@ -105,15 +112,15 @@ impl Cli {
     }
 
     pub fn claude_model_rules(self) -> bool {
-        self.provider().claude_model_rules()
+        self.provider().info().claude_model_rules
     }
 
     pub fn has_skill_tool(self) -> bool {
-        self.provider().has_skill_tool()
+        self.provider().info().has_skill_tool
     }
 
     pub fn skill_name(self, skill: &str) -> String {
-        self.provider().skill_name(skill)
+        self.provider().info().skill_name(skill)
     }
 
     pub fn word_table() -> &'static str {
@@ -144,7 +151,7 @@ impl Cli {
     }
 
     pub fn of_payload(payload: &serde_json::Value) -> Cli {
-        if Cli::Agy.provider().detect_payload(payload) {
+        if Cli::Agy.provider().read_hook(payload).detected {
             Cli::Agy
         } else {
             Cli::Claude
@@ -168,11 +175,12 @@ impl Cli {
     }
 
     pub fn command(self, launch: &launch::Launch) -> Vec<String> {
-        self.provider().command(launch)
+        self.provider()
+            .command(runcommand::RunCommand::Launch(launch))
     }
 
     pub fn sign_in_command(self) -> &'static [&'static str] {
-        self.provider().sign_in_command()
+        self.provider().info().sign_in_command
     }
 
     pub fn sign_in_command_text(self) -> String {

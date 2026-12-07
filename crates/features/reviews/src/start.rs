@@ -233,7 +233,7 @@ impl<'a> Start<'a> {
             if PlanLimit::until(ctx.conn, other, now)?.is_some() {
                 return Ok(false);
             }
-            if other.provider().has_local_usage_hold() {
+            if other.provider().info().has_local_usage_hold {
                 if prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
                     .check(ctx.conn, "review", ctx.now, passes)?
                     .is_some()
@@ -262,7 +262,7 @@ impl<'a> Start<'a> {
                 plan_held = true;
             }
         }
-        if !plan_held && !cli.provider().has_local_usage_hold() {
+        if !plan_held && !cli.provider().info().has_local_usage_hold {
             if let Some(reset) =
                 prw_sessions::handover::Handover::agy_out_until(self.state_dir, &model, now)
             {
@@ -284,7 +284,7 @@ impl<'a> Start<'a> {
                 holds.push(hold("limit", Day::midnight(ctx.now)));
             }
         }
-        if cli.provider().has_local_usage_hold() {
+        if cli.provider().info().has_local_usage_hold {
             if let Some(held) = prw_usage::hold::Hold::new(self.state_dir, self.link, self.notifier)
                 .check(ctx.conn, "review", ctx.now, &passes)?
             {

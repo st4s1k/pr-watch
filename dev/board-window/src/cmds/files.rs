@@ -22,6 +22,7 @@ pub fn agy_brain_dir(home: &Path) -> PathBuf {
             || {
                 prw_core::cli::Cli::Agy
                     .provider()
+                    .info()
                     .brain_dir_in(home)
                     .unwrap_or_default()
             },

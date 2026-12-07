@@ -182,7 +182,7 @@ impl Machine {
                 continue;
             }
             installed += 1;
-            match cli.provider().signed_in(&state) {
+            match cli.provider().login_status(&state).problem() {
                 None => {
                     logged_in += 1;
                     s.say(format!("{}: logged in", cli.name()));

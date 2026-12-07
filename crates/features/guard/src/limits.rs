@@ -37,8 +37,15 @@ const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
 const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
 
 pub type CacheUsage = fn(&str, &str, &Path) -> Option<&'static str>;
-pub type RefRepo = fn(&Path) -> Option<String>;
+pub type Locate = fn(&Path) -> Option<Place>;
 pub type Tracked = fn(&Path) -> bool;
+
+pub enum Place {
+    Ref(String),
+    Watched(String),
+    Checkouts,
+    TicketNotes,
+}
 
 pub struct Limits {
     pub kind: Kind,
@@ -51,7 +58,7 @@ pub struct Limits {
     pub jira_keys: Vec<String>,
     pub prw: String,
     in_cache: CacheUsage,
-    in_ref: RefRepo,
+    locate: Locate,
     tracked: Tracked,
 }
 
@@ -60,7 +67,7 @@ impl Limits {
         cli: Cli,
         json: &str,
         in_cache: CacheUsage,
-        in_ref: RefRepo,
+        locate: Locate,
         tracked: Tracked,
     ) -> Result<Limits, Error> {
         let raw: Raw = serde_json::from_str(json).map_err(Error::Limits)?;
@@ -113,7 +120,7 @@ impl Limits {
             jira_keys: each_once(raw.jira_keys.into_iter().chain(lines_of(&raw.keys_file))),
             prw: raw.prw,
             in_cache,
-            in_ref,
+            locate,
             tracked,
         })
     }
@@ -144,7 +151,9 @@ impl Limits {
             return None;
         }
         let resolved = resolve(&expand(path), cwd);
-        let repo = (self.in_ref)(&resolved)?;
+        let Some(Place::Ref(repo)) = (self.locate)(&resolved) else {
+            return None;
+        };
         Some(format!(
             "it is a reference repo: use `prw read refs ls {repo} [<dir>]`, `prw read refs show {repo} <path>` or `prw read refs grep <pattern> {repo}`"
         ))
@@ -159,11 +168,20 @@ impl Limits {
                 return Error::NoGap(line);
             }
         }
-        if let Some(tail) = self.ref_repo_line(path, cwd) {
-            let _ = write!(line, "; {tail}");
-            return Error::NoGap(line);
+        match (self.locate)(&resolve(&expand(path), cwd)) {
+            Some(Place::Ref(_)) => {
+                if let Some(tail) = self.ref_repo_line(path, cwd) {
+                    let _ = write!(line, "; {tail}");
+                    return Error::NoGap(line);
+                }
+                Error::Refused(line)
+            }
+            Some(Place::Checkouts) => Error::KeptOff(format!(
+                "{path} is outside your folders; it holds every session's checkout: work in your own folder, {}",
+                self.folders[0].display()
+            )),
+            _ => Error::Refused(line),
         }
-        Error::Refused(line)
     }
 
     pub fn may_read(&self, path: &str, cwd: &Path) -> bool {

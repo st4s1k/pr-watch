@@ -96,8 +96,12 @@ impl StateDir {
         self.join("sessions").join(format!("{id}.reads"))
     }
 
+    pub fn tickets(&self) -> PathBuf {
+        self.join("tickets")
+    }
+
     pub fn ticket_work(&self, key: &TicketKey) -> PathBuf {
-        self.join("tickets").join(key.as_str())
+        self.tickets().join(key.as_str())
     }
 
     pub fn chat_folder(&self, id: &str) -> PathBuf {

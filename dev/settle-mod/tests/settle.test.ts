@@ -17,22 +17,27 @@ const started = (source: string, id = 's') => ({ session_id: id, source }) as ne
 function world(on: On, prints: string[], granted?: string[]) {
   const seen = {
     argv: [] as string[][], process: 0, clears: [] as string[], submits: [] as string[],
-    logs: [] as string[], stdin: [] as unknown[], registered: [] as string[], refuse: false, noProgram: false,
+    logs: [] as string[], stdin: [] as unknown[], registered: [] as string[], refuse: false, noProgram: false, refuseClear: false, during: undefined as (() => unknown) | undefined,
   }
   const resumed = new Set<string>()
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('turn.complete', () => ({ text: '' }))
+  on('turn.start', (_$, e) => ({ turnId: e.turnId }))
   on('session.root', () => ({ value: '/clone' }))
-  on('process.run', (_$, e) => {
+  on('process.run', async (_$, e) => {
     seen.argv.push([...e.argv])
     seen.process++
     if (e.argv[2] === 'stop') seen.stdin.push(e.init?.stdin)
     if (seen.noProgram) throw new Error('spawn failed')
     if (e.argv[2] !== 'resume') return ran(prints.shift() ?? '')
     const id = e.argv[4] ?? ''
+    await seen.during?.()
     return ran((granted && !granted.includes(id)) || resumed.has(id) ? '' : (resumed.add(id), 'resume\n'))
   })
-  on('command.run', (_$, e) => (seen.clears.push(e.command), {}))
+  on('command.run', (_$, e) => {
+    if (seen.refuseClear && e.command === 'clear') throw new Error('busy')
+    return (seen.clears.push(e.command), {})
+  })
   on('prompt.submit', (_$, e) => (seen.submits.push(e.text), { drop: 'test' }))
   on('command.register', (_$, e) => {
     if (seen.refuse) throw new Error('taken')
@@ -232,4 +237,95 @@ test('a turn with no start seen (a reload) sends the session id to settle stop',
   await $.turn.complete(turn)
   await clock.advance(500)
   expect(seen.stdin).toEqual([JSON.stringify({ session_id: 'sid' })])
+})
+
+const asked = (seen: { argv: string[][] }, word: string) => seen.argv.filter((a) => a[2] === word).length
+const begun = { text: 'a prompt', turnId: 't2' } as never
+
+test('a /clear still waiting behind a turn is not asked twice, and two clear starts in a row give one resume', async ($, on) => {
+  const { seen, clock } = world(on, ['clear\n', 'clear\n'])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.clears).toEqual(['clear'])
+  await $.turn.complete(turn) // the /clear still waits behind the turn that has just ended
+  await clock.advance(500)
+  expect(seen.clears).toEqual(['clear'])
+  expect(asked(seen, 'stop')).toBe(1)
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.classic.SessionStart(started('clear', 'b'))
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['resume'])
+})
+
+test('a refused /clear drops the wait: the next reply end asks again', async ($, on) => {
+  const { seen, clock } = world(on, ['clear\n', 'clear\n'])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  seen.refuseClear = true
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  seen.refuseClear = false
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(asked(seen, 'stop')).toBe(2)
+  expect(seen.clears).toEqual(['clear'])
+})
+
+test('a clear start drops the wait: the next reply end asks again', async ($, on) => {
+  const { seen, clock } = world(on, ['clear\n', ''])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.turn.complete(turn)
+  expect(asked(seen, 'stop')).toBe(2)
+})
+
+test('a turn that starts inside the wait cancels the resume', async ($, on) => {
+  const { seen, clock } = world(on, [])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.turn.start(begun)
+  await clock.advance(500)
+  expect(seen.submits).toEqual([])
+  expect(asked(seen, 'resume')).toBe(0)
+})
+
+test('a turn that starts while resume is being asked for cancels it', async ($, on) => {
+  const { seen, clock } = world(on, [])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  seen.during = () => $.turn.start(begun)
+  await clock.advance(500)
+  expect(seen.submits).toEqual([])
+})
+
+test('a timer from before the clear does not fire after it', async ($, on) => {
+  const { seen, clock } = world(on, ['clear\n', 'settle\n'])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.turn.complete(turn)
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.turn.complete(turn)
+  await $.classic.SessionStart(started('clear', 'b'))
+  await clock.advance(500)
+  expect(seen.clears).toEqual([])
+  expect(seen.submits).toEqual(['resume'])
+})
+
+test('a resume that finds another clear waiting sends nothing; that clear\'s start sends its own', async ($, on) => {
+  const { seen, clock } = world(on, ['clear\n'])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.turn.complete(turn)
+  await clock.advance(500)
+  expect(seen.submits).toEqual([])
+  await $.classic.SessionStart(started('clear', 'b'))
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['resume'])
 })

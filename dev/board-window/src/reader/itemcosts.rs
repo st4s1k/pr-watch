@@ -1,4 +1,5 @@
 use super::buildcosts::{self, Built, SessionSpan, TimeWindow};
+use super::estimate::{CostUnit, Estimate};
 use super::items::Item;
 use super::kept::BackfillMark;
 use super::quota;
@@ -356,9 +357,46 @@ pub struct ChartRow {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct History {
+    #[serde(default)]
+    pub unit: CostUnit,
     pub rows: Vec<ChartRow>,
     pub median: Option<f64>,
     pub last10: Option<f64>,
+}
+
+impl History {
+    pub fn empty(unit: CostUnit) -> Self {
+        Self {
+            unit,
+            ..Self::default()
+        }
+    }
+}
+
+struct RowValues {
+    estimate: Option<f64>,
+    real: Option<f64>,
+}
+
+fn row_values(r: &ItemCost, cost_unit: CostUnit, week_unit: Option<f64>) -> RowValues {
+    match cost_unit {
+        CostUnit::ClaudeWeekPct => RowValues {
+            estimate: pct(r.estimate_units, r.estimate_pct, week_unit),
+            real: pct(r.real_units, r.real_pct, week_unit),
+        },
+        CostUnit::Dollars => RowValues {
+            estimate: measured(r.estimate_usd),
+            real: measured(r.real_usd),
+        },
+        CostUnit::QuotaPct => RowValues {
+            estimate: measured(r.estimate_quota_pct),
+            real: measured(r.real_quota_pct),
+        },
+        CostUnit::Tokens => RowValues {
+            estimate: measured(r.estimate_units),
+            real: measured(r.real_units),
+        },
+    }
 }
 
 fn middle_of(rows: &[ChartRow]) -> Option<f64> {
@@ -366,28 +404,56 @@ fn middle_of(rows: &[ChartRow]) -> Option<f64> {
     (!xs.is_empty()).then(|| ShipTimes::median(&xs))
 }
 
-pub fn history(rec: &Costs, unit: Option<f64>) -> History {
+pub fn history_for(rec: &Costs, source: Step, unit: Option<f64>) -> History {
     let mut done: Vec<(&String, &ItemCost)> = rec
         .iter()
-        .filter(|(_, r)| !r.shipped.is_empty() && r.step() == Step::Subscription)
+        .filter(|(_, r)| !r.shipped.is_empty() && r.step() == source)
         .collect();
     done.sort_by(|a, b| a.1.shipped.cmp(&b.1.shipped));
-    let rows: Vec<ChartRow> = done[done.len().saturating_sub(SHOWN)..]
+    let shown = &done[done.len().saturating_sub(SHOWN)..];
+    let has_quota = source.is_agy_signin()
+        && shown.iter().any(|(_, r)| {
+            measured(r.real_quota_pct).is_some() || measured(r.estimate_quota_pct).is_some()
+        });
+    let cost_unit = Estimate::unit_of(source, has_quota);
+    let rows: Vec<ChartRow> = shown
         .iter()
-        .map(|(id, r)| ChartRow {
-            id: (*id).clone(),
-            size: r.size.clone(),
-            shipped: r.shipped.clone(),
-            estimate: pct(r.estimate_units, r.estimate_pct, unit),
-            real: pct(r.real_units, r.real_pct, unit),
-            error: error_pct(r.estimate_units, r.real_units),
+        .map(|(id, r)| {
+            let values = row_values(r, cost_unit, unit);
+            let error = match cost_unit {
+                CostUnit::ClaudeWeekPct => error_pct(r.estimate_units, r.real_units),
+                _ => error_pct(values.estimate, values.real),
+            };
+            ChartRow {
+                id: (*id).clone(),
+                size: r.size.clone(),
+                shipped: r.shipped.clone(),
+                estimate: values.estimate,
+                real: values.real,
+                error,
+            }
         })
         .collect();
     History {
+        unit: cost_unit,
         median: middle_of(&rows),
         last10: middle_of(&rows[rows.len().saturating_sub(RECENT)..]),
         rows,
     }
+}
+
+pub fn histories(rec: &Costs, unit: Option<f64>) -> BTreeMap<String, History> {
+    Step::ALL
+        .into_iter()
+        .filter_map(|step| {
+            let h = history_for(rec, step, unit);
+            (!h.rows.is_empty()).then(|| (step.short_name().to_string(), h))
+        })
+        .collect()
+}
+
+pub fn history(rec: &Costs, unit: Option<f64>) -> History {
+    history_for(rec, Step::Subscription, unit)
 }
 
 pub fn table(rec: &Costs, now: Timestamp, unit: Option<f64>) -> Vec<SizeRow> {
@@ -418,30 +484,19 @@ pub fn table(rec: &Costs, now: Timestamp, unit: Option<f64>) -> Vec<SizeRow> {
                     && (measured(r.real_quota_pct).is_some()
                         || measured(r.estimate_quota_pct).is_some())
             });
+        let cost_unit = Estimate::unit_of(source, has_quota);
         for size in SIZES {
             let rows: Vec<&ItemCost> = rec
                 .values()
                 .filter(recent)
                 .filter(|r| r.step() == source && r.size == size)
                 .collect();
-            let est_vals: Vec<f64> = rows
+            let values: Vec<RowValues> = rows
                 .iter()
-                .filter_map(|r| match source {
-                    Step::Subscription => pct(r.estimate_units, r.estimate_pct, unit),
-                    s if s.is_api() => measured(r.estimate_usd),
-                    _ if has_quota => measured(r.estimate_quota_pct),
-                    _ => measured(r.estimate_units),
-                })
+                .map(|r| row_values(r, cost_unit, unit))
                 .collect();
-            let real_vals: Vec<f64> = rows
-                .iter()
-                .filter_map(|r| match source {
-                    Step::Subscription => pct(r.real_units, r.real_pct, unit),
-                    s if s.is_api() => measured(r.real_usd),
-                    _ if has_quota => measured(r.real_quota_pct),
-                    _ => measured(r.real_units),
-                })
-                .collect();
+            let est_vals: Vec<f64> = values.iter().filter_map(|v| v.estimate).collect();
+            let real_vals: Vec<f64> = values.iter().filter_map(|v| v.real).collect();
             out.push(SizeRow {
                 source: source.short_name().into(),
                 size: size.into(),

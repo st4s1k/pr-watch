@@ -196,6 +196,10 @@ impl Step {
             Step::Agy(Pool::Gemini, Way::Api) => "Antigravity Gemini API",
         }
     }
+
+    pub fn from_short_name(name: &str) -> Option<Step> {
+        Self::ALL.into_iter().find(|step| step.short_name() == name)
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

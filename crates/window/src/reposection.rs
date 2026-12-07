@@ -63,9 +63,13 @@ impl ReposSection<'_> {
             } else {
                 ""
             };
-            ui.add_enabled_ui(!self.state.presses.is_flying(key), |ui| {
+            ui.add_enabled_ui(!self.state.presses.is_flying(key) && !view.review_off, |ui| {
                 let switch = widgets::switch(ui, &mut on, &repo.names.switch);
-                let switch = if hover.is_empty() { switch } else { switch.on_hover_text(hover) };
+                let switch = if hover.is_empty() {
+                    switch
+                } else {
+                    switch.on_hover_text(hover).on_disabled_hover_text(hover)
+                };
                 if switch.changed() {
                     asks.push(ToolAsk::Repos {
                         key: key.clone(),

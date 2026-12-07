@@ -1178,7 +1178,10 @@ impl App {
                     | CardAction::Queue { .. }
             );
             sessions_pressed |= matches!(action, CardAction::Session { .. });
-            repo_switched |= matches!(action, CardAction::RepoAutoReview { .. }) && result.is_ok();
+            repo_switched |= matches!(
+                action,
+                CardAction::RepoAutoReview { .. } | CardAction::AutoReview { .. }
+            ) && result.is_ok();
             review_now_pressed |= matches!(
                 action,
                 CardAction::ReviewNow { .. } | CardAction::ReviewResume { .. }
@@ -1234,7 +1237,8 @@ impl App {
                     | CardAction::ReviewResume { .. }
                     | CardAction::Ticket { .. }
                     | CardAction::Mine { .. }
-                    | CardAction::RepoAutoReview { .. } => {
+                    | CardAction::RepoAutoReview { .. }
+                    | CardAction::AutoReview { .. } => {
                         self.said.failed(Press::Card(action.keys()), why);
                     }
                 },

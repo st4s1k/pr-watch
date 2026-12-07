@@ -2075,3 +2075,177 @@ fn dev_edition_widget_pictures() {
         img.save(dir.join(format!("{slug}-{suffix}.png"))).unwrap();
     }
 }
+
+#[test]
+fn digs_session_and_log_open_inside_digs_pane() {
+    let mut read = populated_board_value();
+    read["sessions"] = json!({
+        "runner": [
+            {
+                "label": "dig",
+                "pid": "1234",
+                "minutes": 4,
+                "lane": "dig",
+                "cost": { "Err": "" },
+                "runs_on": { "Err": "" },
+                "step": "dig",
+                "step_words": "auditing",
+                "step_at": null,
+                "live": ""
+            }
+        ],
+        "yours": [],
+        "others": [],
+        "cleanup": [],
+        "bad": [],
+        "ps": null
+    });
+    read["log"] = json!({"Ok": ["12:00 dig started"]});
+    let mut board = Board::new(read);
+    board.tools = Some(common::watching::fresh("dev-digs-controls-tools"));
+    board.folded.clear();
+    board.digs = Some(vec![prw_dev::loops::digs::Dig {
+        topic: "deep-ux-sweep".into(),
+        brief: String::new(),
+        queued: String::new(),
+        tries: 0,
+        state: prw_dev::loops::digs::Dig::RUNNING.into(),
+    }]);
+
+    let mut harness = open_with_board("dev-digs-controls.json");
+    harness.state_mut().state.dev_panes.set_board(board);
+    harness.state_mut().focus_pane(Pane::Digs);
+    harness.run_steps(6);
+
+    let digs_rect = harness.state().pane_rect(Pane::Digs).unwrap();
+    harness
+        .query_all_by_label("Session")
+        .find(|n| digs_rect.contains(n.rect().center()))
+        .expect("Session button inside Digs pane")
+        .click();
+    harness.run_steps(6);
+    let close_rect = harness
+        .query_all_by_label("Close")
+        .find(|n| digs_rect.contains(n.rect().center()))
+        .expect("Digs Session button must open the session view inside Digs")
+        .rect();
+    assert!(digs_rect.contains(close_rect.center()));
+    if let Some(folder) = std::env::var_os("PRW_PICTURES") {
+        let dir = Path::new(&folder);
+        std::fs::create_dir_all(dir).unwrap();
+        harness
+            .render()
+            .unwrap()
+            .save(dir.join("digs-session.png"))
+            .unwrap();
+    }
+
+    harness
+        .query_all_by_label("Log")
+        .find(|n| digs_rect.contains(n.rect().center()))
+        .expect("Log button inside Digs pane")
+        .click();
+    harness.run_steps(6);
+    assert!(
+        harness
+            .query_all_by_label("12:00 dig started")
+            .any(|n| digs_rect.contains(n.rect().center())),
+        "Digs Log button must open the log fold inside Digs"
+    );
+    if let Some(folder) = std::env::var_os("PRW_PICTURES") {
+        let dir = Path::new(&folder);
+        harness
+            .render()
+            .unwrap()
+            .save(dir.join("digs-log.png"))
+            .unwrap();
+    }
+}
+
+#[test]
+fn runners_session_opens_inside_runners_pane() {
+    let mut read = populated_board_value();
+    read["runners"]["queue"] = json!({
+        "Ok": {
+            "running": true,
+            "state": "Building",
+            "paused": null,
+            "stopped": null,
+            "bugs_wait": 0,
+            "building": {
+                "item": "Add dark mode toggle",
+                "minutes": 15,
+                "seconds": 900,
+                "ran": 900,
+                "stage": "Build",
+                "label": "app-build",
+                "pid": "1042",
+                "cost": { "Err": "" }
+            },
+            "ship": null
+        }
+    });
+    read["sessions"] = json!({
+        "runner": [
+            {
+                "label": "app-build",
+                "pid": "1042",
+                "minutes": 14,
+                "lane": "",
+                "cost": { "Err": "" },
+                "runs_on": { "Err": "" },
+                "step": "build",
+                "step_words": "running tests",
+                "step_at": null,
+                "live": ""
+            }
+        ],
+        "yours": [],
+        "others": [],
+        "cleanup": [],
+        "bad": [],
+        "ps": null
+    });
+    let mut harness = open_with_board("dev-runners-session.json");
+    harness
+        .state_mut()
+        .state
+        .dev_panes
+        .set_board(Board::new(read));
+    harness.state_mut().focus_pane(Pane::Runners);
+    harness.run_steps(6);
+
+    let runners_rect = harness.state().pane_rect(Pane::Runners).unwrap();
+    let session_btn = harness
+        .query_all_by_label("Session")
+        .find(|n| runners_rect.contains(n.rect().center()) && !n.accesskit_node().is_disabled())
+        .expect("enabled Session button inside Runners pane");
+    session_btn.click();
+    harness.run_steps(6);
+    let close_rect = harness
+        .query_all_by_label("Close")
+        .find(|n| runners_rect.contains(n.rect().center()))
+        .expect("Runners Session view must draw inside Runners pane")
+        .rect();
+    assert!(
+        runners_rect.contains(close_rect.center()),
+        "Runners Session view ({close_rect:?}) must draw inside Runners pane ({runners_rect:?})"
+    );
+}
+
+#[test]
+fn topics_pane_snapshot() {
+    let mut harness = open_with_board("dev-topics-snapshot.json");
+    harness.state_mut().focus_pane(Pane::Topics);
+    harness.run_steps(6);
+    assert!(harness.state().on_screen(Pane::Topics));
+    if let Some(folder) = std::env::var_os("PRW_PICTURES") {
+        let dir = Path::new(&folder);
+        std::fs::create_dir_all(dir).unwrap();
+        harness
+            .render()
+            .unwrap()
+            .save(dir.join("topics-pane.png"))
+            .unwrap();
+    }
+}

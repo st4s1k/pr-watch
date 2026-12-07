@@ -6,14 +6,13 @@ use crate::nosession::NoSession;
 use crate::parts::callout;
 use crate::pausewhy;
 use crate::read::{
-    holds, lanes, runner as runner_of, runner_session, sessions, shares as shares_of,
-    usage as usage_of,
+    holds, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of,
 };
 use crate::reader::runner::State;
 use crate::reader::shares::Shares;
 use crate::rowstate::RowState;
 use crate::run::{cmd, Cmd};
-use crate::sessionview::Target;
+use crate::sessionview::{Target, View};
 use crate::settings::settings;
 use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::Board;
@@ -117,6 +116,7 @@ pub fn body(ui: &mut Ui, b: &mut Board) {
     });
     now(ui, b);
     band(ui, b);
+    View::under(ui, b, "runners");
 }
 
 pub fn runners(ui: &mut Ui, b: &mut Board) {
@@ -136,6 +136,7 @@ pub fn runners(ui: &mut Ui, b: &mut Board) {
                 |_, _| {},
                 settings,
             );
+            View::under(ui, b, "runners");
         },
     );
 }
@@ -420,10 +421,7 @@ fn row_buttons(
     }
     if Controls::quiet_why(ui, b, Icon::Sessions, "Session", owner, why, vec![]) {
         if let Some(s) = runner_session(&b.read, lane) {
-            if let Some(l) = lanes(&b.read).iter().find(|l| l.key == lane) {
-                b.folded.remove(l.title);
-            }
-            b.open_session(lane, Target::of_runner(&s));
+            b.open_session("runners", Target::of_runner(&s));
         }
     }
 }

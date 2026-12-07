@@ -21,6 +21,16 @@ impl<'a> PanelBar<'a> {
         text(&self.answer["update"]["version"]).to_string()
     }
 
+    pub fn cli_source(&self) -> Value {
+        let source = &self.answer["cliSource"];
+        let label = text(&source["label"]);
+        if label.is_empty() {
+            return json!({"label": "", "hover": []});
+        }
+        let hover: Vec<&str> = list(&source["hover"]).iter().map(text).collect();
+        json!({"label": label, "hover": hover})
+    }
+
     pub fn pause_note(&self) -> Value {
         let watcher = &self.answer["watcher"];
         let Some(seconds) = watcher["pauseNote"]["interval"].as_i64() else {

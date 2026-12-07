@@ -196,6 +196,36 @@ impl Bars<'_> {
         }
     }
 
+    fn cli_source(&self, ui: &mut Ui) {
+        let Some(cli) = self
+            .app
+            .state
+            .panel
+            .answer
+            .as_ref()
+            .map(|a| &a.cli_source)
+            .filter(|c| !c.label.is_empty())
+        else {
+            return;
+        };
+        Self::source_label(ui, &cli.label, &cli.hover);
+    }
+
+    fn source_label(ui: &mut Ui, label: &str, hover: &[String]) {
+        let t = theme::tokens(ui.ctx());
+        let response = ui.add(
+            egui::Label::new(
+                RichText::new(label)
+                    .size(theme::STATUS_TEXT)
+                    .color(t.on_chrome_muted),
+            )
+            .sense(Sense::hover()),
+        );
+        if !hover.is_empty() {
+            widgets::tooltip(response, &hover.join("\n"));
+        }
+    }
+
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
@@ -705,6 +735,7 @@ impl Bars<'_> {
                     self.failure(ui);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         self.version(ui);
+                        self.cli_source(ui);
                         let answer = self.app.state.queue.answer.as_ref();
                         let bars = answer.into_iter().flat_map(|a| a.queues.iter().rev());
                         let mut pressed = false;

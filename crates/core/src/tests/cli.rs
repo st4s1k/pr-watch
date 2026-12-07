@@ -439,3 +439,87 @@ fn claude_login_status_caches_account_label_without_respawning() {
     assert_eq!(runs_before_clear, 1);
     assert_eq!(runs_after_clear, 2);
 }
+
+#[test]
+fn source_words_setting_antigravity_gives_antigravity() {
+    let settings = Settings::from(json!({"sessions": {"cli": "agy"}}));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    assert_eq!(words.label, "Antigravity");
+}
+
+#[test]
+fn source_words_setting_claude_gives_claude_code() {
+    let settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    assert_eq!(words.label, "Claude Code");
+}
+
+#[test]
+fn source_words_only_antigravity_signed_in_gives_antigravity() {
+    let settings = Settings::from(json!({}));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|cli| cli == Cli::Agy);
+    assert_eq!(words.label, "Antigravity");
+}
+
+#[test]
+fn source_words_no_setting_both_signed_in_gives_claude_code() {
+    let settings = Settings::from(json!({}));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    assert_eq!(words.label, "Claude Code");
+}
+
+#[test]
+fn source_words_rule_to_other_cli_shows_both_with_default_first() {
+    let settings = Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"session": "review", "cli": "agy", "model": "gemini-4-neon"}
+            ]
+        }
+    }));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    assert_eq!(words.label, "Claude Code + Antigravity");
+}
+
+#[test]
+fn source_words_rule_to_signed_out_cli_keeps_default_alone() {
+    let settings = Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"session": "review", "cli": "agy"}
+            ]
+        }
+    }));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|cli| cli == Cli::Claude);
+    assert_eq!(words.label, "Claude Code");
+}
+
+#[test]
+fn source_words_hover_lists_each_started_kind_with_cli_and_model() {
+    let settings = Settings::from(json!({
+        "sessions": {
+            "cli": "claude",
+            "provider_rules": [
+                {"session": "review", "cli": "agy", "model": "gemini-4-neon"}
+            ]
+        }
+    }));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    assert_eq!(words.hover.len(), Kind::STARTED.len());
+    assert!(
+        words
+            .hover
+            .contains(&"Review: Antigravity, gemini-4-neon".to_string()),
+        "{:?}",
+        words.hover
+    );
+    assert!(
+        words
+            .hover
+            .contains(&"Fix: Claude Code, default model".to_string()),
+        "{:?}",
+        words.hover
+    );
+}

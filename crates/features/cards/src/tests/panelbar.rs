@@ -216,3 +216,23 @@ fn provider_note_says_the_new_provider_is_signed_in_and_names_the_default() {
     );
     assert!(bar(&quiet())["providerNote"].is_null());
 }
+
+#[test]
+fn cli_source_forwards_label_and_hover_and_defaults_empty() {
+    assert_eq!(
+        bar(&quiet())["cliSource"],
+        json!({"label": "", "hover": []})
+    );
+    let mut with_source = quiet();
+    with_source["cliSource"] = json!({
+        "label": "Claude Code + Antigravity",
+        "hover": ["Review: Antigravity, gemini-4-neon", "Fix: Claude Code, default model"],
+    });
+    assert_eq!(
+        bar(&with_source)["cliSource"],
+        json!({
+            "label": "Claude Code + Antigravity",
+            "hover": ["Review: Antigravity, gemini-4-neon", "Fix: Claude Code, default model"],
+        })
+    );
+}

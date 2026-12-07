@@ -291,8 +291,13 @@ impl Board {
                 self.holds.over(&mut read);
                 chart::Chart::fill(&mut read);
                 self.read = Arc::new(read);
-                self.topics = None;
-                self.digs = None;
+                if let Some(tools) = self.tools.as_deref() {
+                    self.topics = Some(topics::open(tools));
+                    self.digs = Some(crate::loops::digs::Real::at(tools).in_order());
+                } else {
+                    self.topics = None;
+                    self.digs = None;
+                }
                 self.undo.clear();
                 self.read_failed = false;
                 if !self.holds.any() {

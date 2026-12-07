@@ -1,5 +1,6 @@
 use crate::common;
 
+use common::plus::plus;
 use common::watching::{window, Watching, CHAT_WORLD};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -75,14 +76,13 @@ fn with_one_tab_the_title_is_the_only_chat_label() {
 }
 
 #[test]
-fn with_one_tab_hide_and_new_chat_stay_reachable() {
+fn with_one_tab_close_and_new_chat_stay_reachable() {
     let mut harness = dock(&world());
-    harness.get_by_label(&format!("Hide {TITLE}")).click();
+    harness.get_by_label(&format!("Close {TITLE}")).click();
     harness.run_steps(4);
-    assert_eq!(tabs(&harness), 0);
+    assert!(!harness.state().on_screen(Pane::Chat));
     harness.state_mut().open_chat(ChatUse::ticket("SHOP-4664"));
     harness.run_steps(10);
-    harness.get_by_label("New chat").click();
-    harness.run_steps(10);
+    plus(&mut harness);
     assert_eq!(tabs(&harness), 2);
 }

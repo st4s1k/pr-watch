@@ -1,5 +1,6 @@
 use crate::common;
 
+use common::plus::plus;
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -65,13 +66,14 @@ fn hiding_a_tab_posts_nothing_and_the_cards_chat_brings_it_back() {
     let (prw, seen) = Watching::new();
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    opened(&mut harness, ChatUse::clean());
     harness.get_by_label("Hide Chat \u{b7} SHOP-4664").click();
     harness.run_steps(4);
-    assert_eq!(tabs(&harness), 0);
+    assert_eq!(tabs(&harness), 1);
     assert_eq!(posted(&seen, "/api/chat/close"), [] as [Value; 0]);
     assert_eq!(posted(&seen, "/api/chat/stop"), [] as [Value; 0]);
     opened(&mut harness, ChatUse::ticket("SHOP-4664"));
-    assert_eq!(tabs(&harness), 1);
+    assert_eq!(tabs(&harness), 2);
     let back = harness.state().state.chats.current().unwrap();
     assert_eq!(back.id.as_deref(), Some("ab12cd34"));
     assert!(shown(&harness, OLD), "its thread is back");
@@ -109,16 +111,14 @@ fn plus_opens_a_new_tab_with_no_context() {
     let (prw, seen) = Watching::new();
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::ticket("SHOP-4664"));
-    harness.get_by_label("New chat").click();
-    harness.run_steps(10);
+    plus(&mut harness);
     assert_eq!(tabs(&harness), 2);
     assert_eq!(harness.state().state.chats.picked, 1);
     assert_eq!(
         posted(&seen, "/api/chat/open").last(),
         Some(&json!({"args": {}}))
     );
-    harness.get_by_label("New chat").click();
-    harness.run_steps(10);
+    plus(&mut harness);
     assert_eq!(tabs(&harness), 3, "a clean chat always opens a tab");
 }
 

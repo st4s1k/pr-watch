@@ -73,7 +73,7 @@ list. On top of your settings the launch allows only PR Watch's own command. Its
 and the `prw` words in it are advice. Its name follows the one name rule, with its stage last. A Ticket chat is
 `<ticket>-<repo>-ticket-chat` and a PR chat is `<ticket>-<repo>-<number>-pr-chat`. The New ticket chat stays
 `<id>-chat`, and Ask PR Watch is `app-chat`. Opening a chat starts nothing, and your first message starts its session.
-"End chat session" shows only while that session runs. The bottom box speaks only to the chat's session, and its
+"End chat session" showed only while that session ran (the button went on 2026-12-07). The bottom box speaks only to the chat's session, and its
 placeholder names it. It never answers a work session's question. Such a question is a bubble with its asker's name
 and its own answer row, the same part as the card's. The recommended answer is a button, and a field takes another
 answer. An amber line over the box shows while an open question is out of view. A told session that asked back is

@@ -4273,7 +4273,7 @@ mod reviews_private_closes {
 
         let end = run("self-end", &["--file", &file]);
         assert_eq!(end.code, 0, "{}", end.err);
-        assert!(end.out.contains("1 open finding"), "{}", end.out);
+        assert!(end.out.contains("1 open, 0 already there"), "{}", end.out);
     }
 
     #[test]
@@ -4405,7 +4405,7 @@ mod reviews_private_closes {
 
         let out = pass(&w, &remote.head, 5, &json!([]));
         assert_eq!(state_of_f1(&w), "done");
-        assert!(out.contains("0 open finding(s)"), "{out}");
+        assert!(out.contains("0 open, "), "{out}");
     }
 
     #[test]
@@ -7635,8 +7635,11 @@ mod review_words {
 
     #[test]
     fn a_finding_already_there_holds_no_ready_to_merge() {
-        let (out, card) = pass_with(&[private::finding("Old", &json!({"existing": true}))]);
-        assert!(out.contains("0 open finding(s)"), "{out}");
+        let (out, card) = pass_with(&[
+            private::finding("Old", &json!({"existing": true})),
+            private::finding("Older", &json!({"existing": true, "line": 2})),
+        ]);
+        assert!(out.contains("0 open, 2 already there"), "{out}");
         assert_eq!(card["review"]["findings"][0]["existing"], true, "{card:#}");
         assert!(point_one(&card).is_empty(), "{card:#}");
         assert!(
@@ -7648,7 +7651,7 @@ mod review_words {
     #[test]
     fn a_finding_on_a_changed_line_holds_ready_to_merge() {
         let (out, card) = pass_with(&[private::finding("New", &json!({}))]);
-        assert!(out.contains("1 open finding(s)"), "{out}");
+        assert!(out.contains("1 open, "), "{out}");
         assert_eq!(point_one(&card).len(), 1, "{card:#}");
     }
 
@@ -7658,7 +7661,7 @@ mod review_words {
             private::finding("Old", &json!({"existing": true})),
             private::finding("New", &json!({"line": 2})),
         ]);
-        assert!(out.contains("1 open finding(s)"), "{out}");
+        assert!(out.contains("1 open, 1 already there"), "{out}");
         let held = point_one(&card);
         assert_eq!(held.len(), 1, "{card:#}");
         assert_eq!(held[0]["n"], 1, "{card:#}");
@@ -7720,7 +7723,7 @@ mod review_words {
     #[test]
     fn a_finding_agreed_in_a_pass_that_leaves_it_out_is_done() {
         let (out, w) = recheck_that_agrees(&[]);
-        assert!(out.ends_with("0 open finding(s)\n"), "{out}");
+        assert!(out.ends_with("0 open, 0 already there\n"), "{out}");
         assert_eq!(state_of(&w, "item", &format!("%{F1}")), "done");
     }
 
@@ -7729,7 +7732,7 @@ mod review_words {
         let again = private::finding("Rename it", &json!({"earlier": F1}));
         let (out, w) = recheck_that_agrees(&[again]);
         assert!(
-            out.ends_with(&format!("1 open finding(s): {F1} (Agreed)\n")),
+            out.ends_with(&format!("1 open, 0 already there: {F1} (Agreed)\n")),
             "{out}"
         );
         assert_eq!(state_of(&w, "item", &format!("%{F1}")), "agreed");

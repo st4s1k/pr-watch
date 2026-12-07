@@ -72,7 +72,8 @@ impl<'a> Worked<'a> {
             }
         }
         if keys.is_empty() && !session.key.is_empty() {
-            keys.push(session.key.to_string());
+            let ticket = session.key.ticket().map(ToString::to_string);
+            keys.push(ticket.unwrap_or_else(|| session.key.to_string()));
         }
         keys
     }
@@ -105,6 +106,14 @@ impl<'a> Worked<'a> {
 
     fn source(session: &Record, key: &str) -> String {
         format!("jira-worklog:{}", Self::note_key(session, key))
+    }
+
+    fn recovered(&self, session: &Record, key: &str) {
+        prw_errors::Record::recovered(self.state_dir, &Self::source(session, key));
+        if session.key.ticket().is_some_and(|own| own.as_str() == key) {
+            let unit = Self::source(session, &session.key.to_string());
+            prw_errors::Record::recovered(self.state_dir, &unit);
+        }
     }
 
     fn post(
@@ -194,7 +203,7 @@ impl<'a> Worked<'a> {
                             ));
                         }
                     }
-                    prw_errors::Record::recovered(self.state_dir, &name);
+                    self.recovered(session, key);
                 }
                 Err(fail) => {
                     let mut error = Report::new(&name, "error", &what);

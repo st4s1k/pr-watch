@@ -14,6 +14,7 @@ num-traits.workspace = true
 prw-core.workspace = true
 prw-pr.workspace = true
 prw-settings.workspace = true
+rusqlite.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]

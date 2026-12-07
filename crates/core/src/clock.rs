@@ -243,13 +243,41 @@ pub fn when(secs: i64, now: i64) -> String {
         0 => at,
         1 => format!("yesterday {at}"),
         -1 => format!("tomorrow {at}"),
-        far if far.abs() < 7 => format!("{} {at}", WEEKDAYS[weekday(day)]),
+        far if far.abs() < 7 => format!("{} {at}", WEEKDAYS[weekday_index(day)]),
         _ => format!("{} {at}", dated(day, then)),
     }
 }
 
-fn weekday(day: i64) -> usize {
+fn weekday_index(day: i64) -> usize {
     usize::try_from((day + 3).rem_euclid(7)).unwrap_or_default()
+}
+
+pub fn weekday(text: &str) -> Option<String> {
+    chrono::DateTime::parse_from_rfc3339(text)
+        .ok()
+        .map(|when| when.format("%a %-d %b").to_string())
+}
+
+pub fn short_date(text: &str, now: i64) -> Option<String> {
+    let now_year = Civil::of_days((now + local_offset(now)).div_euclid(DAY)).year;
+    if let Ok(when) = chrono::DateTime::parse_from_rfc3339(text) {
+        let year = i64::from(chrono::Datelike::year(&when));
+        let fmt = if year == now_year {
+            "%-d %b"
+        } else {
+            "%-d %b %Y"
+        };
+        return Some(when.format(fmt).to_string());
+    }
+    let secs = parse(text)?;
+    let civil = Civil::of_days(secs.div_euclid(DAY));
+    let month = MONTHS[usize::try_from(civil.month).ok()?.checked_sub(1)?];
+    let short_month = if month == "Sept" { "Sep" } else { month };
+    if civil.year == now_year {
+        Some(format!("{} {short_month}", civil.day))
+    } else {
+        Some(format!("{} {short_month} {}", civil.day, civil.year))
+    }
 }
 
 fn month_name(month: i64) -> &'static str {
@@ -277,7 +305,7 @@ pub fn day_name(secs: i64, now: i64) -> String {
     match then - day {
         0 => "Today".into(),
         1 => "Yesterday".into(),
-        _ => format!("{} {}", WEEKDAYS_LONG[weekday(day)], dated(day, then)),
+        _ => format!("{} {}", WEEKDAYS_LONG[weekday_index(day)], dated(day, then)),
     }
 }
 
@@ -289,7 +317,7 @@ pub fn long(secs: i64) -> String {
     } = Civil::of_days(day);
     format!(
         "{} {number} {} {}",
-        WEEKDAYS[weekday(day)],
+        WEEKDAYS[weekday_index(day)],
         month_name(month),
         clock_of(moment)
     )

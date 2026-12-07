@@ -45,6 +45,7 @@ pub struct Shared {
     pub quit: watch::Sender<bool>,
     pub app: Arc<crate::appwatch::AppWatch>,
     pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
+    pub history_turn: tokio::sync::Mutex<()>,
 }
 
 #[derive(Clone)]
@@ -100,6 +101,7 @@ impl App {
             quit,
             app,
             sign_in: Mutex::new(BTreeMap::new()),
+            history_turn: tokio::sync::Mutex::default(),
         });
         let local = App {
             shared: Arc::clone(&shared),

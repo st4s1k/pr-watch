@@ -1,7 +1,6 @@
 use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use chrono::DateTime;
 use prw_core::clock;
 use prw_core::statedir::StateDir;
 use prw_core::store::Connection;
@@ -342,9 +341,7 @@ fn ident(sprint: &Value) -> String {
 }
 
 fn day(text: &Value) -> Option<String> {
-    DateTime::parse_from_rfc3339(text.as_str()?)
-        .ok()
-        .map(|when| when.format("%a %-d %b").to_string())
+    text.as_str().and_then(clock::weekday)
 }
 
 struct Unit<'a> {

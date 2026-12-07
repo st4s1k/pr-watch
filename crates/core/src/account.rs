@@ -13,5 +13,10 @@ pub trait Account: Send + Sync {
     fn signed_in(&self, host: &str) -> bool;
     fn unreachable(&self, host: &str) -> bool;
     fn visible(&self, host: &str) -> Result<String, GithubError>;
-    fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, GithubError>;
+    fn searched(
+        &self,
+        host: &str,
+        query: &str,
+        fields: &[&'static str],
+    ) -> Result<String, GithubError>;
 }

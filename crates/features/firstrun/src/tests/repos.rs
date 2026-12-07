@@ -61,11 +61,13 @@ fn the_repos_you_worked_in_come_from_your_two_searches_busiest_first() {
     let mut account = MockAccount::new();
     account
         .expect_searched()
-        .withf(|_, query, date| query.starts_with("is:pr author:@me") && date == "created_at")
+        .withf(|_, query, fields| query.starts_with("is:pr author:@me") && fields == ["created_at"])
         .returning(move |_, _, _| Ok(opened.clone()));
     account
         .expect_searched()
-        .withf(|_, query, date| query.starts_with("is:pr reviewed-by:@me") && date == "updated_at")
+        .withf(|_, query, fields| {
+            query.starts_with("is:pr reviewed-by:@me") && fields == ["updated_at"]
+        })
         .returning(move |_, _, _| Ok(reviewed.clone()));
 
     let worked = Worked::of_host(&account, "github.com", now).expect("the list");

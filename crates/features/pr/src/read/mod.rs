@@ -5,6 +5,8 @@ mod node;
 mod query;
 mod repo;
 
+pub use node::Node;
+
 use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};

@@ -761,7 +761,9 @@ mod github_owner_repo {
             .expect("no answer");
         assert_eq!(away.reach, Reach::Offline);
         assert_eq!(
-            github.searched("git.x.com", "is:pr", "created_at").unwrap(),
+            github
+                .searched("git.x.com", "is:pr", &["created_at"])
+                .unwrap(),
             "u\t2026-11-01\n".to_string()
         );
         assert_eq!(

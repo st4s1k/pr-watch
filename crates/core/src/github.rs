@@ -889,7 +889,10 @@ impl Account for GhCli {
         .err()
     }
 
-    fn searched(&self, host: &str, query: &str, date: &str) -> Result<String, Error> {
+    fn searched(&self, host: &str, query: &str, fields: &[&'static str]) -> Result<String, Error> {
+        let mut cols = vec![".repository_url".to_string()];
+        cols.extend(fields.iter().map(|field| format!(".{field}")));
+        let jq = format!(".items[] | [{}] | @tsv", cols.join(", "));
         self.read_on(
             host,
             &[
@@ -903,7 +906,7 @@ impl Account for GhCli {
                 "-f",
                 "per_page=100",
                 "--jq",
-                &format!(".items[] | [.repository_url, .{date}] | @tsv"),
+                &jq,
             ],
         )
         .map_err(brief_error)

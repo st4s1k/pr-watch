@@ -13,6 +13,7 @@ impl Tips {
         ("Mark all seen", "", "Empties this lane's Done. What finishes after this shows again."),
         ("Mark all seen", "notifications", "Hides these notifications. A new one shows again."),
         ("Clear done", "", "Takes the errors marked done off this list."),
+        ("Check now", "", "Read PR Watch's errors now, not in up to 10 minutes. A triage starts only if new errors came in."),
         ("Urgent", "", "Builds next in its lane, past the App bugs wait and the usage gate. A build in flight goes on; the week's limit still holds it."),
         ("High", "", "Builds first in its lane, past the App bugs wait. The usage gate and a pause still hold it."),
         ("Medium", "", "The usual priority: built in queue order."),

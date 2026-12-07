@@ -5,6 +5,7 @@ use super::lanes::{stamp_at, text as after_stamp};
 use super::when::When;
 use super::Kept;
 use crate::cmds::devhome::DevHome;
+use crate::errors::watch::{CHECKED, CHECKED_SHOWN, CHECK_FRESH, CHECK_NOW};
 use crate::watchdog::flowlook::{FlowLook, FILE as FLOW_FILE};
 use crate::Error;
 use jiff::Zoned;
@@ -131,6 +132,16 @@ pub struct Errors {
     pub none_yet: bool,
     #[serde(default)]
     pub bad: Vec<String>,
+    #[serde(default)]
+    pub checking: bool,
+    #[serde(default)]
+    pub no_new: bool,
+}
+
+#[derive(Deserialize)]
+struct Checked {
+    at: String,
+    new: usize,
 }
 
 type Entry = Map<String, Value>;
@@ -358,6 +369,41 @@ fn flow_rows(kept: &mut Kept, tools: &Path, now: &Zoned) -> Vec<ErrorRow> {
         .collect()
 }
 
+fn check_state(kept: &mut Kept, tools: &Path, now: &Zoned, bad: &mut Vec<String>) -> (bool, bool) {
+    let state = DevHome::of(tools).join("state");
+    let checking = if let Some(text) = kept.read(&state.join(CHECK_NOW)) {
+        if let Some(at) = iso(text.trim()) {
+            now.timestamp().duration_since(at).as_secs_f64() < CHECK_FRESH
+        } else {
+            bad.push(format!("Errors: state/{CHECK_NOW} is not a time"));
+            false
+        }
+    } else {
+        false
+    };
+    let no_new = if let Some(text) = kept.read(&state.join(CHECKED)) {
+        match serde_json::from_str::<Checked>(&text) {
+            Ok(c) => {
+                if let Some(at) = iso(&c.at) {
+                    !checking
+                        && c.new == 0
+                        && now.timestamp().duration_since(at).as_secs_f64() < CHECKED_SHOWN
+                } else {
+                    bad.push(format!("Errors: state/{CHECKED} has no valid time"));
+                    false
+                }
+            }
+            Err(e) => {
+                bad.push(format!("Errors: state/{CHECKED} is not JSON: {e}"));
+                false
+            }
+        }
+    } else {
+        false
+    };
+    (checking, no_new)
+}
+
 pub fn read(
     kept: &mut Kept,
     tools: &Path,
@@ -367,6 +413,8 @@ pub fn read(
 ) -> Result<Errors, Error> {
     let path = DevHome::of(tools).join("state/errors.json");
     let flow = flow_rows(kept, tools, now);
+    let mut bad = vec![];
+    let (checking, no_new) = check_state(kept, tools, now, &mut bad);
     let Some(file) = kept.read(&path) else {
         return if path.exists() {
             Err(Error::Unread("state/errors.json cannot be read".into()))
@@ -375,7 +423,9 @@ pub fn read(
                 none_yet: flow.is_empty(),
                 counts: counts_of(&flow, now),
                 rows: flow,
-                ..Errors::default()
+                bad,
+                checking,
+                no_new,
             })
         };
     };
@@ -385,7 +435,6 @@ pub fn read(
         .as_array()
         .ok_or_else(|| Error::Unread("state/errors.json is not a list".into()))?;
     let entries: Vec<Entry> = list.iter().filter_map(|e| e.as_object().cloned()).collect();
-    let mut bad = vec![];
     if entries.len() < list.len() {
         bad.push(format!(
             "Errors: {} of state/errors.json's entries are no records",
@@ -464,6 +513,8 @@ pub fn read(
         counts: counts_of(&rows, now),
         rows,
         bad,
+        checking,
+        no_new,
     })
 }
 

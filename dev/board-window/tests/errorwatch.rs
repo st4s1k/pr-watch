@@ -84,8 +84,12 @@ impl Made {
     }
 
     fn take(&mut self, minutes: i64) -> Vec<String> {
+        self.take_as(minutes, false)
+    }
+
+    fn take_as(&mut self, minutes: i64, check_now: bool) -> Vec<String> {
         self.minutes = minutes;
-        let taken = ErrorWatch::take(self);
+        let taken = ErrorWatch::take(self, check_now);
         self.minutes = 0;
         taken
             .iter()
@@ -167,6 +171,9 @@ impl WatchWorld for Made {
     }
     fn runner_errors(&mut self) -> Option<Vec<Value>> {
         self.runner.clone()
+    }
+    fn request_check(&mut self) {
+        self.files.insert("errors-check-now".into(), "now".into());
     }
     fn print(&mut self, line: &str) {
         self.out.push(line.into());
@@ -416,7 +423,7 @@ fn each_record_taken_keeps_the_version_pr_watch_wrote_on_it_else_none() {
         bare,
         record("d", json!({"version": "v1.150.0"})),
     ];
-    let taken = ErrorWatch::take(&mut k);
+    let taken = ErrorWatch::take(&mut k, false);
     let versions = [json!("v1.156.3"), Value::Null, json!("v1.150.0")];
     assert_eq!(
         taken
@@ -751,4 +758,31 @@ fn the_real_world_queues_one_that_came_back_in_this_process() {
         (&json!("back"), &json!(AGAIN), &json!("v1.156.0"))
     );
     assert!(!made.q.tools.join("state/.errors-told.json.lock.d").exists());
+}
+
+#[test]
+fn check_now_writes_request_file_and_prints_nothing() {
+    let made = queueworld::ready("check-now-cli");
+    let mut w = Real::at(&made.q.tools);
+    ErrorWatch::run(&mut w, &words(&["--check-now"]));
+    assert!(w.out.is_empty() && w.errs.is_empty());
+    let path = made.q.tools.join("state/errors-check-now");
+    assert!(path.is_file());
+    assert_ne!(fs::read_to_string(&path).unwrap().trim(), "");
+}
+
+#[test]
+fn take_with_check_now_skips_every_spacing_but_keeps_other_rules() {
+    let mut w = Made::new();
+    w.records = vec![record("a", json!({}))];
+    assert_eq!(w.take(0), Vec::<String>::new());
+    w.records.push(record("b", json!({})));
+    assert_eq!(w.take(0), vec!["b"]);
+    w.records.push(record("c", json!({})));
+    assert_eq!(w.take(2), Vec::<String>::new());
+    assert_eq!(w.take_as(2, true), vec!["c"]);
+    assert_eq!(w.take_as(3, true), Vec::<String>::new());
+    w.records.push(record("d", json!({})));
+    w.health = Some(json!({"green": false, "at": "2026-10-06T20:03:00Z"}));
+    assert_eq!(w.take_as(3, true), Vec::<String>::new());
 }

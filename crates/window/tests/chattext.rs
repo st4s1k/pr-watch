@@ -569,6 +569,7 @@ fn bare_addresses_keys_and_repo_numbers_become_links() {
     let links = ChatLinks {
         jira: "https://j.example".into(),
         repos: [("accounts".into(), "https://github.com/o/accounts".into())].into(),
+        projects: vec!["ABC".into()],
     };
     let linked = |line: &str| -> Vec<(String, String)> {
         links
@@ -586,33 +587,36 @@ fn bare_addresses_keys_and_repo_numbers_become_links() {
         )]
     );
     assert_eq!(
-        linked("API-6085 and (accounts#197)."),
+        linked("ABC-12 and (accounts#197)."),
         [
-            pair("API-6085", "https://j.example/browse/API-6085"),
+            pair("ABC-12", "https://j.example/browse/ABC-12"),
             pair("accounts#197", "https://github.com/o/accounts/pull/197"),
         ]
     );
     let none = Vec::<(String, String)>::new();
-    assert_eq!(linked("`https://example.com API-6085 accounts#197`"), none);
-    assert_eq!(linked("other#197 feature/API-6085 API-6085-fix"), none);
+    assert_eq!(linked("`https://example.com ABC-12 accounts#197`"), none);
+    assert_eq!(linked("other#197 feature/ABC-12 ABC-12-fix"), none);
     assert_eq!(
-        linked("[API-6085](https://a.example)"),
-        [pair("API-6085", "https://a.example")]
+        linked("[ABC-12](https://a.example)"),
+        [pair("ABC-12", "https://a.example")]
     );
+    assert_eq!(linked("XYZ-116 and docs/XYZ-116/"), none);
+    let unread = ChatLinks {
+        projects: Vec::new(),
+        ..links.clone()
+    };
+    assert_eq!(unread.spans(ChatText::spans("ABC-12")), [plain("ABC-12")]);
     let no_jira = ChatLinks::default();
-    assert_eq!(
-        no_jira.spans(ChatText::spans("API-6085")),
-        [plain("API-6085")]
-    );
-    let mut blocks = ChatText::blocks("```\nSBK-6085\n```\n- API-6085");
+    assert_eq!(no_jira.spans(ChatText::spans("ABC-12")), [plain("ABC-12")]);
+    let mut blocks = ChatText::blocks("```\nABC-12\n```\n- ABC-12");
     links.blocks(&mut blocks);
-    assert_eq!(blocks[0], Block::Code(vec!["API-6085".into()]));
+    assert_eq!(blocks[0], Block::Code(vec!["ABC-12".into()]));
     assert!(matches!(&blocks[1], Block::Bullets(items) if items[0][0].link.is_some()));
 }
 
 fn painted(shape: &egui::Shape, found: &mut Vec<std::sync::Arc<egui::Galley>>) {
     match shape {
-        egui::Shape::Text(text) => found.push(text.galley.clone()),
+        egui::Shape::Text(text) => found.push(std::sync::Arc::clone(&text.galley)),
         egui::Shape::Vec(shapes) => shapes.iter().for_each(|one| painted(one, found)),
         _ => {}
     }

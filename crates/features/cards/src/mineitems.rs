@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use crate::mineentry::{list, text, truthy, Entry};
+use crate::mineentry::{already_there, list, text, truthy, Entry};
 
 const NO_LINE: [(&str, &str); 2] = [("conversation", "conversation"), ("review", "a review")];
 
@@ -108,9 +108,16 @@ impl<'a> MineItems<'a> {
         if !self.listed() {
             return Vec::new();
         }
-        let found = list(&self.pr["review"]["findings"]);
+        self.critical_first(list(&self.pr["review"]["findings"]).iter())
+    }
+
+    pub(crate) fn found(&self) -> Vec<Item> {
+        self.critical_first(self.pr.found_findings().into_iter())
+    }
+
+    fn critical_first<'v>(&self, found: impl Iterator<Item = &'v Value>) -> Vec<Item> {
         let critical = |finding: &&Value| finding["severity"] == "critical";
-        let (first, rest): (Vec<&Value>, Vec<&Value>) = found.iter().partition(critical);
+        let (first, rest): (Vec<&Value>, Vec<&Value>) = found.partition(critical);
         let item = |finding: &Value| Item {
             word: text(&finding["mark"]).to_string(),
             ..self.finding(finding)
@@ -147,7 +154,7 @@ impl<'a> MineItems<'a> {
             severity: severity.to_string(),
             age: ItemAge {
                 fresh: truthy(&self.pr["review"]["previousHead"]) && found["since"] == "new",
-                existing: truthy(&found["existing"]),
+                existing: already_there(found),
             },
             place: or_the_pr(place),
             call: self.is_call(&id),

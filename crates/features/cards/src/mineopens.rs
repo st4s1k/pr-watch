@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 
 use crate::minebehind::BehindBody;
 use crate::minecheck::CheckBody;
-use crate::mineentry::{list, said, text, truthy, Entry};
+use crate::mineentry::{list, said, text, truthy, unmarked, Entry};
 use crate::minefold::SESSION_CALL;
 use crate::minehanded::HandedBody;
 use crate::mineitems::{js_string, MineItems};
@@ -138,7 +138,7 @@ impl<'a> Opens<'a> {
             "problem": text(&f["problem"]), "settle": settled, "why": why,
             "owner": OwnerLine::of(self.pr.0, self.now).json(id),
             "thread": Replies::of_finding(self.pr.0, &self.key, id, self.now).thread(0),
-            "place": self.finding_place(f), "send": !truthy(&self.pr["ticketClaim"]) && !call && !truthy(&f["mark"]) && !told,
+            "place": self.finding_place(f), "send": !truthy(&self.pr["ticketClaim"]) && !call && unmarked(f) && !told,
             "mark": Self::finding_mark(call, name, ""), "fix": self.fix(f, id),
             "asked": self.asked(id),
         })

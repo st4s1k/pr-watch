@@ -209,7 +209,7 @@ impl<'a> Facts<'a> {
 
     fn reviewed(&self, review: &Value) -> Vec<Vec<Piece>> {
         let all = list(&review["findings"]);
-        let left = all.iter().filter(|f| !truthy(&f["mark"])).count();
+        let left = self.pr.found_findings().len();
         let local = all.iter().filter(|f| f["mark"] == "fixed locally").count();
         let plural = |n: usize| if n == 1 { "" } else { "s" };
         let found = match (
@@ -299,19 +299,17 @@ impl<'a> Facts<'a> {
         if !pr.current() || claim_note {
             return None;
         }
-        let all = list(&review["findings"]);
-        let left = all.iter().filter(|f| !truthy(&f["mark"])).count();
-        let local = all.iter().any(|f| f["mark"] == "fixed locally");
-        if left == 0 && !local {
+        let left = self.pr.found_findings();
+        let local = list(&review["findings"])
+            .iter()
+            .any(|f| f["mark"] == "fixed locally");
+        if left.is_empty() && !local {
             return None;
         }
-        let pieces = if left == 0 {
+        let pieces = if left.is_empty() {
             vec![Piece::plain(LOCAL_ONLY)]
         } else {
-            let on_github = all
-                .iter()
-                .filter(|f| !truthy(&f["mark"]))
-                .all(|f| truthy(&f["where"]));
+            let on_github = left.iter().all(|f| truthy(&f["where"]));
             self.next(if on_github {
                 "an edit of the PR"
             } else {

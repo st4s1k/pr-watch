@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use crate::minecriteria::Criteria;
 use crate::mineentry::{list, text, truthy, Entry};
 use crate::minefacts::Facts;
+use crate::minefold::MineFold;
 use crate::minesettled::SettledFold;
 use crate::reviewrun::ReviewRun;
 
@@ -28,8 +29,12 @@ impl MineReview {
         let (summary, criteria) = (text(&review["summary"]), Criteria::of(review));
         let (criteria_json, fixed) = (criteria.json(&key), fixed(&entry));
         let (facts_json, settled) = (facts.json(), SettledFold::json(pr, now));
-        let bare =
-            summary.is_empty() && criteria_json.is_null() && fixed.is_null() && settled.is_null();
+        let rows = MineFold::review_rows(pr, now);
+        let bare = summary.is_empty()
+            && rows.is_empty()
+            && criteria_json.is_null()
+            && fixed.is_null()
+            && settled.is_null();
         let shown = |line: &str| !bare || facts_json[line]["mode"] != "none";
         let (mac, phone) = (shown("mac"), shown("phone"));
         if !mac && !phone {
@@ -40,7 +45,7 @@ impl MineReview {
             "running": false, "shown": {"mac": mac, "phone": phone},
             "count": if count.is_empty() { "Summary" } else { count.as_str() },
             "did": facts.ran(), "summary": summary, "criteria": criteria_json, "fixed": fixed,
-            "facts": facts_json, "settled": settled,
+            "facts": facts_json, "settled": settled, "rows": rows,
         })
     }
 }

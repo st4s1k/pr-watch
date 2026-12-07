@@ -732,3 +732,26 @@ fn a_done_change_says_what_was_done_and_pushed() {
     assert_eq!(comment["kind"], "comment");
     assert_eq!(comment["first"]["who"], "lena");
 }
+
+#[test]
+fn every_found_finding_is_a_review_row() {
+    let old = |id: &str| finding(id, json!({"severity": "critical", "existing": true}));
+    let rows = |findings: Value| {
+        let drawn = row(&card(json!({"findings": findings}), json!({})));
+        drawn["rows"].as_array().cloned().unwrap_or_default()
+    };
+    let two = rows(json!([old("f1"), old("f2")]));
+    assert_eq!(two.len(), 2, "{two:#?}");
+    for one in &two {
+        assert_eq!(one["mark"], "crit");
+        assert!(
+            one["title"].as_str().unwrap().contains("limits.rs:25"),
+            "{one:#}"
+        );
+        assert_eq!(one["owner"]["said"], "Already there");
+    }
+    let three = rows(json!([old("f1"), old("f2"), finding("f3", json!({}))]));
+    assert_eq!(three.len(), 3);
+    assert_eq!(three[2]["id"], "f3");
+    assert_eq!(three[2]["owner"], json!({"kind": "plain"}));
+}

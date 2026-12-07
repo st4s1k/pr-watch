@@ -1,4 +1,4 @@
-use prw_dev::ship::hold::{LockWorld, Step, LOOK};
+use prw_dev::ship::hold::{line_of, ticket, LockWorld, Step, LOOK};
 use prw_dev::ship::lane::Lane;
 use std::cell::{Cell, RefCell};
 use std::fs;
@@ -52,6 +52,7 @@ fn take(
             slept(sleeps.borrow().len());
         },
         say: &|line| said.borrow_mut().push(line.to_string()),
+        ahead: false,
     };
     w.hold(lock, "77", step);
     (said.into_inner(), sleeps.into_inner())
@@ -159,7 +160,8 @@ fn no_lock_is_taken_while_stopped_says_now() {
     let there = Cell::new(true);
     let looks = |n| {
         if n < 3 {
-            there.set(there.get() && !lock.exists());
+            let waiting = fs::read_dir(line_of(&lock)).map_or(0, Iterator::count);
+            there.set(there.get() && !lock.exists() && waiting == 0);
         }
     };
     let stopped = |n| {
@@ -259,6 +261,7 @@ fn slots_at(name: &str) -> [PathBuf; 2] {
 fn take_slot(
     slots: &[PathBuf; 2],
     alive: &[&str],
+    ahead: bool,
     slept: &dyn Fn(usize),
 ) -> (PathBuf, Vec<String>, Vec<u64>) {
     let said = RefCell::new(vec![]);
@@ -271,6 +274,7 @@ fn take_slot(
             slept(sleeps.borrow().len());
         },
         say: &|line| said.borrow_mut().push(line.to_string()),
+        ahead,
     };
     let taken = w.hold_any(slots, "77", &QUEUE_CHANGE);
     (taken, said.into_inner(), sleeps.into_inner())
@@ -280,7 +284,7 @@ fn take_slot(
 fn a_free_slot_is_taken_while_the_other_is_held() {
     let slots = slots_at("one-free");
     held(&slots[0], "41", "the bug runner: cargo tests");
-    let (taken, said, slept) = take_slot(&slots, &["41"], &|_| {});
+    let (taken, said, slept) = take_slot(&slots, &["41"], false, &|_| {});
     assert_eq!(
         (taken, text(&slots[1], "pid").as_str()),
         (slots[1].clone(), "77\n")
@@ -299,7 +303,7 @@ fn a_third_waits_while_two_hold_the_slots_and_goes_when_one_ends() {
             fs::remove_dir_all(&slots[1]).unwrap();
         }
     };
-    let (taken, said, slept) = take_slot(&slots, &["41", "42"], &ends);
+    let (taken, said, slept) = take_slot(&slots, &["41", "42"], false, &ends);
     assert_eq!(slept, [LOOK, LOOK]);
     assert_eq!(
         said,
@@ -325,10 +329,66 @@ fn a_slot_whose_holder_is_gone_is_taken() {
     let slots = slots_at("one-dead");
     held(&slots[0], "41", "the bug runner: cargo tests");
     held(&slots[1], "42", "the tests runner: release suite");
-    let (taken, said, slept) = take_slot(&slots, &["41"], &|_| {});
+    let (taken, said, slept) = take_slot(&slots, &["41"], false, &|_| {});
     assert_eq!(
         (taken, text(&slots[0], "pid").as_str()),
         (slots[1].clone(), "41\n")
     );
     assert!(said.is_empty() && slept.is_empty(), "{said:?} {slept:?}");
+}
+
+fn waits_in_line(lock: &Path, pid: &str) -> PathBuf {
+    let line = line_of(lock);
+    fs::create_dir_all(&line).unwrap();
+    let place = line.join(ticket(1, 1, pid));
+    fs::write(&place, "").unwrap();
+    place
+}
+
+#[test]
+fn an_earlier_hand_push_gets_the_lock_before_a_later_runner() {
+    let lock = lock_at("in-turn");
+    held(&lock, "41", "the bug runner: release v1.154.3");
+    let hand = waits_in_line(&lock, "50");
+    let turns = |n| match n {
+        2 | 6 => fs::remove_dir_all(&lock).unwrap(),
+        4 => {
+            assert!(!lock.exists(), "77 took the lock out of turn");
+            held(&lock, "50", "a push by hand: push to main");
+            fs::remove_file(&hand).unwrap();
+        }
+        _ => assert!(n < 9, "77 never got the lock"),
+    };
+    take(&lock, &QUEUE_CHANGE, &["41", "50"], &turns, &|_| {
+        String::new()
+    });
+    assert_eq!(text(&lock, "pid"), "77\n");
+    assert_eq!(fs::read_dir(line_of(&lock)).unwrap().count(), 0);
+}
+
+#[test]
+fn a_dead_waiter_does_not_hold_up_the_line() {
+    let lock = lock_at("dead-waiter");
+    let gone = waits_in_line(&lock, "60");
+    let (_, slept) = take(&lock, &QUEUE_CHANGE, &[], &|_| {}, &|_| String::new());
+    assert!(slept.is_empty(), "{slept:?}");
+    assert_eq!(text(&lock, "pid"), "77\n");
+    assert!(!gone.exists());
+}
+
+#[test]
+fn the_ship_lock_holder_takes_the_next_free_slot_first() {
+    let slots = slots_at("ahead");
+    held(&slots[0], "41", "the bug runner: cargo tests");
+    held(&slots[1], "42", "the tests runner: release suite");
+    let earlier = waits_in_line(&slots[0], "43");
+    let ends = |n| {
+        if n == 2 {
+            fs::remove_dir_all(&slots[1]).unwrap();
+        }
+        assert!(n < 5, "the holder of the ship lock still waits");
+    };
+    let (taken, _, _) = take_slot(&slots, &["41", "42", "43"], true, &ends);
+    assert_eq!(taken, slots[1]);
+    assert!(earlier.exists());
 }

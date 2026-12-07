@@ -3,6 +3,7 @@ use crate::control::stop::StopAll;
 use crate::progress::lines::Lines;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const LOOK: u64 = 5;
 pub const TURN: &str = "waited its turn and now ";
@@ -13,11 +14,67 @@ pub struct Step<'a> {
     pub next: &'a str,
 }
 
+pub fn line_of(first: &Path) -> PathBuf {
+    PathBuf::from(format!("{}.line", first.display()))
+}
+
+pub fn ticket(rank: u8, nanos: u128, pid: &str) -> String {
+    format!("{rank}-{nanos:020}-{pid}")
+}
+
+struct Line {
+    dir: PathBuf,
+    mine: PathBuf,
+}
+
+impl Line {
+    fn join(first: &Path, pid: &str, ahead: bool) -> Line {
+        let dir = line_of(first);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos());
+        let mine = dir.join(ticket(u8::from(!ahead), nanos, pid));
+        let line = Line { dir, mine };
+        line.write();
+        line
+    }
+
+    fn write(&self) {
+        let _ = fs::create_dir_all(&self.dir);
+        let _ = fs::write(&self.mine, "");
+    }
+
+    fn my_turn(&self, alive: &dyn Fn(&str) -> bool) -> bool {
+        if !self.mine.exists() {
+            self.write();
+        }
+        let Ok(entries) = fs::read_dir(&self.dir) else {
+            return true;
+        };
+        let mut places: Vec<PathBuf> = entries.flatten().map(|entry| entry.path()).collect();
+        places.sort();
+        for place in places {
+            let name = place.to_string_lossy();
+            let gone = name.rsplit_once('-').is_some_and(|(_, pid)| !alive(pid));
+            if place == self.mine || !gone {
+                return place == self.mine;
+            }
+            let _ = fs::remove_file(&place);
+        }
+        true
+    }
+
+    fn leave(&self) {
+        let _ = fs::remove_file(&self.mine);
+    }
+}
+
 pub struct LockWorld<'a> {
     pub stopped: &'a dyn Fn() -> String,
     pub alive: &'a dyn Fn(&str) -> bool,
     pub sleep: &'a dyn Fn(u64),
     pub say: &'a dyn Fn(&str),
+    pub ahead: bool,
 }
 
 impl LockWorld<'_> {
@@ -65,8 +122,11 @@ impl LockWorld<'_> {
 
     pub fn hold_any(&self, locks: &[PathBuf], pid: &str, step: &Step) -> PathBuf {
         let mut told = String::new();
+        let line = Line::join(&locks[0], pid, self.ahead);
         loop {
-            if !StopAll::stops_now(&(self.stopped)()) {
+            if StopAll::stops_now(&(self.stopped)()) {
+                line.leave();
+            } else if line.my_turn(self.alive) {
                 for lock in locks {
                     if fs::create_dir(lock).is_ok() {
                         Self::put(lock, "for", &Self::note_of(step.who, step.what));
@@ -79,6 +139,7 @@ impl LockWorld<'_> {
                                     step.next
                                 ));
                             }
+                            line.leave();
                             return lock.clone();
                         }
                         let _ = fs::remove_dir_all(lock);
@@ -130,6 +191,7 @@ impl Slot {
             },
             sleep: &|seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
             say: &|line| println!("{line}"),
+            ahead: false,
         };
         Slot(w.hold_any(
             &crate::ship::cargo::Cargo::slots_beside(first),

@@ -239,116 +239,181 @@ fn host_of(host: &str) -> &str {
     }
 }
 
-pub fn status(
-    state_dir: &StateDir,
-    conn: &prw_core::store::Connection,
-    reg: &Registry,
-    now: i64,
-    account: Option<&dyn Account>,
-    passed: &dyn Fn(&str) -> Vec<String>,
-) -> Result<Value, Failure> {
-    let mut cards = Card::all_in(conn, reg, state_dir)?;
-    for card in &mut cards {
-        card.hand_with(&passed(
-            card.pic
-                .ticket
-                .as_ref()
-                .map_or("", prw_core::TicketKey::as_str),
-        ));
+pub struct Status<'a> {
+    state_dir: &'a StateDir,
+    conn: &'a prw_core::store::Connection,
+    reg: &'a Registry,
+}
+
+impl<'a> Status<'a> {
+    pub fn of(
+        state_dir: &'a StateDir,
+        conn: &'a prw_core::store::Connection,
+        reg: &'a Registry,
+    ) -> Self {
+        Self {
+            state_dir,
+            conn,
+            reg,
+        }
     }
-    let settings = Settings::of(state_dir);
-    let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
-    let setup = ConfigFile::of(state_dir).read_or_empty();
-    let mut repos = Vec::new();
-    let mut tried: Option<i64> = None;
-    let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
-    for repo in &watched {
-        let own: Vec<&Card> = cards
-            .iter()
-            .filter(|card| card.repo == repo.name && card.open())
-            .collect();
-        let host = host_of(&repo.host);
-        let read_at = own.iter().map(|card| card.read_at).max();
-        for card in own.iter().filter(|card| card.pic.mine) {
-            let steps = Shown::steps(conn, reg, card.pic.ticket.as_ref())?;
-            mine_cards.push((
-                (card.pic.updated_at.clone(), card.since),
-                Shown::new(card, host, &repo.repo).mine(
-                    &steps,
-                    auto_merge,
-                    starts_by_itself(&setup, &repo.repo, card),
-                ),
+
+    pub fn json(
+        &self,
+        now: i64,
+        account: Option<&dyn Account>,
+        passed: &dyn Fn(&str) -> Vec<String>,
+    ) -> Result<Value, Failure> {
+        let mut cards = Card::all_in(self.conn, self.reg, self.state_dir)?;
+        for card in &mut cards {
+            card.hand_with(&passed(
+                card.pic
+                    .ticket
+                    .as_ref()
+                    .map_or("", prw_core::TicketKey::as_str),
             ));
         }
-        let prs: Vec<Value> = own
-            .iter()
-            .filter(|card| !card.pic.mine)
-            .map(|card| Shown::new(card, host, &repo.repo).theirs())
-            .collect();
-        let failing = Failing::of(conn, &repo.name);
-        tried = tried.max(failing.as_ref().map(|one| one.tried));
-        repos.push(json!({
-            "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
-            "mainCi": prw_pr::mainred::Main::of(&repo.name).ci(conn),
-            "autoReview": automatic_review(&setup, &repo.repo),
-            "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
-            "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),
-        }));
-    }
-    mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
-    let deploys = Deploys::of(conn);
-    let logins: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
-    let merged_prs = merged::list(&cards, (now, settings.merged_keep()), |card| {
-        let repo = watched.iter().find(|repo| repo.name == card.repo);
-        let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
-            (host_of(&repo.host), repo.repo.as_str())
-        });
-        let me = repo
-            .map(|repo| repo.me.as_str())
-            .filter(|me| !me.is_empty())
-            .map_or_else(
-                || {
-                    logins
-                        .borrow_mut()
-                        .entry(host.to_string())
-                        .or_insert_with(|| {
-                            keep::Keep::on(conn)
-                                .note_get("github_login", host)
-                                .ok()
-                                .flatten()
-                                .filter(|login| !login.trim().is_empty())
-                                .or_else(|| {
-                                    account
-                                        .and_then(|a| a.login(host).ok())
-                                        .map(|login| login.trim().to_string())
-                                        .filter(|login| !login.is_empty())
-                                })
-                                .unwrap_or_default()
-                        })
-                        .clone()
-                },
-                str::to_string,
-            );
-        merged::Place {
-            url: format!("https://{host}/{name}/pull/{}", card.number),
-            me,
-            deploys: if card.pic.mine {
-                deploys.chips(&card.key)
-            } else {
-                Value::Null
-            },
+        let settings = Settings::of(self.state_dir);
+        let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
+        let setup = ConfigFile::of(self.state_dir).read_or_empty();
+        let mut repos = Vec::new();
+        let mut tried: Option<i64> = None;
+        let mut mine_cards: Vec<((String, i64), Value)> = Vec::new();
+        for repo in &watched {
+            let own: Vec<&Card> = cards
+                .iter()
+                .filter(|card| card.repo == repo.name && card.open())
+                .collect();
+            let host = host_of(&repo.host);
+            let read_at = own.iter().map(|card| card.read_at).max();
+            for card in own.iter().filter(|card| card.pic.mine) {
+                let steps = Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?;
+                mine_cards.push((
+                    (card.pic.updated_at.clone(), card.since),
+                    Shown::new(card, host, &repo.repo).mine(
+                        &steps,
+                        auto_merge,
+                        starts_by_itself(&setup, &repo.repo, card),
+                    ),
+                ));
+            }
+            let prs: Vec<Value> = own
+                .iter()
+                .filter(|card| !card.pic.mine)
+                .map(|card| Shown::new(card, host, &repo.repo).theirs())
+                .collect();
+            let failing = Failing::of(self.conn, &repo.name);
+            tried = tried.max(failing.as_ref().map(|one| one.tried));
+            repos.push(json!({
+                "name": repo.name, "host": host, "repo": repo.repo, "branch": prw_pr::mainred::BRANCH, "prs": prs, "stale": false,
+                "mainCi": prw_pr::mainred::Main::of(&repo.name).ci(self.conn),
+                "autoReview": automatic_review(&setup, &repo.repo),
+                "waiting": read_at.is_none(), "fetchedAt": read_at.map(clock::stamp), "asOf": read_at.map(clock::stamp),
+                "error": failing.as_ref().map(|one| &one.why), "errorKind": failing.as_ref().map(|one| one.kind),
+            }));
         }
-    });
-    let github = github::block(&repos, tried);
-    let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
-    Ok(json!({
-        "configured": state_dir.config().is_file(), "loading": loading,
-        "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
-        "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
-        "timeline": Timeline::of(conn, reg, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
-        "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
-        "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
-    }))
+        mine_cards.sort_by(|(a, _), (b, _)| b.cmp(a));
+        let deploys = Deploys::of(self.conn);
+        let logins: RefCell<BTreeMap<String, String>> = RefCell::new(BTreeMap::new());
+        let merged_prs = merged::list(&cards, now, settings.merged_keep(), |card| {
+            let repo = watched.iter().find(|repo| repo.name == card.repo);
+            let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
+                (host_of(&repo.host), repo.repo.as_str())
+            });
+            let me = repo
+                .map(|repo| repo.me.as_str())
+                .filter(|me| !me.is_empty())
+                .map_or_else(
+                    || {
+                        logins
+                            .borrow_mut()
+                            .entry(host.to_string())
+                            .or_insert_with(|| {
+                                keep::Keep::on(self.conn)
+                                    .note_get("github_login", host)
+                                    .ok()
+                                    .flatten()
+                                    .filter(|login| !login.trim().is_empty())
+                                    .or_else(|| {
+                                        account
+                                            .and_then(|a| a.login(host).ok())
+                                            .map(|login| login.trim().to_string())
+                                            .filter(|login| !login.is_empty())
+                                    })
+                                    .unwrap_or_default()
+                            })
+                            .clone()
+                    },
+                    str::to_string,
+                );
+            merged::Place {
+                url: format!("https://{host}/{name}/pull/{}", card.number),
+                me,
+                deploys: if card.pic.mine {
+                    deploys.chips(&card.key)
+                } else {
+                    Value::Null
+                },
+            }
+        });
+        let github = github::block(&repos, tried);
+        let loading = !repos.is_empty() && repos.iter().all(|repo| repo["waiting"] == true);
+        Ok(json!({
+            "configured": self.state_dir.config().is_file(), "loading": loading,
+            "title": setup["title"].as_str().unwrap_or("PR Watch"), "now": clock::stamp(now),
+            "github": github, "repos": repos, "myPrs": mine_cards.into_iter().map(|(_, card)| card).collect::<Vec<_>>(), "merged": merged_prs,
+            "timeline": Timeline::of(self.conn, self.reg, &cards, &watched)?, "limits": {"lockSlow": clock::LOCK_SLOW, "lockStuck": clock::LOCK_STUCK, "ageOld": clock::AGE_OLD},
+            "autoFix": switch(&setup, "auto_fix", true), "autoPush": switch(&setup, "auto_push", true),
+            "mineReview": json!({"on": setup["auto_review"]["mine"]["on"].as_bool().unwrap_or(true)}), "autoMerge": switch(&setup, "auto_merge", false),
+        }))
+    }
+
+    pub fn summary(&self) -> Result<Value, Failure> {
+        let cards = Card::all_in(self.conn, self.reg, self.state_dir)?;
+        let setup = ConfigFile::of(self.state_dir).read_or_empty();
+        let interval = setup["check_interval"].as_i64().unwrap_or(60);
+        let open = cards.iter().filter(|card| card.open());
+        let your_turn = open
+            .clone()
+            .filter(|card| !card.pic.mine && Turn::new(card).base() == "me")
+            .count();
+        let needs = open
+            .filter(|card| card.pic.mine && card.needs_your_call())
+            .count();
+        Ok(json!({
+            "configured": self.state_dir.config().is_file(), "off": false, "paused": false, "since": null,
+            "manual": interval == 0, "checking": false, "critical": false,
+            "interval": interval, "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
+            "yourTurn": your_turn, "needsYou": needs, "update": null, "running": [],
+        }))
+    }
+
+    pub fn public(&self) -> Result<Value, Failure> {
+        let settings = Settings::of(self.state_dir);
+        let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
+        let setup = ConfigFile::of(self.state_dir).read_or_empty();
+        let cards = Card::all_in(self.conn, self.reg, self.state_dir)?
+            .iter()
+            .map(|card| -> Result<Value, Failure> {
+                let repo = watched.iter().find(|repo| repo.name == card.repo);
+                let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
+                    (host_of(&repo.host), repo.repo.as_str())
+                });
+                let mut one = if card.pic.mine {
+                    Shown::new(card, host, name).mine(
+                        &Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?,
+                        auto_merge,
+                        starts_by_itself(&setup, name, card),
+                    )
+                } else {
+                    Shown::new(card, host, name).theirs()
+                };
+                one["key"] = json!(card.key);
+                Ok(one)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(json!({"version": 1, "cards": cards}))
+    }
 }
 
 fn automatic_review(setup: &Value, repo: &str) -> bool {
@@ -366,61 +431,6 @@ fn switch(setup: &Value, name: &str, default: bool) -> Value {
 }
 
 pub(crate) const CHECK_PRESETS: [i64; 6] = [0, 60, 300, 900, 1800, 3600];
-
-pub fn summary(
-    state_dir: &StateDir,
-    conn: &prw_core::store::Connection,
-    reg: &Registry,
-) -> Result<Value, Failure> {
-    let cards = Card::all_in(conn, reg, state_dir)?;
-    let setup = ConfigFile::of(state_dir).read_or_empty();
-    let interval = setup["check_interval"].as_i64().unwrap_or(60);
-    let open = cards.iter().filter(|card| card.open());
-    let your_turn = open
-        .clone()
-        .filter(|card| !card.pic.mine && Turn::new(card).base() == "me")
-        .count();
-    let needs = open
-        .filter(|card| card.pic.mine && card.needs_your_call())
-        .count();
-    Ok(json!({
-        "configured": state_dir.config().is_file(), "off": false, "paused": false, "since": null,
-        "manual": interval == 0, "checking": false, "critical": false,
-        "interval": interval, "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
-        "yourTurn": your_turn, "needsYou": needs, "update": null, "running": [],
-    }))
-}
-
-pub fn public(
-    state_dir: &StateDir,
-    conn: &prw_core::store::Connection,
-    reg: &Registry,
-) -> Result<Value, Failure> {
-    let settings = Settings::of(state_dir);
-    let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
-    let setup = ConfigFile::of(state_dir).read_or_empty();
-    let cards = Card::all_in(conn, reg, state_dir)?
-        .iter()
-        .map(|card| -> Result<Value, Failure> {
-            let repo = watched.iter().find(|repo| repo.name == card.repo);
-            let (host, name) = repo.map_or(("github.com", card.repo.as_str()), |repo| {
-                (host_of(&repo.host), repo.repo.as_str())
-            });
-            let mut one = if card.pic.mine {
-                Shown::new(card, host, name).mine(
-                    &Shown::steps(conn, reg, card.pic.ticket.as_ref())?,
-                    auto_merge,
-                    starts_by_itself(&setup, name, card),
-                )
-            } else {
-                Shown::new(card, host, name).theirs()
-            };
-            one["key"] = json!(card.key);
-            Ok(one)
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(json!({"version": 1, "cards": cards}))
-}
 
 #[cfg(test)]
 #[path = "tests/status.rs"]

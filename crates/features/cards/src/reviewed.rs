@@ -1,4 +1,3 @@
-#![allow(clippy::enum_variant_names)]
 use prw_core::session::Kind;
 use prw_core::states;
 use prw_core::table::{build, First, Limit, Move, Owner, StateDef, TableDef, Who};
@@ -12,13 +11,13 @@ states!(Reviewed {
     AuthorsTurn,
     Approved,
     Quiet,
-    NotReviewed,
+    Skipped,
     Merged,
     Closed,
 });
 
 use Reviewed::{
-    Approved, AuthorsTurn, Closed, Draft, Merged, NotReviewed, Queued, Quiet, Ready, ReviewingNow,
+    Approved, AuthorsTurn, Closed, Draft, Merged, Queued, Quiet, Ready, ReviewingNow, Skipped,
     YourTurn,
 };
 
@@ -46,7 +45,7 @@ impl Reviewed {
             AuthorsTurn => "authors_turn",
             Approved => "approved",
             Quiet => "quiet",
-            NotReviewed => "not_reviewed",
+            Skipped => "not_reviewed",
             Merged => "merged",
             Closed => "closed",
         }
@@ -62,7 +61,7 @@ impl Reviewed {
             AuthorsTurn => "Author's turn",
             Approved => "Approved",
             Quiet => "Reviewed, nothing open",
-            NotReviewed => "Not reviewed",
+            Skipped => "Not reviewed",
             Merged => "Merged",
             Closed => "Closed",
         }
@@ -76,7 +75,7 @@ impl Reviewed {
             ReviewingNow => "review session",
             Approved => "the author merges",
             Quiet => "comments only",
-            NotReviewed => "a rule of yours",
+            Skipped => "a rule of yours",
             Merged => "the author, or auto-merge",
             Closed => "the author, not merged",
         }
@@ -87,7 +86,7 @@ impl Reviewed {
             Draft => Some(Queued),
             Queued | YourTurn => Some(ReviewingNow),
             Ready | AuthorsTurn => Some(Approved),
-            ReviewingNow | Approved | Quiet | NotReviewed => Some(Merged),
+            ReviewingNow | Approved | Quiet | Skipped => Some(Merged),
             Merged | Closed => None,
         }
     }
@@ -100,7 +99,7 @@ impl Reviewed {
         let (owner, end) = match self {
             Draft | AuthorsTurn | Approved | Quiet => (Owner::Github, false),
             Queued => (Owner::App, false),
-            YourTurn | Ready | NotReviewed => (Owner::You, false),
+            YourTurn | Ready | Skipped => (Owner::You, false),
             ReviewingNow => (Owner::Session(Kind::Review), false),
             Merged | Closed => (Owner::Nobody, true),
         };
@@ -144,10 +143,10 @@ impl Reviewed {
         for state in OPEN {
             moves.extend([
                 (state, "made_a_draft", Draft, CHECK),
-                (state, "a_rule", NotReviewed, CHECK),
+                (state, "a_rule", Skipped, CHECK),
                 (state, "closed", Closed, CHECK),
                 (state, "merged", Merged, CHECK),
-                (NotReviewed, "rule_lifted", state, CHECK),
+                (Skipped, "rule_lifted", state, CHECK),
             ]);
         }
         moves
@@ -168,12 +167,12 @@ impl Reviewed {
 const FIRST: [First<Reviewed>; 2] = [("opened", Queued, CHECK), ("opened", YourTurn, CHECK)];
 
 const UNDRAWN: [Move<Reviewed>; 7] = [
-    (Draft, "a_rule", NotReviewed, CHECK),
+    (Draft, "a_rule", Skipped, CHECK),
     (Draft, "closed", Closed, CHECK),
     (Draft, "merged", Merged, CHECK),
-    (NotReviewed, "made_a_draft", Draft, CHECK),
-    (NotReviewed, "closed", Closed, CHECK),
-    (NotReviewed, "merged", Merged, CHECK),
+    (Skipped, "made_a_draft", Draft, CHECK),
+    (Skipped, "closed", Closed, CHECK),
+    (Skipped, "merged", Merged, CHECK),
     (Quiet, "a_check_fails", AuthorsTurn, CHECK),
 ];
 

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clear the shape guard's strays in cards
+
+- **Changed** Nothing changes for you. Cleared all 6 shape guard strays in `prw-cards` (`code_shape.json` `cards` down from 6 to 0).
+
 ### Devboard panes draw with PR Watch widgets and themes
 
 - **Changed** Nothing changes in standard PR Watch. If you run the developer edition, every

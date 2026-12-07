@@ -183,7 +183,7 @@ impl<'a> Turn<'a> {
             "ready" => Reviewed::Ready,
             "me" => Reviewed::YourTurn,
             "author" => Reviewed::AuthorsTurn,
-            "skipped" => Reviewed::NotReviewed,
+            "skipped" => Reviewed::Skipped,
             _ if card.state == Pr::Draft => Reviewed::Draft,
             _ if card.pic.approvals > 0 => Reviewed::Approved,
             _ => Reviewed::Quiet,

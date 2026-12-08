@@ -1,7 +1,7 @@
 use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
 use egui::{
-    self, accesskit::Role, pos2, vec2, Color32, Context, Id, Image, Rect, Response, RichText,
-    Sense, Stroke, Ui, WidgetInfo,
+    self, accesskit::Role, pos2, vec2, Color32, Context, Id, IdSalt, Image, Rect, Response,
+    RichText, Sense, Stroke, Ui, WidgetInfo,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -189,6 +189,7 @@ fn flat(style: &mut egui::Style, hovered: bool) {
 }
 
 struct Dropdown<'a, S> {
+    salt: IdSalt,
     name: &'a str,
     shown: &'a str,
     face: Option<&'a str>,
@@ -200,6 +201,7 @@ struct Dropdown<'a, S> {
 
 pub fn pick_response<S: AsRef<str>>(
     ui: &mut Ui,
+    salt: IdSalt,
     name: &str,
     shown: &str,
     options: &[S],
@@ -208,6 +210,7 @@ pub fn pick_response<S: AsRef<str>>(
     dropdown_core(
         ui,
         &Dropdown {
+            salt,
             name,
             shown,
             face: None,
@@ -231,6 +234,7 @@ pub fn pick_face<S: AsRef<str>>(
     dropdown_core(
         ui,
         &Dropdown {
+            salt: IdSalt::new(name),
             name,
             shown,
             face: Some(face),
@@ -256,6 +260,7 @@ pub fn dropdown_face<S: AsRef<str>>(
     dropdown_core(
         ui,
         &Dropdown {
+            salt: IdSalt::new(name),
             name,
             shown,
             face: Some(face),
@@ -283,6 +288,7 @@ pub fn dropdown_with<S: AsRef<str>>(
     dropdown_core(
         ui,
         &Dropdown {
+            salt: IdSalt::new(name),
             name,
             shown,
             face: None,
@@ -302,6 +308,7 @@ fn dropdown_core<S: AsRef<str>>(
     chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> (Option<String>, Response) {
     let Dropdown {
+        salt,
         name,
         shown,
         face,
@@ -326,7 +333,7 @@ fn dropdown_core<S: AsRef<str>>(
     let hovered = theme::forced_hover(ui.ctx());
     let before = ui.visuals().widgets.clone();
     flat(ui.style_mut(), hovered);
-    let res = egui::ComboBox::from_id_salt(name)
+    let res = egui::ComboBox::from_id_salt(salt)
         .selected_text(
             RichText::new(face_text).color(ui.visuals().override_text_color.unwrap_or(t.text)),
         )

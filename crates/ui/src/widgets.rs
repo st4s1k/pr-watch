@@ -642,14 +642,12 @@ pub fn selectable(text: impl Into<egui::WidgetText>) -> egui::Label {
 }
 
 pub fn pending(ui: &mut Ui, waits: bool, draw: impl FnOnce(&mut Ui) -> Response) -> Response {
-    let response = ui
-        .scope(|ui| {
-            if waits {
-                ui.set_opacity(theme::BUSY_OPACITY);
-            }
-            draw(ui)
-        })
-        .inner;
+    let opacity = ui.opacity();
+    if waits {
+        ui.set_opacity(theme::BUSY_OPACITY);
+    }
+    let response = draw(ui);
+    ui.set_opacity(opacity);
     if waits {
         ui.ctx()
             .accesskit_node_builder(response.id, egui::accesskit::Node::set_busy);

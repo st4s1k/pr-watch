@@ -8,6 +8,7 @@ mod kit;
 mod loadmeter;
 mod loadreading;
 mod parts;
+mod pending;
 mod procs;
 mod question;
 mod rules;

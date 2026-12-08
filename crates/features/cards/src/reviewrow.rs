@@ -42,7 +42,6 @@ impl<'a> ReviewRow<'a> {
             "pass": self.pr["pass"],
             "tag": self.pr["tag"],
             "needsYou": truthy(&self.pr["needsYou"]),
-            "opens": truthy(&self.pr["opens"]),
             "canMove": truthy(&self.pr["move"]),
             "card": ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
         })

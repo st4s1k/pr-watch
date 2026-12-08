@@ -1570,3 +1570,44 @@ fn status_bar_cli_standard_pictures() {
         );
     }
 }
+
+#[test]
+fn pr_reviews_swaps_detail_and_the_queue() {
+    use crate::common::watching::{reviews_world, window, Watching};
+    let (prw, _) = Watching::new();
+    let mut harness = window("frame-reviews-swap.json", prw);
+    let shown = |harness: &Harness<'static, App>| {
+        [Pane::Queue, Pane::Detail, Pane::Sidebar].map(|pane| harness.state().on_screen(pane))
+    };
+    harness.state_mut().focus_pane(Pane::Reviews);
+    harness.run_steps(4);
+    assert_eq!(
+        shown(&harness),
+        [true, false, false],
+        "the queue opens first"
+    );
+
+    let row = reviews_world().band.bands[0].rows[0].label();
+    harness.get_by_label(&row).click();
+    harness.run_steps(4);
+    assert_eq!(
+        shown(&harness),
+        [false, true, false],
+        "a pick brings Detail"
+    );
+
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(4);
+    assert_eq!(shown(&harness), [true, false, false]);
+
+    harness.state_mut().focus_pane(Pane::Sidebar);
+    harness.run_steps(4);
+    assert_eq!(
+        shown(&harness),
+        [false, false, true],
+        "Repos takes the place"
+    );
+    harness.get_by_label(&row).click();
+    harness.run_steps(4);
+    assert_eq!(shown(&harness), [false, true, false]);
+}

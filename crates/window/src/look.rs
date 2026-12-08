@@ -10,6 +10,7 @@ use crate::mainview::MainView;
 use crate::pane::Pane;
 use crate::queuepane::QueuePane;
 use crate::recentpane::RecentPane;
+use crate::reviewdetail::ReviewDetail;
 use crate::reviewspane::ReviewsPane;
 use crate::sessionspane::SessionsPane;
 use crate::settings::Settings;
@@ -190,7 +191,6 @@ impl Look<'_> {
                     state: &self.state.reviews,
                     folds: &mut self.state.folds,
                     merged: &self.state.merged,
-                    pending: &self.state.pending,
                 })
                 .ui(ui)
                 {
@@ -207,6 +207,7 @@ impl Look<'_> {
                     self.asked.queue_go = Some(go);
                 }
             }
+            Pane::Detail if self.view == MainView::Reviews => self.review_detail(ui),
             Pane::Detail => {
                 if let Some(action) = (Detail {
                     state: self.state,
@@ -351,6 +352,24 @@ impl Look<'_> {
                     self.asked.chat_go = Some(ChatGo::Draft(go));
                 }
             }
+        }
+    }
+
+    fn review_detail(&mut self, ui: &mut Ui) {
+        let reviews = &self.state.reviews;
+        let Some(row) = reviews.picked_row() else {
+            return ReviewDetail::empty(ui);
+        };
+        let card = row.card.as_ref();
+        let detail = ReviewDetail {
+            row,
+            card,
+            all_checks: reviews.shows_all_checks(&row.key),
+            refused: card.and_then(|card| reviews.now.refused(&row.key, &card.stamp)),
+            pending: &self.state.pending,
+        };
+        if let Some(go) = detail.show(ui) {
+            self.asked.reviews_go = Some(go);
         }
     }
 }

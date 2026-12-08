@@ -142,7 +142,7 @@ pub mod replies;
 pub mod reponames;
 pub mod reposection;
 pub mod repostool;
-pub mod reviewcard;
+pub mod reviewdetail;
 pub mod reviewnow;
 pub mod reviewrow;
 pub mod reviews;

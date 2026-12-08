@@ -12,7 +12,7 @@ fn pr(number: u32, section: &str, tag: Option<(&str, &str)>, needs: bool, active
         "repo": "api", "number": number, "title": format!("PR {number}"),
         "url": format!("https://github.com/acme/api/pull/{number}"), "section": section,
         "tag": tag.map(|(words, tone)| json!({"words": words, "tone": tone})),
-        "needsYou": needs, "opens": needs || (section == "review_requested" && tag.is_none()),
+        "needsYou": needs,
         "move": matches!(section, "review_requested" | "in_review"),
         "reason": "waits", "activeAt": active, "author": "lena", "authorName": "Lena Kim",
         "lines": 40, "ci": {"state": "green"}, "queued": null, "background": null, "lock": null,
@@ -233,32 +233,6 @@ fn before_the_first_check_it_says_why_there_is_nothing() {
 
     let window = ReviewBand::window(&answer(&[]), now());
     assert!(window["loading"].is_null());
-}
-
-#[test]
-fn cards_in_bands_mark_which_open_by_themselves() {
-    let prs = vec![
-        pr(
-            1,
-            "in_review",
-            Some(("Asks you", "amber")),
-            true,
-            "2026-11-23T11:00:00Z",
-        ),
-        pr(
-            2,
-            "in_review",
-            Some(("Reviewing", "blue")),
-            false,
-            "2026-11-23T10:30:00Z",
-        ),
-        pr(3, "review_requested", None, false, "2026-11-23T11:00:00Z"),
-    ];
-    let shown = ReviewBand::window(&answer(&prs), now());
-    let in_review = &band(&shown, "in_review")["rows"];
-    assert_eq!(in_review[0]["opens"], true);
-    assert_eq!(in_review[1]["opens"], false);
-    assert_eq!(band(&shown, "review_requested")["rows"][0]["opens"], true);
 }
 
 #[test]

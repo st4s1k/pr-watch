@@ -11,6 +11,7 @@ use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
 use std::sync::{Arc, Mutex};
 
+const FIRST_ROW: &str = "Void a market once its bets settle, #212, Lena asked you for a review";
 const QUEUED_ROW: &str =
     "Keep the player's limit across sessions, #216, Review queued · starts after web #81";
 const RETRY_ROW: &str = "Retry the settle job, #217, Review queued · next in the background";
@@ -30,6 +31,8 @@ fn go_window_reading(
     harness.state_mut().close_pane(Pane::Detail);
     harness.state_mut().focus_pane(Pane::Reviews);
     harness.run_steps(6);
+    harness.get_by_label(FIRST_ROW).click();
+    harness.run_steps(4);
     harness
 }
 
@@ -318,6 +321,24 @@ fn a_busy_pick_says_starting_the_review_before_the_answer() {
 }
 
 #[test]
+fn a_refused_busy_pick_says_why_in_detail() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.review_now_answers(vec![Ok(asking(busy()))]);
+    let mut harness = go_window("reviewgo-busy-refused.json", prw.holding_presses());
+    link(&harness, "Review now").click();
+    harness.run_steps(8);
+    button(&harness, "Add another worker and start it").click();
+    harness.run_steps(6);
+    let answer = seen.lock().unwrap().held.remove(0);
+    answer.send(Err("no free worker".into())).unwrap();
+    harness.run_steps(6);
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    assert!(harness
+        .query_all_by_label("no free worker")
+        .any(|node| detail.contains_rect(node.rect())));
+}
+
+#[test]
 fn do_this_every_time_keeps_the_answer() {
     let (prw, seen) = Watching::new();
     let prw = prw.review_now_answers(vec![Ok(asking(busy()))]);
@@ -430,6 +451,27 @@ fn a_limit_held_pass_can_be_opened_in_your_own_session() {
 }
 
 #[test]
+fn copy_as_prompt_in_detail_copies_the_held_prompt() {
+    let (prw, _) = Watching::new();
+    let mut harness = go_window("reviewgo-copy.json", prw);
+    harness.get_by_label(HELD_ROW).click();
+    harness.run_steps(4);
+    let world = go_world();
+    let prompt = world
+        .card_of("api#218")
+        .and_then(|card| card.queued.as_ref()?.held.as_ref())
+        .map(|held| held.prompt.clone())
+        .expect("the held row has its prompt");
+    link(&harness, "Copy as prompt").click();
+    harness.step();
+    let copied =
+        harness.output().platform_output.commands.iter().any(
+            |command| matches!(command, egui::OutputCommand::CopyText(text) if *text == prompt),
+        );
+    assert!(copied, "the prompt is on the clipboard");
+}
+
+#[test]
 fn a_held_pass_draws_the_words_prw_gives_it() {
     let mut world = go_world();
     let held = world
@@ -496,8 +538,9 @@ fn move_to_not_reviewed_sends_quiet_move() {
         reads(&seen) > before,
         "the finished press reads PR reviews again"
     );
-    assert!(
-        !harness.state().state.reviews.is_open("api#201"),
-        "the held row does not open"
+    assert_eq!(
+        harness.state().state.reviews.picked(),
+        Some("api#212"),
+        "a press in Detail keeps the pick"
     );
 }

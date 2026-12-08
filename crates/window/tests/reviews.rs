@@ -4,7 +4,10 @@ use common::watching::{
     cards_world, fix_clock, reviews_world, window, with_row_in, Seen, Watching,
 };
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_ui::theme::{self, Tone};
 use prw_ui::widgets::Mark;
 use prw_window::app::App;
@@ -13,7 +16,8 @@ use prw_window::myprs::Cover;
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
 use prw_window::reviews::{
-    Bands, CardTone, Checks, PillItem, Reviews, ReviewsState, RowKind, RunTone, REVIEWS_EVERY,
+    Bands, CardGo, CardTone, Checks, Held, PillItem, QueuedLine, Reviews, ReviewsState, RowKind,
+    RunTone, Said, REVIEWS_EVERY,
 };
 use std::sync::{Arc, Mutex};
 
@@ -505,6 +509,7 @@ fn cards_window(name: &str, prw: Watching) -> Harness<'static, App> {
 
 const AUTHOR_ROW: &str = "Cap the daily limit per player, #209, Checks failed · Inês fixes them";
 const RUNNING_ROW: &str = "Rework the lock around the review, #81, Reviewing";
+const READY_ROW: &str = "Round the payouts to cents, #220, Nothing outstanding at 5baf4e2";
 const HEAD: &str = "5baf4e2c0a1b2c3d4e5f60718293a4b5c6d7e8f9";
 
 fn approve_press() -> CardAction {
@@ -519,22 +524,6 @@ fn approve_press() -> CardAction {
 #[test]
 fn each_card_parses() {
     let answer = cards_world();
-    let closed: Vec<(&str, bool)> = answer
-        .band
-        .bands
-        .iter()
-        .map(|band| (band.name.as_str(), band.closed))
-        .collect();
-    assert_eq!(
-        closed,
-        [
-            ("review_requested", true),
-            ("in_review", true),
-            ("approved", true),
-            ("draft", true),
-        ]
-    );
-
     let author = answer.band.bands[1].rows[3].card.as_ref().unwrap();
     assert_eq!(author.pills.len(), 7);
     assert_eq!(
@@ -607,7 +596,7 @@ fn more_stands_right_after_the_failing_checks() {
     .join(",");
     let more = r#"{"words":"+1 more","less":"Show less","tip":"e2e","lessTip":"","tone":"red"}"#;
     let json = format!(
-        r#"{{"band":{{"bands":[{{"name":"author","title":"Author's turn","count":1,"closed":true,"rows":[{{"key":"api#1","card":{{"pills":[{pills}],"more":{more}}}}}]}}]}}}}"#
+        r#"{{"band":{{"bands":[{{"name":"author","title":"Author's turn","count":1,"rows":[{{"key":"api#1","card":{{"pills":[{pills}],"more":{more}}}}}]}}]}}}}"#
     );
     let card = Reviews::parse(&json).unwrap().band.bands[0].rows[0]
         .card
@@ -653,30 +642,12 @@ fn more_stands_right_after_the_failing_checks() {
 }
 
 #[test]
-fn a_card_with_nothing_to_show_does_not_open() {
-    let bare = Reviews::parse(
-        r#"{"band":{"bands":[{"name":"author","title":"Author's turn","count":1,"closed":true,"rows":[{"key":"api#1","card":{"pills":[],"more":null,"notes":"","line":[],"session":[],"gone":"","approve":null,"run":null}}]}]}}"#,
-    )
-    .unwrap();
-    assert!(
-        !bare.band.bands[0].rows[0].opens(),
-        "an empty card has nothing to open"
-    );
-    assert!(cards_world().band.bands[1].rows[3].opens());
-    assert!(
-        !cards_world().band.bands[2].rows[0].opens(),
-        "an Approved row has none"
-    );
-}
-
-#[test]
-fn a_lock_seen_only_on_github_opens_to_its_facts() {
+fn a_lock_seen_only_on_github_carries_its_facts() {
     let lock = Reviews::parse(
-        r#"{"band":{"bands":[{"name":"reviewing","title":"Reviewing now","count":1,"closed":true,"rows":[{"key":"api#1","card":{"pills":[],"more":null,"notes":"","line":[],"session":[],"gone":"","approve":null,"run":{"meta":[{"words":"26 actions","tone":"","tip":""},{"words":"by session 35fba710","tone":"","tip":""}],"steps":[],"presses":[],"session":null}}}]}]}}"#,
+        r#"{"band":{"bands":[{"name":"reviewing","title":"Reviewing now","count":1,"rows":[{"key":"api#1","card":{"pills":[],"more":null,"notes":"","line":[],"session":[],"gone":"","approve":null,"run":{"meta":[{"words":"26 actions","tone":"","tip":""},{"words":"by session 35fba710","tone":"","tip":""}],"steps":[],"presses":[],"session":null}}}]}]}}"#,
     )
     .unwrap();
     let row = &lock.band.bands[0].rows[0];
-    assert!(row.opens(), "its actions and claim are a card to open");
     let run = row
         .card
         .as_ref()
@@ -686,56 +657,196 @@ fn a_lock_seen_only_on_github_opens_to_its_facts() {
     assert!(run.run.steps.is_empty(), "and there is no step to draw");
 }
 
-#[test]
-fn a_click_opens_a_closed_row_and_a_second_folds_it() {
-    let (prw, _) = Watching::new();
-    let mut harness = cards_window("reviews-open.json", prw);
-    assert!(
-        harness.query_by_label("Conflicts").is_none(),
-        "a card of Author's turn stays closed until a click"
-    );
+fn toggled(harness: &Harness<'static, App>, row: &str) -> Option<egui::accesskit::Toggled> {
+    harness.get_by_label(row).accesskit_node().toggled()
+}
 
-    harness.get_by_label(AUTHOR_ROW).click();
-    harness.run_steps(4);
-    harness.get_by_label("Conflicts");
-    harness.get_by_label("2 findings");
-    assert!(harness.state().state.reviews.is_open("api#209"));
+fn picked<'a>(harness: &'a Harness<'static, App>) -> Option<&'a str> {
+    harness.state().state.reviews.picked()
+}
 
-    harness.get_by_label(AUTHOR_ROW).click();
+fn pick(harness: &mut Harness<'static, App>, row: &str) {
+    harness.get_by_label(row).click();
     harness.run_steps(4);
-    assert!(
-        harness.query_by_label("Conflicts").is_none(),
-        "a second click folds it again"
-    );
-    assert!(!harness.state().state.reviews.is_open("api#209"));
+}
+
+fn top(harness: &Harness<'static, App>, words: &str) -> f32 {
+    harness.get_by_label(words).rect().top()
 }
 
 #[test]
-fn your_turn_and_ready_show_their_cards_without_a_click() {
+fn a_click_on_a_row_picks_it_and_opens_no_card() {
+    use egui::accesskit::Toggled;
     let (prw, _) = Watching::new();
-    let mut harness = cards_window("reviews-always.json", prw);
-    harness.get_by_label("review done · open for questions until 15:40");
-    harness.get_by_label("Opus");
-    harness.get_by_role_and_label(egui::Role::Link, "Approve");
-    assert!(
-        harness.query_by_label("Conflicts").is_none(),
-        "the closed bands show none"
-    );
-    assert!(
-        harness
-            .query_by_label_contains("waits: 2 of your 3 comments")
-            .is_none(),
-        "Queued shows none"
-    );
+    let mut harness = cards_window("reviews-pick.json", prw);
+    assert_eq!(toggled(&harness, AUTHOR_ROW), Some(Toggled::False));
+    assert!(!harness.state().on_screen(Pane::Detail));
 
-    let mine = "Void a market once its bets settle, #212, Lena asked you for a review";
-    harness.get_by_label(mine).click();
-    harness.run_steps(3);
-    assert!(
-        !harness.state().state.reviews.is_open("api#212"),
-        "a click folds a card that opened by itself"
+    pick(&mut harness, AUTHOR_ROW);
+    assert_eq!(picked(&harness), Some("api#209"));
+    assert_eq!(toggled(&harness, AUTHOR_ROW), Some(Toggled::True));
+    assert!(harness.state().on_screen(Pane::Detail));
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    for words in ["Conflicts", "Approve again", "What it did"] {
+        let rect = harness.get_by_label(words).rect();
+        assert!(detail.contains_rect(rect), "{words} {rect:?} in {detail:?}");
+    }
+
+    pick(&mut harness, AUTHOR_ROW);
+    assert_eq!(
+        picked(&harness),
+        Some("api#209"),
+        "a second click keeps the pick"
     );
-    assert!(harness.query_by_label("Opus").is_none());
+}
+
+#[test]
+fn a_pr_that_needs_you_opens_no_card_by_itself() {
+    let (prw, _) = Watching::new();
+    let mut harness = cards_window("reviews-no-self.json", prw);
+    harness.state_mut().focus_pane(Pane::Detail);
+    harness.run_steps(4);
+    assert_eq!(cards_world().band.bands[1].needs, 1);
+    assert_eq!(picked(&harness), None);
+    for words in [
+        "Approve",
+        "Opus",
+        "review done · open for questions until 15:40",
+    ] {
+        assert!(harness.query_by_label(words).is_none(), "{words}");
+    }
+    harness.get_by_label("Pick a pull request in PR reviews");
+}
+
+fn said(words: &str) -> Said {
+    Said {
+        words: words.into(),
+        ..Said::default()
+    }
+}
+
+fn every_part() -> Reviews {
+    let mut world = cards_world();
+    let run = world.band.bands[1].rows[1]
+        .card
+        .as_ref()
+        .unwrap()
+        .run
+        .clone();
+    let card = world.band.bands[1].rows[3].card.as_mut().unwrap();
+    card.notes = "stopped before its verdict".into();
+    card.run = run;
+    card.queued = Some(QueuedLine {
+        words: "Queued for a third try".into(),
+        held: Some(Held {
+            prompt: "the prompt".into(),
+            key: "api#209".into(),
+            copy: said("Copy as prompt"),
+            mine: said("Open in my session"),
+        }),
+        ..QueuedLine::default()
+    });
+    card.session = vec![said("open for questions")];
+    card.stops = vec!["the time limit ran out".into()];
+    card.resume = Some(CardGo {
+        words: "Resume".into(),
+        ..CardGo::default()
+    });
+    world
+}
+
+#[test]
+fn detail_holds_every_part_of_the_card_in_order() {
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window(
+        "reviews-every-part.json",
+        prw.review_answers(vec![Ok(every_part())]),
+    );
+    harness.set_size(egui::vec2(1600.0, 1400.0));
+    pick(&mut harness, AUTHOR_ROW);
+    let order = [
+        "Cap the daily limit per player",
+        "api #209 ↗",
+        "by Inês Duarte · 64 lines",
+        "stopped before its verdict",
+        "12 actions",
+        "Conflicts",
+        "Queued for a third try",
+        "open for questions",
+        "Your approval of 9f8e7d6 was dropped by this review: its findings stand",
+        "2 findings",
+        "Try 1 stopped",
+        "Approve again",
+        "reading 4 files · working",
+        "Open terminal",
+    ];
+    let tops: Vec<(&str, f32)> = order.map(|words| (words, top(&harness, words))).to_vec();
+    for pair in tops.windows(2) {
+        assert!(pair[0].1 < pair[1].1, "{:?} above {:?}", pair[0], pair[1]);
+    }
+    for words in [
+        "Copy as prompt",
+        "Open in my session",
+        "Resume",
+        "Move to Not reviewed",
+        "What it did",
+        "Pause",
+        "Stop",
+    ] {
+        harness.get_by_label(words);
+    }
+}
+
+#[test]
+fn detail_of_a_pr_with_only_a_title_and_an_author_draws_no_other_line() {
+    let bare = Reviews::parse(
+        r#"{"band":{"bands":[{"name":"in_review","title":"In review","count":1,"rows":[{"key":"api#7","repo":"api","number":7,"title":"Bare","author":"lena"}]}]}}"#,
+    )
+    .unwrap();
+    let row = bare.band.bands[0].rows[0].label();
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window("reviews-bare.json", prw.review_answers(vec![Ok(bare)]));
+    pick(&mut harness, &row);
+    harness.get_by_label("Bare");
+    harness.get_by_label("api #7 ↗");
+    let by = harness.get_by_label("by lena").rect();
+    let detail = harness.state().pane_rect(Pane::Detail).unwrap();
+    let below: Vec<String> = harness
+        .root()
+        .children_recursive()
+        .filter(|node| node.accesskit_node().bounding_box().is_some())
+        .filter(|node| {
+            let rect = node.rect();
+            detail.contains_rect(rect) && rect.top() >= by.bottom()
+        })
+        .filter_map(|node| node.accesskit_node().value())
+        .collect();
+    assert_eq!(below, Vec::<String>::new());
+}
+
+#[test]
+fn detail_follows_the_picked_pr_and_empties_when_it_leaves() {
+    let mut changed = cards_world();
+    let card = changed.band.bands[1].rows[3].card.as_mut().unwrap();
+    card.notes = "a fresh note".into();
+    let mut gone = cards_world();
+    gone.band.bands[1].rows.remove(3);
+    let (prw, _) = Watching::new();
+    let mut harness = reviews_window(
+        "reviews-follow.json",
+        prw.review_answers(vec![Ok(cards_world()), Ok(changed), Ok(gone)]),
+    );
+    pick(&mut harness, AUTHOR_ROW);
+    assert!(harness.query_by_label("a fresh note").is_none());
+
+    harness.get_by_label("Refresh PR reviews").click();
+    harness.run_steps(6);
+    harness.get_by_label("a fresh note");
+
+    harness.get_by_label("Refresh PR reviews").click();
+    harness.run_steps(6);
+    harness.get_by_label("Pick a pull request in PR reviews");
+    assert!(harness.query_by_label("Approve again").is_none());
 }
 
 #[test]
@@ -749,21 +860,19 @@ fn a_queued_card_says_what_it_waits_for() {
 }
 
 #[test]
-fn the_pr_number_opens_its_page_and_not_the_card() {
+fn the_pr_number_opens_its_page_and_picks_nothing() {
     let (prw, _) = Watching::new();
     let mut harness = cards_window("reviews-number.json", prw);
     harness.get_by_label("#209 ↗").click();
     harness.run_steps(4);
-    assert!(
-        !harness.state().state.reviews.is_open("api#209"),
-        "the link is no click on the row"
-    );
+    assert_eq!(picked(&harness), None, "the link is no click on the row");
 }
 
 #[test]
 fn approve_is_sent_once_with_its_head() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approve.json", prw.holding_presses());
+    pick(&mut harness, READY_ROW);
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
@@ -784,6 +893,7 @@ fn approve_is_sent_once_with_its_head() {
 fn a_refused_approve_puts_the_link_back_with_its_reason() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approve-refused.json", prw.holding_presses());
+    pick(&mut harness, READY_ROW);
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
@@ -826,6 +936,7 @@ fn approve_again_is_the_same_press_on_its_own_pr() {
 fn a_finished_approve_reads_reviews_again() {
     let (prw, seen) = Watching::new();
     let mut harness = cards_window("reviews-approved.json", prw.holding_presses());
+    pick(&mut harness, READY_ROW);
     harness
         .get_by_role_and_label(egui::Role::Link, "Approve")
         .click();
@@ -867,10 +978,7 @@ fn more_shows_every_check_and_show_less_folds_them() {
     harness.run_steps(4);
     assert!(harness.query_by_label("e2e").is_none(), "folded again");
     harness.get_by_label("+2 more");
-    assert!(
-        harness.state().state.reviews.is_open("api#209"),
-        "the card stays open"
-    );
+    assert_eq!(picked(&harness), Some("api#209"), "the pick stays");
 }
 
 #[test]
@@ -963,18 +1071,14 @@ fn open_terminal_on_a_running_card_shows_its_screen() {
 }
 
 #[test]
-fn an_approved_row_has_no_card_to_open() {
+fn a_row_with_no_card_shows_its_head_in_detail() {
     let (prw, _) = Watching::new();
-    let mut harness = cards_window("reviews-approved.json", prw.holding_presses());
+    let mut harness = cards_window("reviews-no-card.json", prw);
     harness.get_by_label("Approved").click();
     harness.run_steps(4);
-    let approved = "Settle bets in one pass, #201, Approved";
-    harness.get_by_label(approved).click();
-    harness.run_steps(4);
-    assert!(
-        !harness.state().state.reviews.is_open("api#201"),
-        "an Approved row has no card to open"
-    );
+    pick(&mut harness, "Settle bets in one pass, #201, Approved");
+    assert_eq!(picked(&harness), Some("api#201"));
+    harness.get_by_label("api #201 ↗");
 }
 
 #[test]
@@ -987,7 +1091,6 @@ fn a_pass_ending_in_the_store_shows_ended_within_one_second() {
                 name: "reviewing".into(),
                 title: "Reviewing now".into(),
                 count: 1,
-                closed: true,
                 rows: vec![prw_window::reviews::ReviewRow {
                     key: "auth#276".into(),
                     repo: "auth".into(),
@@ -1204,14 +1307,6 @@ fn in_review_counts_need_you_when_folded() {
 }
 
 #[test]
-fn a_needs_you_card_opens_by_itself() {
-    let (prw, _) = Watching::new();
-    let harness = cards_window("reviews-opens-self.json", prw);
-    harness.get_by_label("Approve");
-    assert!(harness.query_by_label("Stop").is_none());
-}
-
-#[test]
 fn panels_two_and_three_draw_in_dark_and_light() {
     use prw_ui::themes::Scheme;
     for dark in [true, false] {
@@ -1230,11 +1325,16 @@ fn panels_two_and_three_draw_in_dark_and_light() {
         harness.get_by_label("Reviewing");
         harness.get_by_label("Queued");
         harness.get_by_label("Changes asked");
+        pick(&mut harness, AUTHOR_ROW);
         harness.get_by_label("Move to Not reviewed");
         let _ = harness.render().expect("render panel 2");
         harness.get_by_label("Refresh PR reviews").click();
         harness.run_steps(4);
         harness.get_by_label("Stopped");
+        pick(
+            &mut harness,
+            "Void a market once its bets settle, #212, 2 tries · no verdict",
+        );
         harness.get_by_label("Try 1 stopped");
         harness.get_by_label("Try 2 stopped");
         harness.get_by_label("Resume");

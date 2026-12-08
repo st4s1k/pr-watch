@@ -19,7 +19,7 @@ fn pr(section: &str, tag: Option<(&str, &str)>, needs: bool) -> Value {
     json!({
         "repo": "api", "number": 212, "title": "Void a market", "section": section,
         "tag": tag.map(|(words, tone)| json!({"words": words, "tone": tone})),
-        "needsYou": needs, "opens": needs, "move": matches!(section, "review_requested" | "in_review"),
+        "needsYou": needs, "move": matches!(section, "review_requested" | "in_review"),
         "url": "https://github.com/acme/api/pull/212", "reason": "Lena asked for a look",
         "activeAt": "2026-11-23T11:00:00Z", "author": "lena", "authorName": "Lena Kim",
         "lines": 40, "ci": {"state": "green"}, "behindMain": null, "staleMain": null,

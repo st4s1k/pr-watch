@@ -61,7 +61,7 @@ An opened card in **Review requested** or **In review** is calm: one surface, it
 
 ![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
 
-- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. A row with nothing else in its card (such as **Draft** or **Approved**) has no chevron and does not open. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address `#api/209/map` opens it too.
+- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
@@ -205,12 +205,13 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - The mark says whose move it is. An amber ring needs you. A blue ring runs a review. A red diamond waits on a fix or a stopped review. A hollow ring waits.
 - A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.
-- A click on a row opens its card under it, and a second click folds it. Cards that need you (and untagged **Review requested** rows) open by themselves. A row with nothing to show (such as **Draft** or **Approved**) has no caret and does not open.
-- The card lists what the background does next, the pills, the facts of its review session, how the last review ended, stop reasons, and action links.
+- A click on a row tints it and shows its PR in the **Detail** panel on the right. Nothing opens under a row, also for a PR that needs you.
+- **Detail** takes the place of the **Review queue** panel. The **Review queue** button on the right bar brings the queue back. With nothing picked, **Detail** says *"Pick a pull request in PR reviews"*.
+- **Detail** shows the title, the repo and number link, the author, the size and the row's tag. Under them come what the background does next, the pills and the review session's facts. Then come how the last review ended, stop reasons and action links.
 - The pills are **Stale main**, **Changes requested**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.
 - The review line reads *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. A pass that stopped with no steps says *"Stopped early"* in red.
-- **Approve** stands on a **Ready to approve** card. **Approve again** stands when a review dropped your prior approval. Both post your approval at that commit.
+- **Approve** stands in the **Detail** of a **Ready to approve** PR. **Approve again** stands when a review dropped your prior approval. Both post your approval at that commit.
 - A running review shows its actions and nine steps with a progress bar, **Pause**, **Stop**, and **Open terminal**.
-- When a pass stops early on its own, PR Watch tries it once more automatically. When the second try stops too, the card gets a **Stopped** tag, **Resume**, and lines saying why each try stopped (`Try 1 stopped · ...`, `Try 2 stopped · ...`).
-- **Move to Not reviewed** stands on open cards in **Review requested** and **In review**. The PR stays in **Not reviewed** until GitHub asks you again or you press **Review now**. The link says *Moving…* until PR Watch answers.
+- When a pass stops early on its own, PR Watch tries it once more automatically. When the second try stops too, the row gets a **Stopped** tag. **Detail** gets **Resume** and lines saying why each try stopped (`Try 1 stopped · ...`, `Try 2 stopped · ...`).
+- **Move to Not reviewed** stands in the **Detail** of PRs in **Review requested** and **In review**. The PR stays in **Not reviewed** until GitHub asks you again or you press **Review now**. The link says *Moving…* until PR Watch answers.
 - Also in the window: **What it did**, **Stages**, repo tabs, and **Merged today**. **Review now** and **Go first** on My PRs cards are not in the window yet.

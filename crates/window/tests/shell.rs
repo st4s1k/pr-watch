@@ -967,6 +967,18 @@ fn a_click_on_a_notification_of_a_pr_shows_the_window_at_its_card() {
 }
 
 #[test]
+fn a_click_on_a_notification_of_a_pr_leaves_pr_reviews_for_my_prs() {
+    let mut run = running("click-card-from-reviews", WORLD, FakeLogin::new().0);
+    run.harness.state_mut().focus_pane(Pane::Reviews);
+    run.step();
+    run.heard.send(Heard::Card("api#209".into())).unwrap();
+    run.step();
+    let app = run.harness.state();
+    assert!(app.on_screen(Pane::List), "Detail draws my PR on My PRs");
+    assert!(app.on_screen(Pane::Detail));
+}
+
+#[test]
 fn a_click_on_a_notification_with_a_link_opens_it_in_the_browser() {
     let mut run = running("click-link", WORLD, FakeLogin::new().0);
     run.heard

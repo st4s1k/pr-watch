@@ -1,7 +1,8 @@
 use prw_core::config::Settings;
 use prw_core::githost::Wrote;
+use prw_core::table::Who;
 use prw_pr::pr::Pr;
-use prw_store::keep;
+use prw_store::keep::{self, SayEvent, SayMove};
 use prw_types::prkey::PrKey;
 use serde_json::json;
 
@@ -49,10 +50,15 @@ fn posting_nothing() -> Mocks {
 fn post_replies_says_a_reply_is_posted_already_and_not_zero_of_zero() {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let mut world = commented_world("posted");
-    let replies = keep::Replies::on(&world.conn);
-    replies.put(KEY, "t-1", "Fixed.", NOW).unwrap();
-    let id = replies.draft(KEY, "t-1").unwrap().unwrap().id;
-    replies.due_now(id).unwrap();
+    let ctx = world.ctx(NOW);
+    let replies = keep::Replies::on(ctx.conn);
+    replies.put(ctx.reg, KEY, "t-1", "Fixed.", NOW).unwrap();
+    let due = SayMove {
+        event: SayEvent::Due,
+        who: Who::App,
+        why: "set up",
+    };
+    replies.move_written(ctx.reg, KEY, &due, NOW).unwrap();
     let mut mocks = Mocks::default();
     mocks
         .reads
@@ -62,7 +68,9 @@ fn post_replies_says_a_reply_is_posted_already_and_not_zero_of_zero() {
         .writes
         .expect_reply()
         .withf(|_, number, thread, body| {
-            *number == prw_types::PrNumber::new(167) && thread == "t-1" && body == "Fixed."
+            *number == prw_types::PrNumber::new(167)
+                && thread == "t-1"
+                && body.ends_with("-->\nFixed.")
         })
         .times(1)
         .returning(|_, _, _, _| Wrote::Done(String::new()));

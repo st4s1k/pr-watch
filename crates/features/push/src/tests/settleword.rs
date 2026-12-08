@@ -4,7 +4,7 @@ use prw_core::session::Kind;
 use prw_pr::picture::{Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_sessions::record::Record;
-use prw_store::keep;
+use prw_store::keep::SayEvent;
 
 use crate::pushworld::{picture, World, KEY};
 
@@ -68,7 +68,9 @@ fn pushed(name: &str, resolved: &[&str]) -> World {
 fn post(world: &World, thread: &str) {
     world.reply(KEY, thread, "Fixed.");
     let id = world.written(KEY).last().unwrap().id;
-    keep::Replies::on(&world.conn).posted(id).unwrap();
+    for event in [SayEvent::Due, SayEvent::Claim, SayEvent::Done] {
+        world.move_reply(id, event);
+    }
 }
 
 fn closed(name: &str, resolved: &[&str]) -> World {

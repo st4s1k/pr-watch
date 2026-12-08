@@ -1,10 +1,11 @@
 use prw_core::config::Settings;
+use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::post::{Post, Sent, TAKEN};
 use prw_push::reword::Reword;
-use prw_store::keep;
+use prw_store::keep::{self, SayEvent, SayMove};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -55,7 +56,7 @@ impl Comments {
         open.keep_said_for(ctx.conn, key)?;
         Ok(match reply {
             Some(text) => {
-                keep::Replies::on(ctx.conn).put(key, &open.id, text, ctx.now)?;
+                keep::Replies::on(ctx.conn).put(ctx.reg, key, &open.id, text, ctx.now)?;
                 if prw_push::reply::ReplyDraft::posts_at_next_check(ctx, state_dir, key, &open.id)?
                 {
                     "its reply posts at the next check"
@@ -117,6 +118,12 @@ impl Comments {
         let draft = keep::Replies::on(ctx.conn)
             .draft(&key, thread)?
             .ok_or_else(|| refused(format!("{key}: no draft of {thread} to post")))?;
+        let pressed = SayMove {
+            event: SayEvent::Due,
+            who: Who::App,
+            why: "you pressed Post",
+        };
+        keep::Replies::on(ctx.conn).move_to(ctx.reg, draft.id, &pressed, ctx.now)?;
         match post.one(ctx, &watched, &key, &draft) {
             Sent::Posted => Ok(format!("{key}: posted in {thread}\n")),
             Sent::Dropped(why) | Sent::Held(why) | Sent::Failed(why) => {

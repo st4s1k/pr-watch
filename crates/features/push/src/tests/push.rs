@@ -10,8 +10,10 @@ use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PRIVATE, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
+use prw_store::keep::{self, Say, SayEvent};
 use prw_store::pushoutcome::PushOutcome;
 use prw_types::footer::Footer;
+use serde_json::json;
 
 use crate::note::MARKER;
 use crate::pushworld::{no_local_branch, picture, quiet_thread, World, BRANCH, KEY, NOW};
@@ -427,4 +429,28 @@ fn a_push_whose_outcome_is_not_kept_still_ends() {
     let git = lands(world.worktree());
     quietly(&mut world, &git).unwrap();
     assert_eq!(world.state(KEY), Pr::InReview);
+}
+
+#[test]
+fn a_reply_whose_marker_is_on_github_is_posted_not_sent_again() {
+    let mut world = World::new("marker-there");
+    world.pr(KEY, Pr::InReview, picture("aaaa111"));
+    world.reply(KEY, "t-1", "Done.");
+    let id = world.written(KEY)[0].id;
+    world.move_reply(id, SayEvent::Due);
+    let mut reads = MockPrReads::new();
+    reads.expect_review_thread().returning(move |_, _| {
+        let body = format!("{}\nDone.", Say::marker(id));
+        Ok(json!({"isResolved": false, "comments": {"nodes": [
+            {"body": body, "author": {"login": "me"}, "createdAt": "2026-11-02T10:00:00Z"}]}}))
+    });
+    let mut writes = MockPrWrites::new();
+    writes.expect_reply().never();
+    let repo = world.repo();
+
+    let posted = Post::of(&writes, &reads).due(&mut world.ctx(NOW), &repo, KEY);
+
+    assert_eq!(posted, 1);
+    let state = keep::Replies::on(&world.conn).state(id).unwrap();
+    assert_eq!(state, Some(Say::Posted));
 }

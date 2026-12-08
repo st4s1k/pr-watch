@@ -9,7 +9,7 @@ use prw_pr::engine::{Ctx, PASS_ENDED, PRIVATE};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{self, PrItem, FIXED_AT};
 use prw_pr::picture::Thread;
-use prw_store::keep;
+use prw_store::keep::{self, SayEvent, SayMove};
 use prw_types::failure::{refused, Failure};
 
 use crate::fixes::Staged;
@@ -108,9 +108,12 @@ impl NoPush<'_> {
             keep::Keep::on(ctx.conn).note_del(PRIVATE, key)?;
             keep::Keep::on(ctx.conn).note_del(PASS_ENDED, key)?;
         }
-        for reply in &written {
-            keep::Replies::on(ctx.conn).due_now(reply.id)?;
-        }
+        let unchanged = SayMove {
+            event: SayEvent::Due,
+            who: Who::App,
+            why: "no push is due",
+        };
+        keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &unchanged, ctx.now)?;
         let repo = pr_key
             .repo_name()
             .and_then(|name| Settings::of(state_dir).repo_with_login(&name, self.post.account))

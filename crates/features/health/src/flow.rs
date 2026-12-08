@@ -56,6 +56,9 @@ fn state_fix(table: &str, state: &str) -> Option<&'static str> {
         ("pass", "paused") => {
             read_again!("It waits for a free worker, or for you. Open the card.")
         }
+        ("say", "sending") => {
+            "Press Check now. A post has not ended: the app reads GitHub before it posts again."
+        }
         ("session", "starting") => {
             "Press Check now. The session starts working, or the app ends it as stalled."
         }

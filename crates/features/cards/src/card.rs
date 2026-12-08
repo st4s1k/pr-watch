@@ -3,7 +3,7 @@ use prw_core::state::State;
 use prw_core::table::Registry;
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
-use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSURE, STOPPED_FROM};
+use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
@@ -333,20 +333,22 @@ impl Card {
             let Some(said) = keep::Keep::on(conn).note_get("said", &at)? else {
                 continue;
             };
-            let (state, why) = said.split_once(": ").unwrap_or((&said, ""));
+            let (word, why) = said.split_once(": ").unwrap_or((&said, ""));
             let reply = keep::Replies::on(conn).last(key, &thread.id)?;
-            let posted = keep::Keep::on(conn)
-                .note_get(REPLY_POSTED_AT, &at)?
-                .filter(|_| reply.as_ref().is_some_and(|(_, up)| *up));
+            let state = reply.as_ref().map(|last| last.state);
+            let posted = reply
+                .as_ref()
+                .filter(|last| last.state == keep::Say::Posted)
+                .map(|last| clock::stamp(last.since));
             let carried = pushed["ids"]
                 .as_array()
                 .is_some_and(|ids| ids.iter().any(|id| id.as_str() == Some(thread.id.as_str())));
             found.insert(
                 thread.id.clone(),
                 json!({
-                    "state": state, "why": why, "reply": reply.map(|(body, _)| body).unwrap_or_default(), "posted": posted,
+                    "state": word, "why": why, "reply": reply.map(|last| last.reply.body).unwrap_or_default(), "posted": posted,
                     "pushed": pushed["sha"].as_str().filter(|_| carried),
-                    "unsure": keep::Keep::on(conn).note_get(REPLY_UNSURE, &at)?.is_some(),
+                    "unsure": state == Some(keep::Say::Unsure),
                 }),
             );
         }

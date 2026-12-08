@@ -1,9 +1,10 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 use serde::Serialize;
 
-use crate::keep;
+use crate::keep::{self, Say};
 use crate::store::{broken, Store};
 use prw_core::log;
+use prw_core::state::State;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_types::clock;
 use prw_types::failure::{refused, stale, usage, Failure};
@@ -443,7 +444,7 @@ impl Kept {
         let cutoff = now - i64::from(keep_days) * clock::DAY;
         let gone = Store::write(conn, |tx| {
             let mut gone = Vec::new();
-            for table in reg.tables() {
+            for table in reg.tables().iter().filter(|one| one.name != Say::TABLE) {
                 gone.extend(ended_before(tx, table, cutoff)?);
             }
             for (tbl, key) in &gone {
@@ -638,7 +639,9 @@ pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Re
         let items = crate::keep::items_like(key);
         for table in ["moves", "states"] {
             tx.execute(
-                &format!("DELETE FROM {table} WHERE tbl = 'item' AND key LIKE ?1 ESCAPE '\\'"),
+                &format!(
+                    "DELETE FROM {table} WHERE tbl IN ('item', 'say') AND key LIKE ?1 ESCAPE '\\'"
+                ),
                 [&items],
             )?;
         }

@@ -231,7 +231,7 @@ impl<'a> Node<'a> {
                 by: login(one.author.as_ref()).into(),
                 name: name(one.author.as_ref()).into(),
                 mine: self.is_me(login(one.author.as_ref())),
-                text: one.body.clone(),
+                text: prw_store::keep::Say::unmarked(&one.body),
                 at: one.created_at.clone(),
                 url: one.url.clone(),
                 id: one.database_id.unwrap_or(0),

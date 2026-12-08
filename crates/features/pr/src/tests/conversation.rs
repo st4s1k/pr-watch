@@ -231,3 +231,19 @@ fn an_approval_with_one_inline_comment_unanswered_stays_a_say() {
 fn an_approval_with_text_and_no_inline_comment_stays_a_say() {
     assert_eq!(approval_with_inline(SUMMARY, &json!([])), ["R-1"]);
 }
+
+#[test]
+fn a_reply_that_carries_its_marker_still_answers_the_comment() {
+    let user = |login: &str| json!({"login": login, "__typename": "User"});
+    let reply = format!("{}\nIt is in the head.", keep::Say::marker(7));
+    let pull = pull(&json!({
+        "comments": {"nodes": [
+            {"id": "a", "body": "Where is the test?", "createdAt": "1", "author": user("ann")},
+            {"id": "b", "body": reply, "createdAt": "2", "author": user("me")},
+        ]},
+    }));
+
+    let threads = conversation(&pull).threads();
+
+    assert!(threads[0].answered);
+}

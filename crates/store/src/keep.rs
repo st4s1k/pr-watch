@@ -1,7 +1,7 @@
 use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
-use crate::keepreply::POSTED;
 pub use crate::keepreply::{Replies, Reply, Standing};
+pub use crate::say::{table as say_table, Say, SayEvent, SayMove};
 use crate::store::{broken, Store};
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
@@ -392,12 +392,12 @@ impl<'a> Keep<'a> {
         let mut query = self
             .conn
             .prepare(
-                "SELECT key FROM replies WHERE status != ?1 UNION SELECT key FROM staged ORDER BY key",
+                "SELECT substr(key, 1, instr(key, '/') - 1) FROM states
+                     WHERE tbl = 'say' AND state NOT IN ('posted', 'dropped')
+                 UNION SELECT key FROM staged ORDER BY 1",
             )
             .map_err(broken)?;
-        let rows = query
-            .query_map([POSTED], |row| row.get(0))
-            .map_err(broken)?;
+        let rows = query.query_map([], |row| row.get(0)).map_err(broken)?;
         rows.collect::<Result<_, _>>().map_err(broken)
     }
 

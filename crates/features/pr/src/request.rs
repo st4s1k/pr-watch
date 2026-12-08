@@ -6,8 +6,7 @@ use prw_store::keep::{self, Done};
 use prw_types::failure::{refused, usage, Failure};
 
 use crate::engine::{
-    Answer, Ctx, Start, HELD_ASKED, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE,
-    STOPPED_FROM,
+    Answer, Ctx, Start, HELD_ASKED, PR, PUSH_NOTE, PUSH_NOTE_DUE, STAGED_MESSAGE, STOPPED_FROM,
 };
 use crate::event::PrEvent;
 use crate::fact::Fact;
@@ -418,12 +417,11 @@ impl PullRequest {
     }
 
     fn forget_unsent(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        keep::Replies::on(ctx.conn).drop_unposted(key)?;
+        keep::Replies::on(ctx.conn).ended(ctx.reg, key, ctx.now)?;
         keep::Keep::on(ctx.conn).clear_staged(key)?;
         keep::Keep::on(ctx.conn).note_del(PUSH_NOTE, key)?;
         keep::Keep::on(ctx.conn).note_del(PUSH_NOTE_DUE, key)?;
-        keep::Keep::on(ctx.conn).note_del(STAGED_MESSAGE, key)?;
-        keep::Keep::on(ctx.conn).note_del_under(REPLY_UNSURE, &format!("{key}/"))
+        keep::Keep::on(ctx.conn).note_del(STAGED_MESSAGE, key)
     }
 
     pub fn sweep_unsent(ctx: &mut Ctx) -> Result<(), Failure> {

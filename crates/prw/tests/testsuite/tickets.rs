@@ -1932,11 +1932,7 @@ mod tickets_jira {
     }
 
     fn row<'a>(tab: &'a Value, key: &str) -> &'a Value {
-        tab["groups"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .flat_map(|group| group["rows"].as_array().unwrap())
+        common::ticketworld::tab_rows(tab)
             .find(|row| row["key"] == key)
             .unwrap_or_else(|| panic!("{key} is on the tab: {tab:#}"))
     }
@@ -2072,6 +2068,8 @@ mod tickets_jira {
         reads(&shown, "tickets");
         assert_eq!(shown["groups"][0]["title"], "Sprint 42");
         assert_eq!(row(&shown, "PRJ-1")["status"], "In Progress");
+        let text = s.prw(&["tickets"]).out;
+        assert!(text.contains("PRJ-1 In Progress"), "{text}");
         assert_eq!(
             row(&shown, "PRJ-2")["now"]["text"],
             "#167 open · waits for GitHub"
@@ -4106,11 +4104,7 @@ mod tickets_last_list {
     }
 
     fn keys(tab: &Value) -> Vec<String> {
-        tab["groups"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .flat_map(|group| group["rows"].as_array().unwrap().iter())
+        common::ticketworld::tab_rows(tab)
             .map(|row| row["key"].as_str().unwrap().to_string())
             .collect()
     }

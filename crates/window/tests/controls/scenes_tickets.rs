@@ -72,6 +72,8 @@ impl TicketScenes {
             })
             .after(&[STAGES_ROW])
             .sends("GET /api/tickets/comments"),
+            Scene::of("My tickets › Questions", Pane::Tickets, Worlds::asks)
+                .hides("A booking cancelled after check-in: refund the price, or keep the fee?"),
             Scene::of("My tickets › Build it", Pane::Tickets, Worlds::asks)
                 .sends("POST /api/tickets/build"),
             Scene::of("My tickets › Pick a choice", Pane::Tickets, Worlds::asks)

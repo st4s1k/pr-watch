@@ -11,137 +11,143 @@
     {
       "id": "active:24",
       "title": "Sprint 24",
-      "note": "ends Wed 14 Oct · 5",
-      "fold": false,
-      "open": false,
-      "rows": []
-    },
-    {
-      "id": "status:24:in-progress",
-      "title": "In Progress",
-      "note": "3",
+      "count": "5",
+      "note": "ends Wed 14 Oct",
       "fold": true,
       "open": true,
-      "rows": [
+      "rows": [],
+      "sprints": [
         {
-          "key": "API-31",
-          "quiet": {"status": true},
-          "title": "Rotate the keys of the upload client",
-          "url": "https://jira.example/browse/API-31",
-          "status": "In Progress",
-          "tone": "prog",
-          "points": "8 pts",
-          "priority": "↑ High",
-          "ptone": "high",
-          "now": {"kind": "sub", "tone": "you", "label": "You:", "text": "API-32: answer the plan's question"},
-          "stage": {"state": "plan", "word": "Plan", "text": "Plan · yours", "reminded": "reminded 17:05", "yours": true},
-          "subtasks": [
+          "id": "status:24:in-progress",
+          "title": "In Progress",
+          "count": "3",
+          "note": "",
+          "fold": true,
+          "open": true,
+          "rows": [
             {
-              "key": "API-32",
-              "title": "Keep the old keys for one release",
-              "url": "https://jira.example/browse/API-32",
+              "key": "API-31",
+              "quiet": {"status": true},
+              "title": "Rotate the keys of the upload client",
+              "url": "https://jira.example/browse/API-31",
               "status": "In Progress",
               "tone": "prog",
-              "points": "3 pts",
-              "priority": "= Medium",
-              "ptone": "medium",
-              "quiet": {"status": true},
-              "now": {"kind": "pr", "tone": "run", "label": "", "text": "PR #194"},
-              "prs": [
-                {"tone": "run", "text": "PR #194"},
-                {"tone": "", "text": "PR #197 · merged"}
+              "points": "8 pts",
+              "priority": "↑ High",
+              "ptone": "high",
+              "now": {"kind": "sub", "tone": "you", "label": "You:", "text": "API-32: answer the plan's question"},
+              "stage": {"state": "plan", "word": "Plan", "text": "Plan · yours", "reminded": "reminded 17:05", "yours": true},
+              "subtasks": [
+                {
+                  "key": "API-32",
+                  "title": "Keep the old keys for one release",
+                  "url": "https://jira.example/browse/API-32",
+                  "status": "In Progress",
+                  "tone": "prog",
+                  "points": "3 pts",
+                  "priority": "= Medium",
+                  "ptone": "medium",
+                  "quiet": {"status": true},
+                  "now": {"kind": "pr", "tone": "run", "label": "", "text": "PR #194"},
+                  "prs": [
+                    {"tone": "run", "text": "PR #194"},
+                    {"tone": "", "text": "PR #197 · merged"}
+                  ]
+                },
+                {
+                  "key": "API-33",
+                  "title": "Drop the old keys",
+                  "url": "https://jira.example/browse/API-33",
+                  "status": "To Do",
+                  "tone": "todo",
+                  "points": "1 pt",
+                  "priority": "↓ Low",
+                  "ptone": "",
+                  "now": null
+                },
+                {
+                  "key": "API-34",
+                  "title": "Write the rollback note",
+                  "url": "https://jira.example/browse/API-34",
+                  "status": "In Progress",
+                  "tone": "prog",
+                  "points": "2 pts",
+                  "priority": "= Medium",
+                  "ptone": "medium",
+                  "quiet": {"status": true},
+                  "prs": [{"tone": "run", "text": "PR #198"}]
+                }
               ]
             },
             {
-              "key": "API-33",
-              "title": "Drop the old keys",
-              "url": "https://jira.example/browse/API-33",
-              "status": "To Do",
-              "tone": "todo",
-              "points": "1 pt",
-              "priority": "↓ Low",
-              "ptone": "",
-              "now": null
-            },
-            {
-              "key": "API-34",
-              "title": "Write the rollback note",
-              "url": "https://jira.example/browse/API-34",
+              "key": "API-40",
+              "quiet": {"status": true},
+              "title": "Cache the price list",
+              "url": "https://jira.example/browse/API-40",
               "status": "In Progress",
               "tone": "prog",
               "points": "2 pts",
               "priority": "= Medium",
               "ptone": "medium",
+              "now": {"kind": "ask", "tone": "you", "label": "You:", "text": "choose how long the list is kept"},
+              "comment": {"kind": "comment", "tone": "you", "text": "Lena Kim asks you", "reminded": ""}
+            },
+            {
+              "key": "WEB-9",
               "quiet": {"status": true},
-              "prs": [{"tone": "run", "text": "PR #198"}]
+              "title": "Fix the header on small screens",
+              "url": "https://jira.example/browse/WEB-9",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "",
+              "priority": "",
+              "ptone": "",
+              "now": {"kind": "theirs", "tone": "", "text": "James Okafor"},
+              "theirs": true
             }
           ]
         },
         {
-          "key": "API-40",
-          "quiet": {"status": true},
-          "title": "Cache the price list",
-          "url": "https://jira.example/browse/API-40",
-          "status": "In Progress",
-          "tone": "prog",
-          "points": "2 pts",
-          "priority": "= Medium",
-          "ptone": "medium",
-          "now": {"kind": "ask", "tone": "you", "label": "You:", "text": "choose how long the list is kept"},
-          "comment": {"kind": "comment", "tone": "you", "text": "Lena Kim asks you", "reminded": ""}
-        },
-        {
-          "key": "WEB-9",
-          "quiet": {"status": true},
-          "title": "Fix the header on small screens",
-          "url": "https://jira.example/browse/WEB-9",
-          "status": "In Progress",
-          "tone": "prog",
-          "points": "",
-          "priority": "",
-          "ptone": "",
-          "now": {"kind": "theirs", "tone": "", "text": "James Okafor"},
-          "theirs": true
-        }
-      ]
-    },
-    {
-      "id": "status:24:to-do",
-      "title": "To Do",
-      "note": "2",
-      "fold": true,
-      "open": false,
-      "rows": [
-        {
-          "key": "API-44",
-          "quiet": {"status": true},
-          "title": "Bump the date library",
-          "url": "https://jira.example/browse/API-44",
-          "status": "To Do",
-          "tone": "todo",
-          "points": "1 pt",
-          "priority": "= Medium",
-          "ptone": "medium",
-          "now": null
-        },
-        {
-          "key": "API-45",
-          "quiet": {"status": true},
-          "title": "Paging for the order list",
-          "url": "https://jira.example/browse/API-45",
-          "status": "To Do",
-          "tone": "todo",
-          "points": "3 pts",
-          "priority": "= Medium",
-          "ptone": "medium",
-          "now": null
+          "id": "status:24:to-do",
+          "title": "To Do",
+          "count": "2",
+          "note": "",
+          "fold": true,
+          "open": false,
+          "rows": [
+            {
+              "key": "API-44",
+              "quiet": {"status": true},
+              "title": "Bump the date library",
+              "url": "https://jira.example/browse/API-44",
+              "status": "To Do",
+              "tone": "todo",
+              "points": "1 pt",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": null
+            },
+            {
+              "key": "API-45",
+              "quiet": {"status": true},
+              "title": "Paging for the order list",
+              "url": "https://jira.example/browse/API-45",
+              "status": "To Do",
+              "tone": "todo",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": null
+            }
+          ]
         }
       ]
     },
     {
       "id": "future:25",
       "title": "Sprint 25",
-      "note": "starts Mon 19 Oct · 1",
+      "count": "1",
+      "note": "starts Mon 19 Oct",
       "fold": true,
       "open": false,
       "rows": [
@@ -162,7 +168,8 @@
     {
       "id": "backlog",
       "title": "Backlog",
-      "note": "1",
+      "count": "1",
+      "note": "",
       "fold": true,
       "open": false,
       "rows": [

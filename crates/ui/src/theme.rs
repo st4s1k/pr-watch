@@ -51,7 +51,6 @@ pub struct Palette {
     pub chrome_hover: Color32,
     pub chrome_active: Color32,
     pub guide: Color32,
-    pub band_line: Color32,
 }
 
 pub const SPRING_NIGHT: Palette = Palette {
@@ -101,7 +100,6 @@ pub const SPRING_NIGHT: Palette = Palette {
     chrome_hover: Color32::from_rgb(0x26, 0x2b, 0x2f),
     chrome_active: Color32::from_rgb(0x2b, 0x32, 0x37),
     guide: Color32::from_rgb(0x75, 0x7f, 0x81),
-    band_line: Color32::from_rgb(0x3f, 0x46, 0x49),
 };
 
 pub const DAY_HOVER: Color32 = Color32::from_rgba_premultiplied(22, 22, 22, 22);
@@ -158,7 +156,6 @@ impl Palette {
             ("chrome_hover", self.chrome_hover),
             ("chrome_active", self.chrome_active),
             ("guide", self.guide),
-            ("band_line", self.band_line),
         ]
     }
 }
@@ -403,7 +400,6 @@ impl Palette {
             chrome_hover,
             chrome_active,
             guide: mix(r.line, r.faint, if dark { 60 } else { 62 }),
-            band_line: mix(r.line, r.faint, if dark { 13 } else { 30 }),
         }
     }
 }
@@ -470,8 +466,6 @@ pub const STEPS_WRAP: f32 = 340.0;
 pub const PILL_WASH: f32 = 0.14;
 pub const PILL_HOVER_WASH: f32 = 0.28;
 pub const STORY_HEAD: f32 = 28.0;
-pub const BAND_ROW: f32 = 28.0;
-pub const BAND_TEXT: f32 = 14.0;
 pub const GROUP_ROW: f32 = 22.0;
 pub const GROUP_TEXT: f32 = 12.0;
 pub const TICKET_ROW: f32 = 26.0;

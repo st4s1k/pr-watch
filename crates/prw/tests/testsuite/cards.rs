@@ -2526,6 +2526,7 @@ mod my_prs_band {
             .as_array()
             .unwrap()
             .iter()
+            .flat_map(|g| g["sprints"].as_array().into_iter().flatten())
             .filter(|g| g["id"].as_str().is_some_and(|id| id.starts_with("status:")))
             .collect();
         assert_ne!(status_groups, Vec::<&Value>::new());

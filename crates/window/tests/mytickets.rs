@@ -2,7 +2,10 @@ use crate::common;
 
 use common::*;
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_ui::theme;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
@@ -37,16 +40,24 @@ fn the_world_parses_into_groups_rows_and_subtasks() {
     assert_eq!(
         shape,
         [
-            ("Sprint 24", false, false),
-            ("In Progress", true, true),
-            ("To Do", true, false),
+            ("Sprint 24", true, true),
             ("Sprint 25", true, false),
             ("Backlog", true, false),
         ]
     );
-    assert_eq!(tickets.groups[0].note, "ends Wed 14 Oct · 5");
+    let sprint = &tickets.groups[0];
+    let inner: Vec<(&str, bool)> = sprint
+        .sprints
+        .iter()
+        .map(|group| (group.title.as_str(), group.open))
+        .collect();
+    assert_eq!(inner, [("In Progress", true), ("To Do", false)]);
+    assert_eq!(
+        (sprint.count.as_str(), sprint.note.as_str()),
+        ("5", "ends Wed 14 Oct")
+    );
 
-    let rows = &tickets.groups[1].rows;
+    let rows = &sprint.sprints[0].rows;
     let story = &rows[0];
     let subtasks: Vec<&str> = story.subtasks.iter().map(|row| row.key.as_str()).collect();
     assert_eq!(subtasks, ["API-32", "API-33", "API-34"]);
@@ -73,7 +84,7 @@ fn the_world_parses_into_groups_rows_and_subtasks() {
     assert!(rows[1].comment.is_some());
     assert!(rows[2].theirs && !rows[1].theirs);
     assert_eq!(
-        tickets.groups[3].rows[0].later,
+        tickets.groups[1].rows[0].later,
         "Sprint 25 has not begun: Plan takes it when it starts"
     );
 }
@@ -113,7 +124,7 @@ fn the_waiting_world_parses_its_band_and_count() {
     let band = &tickets.groups[0];
     assert_eq!(
         (band.id.as_str(), band.title.as_str(), band.fold),
-        ("waiting", "Waiting for you", false)
+        ("waiting", "Waiting for you", true)
     );
     let keys: Vec<&str> = band.rows.iter().map(|row| row.key.as_str()).collect();
     assert_eq!(keys, ["API-31", "API-40"]);
@@ -438,7 +449,7 @@ fn a_sign_in_that_changes_nothing_keeps_the_answer() {
 
 fn without_the_story() -> Tickets {
     let mut answer = world();
-    answer.groups[1].rows.remove(0);
+    answer.groups[0].sprints[0].rows.remove(0);
     answer
 }
 
@@ -546,7 +557,7 @@ fn a_started_ticket_parses_its_work_card_and_stop() {
         "a subtask with no work does not open"
     );
     assert!(
-        world().groups[1].rows[1].card.is_none(),
+        world().groups[0].sprints[0].rows[1].card.is_none(),
         "an old answer has no card"
     );
 }
@@ -849,6 +860,34 @@ fn a_status_fold_press_stays_when_a_new_answer_lands() {
 }
 
 #[test]
+fn a_section_press_stays_when_a_new_answer_lands() {
+    let (mut harness, _) = tickets_window("section-stays.json", vec![]);
+    harness.get_by_label("Sprint 24").click();
+    harness.run_steps(3);
+    assert!(harness.query_by_label("In Progress").is_none());
+
+    harness.get_by_label("Refresh My tickets").click();
+    harness.run_steps(4);
+    assert!(
+        harness.query_by_label("In Progress").is_none(),
+        "the section pressed closed stays closed"
+    );
+}
+
+#[test]
+fn a_shown_ticket_opens_its_shut_sprint_and_group() {
+    let mut tickets = world();
+    tickets.groups[0].open = false;
+    tickets.groups[0].sprints[0].open = false;
+    let (mut harness, _) = tickets_window("shown-shut.json", vec![Ok(tickets)]);
+    assert!(harness.query_by_label(STORY).is_none());
+
+    harness.state_mut().state.tickets.show_row("API-31".into());
+    harness.run_steps(4);
+    harness.get_by_role_and_label(egui::Role::Button, STORY);
+}
+
+#[test]
 fn a_story_opened_stays_open_when_a_new_answer_lands() {
     let (mut harness, _) = tickets_window("story-stays.json", vec![]);
     harness
@@ -1028,26 +1067,19 @@ fn mockup_levels_world(folded: bool) -> Tickets {
             serde_json::json!({
                 "id": format!("past:{n}"),
                 "title": format!("Acme Sprint {n}"),
-                "note": format!("ended {d} · {c}"),
+                "count": c,
+                "note": format!("ended {d}"),
                 "fold": true,
                 "open": false,
                 "rows": []
             })
         })
         .collect();
-    let mut groups = vec![
-        serde_json::json!({
-            "id": "active:24",
-            "title": "Acme Sprint 24",
-            "note": "ends Tue 8 Dec · 2",
-            "fold": false,
-            "open": false,
-            "rows": []
-        }),
+    let statuses = vec![
         serde_json::json!({
             "id": "status:24:pending",
             "title": "Pending",
-            "note": "1",
+            "count": "1",
             "fold": true,
             "open": true,
             "rows": [{
@@ -1066,7 +1098,7 @@ fn mockup_levels_world(folded: bool) -> Tickets {
         serde_json::json!({
             "id": "status:24:ready-to-test",
             "title": "Ready to Test",
-            "note": "1",
+            "count": "1",
             "fold": true,
             "open": true,
             "rows": [{
@@ -1083,17 +1115,29 @@ fn mockup_levels_world(folded: bool) -> Tickets {
         serde_json::json!({
             "id": "status:24:closed",
             "title": "Closed",
-            "note": "4",
+            "count": "4",
             "fold": true,
             "open": false,
             "rows": []
         }),
+    ];
+    let mut groups = vec![
+        serde_json::json!({
+            "id": "active:24",
+            "title": "Acme Sprint 24",
+            "count": "2",
+            "note": "ends Tue 8 Dec",
+            "fold": true,
+            "open": true,
+            "rows": [],
+            "sprints": statuses
+        }),
         serde_json::json!({
             "id": "started",
             "title": "Started, outside this sprint",
-            "note": "1",
-            "fold": false,
-            "open": false,
+            "count": "1",
+            "fold": true,
+            "open": true,
             "rows": [{
                 "key": "API-104",
                 "title": "[BE] PLAT-016 | Wallet statements service",
@@ -1107,7 +1151,8 @@ fn mockup_levels_world(folded: bool) -> Tickets {
         serde_json::json!({
             "id": "past:23",
             "title": "Acme Sprint 23",
-            "note": "ended Wed 25 Nov · 17",
+            "count": "17",
+            "note": "ended Wed 25 Nov",
             "fold": true,
             "open": true,
             "rows": [
@@ -1124,7 +1169,7 @@ fn mockup_levels_world(folded: bool) -> Tickets {
         groups.push(serde_json::json!({
             "id": "older-sprints",
             "title": "Older sprints",
-            "note": "12",
+            "count": "12",
             "fold": true,
             "open": false,
             "rows": [],
@@ -1136,7 +1181,7 @@ fn mockup_levels_world(folded: bool) -> Tickets {
     groups.push(serde_json::json!({
         "id": "done",
         "title": "Done, no sprint",
-        "note": "8",
+        "count": "8",
         "fold": true,
         "open": false,
         "rows": []
@@ -1401,12 +1446,11 @@ fn tree_guides_follow_the_band_group_and_sub_line_rules() {
             {
                 "id": "active:24",
                 "title": "Acme Sprint 24",
-                "note": "2",
-                "fold": false,
-                "open": false,
-                "rows": []
-            },
-            {
+                "count": "2",
+                "fold": true,
+                "open": true,
+                "rows": [],
+                "sprints": [{
                 "id": "status:24:pending",
                 "title": "Pending",
                 "note": "2",
@@ -1431,11 +1475,19 @@ fn tree_guides_follow_the_band_group_and_sub_line_rules() {
                 ]
             },
             {
+                "id": "status:24:closed",
+                "title": "Closed",
+                "fold": true,
+                "open": false,
+                "rows": []
+            }]
+            },
+            {
                 "id": "started",
                 "title": "Started, outside this sprint",
-                "note": "1",
-                "fold": false,
-                "open": false,
+                "count": "1",
+                "fold": true,
+                "open": true,
                 "rows": [
                     {
                         "key": "API-10",
@@ -1475,7 +1527,7 @@ fn tree_guides_follow_the_band_group_and_sub_line_rules() {
             && !guide_paths.iter().any(|pts| pts
                 .iter()
                 .any(|p| p.y >= band_ticket.top() && p.y <= band_ticket.bottom())),
-        "a ticket directly under a band draws no guide"
+        "a ticket directly under a section draws no guide"
     );
 
     let first_ticket = harness
@@ -1514,24 +1566,125 @@ fn tree_guides_follow_the_band_group_and_sub_line_rules() {
         }),
         "sub-line has a round corner guide joining its ticket"
     );
+
+    let cx0 = theme::PAD + theme::CARET / 2.0;
+    assert!(
+        !guide_paths.iter().any(|pts| (pts[0].x - cx0).abs() < 0.5),
+        "a section draws no line under its chevron"
+    );
+    let hair = theme::SPRING_NIGHT.hair;
+    let line_under = |label: &str| {
+        let head = harness.get_by_label(label).rect();
+        shapes.lines.iter().any(|(pts, colour)| {
+            *colour == hair
+                && (pts[0].y - head.bottom()).abs() < 0.75
+                && (pts[0].x - (theme::PAD + theme::TREE_STEP)).abs() < 0.5
+        })
+    };
+    assert!(
+        line_under("Closed"),
+        "a line divides one group from the next"
+    );
+    assert!(!line_under("Pending"), "an open group has no line under it");
+}
+
+#[test]
+fn every_section_is_a_fold_header_and_starts_as_set() {
+    let harness = levels_harness(mockup_levels_world(true), &theme::SPRING_NIGHT);
+    for (title, open) in [
+        ("Questions", true),
+        ("Acme Sprint 24", true),
+        ("Started, outside this sprint", true),
+        ("Older sprints", false),
+        ("Done, no sprint", false),
+    ] {
+        let head = harness.get_by_role_and_label(egui::Role::Button, title);
+        assert_eq!(head.rect().height(), theme::HEAD_ROW, "{title}");
+        let toggled = head.accesskit_node().toggled();
+        assert_eq!(
+            toggled == Some(egui::accesskit::Toggled::True),
+            open,
+            "{title}: {toggled:?}"
+        );
+        assert!(toggled.is_some(), "{title} folds");
+    }
+    harness.get_by_label("Should the nightly export retry before it reports a failure?");
+    harness.get_by_label("Pending");
+    harness.get_by_role_and_label(
+        egui::Role::Button,
+        "[BE] PLAT-016 | Wallet statements service",
+    );
+    assert!(harness.query_by_label("Acme Sprint 22").is_none());
+}
+
+#[test]
+fn inner_levels_are_group_folds_one_column_in() {
+    let mut harness = levels_harness(mockup_levels_world(true), &theme::SPRING_NIGHT);
+    harness.get_by_label("Older sprints").click();
+    harness.run_steps(3);
+    for title in ["Pending", "Acme Sprint 22"] {
+        assert_eq!(
+            harness.get_by_label(title).rect().height(),
+            theme::GROUP_ROW,
+            "{title}"
+        );
+    }
+    let x_of = |prefix: &str| -> f32 {
+        harness
+            .state()
+            .shapes
+            .texts
+            .iter()
+            .find(|(text, _)| text.starts_with(prefix))
+            .unwrap_or_else(|| panic!("missing text {prefix:?}"))
+            .1
+            .x
+    };
+    let inner = theme::PAD + 2.0 * theme::TREE_STEP;
+    for title in ["Pending", "Acme Sprint 22"] {
+        assert!(
+            (x_of(title) - inner).abs() < 0.5,
+            "{title}: {}",
+            x_of(title)
+        );
+    }
+}
+
+#[test]
+fn sections_touch_with_no_gap() {
+    let harness = levels_harness(mockup_levels_world(true), &theme::SPRING_NIGHT);
+    let rect = |label: &str| harness.get_by_label(label).rect();
+    let meets = |above: &str, below: &str| {
+        assert!(
+            (rect(above).bottom() - rect(below).top()).abs() < 0.5,
+            "{above} ends at {}, {below} starts at {}",
+            rect(above).bottom(),
+            rect(below).top()
+        );
+    };
+    meets(
+        "Should the nightly export retry before it reports a failure?",
+        "Acme Sprint 24",
+    );
+    meets("Closed", "Started, outside this sprint");
+    meets(
+        "[BE] PLAT-016 | Wallet statements service",
+        "Acme Sprint 23",
+    );
+    meets("Older sprints", "Done, no sprint");
 }
 
 #[test]
 fn levels_hold_their_indents_and_heights() {
     let tickets = mockup_levels_world(true);
     let harness = levels_harness(tickets, &theme::SPRING_NIGHT);
-    assert_eq!(
-        harness.get_by_label("Questions 1").rect().height(),
-        theme::BAND_ROW
-    );
-    assert_eq!(
-        harness.get_by_label("Acme Sprint 24").rect().height(),
-        theme::BAND_ROW
-    );
-    assert_eq!(
-        harness.get_by_label("Acme Sprint 23").rect().height(),
-        theme::BAND_ROW
-    );
+    for title in ["Questions", "Acme Sprint 24", "Acme Sprint 23"] {
+        assert_eq!(
+            harness.get_by_label(title).rect().height(),
+            theme::HEAD_ROW,
+            "{title}"
+        );
+    }
     assert_eq!(
         harness.get_by_label("Pending").rect().height(),
         theme::GROUP_ROW
@@ -1571,25 +1724,16 @@ fn levels_hold_their_indents_and_heights() {
             .1
             .x
     };
-    let x1 = theme::PAD + theme::TREE_STEP;
     let x2 = theme::PAD + 2.0 * theme::TREE_STEP;
     let x3 = theme::PAD + 3.0 * theme::TREE_STEP;
-    assert!(
-        (x_of("Questions") - x1).abs() < 0.5,
-        "Questions aligns with band text"
-    );
-    assert!(
-        (x_of("Acme Sprint 24") - x1).abs() < 0.5,
-        "non-folding band text aligns with caret slot"
-    );
-    assert!(
-        (x_of("Acme Sprint 23") - x1).abs() < 0.5,
-        "folding band text aligns with caret slot"
-    );
+    let head = theme::PAD + theme::CARET + 2.0;
+    for title in ["Questions", "Acme Sprint 24", "Acme Sprint 23"] {
+        assert!((x_of(title) - head).abs() < 0.5, "{title}: {}", x_of(title));
+    }
     assert!((x_of("Pending") - x2).abs() < 0.5, "group sits one step in");
     assert!(
         (x_of("API-104 ↗") - x2).abs() < 0.5,
-        "direct band ticket sits one step under band"
+        "a section's ticket sits one step in"
     );
     assert!(
         (x_of("API-102 ↗") - x3).abs() < 0.5,

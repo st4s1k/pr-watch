@@ -117,12 +117,19 @@ pub fn row(w: &World, key: &str) -> Value {
     row_in(&tab, key)
 }
 
-pub fn row_in(tab: &Value, key: &str) -> Value {
+pub fn tab_rows(tab: &Value) -> impl Iterator<Item = &Value> {
     tab["groups"]
         .as_array()
         .unwrap()
         .iter()
+        .flat_map(|group| {
+            std::iter::once(group).chain(group["sprints"].as_array().into_iter().flatten())
+        })
         .flat_map(|group| group["rows"].as_array().unwrap().iter())
+}
+
+pub fn row_in(tab: &Value, key: &str) -> Value {
+    tab_rows(tab)
         .flat_map(|one| {
             std::iter::once(one).chain(one["subtasks"].as_array().into_iter().flatten())
         })

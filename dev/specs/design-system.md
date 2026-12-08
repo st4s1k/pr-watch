@@ -132,7 +132,8 @@ Controls
 
 Folds and rows
 
-- `fold-header`: a group's fold.
+- `fold-header`: a section's fold.
+- `group-fold`: the fold of a group inside a section.
 - `story-head`: a story's fold on its band.
 - `caret`: the fold's mark.
 - `tree-lines`: the faint lines that join a tree's levels.

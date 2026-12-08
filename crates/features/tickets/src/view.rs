@@ -349,8 +349,14 @@ struct Unit<'a> {
     subtasks: Vec<&'a Value>,
 }
 
-fn group(id: &str, title: &str, note: &str, rows: &[Value], fold: bool) -> Value {
-    json!({"id": id, "title": title, "note": note, "rows": rows, "fold": fold, "open": false})
+fn group(id: &str, title: &str, count: usize, note: &str, rows: &[Value]) -> Value {
+    json!({"id": id, "title": title, "count": count.to_string(), "note": note, "rows": rows,
+        "fold": true, "open": false})
+}
+
+fn opened(mut group: Value) -> Value {
+    group["open"] = json!(true);
+    group
 }
 
 fn count(units: &[&Unit], lines: &HashMap<String, Value>, done: bool) -> usize {
@@ -403,15 +409,16 @@ fn flat_groups(units: &[&Unit], lines: &HashMap<String, Value>) -> Vec<Value> {
         .partition(|unit| !read::done(unit.head));
     let mut out = Vec::new();
     if !left.is_empty() {
-        out.push(group("open", "", "", &drawn_all(&left, lines), false));
+        out.push(json!({"id": "open", "title": "", "count": "", "note": "",
+            "rows": drawn_all(&left, lines), "fold": false, "open": false}));
     }
     if !done.is_empty() {
         out.push(group(
             "done",
             "Done",
-            &done.len().to_string(),
+            done.len(),
+            "",
             &drawn_all(&done, lines),
-            true,
         ));
     }
     out
@@ -441,13 +448,13 @@ fn sprints_of(
     ids
 }
 
-fn active_groups(
+fn active_group(
     id: &str,
     sprint: Option<&Value>,
     held: &[&Unit],
     lines: &HashMap<String, Value>,
     folds: &Folds,
-) -> Vec<Value> {
+) -> Value {
     let name = sprint.and_then(|one| one["name"].as_str()).unwrap_or("");
     let open: Vec<&Unit> = held
         .iter()
@@ -456,14 +463,8 @@ fn active_groups(
         .collect();
     let when = sprint
         .and_then(|one| day(&one["end"]))
-        .map_or(String::new(), |d| format!("ends {d} · "));
-    let mut out = vec![group(
-        &format!("active:{id}"),
-        name,
-        &format!("{when}{}", count(&open, lines, false)),
-        &[],
-        false,
-    )];
+        .map_or(String::new(), |d| format!("ends {d}"));
+    let mut statuses = Vec::new();
     let status = |unit: &Unit| unit.head["status"].as_str().unwrap_or("").to_string();
     let seen: Vec<(String, String)> = held
         .iter()
@@ -491,14 +492,22 @@ fn active_groups(
         let mut fold = group(
             &format!("status:{id}:{}", path::plain(&name)),
             &name,
-            &same.len().to_string(),
+            same.len(),
+            "",
             &rows,
-            true,
         );
         fold["open"] = json!(open);
-        out.push(fold);
+        statuses.push(fold);
     }
-    out
+    let mut section = opened(group(
+        &format!("active:{id}"),
+        name,
+        count(&open, lines, false),
+        &when,
+        &[],
+    ));
+    section["sprints"] = json!(statuses);
+    section
 }
 
 fn dated_group(
@@ -516,29 +525,31 @@ fn dated_group(
     };
     let when = sprint
         .and_then(|one| day(&one[by]))
-        .map_or(String::new(), |d| format!("{word} {d} · "));
+        .map_or(String::new(), |d| format!("{word} {d}"));
     group(
         &format!("{kind}:{id}"),
         name,
-        &format!("{when}{}", count(held, lines, kind == "past")),
+        count(held, lines, kind == "past"),
+        &when,
         &drawn_all(held, lines),
-        true,
     )
 }
 
 fn unsprinted_group(kind: &str, held: &[&Unit], lines: &HashMap<String, Value>) -> Value {
-    let (title, fold) = match kind {
-        "started" => ("Started, outside this sprint", false),
-        "backlog" => ("Backlog", true),
-        _ => ("Done, no sprint", true),
+    let title = match kind {
+        "started" => "Started, outside this sprint",
+        "backlog" => "Backlog",
+        _ => "Done, no sprint",
     };
-    group(
+    let mut section = group(
         kind,
         title,
-        &count(held, lines, kind == "done").to_string(),
+        count(held, lines, kind == "done"),
+        "",
         &drawn_all(held, lines),
-        fold,
-    )
+    );
+    section["open"] = json!(kind == "started");
+    section
 }
 
 fn sprint_groups<'a>(
@@ -575,7 +586,7 @@ fn sprint_groups<'a>(
                 continue;
             }
             match kind {
-                "active" => out.extend(active_groups(&id, sprint.as_ref(), &held, lines, folds)),
+                "active" => out.push(active_group(&id, sprint.as_ref(), &held, lines, folds)),
                 "future" => out.push(dated_group(kind, &id, sprint.as_ref(), &held, lines)),
                 "past" => past.push(dated_group(kind, &id, sprint.as_ref(), &held, lines)),
                 _ => out.push(unsprinted_group(kind, &held, lines)),
@@ -588,13 +599,7 @@ fn sprint_groups<'a>(
             }
             let older: Vec<Value> = iter.collect();
             if !older.is_empty() {
-                let mut fold = group(
-                    "older-sprints",
-                    "Older sprints",
-                    &older.len().to_string(),
-                    &[],
-                    true,
-                );
+                let mut fold = group("older-sprints", "Older sprints", older.len(), "", &[]);
                 fold["sprints"] = json!(older);
                 out.push(fold);
             }
@@ -620,13 +625,13 @@ fn groups<'a>(
     if !band.is_empty() {
         out.insert(
             0,
-            group(
+            opened(group(
                 WAITING,
                 "Waiting for you",
-                &band.len().to_string(),
+                band.len(),
+                "",
                 &drawn_all(&band, lines),
-                false,
-            ),
+            )),
         );
     }
     out

@@ -254,6 +254,31 @@ fn a_ticket_that_is_needed_stands_under_its_story_and_each_press_names_its_ask()
     );
 }
 
+const NEEDED_IN_CHAT: &str = include_str!("worlds/needed-chat.json");
+
+#[test]
+fn an_ask_in_its_chat_opens_that_chat_and_posts_nothing() {
+    let (mut harness, handles) = window("asks-needed-chat.json");
+    *handles.needed.lock().unwrap() = NEEDED_IN_CHAT;
+    click(&mut harness, "Refresh My tickets");
+    harness.run_steps(6);
+    assert!(has(
+        &harness,
+        "New ticket chat started \u{b7} drafting from API-301's ask"
+    ));
+    click(&mut harness, "open the chat");
+    harness.run_steps(6);
+    let sent = posts(&handles);
+    assert!(
+        sent.iter()
+            .all(|(path, _)| !path.starts_with("/api/newticket")),
+        "the press posts nothing to the ask: {sent:?}"
+    );
+    let tab = harness.state().state.chats.current().expect("a chat");
+    assert_eq!(tab.using, Some(ChatUse::needed("ef56ab12")));
+    assert!(harness.state().on_screen(prw_window::pane::Pane::Chat));
+}
+
 #[test]
 fn a_press_that_went_reads_the_list_and_the_asks_again() {
     let (mut harness, handles) = window("asks-again.json");

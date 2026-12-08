@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's "A ticket is needed" card opens the New ticket chat
+
+- **Fixed** On a ticket chat's "A ticket is needed" card, **Open a ticket…** and **Chat about it** open the New ticket
+  chat in its own tab and show it. Before, they only moved to My tickets, and the chat they started could not be
+  reached.
+- **Added** On My tickets, the line of an ask whose New ticket chat started has **open the chat**.
+
 ### Buttons, dropdowns and charts read in every theme
 
 - **Changed** You can read disabled buttons, chips, switches and links in all 14 themes.

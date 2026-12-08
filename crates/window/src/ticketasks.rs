@@ -92,6 +92,10 @@ impl TicketAsks {
         std::mem::take(&mut self.opened)
     }
 
+    pub fn open_chat(&mut self, ask: String) {
+        self.opened.push(ask);
+    }
+
     pub fn read_needed(&mut self, prw: &dyn Prw) {
         self.needed.reread(|| prw.tool_read(NEEDED.into()));
     }
@@ -170,7 +174,7 @@ impl TicketAsks {
                 id.strip_prefix("needed "),
                 told.body["chat"]["id"].is_string(),
             ) {
-                self.opened.push(ask.to_string());
+                self.open_chat(ask.to_string());
             }
         }
         if went {

@@ -1,0 +1,19 @@
+{
+  "asks": [
+    {
+      "id": "ef56ab12",
+      "key": "API-301",
+      "story": "API-301",
+      "what": "Close the payment check when an order is voided",
+      "why": "agreed with the payments team today.",
+      "at": "2026-11-23T14:30:00Z",
+      "count": 1,
+      "state": "chat",
+      "chat": "77aa88bb",
+      "how": "chat",
+      "say": "A ticket is needed",
+      "line": "New ticket chat started · drafting from API-301's ask",
+      "from": "From: API-301's session and its notes."
+    }
+  ]
+}

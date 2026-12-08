@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The store writes through one path, and an automated move from an old read writes nothing
+
+- **Changed** Nothing changes on your screen. An automated move that read an old state now writes nothing, and the
+  next check decides again.
+- **Changed** Every write to `pr-watch.db` goes through `Store::write`, and a failed write leaves no row behind.
+- **Changed** `pr-watch.db` opens with `synchronous = NORMAL`, `foreign_keys = ON` and `trusted_schema = OFF`. A
+  database file that is a link is refused.
+
 ### Buttons for handover and settle under the prompt
 - **Added** The `ticket-settle` mod shows two buttons under the prompt, `handover` and `settle`, before the usage line.
   A press does what typing `/handover` or `/settle` does.

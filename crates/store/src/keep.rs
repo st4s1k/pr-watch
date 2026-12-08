@@ -1,8 +1,8 @@
-use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension, Transaction};
 
 use crate::keepreply::POSTED;
 pub use crate::keepreply::{Replies, Reply, Standing};
-use crate::store::broken;
+use crate::store::{broken, Store};
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::failure::Failure;
@@ -47,19 +47,23 @@ impl<'a> Keep<'a> {
         Keep { conn }
     }
 
-    fn write(&self) -> Result<Transaction<'a>, Failure> {
-        Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate).map_err(broken)
+    fn write<T>(
+        &self,
+        work: impl FnOnce(&Transaction) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        Store::shared(self.conn, work)
     }
 
     pub fn put_picture(&self, tbl: &str, key: &str, now: i64, facts: &str) -> Result<(), Failure> {
-        let tx = self.write()?;
-        tx.execute(
-            "INSERT INTO pictures (tbl, key, at, facts) VALUES (?1, ?2, ?3, ?4)
-             ON CONFLICT (tbl, key) DO UPDATE SET at = excluded.at, facts = excluded.facts",
-            params![tbl, key, now, facts],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+        self.write(|tx| {
+            tx.execute(
+                "INSERT INTO pictures (tbl, key, at, facts) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (tbl, key) DO UPDATE SET at = excluded.at, facts = excluded.facts",
+                params![tbl, key, now, facts],
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
     }
 
     pub fn picture(&self, tbl: &str, key: &str) -> Result<Option<String>, Failure> {
@@ -118,14 +122,15 @@ impl<'a> Keep<'a> {
         taken: bool,
         now: i64,
     ) -> Result<(), Failure> {
-        let tx = self.write()?;
-        tx.execute(
-            "INSERT INTO dones (key, job, outcome, at, taken) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (key, job) DO UPDATE SET taken = excluded.taken",
-            params![key, job, outcome, now, taken],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+        self.write(|tx| {
+            tx.execute(
+                "INSERT INTO dones (key, job, outcome, at, taken) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (key, job) DO UPDATE SET taken = excluded.taken",
+                params![key, job, outcome, now, taken],
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
     }
 
     pub fn waiting_done(&self, key: &str, job: &str) -> Result<Option<String>, Failure> {
@@ -140,13 +145,14 @@ impl<'a> Keep<'a> {
     }
 
     pub fn put_change(&self, key: &str, why: &str, now: i64) -> Result<(), Failure> {
-        let tx = self.write()?;
-        tx.execute(
-            "INSERT INTO changes (key, why, at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING",
-            params![key, why, now],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+        self.write(|tx| {
+            tx.execute(
+                "INSERT INTO changes (key, why, at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING",
+                params![key, why, now],
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
     }
 
     pub fn change_open(&self, key: &str) -> Result<bool, Failure> {
@@ -210,22 +216,22 @@ impl<'a> Keep<'a> {
         names: &[(prw_types::gitlogin::GitLogin, String)],
         now: i64,
     ) -> Result<usize, Failure> {
-        let tx = self.write()?;
-        for (login, name) in names {
-            tx.execute(
-                "INSERT INTO names (login, name, at) VALUES (?1, ?2, ?3)
-                 ON CONFLICT (login) DO UPDATE SET name = excluded.name, at = excluded.at",
-                params![login, name, now],
-            )
-            .map_err(broken)?;
-        }
-        tx.execute("DELETE FROM names WHERE at < ?1", [now - NAMES_KEPT])
-            .map_err(broken)?;
-        let kept = tx
-            .query_row("SELECT COUNT(*) FROM names", [], |row| row.get::<_, i64>(0))
-            .map_err(broken)?;
-        tx.commit().map_err(broken)?;
-        Ok(usize::try_from(kept).unwrap_or(0))
+        self.write(|tx| {
+            for (login, name) in names {
+                tx.execute(
+                    "INSERT INTO names (login, name, at) VALUES (?1, ?2, ?3)
+                     ON CONFLICT (login) DO UPDATE SET name = excluded.name, at = excluded.at",
+                    params![login, name, now],
+                )
+                .map_err(broken)?;
+            }
+            tx.execute("DELETE FROM names WHERE at < ?1", [now - NAMES_KEPT])
+                .map_err(broken)?;
+            let kept = tx
+                .query_row("SELECT COUNT(*) FROM names", [], |row| row.get::<_, i64>(0))
+                .map_err(broken)?;
+            Ok(usize::try_from(kept).unwrap_or(0))
+        })
     }
 
     pub fn name_of(
@@ -254,30 +260,32 @@ impl<'a> Keep<'a> {
     }
 
     pub fn serve_put_all(&self, pairs: &[(&str, &str)]) -> Result<(), Failure> {
-        let tx = self.write()?;
-        for (name, value) in pairs {
-            tx.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)
-                 ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-                params![name, value],
-            )
-            .map_err(broken)?;
-        }
-        tx.commit().map_err(broken)
+        self.write(|tx| {
+            for (name, value) in pairs {
+                tx.execute(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)
+                     ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                    params![name, value],
+                )
+                .map_err(broken)?;
+            }
+            Ok(())
+        })
     }
 
     pub fn put_staged(&self, key: &str, staged: &Staged, now: i64) -> Result<(), Failure> {
         let head = staged.head.as_ref().map_or("", CommitSha::as_str);
         let read = staged.read.as_ref().map_or("", CommitSha::as_str);
-        let tx = self.write()?;
-        tx.execute(
-            "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
-             ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
-             at = excluded.at",
-            params![key, &staged.folder, head, read, now],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+        self.write(|tx| {
+            tx.execute(
+                "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
+                 ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
+                 at = excluded.at",
+                params![key, &staged.folder, head, read, now],
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
     }
 
     pub fn staged(&self, key: &str) -> Result<Option<Staged>, Failure> {
@@ -388,14 +396,15 @@ impl<'a> Keep<'a> {
     }
 
     pub fn put_switch(&self, key: &str, name: &str, on: bool) -> Result<(), Failure> {
-        let tx = self.write()?;
-        tx.execute(
-            "INSERT INTO switches (key, name, value) VALUES (?1, ?2, ?3)
-             ON CONFLICT (key, name) DO UPDATE SET value = excluded.value",
-            params![key, name, on],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+        self.write(|tx| {
+            tx.execute(
+                "INSERT INTO switches (key, name, value) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (key, name) DO UPDATE SET value = excluded.value",
+                params![key, name, on],
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
     }
 
     pub fn note_put(&self, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
@@ -409,39 +418,39 @@ impl<'a> Keep<'a> {
         value: &str,
     ) -> Result<Option<Option<String>>, Failure> {
         let name = note_name(kind, key);
-        let tx = self.write()?;
-        let before = self.serve_get(&name)?;
-        if before.as_deref() == Some(value) {
-            return Ok(None);
-        }
-        tx.execute(
-            "INSERT INTO serve (name, value) VALUES (?1, ?2)
-             ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-            params![name, value],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)?;
-        Ok(Some(before))
+        self.write(|tx| {
+            let before = self.serve_get(&name)?;
+            if before.as_deref() == Some(value) {
+                return Ok(None);
+            }
+            tx.execute(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)
+                 ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                params![name, value],
+            )
+            .map_err(broken)?;
+            Ok(Some(before))
+        })
     }
 
     pub fn note_lease(&self, kind: &str, key: &str, now: i64, lasts: i64) -> Result<bool, Failure> {
         let name = note_name(kind, key);
-        let tx = self.write()?;
-        let held = self
-            .serve_get(&name)?
-            .and_then(|since| since.parse::<i64>().ok())
-            .is_some_and(|since| (now - since).abs() < lasts);
-        if held {
-            return Ok(false);
-        }
-        tx.execute(
-            "INSERT INTO serve (name, value) VALUES (?1, ?2)
-             ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-            params![name, now.to_string()],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)?;
-        Ok(true)
+        self.write(|tx| {
+            let held = self
+                .serve_get(&name)?
+                .and_then(|since| since.parse::<i64>().ok())
+                .is_some_and(|since| (now - since).abs() < lasts);
+            if held {
+                return Ok(false);
+            }
+            tx.execute(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)
+                 ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+                params![name, now.to_string()],
+            )
+            .map_err(broken)?;
+            Ok(true)
+        })
     }
 
     pub fn note_get(&self, kind: &str, key: &str) -> Result<Option<String>, Failure> {

@@ -66,21 +66,23 @@ impl Ask {
     }
 
     fn put(&self, conn: &mut Connection) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "INSERT OR REPLACE INTO chat_asks (chat, session, n, at, text, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![self.chat, self.session, self.n, self.at, self.text, self.state],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "INSERT OR REPLACE INTO chat_asks (chat, session, n, at, text, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![self.chat, self.session, self.n, self.at, self.text, self.state],
+            )
+        })?;
+        Ok(())
     }
 
     pub fn close_all(conn: &mut Connection, chat: &str) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE chat_asks SET state = 'replied' WHERE chat = ?1",
-            [chat],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE chat_asks SET state = 'replied' WHERE chat = ?1",
+                [chat],
+            )
+        })?;
+        Ok(())
     }
 
     fn close(&self, conn: &mut Connection) -> Result<(), Error> {

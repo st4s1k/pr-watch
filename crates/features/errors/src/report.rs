@@ -127,79 +127,79 @@ impl Report {
             .link
             .as_deref()
             .filter(|link| link.starts_with("http"));
-        let tx = store::Store::write(conn).ok()?;
-        tx.execute(
-            "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![now, id, given.source, severity, given.repo, message, detail],
-        )
-        .ok()?;
-        let found = tx
-            .query_row(
-                &format!("SELECT {COLUMNS} FROM errors WHERE key = ?1"),
-                [&key],
-                Record::read,
-            )
-            .ok();
-        let mut record = found.clone().unwrap_or_else(|| Record {
-            id: id.clone(),
-            key: key.clone(),
-            source: given.source.clone(),
-            severity: severity.into(),
-            message: String::new(),
-            detail: None,
-            fix_hint: None,
-            link: None,
-            repo: given.repo.clone(),
-            pr: given.pr,
-            reporter: given.reporter.clone(),
-            count: 0,
-            first_seen: now,
-            last_seen: now,
-            recovered_at: None,
-            acknowledged_at: None,
-            back: false,
-            notice: None,
-            notice_at: None,
-            failing_since: Some(now),
-            version: None,
-            came_back_at: None,
-        });
-        let new = found.as_ref().is_none_or(|old| {
-            old.recovered_at.is_some_and(|fixed| fixed >= old.last_seen)
-                || (!given.recovers && now - old.last_seen > rules::REOPEN_AFTER)
-        });
-        if new && found.is_some() && !rules::fixing(&record.facts(), now) {
-            record.acknowledged_at = None;
-            record.notice = None;
-            record.notice_at = None;
-            record.failing_since = Some(now);
-            record.back = true;
-            if record.recovered_at.is_some() {
-                record.came_back_at = Some(now);
+        store::Store::write(conn, |tx| -> rusqlite::Result<(Record, bool, bool)> {
+            tx.execute(
+                "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![now, id, given.source, severity, given.repo, message, detail],
+            )?;
+            let found = tx
+                .query_row(
+                    &format!("SELECT {COLUMNS} FROM errors WHERE key = ?1"),
+                    [&key],
+                    Record::read,
+                )
+                .ok();
+            let mut record = found.clone().unwrap_or_else(|| Record {
+                id: id.clone(),
+                key: key.clone(),
+                source: given.source.clone(),
+                severity: severity.into(),
+                message: String::new(),
+                detail: None,
+                fix_hint: None,
+                link: None,
+                repo: given.repo.clone(),
+                pr: given.pr,
+                reporter: given.reporter.clone(),
+                count: 0,
+                first_seen: now,
+                last_seen: now,
+                recovered_at: None,
+                acknowledged_at: None,
+                back: false,
+                notice: None,
+                notice_at: None,
+                failing_since: Some(now),
+                version: None,
+                came_back_at: None,
+            });
+            let new = found.as_ref().is_none_or(|old| {
+                old.recovered_at.is_some_and(|fixed| fixed >= old.last_seen)
+                    || (!given.recovers && now - old.last_seen > rules::REOPEN_AFTER)
+            });
+            if new && found.is_some() && !rules::fixing(&record.facts(), now) {
+                record.acknowledged_at = None;
+                record.notice = None;
+                record.notice_at = None;
+                record.failing_since = Some(now);
+                record.back = true;
+                if record.recovered_at.is_some() {
+                    record.came_back_at = Some(now);
+                }
             }
-        }
-        record.severity = severity.into();
-        record.message = message;
-        record.detail = detail;
-        record.fix_hint = given
-            .fix_hint
-            .as_deref()
-            .map(|hint| Message(&Message(hint).redacted()).one_line());
-        record.link = link.map(|link| Message(link).redacted()).or(record.link);
-        record.pr = given.pr.or(record.pr);
-        record.reporter.clone_from(&given.reporter);
-        record.count += 1;
-        record.last_seen = now;
-        record.version = version.map(String::from).or(record.version);
-        record.recovered_at = None;
-        let notice = rules::next_notice(&record.facts(), now, every).filter(|_| !silent);
-        if let Some(notice) = notice {
-            record.notice = Some(notice.into());
-            record.notice_at = Some(now);
-        }
-        record.save(&tx).ok()?;
-        tx.commit().ok()?;
-        Some((record, new, notice.is_some()))
+            record.severity = severity.into();
+            record.message = message;
+            record.detail = detail;
+            record.fix_hint = given
+                .fix_hint
+                .as_deref()
+                .map(|hint| Message(&Message(hint).redacted()).one_line());
+            record.link = link.map(|link| Message(link).redacted()).or(record.link);
+            record.pr = given.pr.or(record.pr);
+            record.reporter.clone_from(&given.reporter);
+            record.count += 1;
+            record.last_seen = now;
+            record.version = version.map(String::from).or(record.version);
+            record.recovered_at = None;
+            let notice = rules::next_notice(&record.facts(), now, every).filter(|_| !silent);
+            if let Some(notice) = notice {
+                record.notice = Some(notice.into());
+                record.notice_at = Some(now);
+            }
+            record.save(tx)?;
+            Ok((record, new, notice.is_some()))
+        })
+        .ok()
     }
 }
 

@@ -25,7 +25,8 @@ crates/
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module
   prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
                  server; its tests (tests/testsuite) are one program
-  store/         prw-store: pr-watch.db, the door, and the rows kept in it; it names prw-types and prw-core
+  store/         prw-store: pr-watch.db, the door, and the rows kept in it; one write path, `Store::write`; it names
+                 prw-types and prw-core
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, agy, tmux, launchctl, Jira); depends on no prw crate
   types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
                  names no other prw crate and no network crate, so an edit in core rebuilds none of it

@@ -6,7 +6,7 @@ use crate::store::{broken, Store};
 use prw_core::log;
 use prw_core::table::{Registry, TableDef, Who};
 use prw_types::clock;
-use prw_types::failure::{refused, usage, Failure};
+use prw_types::failure::{refused, stale, usage, Failure};
 
 pub use crate::doormachine::{Advance, Machine};
 
@@ -67,8 +67,33 @@ pub struct MoveRow {
     pub refused: bool,
 }
 
+struct Sent {
+    answer: Result<Moved, Failure>,
+    line: Option<String>,
+}
+
 impl Call<'_> {
     pub fn send(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
+        self.deliver(conn, reg, now, None)
+    }
+
+    pub fn send_at(
+        &self,
+        conn: &mut Connection,
+        reg: &Registry,
+        now: i64,
+        read: i64,
+    ) -> Result<Moved, Failure> {
+        self.deliver(conn, reg, now, Some(read))
+    }
+
+    fn deliver(
+        &self,
+        conn: &mut Connection,
+        reg: &Registry,
+        now: i64,
+        read: Option<i64>,
+    ) -> Result<Moved, Failure> {
         let table = reg.table(self.tbl).ok_or_else(|| {
             usage(format!(
                 "no table {}: the tables are {}",
@@ -78,15 +103,28 @@ impl Call<'_> {
         })?;
         let who =
             Who::of(self.by).ok_or_else(|| usage("--by is you, app, check or session:<id>"))?;
-        let tx = Store::write(conn).map_err(broken)?;
+        let sent = Store::write(conn, |tx| self.decide(tx, table, who, now, read))?;
+        if let Some(line) = sent.line {
+            tracing::info!(target: log::STATE_MACHINE, "{line}");
+        }
+        sent.answer
+    }
+
+    fn decide(
+        &self,
+        tx: &Transaction,
+        table: &TableDef,
+        who: Who,
+        now: i64,
+        read: Option<i64>,
+    ) -> Result<Sent, Failure> {
         let kept: Option<(String, i64)> = tx
             .query_row(
                 "SELECT state, version FROM states WHERE tbl = ?1 AND key = ?2",
                 params![self.tbl, self.key],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )
-            .optional()
-            .map_err(broken)?;
+            .optional()?;
         let (state, version) = kept.unwrap_or_default();
         let current = (!state.is_empty()).then_some(state.as_str());
         let shown = |id: &str| {
@@ -95,17 +133,29 @@ impl Call<'_> {
                 .map_or(id.to_string(), |s| s.word.to_string())
         };
 
-        if let Some(read) = self.version.filter(|read| *read != version) {
+        if let Some(asked) = self.version.filter(|asked| *asked != version) {
             let line = format!(
-                "{} is at version {version}, not {read}: read it again",
+                "{} is at version {version}, not {asked}: read it again",
                 self.key
             );
-            refuse(&tx, self, &state, version, &line, now, false).map_err(broken)?;
-            tx.commit().map_err(broken)?;
-            return Err(refused(line));
+            refuse(tx, self, &state, version, &line, now, false)?;
+            return Ok(Sent {
+                answer: Err(refused(line)),
+                line: None,
+            });
+        }
+        if let Some(read) = read.filter(|read| *read != version) {
+            let line = format!(
+                "{} {}: {} by {} not sent: read at v{read}, now v{version}",
+                self.tbl, self.key, self.event, self.by
+            );
+            return Ok(Sent {
+                answer: Err(stale(&line)),
+                line: Some(line),
+            });
         }
         if let Some(row) = table.row(current, self.event, who) {
-            if let Some((rule, why)) = table.broken_rule(&tx, row.to, self.key) {
+            if let Some((rule, why)) = table.broken_rule(tx, row.to, self.key) {
                 let line = format!(
                     "{} is {}: {} by {} may not go into {}: {rule}: {why}",
                     self.key,
@@ -129,28 +179,30 @@ impl Call<'_> {
                  since = excluded.since, \"by\" = excluded.\"by\", why = excluded.why, owner_job = excluded.owner_job,
                  parked = 0, parked_at = 0",
                 params![self.tbl, self.key, row.to, next, now, self.by, why, job],
-            )
-            .map_err(broken)?;
-            add_move(&tx, self, &state, Some(row.to), next, now, why).map_err(broken)?;
-            tx.commit().map_err(broken)?;
-            tracing::info!(
-                target: log::STATE_MACHINE,
-                "{} {}: {} → {} by {} v{next} ({why})",
-                self.tbl,
-                self.key,
-                current.map_or("no state".into(), shown),
-                shown(row.to),
-                self.by
-            );
-            return Ok(Moved::Moved {
-                from: state,
-                to: row.to.to_string(),
-                version: next,
-                job,
+            )?;
+            add_move(tx, self, &state, Some(row.to), next, now, why)?;
+            return Ok(Sent {
+                line: Some(format!(
+                    "{} {}: {} → {} by {} v{next} ({why})",
+                    self.tbl,
+                    self.key,
+                    current.map_or("no state".into(), shown),
+                    shown(row.to),
+                    self.by
+                )),
+                answer: Ok(Moved::Moved {
+                    from: state,
+                    to: row.to.to_string(),
+                    version: next,
+                    job,
+                }),
             });
         }
         if current.is_some_and(|now_in| table.leads_to(now_in, self.event, who)) {
-            return Ok(Moved::Same { state, version });
+            return Ok(Sent {
+                answer: Ok(Moved::Same { state, version }),
+                line: None,
+            });
         }
         let line = format!(
             "{} is {}: {} by {} is not a next step from there",
@@ -164,17 +216,21 @@ impl Call<'_> {
 }
 
 fn park_refused(
-    tx: Transaction,
+    tx: &Transaction,
     call: &Call,
     state: &str,
     version: i64,
     line: &str,
     now: i64,
-) -> Result<Moved, Failure> {
-    refuse(&tx, call, state, version, line, now, true).map_err(broken)?;
-    tx.commit().map_err(broken)?;
-    tracing::info!(target: log::STATE_MACHINE, "{} {}: refused, parked: {line}", call.tbl, call.key);
-    Err(refused(line))
+) -> Result<Sent, Failure> {
+    refuse(tx, call, state, version, line, now, true)?;
+    Ok(Sent {
+        answer: Err(refused(line)),
+        line: Some(format!(
+            "{} {}: refused, parked: {line}",
+            call.tbl, call.key
+        )),
+    })
 }
 
 fn refuse(
@@ -361,9 +417,7 @@ impl Kept {
     }
 
     pub fn forget(conn: &mut Connection, tbl: &str, key: &str) -> Result<bool, Failure> {
-        let tx = Store::write(conn).map_err(broken)?;
-        let gone = delete_key(&tx, tbl, key).map_err(broken)?;
-        tx.commit().map_err(broken)?;
+        let gone = Store::write(conn, |tx| delete_key(tx, tbl, key)).map_err(broken)?;
         if gone {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten");
         }
@@ -377,15 +431,17 @@ impl Kept {
         keep_days: u32,
     ) -> Result<usize, Failure> {
         let cutoff = now - i64::from(keep_days) * clock::DAY;
-        let tx = Store::write(conn).map_err(broken)?;
-        let mut gone = Vec::new();
-        for table in reg.tables() {
-            gone.extend(ended_before(&tx, table, cutoff).map_err(broken)?);
-        }
-        for (tbl, key) in &gone {
-            delete_key(&tx, tbl, key).map_err(broken)?;
-        }
-        tx.commit().map_err(broken)?;
+        let gone = Store::write(conn, |tx| {
+            let mut gone = Vec::new();
+            for table in reg.tables() {
+                gone.extend(ended_before(tx, table, cutoff)?);
+            }
+            for (tbl, key) in &gone {
+                delete_key(tx, tbl, key)?;
+            }
+            Ok::<_, rusqlite::Error>(gone)
+        })
+        .map_err(broken)?;
         for (tbl, key) in &gone {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten, {keep_days} days after its end");
         }
@@ -411,14 +467,13 @@ pub struct ParkedLine<'a> {
 impl ParkedLine<'_> {
     pub fn park(&self, conn: &mut Connection) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
-        let tx = Store::write(conn).map_err(broken)?;
-        let changed = tx
-            .execute(
-                "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
-                params![tbl, key, line, clock::now()],
+        let changed = Store::write(conn, |tx| {
+            tx.execute(
+            "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
+            params![tbl, key, line, clock::now()],
             )
-            .map_err(broken)?;
-        tx.commit().map_err(broken)?;
+        })
+        .map_err(broken)?;
         if changed > 0 {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: parked: {line}");
         }
@@ -427,14 +482,13 @@ impl ParkedLine<'_> {
 
     pub fn unpark(&self, conn: &mut Connection) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
-        let tx = Store::write(conn).map_err(broken)?;
-        let changed = tx
-            .execute(
+        let changed = Store::write(conn, |tx| {
+            tx.execute(
                 &format!("{UNPARK} WHERE tbl = ?1 AND key = ?2 AND parked = 1 AND why = ?3"),
                 params![tbl, key, line],
             )
-            .map_err(broken)?;
-        tx.commit().map_err(broken)?;
+        })
+        .map_err(broken)?;
         if changed > 0 {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: unparked: {line}");
         }
@@ -445,18 +499,17 @@ impl ParkedLine<'_> {
 impl Refused<'_> {
     pub fn unpark(&self, conn: &mut Connection) -> Result<usize, Failure> {
         let (tbl, event) = (self.tbl, self.event);
-        let tx = Store::write(conn).map_err(broken)?;
-        let changed = tx
-            .execute(
+        let changed = Store::write(conn, |tx| {
+            tx.execute(
                 &format!(
                     "{UNPARK} WHERE tbl = ?1 AND parked = 1 AND why =
-                     (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 1
-                      AND event = ?2 ORDER BY id DESC LIMIT 1)"
+                 (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 1
+                  AND event = ?2 ORDER BY id DESC LIMIT 1)"
                 ),
                 params![tbl, event],
             )
-            .map_err(broken)?;
-        tx.commit().map_err(broken)?;
+        })
+        .map_err(broken)?;
         if changed > 0 {
             tracing::info!(target: log::STATE_MACHINE, "{tbl}: {changed} unparked: a refused {event} parked them");
         }

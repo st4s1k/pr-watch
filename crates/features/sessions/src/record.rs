@@ -309,94 +309,95 @@ impl Record {
         wanted: &Record,
         resume: Option<&Ended<'_>>,
     ) -> Result<Claim, Error> {
-        let tx = store::Store::write(conn)?;
-        let holding = Self::holding(&tx, &wanted.pr, &wanted.key, wanted.kind)?;
-        if let Some(held) = holding.into_iter().next() {
-            return Ok(Claim::Has(held.id));
-        }
-        let before = match resume {
-            None => None,
-            Some(Ended::OfCard) => tx
-                .query_row(
-                    &format!(
-                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                         ORDER BY began DESC LIMIT 1"
-                    ),
-                    params![wanted.pr, wanted.key, wanted.kind],
-                    |row| row.get::<_, SessionId>(0),
-                )
-                .optional()?,
-            Some(Ended::Own(id)) => tx
-                .query_row(
-                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
-                    [id],
-                    |row| row.get::<_, SessionId>(0),
-                )
-                .optional()?,
-        };
-        if let Some(id) = before {
-            tx.execute(
-                "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
-                     tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1",
-                params![&id, wanted.began, wanted.folder, wanted.pass],
-            )?;
-            tx.commit()?;
-            return Ok(Claim::Resumed(id));
-        }
-        let mut id = wanted.id.clone();
-        for round in 2.. {
-            let taken: bool = tx
-                .query_row("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))
-                .optional()?
-                .is_some();
-            if !taken {
-                break;
+        store::Store::write(conn, |tx| {
+            let holding = Self::holding(tx, &wanted.pr, &wanted.key, wanted.kind)?;
+            if let Some(held) = holding.into_iter().next() {
+                return Ok(Claim::Has(held.id));
             }
-            id = wanted.id.suffixed(round);
-        }
-        tx.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14)",
-            params![
-                &id,
-                wanted.kind,
-                wanted.key,
-                wanted.pr,
-                wanted.job,
-                wanted
-                    .conversation
-                    .as_ref()
-                    .map_or("", ConversationId::as_str),
-                wanted.since,
-                wanted.folder,
-                wanted.pass,
-                wanted.cli,
-                wanted.cli_why,
-                wanted.cli_model,
-                wanted.cli_effort,
-                wanted
-                    .continued_from
-                    .as_ref()
-                    .map_or("", SessionId::as_str)
-            ],
-        )?;
-        tx.commit()?;
-        Ok(Claim::Placed(id))
+            let before = match resume {
+                None => None,
+                Some(Ended::OfCard) => tx
+                    .query_row(
+                        &format!(
+                            "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                             ORDER BY began DESC LIMIT 1"
+                        ),
+                        params![wanted.pr, wanted.key, wanted.kind],
+                        |row| row.get::<_, SessionId>(0),
+                    )
+                    .optional()?,
+                Some(Ended::Own(id)) => tx
+                    .query_row(
+                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
+                        [id],
+                        |row| row.get::<_, SessionId>(0),
+                    )
+                    .optional()?,
+            };
+            if let Some(id) = before {
+                tx.execute(
+                    "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
+                         tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1",
+                    params![&id, wanted.began, wanted.folder, wanted.pass],
+                )?;
+                return Ok(Claim::Resumed(id));
+            }
+            let mut id = wanted.id.clone();
+            for round in 2.. {
+                let taken: bool = tx
+                    .query_row("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))
+                    .optional()?
+                    .is_some();
+                if !taken {
+                    break;
+                }
+                id = wanted.id.suffixed(round);
+            }
+            tx.execute(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14)",
+                params![
+                    &id,
+                    wanted.kind,
+                    wanted.key,
+                    wanted.pr,
+                    wanted.job,
+                    wanted
+                        .conversation
+                        .as_ref()
+                        .map_or("", ConversationId::as_str),
+                    wanted.since,
+                    wanted.folder,
+                    wanted.pass,
+                    wanted.cli,
+                    wanted.cli_why,
+                    wanted.cli_model,
+                    wanted.cli_effort,
+                    wanted
+                        .continued_from
+                        .as_ref()
+                        .map_or("", SessionId::as_str)
+                ],
+            )?;
+            Ok(Claim::Placed(id))
+        })
     }
 
     pub fn set_state(conn: &mut Connection, id: &SessionId, state: Session) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET state = ?2 WHERE id = ?1",
-            params![id, state.id()],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET state = ?2 WHERE id = ?1",
+                params![id, state.id()],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn remove(conn: &mut Connection, id: &SessionId) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute("DELETE FROM sessions WHERE id = ?1", [id])?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute("DELETE FROM sessions WHERE id = ?1", [id])?;
+            Ok(())
+        })
     }
 
     pub fn set_conversation(
@@ -404,12 +405,13 @@ impl Record {
         id: &SessionId,
         conversation: &ConversationId,
     ) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET claude = ?2 WHERE id = ?1",
-            params![id, conversation],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET claude = ?2 WHERE id = ?1",
+                params![id, conversation],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn live(conn: &Connection) -> Result<Vec<Record>, Error> {
@@ -502,24 +504,25 @@ impl Record {
         change: &Change,
         at: i64,
     ) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
-                 tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
-                 restarted = COALESCE(?7, restarted), first_prompt = IIF(?8, '', first_prompt) WHERE id = ?1 AND state != 'ended'",
-            params![
-                id,
-                change.state.map(Session::id),
-                change.event,
-                at,
-                change.now,
-                change.tool,
-                change.restarted,
-                change.heard
-            ],
-        )
-    ?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
+                     tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
+                     restarted = COALESCE(?7, restarted), first_prompt = IIF(?8, '', first_prompt) WHERE id = ?1 AND state != 'ended'",
+                params![
+                    id,
+                    change.state.map(Session::id),
+                    change.event,
+                    at,
+                    change.now,
+                    change.tool,
+                    change.restarted,
+                    change.heard
+                ],
+            )
+        ?;
+            Ok(())
+        })
     }
 
     pub fn done_since(&self, conn: &Connection) -> Result<bool, Error> {
@@ -539,80 +542,86 @@ impl Record {
         kind: Kind,
         folder: &str,
     ) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
-            params![id, kind, folder],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
+                params![id, kind, folder],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn rename(conn: &mut Connection, id: &SessionId, new: &SessionId) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        let taken: bool = tx.query_row(
-            "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
-            [new],
-            |row| row.get(0),
-        )?;
-        if taken && id != new {
-            return Err(Error::Stored(format!(
-                "a session named {new} is kept already"
-            )));
-        }
-        let (old_by, new_by) = (format!("session:{id}"), format!("session:{new}"));
-        tx.execute(
-            "UPDATE sessions SET id = ?2 WHERE id = ?1",
-            params![id, new],
-        )?;
-        for table in ["states", "moves"] {
-            tx.execute(
-                &format!("UPDATE {table} SET \"by\" = ?2 WHERE \"by\" = ?1"),
-                params![old_by, new_by],
+        store::Store::write(conn, |tx| {
+            let taken: bool = tx.query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
+                [new],
+                |row| row.get(0),
             )?;
-        }
-        for table in ["chats", "chat_asks"] {
+            if taken && id != new {
+                return Err(Error::Stored(format!(
+                    "a session named {new} is kept already"
+                )));
+            }
+            let (old_by, new_by) = (format!("session:{id}"), format!("session:{new}"));
             tx.execute(
-                &format!("UPDATE {table} SET session = ?2 WHERE session = ?1"),
+                "UPDATE sessions SET id = ?2 WHERE id = ?1",
                 params![id, new],
             )?;
-        }
-        tx.commit().map_err(Error::Db)
+            for table in ["states", "moves"] {
+                tx.execute(
+                    &format!("UPDATE {table} SET \"by\" = ?2 WHERE \"by\" = ?1"),
+                    params![old_by, new_by],
+                )?;
+            }
+            for table in ["chats", "chat_asks"] {
+                tx.execute(
+                    &format!("UPDATE {table} SET session = ?2 WHERE session = ?1"),
+                    params![id, new],
+                )?;
+            }
+            Ok(())
+        })
     }
 
     pub fn relabel(conn: &mut Connection, id: &SessionId, kind: Kind) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
-            params![id, kind],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
+                params![id, kind],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn set_restarted(conn: &mut Connection, id: &SessionId, spent: bool) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
-            params![id, spent],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
+                params![id, spent],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn set_first(conn: &mut Connection, id: &SessionId, text: &str) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
-            params![id, text],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
+                params![id, text],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn restart(conn: &mut Connection, id: &SessionId, began: i64) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET state = 'starting', host = id, began = ?2 WHERE id = ?1",
-            params![id, began],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET state = 'starting', host = id, began = ?2 WHERE id = ?1",
+                params![id, began],
+            )?;
+            Ok(())
+        })
     }
 
     pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, Error> {
@@ -629,12 +638,13 @@ impl Record {
     }
 
     pub fn set_line(conn: &mut Connection, id: &SessionId, line: &Line) -> Result<(), Error> {
-        let tx = store::Store::write(conn)?;
-        tx.execute(
-            "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
-            params![id, line.doing, line.waits, line.on, line.at],
-        )?;
-        tx.commit().map_err(Error::Db)
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
+                params![id, line.doing, line.waits, line.on, line.at],
+            )?;
+            Ok(())
+        })
     }
 }
 

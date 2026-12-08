@@ -49,3 +49,8 @@ Then (2026-12-08, the plan's): the model provider port is `Provider`, with the t
 one-shot turn and the plan read. `HostProvider` in `prw-adapters` builds it. `CliProvider` stays in the core, because
 the guard, session and settings tests give it real hook payloads and fake programs. Its sign-in check, its usage read
 and agy's message delivery still run programs from the core.
+
+Then (2026-12-08, the plan's): an automated move pins the version its machine read. When another writer moved the row
+first, the move writes nothing and answers a stale error (exit code 4). Every caller sees it as an error, so no action
+runs after it, and the next check decides again. `Ticket` names it `Error::Stale`. A press refuses an old version as before. The feature crates keep their own
+connection until the held item `item-two-tools-and-no-server` hides it.

@@ -217,7 +217,9 @@ impl Final {
             keep::Keep::on(conn).note_put(DETAIL, item.key(), &detail.to_string())?;
         }
         for (event, who) in [(ItemEvent::Found, Who::App), (self.event, Who::You)] {
-            item.advance(event, who)
+            PrItem::of(&self.pr, &self.id)
+                .machine(conn)?
+                .advance(event, who)
                 .why("carried over from the old app")
                 .send(conn, reg, now)?;
         }

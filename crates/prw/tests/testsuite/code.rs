@@ -2161,6 +2161,27 @@ mod layers {
             .collect();
         assert!(wrong.is_empty(), "prw-core names {wrong:?}");
     }
+
+    #[test]
+    fn a_transaction_begins_only_in_the_store_file() {
+        let begins: Vec<String> = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, text)| {
+                path.starts_with("crates/")
+                    && path.contains("/src/")
+                    && path != "crates/store/src/store.rs"
+                    && [
+                        "new_unchecked",
+                        "transaction_with_behavior",
+                        "unchecked_transaction",
+                    ]
+                    .iter()
+                    .any(|word| text.contains(word))
+            })
+            .map(|(_, path, _)| path)
+            .collect();
+        assert!(begins.is_empty(), "{begins:?} begin a transaction");
+    }
 }
 
 mod python_gone {

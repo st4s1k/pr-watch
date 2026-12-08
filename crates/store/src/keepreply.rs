@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::keep::Keep;
-use crate::store::broken;
+use crate::store::{broken, Store};
 use prw_types::failure::Failure;
 
 pub struct Reply {
@@ -37,19 +37,19 @@ impl<'a> Replies<'a> {
     }
 
     pub fn put(&self, key: &str, thread: &str, body: &str, now: i64) -> Result<(), Failure> {
-        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)
+        Store::shared(self.conn, |tx| {
+            tx.execute(
+                "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
+                params![key, thread, POSTED],
+            )
             .map_err(broken)?;
-        tx.execute(
-            "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
-            params![key, thread, POSTED],
-        )
-        .map_err(broken)?;
-        tx.execute(
-            "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
-            params![key, thread, body, now],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+            tx.execute(
+                "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
+                params![key, thread, body, now],
+            )
+            .map_err(broken)?;
+            Ok(())
+        })
     }
 
     pub fn drop_draft(&self, key: &str, thread: &str) -> Result<bool, Failure> {

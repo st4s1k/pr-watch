@@ -20,10 +20,11 @@ use crate::deploys::Deploys;
 use crate::github::{self, Failing};
 use crate::merged;
 use crate::mergeline::MergeLine;
+use crate::place::Place;
 use crate::ready::Ready;
 use crate::recent::Recent;
+use crate::tag::Tag;
 use crate::team::Team;
-use crate::turn::Turn;
 
 fn behind_main(pic: &Picture) -> Value {
     if !(pic.main_diff.behind_main
@@ -215,18 +216,28 @@ impl<'a> Shown<'a> {
 
     fn theirs(&self) -> Value {
         let card = self.card;
-        let (pic, turn) = (&card.pic, Turn::new(card));
+        let (pic, place) = (&card.pic, Place::new(card));
         let mut card_json = self.facts();
-        let word = turn.word();
         let dropped = card.review.dropped.as_ref().filter(|head| {
             head.as_str() == pic.head_str() && !pic.approved_by_me() && !pic.asks_changes_by_me()
         });
         let extra = json!({
-            "turn": word, "reason": turn.reason(word), "waitingForReview": turn.base() == "me", "lock": null,
-            "liveLock": card.review.lock_live || turn.lock().is_some(), "readyAt": card.review.ready_at(pic.head_str()), "level": card.level, "levelWhy": card.level_why,
-            "approvalDropped": dropped, "stopped": card.review.stopped.as_ref().filter(|_| card.review.pass_state.as_ref().is_none_or(|(s, _)| s == "ended")),
+            "section": place.section().id(),
+            "tag": place.tag().map(Tag::json),
+            "needsYou": place.needs_you(),
+            "opens": place.opens(),
+            "move": place.can_move(),
+            "reason": place.detail(),
+            "lock": null,
+            "liveLock": card.review.lock_live || place.lock().is_some(),
+            "readyAt": card.review.ready_at(pic.head_str()),
+            "level": card.level,
+            "levelWhy": card.level_why,
+            "approvalDropped": dropped,
+            "stopped": card.review.stopped.as_ref().filter(|_| card.review.pass_state.as_ref().is_none_or(|(s, _)| s == "ended")),
             "stops": card.review.stops,
-            "quiet": turn.quiet_by_hand(), "base": pic.base, "defaultBranch": pic.main,
+            "base": pic.base,
+            "defaultBranch": pic.main,
         });
         card_json
             .as_object_mut()
@@ -375,7 +386,7 @@ impl<'a> Status<'a> {
         let open = cards.iter().filter(|card| card.open());
         let your_turn = open
             .clone()
-            .filter(|card| !card.pic.mine && Turn::new(card).base() == "me")
+            .filter(|card| !card.pic.mine && Place::new(card).needs_you())
             .count();
         let needs = open
             .filter(|card| card.pic.mine && card.needs_your_call())

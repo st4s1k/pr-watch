@@ -15,9 +15,11 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn pr(turn: &str) -> Value {
+fn pr(section: &str, tag: Option<(&str, &str)>, needs: bool) -> Value {
     json!({
-        "repo": "api", "number": 212, "title": "Void a market", "turn": turn,
+        "repo": "api", "number": 212, "title": "Void a market", "section": section,
+        "tag": tag.map(|(words, tone)| json!({"words": words, "tone": tone})),
+        "needsYou": needs, "opens": needs, "move": matches!(section, "review_requested" | "in_review"),
         "url": "https://github.com/acme/api/pull/212", "reason": "Lena asked for a look",
         "activeAt": "2026-11-23T11:00:00Z", "author": "lena", "authorName": "Lena Kim",
         "lines": 40, "ci": {"state": "green"}, "behindMain": null, "staleMain": null,
@@ -25,8 +27,16 @@ fn pr(turn: &str) -> Value {
     })
 }
 
-fn running(turn: &str, quiet: i64) -> Value {
-    let mut one = pr(turn);
+fn plain(section: &str) -> Value {
+    pr(section, None, false)
+}
+
+fn tagged(words: &str, tone: &str, needs: bool) -> Value {
+    pr("in_review", Some((words, tone)), needs)
+}
+
+fn running(quiet: i64) -> Value {
+    let mut one = tagged("Reviewing", "blue", false);
     one["liveLock"] = json!(true);
     one["background"] = json!({"phase": "reviewing", "startedAt": clock::stamp(now() - 900)});
     one["lock"] = json!({"changedAt": clock::stamp(now() - quiet), "step": 4, "local": true});
@@ -35,7 +45,7 @@ fn running(turn: &str, quiet: i64) -> Value {
 
 #[test]
 fn a_row_carries_what_its_line_says() {
-    let row = ReviewRow::of(&pr("author"), "author", now());
+    let row = ReviewRow::of(&tagged("Changes asked", "muted", false), "in_review", now());
     assert_eq!(row["key"], "api#212");
     assert_eq!(row["repo"], "api");
     assert_eq!(row["number"], 212);
@@ -48,31 +58,26 @@ fn a_row_carries_what_its_line_says() {
     assert_eq!(row["at"], "2026-11-23T11:00:00Z");
     assert_eq!(row["old"], false, "an hour is not old");
     assert_eq!(row["checks"], "green");
+    assert_eq!(
+        row["tag"],
+        json!({"words": "Changes asked", "tone": "muted"})
+    );
+    assert_eq!(row["canMove"], true);
 }
 
 #[test]
 fn a_row_untouched_for_hours_is_old() {
-    let mut one = pr("author");
+    let mut one = plain("review_requested");
     one["activeAt"] = json!(clock::stamp(now() - clock::AGE_OLD - 60));
-    assert_eq!(ReviewRow::of(&one, "author", now())["old"], true);
-}
-
-#[test]
-fn a_quiet_row_shows_no_age_as_the_page_draws_none() {
-    let mut one = pr("done");
-    one["activeAt"] = json!(clock::stamp(now() - clock::AGE_OLD - 60));
-    let row = ReviewRow::of(&one, "done", now());
-    assert_eq!(row["at"], Value::Null, "no time on a Quiet row");
-    assert_eq!(row["old"], false, "and nothing to turn amber");
-    assert_eq!(row["words"], "Lena asked for a look", "its words stay");
+    assert_eq!(ReviewRow::of(&one, "review_requested", now())["old"], true);
 }
 
 #[test]
 fn the_checks_mark_is_green_or_red_and_none_while_they_run() {
     let mark = |state: &str| {
-        let mut one = pr("author");
+        let mut one = plain("in_review");
         one["ci"] = json!({"state": state});
-        ReviewRow::of(&one, "author", now())["checks"].clone()
+        ReviewRow::of(&one, "in_review", now())["checks"].clone()
     };
     assert_eq!(mark("green"), "green");
     assert_eq!(mark("red"), "red");
@@ -83,55 +88,89 @@ fn the_checks_mark_is_green_or_red_and_none_while_they_run() {
 
 #[test]
 fn the_mark_says_whose_move_it_is() {
-    let mark = |turn: &str| ReviewRow::of(&pr(turn), turn, now())["mark"].clone();
-    assert_eq!(mark("me"), "you");
-    assert_eq!(mark("ready"), "you");
-    assert_eq!(mark("queued"), "idle");
-    assert_eq!(mark("done"), "idle");
-    assert_eq!(mark("skipped"), "idle");
+    assert_eq!(
+        ReviewRow::of(&tagged("Stopped", "red", true), "in_review", now())["mark"],
+        "fix"
+    );
+    assert_eq!(
+        ReviewRow::of(&tagged("Asks you", "amber", true), "in_review", now())["mark"],
+        "you"
+    );
+    assert_eq!(
+        ReviewRow::of(
+            &tagged("Ready to approve", "green", true),
+            "in_review",
+            now()
+        )["mark"],
+        "you"
+    );
+    assert_eq!(
+        ReviewRow::of(&tagged("Reviewing", "blue", false), "in_review", now())["mark"],
+        "run"
+    );
+    assert_eq!(
+        ReviewRow::of(&plain("review_requested"), "review_requested", now())["mark"],
+        "you"
+    );
+    assert_eq!(
+        ReviewRow::of(&tagged("Queued", "muted", false), "in_review", now())["mark"],
+        "idle"
+    );
+    assert_eq!(
+        ReviewRow::of(&plain("approved"), "approved", now())["mark"],
+        "idle"
+    );
+    assert_eq!(
+        ReviewRow::of(&plain("not_reviewed"), "not_reviewed", now())["mark"],
+        "idle"
+    );
 }
 
 #[test]
 fn the_author_mark_is_red_only_with_something_to_fix() {
-    let mark = |one: &Value| ReviewRow::of(one, "author", now())["mark"].clone();
-    assert_eq!(mark(&pr("author")), "idle", "waiting on the author");
+    let mark = |one: &Value| ReviewRow::of(one, "in_review", now())["mark"].clone();
+    assert_eq!(
+        mark(&tagged("Changes asked", "muted", false)),
+        "idle",
+        "waiting on the author"
+    );
 
-    let mut failing = pr("author");
+    let mut failing = tagged("Changes asked", "muted", false);
     failing["ci"] = json!({"state": "red"});
     assert_eq!(mark(&failing), "fix", "red checks");
 
-    let mut conflicts = pr("author");
+    let mut conflicts = tagged("Changes asked", "muted", false);
     conflicts["behindMain"] = json!({"conflicts": true, "branch": "main"});
     assert_eq!(mark(&conflicts), "fix", "conflicts");
 
-    let mut behind = pr("author");
+    let mut behind = tagged("Changes asked", "muted", false);
     behind["behindMain"] = json!({"conflicts": false, "behind": 3, "branch": "main"});
     assert_eq!(mark(&behind), "idle", "only behind, nothing to resolve");
 
-    let mut asked = pr("author");
+    let mut asked = tagged("Changes asked", "muted", false);
     asked["reviewDecision"] = json!("CHANGES_REQUESTED");
     assert_eq!(mark(&asked), "fix", "changes requested");
 
-    let mut stale = pr("author");
+    let mut stale = tagged("Changes asked", "muted", false);
     stale["staleMain"] = json!({"state": "red", "text": "Stale main: update this branch"});
     assert_eq!(mark(&stale), "fix", "a red Stale main");
 
-    let mut calm = pr("author");
+    let mut calm = tagged("Changes asked", "muted", false);
     calm["staleMain"] = json!({"state": "green"});
     assert_eq!(mark(&calm), "idle");
 
-    let mut mine = pr("me");
+    let mut mine = tagged("Asks you", "amber", true);
     mine["ci"] = json!({"state": "red"});
     assert_eq!(
-        ReviewRow::of(&mine, "me", now())["mark"],
+        ReviewRow::of(&mine, "in_review", now())["mark"],
         "you",
-        "a PR for you stays yours, red or not"
+        "a PR that asks you stays yours, red or not"
     );
 }
 
 #[test]
 fn a_running_review_says_so_with_the_age_of_its_lock() {
-    let row = ReviewRow::of(&running("reviewing", 30), "reviewing", now());
+    let row = ReviewRow::of(&running(30), "in_review", now());
     assert_eq!(row["mark"], "run");
     assert_eq!(row["words"], "Reviewing");
     assert_eq!(row["tone"], "");
@@ -141,11 +180,7 @@ fn a_running_review_says_so_with_the_age_of_its_lock() {
 
 #[test]
 fn a_slow_lock_says_how_long_it_is_quiet() {
-    let row = ReviewRow::of(
-        &running("reviewing", clock::LOCK_SLOW + 20),
-        "reviewing",
-        now(),
-    );
+    let row = ReviewRow::of(&running(clock::LOCK_SLOW + 20), "in_review", now());
     assert_eq!(
         row["words"],
         format!(
@@ -158,11 +193,7 @@ fn a_slow_lock_says_how_long_it_is_quiet() {
 
 #[test]
 fn a_stuck_lock_says_so_in_red() {
-    let row = ReviewRow::of(
-        &running("reviewing", clock::LOCK_STUCK + 5),
-        "reviewing",
-        now(),
-    );
+    let row = ReviewRow::of(&running(clock::LOCK_STUCK + 5), "in_review", now());
     assert_eq!(
         row["words"],
         format!(
@@ -176,10 +207,10 @@ fn a_stuck_lock_says_so_in_red() {
 
 #[test]
 fn a_review_that_has_not_locked_yet_says_how_far_it_is() {
-    let mut starting = running("reviewing", 0);
+    let mut starting = running(0);
     starting["lock"] = Value::Null;
     starting["liveLock"] = json!(false);
-    let row = ReviewRow::of(&starting, "reviewing", now());
+    let row = ReviewRow::of(&starting, "in_review", now());
     assert_eq!(row["words"], "Starting in the background");
     assert_eq!(
         row["at"],
@@ -188,24 +219,26 @@ fn a_review_that_has_not_locked_yet_says_how_far_it_is() {
     );
     assert_eq!(row["tone"], "", "no lock: nothing is stuck");
 
-    starting["background"]["asking"] = json!(true);
-    let row = ReviewRow::of(&starting, "reviewing", now());
+    let mut asking = tagged("Asks you", "amber", true);
+    asking["background"] =
+        json!({"phase": "reviewing", "startedAt": clock::stamp(now() - 900), "asking": true});
+    let row = ReviewRow::of(&asking, "in_review", now());
     assert_eq!(row["words"], "May be waiting for your answer");
     assert_eq!(row["tone"], "slow");
 
-    let mut live = running("reviewing", 0);
+    let mut live = running(0);
     live["lock"] = json!({"changedAt": clock::stamp(now()), "step": 0, "local": true});
     assert_eq!(
-        ReviewRow::of(&live, "reviewing", now())["words"],
+        ReviewRow::of(&live, "in_review", now())["words"],
         "Reviewing now"
     );
 }
 
 #[test]
 fn an_open_question_does_not_slow_a_review_that_holds_its_lock() {
-    let mut locked = running("reviewing", 10);
+    let mut locked = running(10);
     locked["background"]["asking"] = json!(true);
-    let row = ReviewRow::of(&locked, "reviewing", now());
+    let row = ReviewRow::of(&locked, "in_review", now());
     assert_eq!(
         row["words"], "Reviewing",
         "the lock moves: it is not waiting"
@@ -215,56 +248,68 @@ fn an_open_question_does_not_slow_a_review_that_holds_its_lock() {
 
 #[test]
 fn a_paused_review_says_when_it_goes_on() {
-    let mut paused = running("reviewing", 10);
+    let mut paused = running(10);
     paused["background"]["paused"] = json!(clock::stamp(now() - 60));
-    let row = ReviewRow::of(&paused, "reviewing", now());
+    let row = ReviewRow::of(&paused, "in_review", now());
     assert_eq!(row["words"], "Paused · goes on next");
     assert_eq!(row["tone"], "paused");
 
     paused["background"]["resume"] = json!(true);
-    let row = ReviewRow::of(&paused, "reviewing", now());
+    let row = ReviewRow::of(&paused, "in_review", now());
     assert_eq!(row["words"], "Paused · goes on first");
 
-    let mut pausing = running("reviewing", 10);
+    let mut pausing = running(10);
     pausing["background"]["pausing"] = json!(true);
-    let row = ReviewRow::of(&pausing, "reviewing", now());
+    let row = ReviewRow::of(&pausing, "in_review", now());
     assert_eq!(row["words"], "Pausing after its step");
     assert_eq!(row["tone"], "paused");
 }
 
 #[test]
 fn a_not_reviewed_row_that_runs_is_a_running_row() {
-    let row = ReviewRow::of(&running("skipped", 20), "skipped", now());
+    let mut one = running(20);
+    one["section"] = json!("not_reviewed");
+    let row = ReviewRow::of(&one, "not_reviewed", now());
     assert_eq!(row["mark"], "run");
     assert_eq!(row["words"], "Reviewing");
 
-    let idle = ReviewRow::of(&pr("skipped"), "skipped", now());
+    let idle = ReviewRow::of(&plain("not_reviewed"), "not_reviewed", now());
     assert_eq!(idle["mark"], "idle");
     assert_eq!(idle["words"], "Lena asked for a look");
 }
 
 #[test]
-fn a_row_carries_its_card_and_a_quiet_row_has_none() {
+fn a_row_carries_its_card_and_a_draft_row_has_none() {
     let status = json!({"background": {"active": true}});
-    let row = Row::of(&pr("ready"), "ready", &status, now());
+    let row = Row::of(
+        &tagged("Ready to approve", "green", true),
+        "in_review",
+        &status,
+        now(),
+    );
     assert_eq!(row["card"]["approve"]["words"], "Approve");
 
-    let quiet = Row::of(&pr("done"), "done", &status, now());
-    assert_eq!(quiet["card"], Value::Null, "a Quiet row has no card");
+    let draft = Row::of(&plain("draft"), "draft", &status, now());
+    assert_eq!(draft["card"], Value::Null, "a Draft row has no card");
 }
 
 #[test]
 fn a_running_row_hands_its_running_state_to_its_card() {
     let status = json!({"background": {"active": true}});
-    let mut one = running("reviewing", 30);
+    let mut one = running(30);
     one["background"]["progress"] = json!({"steps": [{"name": "Lock", "state": "working"}]});
-    let row = Row::of(&one, "reviewing", &status, now());
+    let row = Row::of(&one, "in_review", &status, now());
     assert_eq!(
         row["card"]["run"]["steps"].as_array().map(Vec::len),
         Some(9)
     );
 
-    let idle = Row::of(&pr("author"), "author", &status, now());
+    let idle = Row::of(
+        &tagged("Changes asked", "muted", false),
+        "in_review",
+        &status,
+        now(),
+    );
     assert_eq!(
         idle["card"]["run"],
         Value::Null,
@@ -273,29 +318,10 @@ fn a_running_row_hands_its_running_state_to_its_card() {
 }
 
 #[test]
-fn only_a_quiet_row_held_by_hand_offers_back_to_your_turn() {
-    let mut held = pr("done");
-    held["quiet"] = json!("back");
-    let row = ReviewRow::of(&held, "done", now());
-    assert_eq!(row["back"]["words"], "Back to Your turn");
-    assert_eq!(row["back"]["do"], "quiet-back");
-    assert!(row["card"].is_null(), "a Quiet row has no card");
-
-    assert!(
-        ReviewRow::of(&pr("done"), "done", now())["back"].is_null(),
-        "a Quiet row of an approved PR has nothing to bring back"
-    );
-    assert!(
-        ReviewRow::of(&held, "author", now())["back"].is_null(),
-        "no other row offers it"
-    );
-}
-
-#[test]
 fn a_row_carries_its_pass_state_and_timestamp() {
-    let mut one = pr("reviewing");
+    let mut one = tagged("Reviewing", "blue", false);
     one["pass"] = json!({"state": "ended", "since": 1_700_000_000});
-    let row = ReviewRow::of(&one, "reviewing", now());
+    let row = ReviewRow::of(&one, "in_review", now());
     assert_eq!(
         row["pass"],
         json!({"state": "ended", "since": 1_700_000_000})

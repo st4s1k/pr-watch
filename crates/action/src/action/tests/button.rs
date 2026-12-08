@@ -60,7 +60,6 @@ fn bare(word: ButtonWord) -> Button<'static> {
         ButtonWord::PrResume => Button::PrResume(none()),
         ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now(none())),
         ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(none())),
-        ButtonWord::QuietBack => Button::Review(ReviewButton::QuietBack(none())),
         ButtonWord::MarkFinding => Button::Review(ReviewButton::MarkFinding {
             pr: none(),
             id: "",
@@ -267,7 +266,6 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
         ("review-now", ReviewButton::Now(orders())),
         ("review-mine", ReviewButton::Now(orders())),
         ("quiet-move", ReviewButton::QuietMove(orders())),
-        ("quiet-back", ReviewButton::QuietBack(orders())),
         ("review-stop", ReviewButton::Stop(orders())),
         ("review-close", ReviewButton::Close(orders())),
         ("review-pause", ReviewButton::Pause(orders())),
@@ -545,7 +543,6 @@ fn a_pressed_word_is_the_same_button_as_the_press() {
         (vec!["pr-stop", "orders", "7"], vec![], pr("pr-stop")),
         (vec!["pr-resume", "orders", "7"], vec![], pr("pr-resume")),
         (vec!["quiet-move", "orders", "7"], vec![], pr("quiet-move")),
-        (vec!["quiet-back", "orders", "7"], vec![], pr("quiet-back")),
         (
             vec!["mark-finding", "orders", "7", "F1", "done"],
             vec![],
@@ -625,7 +622,7 @@ fn a_word_in_a_wrong_shape_says_how_it_is_written() {
     assert!(said(&["reveal-log"]).contains("it shows a file"));
     assert!(said(&["thread-autofix", "orders", "7", "maybe"]).contains("on|off"));
     let all = said(&[]);
-    assert_eq!(all.lines().count(), 36, "{all}");
+    assert_eq!(all.lines().count(), 35, "{all}");
     assert_eq!(said(&["no-such-button"]), all);
 }
 

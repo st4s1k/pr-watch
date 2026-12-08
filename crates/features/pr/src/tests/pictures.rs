@@ -408,3 +408,153 @@ fn an_open_pr_made_draft_moves_to_draft() {
     let _ = std::fs::remove_dir_all(path);
     assert_eq!(kept.state, "draft");
 }
+
+#[test]
+fn a_moved_pr_stays_until_asked_again() {
+    let (path, mut conn, reg, state_dir) = your_call_rebase::setup(
+        "moved-stays",
+        false,
+        true,
+        &[("seen_open", "check", "seen")],
+    );
+    let apply =
+        |conn: &mut prw_store::store::Connection, head: &str, conflicts: bool, requested: bool| {
+            let mut ctx = Ctx {
+                conn,
+                state_dir: &state_dir,
+                reg: &reg,
+                now: your_call_rebase::NOW + 30,
+                auto_work: prw_core::check::AutoWork {
+                    fix: false,
+                    push: false,
+                },
+                auto_branch: prw_core::check::AutoBranch {
+                    merge: false,
+                    rebase: false,
+                },
+            };
+            let pic = Picture {
+                key: your_call_rebase::KEY.into(),
+                head: head.parse().ok(),
+                main_diff: crate::picture::MainDiff {
+                    conflicts,
+                    ..Default::default()
+                },
+                flags: crate::picture::PrFlags {
+                    review_requested: requested,
+                    ..Default::default()
+                },
+                ..Picture::default()
+            };
+            Pictures::of(&[pic]).apply(&mut ctx).unwrap();
+            door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+                .unwrap()
+                .unwrap()
+                .state
+        };
+    assert_eq!(apply(&mut conn, "aaaa001", false, true), "waits_for_github");
+    {
+        let mut ctx = Ctx {
+            conn: &mut conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: your_call_rebase::NOW + 40,
+            auto_work: prw_core::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_core::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+        };
+        PullRequest::load(&ctx, your_call_rebase::KEY)
+            .unwrap()
+            .move_to_quiet(&mut ctx)
+            .unwrap();
+    }
+    assert_eq!(
+        apply(&mut conn, "aaaa001", false, true),
+        "held",
+        "stays held while the same request stands"
+    );
+    assert_eq!(
+        apply(&mut conn, "bbbb002", true, true),
+        "held",
+        "new commit or conflict while the same request stands keeps it held"
+    );
+    assert_eq!(
+        apply(&mut conn, "bbbb002", false, false),
+        "held",
+        "request cleared keeps it held"
+    );
+    assert_eq!(
+        apply(&mut conn, "bbbb002", false, true),
+        "in_review",
+        "GitHub asking you again after clearing brings it back"
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+fn moved_before_the_note(name: &str, asks: &[bool]) -> Vec<String> {
+    let (path, mut conn, reg, state_dir) =
+        your_call_rebase::setup(name, false, true, &[("seen_open", "check", "seen")]);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: your_call_rebase::NOW + 30,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    let apply = |ctx: &mut Ctx, requested: bool| {
+        let pic = Picture {
+            key: your_call_rebase::KEY.into(),
+            flags: crate::picture::PrFlags {
+                review_requested: requested,
+                ..Default::default()
+            },
+            ..Picture::default()
+        };
+        Pictures::of(&[pic]).apply(ctx).unwrap();
+        door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+            .unwrap()
+            .unwrap()
+            .state
+    };
+    apply(&mut ctx, true);
+    PullRequest::load(&ctx, your_call_rebase::KEY)
+        .unwrap()
+        .move_to_quiet(&mut ctx)
+        .unwrap();
+    prw_store::keep::Keep::on(ctx.conn)
+        .note_del(crate::engine::HELD_ASKED, your_call_rebase::KEY)
+        .unwrap();
+    let states = asks.iter().map(|&ask| apply(&mut ctx, ask)).collect();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    states
+}
+
+#[test]
+fn a_hold_from_before_the_note_stays_while_asked() {
+    assert_eq!(
+        moved_before_the_note("old-hold", &[true, true]),
+        ["held", "held"]
+    );
+}
+
+#[test]
+fn a_hold_from_before_the_note_returns_on_a_new_ask() {
+    assert_eq!(
+        moved_before_the_note("old-hold-asked", &[false, true]),
+        ["held", "in_review"]
+    );
+}

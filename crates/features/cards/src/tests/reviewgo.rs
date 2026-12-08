@@ -346,49 +346,37 @@ fn with_nothing_to_say_it_is_starting() {
 }
 
 #[test]
-fn quiet_move_on_your_turn_ready_and_author_and_back_on_quiet() {
+fn move_to_not_reviewed_only_shows_when_can_move_is_true() {
     let mut one = pr();
     assert!(go_of(&one, &answer(), IDLE).quiet().is_null());
-    assert!(go_of(&one, &answer(), IDLE).back().is_null());
 
-    one["quiet"] = json!("move");
+    one["move"] = json!(true);
     let shown = go_of(&one, &answer(), IDLE).quiet();
     assert_eq!(
         (words(&shown), shown["do"].as_str()),
-        ("Move to Quiet", Some("quiet-move"))
+        ("Move to Not reviewed", Some("quiet-move"))
     );
     assert!(shown["tip"]
         .as_str()
         .unwrap()
-        .starts_with("Set this PR aside"));
-    assert!(go_of(&one, &answer(), IDLE).back().is_null());
-
-    one["quiet"] = json!("back");
-    let shown = go_of(&one, &answer(), IDLE).back();
-    assert_eq!(
-        (words(&shown), shown["do"].as_str()),
-        ("Back to Your turn", Some("quiet-back"))
-    );
-    assert!(shown["tip"]
-        .as_str()
-        .unwrap()
-        .starts_with("Bring this PR back"));
-    assert!(go_of(&one, &answer(), IDLE).quiet().is_null());
+        .starts_with("Move this PR to Not reviewed"));
 }
 
 #[test]
 fn the_stamp_joins_what_a_refusal_depends_on() {
     let mut one = in_line(1);
+    one["section"] = json!("in_review");
+    one["tag"] = json!({"words": "Queued", "tone": "muted"});
     one["review"] = json!({"text": "next in the background"});
     assert_eq!(
         go_of(&one, &answer(), IDLE).stamp(),
-        "author abc1234def5678 Lena asked for a look true next in the background"
+        "in_review Queued abc1234def5678 Lena asked for a look true next in the background"
     );
     one["queued"] = Value::Null;
     one["head"] = json!("fff0000");
     assert_eq!(
         go_of(&one, &answer(), IDLE).stamp(),
-        "author fff0000 Lena asked for a look false next in the background",
+        "in_review Queued fff0000 Lena asked for a look false next in the background",
         "a push, a pass or a new limit changes it"
     );
 }

@@ -1,3 +1,4 @@
+use prw_core::config::Settings;
 use prw_types::statedir::StateDir;
 
 use crate::effective;
@@ -17,7 +18,6 @@ pub struct Level {
     pub extras: LevelExtras,
     pub why: String,
     pub by_rule: bool,
-    pub switched_off: bool,
 }
 
 fn text(value: &Value) -> String {
@@ -92,6 +92,11 @@ impl Level {
         Self::resolve(state_dir, repo, author, true).level
     }
 
+    pub fn auto_takes(state_dir: &StateDir, repo: &str, author: &str) -> bool {
+        Settings::of(state_dir).auto_review()
+            && matches!(Self::for_auto(state_dir, repo, author), "full" | "comments")
+    }
+
     fn resolve(state_dir: &StateDir, repo: &str, author: &str, switch_asks: bool) -> Level {
         let config = ConfigFile::of(state_dir).read_or_empty();
         let (repo_key, login) = (repo.to_lowercase(), author.to_lowercase());
@@ -114,12 +119,9 @@ impl Level {
             .collect();
         rules.sort_by_key(|(rank, at, _)| (std::cmp::Reverse(*rank), std::cmp::Reverse(*at)));
         let switch_off = serde_json::json!({"review_level": "ask"});
-        let off = repo_entry.is_some_and(|entry| {
-            entry["auto_review"].as_bool() == Some(false)
-                && entry["review_level"].as_str() != Some("none")
-        });
         let own = repo_entry.map(|entry| {
-            if switch_asks && off {
+            let off = entry["auto_review"].as_bool() == Some(false);
+            if switch_asks && off && entry["review_level"].as_str() != Some("none") {
                 &switch_off
             } else {
                 entry
@@ -179,7 +181,6 @@ impl Level {
             },
             why,
             by_rule,
-            switched_off: off && !by_rule,
         }
     }
 

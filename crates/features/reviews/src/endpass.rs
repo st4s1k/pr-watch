@@ -304,16 +304,15 @@ impl<'a> EndPass<'a> {
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
-                let off = match early {
-                    Some(cause) => Off::Early(cause),
-                    None => {
-                        let current = facts.open && facts.head.as_str() == claim.head;
-                        Off::Reviewed(
-                            current
-                                .then(|| Self::no_approval(&level, ask, facts.to_default()))
-                                .flatten(),
-                        )
-                    }
+                let off = if let Some(cause) = early {
+                    Off::Early(cause)
+                } else {
+                    let current = facts.open && facts.head.as_str() == claim.head;
+                    Off::Reviewed(
+                        current
+                            .then(|| Self::no_approval(&level, ask, facts.to_default()))
+                            .flatten(),
+                    )
                 };
                 LockPost::new(self.state_dir, self.reads, self.writes)
                     .take_off(&held, ctx.conn, repo, pr, ctx.now, off)?;

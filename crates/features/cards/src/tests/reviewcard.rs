@@ -26,8 +26,33 @@ fn answer() -> Value {
 }
 
 fn pr(turn: &str) -> Value {
+    let (section, tag, needs) = match turn {
+        "me" => ("review_requested", None, false),
+        "ready" => (
+            "in_review",
+            Some(json!({"words": "Ready to approve", "tone": "green"})),
+            true,
+        ),
+        "reviewing" => (
+            "in_review",
+            Some(json!({"words": "Reviewing", "tone": "blue"})),
+            false,
+        ),
+        "queued" => (
+            "in_review",
+            Some(json!({"words": "Queued", "tone": "muted"})),
+            false,
+        ),
+        _ => (
+            "in_review",
+            Some(json!({"words": "Changes asked", "tone": "muted"})),
+            false,
+        ),
+    };
     json!({
-        "repo": "api", "number": 212, "title": "Void a market", "turn": turn, "head": HEAD,
+        "repo": "api", "number": 212, "title": "Void a market", "section": section,
+        "tag": tag, "needsYou": needs, "move": matches!(section, "review_requested" | "in_review"),
+        "head": HEAD, "stops": [],
         "url": "https://github.com/acme/api/pull/212", "reason": "Lena asked for a look",
         "ci": {"state": "green", "failing": []}, "behindMain": null, "staleMain": null,
         "reviewDecision": "", "level": "full", "levelWhy": "", "queued": null, "background": null,
@@ -35,8 +60,15 @@ fn pr(turn: &str) -> Value {
     })
 }
 
+fn band_of(turn: &str) -> &'static str {
+    match turn {
+        "me" => "review_requested",
+        _ => "in_review",
+    }
+}
+
 fn card(pr: &Value, band: &str) -> Value {
-    ReviewCard::of(pr, &answer(), band, IDLE, now())
+    ReviewCard::of(pr, &answer(), band_of(band), IDLE, now())
 }
 
 fn check(name: &str, required: bool) -> Value {
@@ -373,20 +405,36 @@ fn a_pr_with_no_review_and_no_level_note_has_no_line() {
 
 #[test]
 fn only_these_turns_have_a_review_line() {
-    let mut one = pr("me");
+    let mut one = pr("author");
     one["background"] = json!({"phase": "done", "reviewed": {"steps": [{"state": "done"}]}});
-    for band in ["me", "ready"] {
-        assert_eq!(
-            card(&one, band)["line"],
-            json!([]),
-            "{band} keeps its own lines"
-        );
-    }
-    for band in ["author", "skipped", "queued"] {
+    assert_eq!(
+        ReviewCard::of(&pr("me"), &answer(), "review_requested", IDLE, now())["line"],
+        json!([]),
+        "review_requested keeps no review line"
+    );
+    let mut queued = one.clone();
+    queued["tag"] = json!({"words": "Queued", "tone": "muted"});
+    assert_eq!(
+        ReviewCard::of(&queued, &answer(), "in_review", IDLE, now())["line"],
+        json!([]),
+        "queued keeps its own lines"
+    );
+    for (tag_words, band) in [
+        ("Ready to approve", "in_review"),
+        ("Changes asked", "in_review"),
+        ("", "not_reviewed"),
+        ("", "approved"),
+    ] {
+        let mut c = one.clone();
+        c["tag"] = if tag_words.is_empty() {
+            Value::Null
+        } else {
+            json!({"words": tag_words, "tone": "muted"})
+        };
         assert_ne!(
-            card(&one, band)["line"],
+            ReviewCard::of(&c, &answer(), band, IDLE, now())["line"],
             json!([]),
-            "{band} says how its review ended"
+            "{band} ({tag_words}) says how its review ended"
         );
     }
 }
@@ -415,15 +463,15 @@ fn a_dropped_approval_offers_approve_again_and_says_so() {
     );
     assert_eq!(card(&pr("author"), "author")["gone"], "");
 
-    one["turn"] = json!("ready");
+    one["tag"] = json!({"words": "Ready to approve", "tone": "green"});
     assert_eq!(
         card(&one, "ready")["approve"]["words"],
         "Approve",
         "a card that is ready offers its plain Approve"
     );
-    one["turn"] = json!("reviewing");
+    one["tag"] = json!({"words": "Reviewing", "tone": "blue"});
     assert_eq!(
-        ReviewCard::of(&one, &answer(), "reviewing", RUNNING, now())["approve"],
+        ReviewCard::of(&one, &answer(), "in_review", RUNNING, now())["approve"],
         Value::Null,
         "none while a review runs on it"
     );
@@ -535,7 +583,7 @@ fn a_running_card_does_not_say_the_approval_was_dropped() {
     );
     one["liveLock"] = json!(false);
     one["background"] = Value::Null;
-    one["turn"] = json!("author");
+    one["tag"] = json!({"words": "Changes asked", "tone": "muted"});
     assert_ne!(
         card(&one, "author")["gone"],
         "",
@@ -619,28 +667,37 @@ fn a_closed_session_says_when_it_was_and_why_it_cannot_reopen() {
 }
 
 #[test]
-fn a_quiet_row_has_no_card() {
-    assert_eq!(card(&pr("done"), "done"), Value::Null);
+fn a_draft_row_and_held_not_reviewed_row_have_no_actions_or_line() {
+    assert_eq!(
+        ReviewCard::of(&pr("draft"), &answer(), "draft", IDLE, now()),
+        Value::Null
+    );
+    let mut held = pr("skipped");
+    held["state"] = json!("held");
+    let shown = ReviewCard::of(&held, &answer(), "not_reviewed", IDLE, now());
+    assert_eq!(shown["line"], json!([]));
+    assert_eq!(shown["go"]["words"], "Review now");
+    assert_eq!(shown["quiet"], Value::Null);
 }
 
 #[test]
-fn the_card_carries_review_now_the_queued_line_and_move_to_quiet() {
-    let mut one = pr("author");
-    one["quiet"] = json!("move");
+fn the_card_carries_review_now_the_queued_line_and_move_to_not_reviewed() {
+    let one = pr("author");
     let shown = card(&one, "author");
     assert_eq!(shown["go"]["words"], "Review now");
-    assert_eq!(shown["quiet"]["words"], "Move to Quiet");
+    assert_eq!(shown["quiet"]["words"], "Move to Not reviewed");
     assert!(shown["queued"].is_null(), "nothing was asked: no line");
-    assert!(shown["stamp"].as_str().unwrap().starts_with("author "));
+    assert!(shown["stamp"].as_str().unwrap().starts_with("in_review "));
 
-    one["queued"] = json!({"asked": 3, "why": "auto", "place": 1});
-    let shown = card(&one, "queued");
+    let mut queued = pr("queued");
+    queued["queued"] = json!({"asked": 3, "why": "auto", "place": 1});
+    let shown = card(&queued, "queued");
     assert_eq!(shown["go"]["words"], "Queued");
     assert_eq!(shown["queued"]["words"], "Review starting…");
 
     assert!(
-        ReviewCard::of(&one, &answer(), "done", IDLE, now()).is_null(),
-        "a Quiet row has no card, so no button"
+        ReviewCard::of(&queued, &answer(), "draft", IDLE, now()).is_null(),
+        "a Draft row has no card, so no button"
     );
 }
 

@@ -53,6 +53,32 @@ fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_types::PrNumber
         .collect()
 }
 
+fn teams_by_host(
+    reads: &dyn PrReads,
+    repos: &[settings::Repo],
+) -> HashMap<String, Option<Vec<String>>> {
+    let mut teams = HashMap::new();
+    for repo in repos {
+        if teams.contains_key(&repo.host) {
+            continue;
+        }
+        let slugs = match reads.my_teams(repo) {
+            Ok(slugs) => Some(slugs),
+            Err(why) => {
+                let host = if repo.host.is_empty() {
+                    "github.com"
+                } else {
+                    repo.host.as_str()
+                };
+                log::action(&format!("{host}: team asks not read ({why})"));
+                None
+            }
+        };
+        teams.insert(repo.host.clone(), slugs);
+    }
+    teams
+}
+
 fn read_all(
     github: Option<(&dyn PrReads, &dyn PrWrites)>,
     repos: &[settings::Repo],
@@ -63,13 +89,19 @@ fn read_all(
         return Vec::new();
     };
     let limit = limit();
+    let teams = teams_by_host(reads, repos);
     thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
             .zip(known)
             .map(|(repo, known)| {
                 let wanted = [known.clone(), numbers_of(again, repo)].concat();
-                scope.spawn(move || Repo::new(reads, writes, repo, limit).read(&wanted))
+                let mine = teams.get(&repo.host).and_then(Option::as_deref);
+                scope.spawn(move || {
+                    Repo::new(reads, writes, repo, limit)
+                        .with_teams(mine)
+                        .read(&wanted)
+                })
             })
             .collect();
         tasks
@@ -196,7 +228,7 @@ impl Repos {
                 Some((picture.key.clone(), serde_json::from_str(&facts).ok()?))
             })
             .collect();
-        self.keep_conflicts();
+        self.keep_unread();
         ctx.mute_settled(&mut self.found);
         self.found
             .iter_mut()
@@ -214,10 +246,16 @@ impl Repos {
         self.failed.iter().chain(&self.skipped).cloned().collect()
     }
 
-    fn keep_conflicts(&mut self) {
-        for picture in self.found.iter_mut().filter(|one| one.flags.unsure) {
-            if let Some(before) = self.before.get(&picture.key) {
+    fn keep_unread(&mut self) {
+        for picture in &mut self.found {
+            let Some(before) = self.before.get(&picture.key) else {
+                continue;
+            };
+            if picture.flags.unsure {
                 picture.main_diff.conflicts = before.main_diff.conflicts;
+            }
+            if picture.team_ask.unread {
+                picture.team_ask.team_requested = before.team_ask.team_requested;
             }
         }
     }

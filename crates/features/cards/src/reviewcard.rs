@@ -12,7 +12,6 @@ const SHOWN: usize = 3;
 const MODEL_TIP: &str = "The model it runs with: Settings → Reviews, Model per review";
 const NOTHING: &str = "Open terminal starts a closed review session again only while the CLI still has it and its folder can be made again";
 pub(crate) const COMMENTS_WHY: &str = ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request";
-const LINE_TURNS: [&str; 4] = ["reviewing", "author", "skipped", "queued"];
 
 struct Outcome {
     tone: &'static str,
@@ -68,7 +67,7 @@ impl<'a> ReviewCard<'a> {
         runs: Runs,
         now: i64,
     ) -> Value {
-        if band == "done" {
+        if band == "draft" {
             return Value::Null;
         }
         let card = ReviewCard {
@@ -78,8 +77,16 @@ impl<'a> ReviewCard<'a> {
             runs,
             now,
         };
-        let (pills, more) = card.pills();
         let go = card.go();
+        if band == "not_reviewed" && pr["state"] == "held" {
+            return json!({
+                "pills": [], "more": Value::Null, "notes": "", "line": [],
+                "session": [], "gone": "", "approve": Value::Null, "run": Value::Null,
+                "did": Value::Null, "go": go.go(), "resume": Value::Null, "queued": Value::Null,
+                "quiet": Value::Null, "stamp": go.stamp(), "stops": [],
+            });
+        }
+        let (pills, more) = card.pills();
         json!({
             "pills": pills, "more": more, "notes": card.notes(), "line": card.line(),
             "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
@@ -94,7 +101,13 @@ impl<'a> ReviewCard<'a> {
     }
 
     fn has_line(&self) -> bool {
-        LINE_TURNS.contains(&self.band)
+        (self.band == "in_review"
+            && !matches!(
+                text(&self.pr["tag"]["words"]),
+                "Queued" | "Reviewing" | "Asks you"
+            ))
+            || (self.band == "not_reviewed" && self.pr["state"] != "held")
+            || self.band == "approved"
     }
 
     fn pills(&self) -> (Vec<Value>, Value) {
@@ -482,10 +495,11 @@ impl<'a> ReviewCard<'a> {
     fn approve(&self) -> Value {
         let pr = self.pr;
         let head = text(&pr["head"]);
-        let (words, tip) = if self.band == "ready" {
+        let tag = text(&pr["tag"]["words"]);
+        let (words, tip) = if tag == "Ready to approve" {
             let tip = format!("Post your approval of {head}, the head its review found nothing outstanding in. A new push takes this away.");
             ("Approve", tip)
-        } else if truthy(&pr["approvalDropped"]) && self.band != "reviewing" {
+        } else if truthy(&pr["approvalDropped"]) && !matches!(tag, "Reviewing" | "Asks you") {
             let tip = format!("Post your approval of {head} again, over the findings that stand. A new push takes this away.");
             ("Approve again", tip)
         } else {

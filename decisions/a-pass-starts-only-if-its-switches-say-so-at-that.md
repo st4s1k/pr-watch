@@ -25,3 +25,7 @@ pass only when that switch is on. Review now asks whether to review once or to t
 the maintainer, 2026-12-06 22:39, "we don't need to start next review by itself with some hidden magic, but with a
 user's intent". This replaces the quiz answer of 22:17 on [review-bands-2], where PR Watch started the next review by
 itself in every repo.
+Then (2026-12-08, details-view): Review now asks only while the PR's Auto review switch is off. The question is a
+modal like Start's on a ticket, with "Review once" and "Review and turn Auto review on". `prw review-now` stays a
+review once, and its `--auto` turns the switch on too. Why: with the switch on, the second answer changes nothing.
+Dev chat pick, maintainer away, topic details-view.

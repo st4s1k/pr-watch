@@ -1,6 +1,12 @@
+use crate::common::traced;
 use crate::sessionkit;
+use prw_dev::reader::settings::Source;
 use prw_dev::session::waits::{PAUSED_WHY, STOP_WHY};
-use sessionkit::{waits_login_why, waits_ready, waits_why_not, world, Fake, HoldFlags};
+use prw_dev::session::Opts;
+use sessionkit::{
+    answered, neon_order, run_session, waits_login_why, waits_ready, waits_why_not, world, Fake,
+    HoldFlags,
+};
 
 const RESUMED: &str = "resumed: nothing paused, the health check is green";
 
@@ -106,4 +112,30 @@ fn the_over_and_the_stop_end_a_wait() {
     };
     assert!(!waits_ready(&mut held, "", "", "", true, &mut over));
     assert_eq!(held.slept, [30]);
+}
+
+#[test]
+fn a_room_wait_writes_a_wait_span() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        no_room: true,
+        refill: 3,
+        ..world(&[answered("READY abc1234 build\n")])
+    };
+    let (_, lines) = traced("room-wait", || {
+        run_session(&mut w, "Do it.", "build", Opts::default())
+    });
+    let [wait, session] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(wait.name, "wait");
+    assert_eq!(wait.fields["for"], "room");
+    assert_eq!(wait.fields["what"], "build");
+    assert_eq!(wait.parent.as_ref(), Some(&session.id));
 }

@@ -22,14 +22,14 @@ use std::sync::LazyLock;
 
 pub struct Pass {
     pub waits: SessionWorld,
-    asked: u64,
+    refused: String,
 }
 
 impl Pass {
     pub fn at(tools: &Path) -> Pass {
         Pass {
             waits: SessionWorld::at(tools, tools, Flags::default()),
-            asked: 0,
+            refused: String::new(),
         }
     }
 
@@ -49,7 +49,7 @@ impl Pass {
         )
     }
 
-    pub fn room_after(log: &[u8], asked: u64) -> String {
+    pub fn room_of(words: &str) -> String {
         static GATE_NOTE: LazyLock<&'static Regex> =
             LazyLock::new(|| lazy_regex::regex!(r"^Build waits for room:"));
         static ROOM: LazyLock<&'static Regex> = LazyLock::new(|| {
@@ -57,12 +57,7 @@ impl Pass {
                 r"(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)"
             )
         });
-        let from = usize::try_from(asked)
-            .ok()
-            .filter(|from| *from <= log.len())
-            .unwrap_or(0);
-        let text = String::from_utf8_lossy(&log[from..]);
-        let note = text.lines().rev().find(|line| GATE_NOTE.is_match(line));
+        let note = words.lines().rev().find(|line| GATE_NOTE.is_match(line));
         note.and_then(|note| ROOM.captures(note))
             .map_or(String::new(), |c| c[1].to_string())
     }
@@ -113,9 +108,10 @@ impl Pass {
     }
 
     pub fn gate(&mut self) -> bool {
-        self.asked = fs::metadata(self.state().join("queue.log")).map_or(0, |log| log.len());
         let (tools, name) = (self.waits.ship.q.tools.clone(), self.name().to_string());
-        GateAsk::ask_at(&tools, &name, &mut |line| self.waits.say(line))
+        let (open, refused) = GateAsk::ask_at(&tools, &name, &mut |line| self.waits.say(line));
+        self.refused = refused;
+        open
     }
 
     pub fn week_full(&mut self) -> bool {
@@ -127,10 +123,7 @@ impl Pass {
     }
 
     pub fn room(&mut self) -> String {
-        Self::room_after(
-            &fs::read(self.state().join("queue.log")).unwrap_or_default(),
-            self.asked,
-        )
+        Self::room_of(&self.refused)
     }
 
     pub fn gate_file(&mut self) -> String {

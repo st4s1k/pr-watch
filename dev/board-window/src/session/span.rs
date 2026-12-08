@@ -37,6 +37,10 @@ impl SessionSpan {
         }
     }
 
+    pub(super) fn room_wait(label: &str) -> Span {
+        tracing::info_span!("wait", "for" = "room", what = label)
+    }
+
     pub(super) fn ran(answer: &str, step: Step, (model, effort): (&str, &str), ram: u64) {
         let span = Span::current();
         span.record(

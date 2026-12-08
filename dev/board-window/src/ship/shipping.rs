@@ -21,6 +21,7 @@ use super::{short, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::loops::prompts::On;
 use std::collections::HashMap;
 use std::path::Path;
+use tracing::field::Empty;
 
 pub const CUT_WAIT: u64 = 1800;
 const USAGE: &str = "usage: prw-dev run ship <sha> [answer file] [title]";
@@ -54,6 +55,22 @@ impl<'a> Shipping<'a> {
     }
 
     pub fn ship(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
+        let span = tracing::info_span!(
+            "ship",
+            lane = lane.folder.as_str(),
+            item = Empty,
+            sha,
+            result = Empty
+        );
+        if !given.is_empty() {
+            span.record("item", given);
+        }
+        let how = span.in_scope(|| self.walk(lane, sha, given));
+        span.record("result", how.word());
+        how
+    }
+
+    fn walk(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
         let folder = lane.folder.as_str();
         if !self.w.is_commit(sha) {
             self.release

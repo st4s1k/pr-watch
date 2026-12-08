@@ -15,7 +15,7 @@ pub struct Topic {
     pub state: String,
 }
 
-const MODE_NOTES: [&str; 1] = ["away"];
+const NOT_TOPICS: [&str; 2] = ["away", "handover-agy"];
 
 fn parse(stem: &str, text: &str) -> Topic {
     let (mut name, mut line, mut state) = (stem.to_string(), String::new(), String::new());
@@ -51,7 +51,7 @@ pub fn open(tools: &Path) -> Vec<Topic> {
     files.retain(|p| {
         !p.file_stem()
             .and_then(|s| s.to_str())
-            .is_some_and(|s| MODE_NOTES.contains(&s))
+            .is_some_and(|s| NOT_TOPICS.contains(&s))
     });
     files.sort();
     let mut topics: Vec<Topic> = files

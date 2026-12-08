@@ -7,6 +7,7 @@ use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::freeze::Freeze;
 use prw_dev::ship::git::Git;
+use prw_dev::ship::handpush::{Checkout, HandPush};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::park::Park;
@@ -83,6 +84,8 @@ pub struct Kit {
     pub not_commits: Vec<String>,
     pub joined: Option<String>,
     pub dropped_joined: bool,
+    pub here_heads: Vec<String>,
+    pub clash: Vec<String>,
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -161,6 +164,8 @@ pub fn kit() -> Kit {
         not_commits: vec![],
         joined: None,
         dropped_joined: false,
+        here_heads: vec![],
+        clash: vec![],
     }
 }
 
@@ -247,6 +252,10 @@ pub fn push_and_note(w: &mut Kit, lane: &str, sha: &str, noted: Option<&str>) ->
 
 pub fn push_and_mark(w: &mut Kit, lane: &str, own: &str, sha: &str) -> bool {
     with_kit(w, |c| Push::and_mark(c, c, c, c, lane, own, sha))
+}
+
+pub fn hand_push(w: &mut Kit) -> i32 {
+    with_kit(w, |c| HandPush::run(c, c, c, c))
 }
 
 pub fn release_waits(w: &mut Kit, look: bool) -> Option<String> {
@@ -789,6 +798,32 @@ impl ShipWorld for Roles {
             ended("", "")
         } else {
             w.ends.remove(0)
+        }
+    }
+}
+
+impl Checkout for Roles {
+    fn head(&self) -> String {
+        let mut w = self.borrow_mut();
+        w.step("head".into());
+        look(&mut w.here_heads, "item".into())
+    }
+    fn rebase(&self) -> Result<(), Vec<String>> {
+        let mut w = self.borrow_mut();
+        w.step("rebase".into());
+        if w.clash.is_empty() {
+            Ok(())
+        } else {
+            Err(w.clash.clone())
+        }
+    }
+    fn push(&self) -> bool {
+        let mut w = self.borrow_mut();
+        w.step("push HEAD".into());
+        if w.pushes.is_empty() {
+            true
+        } else {
+            w.pushes.remove(0)
         }
     }
 }

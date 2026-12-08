@@ -1067,9 +1067,7 @@ git worktree add ../pr-watch-work.noindex/<item> -b <item> origin/main
 - One commit per item. No attribution line of any agent in the message.
 
 ```text
-git fetch
-git rebase --autostash origin/main
-git push origin HEAD:main
+./dev/board-window/target/release/prw-dev run hand-push
 ./dev/board-window/target/release/prw-dev run queuedir done <lane> <id> <pushed sha>
 ./dev/board-window/target/release/prw-dev run resume <lane>
 ```

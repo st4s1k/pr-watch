@@ -1,3 +1,4 @@
+use prw_dev::githooks::GitHooks;
 use prw_dev::ship::hold::{LockWorld, Step};
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -159,4 +160,78 @@ fn the_hook_takes_the_lock_under_its_parent_and_it_frees_when_that_ends() {
     };
     next.hold(&lock, "99", &step);
     assert_eq!(pid_in(&lock), "99");
+}
+
+const SENT: &str = "01e2b7b65c0000000000000000000000000000aa";
+const MOVED: &str = "bafeede8fb0000000000000000000000000000bb";
+
+fn turn_of(
+    name: &str,
+    reference: &str,
+    sent: &str,
+    held: bool,
+    main_now: &dyn Fn() -> String,
+) -> (Result<(), prw_dev::Error>, PathBuf) {
+    let lock = home().join(name);
+    let _ = std::fs::remove_dir_all(&lock);
+    if held {
+        std::fs::create_dir_all(&lock).unwrap();
+        std::fs::write(lock.join("pid"), "55").unwrap();
+    }
+    let to_main = reference == "refs/heads/main";
+    let w = LockWorld {
+        stopped: &String::new,
+        alive: &|_| lock.exists(),
+        sleep: &|_| {
+            assert!(to_main, "a push not to main waited");
+            std::fs::remove_dir_all(&lock).unwrap();
+        },
+        say: &|_| {},
+        ahead: false,
+    };
+    let stdin = format!("refs/heads/x abc {reference} {sent}\n");
+    let went = GitHooks::turn(&stdin, &lock, "99", &w, main_now);
+    (went, lock)
+}
+
+#[test]
+fn a_push_that_waited_while_main_moved_stops_and_names_hand_push() {
+    let (went, lock) = turn_of("turn-moved", "refs/heads/main", SENT, true, &|| {
+        MOVED.into()
+    });
+    let said = went.unwrap_err().to_string();
+    assert!(said.contains("prw-dev run hand-push"), "{said}");
+    assert!(said.contains("01e2b7b to bafeede"), "{said}");
+    assert!(!lock.exists());
+}
+
+#[test]
+fn a_push_that_waited_while_main_stayed_goes_through() {
+    let (went, lock) = turn_of("turn-stayed", "refs/heads/main", SENT, true, &|| {
+        SENT.into()
+    });
+    assert!(went.is_ok());
+    assert_eq!(pid_in(&lock), "99");
+    let zeros = "0".repeat(40);
+    let (went, _) = turn_of("turn-new", "refs/heads/main", &zeros, true, &|| {
+        MOVED.into()
+    });
+    assert!(went.is_ok());
+}
+
+#[test]
+fn a_push_that_did_not_wait_never_reads_main() {
+    let (went, _) = turn_of("turn-free", "refs/heads/main", SENT, false, &|| {
+        panic!("main was read")
+    });
+    assert!(went.is_ok());
+}
+
+#[test]
+fn a_push_not_to_main_never_waits_nor_compares() {
+    let (went, lock) = turn_of("turn-queue", "refs/heads/queue", SENT, true, &|| {
+        panic!("main was read")
+    });
+    assert!(went.is_ok());
+    assert_eq!(pid_in(&lock), "55");
 }

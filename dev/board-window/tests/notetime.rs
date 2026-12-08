@@ -319,3 +319,25 @@ fn a_printf_append_with_a_time_typed_a_minute_early_is_refused() {
         Some(format!("topic-time: 08:40 is typed by hand: {ADVICE}"))
     );
 }
+
+const FOLD: &str = "~/.pr-watch-dev/topics/devboard-fold-indent.md";
+
+#[test]
+fn a_heredoc_append_with_a_typed_date_and_time_is_refused() {
+    let cmd = format!(
+        "cat >> {FOLD} <<'EOF'\n\n## Decided\n\n- 2026-12-08 10:05, dev chat pick, maintainer away. A tools bug, M: the shared fold always draws the chevron column and\n  the 1 px line under the chevron.\nEOF\nsed -i '' 's/^State: waiting (after lane-worker-separation)$/State: open (item being queued)/' {FOLD}; sed -n 1,6p {FOLD}"
+    );
+    assert_eq!(
+        Guard::refusal_at(&bash(&cmd), at(2026, 12, 8, 10, 0)),
+        Some(format!(
+            "topic-time: 2026-12-08 10:05 is typed by hand: {ADVICE}"
+        ))
+    );
+}
+
+#[test]
+fn a_date_and_time_taken_from_date_passes() {
+    passes(&format!(
+        "t=$(date '+%Y-%m-%d %H:%M'); cat >> {FOLD} <<EOF\n- $t, dev chat pick, maintainer away.\nEOF"
+    ));
+}

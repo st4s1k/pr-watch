@@ -104,13 +104,14 @@ fn written_by_words(words: &[String], topics: &Topics) -> Option<String> {
 }
 
 fn leading_time(text: &str) -> Option<String> {
-    let head = lazy_regex::regex!(r"(?m)^- (\d{2}:\d{2})(?:[.,:\s]|$)");
+    let head = lazy_regex::regex!(r"(?m)^- ((?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2})(?:[.,:\s]|$)");
     Some(head.captures(text)?[1].to_string())
 }
 
 fn inserted_time(script: &str) -> Option<String> {
-    let insert =
-        lazy_regex::regex!(r"(?:^|[\d$/;{ ])[aic](?:\\\n|[\\ ])?[ \t]*(- \d{2}:\d{2}[^\n]*)");
+    let insert = lazy_regex::regex!(
+        r"(?:^|[\d$/;{ ])[aic](?:\\\n|[\\ ])?[ \t]*(- (?:\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}[^\n]*)"
+    );
     leading_time(script).or_else(|| leading_time(&insert.captures(script)?[1]))
 }
 

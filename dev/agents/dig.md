@@ -20,6 +20,9 @@ You dig into one topic of pr-watch. Your working folder is the repo. The brief n
 - Before you name where a value comes from, grep every place that sets it. Name the last one.
   For something the Rust app lacks, grep the old app's entries too. If the old app did it, the fix is to do it again,
   not a question.
+- A pick that limits what a session reads or writes names each folder the session uses today. Read them from its
+  transcript or log. On 2026-12-08 the pick for media-library-prompt left out the ticket folder, so its block would
+  have stopped the sorting turn.
 - Pick by who owns the action, not by what refused it. Find the DECISIONS entry that owns this kind of action. Pick the
   option that is correct, consistent and organic. That owner does it, like its other actions, through the code that
   already does such actions. Widening a guard or a relay is a workaround. Example, 2026-11-09: a chat

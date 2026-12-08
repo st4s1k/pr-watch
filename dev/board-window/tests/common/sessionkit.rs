@@ -31,6 +31,7 @@ pub struct Run {
     pub model: &'static str,
     pub tokens: u64,
     pub opens_api: bool,
+    pub ram: u64,
 }
 
 pub fn answered(answer: &'static str) -> Run {
@@ -453,7 +454,7 @@ impl SessionSources for Roles {
 }
 
 impl Sessions for Roles {
-    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) {
+    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) -> u64 {
         let mut w = self.borrow_mut();
         w.calls.push(Call {
             label: label.to_string(),
@@ -473,6 +474,7 @@ impl Sessions for Roles {
             w.files
                 .insert(format!("{answer}.tokens"), format!("{}\n", run.tokens));
         }
+        run.ram
     }
     fn agy_signed_in(&self, _: &str) -> bool {
         self.borrow_mut().signed_in.pop_front().unwrap_or(false)

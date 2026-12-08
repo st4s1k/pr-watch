@@ -22,6 +22,7 @@ mod lanes;
 mod progress;
 mod reads;
 mod repo;
+mod traced;
 #[allow(unused_imports)]
 pub use keychain::*;
 #[allow(unused_imports)]
@@ -32,6 +33,8 @@ pub use progress::*;
 pub use reads::*;
 #[allow(unused_imports)]
 pub use repo::*;
+#[allow(unused_imports)]
+pub use traced::*;
 
 pub type H = Harness<'static, Board>;
 

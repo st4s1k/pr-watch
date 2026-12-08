@@ -50,15 +50,12 @@ impl RamPeak {
         self.peak.load(Ordering::Relaxed)
     }
 
-    pub fn words(bytes: &str) -> String {
-        bytes
-            .trim()
-            .parse::<u64>()
-            .ok()
-            .filter(|bytes| *bytes > 0)
-            .map_or(String::new(), |bytes| {
-                let tenths = (bytes * 10 + GB / 2) / GB;
-                format!(" · RAM peak {}.{} GB", tenths / 10, tenths % 10)
-            })
+    pub fn gb(bytes: u64) -> Option<f64> {
+        let tenths = u32::try_from((bytes * 10 + GB / 2) / GB).ok()?;
+        (bytes > 0).then(|| f64::from(tenths) / 10.0)
+    }
+
+    pub fn words(bytes: u64) -> String {
+        Self::gb(bytes).map_or(String::new(), |gb| format!(" · RAM peak {gb:.1} GB"))
     }
 }

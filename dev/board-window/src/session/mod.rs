@@ -25,6 +25,7 @@ pub mod settings;
 pub mod settingsline;
 mod sourcefile;
 pub mod sources;
+mod span;
 pub mod state;
 pub mod texts;
 pub mod waits;
@@ -61,6 +62,7 @@ use serde_json::Value;
 use sessions::Sessions;
 use sourcefile::SourceFile;
 use sources::SessionSources;
+use span::SessionSpan;
 use state::SessionState;
 use waits::{Wait, Waits};
 
@@ -114,7 +116,14 @@ impl<'a> Session<'a> {
         }
     }
 
-    pub fn run(&self, task: &str, label: &str, mut opts: Opts) -> End {
+    pub fn run(&self, task: &str, label: &str, opts: Opts) -> End {
+        let span = SessionSpan::open(label, &opts.item);
+        let end = span.in_scope(|| self.walk(task, label, opts));
+        SessionSpan::ended(&span, &end);
+        end
+    }
+
+    fn walk(&self, task: &str, label: &str, mut opts: Opts) -> End {
         let stage = if opts.retry {
             "retry"
         } else {
@@ -169,6 +178,10 @@ impl<'a> Session<'a> {
         };
         let (lane, pauses, held) = (self.config.lane(), self.config.pauses(), self.config.held());
         let folder = crate::read::folder(crate::ship::lane::Lane::state_of(&lane));
+        SessionSpan::stage(
+            stage,
+            (!lane.is_empty() || !opts.item.is_empty()).then_some(folder),
+        );
         let mut prompt = base.clone();
         let mut sid = String::new();
         let mut sid_agy = false;
@@ -178,6 +191,7 @@ impl<'a> Session<'a> {
         let mut cuts = 0;
         let mut on_agy;
         let mut in_cloud;
+        let mut ram;
         let mut out_till = 0;
         let (order, pick, mut masters) = (
             self.sources.order(stage),
@@ -391,8 +405,9 @@ impl<'a> Session<'a> {
                 );
                 self.state.item_session(folder, &opts.item, &answer, step);
             }
+            ram = 0;
             in_cloud = if step == Step::Subscription && label == "build" {
-                match self.in_the_cloud(&mut opts, &answer) {
+                match self.in_the_cloud(&mut opts, &answer, &mut ram) {
                     Ok(ran) => ran,
                     Err(end) => return end,
                 }
@@ -407,7 +422,7 @@ impl<'a> Session<'a> {
                         prompt.clone()
                     };
                     let guard_dir = self.sessions.agy_guard_dir(&answer);
-                    self.sessions.claude(
+                    ram = self.sessions.claude(
                         &answer,
                         label,
                         &Agy::args(&told, &sid, &agy_model, &step_s, &listed, &step, &guard_dir),
@@ -422,7 +437,7 @@ impl<'a> Session<'a> {
                 }
             } else if !in_cloud {
                 let (guard, mcp) = (self.config.guard(), self.config.mcp());
-                self.sessions.claude(
+                ram = self.sessions.claude(
                     &answer,
                     label,
                     &Self::claude_args(
@@ -613,7 +628,16 @@ impl<'a> Session<'a> {
         } else {
             result.clone()
         };
-        let ram = RamPeak::words(&self.state.read(&format!("{answer}.ram")));
+        SessionSpan::ran(
+            &answer,
+            step,
+            (
+                if on_agy { &agy_model } else { &step_s.model },
+                &step_s.effort,
+            ),
+            ram,
+        );
+        let ram = RamPeak::words(ram);
         self.state.say(&format!(
             "  {label} session: {said} · {used} · {}{ram}",
             if stage == label {
@@ -651,19 +675,21 @@ impl<'a> Session<'a> {
         }
     }
 
-    fn in_the_cloud(&self, opts: &mut Opts, answer: &str) -> Result<bool, End> {
+    fn in_the_cloud(&self, opts: &mut Opts, answer: &str, ram: &mut u64) -> Result<bool, End> {
         let Some(cloud) = opts.cloud.take() else {
             return Ok(false);
         };
         let item = opts.item.as_str();
-        match Cloud::run(
+        let (end, peak) = Cloud::run(
             self.clock,
             self.state,
             self.config,
             self.sessions,
             &cloud,
             (answer, &opts.ends, item),
-        ) {
+        );
+        *ram = peak;
+        match end {
             CloudEnd::Built(sha) => self.state.write(answer, &format!("READY {sha} {item}\n")),
             CloudEnd::Failed(why) if Cloud::names_macos(&why) => {
                 self.state.say(&format!(

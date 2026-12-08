@@ -207,6 +207,7 @@ fn the_catalog_flag_prints_our_catalog_and_keeps_nothing() {
         old: None,
         new: None,
         undo: None,
+        after_push: None,
         sources: Vec::new(),
         catalog: true,
     };
@@ -233,6 +234,7 @@ fn a_told_session_sends_no_widget() {
         old: None,
         new: None,
         undo: None,
+        after_push: None,
         sources: Vec::new(),
         catalog: false,
     };

@@ -85,7 +85,8 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
   text again, fresh.
 - The chat has a session of its own. Your first message starts it, opening starts nothing, and after 30 idle minutes your
   next message starts it again in the same session. A new chat on the card starts clean, with no memory of an earlier
-  chat's.
+  chat's. A step the chat leaves for after a push waits with PR Watch: when the push lands or is refused, the chat
+  hears it, also after its session ended.
   **Stop** on the ticket's card stays. The session is named `<ticket>-<repo>-ticket-chat`
   (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session on its ticket.
 - What you paste in a message reaches the session as you typed it: nothing is cut out of it.

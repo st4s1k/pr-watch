@@ -6,9 +6,10 @@ use prw_types::failure::{usage, Failure, Reply};
 
 pub const VERSION: u32 = 1;
 
-const VALUED: [&str; 58] = [
+const VALUED: [&str; 59] = [
     "--add-reviewer",
     "--after",
+    "--after-push",
     "--again",
     "--base",
     "--body-file",

@@ -93,3 +93,6 @@ it). The stage line's Result counts them.
 in the conversation. The PR also had a review saying only "check comments". The card showed nothing and Auto-fix
 told nothing.
 Then "yes queue it" to the comment on no line as a finding.
+Then (2026-12-08): the stage line says "All handled" where it said "Nothing open", for a PR whose findings are all
+handled. A PR whose review found nothing still says "Nothing found". Why: My PRs showed both words in one green, and
+a glance could not tell them apart. The maintainer chose "All handled" on 2026-12-08, topic second-ux-sweep.

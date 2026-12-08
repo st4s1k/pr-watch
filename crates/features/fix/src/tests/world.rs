@@ -238,3 +238,16 @@ impl Drop for World {
         let _ = std::fs::remove_dir_all(&self.folder);
     }
 }
+
+impl World {
+    pub fn already_there(&mut self, id: &str) {
+        self.found(id);
+        keep::Keep::on(&self.conn)
+            .note_put(
+                prw_pr::items::DETAIL,
+                &format!("{KEY}/{id}"),
+                &json!({"existing": true}).to_string(),
+            )
+            .unwrap();
+    }
+}

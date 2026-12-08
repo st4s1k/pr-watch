@@ -3,6 +3,7 @@ pub mod carry;
 pub mod checkout;
 mod error;
 pub mod fixes;
+pub mod fixsession;
 pub mod lease;
 pub mod linemap;
 pub mod local;

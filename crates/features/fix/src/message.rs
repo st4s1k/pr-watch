@@ -52,6 +52,10 @@ impl Open {
         }
     }
 
+    pub fn only_already_there(&self, ctx: &Ctx, key: &str) -> bool {
+        self.threads.is_empty() && self.items.iter().all(|(id, _)| ctx.existing(key, id))
+    }
+
     pub fn ids(&self) -> String {
         let mut ids: Vec<&str> = self.items.iter().map(|(id, _)| id.as_str()).collect();
         ids.extend(self.threads.iter().map(|thread| thread.id.as_str()));

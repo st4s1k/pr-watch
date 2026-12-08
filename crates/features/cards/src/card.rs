@@ -212,7 +212,7 @@ impl Card {
                 stopped_left,
                 questions: Self::blocking_questions(conn, pic.ticket.as_ref()),
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
-                review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref())?,
+                review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref(), pic.head_str())?,
                 merge: MergeNotes::of(conn, &kept.key, &pic)?,
                 items: Items::of(conn, &kept.key, &listed)?,
                 author_name,

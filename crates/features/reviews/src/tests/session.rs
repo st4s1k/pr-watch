@@ -372,6 +372,31 @@ fn a_release_takes_the_lock_off_once_and_frees_the_claim() {
 }
 
 #[test]
+fn the_retry_after_a_release_does_not_wait_for_the_session_that_released() {
+    use crate::sessionworld;
+
+    let mut w = sessionworld::World::new("release-retry");
+    w.watched();
+    w.running("s1");
+    w.live("s1", prw_core::session::Kind::Review, "working", NOW - 5);
+    w.gone_on_end();
+    let (reads, writes) = (MockPrReads::new(), MockPrWrites::new());
+    let branches = MockBranches::new();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let claim = Claim::new("s1", "abc1230", "ann", NOW);
+        Claim::take(ctx.conn, KEY, &claim, false).unwrap();
+        let close = Close::of(state_dir, sessions, programs);
+        let words = SessionWords::new(
+            state_dir, &reads, &writes, &branches, None, programs, &close,
+        );
+        words.release(ctx, &repo(), &pr(), "s1").unwrap();
+        let state = crate::pass::ReviewPass::of(KEY).state(ctx).unwrap();
+        assert_eq!(state.as_deref(), Some("queued"));
+        assert!(close.holder(ctx, KEY).unwrap().is_none());
+    });
+}
+
+#[test]
 fn a_release_github_refuses_still_frees_the_claim_and_says_why() {
     let mut w = World::new().claimed().locked("9001");
     w.reads.expect_review_off().returning(|_, _, _| false);

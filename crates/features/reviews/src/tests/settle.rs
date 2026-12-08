@@ -141,8 +141,8 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
     )
     .unwrap();
 
-    assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(Pass::Ended));
-    assert_eq!(w.last_pass_move(), ("hung".to_string(), "app".to_string()));
+    assert_eq!(Pass::kept(&w.conn, PR_KEY).unwrap(), Some(Pass::Queued));
+    assert_eq!(w.last_pass_move(), ("queue".to_string(), "app".to_string()));
     let runs = Runs::list(&w.conn, PR_KEY).unwrap();
     assert_eq!(runs.len(), 1, "{runs:?}");
     assert_eq!(runs[0]["outcome"], "stopped", "{runs:?}");

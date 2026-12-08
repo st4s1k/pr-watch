@@ -1390,7 +1390,7 @@ mod reviews_hung_pass {
         );
         watch_looked(&w, the_id());
         check(&w, MIN_5);
-        assert_eq!(pass_state(&w), "ended");
+        assert_eq!(pass_state(&w), "queued", "it is tried once more");
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "202")]);
     }
 
@@ -1417,7 +1417,11 @@ mod reviews_hung_pass {
         assert_eq!(pass_state(&w), "running", "the watch has not looked yet");
         watch_looked(&w, the_id());
         check(&w, "2026-11-02T10:21:00Z");
-        assert_eq!(pass_state(&w), "ended", "the watch looked: its pass ends");
+        assert_eq!(
+            pass_state(&w),
+            "queued",
+            "the watch looked: its pass stops and is tried once more"
+        );
     }
 
     #[test]

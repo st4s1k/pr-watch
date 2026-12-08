@@ -5,12 +5,10 @@ use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_sessions::{end::End, pulse::Pulse, record::Record};
 use prw_store::door;
-use prw_store::keep;
 use prw_store::pass::{def as pass_def, Pass, PassEvent};
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 
-use crate::act::Act;
 use crate::claim::Claim;
 use crate::holds::Hold;
 use crate::lock::Lock;
@@ -18,10 +16,7 @@ use crate::lockbody::StopCause;
 use crate::pass;
 use crate::pass::ReviewPass;
 use crate::queue::Entry;
-use crate::runs::Runs;
-use crate::short::Kind;
-
-const LIMIT_STOP: &str = "pass-limit";
+use crate::stops::Stops;
 
 pub struct Hung<'a> {
     state_dir: &'a StateDir,
@@ -62,17 +57,13 @@ impl<'a> Hung<'a> {
                 } else {
                     StopCause::TimeLimitFinal
                 };
-                self.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
-                let head = Self::ended_head(ctx, &key)?;
-                if late
-                    && !idle
-                    && Kind::of(ctx.conn, &key).is_none()
-                    && Self::try_again(ctx, &key, &head)?
-                {
-                    Lock::record_stop(ctx.conn, &key, StopCause::TimeLimitRetry)?;
+                let retried = self.end_running(ctx, &key, PassEvent::Hung, Who::App, cause)?;
+                if retried {
+                    if late && !idle {
+                        Lock::record_stop(ctx.conn, &key, StopCause::TimeLimitRetry)?;
+                    }
                     continue;
                 }
-                ReviewPass::of(&key).stopped_on(ctx)?;
                 Entry::del(ctx.conn, &key)?;
                 Hold::clear(ctx.conn, &key)?;
             }
@@ -94,35 +85,11 @@ impl<'a> Hung<'a> {
         event: PassEvent,
         who: Who,
         cause: StopCause,
-    ) -> Result<(), Failure> {
+    ) -> Result<bool, Failure> {
         Lock::record_stop(ctx.conn, key, cause)?;
         self.end_session(ctx, key)?;
         ReviewPass::of(key).advance(ctx, event, who)?;
-        let mine = ctx.picture(key).is_ok_and(|picture| picture.mine);
-        Runs::stopped(ctx, key, mine);
-        Ok(())
-    }
-
-    fn try_again(ctx: &mut Ctx, key: &str, head: &str) -> Result<bool, Failure> {
-        if keep::Keep::on(ctx.conn)
-            .note_get(LIMIT_STOP, key)?
-            .as_deref()
-            == Some(head)
-            || !Act::reviewable(ctx, key)
-        {
-            return Ok(false);
-        }
-        keep::Keep::on(ctx.conn).note_put(LIMIT_STOP, key, head)?;
-        ReviewPass::of(key).queue(ctx)?;
-        let lines = ctx.picture(key).map_or(0, |picture| picture.size);
-        let entry = Entry {
-            at: ctx.now,
-            lines,
-            retry: true,
-            ..Entry::default()
-        };
-        entry.put(ctx.conn, key)?;
-        Ok(true)
+        Stops::record(ctx, key, cause)
     }
 
     fn end_session(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {

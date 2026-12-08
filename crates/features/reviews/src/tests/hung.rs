@@ -1,6 +1,8 @@
 use super::*;
+use crate::runs::Runs;
 use crate::sessionworld::{World, KEY, NOW};
 use prw_core::session::Kind as SessionKind;
+use prw_pr::picture::Picture;
 
 const ID: &str = "orders-301-review";
 
@@ -22,7 +24,7 @@ fn a_hung_pass_ends_its_session_once_and_lets_go_of_its_claims() {
             .unwrap();
         assert_eq!(
             ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
-            Some("ended")
+            Some("queued")
         );
     });
     assert_eq!(
@@ -117,4 +119,209 @@ fn idle_stop_records_no_answer() {
         Lock::get(&w.conn, KEY).unwrap().unwrap().stop,
         Some(StopCause::NoAnswer)
     );
+}
+
+#[test]
+fn any_stop_but_yours_is_tried_once() {
+    let mut w = World::new("any-stop-once");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    w.gone_on_end();
+    w.ends(ID, 2);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Runs::begin(ctx, KEY, ID, 1).unwrap();
+        Runs::moved(ctx, KEY, 3).unwrap();
+        let retried = Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Hung, Who::App, StopCause::AppError)
+            .unwrap();
+        assert!(retried, "first non-Stop stop retries once");
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("queued")
+        );
+        let pass = ReviewPass::of(KEY);
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, ID, false).unwrap();
+        Runs::begin(ctx, KEY, ID, 1).unwrap();
+        Runs::moved(ctx, KEY, 6).unwrap();
+    });
+    w.conn
+        .execute("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID])
+        .unwrap();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        ctx.now = NOW + 60;
+        let retried = Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Hung, Who::App, StopCause::AppError)
+            .unwrap();
+        assert!(!retried, "second stop at same head does not retry");
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("ended")
+        );
+    });
+    let runs = Runs::list(&w.conn, KEY).unwrap();
+    assert_eq!(runs.len(), 2, "{runs:?}");
+    assert_eq!(runs[0]["outcome"], "stopped");
+    assert!(runs[0]["why"].as_str().unwrap_or("").contains("Verdict"));
+    assert!(runs[1]["why"].as_str().unwrap_or("").contains("Code"));
+}
+
+#[test]
+fn your_stop_is_not_tried_again() {
+    let mut w = World::new("your-stop-no-retry");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    w.gone_on_end();
+    w.ends(ID, 1);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let retried = Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Stop, Who::You, StopCause::StopPressed)
+            .unwrap();
+        assert!(!retried);
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("ended")
+        );
+    });
+}
+
+#[test]
+fn a_short_pass_is_not_tried_again() {
+    let mut w = World::new("short-no-retry");
+    w.watched();
+    w.running(ID);
+    w.live(ID, SessionKind::Review, "idle", NOW - 7200);
+    prw_store::keep::Keep::on(&w.conn)
+        .note_put(prw_pr::engine::PASS_SHORT, KEY, "conflict\th301")
+        .unwrap();
+    w.gone_on_end();
+    w.ends(ID, 1);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Hung::of(state_dir, sessions, programs).run(ctx).unwrap();
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("ended")
+        );
+        let head = ctx.picture(KEY).unwrap().head_str().to_string();
+        assert!(!crate::stops::Stops::waits(ctx.conn, KEY, &head).unwrap());
+    });
+    assert_eq!(Runs::list(&w.conn, KEY).unwrap().len(), 0);
+}
+
+#[test]
+fn a_pr_stopped_twice_waits() {
+    use crate::act::{Act, RunParts};
+    use prw_core::check::{AutoBranch, AutoWork, Round};
+    use prw_core::cli::provider::MockProvider;
+    use prw_core::config::Settings;
+    use prw_core::notifier::MockNotifier;
+
+    let mut w = World::new("stopped-twice-waits");
+    w.watched();
+    let state_dir = w.state_dir();
+    Settings::put(&state_dir, &["auto_review", "on"], serde_json::json!(true)).unwrap();
+    Settings::put(
+        &state_dir,
+        &["working_hours", "on"],
+        serde_json::json!(false),
+    )
+    .unwrap();
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::request::PullRequest::first_seen(
+            ctx,
+            KEY,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::WaitsForGitHub,
+        )
+        .unwrap();
+        let pass = ReviewPass::of(KEY);
+        pass.queue(ctx).unwrap();
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, ID, false).unwrap();
+    });
+    w.live(ID, SessionKind::Review, "working", NOW - 60);
+    w.gone_on_end();
+    w.ends(ID, 2);
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Hung, Who::App, StopCause::AppError)
+            .unwrap();
+        let pass = ReviewPass::of(KEY);
+        pass.advance(ctx, PassEvent::Start, Who::App).unwrap();
+        pass.started(ctx, ID, false).unwrap();
+    });
+    w.conn
+        .execute("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID])
+        .unwrap();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        ctx.now = NOW + 60;
+        Hung::of(state_dir, sessions, programs)
+            .end_running(ctx, KEY, PassEvent::Hung, Who::App, StopCause::AppError)
+            .unwrap();
+    });
+
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    w.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let mut found: () = ();
+    let mut run_act = |w: &mut World, now: i64| {
+        let mut round = Round {
+            state_dir: &state_dir,
+            conn: &mut w.conn,
+            registry: &w.reg,
+            now,
+            auto_work: AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: AutoBranch {
+                merge: false,
+                rebase: false,
+            },
+            repos: &[],
+            failed: &[],
+            found: &mut found,
+        };
+        let parts = RunParts {
+            reads: None,
+            writes: None,
+            branches: None,
+            git: None,
+            account: None,
+            board: None,
+            sessions: &w.sessions,
+            programs: &w.programs,
+            claude: &claude,
+            notifier: &notifier,
+        };
+        Act::run(&mut round, &parts);
+    };
+
+    run_act(&mut w, NOW + 120);
+    w.ctx(|_, _, _, ctx| {
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("ended"),
+            "stopped twice must wait at the same head"
+        );
+    });
+
+    w.picture(&Picture {
+        key: KEY.into(),
+        head: "def4560".parse().ok(),
+        ..Picture::default()
+    });
+    run_act(&mut w, NOW + 180);
+    w.ctx(|_, _, _, ctx| {
+        assert_eq!(
+            ReviewPass::of(KEY).state(ctx).unwrap().as_deref(),
+            Some("running"),
+            "new head starts a new pass"
+        );
+    });
 }

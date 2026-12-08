@@ -317,13 +317,8 @@ impl ReviewPass<'_> {
         }
     }
 
-    pub(crate) fn keep_run(&self, ctx: &mut Ctx, claim: &Claim, no_mark: bool) {
+    pub(crate) fn keep_run(&self, ctx: &mut Ctx, claim: &Claim) {
         let findings = Runs::posted(ctx.conn, self.key()).unwrap_or_default();
-        let how = if no_mark {
-            How::Stopped
-        } else {
-            How::Finished { findings }
-        };
         let _ = Runs::end(
             ctx,
             self.key(),
@@ -331,7 +326,7 @@ impl ReviewPass<'_> {
                 session: &claim.session,
                 head: &claim.head,
                 private: false,
-                how,
+                how: How::Finished { findings },
             },
         );
     }
@@ -351,15 +346,18 @@ impl ReviewPass<'_> {
         })
     }
 
+    pub(crate) fn done(&self, ctx: &mut Ctx, session: &str) -> Result<bool, Failure> {
+        let by = match self.state(ctx)?.as_deref() {
+            Some("running") => Who::Session(session),
+            Some("ending") => Who::App,
+            _ => return Ok(false),
+        };
+        self.advance(ctx, PassEvent::Done, by)?;
+        Ok(true)
+    }
+
     pub(crate) fn settle(&self, ctx: &mut Ctx, session: &str, head: &str) -> Result<(), Failure> {
-        let state = self.state(ctx)?;
-        if matches!(state.as_deref(), Some("running" | "ending")) {
-            let by = if state.as_deref() == Some("ending") {
-                Who::App
-            } else {
-                Who::Session(session)
-            };
-            self.advance(ctx, PassEvent::Done, by)?;
+        if self.done(ctx, session)? {
             self.ended_on(ctx, head)?;
             Close::pass_ended(ctx, self.key())?;
             let word = if Runs::posted(ctx.conn, self.key())? > 0 {

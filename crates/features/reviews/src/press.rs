@@ -34,6 +34,7 @@ use crate::rules::Rules;
 use crate::rules::{self, QUEUES};
 use crate::start::Start;
 use crate::start::MINE;
+use crate::stops::Stops;
 use crate::time::Day;
 use crate::view::View;
 use crate::{pass, Error};
@@ -198,6 +199,7 @@ impl<'a> Press<'a> {
             (_, Err(why)) => return Self::failed(toast, why.line),
             _ => {}
         }
+        let _ = Stops::clear(ctx.conn, key);
         let asked = (if on.picture.mine {
             PrivateReview::can_review(ctx, key)
         } else {
@@ -439,10 +441,11 @@ impl<'a> Press<'a> {
             }
         }
         let raw_saved = serde_json::to_string(&saved).unwrap_or_default();
-        if let Err(why) = keep::Keep::on(ctx.conn)
-            .note_del(REVIEW_STOPPED, &on.key)
-            .and_then(|()| ReviewPass::of(&on.key).queue(ctx))
-        {
+        if let Err(why) = Stops::clear(ctx.conn, &on.key).and_then(|()| {
+            keep::Keep::on(ctx.conn)
+                .note_del(REVIEW_STOPPED, &on.key)
+                .and_then(|()| ReviewPass::of(&on.key).queue(ctx))
+        }) {
             let _ = keep::Keep::on(ctx.conn).note_put(REVIEW_STOPPED, &on.key, &raw_saved);
             return Self::failed(&on.toast, why.line);
         }
@@ -543,21 +546,21 @@ impl<'a> Press<'a> {
             .ok()
             .flatten()
             .unwrap_or_default();
+        let short = crate::short::Kind::of(ctx.conn, &key).is_some();
         let ended = match state.as_str() {
             "queued" => ReviewPass::of(&key)
                 .advance(ctx, PassEvent::Drop, Who::App)
-                .map(|_| ()),
-            "running" | "paused" | "ending" => Hung::of(
-                state_dir,
-                self.start.sessions,
-                self.start.programs,
-            )
-            .end_running(ctx, &key, PassEvent::Stop, Who::You, StopCause::StopPressed),
+                .and_then(|_| ReviewPass::of(&key).stopped_on(ctx)),
+            "running" | "paused" | "ending" => {
+                Hung::of(state_dir, self.start.sessions, self.start.programs)
+                    .end_running(ctx, &key, PassEvent::Stop, Who::You, StopCause::StopPressed)
+                    .map(|_| ())
+            }
             _ => return Self::failed(&toast, "no review to stop"),
         };
         let cleaned = ended
-            .and_then(|()| match head.as_deref() {
-                Some(head) => ReviewPass::of(&key).ended_on(ctx, head),
+            .and_then(|()| match head.as_deref().filter(|_| !short) {
+                Some(head) => Stops::hold(ctx.conn, &key, head),
                 None => Ok(()),
             })
             .and_then(|()| Entry::del(ctx.conn, &key))

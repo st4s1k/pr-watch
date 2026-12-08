@@ -26,6 +26,7 @@ use crate::lockbody::StopCause;
 use crate::lockpost::LockPost;
 use crate::lockqa::Plan;
 use crate::pass::{Ending, ReviewPass, CARRIED};
+use crate::stops::Stops;
 use crate::view::View;
 use crate::Error;
 
@@ -240,15 +241,16 @@ impl<'a> EndPass<'a> {
             return Ok(());
         };
         match self.post_all(ctx, repo, pr, &claim, &ask, &mut ending) {
-            Ok(()) => {
-                pass.keep_run(ctx, &claim, ask.no_mark);
+            Ok(early) => {
                 if ask.no_mark {
                     pass.advance(ctx, PassEvent::Done, Who::App)?;
-                    pass.stopped_on(ctx)?;
+                    Claim::release(ctx.conn, &key, &claim.session)?;
+                    let _ = Stops::record(ctx, &key, early.unwrap_or(StopCause::Unknown))?;
                 } else {
+                    pass.keep_run(ctx, &claim);
                     pass.settle(ctx, &claim.session, &claim.head)?;
+                    Claim::release(ctx.conn, &key, &claim.session)?;
                 }
-                Claim::release(ctx.conn, &key, &claim.session)?;
             }
             Err(line) => {
                 log::action(&format!("{key}: the pass did not end: {line}"));
@@ -288,26 +290,30 @@ impl<'a> EndPass<'a> {
         claim: &Claim,
         ask: &EndAsk,
         ending: &mut Ending,
-    ) -> Result<(), Error> {
+    ) -> Result<Option<StopCause>, Error> {
         let key = pr.to_string();
         let facts = self.reads.facts(repo, pr.number())?;
         let level = Level::of(self.state_dir, repo.name.as_str(), &claim.author);
+        let early = ask.no_mark.then(|| {
+            if facts.head.as_str() == claim.head {
+                StopCause::Unknown
+            } else {
+                StopCause::NewCommits
+            }
+        });
         if !ending.has(PassEvent::LockOff) {
             let held = Lock::get(ctx.conn, &key)?;
             if let Some(held) = held.filter(|held| held.session == claim.session) {
-                let off = if ask.no_mark {
-                    Off::Early(if facts.head.as_str() == claim.head {
-                        StopCause::Unknown
-                    } else {
-                        StopCause::NewCommits
-                    })
-                } else {
-                    let current = facts.open && facts.head.as_str() == claim.head;
-                    Off::Reviewed(
-                        current
-                            .then(|| Self::no_approval(&level, ask, facts.to_default()))
-                            .flatten(),
-                    )
+                let off = match early {
+                    Some(cause) => Off::Early(cause),
+                    None => {
+                        let current = facts.open && facts.head.as_str() == claim.head;
+                        Off::Reviewed(
+                            current
+                                .then(|| Self::no_approval(&level, ask, facts.to_default()))
+                                .flatten(),
+                        )
+                    }
                 };
                 LockPost::new(self.state_dir, self.reads, self.writes)
                     .take_off(&held, ctx.conn, repo, pr, ctx.now, off)?;
@@ -341,7 +347,7 @@ impl<'a> EndPass<'a> {
             Claim::mark(ctx.conn, &key, &claim.head)?;
             ending.receipt(ctx, &key, PassEvent::Mark, "mark")?;
         }
-        Ok(())
+        Ok(early)
     }
 
     fn no_approval(level: &Level, ask: &EndAsk, to_default: bool) -> Option<&'static str> {

@@ -225,6 +225,7 @@ impl<'a> Shown<'a> {
             "turn": word, "reason": turn.reason(word), "waitingForReview": turn.base() == "me", "lock": null,
             "liveLock": card.review.lock_live || turn.lock().is_some(), "readyAt": card.review.ready_at(pic.head_str()), "level": card.level, "levelWhy": card.level_why,
             "approvalDropped": dropped, "stopped": card.review.stopped.as_ref().filter(|_| card.review.pass_state.as_ref().is_none_or(|(s, _)| s == "ended")),
+            "stops": card.review.stops,
             "quiet": turn.quiet_by_hand(), "base": pic.base, "defaultBranch": pic.main,
         });
         card_json

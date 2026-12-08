@@ -424,6 +424,19 @@ fn a_read_of_a_watched_repos_clone_names_gh_api_and_is_info() {
 }
 
 #[test]
+fn a_refused_cd_is_info_and_names_the_full_path_and_git_c() {
+    let (s, folder) = world();
+    for kind in ["plan", "build"] {
+        let run = bash(&s, &limits(kind, &folder, &[]), &folder, "cd sub");
+        assert!(refused(&run), "{kind}: {}", run.err);
+        assert!(run.err.contains("full path"), "{kind}: {}", run.err);
+        assert!(run.err.contains("git -C <folder>"), "{kind}: {}", run.err);
+    }
+    let hint = nothing_to_add(&s, "cd sub");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
 fn a_refused_file_shellcheck_hash_object_or_repo_clone_is_info_and_names_what_to_use() {
     let (s, folder) = world();
     for (kind, command, step, instead) in [

@@ -165,6 +165,7 @@ a comment is anchored inside a hunk | - | references/post.md | Anchor on a line 
 every pass ends with one triage note | Every review pass ends with one triage note | references/triage.md | **Every pass ends with one triage note** | github: One triage note at the end of every pass
 order: inline comments first, verdict, then the triage note | Every review pass ends with one triage note | references/triage.md | **Order is fixed: inline comments first, verdict, then the triage note last.** | github: Every ask about code is an inline comment with its fix
 never approve while any ask is open | Every review pass ends with one triage note | references/triage.md | **Never approve while any ask is open** | github: Never approve while an ask is open
+a merge order is one note line and prw merge-after, no ask | A review approves only when it would let the head merge | references/triage.md | **A merge order is no ask.** | github: A merge order is no ask
 a new finding on an approved PR ends with request | - | references/triage.md | end with `--verdict request`, never with an approval | github: A new finding on an approved PR
 a no to the merge question leads the note | A review approves only when it would | references/triage.md | It leads the note, with what must happen first | github: A no to the merge question leads the triage note
 squashing is never an ask | - | references/triage.md | **Squashing is never an ask.** | github: Squashing is never an ask

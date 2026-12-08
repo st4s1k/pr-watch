@@ -208,7 +208,16 @@ const WAITING: Allowed = word(
     &[""],
     "say what the PR still has to post or push: `<repo> <pr>`",
 );
-const WAIT: Allowed = word(Word::Wait, &[""], "wait for something");
+const WAIT: Allowed = word(
+    Word::Wait,
+    &[""],
+    "wait for something; `--after <pr>` holds Merge until that PR merges",
+);
+const MERGE_AFTER: Allowed = word(
+    Word::MergeAfter,
+    &[""],
+    "say which ticket must be deployed before this PR merges: `<repo> <pr> <KEY>|none`; the card shows it and Merge is not held",
+);
 const UNWAIT: Allowed = word(Word::Unwait, &[""], "stop waiting");
 const CHAT_SAY: Allowed = word(
     Word::Chat,
@@ -273,6 +282,7 @@ const JIRA_NOTES: Allowed = word(
 
 const REVIEW: Spec = Spec {
     words: &[
+        MERGE_AFTER,
         WAITING,
         REPORT,
         LIBFILE,
@@ -346,6 +356,7 @@ const REVIEW: Spec = Spec {
 
 const FIX: Spec = Spec {
     words: &[
+        MERGE_AFTER,
         word(Word::Ack, &[""], "mark a finding as read"),
         word(
             Word::Settled,
@@ -428,6 +439,7 @@ const FIX: Spec = Spec {
 
 const CONFLICT: Spec = Spec {
     words: &[
+        MERGE_AFTER,
         word(
             Word::ConflictsSolved,
             &[""],
@@ -458,6 +470,7 @@ const CONFLICT: Spec = Spec {
 
 const CHECK: Spec = Spec {
     words: &[
+        MERGE_AFTER,
         word(
             Word::CheckStaged,
             &[""],
@@ -494,6 +507,7 @@ const CHECK: Spec = Spec {
 
 const PLAN: Spec = Spec {
     words: &[
+        MERGE_AFTER,
         STEP,
         ASK,
         UNASK,
@@ -559,6 +573,7 @@ const LOCAL: Spec = Spec {
 
 const BUILD: Spec = Spec {
     words: &[
+        MERGE_AFTER,
         STEP,
         ASK,
         UNASK,

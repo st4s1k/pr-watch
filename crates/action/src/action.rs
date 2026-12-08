@@ -316,6 +316,9 @@ impl<'a> Action<'a> {
             Word::CheckCall => Some(merge(word, rest, |pr, rest| {
                 one(rest).map(|why| pr.map(|pr| Merge::CheckCall { pr, why }))
             })),
+            Word::MergeAfter => Some(merge(word, rest, |pr, rest| {
+                one(rest).map(|key| pr.map(|pr| Merge::After { pr, key }))
+            })),
             other => Self::ticket_words(other, rest, args),
         }
     }

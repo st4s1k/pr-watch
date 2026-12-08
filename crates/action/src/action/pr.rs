@@ -56,6 +56,7 @@ pub enum Merge<'a> {
     Wait { pr: PrKey, said: &'a [&'a str] },
     Unwait(PrKey),
     CheckCall { pr: PrKey, why: &'a str },
+    After { pr: PrKey, key: &'a str },
 }
 
 #[derive(Debug, PartialEq, Eq)]

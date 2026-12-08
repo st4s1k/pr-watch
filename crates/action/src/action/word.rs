@@ -64,6 +64,7 @@ prw_types::worded! {
         Unwait = "unwait",
         CheckStaged = "check-staged",
         CheckCall = "check-call",
+        MergeAfter = "merge-after",
         Jira = "jira",
         Tickets = "tickets",
         Step = "step",

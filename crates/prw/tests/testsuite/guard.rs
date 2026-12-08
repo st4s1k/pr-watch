@@ -1739,3 +1739,19 @@ mod agy {
         );
     }
 }
+
+#[test]
+fn merge_after_is_a_word_of_a_review_and_of_a_work_session() {
+    let (s, folder) = world();
+    let said = "prw merge-after orders 12 PRJ-9";
+    for kind in ["review", "fix", "conflict", "check", "plan", "build"] {
+        let run = bash(&s, &limits(kind, &folder, &[]), &folder, said);
+        assert_eq!(run.code, 0, "{kind}: {}", run.err);
+    }
+    assert!(refused(&bash(
+        &s,
+        &limits("watch", &folder, &[]),
+        &folder,
+        said
+    )));
+}

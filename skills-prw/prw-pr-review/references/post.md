@@ -192,6 +192,9 @@ read and frees the claim.
 prw review end-pass <repo> <pr> --head <head> --verdict approve --note <note-file>
 ```
 
+A merge order is said before `end-pass`, once: `prw merge-after <repo> <pr> <KEY>` puts "Merge after <KEY>" on the
+card until that ticket is deployed, and the note carries the same line (`references/triage.md`).
+
 `<head>` is always the one `start-pass` printed: `end-pass` refuses another head, and a push during the pass gets its
 own pass (§2 of `references/pass.md`). `--verdict approve` when nothing is
 outstanding (an empty approval; refused when the head moved or the PR is not open: it says so, and the rest still

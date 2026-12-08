@@ -1,4 +1,5 @@
 use crate::autoreview::AutoReviewLine;
+use crate::blockedline::BlockedLine;
 use crate::copylink::CopyLink;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
@@ -282,6 +283,8 @@ pub struct ReviewCard {
     pub stamp: String,
     #[serde(rename = "autoReview")]
     pub auto_review: Option<AutoReviewLine>,
+    #[serde(rename = "mergeAfter")]
+    pub merge_after: Option<BlockedLine>,
 }
 
 impl ReviewCard {

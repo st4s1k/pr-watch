@@ -73,6 +73,8 @@ reviewers decide. Why: an automated reviewer that blocks on its own findings tur
   thread is withdrawn and never raised again.
 - Write findings as plain facts with their sources linked, so they are easy to check — and easy to
   reject when they are wrong.
+- **A merge order is shown, never held.** A PR that must merge after another ticket is deployed gets one line in
+  the triage note and `prw merge-after <repo> <pr> <KEY>` (`references/triage.md`). It is no finding.
 
 ## The one rule that outranks the others: a review after the merge is worth nothing
 

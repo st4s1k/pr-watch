@@ -9202,6 +9202,24 @@ mod act_review_post {
         );
     }
 
+    #[test]
+    fn an_approval_is_not_held_by_a_merge_after_line() {
+        let s = Sandbox::new(PRW);
+        s.config(FULL_AUTO);
+        world(&s);
+        started(&s);
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "INSERT INTO serve (name, value) VALUES ('note:merge-after:orders#301/PRJ-9', 'PRJ-9'),
+             ('note:merge-after-read:PRJ-9', ?1)",
+            [r#"{"status": "Testing", "url": ""}"#],
+        )
+        .unwrap();
+        let done = end(&s, "approve");
+        assert_eq!(done.code, 0, "{}", done.err);
+        assert_eq!(count(&posts(&s), "event=APPROVE"), 1);
+    }
+
     fn approve_under(config: &str) -> (Run, usize) {
         let s = Sandbox::new(PRW);
         s.config(config);

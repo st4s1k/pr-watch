@@ -87,6 +87,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         Word::ConflictsCall | Word::Change | Word::Now | Word::CheckCall => {
             (&["orders", "7", "the words"], &[])
         }
+        Word::MergeAfter => (&["orders", "7", "PRJ-9"], &[]),
         Word::Settled | Word::YourCall | Word::NetFailed => {
             (&["orders", "7", "12", "the words"], &[])
         }

@@ -168,3 +168,24 @@ fn wait_form_picture() {
         harness.get_by_label("Wait for someone").click();
     });
 }
+
+#[test]
+fn merge_after_picture() {
+    picture("my-prs-merge-after.png", 900.0, |harness| {
+        let mut prs = harness
+            .state()
+            .state
+            .my_prs
+            .clone()
+            .expect("the My PRs list");
+        prs.band.cards[0].merge_after = serde_json::from_value(json!({
+            "lead": "Merge after ", "key": "API-8006", "url": "https://jira.example/browse/API-8006",
+            "rest": " · Testing and 1 more", "text": "Merge after API-8006 · Testing and 1 more",
+            "hover": "Merge after API-8006 · Testing\nMerge after API-8008 · status unknown"
+        }))
+        .ok();
+        harness.state_mut().state.my_prs = Some(prs);
+        harness.run_steps(4);
+        harness.get_by_label_contains("and 1 more").hover();
+    });
+}

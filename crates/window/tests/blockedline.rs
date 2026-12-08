@@ -1,13 +1,16 @@
 use crate::common;
 
+use common::fixed::{Fixed, REVIEWS_WORLD, TICKETS_WORLD, WORLD};
 use common::window_with;
 use eframe::egui;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
 use prw_window::app::App;
+use prw_window::blockedline::BlockedLine;
+use prw_window::myprs::MyPrs;
 use prw_window::tickets::Tickets;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const BLOCKED_WORLD: &str = include_str!("worlds/my-tickets-blocked.json");
 
@@ -83,4 +86,39 @@ fn blocked_lines_pictures() {
             .save(folder.join(format!("my-tickets-blocked-{suffix}.png")))
             .unwrap();
     }
+}
+
+#[test]
+fn a_pr_cards_merge_after_line_links_its_ticket_and_lists_each_on_hover() {
+    let mut data = MyPrs::parse(WORLD).expect("valid my-prs world");
+    let key = data.band.cards[0].key.clone();
+    data.band.cards[0].merge_after = Some(BlockedLine {
+        lead: "Merge after ".into(),
+        key: "PRJ-9".into(),
+        url: "https://jira.example/browse/PRJ-9".into(),
+        rest: " · Testing and 1 more".into(),
+        text: "Merge after PRJ-9 · Testing and 1 more".into(),
+        hover: "Merge after PRJ-9 · Testing\nMerge after PRJ-10 · status unknown".into(),
+    });
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("merge-after-line.json");
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(common::setup)
+        .build_eframe(move |_cc| {
+            let mut app = App::new(
+                layout,
+                Box::new(Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD)),
+            );
+            app.state.selected = Some(key.clone());
+            app
+        });
+    harness.run_steps(8);
+    harness.get_by_label("PRJ-9 ↗");
+    assert!(harness
+        .query_by_label_contains("Merge after PRJ-10 · status unknown")
+        .is_none());
+    harness.get_by_label_contains("and 1 more").hover();
+    harness.run_steps(8);
+    harness.get_by_label_contains("Merge after PRJ-10 · status unknown");
 }

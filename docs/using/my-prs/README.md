@@ -828,6 +828,16 @@ Push go on.
   Clear."*. Opened, the card says it once, *"Yours: …"*, and the **Waits** part keeps the link and **Clear**. Merge
   says *"held: your go"*. A session that waits on you writes what this way: where, what to do, then what happens.
 
+### Merge after a ticket
+
+A PR that must merge only after another ticket is deployed shows one amber line on its card, on My PRs and PR reviews
+alike: *"Merge after ABC-12 · Testing"*, the ticket's key (it opens Jira) and its Jira status. Several read *"Merge
+after ABC-12 · Testing and 1 more"*, and the hover lists each. The line holds nothing: Merge and the approval go on.
+A review or a session sets it with `prw merge-after <repo> <pr> <KEY>`, and `prw merge-after <repo> <pr> none` takes it
+off. Each check reads the ticket's status from Jira. Once it is deployed, verified or Done, the line goes by itself.
+A status Jira could not read says *"status unknown"*, and the line stays. To hold Merge until another PR merges, use
+`prw wait <repo> <pr> --after <pr>`.
+
 ## Merge
 
 **Auto-merge** (Settings › Automation, off by default; `auto_merge.on`, each flip a line in Activity), merges a PR of yours

@@ -1196,3 +1196,158 @@ mod merged_list {
         assert_eq!(one["refused"], Value::Null);
     }
 }
+
+mod merge_after {
+    use crate::common;
+    use crate::common::session_id;
+    use prw_core::session::Kind;
+
+    use common::ticketworld::{check, github, jira_with, ticket, world};
+    use common::World;
+    use serde_json::{json, Value};
+    use testkit::{FakeJira, Run};
+
+    const READ: &str = "GET /rest/api/3/issue/PRJ-9?fields=status";
+
+    fn status(name: &str, category: &str) -> String {
+        json!({"key": "PRJ-9", "fields": {"status": {"name": name, "statusCategory": {"key": category}}}})
+            .to_string()
+    }
+
+    fn world_reading(answers: &[String]) -> (World, FakeJira) {
+        let more: Vec<(&str, &str)> = answers.iter().map(|one| (READ, one.as_str())).collect();
+        let jira = jira_with(
+            &[ticket("PRJ-2", "Do the thing"), ticket("PRJ-3", "Do more")],
+            &more,
+        );
+        let w = world(&jira);
+        github(&w, &[(219, "PRJ-2", "open"), (220, "PRJ-3", "open")]);
+        check(&w, "2026-11-02T09:01:00Z");
+        (w, jira)
+    }
+
+    fn say(w: &World, env: &[(&str, &str)], words: &[&str]) -> Run {
+        let mut all = vec!["merge-after"];
+        all.extend(words);
+        w.run(env, "", &all)
+    }
+
+    fn line(w: &World) -> Value {
+        let cards = w.run(&[], "", &["cards", "--json"]).json();
+        cards["cards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["key"] == "orders#219")
+            .map_or(Value::Null, |card| card["mergeAfter"].clone())
+    }
+
+    fn kept(w: &World) -> i64 {
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT count(*) FROM serve WHERE name LIKE 'note:merge-after:%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    fn reads(jira: &FakeJira) -> usize {
+        jira.seen()
+            .iter()
+            .filter(|one| one.path.starts_with("/rest/api/3/issue/PRJ-9"))
+            .count()
+    }
+
+    #[test]
+    fn a_merge_after_ticket_shows_on_the_card_until_it_is_deployed() {
+        let (w, jira) = world_reading(&[
+            status("Testing", "indeterminate"),
+            status("Deployed on DEV", "indeterminate"),
+            status("Closed", "done"),
+        ]);
+        let set = say(&w, &[], &["orders", "219", "PRJ-9"]);
+        assert_eq!(set.code, 0, "{}", set.err);
+        check(&w, "2026-11-02T09:02:00Z");
+        let shown = line(&w);
+        assert_eq!(shown["text"], "Merge after PRJ-9 · Testing", "{shown}");
+        assert!(
+            shown["url"]
+                .as_str()
+                .is_some_and(|url| url.ends_with("/browse/PRJ-9")),
+            "{shown}"
+        );
+        check(&w, "2026-11-02T09:03:00Z");
+        assert_eq!(line(&w), Value::Null, "deployed: the line goes by itself");
+        assert_eq!(kept(&w), 0, "and the kept key with it");
+        assert_eq!(reads(&jira), 2, "read once per check while kept");
+
+        let again = say(&w, &[], &["orders", "219", "PRJ-9"]);
+        assert_eq!(again.code, 0, "{}", again.err);
+        check(&w, "2026-11-02T09:04:00Z");
+        assert_eq!(line(&w), Value::Null, "a Done blocker leaves too");
+        assert_eq!(kept(&w), 0);
+    }
+
+    #[test]
+    fn a_failed_read_keeps_the_merge_after_line() {
+        let (w, _jira) = world_reading(&[r#"500 {"errorMessages": ["Jira is down"]}"#.to_string()]);
+        let set = say(&w, &[], &["orders", "219", "PRJ-9"]);
+        assert_eq!(set.code, 0, "{}", set.err);
+        check(&w, "2026-11-02T09:02:00Z");
+        assert_eq!(line(&w)["text"], "Merge after PRJ-9 · status unknown");
+        assert_eq!(kept(&w), 1);
+    }
+
+    #[test]
+    fn merge_after_none_clears_and_a_bad_key_is_refused() {
+        let (w, _jira) = world_reading(&[]);
+        assert_eq!(say(&w, &[], &["orders", "219", "PRJ-9"]).code, 0);
+        assert_eq!(line(&w)["text"], "Merge after PRJ-9 · status unknown");
+        let off = say(&w, &[], &["orders", "219", "none"]);
+        assert_eq!(off.code, 0, "{}", off.err);
+        assert_eq!(line(&w), Value::Null);
+        for words in [["orders", "219", "nine"], ["orders", "999", "PRJ-9"]] {
+            let refused = say(&w, &[], &words);
+            assert_ne!(refused.code, 0, "{words:?}: {}", refused.out);
+            assert_eq!(refused.err.trim().lines().count(), 1, "{}", refused.err);
+        }
+        assert_eq!(kept(&w), 0);
+    }
+
+    #[test]
+    fn a_session_cannot_set_it_on_another_pr() {
+        let (w, _jira) = world_reading(&[]);
+        let review = session_id(Kind::Review, "PRJ-3", "orders", "220");
+        let build = session_id(Kind::Build, "PRJ-2", "orders", "");
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        for (id, kind, key, pr) in [
+            (review, "review", "PRJ-3", "orders#220"),
+            (build, "build", "PRJ-2", ""),
+        ] {
+            db.execute(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+             VALUES (?1, ?2, ?3, ?4, '', '', '', 1, 'running')",
+                [id, kind, key, pr],
+            )
+            .unwrap();
+        }
+        let as_session = |id: &str, number: &str| {
+            say(
+                &w,
+                &[("PR_WATCH_BACKGROUND", id)],
+                &["orders", number, "PRJ-9"],
+            )
+        };
+        let other = as_session(review, "219");
+        assert_ne!(other.code, 0, "{}", other.out);
+        assert!(
+            other.err.contains("holds orders#220, not orders#219"),
+            "{}",
+            other.err
+        );
+        assert_eq!(as_session(review, "220").code, 0);
+        assert_eq!(as_session(build, "219").code, 0, "its ticket's PR");
+        assert_ne!(as_session(build, "220").code, 0, "another ticket's PR");
+    }
+}

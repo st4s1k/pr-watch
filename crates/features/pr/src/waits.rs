@@ -5,6 +5,7 @@ use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
 
 use crate::engine::PR;
+use crate::mergeafter::MergeAfter;
 use crate::picture::Picture;
 
 const MARK: &str = "wait";
@@ -77,6 +78,7 @@ impl Mark {
         }
         Self::clear(conn, &picture.key)?;
         Self::clear_after(conn, &picture.key)?;
+        MergeAfter::clear(conn, &picture.key)?;
         let Some(ref ticket) = picture.ticket else {
             return Ok(());
         };

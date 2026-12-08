@@ -1,3 +1,4 @@
+use crate::common::traced;
 use crate::queueworld;
 use crate::shipkit;
 use prw_dev::ship::cargo::{Cargo, Checks};
@@ -1987,5 +1988,63 @@ fn the_devboard_tests_run_after_the_other_steps() {
             .lines()
             .collect::<Vec<_>>(),
         ["nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"]
+    );
+}
+
+#[test]
+fn a_cargo_check_writes_its_lock_wait_as_a_child() {
+    let dir = temp("lock-span");
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, "#!/bin/sh\necho ok\n");
+    let release = Real::at(&dir, "app");
+    let (bad, lines) = traced("lock-span", || {
+        let ship = tracing::info_span!(target: "prw_test", "ship", item = TITLE);
+        ship.in_scope(|| {
+            Cargo {
+                root: &dir,
+                log: &log,
+                program: &cargo,
+            }
+            .run(
+                &Checks {
+                    app: true,
+                    ..Default::default()
+                },
+                &mut |run| {
+                    release.hold("cargo of abc1234", "runs cargo of abc1234");
+                    let bad = run();
+                    release.let_go();
+                    bad
+                },
+                &mut |_| {},
+            )
+        })
+    });
+    assert_eq!(bad, Vec::<String>::new());
+    let [wait, check, _ship] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!((wait.name.as_str(), check.name.as_str()), ("wait", "cargo"));
+    assert_eq!(wait.parent.as_ref(), Some(&check.id));
+    assert!(wait.ms <= check.ms, "{} {}", wait.ms, check.ms);
+    assert_eq!(wait.fields["for"], "lock");
+    assert_eq!(wait.fields["what"], "cargo of abc1234");
+    assert_eq!(wait.fields["item"], TITLE);
+    assert_eq!(check.fields["item"], TITLE);
+    assert_eq!(check.fields["log"], "cargo-abc1234.log");
+    assert_eq!(check.fields["result"], "pass");
+    assert_eq!(check.fields["failed"], 0);
+}
+
+#[test]
+fn a_ship_writes_its_span_with_its_result() {
+    let mut w = changed(&[("run.sh", "echo hi\n")]);
+    let (_, lines) = traced("ship-span", || shipkit::ship(&mut w, &lane(""), SHA, TITLE));
+    let [ship] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(
+        serde_json::Value::Object(ship.fields.clone()),
+        json!({"lane": "app", "item": TITLE, "sha": SHA, "result": "shipped"})
     );
 }

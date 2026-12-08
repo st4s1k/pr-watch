@@ -151,6 +151,9 @@ A step is a `tracing` span of the program, written by `crates/core/src/trace.rs`
 from the nearest parent that has them. It rotates with the other logs.
 - `session`: one runner session, with its stage, lane, item, source, asked model, effort, RAM peak and result.
 - `stream`: what the model's stream said at its end. It has the real model, turns, tokens and cost.
+- `ship`: one commit's checks and push, with how it ended.
+- `cargo`: one cargo check, with its log and how many steps failed.
+- `wait`: a wait for a cargo or ship lock, for a source with room, or at the usage gate. A lock wait is the child of its check.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a

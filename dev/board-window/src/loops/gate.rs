@@ -212,17 +212,16 @@ impl GateAsk {
         }
     }
 
-    pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
-        Self::ask(
-            &DevHome::of(tools).join("state"),
+    pub fn ask_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> (bool, String) {
+        let mut world = Real {
+            tools,
             lane,
-            &mut Real {
-                tools,
-                lane,
-                say,
-                log: true,
-            },
-        )
+            say,
+            log: true,
+            refused: String::new(),
+        };
+        let open = Self::ask(&DevHome::of(tools).join("state"), lane, &mut world);
+        (open, world.refused)
     }
 
     pub fn has_room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str)) -> bool {
@@ -242,6 +241,7 @@ impl GateAsk {
                 lane,
                 say,
                 log,
+                refused: String::new(),
             },
         )
     }
@@ -249,11 +249,12 @@ impl GateAsk {
     pub fn main(tools: &Path) -> i32 {
         let lane = std::env::var("LANE").unwrap_or_default();
         let ship = Ship::at(tools, "");
-        i32::from(!Self::ask_at(
+        let (open, _) = Self::ask_at(
             tools,
             crate::ship::lane::Lane::state_of(&lane),
             &mut |line| ship.say(line),
-        ))
+        );
+        i32::from(!open)
     }
 }
 
@@ -262,6 +263,7 @@ struct Real<'a> {
     lane: &'a str,
     say: &'a mut dyn FnMut(&str),
     log: bool,
+    refused: String,
 }
 
 impl GateWorld for Real<'_> {
@@ -292,8 +294,9 @@ impl GateWorld for Real<'_> {
         })) {
             Ok(Ok(_)) => true,
             Ok(Err(why)) => {
+                self.refused = why.to_string();
                 if self.log {
-                    GateAsk::log_wait(self.tools, &why.to_string());
+                    GateAsk::log_wait(self.tools, &self.refused);
                 }
                 false
             }

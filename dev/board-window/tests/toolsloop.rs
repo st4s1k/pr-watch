@@ -1,3 +1,4 @@
+use crate::common::traced;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
@@ -1253,4 +1254,20 @@ fn parked_build_that_does_not_rebase_falls_back_to_plan() {
     assert_eq!(w.asks.len(), 1);
     assert_eq!(w.count(&format!("fresh tree {BRANCH}")), 1);
     assert_eq!(w.count(&format!("land {ITEM} {BRANCH}")), 1);
+}
+
+#[test]
+fn a_gate_wait_writes_its_room_and_end() {
+    let mut w = kit();
+    w.items = vec![None, None];
+    w.gates = vec![false];
+    w.rooms = vec!["11:31".to_string()];
+    let (_, lines) = traced("gate-wait", || ToolsLoop::run(&mut w));
+    let [wait] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(wait.name, "wait");
+    assert_eq!(wait.fields["for"], "gate");
+    assert_eq!(wait.fields["room"], "11:31");
+    assert_eq!(wait.fields["result"], "gate open");
 }

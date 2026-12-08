@@ -4,7 +4,7 @@ use crate::loops::pass::Pass;
 use std::fs;
 
 #[test]
-fn a_waits_words_reach_queue_log_as_the_loop_reads_them() {
+fn a_waits_words_reach_queue_log_and_give_the_loop_its_room_time() {
     let tools = std::env::temp_dir().join(format!("prw-gate-wait-{}", std::process::id()));
     fs::create_dir_all(DevHome::of(&tools).join("state")).unwrap();
     let before = "2026-11-12 02:10 [bugs] started\n";
@@ -13,7 +13,7 @@ fn a_waits_words_reach_queue_log_as_the_loop_reads_them() {
     GateAsk::log_wait(&tools, why);
     let log = fs::read(DevHome::of(&tools).join("state/queue.log")).unwrap();
     assert_eq!(String::from_utf8_lossy(&log), format!("{before}{why}\n"));
-    assert_eq!(Pass::room_after(&log, before.len() as u64), "11:31");
+    assert_eq!(Pass::room_of(why), "11:31");
     fs::remove_dir_all(&tools).unwrap();
 }
 

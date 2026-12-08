@@ -6,6 +6,7 @@ use jiff::civil::DateTime;
 use jiff::{Span, Timestamp, Zoned};
 use regex::Regex;
 use std::sync::LazyLock;
+use tracing::field::Empty;
 
 pub struct GateWait;
 
@@ -72,6 +73,10 @@ impl GateWait {
 
     pub fn run<W: PassWorld + ?Sized>(w: &mut W) {
         let (room, now) = (w.room(), w.now());
+        let span = tracing::info_span!("wait", "for" = "gate", room = Empty, result = Empty);
+        if !room.is_empty() {
+            span.record("room", room.as_str());
+        }
         let (seconds, at) = Self::sleep(&room, &now);
         let again = if at.is_empty() {
             "in 30 min".to_string()
@@ -92,12 +97,14 @@ impl GateWait {
             looks -= 1;
         }
         w.waiting("");
-        if w.came() {
-            w.say(STOP_WAIT);
+        let (result, said) = if w.came() {
+            ("came", STOP_WAIT)
         } else if reads != was {
-            w.say("gate changed: going on");
+            ("gate changed", "gate changed: going on")
         } else {
-            w.say("gate open: going on");
-        }
+            ("gate open", "gate open: going on")
+        };
+        span.record("result", result);
+        w.say(said);
     }
 }

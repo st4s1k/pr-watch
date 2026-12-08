@@ -447,6 +447,30 @@ impl Cargo<'_> {
 
     fn run_steps(
         &self,
+        phases: &[Vec<Step>; 3],
+        around: &mut Around,
+        on_flakes: &mut dyn FnMut(&[String]),
+    ) -> Vec<String> {
+        let log = self.log.file_name().and_then(OsStr::to_str);
+        let span = tracing::info_span!(
+            "cargo",
+            log = log.unwrap_or_default(),
+            result = tracing::field::Empty,
+            failed = tracing::field::Empty,
+        );
+        let bad = span.in_scope(|| self.phases(phases, around, on_flakes));
+        let result = match bad.first() {
+            None => "pass",
+            Some(step) if step == CARGO_MISSING => "missing",
+            Some(_) => "fail",
+        };
+        span.record("result", result);
+        span.record("failed", bad.len());
+        bad
+    }
+
+    fn phases(
+        &self,
         [fmt, quick, slow]: &[Vec<Step>; 3],
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),

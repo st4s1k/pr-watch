@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: ada48d82-2319-4de7-ad8d-b9c73b26712c
-  modified: 2026-12-08T07:38:18.230Z
+  modified: 2026-12-08T07:54:03.468Z
 ---
 
 Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill or agent file) live there, not here. The other rules sit in their topic notes. This table holds only what memory alone enforces.
@@ -119,7 +119,6 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | change an item only through prw-dev run queuedir | dev/board-window/src/guard.rs | edited a file under ~/.pr-watch-dev/queue directly |
 | examples use placeholder keys unless live state is read | the live-state Stop hook | gave an example with real ticket keys and made-up details |
 | Settle every parked item at each queue review: unpark, fold into its owner, or remove | dev/memory/no-long-parking.md | Parked items waited 8 and 18 days and went stale |
-| A topic settles in the reply that queues its item; the settle mod runs /settle by itself once the topic says settled. | ~/.pr-watch-dev/queue/tools/item-the-settle-mod-runs-settle.json | state-fragile stayed open about three hours after its items were queued. The dev chat did not run /settle in the reply that queued them, and never wrote State: settled. |
 | To put one item next in its lane, set it high (`prw-dev run priority <lane> "<title start>" high`) | memory only | 2026-11-21: pinned jira-move-step, it landed third behind the pinned egui-window; the maintainer: "you could have just vip-ed it" |
 | After a push to main from a worktree, pull the main checkout (`git pull --ff-only`) so the post-merge hook builds it live | memory only | 2026-11-22: five pushes from worktrees sat unbuilt; the runners ran 2bd9dc07f until 17:41, and the maintainer asked whether the devboard needed a restart |
 | A topic whose goal is met settles at once, without asking the maintainer. | settle-reminder.md | Asked the maintainer to say settle for a topic whose goal was met. |
@@ -187,3 +186,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | Low room never makes the dev chat write a queue item by hand. The prompt's usage line says how many item agents fit. | ~/.pr-watch-dev/queue/tools/the-prompt-s-usage-line-says-how-many-it.json | On 2026-12-08 at 02:12 the dev chat planned to write the night's items by hand, after the usage card's build warning. The prompt's line gave about 2 % of room. The same slip came on 2026-12-06 at 04:20. |
 | A time in a topic file comes from date. The guard refuses an Edit or Write with a time later than the clock. | ~/.pr-watch-dev/queue/tools/the-command-guard-refuses-a-topic-note-t.json | On 2026-12-08 at about 08:35 an Edit wrote the guess 08:45 into topic usage-day-header. At 08:39 a printf wrote the guess 08:40 into away.md. Before that, notes said 03:40 at 03:37 (2026-12-06), 22:41 at 22:37 (2026-12-07) and 02:15 at 02:11 (2026-12-08). |
 | A hand push after a rebase runs the replay check on the rebased commit before it pushes. The runner's replay has run it since 4851efe. | ~/.pr-watch-dev/queue/tools/a-push-to-main-by-hand-takes-its-turn-be.json | On 2026-12-08 at about 09:07 the dev chat rebased the Add step fix 001a7ae851 over three main commits. It pushed the fix by hand with no check after the rebase. On 2026-12-05 the hand commit c258778 broke the comment guard and turned main red. |
+| Every fold draws with the kit's fold parts. Tests 3 and 5 of the kit-fold item hold the fold rules on My tickets, red on today's inner sprints. | crates/window/tests/mytickets.rs | On 2026-12-08 the dig of my-tickets-headers named no fold rule, though its three options changed folds. The dev chat missed the same rule for the devboard that day. |

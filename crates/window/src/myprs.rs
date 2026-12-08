@@ -1,3 +1,4 @@
+use crate::autoreview::AutoReviewLine;
 use crate::did::DidPanel;
 use crate::handsteps::HandSteps;
 use crate::sessions::Watch;
@@ -486,6 +487,7 @@ pub struct Card {
     pub review: Option<CardReview>,
     #[serde(flatten)]
     pub auto: CardAuto,
+    pub auto_review: Option<AutoReviewLine>,
     pub ticket: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub plan: Vec<PlanCriterion>,
@@ -537,6 +539,8 @@ pub struct Go {
     pub tip: String,
     #[serde(deserialize_with = "null_default")]
     pub off: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub asks: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

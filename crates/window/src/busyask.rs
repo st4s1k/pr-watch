@@ -130,7 +130,7 @@ impl BusyAsk {
         answer
     }
 
-    fn way(ui: &mut Ui, way: &BusyWay) -> egui::Response {
+    pub(crate) fn way(ui: &mut Ui, way: &BusyWay) -> egui::Response {
         let t = theme::tokens(ui.ctx());
         let inner = ui.available_width() - theme::PAD * 2.0;
         let title = ui

@@ -7,6 +7,7 @@ use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, REPLY_POSTED_AT, REPLY_UNSUR
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
+use prw_settings::prauto::PrAuto;
 use prw_store::checkouts::FIX_STARTED;
 use prw_store::store::Connection;
 use prw_store::{door, keep};
@@ -55,6 +56,7 @@ pub struct Card {
     pub author_name: String,
     pub level: &'static str,
     pub level_why: String,
+    pub auto_review: PrAuto,
     pub fix_starts: Option<u32>,
     pub ended_fixes: Vec<EndedFix>,
     pub stopped_left: Option<Pr>,
@@ -210,6 +212,7 @@ impl Card {
                 author_name,
                 level: "",
                 level_why: String::new(),
+                auto_review: PrAuto::default(),
                 fix_starts,
                 ended_fixes,
                 repo,
@@ -244,12 +247,13 @@ impl Card {
         let settings = Settings::of(state_dir);
         let auto_fix = settings.auto_fix();
         for card in &mut cards {
+            card.auto_review =
+                PrAuto::of(conn, state_dir, &card.key, &card.pic.author, card.pic.mine);
             card.pic.staged.hold_push = !(settings.auto_push() && card.push.auto);
             let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;
-            card.review.by_itself =
-                Self::starts_by_itself(state_dir, &settings, &card.repo, &card.pic);
+            card.review.by_itself = Self::starts_by_itself(&settings, card.auto_review, &card.pic);
             if let Some(who) =
                 FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)
             {
@@ -259,13 +263,16 @@ impl Card {
         Ok(cards)
     }
 
-    pub(crate) fn starts_by_itself(
-        state_dir: &StateDir,
-        settings: &Settings,
-        repo: &str,
-        pic: &Picture,
-    ) -> bool {
-        prw_settings::level::Level::auto_takes(state_dir, repo, &pic.author)
+    pub(crate) fn private_review_coming(&self) -> bool {
+        self.auto_review.on
+            && !self.pic.reviewed()
+            && ["queued", "background", "notStarted"]
+                .iter()
+                .all(|part| self.review.note[*part].is_null())
+    }
+
+    pub(crate) fn starts_by_itself(settings: &Settings, auto: PrAuto, pic: &Picture) -> bool {
+        auto.on
             && settings
                 .review_max_lines()
                 .is_none_or(|max| pic.size <= max)

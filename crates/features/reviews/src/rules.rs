@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_settings::level::Level;
 use prw_types::statedir::StateDir;
 
 pub const QUEUES: [(&str, &str); 2] = [("prs", "PR-review"), ("mine", "My PRs")];
@@ -56,13 +57,7 @@ impl Rules {
     }
 
     pub(crate) fn mine_on(state_dir: &StateDir) -> bool {
-        Settings::of(state_dir).setting("auto_review")["mine"]["on"]
-            .as_bool()
-            .unwrap_or(true)
-    }
-
-    pub(crate) fn private_on(&self, state_dir: &StateDir, repo: &str) -> bool {
-        self.auto_on(state_dir, repo) && Self::mine_on(state_dir)
+        Level::mine_on(state_dir)
     }
 
     pub(crate) fn at_once(state_dir: &StateDir, queue: &str) -> usize {
@@ -99,9 +94,5 @@ impl Rules {
         } else {
             "PR reviews"
         }
-    }
-
-    pub fn private_review_on(state_dir: &StateDir, repo: &str) -> bool {
-        Self::read(state_dir).private_on(state_dir, repo)
     }
 }

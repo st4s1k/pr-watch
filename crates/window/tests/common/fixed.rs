@@ -213,6 +213,7 @@ impl Fixed {
             }),
             CardAction::HeldMine { .. } => "POST /api/usage/mine".into(),
             CardAction::ReviewNow { .. } => action_word("review-now"),
+            CardAction::PrAutoReview { .. } => action_word("pr-auto-review"),
             CardAction::ReviewResume { .. } => action_word("review-resume"),
             CardAction::Queue { .. } => action_word("queue-order"),
             CardAction::Session { word, .. } if word == "export" => {

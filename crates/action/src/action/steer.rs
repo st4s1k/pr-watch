@@ -68,8 +68,12 @@ impl Steer {
                 "Resume a Stopped PR back to the state it left and restart its session.",
             ),),
             ButtonWord::ReviewNow => Ok(Steer::new(
-                "`prw review-now <repo> <pr>`",
-                "Review now on a teammate's PR: it is queued first, at any hour.",
+                "`prw review-now <repo> <pr> [--auto]`",
+                "Review now on a teammate's PR: it is queued first, at any hour. With `--auto` the PR's Auto review switch turns on too.",
+            ),),
+            ButtonWord::PrAutoReview => Ok(Steer::new(
+                "`prw press pr-auto-review <repo> <pr> on|off`",
+                "The PR's own Auto review switch in Detail.",
             ),),
             ButtonWord::ReviewMine => Ok(Steer::new(
                 "`prw review-mine <repo> <pr>`",

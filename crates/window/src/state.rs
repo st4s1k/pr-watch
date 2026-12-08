@@ -21,6 +21,7 @@ use crate::prw::CardAction;
 use crate::queue::QueueState;
 use crate::rebaseask::RebaseState;
 use crate::recent::RecentState;
+use crate::reviewask::ReviewAsk;
 use crate::reviews::ReviewsState;
 use crate::rowactions::Show;
 use crate::search::Search;
@@ -61,6 +62,7 @@ pub struct State {
     pub wait_form: Option<WaitForm>,
     pub starting: Option<StartAsk>,
     pub busy: Option<BusyAsk>,
+    pub review_ask: Option<ReviewAsk>,
     pub add_repo: Option<AddRepo>,
     pub search: Option<Search>,
     #[cfg(feature = "dev")]
@@ -113,6 +115,7 @@ impl State {
             wait_form: None,
             starting: None,
             busy: None,
+            review_ask: None,
             add_repo: None,
             search: None,
             #[cfg(feature = "dev")]

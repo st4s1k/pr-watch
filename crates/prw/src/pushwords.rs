@@ -7,6 +7,7 @@ use prw_push::note::PushNote;
 use prw_push::predit::{self, Ask};
 use prw_push::reply::ReplyDraft;
 use prw_reviews::CommentEdit;
+use prw_settings::prauto::PrAuto;
 use prw_store::caller::Caller;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Reply};
@@ -66,6 +67,7 @@ impl PushWords<'_> {
         let reads = adapters.reads_or().map_err(usage)?;
         let branches = adapters.branches_or().map_err(usage)?;
         let board = adapters.board();
+        let private_review_on = PrAuto::of(ctx.conn, state_dir, &pr.to_string(), "", true).on;
         let staged = Stage::of(
             git,
             writes,
@@ -82,7 +84,7 @@ impl PushWords<'_> {
             &pr,
             args.flag("--folder"),
             note.as_deref(),
-            prw_reviews::Rules::private_review_on(state_dir, pr.repo()),
+            private_review_on,
         )?;
         Ok(if args.json() {
             let mut body = staged.answer.json();

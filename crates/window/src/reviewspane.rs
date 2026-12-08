@@ -7,6 +7,7 @@ use crate::mergedstate::MergedState;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::panehead::PaneHead;
 use crate::prw::CardAction;
+use crate::reviewask::ReviewAsk;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::{ReviewBand, ReviewRow, Reviews, ReviewsState};
 use crate::sessions::Watch;
@@ -26,11 +27,7 @@ pub enum ReviewsGo {
         key: String,
     },
     Card(CardAction),
-    ReviewNow {
-        key: String,
-        repo: String,
-        number: prw_types::PrNumber,
-    },
+    AskNow(ReviewAsk),
     Copy(String),
     Ask(Ask),
     Watch(Watch),

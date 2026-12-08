@@ -18,6 +18,7 @@ fn pressed(w: &mut World, word: &str) -> Said {
             "stop" => press.stop(ctx, &pr),
             "close" => press.close(ctx, &pr),
             "now" => press.now(ctx, &pr),
+            "auto-off" => press.auto(ctx, &pr, false),
             way => press.busy(ctx, &pr, way, true),
         }
     })
@@ -66,6 +67,24 @@ fn pause_sends_escape_once_and_holds_the_pass() {
     let held = Hold::kept(&w.conn, KEY).unwrap();
     let reasons: Vec<_> = held.iter().map(|hold| hold.reason.as_str()).collect();
     assert_eq!(reasons, ["pause"]);
+}
+
+#[test]
+fn auto_off_drops_a_queued_pass_and_leaves_a_running_one() {
+    let mut w = World::new("auto-off-queued");
+    w.watched();
+    w.queued();
+    let said = pressed(&mut w, "auto-off");
+    assert!(said.ok, "{}", said.message);
+    assert_ne!(state(&mut w).as_deref(), Some("queued"));
+
+    let mut w = World::new("auto-off-running");
+    w.watched();
+    w.running(ID);
+    w.live(ID, Kind::Review, "working", NOW - 60);
+    let said = pressed(&mut w, "auto-off");
+    assert!(said.ok, "{}", said.message);
+    assert_eq!(state(&mut w).as_deref(), Some("running"));
 }
 
 #[test]

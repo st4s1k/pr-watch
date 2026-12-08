@@ -373,10 +373,7 @@ impl<'a> Start<'a> {
         let by_hand =
             resuming || Entry::get(ctx.conn, key)?.is_some_and(|entry| entry.asked.is_some());
         let short = crate::short::Kind::of(ctx.conn, key).map(|(kind, _)| kind);
-        if !by_hand
-            && short.is_none()
-            && !Act::by_itself(ctx, state_dir, &Rules::read(state_dir), key)
-        {
+        if !by_hand && short.is_none() && !Act::by_itself(ctx, state_dir, key) {
             Self::drop_pass(ctx, key)?;
             return Ok(None);
         }
@@ -452,10 +449,7 @@ impl<'a> Start<'a> {
     }
 
     fn drop_pass(ctx: &mut Ctx, key: &str) -> Result<(), Error> {
-        ReviewPass::of(key)
-            .advance(ctx, PassEvent::Drop, Who::App)
-            .and_then(|_| Entry::del(ctx.conn, key))
-            .and_then(|()| Hold::clear(ctx.conn, key))?;
+        Act::drop_queued(ctx, key)?;
         prw_core::log::action(&format!(
             "{key} is not reviewed by itself: its pass is dropped"
         ));

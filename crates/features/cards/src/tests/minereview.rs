@@ -508,17 +508,12 @@ fn the_hint_says_what_the_next_push_starts() {
             "The next private review reads what is on GitHub.".to_string()
         ])
     );
-    let by_hand =
-        json!({"background": {"active": true}, "repos": [{"name": "orders", "autoReview": false}]});
-    assert_eq!(
-        hint(&open, &by_hand),
-        Some(vec![
-            "After a push, *Review now* starts the next private review.".to_string()
-        ])
+    let switched_off = card(
+        json!({"findings": [finding("f1", json!({}))]}),
+        json!({"lines": 40, "autoReview": {"on": false}}),
     );
-    let mine_off = json!({"background": {"active": true}, "mineReview": {"on": false}});
     assert_eq!(
-        hint(&open, &mine_off),
+        hint(&switched_off, &on),
         Some(vec![
             "After a push, *Review now* starts the next private review.".to_string()
         ])

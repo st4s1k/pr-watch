@@ -37,7 +37,12 @@ impl ReviewWords<'_> {
             press = press.with_github(reads, writes, branches, adapters.git());
         }
         match said? {
-            ReviewQueue::Now(pr) => Self::line(press.now(&mut ctx, &pr)),
+            ReviewQueue::Now { pr, auto } => {
+                if auto {
+                    Self::line(press.auto(&mut ctx, &pr, true))?;
+                }
+                Self::line(press.now(&mut ctx, &pr))
+            }
             ReviewQueue::Stop(pr) => Self::line(press.stop(&mut ctx, &pr)),
             ReviewQueue::Reset => Self::line(press.order(&mut ctx, &[], true, None)),
             ReviewQueue::Listed => {

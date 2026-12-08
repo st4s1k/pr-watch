@@ -52,7 +52,10 @@ fn a_pr_word_parses_into_its_pr_and_its_own_fields() {
     );
     assert_eq!(
         parsed(&["review-mine", "orders", "7"], &[]),
-        Action::ReviewQueue(Ok(ReviewQueue::Now(orders(7))))
+        Action::ReviewQueue(Ok(ReviewQueue::Now {
+            pr: orders(7),
+            auto: false
+        }))
     );
     assert_eq!(
         parsed(&["checkout-keep", "orders", "7"], &[]),

@@ -188,6 +188,7 @@ impl<'a> Row<'a> {
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
             "stopped": stopped,
             "hand": pr["hand"], "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
+            "autoReview": pr["autoReview"],
             "ticket": pr["ticket"], "ticketClaim": pr["ticketClaim"], "plan": [], "needs": self.needs(),
         })
     }

@@ -59,6 +59,10 @@ fn bare(word: ButtonWord) -> Button<'static> {
         ButtonWord::PrStop => Button::PrStop(none()),
         ButtonWord::PrResume => Button::PrResume(none()),
         ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now(none())),
+        ButtonWord::PrAutoReview => Button::Review(ReviewButton::AutoReview {
+            pr: none(),
+            on: false,
+        }),
         ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(none())),
         ButtonWord::MarkFinding => Button::Review(ReviewButton::MarkFinding {
             pr: none(),
@@ -266,6 +270,13 @@ fn a_press_of_the_review_queue_carries_its_pr_and_its_own_fields() {
         ("review-now", ReviewButton::Now(orders())),
         ("review-mine", ReviewButton::Now(orders())),
         ("quiet-move", ReviewButton::QuietMove(orders())),
+        (
+            "pr-auto-review",
+            ReviewButton::AutoReview {
+                pr: orders(),
+                on: false,
+            },
+        ),
         ("review-stop", ReviewButton::Stop(orders())),
         ("review-close", ReviewButton::Close(orders())),
         ("review-pause", ReviewButton::Pause(orders())),
@@ -622,7 +633,7 @@ fn a_word_in_a_wrong_shape_says_how_it_is_written() {
     assert!(said(&["reveal-log"]).contains("it shows a file"));
     assert!(said(&["thread-autofix", "orders", "7", "maybe"]).contains("on|off"));
     let all = said(&[]);
-    assert_eq!(all.lines().count(), 35, "{all}");
+    assert_eq!(all.lines().count(), 36, "{all}");
     assert_eq!(said(&["no-such-button"]), all);
 }
 

@@ -29,3 +29,9 @@ Then (2026-12-08, details-view): Review now asks only while the PR's Auto review
 modal like Start's on a ticket, with "Review once" and "Review and turn Auto review on". `prw review-now` stays a
 review once, and its `--auto` turns the switch on too. Why: with the switch on, the second answer changes nothing.
 Dev chat pick, maintainer away, topic details-view.
+Then (2026-12-08, built): the PR's own setting beats every rule, the Everyone rule too. Shut down and Manual still stop
+every review. "Review and turn Auto review on" sends two presses: the switch on, then the same Review now. A fifth
+source line, "From the Everyone rule", shows when the Automatic review switch or the Everyone rule decides. On your own
+PR the value before you set it is that of private review. The card's "Starts by itself", its next-review hint and the
+wait of a staged push read the PR's own value. Why: one owner of that value, so no screen promises a review that will
+not start. Dev chat plan, maintainer away, topic details-view.

@@ -1,4 +1,5 @@
 use crate::ask::Ask;
+use crate::autoreview::AutoReviewRow;
 use crate::cardouts::Outs;
 use crate::chatstate::ChatUse;
 use crate::claimask::ClaimTarget;
@@ -6,8 +7,9 @@ use crate::did::DidPanel;
 use crate::inplace::InPlace;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, Tell, TellMove, TicketClaim, TicketStop};
-use crate::pending::{Control, Intent, Pending};
+use crate::pending::{Control, Intent, Listed, Pending};
 use crate::prw::{CardAction, TicketPress};
+use crate::reviewask::ReviewAsk;
 use crate::rowactions::{RowAction, Show};
 use crate::waitform::WaitForm;
 use eframe::egui::{self, containers::Sides, Response, RichText, Ui};
@@ -21,6 +23,7 @@ struct OfferOuts<'a> {
     did_wanted: &'a mut Option<(String, prw_types::PrNumber, DidPanel)>,
     wait: &'a mut Option<WaitForm>,
     asking: &'a mut Option<Ask>,
+    review_ask: &'a mut Option<ReviewAsk>,
 }
 
 pub struct CardBar;
@@ -28,8 +31,9 @@ pub struct CardBar;
 impl CardBar {
     pub fn show(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
         let switches = Self::switches(ui, card, outs.pending);
+        let reviews = Self::auto_review(ui, card, outs.pending);
         let offers = Self::offers(ui, card, outs);
-        switches.or(offers)
+        switches.or(reviews).or(offers)
     }
 
     fn switches(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
@@ -106,6 +110,20 @@ impl CardBar {
         action
     }
 
+    fn auto_review(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
+        let line = card.auto_review.as_ref()?;
+        ui.add_space(theme::ROW_GAP);
+        AutoReviewRow {
+            key: &card.key,
+            repo: &card.repo,
+            number: card.number,
+            line,
+            pending,
+            list: Listed::MyPrs,
+        }
+        .show(ui)
+    }
+
     fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
         ui.add_space(theme::ROW_GAP);
         let mut action = None;
@@ -116,6 +134,7 @@ impl CardBar {
             did_wanted: outs.did_wanted,
             wait: outs.wait,
             asking: outs.asking,
+            review_ask: outs.review_ask,
         };
         match &card.ticket_claim {
             Some(claim) => {
@@ -172,7 +191,7 @@ impl CardBar {
             *outs.show = Some(Show::Chat(ChatUse::pr(&card.key, card.ticket.as_deref())));
         }
         if claimed || card.stopped.is_none() {
-            action = Self::go(ui, card, outs.pending).or(action.take());
+            action = Self::go(ui, card, outs).or(action.take());
         }
         if !claimed && card.send_all {
             let tip = "The open findings not told yet, to the PR's ticket's session in one message";
@@ -240,7 +259,7 @@ impl CardBar {
         }
     }
 
-    fn go(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
+    fn go(ui: &mut Ui, card: &Card, outs: &mut OfferOuts) -> Option<CardAction> {
         let go = card.go.as_ref()?;
         let action = CardAction::Press {
             key: card.key.clone(),
@@ -248,7 +267,7 @@ impl CardBar {
             number: card.number,
             word: go.word.clone(),
         };
-        let place = InPlace::of(pending, &action);
+        let place = InPlace::of(outs.pending, &action);
         let pressed = if place.draw(ui) {
             false
         } else {
@@ -263,6 +282,11 @@ impl CardBar {
             response.clicked()
         };
         place.reason(ui);
+        if pressed && go.asks {
+            let ask = ReviewAsk::new(&card.key, &card.repo, card.number, &card.title, action);
+            *outs.review_ask = Some(ask);
+            return None;
+        }
         pressed.then_some(action)
     }
 

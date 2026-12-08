@@ -7,6 +7,15 @@ use serde_json::Value;
 
 pub const LEVELS: [&str; 4] = ["full", "comments", "ask", "none"];
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum RuleKind {
+    Repo,
+    Team,
+    Author,
+    #[default]
+    Everyone,
+}
+
 pub struct LevelExtras {
     pub suggest_conflicts: bool,
     pub investigate_checks: bool,
@@ -18,6 +27,7 @@ pub struct Level {
     pub extras: LevelExtras,
     pub why: String,
     pub by_rule: bool,
+    pub kind: RuleKind,
 }
 
 fn text(value: &Value) -> String {
@@ -88,13 +98,29 @@ impl Level {
         Self::resolve(state_dir, repo, author, false)
     }
 
-    pub fn for_auto(state_dir: &StateDir, repo: &str, author: &str) -> &'static str {
-        Self::resolve(state_dir, repo, author, true).level
+    pub fn auto_source(state_dir: &StateDir, repo: &str, author: &str) -> (bool, RuleKind) {
+        if !Settings::of(state_dir).auto_review() {
+            return (false, RuleKind::Everyone);
+        }
+        let level = Self::resolve(state_dir, repo, author, true);
+        (matches!(level.level, "full" | "comments"), level.kind)
     }
 
-    pub fn auto_takes(state_dir: &StateDir, repo: &str, author: &str) -> bool {
-        Settings::of(state_dir).auto_review()
-            && matches!(Self::for_auto(state_dir, repo, author), "full" | "comments")
+    pub fn mine_on(state_dir: &StateDir) -> bool {
+        Settings::of(state_dir).setting("auto_review")["mine"]["on"]
+            .as_bool()
+            .unwrap_or(true)
+    }
+
+    pub fn private_source(state_dir: &StateDir, repo: &str) -> (bool, RuleKind) {
+        let settings = Settings::of(state_dir);
+        if !settings.auto_review() || !Self::mine_on(state_dir) {
+            return (false, RuleKind::Everyone);
+        }
+        let on = repo
+            .parse()
+            .is_ok_and(|name| settings.repo_review_on(&name));
+        (on, RuleKind::Repo)
     }
 
     fn resolve(state_dir: &StateDir, repo: &str, author: &str, switch_asks: bool) -> Level {
@@ -144,6 +170,13 @@ impl Level {
             })
             .unwrap_or(("comments", sources.len() - 1));
         let by_rule = decider < rules.len();
+        let kind = match rules.get(decider) {
+            Some((_, _, rule)) if !text(&rule["group"]).is_empty() => RuleKind::Team,
+            Some((_, _, rule)) if !text(&rule["author"]).is_empty() => RuleKind::Author,
+            Some(_) => RuleKind::Repo,
+            None if decider == rules.len() && repo_entry.is_some() => RuleKind::Repo,
+            None => RuleKind::Everyone,
+        };
         let why = if by_rule {
             let rule = rules[decider].2;
             let repo_name = repo_entry.map_or(repo, |entry| entry["name"].as_str().unwrap_or(repo));
@@ -181,6 +214,7 @@ impl Level {
             },
             why,
             by_rule,
+            kind,
         }
     }
 

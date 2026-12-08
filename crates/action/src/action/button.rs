@@ -35,6 +35,7 @@ prw_types::worded! {
         PrStop = "pr-stop",
         PrResume = "pr-resume",
         ReviewNow = "review-now",
+        PrAutoReview = "pr-auto-review",
         ReviewMine = "review-mine",
         QuietMove = "quiet-move",
         MarkFinding = "mark-finding",
@@ -108,6 +109,10 @@ pub enum Told<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReviewButton<'a> {
     Now(PrKey),
+    AutoReview {
+        pr: PrKey,
+        on: bool,
+    },
     QuietMove(PrKey),
     MarkFinding {
         pr: PrKey,
@@ -240,6 +245,10 @@ impl<'a> Button<'a> {
             ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
                 Button::Review(ReviewButton::Now(pr()))
             }
+            ButtonWord::PrAutoReview => Button::Review(ReviewButton::AutoReview {
+                pr: pr(),
+                on: yes(request, "on"),
+            }),
             ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(pr())),
             ButtonWord::MarkFinding => Button::Review(ReviewButton::MarkFinding {
                 pr: pr(),
@@ -335,6 +344,13 @@ impl<'a> Button<'a> {
                 [repo, pr, how @ ..] => Ok(Button::Fix(FixButton::Tell {
                     pr: PrKey::said(repo, pr)?,
                     how: Tell::said(how).ok_or_else(wrong)?,
+                })),
+                _ => Err(wrong()),
+            },
+            ButtonWord::PrAutoReview => match rest {
+                [repo, pr, on] => Ok(Button::Review(ReviewButton::AutoReview {
+                    pr: PrKey::said(repo, pr)?,
+                    on: Self::on_off(on).ok_or_else(wrong)?,
                 })),
                 _ => Err(wrong()),
             },

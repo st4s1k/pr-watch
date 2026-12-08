@@ -303,3 +303,19 @@ fn press_takes_a_ticket_word() {
         Some(Action::TicketButton(Ok(TicketButton::Build("PRJ-1"))))
     );
 }
+
+#[test]
+fn review_now_takes_auto() {
+    let words = ["review-now", "orders", "7"];
+    let pr = prw_types::prkey::PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(7));
+    for (flags, auto) in [(vec![], false), (vec!["--auto".to_string()], true)] {
+        let args = Args::parse(&flags).expect("the flags");
+        assert_eq!(
+            Action::parse(&words, &args),
+            Some(Action::ReviewQueue(Ok(ReviewQueue::Now {
+                pr: pr.clone(),
+                auto
+            })))
+        );
+    }
+}

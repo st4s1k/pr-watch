@@ -60,7 +60,7 @@ pub enum Merge<'a> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ReviewQueue<'a> {
-    Now(PrKey),
+    Now { pr: PrKey, auto: bool },
     Stop(PrKey),
     Reset,
     Listed,
@@ -69,7 +69,7 @@ pub enum ReviewQueue<'a> {
 
 pub(super) const FIX_WORDS: &str = "see prw guard words fix";
 pub(super) const CONFLICT_WORDS: &str = "see prw guard words conflict";
-pub(super) const QUEUE_WORDS: &str = "prw review-now|review-mine <repo> <pr>, prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]";
+pub(super) const QUEUE_WORDS: &str = "prw review-now|review-mine <repo> <pr> [--auto], prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]";
 
 pub(super) fn fix<'a>(
     word: Word,

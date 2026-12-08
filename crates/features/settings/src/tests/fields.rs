@@ -10,8 +10,6 @@ const UNREAD: &[&str] = &[
     "auto_review.models.channel.effort",
 ];
 
-const READ_THROUGH: &[(&str, &str)] = &[("review_level", "Level::for_auto(")];
-
 fn sources(dir: &Path, found: &mut Vec<String>) {
     let skip = ["target", "tests", "settings", "pages"];
     for entry in fs::read_dir(dir).unwrap().flatten() {
@@ -38,10 +36,7 @@ fn every_setting_is_read_by_code_outside_settings_and_pages() {
     let mut wrong = Vec::new();
     for field in &FIELDS {
         let last = field.key.rsplit('.').next().unwrap();
-        let through = READ_THROUGH
-            .iter()
-            .any(|(key, call)| *key == field.key && code.contains(call));
-        let read = code.contains(&format!("\"{last}\"")) || through;
+        let read = code.contains(&format!("\"{last}\""));
         let listed = UNREAD.contains(&field.key);
         if !read && !listed {
             wrong.push(format!(

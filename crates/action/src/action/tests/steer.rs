@@ -6,7 +6,7 @@ fn every_button_has_a_word_or_a_reason() {
         .iter()
         .map(|button| (*button, Steer::of(*button)))
         .partition(|(_, said)| said.is_ok());
-    assert_eq!(rows.len(), 23);
+    assert_eq!(rows.len(), 24);
     assert_eq!(reasons.len(), 18);
     for (button, said) in &rows {
         let steer = said.expect("a row");
@@ -53,7 +53,7 @@ fn every_ticket_press_has_a_word_or_a_reason() {
 #[test]
 fn the_lines_name_each_word_once() {
     let lines = Steer::lines();
-    assert_eq!(lines.lines().count(), 34);
+    assert_eq!(lines.lines().count(), 35);
     assert!(lines.lines().all(|line| line.starts_with("- `prw ")));
     assert!(!lines.contains("reveal-log"));
 }

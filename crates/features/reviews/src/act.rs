@@ -16,10 +16,10 @@ use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::{end::End, launch::Launcher, record::Record};
+use prw_settings::prauto::PrAuto;
 use prw_store::keep;
 use prw_store::pass::PassEvent;
 use prw_types::failure::Failure;
-use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use crate::claim::Claim;
@@ -27,7 +27,6 @@ use crate::closes::Close;
 use crate::firstlook::FirstLook;
 use crate::holds::Hold;
 use crate::hung::Hung;
-use crate::level::Level;
 use crate::lock::Lock;
 use crate::lockbody::StopCause;
 use crate::netcut::NetCut;
@@ -242,16 +241,19 @@ impl Act {
                 .is_ok_and(|p| p.mine || (!p.flags.draft && !pr.is_held()))
     }
 
-    pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, rules: &Rules, key: &str) -> bool {
-        let repo = PrKey::repo_of(key).unwrap_or(key);
-        if Start::queue_of(ctx, key) == start::MINE {
-            return rules.private_on(state_dir, repo);
-        }
+    pub(crate) fn by_itself(ctx: &Ctx, state_dir: &StateDir, key: &str) -> bool {
         let author = ctx
             .picture(key)
             .map(|picture| picture.author)
             .unwrap_or_default();
-        Level::auto_takes(state_dir, repo, &author)
+        let mine = Start::queue_of(ctx, key) == start::MINE;
+        PrAuto::of(ctx.conn, state_dir, key, &author, mine).on
+    }
+
+    pub(crate) fn drop_queued(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        ReviewPass::of(key).advance(ctx, PassEvent::Drop, Who::App)?;
+        Entry::del(ctx.conn, key)?;
+        Hold::clear(ctx.conn, key)
     }
 
     fn discover(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {
@@ -265,12 +267,10 @@ impl Act {
                     Some((kind, due)) => ctx.picture(&key).is_ok_and(|picture| {
                         kind.wanted(state_dir, &rules, &picture).as_deref() == Some(due.as_str())
                     }),
-                    None => asked || retry || Self::by_itself(ctx, state_dir, &rules, &key),
+                    None => asked || retry || Self::by_itself(ctx, state_dir, &key),
                 };
             if !wanted {
-                ReviewPass::of(&key).advance(ctx, PassEvent::Drop, Who::App)?;
-                Entry::del(ctx.conn, &key)?;
-                Hold::clear(ctx.conn, &key)?;
+                Self::drop_queued(ctx, &key)?;
             } else if let Some(mut entry) = Entry::get(ctx.conn, &key)? {
                 entry.look(&ctx.picture(&key)?, ctx.now);
                 entry.put(ctx.conn, &key)?;
@@ -310,7 +310,7 @@ impl Act {
             || TextPass::marked(ctx.conn, key).is_some()
     }
 
-    fn queue_if_needed(
+    pub(crate) fn queue_if_needed(
         ctx: &mut Ctx,
         state_dir: &StateDir,
         rules: &Rules,
@@ -340,7 +340,7 @@ impl Act {
         {
             return Ok(());
         }
-        if !Self::by_itself(ctx, state_dir, rules, key) {
+        if !Self::by_itself(ctx, state_dir, key) {
             prw_pr::debate::Debate::of(key).forget(ctx.conn)?;
             return keep::Keep::on(ctx.conn).note_del(prw_pr::engine::STAGED_UNREAD, key);
         }

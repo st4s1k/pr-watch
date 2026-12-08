@@ -327,11 +327,7 @@ impl<'a> Facts<'a> {
         if !truthy(&answer["background"]["active"]) || too_big || busy {
             return vec![Piece::plain(NO_REVIEW)];
         }
-        let repo = list(&answer["repos"])
-            .iter()
-            .find(|repo| repo["name"] == pr["repo"])
-            .map_or(&Value::Null, |repo| &repo["autoReview"]);
-        if *repo == false || answer["mineReview"]["on"] == false {
+        if pr["autoReview"]["on"] == false {
             vec![
                 Piece::plain(format!("After {what}, ")),
                 Piece::bold("Review now"),

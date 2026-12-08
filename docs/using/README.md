@@ -388,7 +388,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
 | Send a test notification | `prw notify-test` |
 | Turn automatic review off | `prw auto-review-off [repo]` |
 | Set the working hours | `prw auto-review-hours 08:00 19:00` |
-| Review one PR now | `prw review-now web 77` |
+| Review one PR now | `prw review-now web 77` (`--auto`: turns the PR's Auto review on too) |
 | Review your own PR in private | `prw review-mine web 78` |
 | See one PR's switches | `prw switches web 78` (`--json`: one object for a script) |
 | Put the review queue in your order | `prw queue-order <repo>#<pr> ...` (`--auto`: the automatic order) |

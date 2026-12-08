@@ -33,6 +33,16 @@ fn a_card_nothing_waits_on_offers_review_now() {
 }
 
 #[test]
+fn review_now_asks_only_while_the_pr_switch_is_off() {
+    for (on, asks) in [(false, true), (true, false)] {
+        let mut one = pr();
+        one["autoReview"] = json!({"on": on});
+        let press = MineGo::json(&one, &answer(), now());
+        assert_eq!(press["asks"], asks, "switch on: {on}");
+    }
+}
+
+#[test]
 fn a_review_that_runs_offers_nothing_here() {
     let mut running = pr();
     running["background"] = json!({"phase": "reviewing"});

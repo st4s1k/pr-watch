@@ -43,6 +43,7 @@ use crate::queuepane::QueueGo;
 use crate::raisedialog::RaiseDialog;
 use crate::recentpane::RecentGo;
 use crate::refusal::Refusal;
+use crate::reviewask::ReviewAsk;
 use crate::reviewspane::ReviewsGo;
 use crate::rowactions::Show;
 use crate::said::{Press, Said};
@@ -887,10 +888,7 @@ impl App {
             }
             Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
             Some(ReviewsGo::Card(action)) => self.send_card_action(action),
-            Some(ReviewsGo::ReviewNow { key, repo, number }) => {
-                self.state.reviews.now.forget(&key);
-                self.send_card_action(CardAction::ReviewNow { key, repo, number });
-            }
+            Some(ReviewsGo::AskNow(ask)) => self.state.review_ask = Some(ask),
             Some(ReviewsGo::Copy(prompt)) => ctx.copy_text(prompt),
             Some(ReviewsGo::Ask(ask)) => self.state.asking = Some(ask),
             Some(ReviewsGo::Watch(watch)) => self.watch(watch),
@@ -1153,6 +1151,9 @@ impl App {
     }
 
     pub fn send_card_action(&mut self, action: CardAction) {
+        if let CardAction::ReviewNow { key, .. } = &action {
+            self.state.reviews.now.forget(key);
+        }
         let prw = &*self.prw;
         self.state.pending.press(action, |action| action.send(prw));
     }
@@ -1191,7 +1192,9 @@ impl App {
             ) && result.is_ok();
             review_now_pressed |= matches!(
                 action,
-                CardAction::ReviewNow { .. } | CardAction::ReviewResume { .. }
+                CardAction::ReviewNow { .. }
+                    | CardAction::ReviewResume { .. }
+                    | CardAction::PrAutoReview { .. }
             );
             if result.is_ok() {
                 self.said.worked(&Press::Card(action.keys()));
@@ -1245,7 +1248,8 @@ impl App {
                     | CardAction::Ticket { .. }
                     | CardAction::Mine { .. }
                     | CardAction::RepoAutoReview { .. }
-                    | CardAction::AutoReview { .. } => {
+                    | CardAction::AutoReview { .. }
+                    | CardAction::PrAutoReview { .. } => {
                         self.said.failed(Press::Card(action.keys()), why);
                     }
                 },
@@ -1647,6 +1651,9 @@ impl App {
         self.state.tickets.asks.flush(&*self.prw);
         let started = StartAsk::show(ctx, &mut self.state.starting);
         let busy = BusyAsk::show(ctx, &mut self.state.busy);
+        for action in ReviewAsk::show(ctx, &mut self.state.review_ask) {
+            self.send_card_action(action);
+        }
         if let Some(go) = ShutdownAsk::show(ctx, &self.state.panel) {
             let now = ctx.input(|i| i.time);
             self.panel_go(go, ctx, now);

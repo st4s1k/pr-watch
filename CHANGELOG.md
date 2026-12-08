@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Each PR has its own Auto review switch
+- **Added** Each PR has its own Auto review switch in Detail, and Review now asks to review once or
+  turn it on.
+- **Added** A line under the switch says where its value comes from. It names a repo, team, author or
+  Everyone rule, or says "Set by you".
+- **Added** `prw review-now <repo> <pr> --auto` turns the PR's switch on and reviews it.
+  `prw press pr-auto-review <repo> <pr> on|off` sets the switch alone.
+- **Changed** A push or a reply starts the next review only while the PR's switch is on. Your own
+  setting beats every rule.
+
 ### The ticket flow and the new-comment check decide from plain values
 
 - **Changed** Nothing changes for you. The check's ticket moves and new comments are decided by pure rules in

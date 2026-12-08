@@ -1003,6 +1003,41 @@ mod reviews_background_off {
             "only the asked pass starts"
         );
     }
+
+    #[test]
+    fn review_now_leaves_the_switch_and_auto_turns_it_on() {
+        let w = World::new(&CONFIG.replace(
+            "\"auto_review\": {\"on\": true",
+            "\"auto_review\": {\"on\": false",
+        ));
+        github(&w);
+        check(&w, T1);
+        let switch = || {
+            let cards = w.s.prw(&["cards", "--json"]).json();
+            let card = cards["cards"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|card| card["key"] == "orders#201")
+                .expect("the card of orders#201");
+            card["autoReview"].clone()
+        };
+        let from_rules = switch();
+        assert_eq!(from_rules["on"], false, "{from_rules}");
+
+        let once = prw(&w, T1, &["review-now", "orders", "201"]);
+        assert_eq!(once.code, 0, "{}", once.err);
+        assert_eq!(switch(), from_rules, "a review once leaves the switch");
+
+        let stop = prw(&w, T1, &["review-stop", "orders", "201"]);
+        assert_eq!(stop.code, 0, "{}", stop.err);
+        let on = prw(&w, T1, &["review-now", "orders", "201", "--auto"]);
+        assert_eq!(on.code, 0, "{}", on.err);
+        assert_eq!(
+            switch(),
+            serde_json::json!({"on": true, "words": "Set by you"})
+        );
+    }
 }
 
 mod reviews_ended_head_reviewed {

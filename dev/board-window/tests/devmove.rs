@@ -108,7 +108,11 @@ fn the_queue_worktree_moves_and_queue_add_commits_there() {
     );
     assert_eq!(q.pairs.root, home.join("queue"));
     let file = w.tmp.join("item.txt");
-    fs::write(&file, "**Moved one.** *(S · bug)* Words of it.\n").unwrap();
+    fs::write(
+        &file,
+        "**Moved one.** *(S · bug)* Words of it. Touches dev/work.md.\n",
+    )
+    .unwrap();
     let said = queueadd::add_with(
         &q,
         &[

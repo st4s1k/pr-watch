@@ -1,4 +1,5 @@
 use super::files::with_lock;
+use super::overlap;
 use super::queuepropose;
 use super::strings::Strings;
 use crate::cmds::devhome::DevHome;
@@ -16,7 +17,7 @@ use std::path::Path;
 
 pub const ARGS: &str = "<item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
 const BY: &str = "queue-add";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. A Needs line in any form other than `Needs: item <id> done` is refused, --force too. No --lane: a bug goes to bugs, the rest to app; a dev tools bug (every path under its Files line is the dev tools') goes to tools, and --lane bugs refuses it. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. A Needs line in any form other than `Needs: item <id> done` is refused, --force too. An item that names no tracked file is refused; the refusal gives the full path of each short one (--force passes it). No --lane: a bug goes to bugs, the rest to app; a dev tools bug (every path under its Files line is the dev tools') goes to tools, and --lane bugs refuses it. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 #[derive(Default)]
 pub struct Said {
@@ -50,6 +51,21 @@ fn lane_of(flag: &str, text: &str) -> Result<String, &'static str> {
         named => named,
     }
     .to_string())
+}
+
+fn no_file(repo: &Path, text: &str, lane: &str) -> Option<String> {
+    let tracked = match overlap::tracked(repo) {
+        Ok(tracked) => tracked,
+        Err(why) => return Some(format!("queue-add: {why}")),
+    };
+    if !overlap::files(text, lane, &tracked).is_empty() {
+        return None;
+    }
+    let mut why = String::from("not queued: the item names no file in the repo, so overlap has nothing to compare. Write each path in full from the repo root, for example dev/board-window/src/reader/queue.rs (--force to queue it anyway)");
+    for (short, full) in overlap::short_paths(text, &tracked) {
+        let _ = write!(why, "\n{short} -> {}", full.join(", "));
+    }
+    Some(why)
 }
 
 fn topic_of(text: &str) -> Option<&str> {
@@ -93,6 +109,10 @@ pub fn add_on(q: &Queue, args: &[String]) -> Said {
 }
 
 pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
+    add_checked(q, args, strings, true)
+}
+
+fn add_checked(q: &Queue, args: &[String], strings: &Strings, need_files: bool) -> Said {
     let mut told = Said::default();
     let names: Vec<&str> = lanes().map(|(lane, _)| lane).collect();
     let mut rest: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -164,6 +184,12 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
     }
     if let Some(line) = unread_needs(&text) {
         return told.fail(1, &format!("not queued: a need is read only as Needs: item <id> done (Needs: item <id>#<N> done for a part); a free wait is Waits: <words>. Not read: {line}"));
+    }
+    if need_files && !force {
+        let lane = if flag.is_empty() { "app" } else { flag };
+        if let Some(why) = no_file(&q.branch.repo, &text, lane) {
+            return told.fail(1, &why);
+        }
     }
     let lane = match lane_of(flag, &text) {
         Ok(lane) => lane,
@@ -256,7 +282,7 @@ pub fn add_job(q: &Queue, text: &str, lane: &str, force: bool) -> (bool, String)
         lane.to_string(),
     ];
     words.extend(force.then(|| "--force".to_string()));
-    let told = add_on(q, &words);
+    let told = add_checked(q, &words, &Strings::here(), false);
     let first = |words: &str| {
         words
             .lines()

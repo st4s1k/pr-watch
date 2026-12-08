@@ -13,11 +13,11 @@ use std::path::Path;
 
 const HOME: &str = "/Users/zorblax";
 const WORDS: &str = "# made-up words\nquuxcorp\n(^|[^0-9])777([^0-9]|$)\n";
-const TESTS_ITEM: &str = "**tests.test_a.A.test_one fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n";
-const OTHER: &str = "**tests.test_b.B.test_two fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3.\n";
+const TESTS_ITEM: &str = "**tests.test_a.A.test_one fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3. Touches dev/work.md.\n";
+const OTHER: &str = "**tests.test_b.B.test_two fails on v1.2.3.** *(S · bug)* Found by the tests job on release v1.2.3. Touches dev/work.md.\n";
 
 fn item(title: &str, size: &str, kind: &str, extra: &str) -> String {
-    format!("**{title}** *({size} · {kind})* Words of {title}.\n{extra}")
+    format!("**{title}** *({size} · {kind})* Words of {title}. Touches dev/work.md.\n{extra}")
 }
 
 fn decided(w: &World) -> String {
@@ -355,7 +355,7 @@ fn the_strings_are_put_out_and_an_error_item_names_its_record() {
     let (code, out, err) = add_words(
         &w,
         "error-1247a2c96ec2.item",
-        &format!("- **A path {home}/Workspace/x is named.** *(S · bug)* And {repo} fails.\n"),
+        &format!("- **A path {home}/Workspace/x is named.** *(S · bug)* And {repo} fails. Touches dev/work.md.\n"),
         &[],
         &strings,
     );
@@ -372,7 +372,7 @@ fn the_strings_are_put_out_and_an_error_item_names_its_record() {
     );
     assert_eq!(
         fs::read_to_string(w.q.pairs.root.join("items/a-path-workspace-x-is-named.md")).unwrap(),
-        "And team-repo fails.\nError record: 1247a2c96ec2.\n"
+        "And team-repo fails. Touches dev/work.md.\nError record: 1247a2c96ec2.\n"
     );
 }
 
@@ -846,4 +846,75 @@ fn a_needs_line_it_cannot_read_is_refused() {
         &["--lane", "tools"],
     );
     assert_eq!(waits.0, 0, "{}", waits.2);
+}
+
+fn track(w: &World, paths: &[&str]) {
+    for path in paths {
+        let file = w.clone.join(path);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, "words\n").unwrap();
+    }
+    git(&w.clone, &["add", "-A"]);
+    git(&w.clone, &["commit", "-q", "-m", "track"]);
+}
+
+fn naming(words: &str) -> String {
+    format!("**Named.** *(S · bug)* {words}\n")
+}
+
+#[test]
+fn an_item_of_short_paths_is_refused_with_their_full_paths() {
+    let w = ready("add-short-paths");
+    track(
+        &w,
+        &[
+            "dev/board-window/src/reader/queue.rs",
+            "dev/board-window/src/queuecard.rs",
+            "dev/board-window/src/loops/lanequeue.rs",
+        ],
+    );
+    let text = naming("See `reader/queue.rs`, `queuecard.rs` and `loops/lanequeue.rs`.");
+    let (code, _, err) = add(&w, &text, &["--lane", "tools"]);
+    assert_eq!(code, 1, "{err}");
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
+    for line in [
+        "reader/queue.rs -> dev/board-window/src/reader/queue.rs",
+        "queuecard.rs -> dev/board-window/src/queuecard.rs",
+        "loops/lanequeue.rs -> dev/board-window/src/loops/lanequeue.rs",
+    ] {
+        assert!(err.lines().any(|l| l == line), "{line}: {err}");
+    }
+}
+
+#[test]
+fn an_item_with_no_path_is_refused_and_force_queues_it() {
+    let w = ready("add-no-path");
+    let text = naming("Words only.");
+    let (code, _, err) = add(&w, &text, &["--lane", "tools"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(
+        err.contains("Write each path in full from the repo root"),
+        "{err}"
+    );
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
+    let forced = add(&w, &text, &["--lane", "tools", "--force"]);
+    assert_eq!(forced.0, 0, "{}", forced.2);
+}
+
+#[test]
+fn an_item_with_a_full_path_is_queued() {
+    let w = ready("add-full-path");
+    track(&w, &["dev/board-window/src/reader/queue.rs"]);
+    let text = naming("See `dev/board-window/src/reader/queue.rs`.");
+    let (code, _, err) = add(&w, &text, &["--lane", "tools"]);
+    assert_eq!(code, 0, "{err}");
+}
+
+#[test]
+fn a_short_path_of_two_files_lists_both() {
+    let w = ready("add-two-files");
+    track(&w, &["dev/a/x.rs", "dev/b/x.rs"]);
+    let (code, _, err) = add(&w, &naming("See x.rs."), &["--lane", "tools"]);
+    assert_eq!(code, 1, "{err}");
+    assert!(err.contains("x.rs -> dev/a/x.rs, dev/b/x.rs"), "{err}");
 }

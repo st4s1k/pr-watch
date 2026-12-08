@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Each PR card has a Reviewers row under its fold
+
+- **Added** Each of your PRs shows its reviewers under its fold, with a check mark on each approval.
+- **Added** In that row, × takes a person off, Undo asks again, and + Add takes a login or a group.
+- **Added** A reviewer group names its repos in Settings › Repos & rules, and one group is the default.
+- **Changed** The waiting line says how many are asked, since when, and whether anyone reviewed.
+- **Changed** The Ask for reviewers switch is under Your PRs, with a Groups button.
+
 ### A comment with a long file path stays inside the Detail
 
 - **Fixed** On My PRs, a comment whose file path fills its row puts the `Mark this comment` picker on the next row.

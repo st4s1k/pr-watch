@@ -155,9 +155,15 @@ never before.
   its steps listed; the byline says **Reviewing**. As in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - Closed, a card is its row and one line: **Not ready · 3 left before merge** (**Not ready** amber) or **Ready to
-  merge · all clear** (green, nothing to open). When only a teammate's approval is left it says
-  **Ready for review · waits for a teammate's approval** in blue; with checks still running it reads **waits for checks
-  and a teammate's approval**.
+  merge · all clear** (green, nothing to open). When only a teammate's approval is left it says **Ready for review**
+  in blue, then who is asked: *"waits for approval · 6 asked since Dec 3 10:11 · nobody has reviewed yet"*, or *"2
+  reviewed"*. With checks still running it reads *"waits for checks and approval"*. With nobody asked it says *"nobody
+  asked yet"*, after *"waits for checks"* while they run. The time is left out when GitHub no longer lists each request. In the Detail pane, hover the fold's
+  heading for the names.
+- Under that fold, the **Reviewers** row names who is asked. A **✓** marks an approval, which stays. **×** takes a
+  person off, and GitHub stops asking them. **Undo** asks them again. **+ Add** takes a login or a group, with your
+  groups first, then those you took off. A group asks only those not asked or approved yet. With nobody asked, **Ask**
+  and the group's name asks [the repo's group, else the default group](../../configuration/repos-and-rules/README.md#groups).
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
   row; where the PR stands, its steps joined by a line (**Built** first) on the card's own surface; the **Not ready**
   fold (below); the **Review** row (below); the ticket's chat; the buttons last. Every fold is a **›** with words saying

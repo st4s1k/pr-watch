@@ -75,7 +75,7 @@ fn the_view_lists_the_repos_the_groups_and_the_rules_by_kind_with_the_highest_fi
     );
     assert_eq!(
         view["groups"],
-        json!([{"name": "core", "logins": ["ann", "bob"]}])
+        json!([{"name": "core", "logins": ["ann", "bob"], "repos": [], "default": false}])
     );
     assert_eq!(
         rows(&view, "authors"),
@@ -513,4 +513,47 @@ fn environments_lines_save_as_a_list_and_a_bad_line_is_refused() {
     );
     assert_eq!(code, 200);
     assert!(saved(&state_dir)["repos"][1].get("environments").is_none());
+}
+
+#[test]
+fn group_save_sets_repos_and_default() {
+    let state_dir = world("group-repos", &team());
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "core", "name": "team", "logins": ["ann"],
+            "repos": ["acme/web"], "default": true}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    let now = saved(&state_dir);
+    assert_eq!(now["default_reviewer_group"], json!("team"));
+    assert_eq!(now["repos"][1]["reviewer_group"], json!("team"));
+    assert_eq!(
+        answer["view"]["groups"],
+        json!([{"name": "team", "logins": ["ann"], "repos": ["acme/web"], "default": true}])
+    );
+    let (code, answer) = press(
+        &state_dir,
+        &json!({"do": "group.save", "was": "team", "name": "team", "logins": ["ann"],
+            "repos": [], "default": false}),
+    );
+    assert_eq!(code, 200, "{answer}");
+    let now = saved(&state_dir);
+    assert_eq!(now.get("default_reviewer_group"), None, "{now}");
+    assert_eq!(now["repos"][1].get("reviewer_group"), None, "{now}");
+}
+
+#[test]
+fn group_save_repo_in_one_group_only() {
+    let state_dir = world("group-one", &team());
+    for name in ["core", "web"] {
+        let (code, answer) = press(
+            &state_dir,
+            &json!({"do": "group.save", "was": "", "name": name, "logins": ["ann"],
+                "repos": ["acme/web"]}),
+        );
+        assert_eq!(code, 200, "{answer}");
+    }
+    let view = ReposTool::of(&state_dir, None, Err("no gh")).answer();
+    assert_eq!(view["groups"][0]["repos"], json!([]), "{view}");
+    assert_eq!(view["groups"][1]["repos"], json!(["acme/web"]), "{view}");
 }

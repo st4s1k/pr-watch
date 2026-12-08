@@ -4,7 +4,7 @@ The Jira moves, testing statuses and how many sessions work at once. The ticket 
 Also here: **Open groups up to**, **Remind after**, the skill of **Start in my session** and the tickets folder.
 **Your instructions** are in [Settings → AI provider](../ai-provider/README.md#your-instructions).
 Back to [Configuration](../README.md) or the [README](../../../README.md).
-They are **Plan**, **Build**, Fully automatic, Ask for reviewers and Finish in Jira ([Automation](../automation/README.md)).
+They are **Plan**, **Build**, Fully automatic and Finish in Jira ([Automation](../automation/README.md)).
 Their switches are in Settings › Automation. A ticket's card on **My tickets** has its own **Fully automatic**
 ([Using PR Watch → My tickets](../../using/README.md)).
 

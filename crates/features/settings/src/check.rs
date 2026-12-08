@@ -392,6 +392,15 @@ fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
     form.clean.insert("jira_site".into(), json!(site));
     form.check("jira_site", &json!(site));
     form.text("jira_team");
+    let group = form.raw["default_reviewer_group"]
+        .as_str()
+        .filter(|group| !group.is_empty())
+        .map(|group| json!(group));
+    if let Some(group) = group {
+        form.clean.insert("default_reviewer_group".into(), group);
+    } else {
+        form.clean.remove("default_reviewer_group");
+    }
     let refs = form.list("reference_repos");
     if let Some(text) = reference_problem(&refs, git) {
         form.errors.insert("reference_repos".into(), json!(text));

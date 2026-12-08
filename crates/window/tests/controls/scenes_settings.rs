@@ -150,6 +150,21 @@ impl SettingsScenes {
             )
             .shows("Copied"),
             Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
+            Scene::of("Settings › Groups ›", Pane::Settings, Worlds::prs)
+                .after(&[Target::label("Automation"), Target::last("Advanced")])
+                .shows("+ Add group"),
+            Scene::of(
+                "Settings › Add a repo to this group",
+                Pane::Settings,
+                Worlds::prs,
+            )
+            .after(&[
+                Target::label("Repos & rules"),
+                Target::at("Edit", 1),
+                Target::role(Role::ComboBox, "Add a repo to this group"),
+            ])
+            .pressing(Target::role(Role::Button, "acme/web"))
+            .shows("Remove repo acme/web"),
             Scene::of("Settings › Uninstall", Pane::Settings, Worlds::prs)
                 .pressing(Target::label("Uninstall PR Watch"))
                 .asks(Target::last("Uninstall"))

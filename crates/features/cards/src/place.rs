@@ -32,10 +32,6 @@ impl<'a> Place<'a> {
         self.tag.is_some_and(Tag::needs_you)
     }
 
-    pub(crate) fn opens(&self) -> bool {
-        self.needs_you() || (self.section == Section::ReviewRequested && self.tag.is_none())
-    }
-
     pub(crate) fn can_move(&self) -> bool {
         matches!(self.section, Section::ReviewRequested | Section::InReview)
     }

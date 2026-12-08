@@ -32,6 +32,12 @@ pub struct Detail<'a> {
     pub view: MainView,
 }
 
+pub(crate) fn pick_text(ui: &mut Ui, words: &str) {
+    let t = theme::tokens(ui.ctx());
+    ui.add_space(theme::WIDE_GAP);
+    ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
+}
+
 pub(crate) fn criterion(ui: &mut Ui, item: &PlanCriterion) {
     let t = theme::tokens(ui.ctx());
     ui.horizontal_top(|ui| {
@@ -66,10 +72,7 @@ impl Detail<'_> {
         let t = theme::tokens(ui.ctx());
         let (card, mut outs) = Outs::of(&mut *self.state);
         let Some(card) = card else {
-            ui.add_space(theme::WIDE_GAP);
-            ui.vertical_centered(|ui| {
-                ui.label(RichText::new("Pick a pull request in My PRs").color(t.muted))
-            });
+            pick_text(ui, "Pick a pull request in My PRs");
             return None;
         };
 

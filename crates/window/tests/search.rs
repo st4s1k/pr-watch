@@ -693,6 +693,20 @@ fn enter_on_a_pr_opens_it_in_detail() {
 }
 
 #[test]
+fn enter_on_a_pr_while_pr_reviews_is_open_shows_it_on_my_prs() {
+    let mut world = window("pr-from-reviews.json", false);
+    world.harness.state_mut().focus_pane(Pane::Reviews);
+    world.harness.run_steps(2);
+    world.open_popup();
+    world.type_in_the_field("#412");
+    world.press(Key::Enter);
+    let app = world.harness.state();
+    assert_eq!(app.state.selected.as_deref(), Some("api#412"));
+    assert!(app.on_screen(Pane::List), "Detail draws my PR on My PRs");
+    assert!(app.on_screen(Pane::Detail));
+}
+
+#[test]
 fn enter_on_a_setting_opens_settings_on_it() {
     let mut world = window("setting.json", false);
     world.open_popup();

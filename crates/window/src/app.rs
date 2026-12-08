@@ -339,15 +339,18 @@ impl App {
         match found {
             Found::Action(act) => self.act(act),
             Found::Setting(section) => self.open_setting(section),
-            Found::Pr { key, .. } => {
-                self.state.selected = Some(key);
-                self.focus_pane(Pane::Detail);
-            }
+            Found::Pr { key, .. } => self.show_mine(key),
             Found::Ticket(line) => {
                 self.state.tickets.show_row(line.key);
                 self.focus_pane(Pane::Tickets);
             }
         }
+    }
+
+    fn show_mine(&mut self, key: String) {
+        self.state.selected = Some(key);
+        self.focus_pane(Pane::List);
+        self.focus_pane(Pane::Detail);
     }
 
     fn open_setting(&mut self, section: Section) {
@@ -733,8 +736,7 @@ impl App {
             match told {
                 Told::Exit => self.presence.quit(ctx),
                 Told::Heard(Heard::Card(key)) => {
-                    self.state.selected = Some(key);
-                    self.focus_pane(Pane::Detail);
+                    self.show_mine(key);
                     self.presence.show(ctx);
                 }
                 Told::Heard(Heard::Link(url)) => ctx.open_url(egui::OpenUrl::new_tab(url)),
@@ -879,7 +881,10 @@ impl App {
         match go {
             Some(ReviewsGo::Refresh) => self.state.reviews.refresh(&*self.prw),
             Some(ReviewsGo::CheckNow) => self.act(Act::CheckNow),
-            Some(ReviewsGo::Open { key }) => self.state.reviews.flip_open(&key),
+            Some(ReviewsGo::Pick { key }) => {
+                self.state.reviews.pick(&key);
+                self.focus_pane(Pane::Detail);
+            }
             Some(ReviewsGo::Checks { key }) => self.state.reviews.flip_checks(&key),
             Some(ReviewsGo::Card(action)) => self.send_card_action(action),
             Some(ReviewsGo::ReviewNow { key, repo, number }) => {
@@ -918,14 +923,12 @@ impl App {
             }) => {
                 self.state.reviews.show(&key);
                 self.focus_pane(Pane::Reviews);
+                self.focus_pane(Pane::Detail);
             }
             Some(QueueGo::Open {
                 key,
                 opens: QueueOpens::Mine,
-            }) => {
-                self.state.selected = Some(key);
-                self.focus_pane(Pane::Detail);
-            }
+            }) => self.show_mine(key),
             Some(QueueGo::Card(action)) => self.send_card_action(action),
             Some(QueueGo::Copy(prompt)) => ctx.copy_text(prompt),
             Some(QueueGo::Ask(ask)) => self.state.asking = Some(ask),

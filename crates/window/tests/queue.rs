@@ -238,15 +238,17 @@ fn a_press_that_was_answered_reads_the_queue_again() {
 }
 
 #[test]
-fn a_click_on_a_row_of_others_opens_its_card_in_pr_reviews() {
+fn a_click_on_a_row_of_others_picks_it_in_detail() {
     let (prw, _) = Watching::new();
     let mut harness = queue_window("queue-open-theirs.json", prw);
     harness.get_by_label(WAITS).click();
     harness.run_steps(4);
     assert!(shown(&harness, Pane::Reviews));
+    assert_eq!(harness.state().state.reviews.picked(), Some("web#78"));
+    assert!(shown(&harness, Pane::Detail));
     assert!(
-        harness.state().state.reviews.is_open("web#78"),
-        "its card is open there"
+        !shown(&harness, Pane::Queue),
+        "Detail takes the queue's place"
     );
 }
 
@@ -324,10 +326,14 @@ fn a_press_on_the_heading_of_a_band_a_click_opened_folds_it_again() {
 fn a_click_on_a_row_of_yours_selects_it_in_detail() {
     let (prw, _) = Watching::new();
     let mut harness = queue_window("queue-open-mine.json", prw);
+    harness.state_mut().focus_pane(Pane::Reviews);
+    harness.state_mut().focus_pane(Pane::Queue);
+    harness.run_steps(4);
     assert!(!shown(&harness, Pane::Detail));
     harness.get_by_label(YOURS).click();
     harness.run_steps(4);
     assert_eq!(harness.state().state.selected.as_deref(), Some("api#5"));
+    assert!(shown(&harness, Pane::List), "Detail draws my PR on My PRs");
     assert!(shown(&harness, Pane::Detail));
 }
 
@@ -512,6 +518,10 @@ fn a_move_says_moving_in_its_row_until_the_answer() {
     buttons(&harness, "Move down")[0].click();
     harness.run_steps(2);
     assert_eq!(posts(&seen).len(), 1);
+    assert!(
+        shown(&harness, Pane::Queue),
+        "a click on a greyed arrow is no click on the row"
+    );
 
     let press = seen.lock().unwrap().held_tools.remove(0);
     press.send(Watching::tool_done("/api/action")).unwrap();

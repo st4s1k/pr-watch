@@ -2154,10 +2154,6 @@ mod my_prs_band {
                 .ends_with("/acme/orders/pull/301"),
             "{row}"
         );
-        assert!(
-            band["closed"].is_boolean(),
-            "a band says whether its cards open on a click: {band}"
-        );
         let card = &row["card"];
         assert!(card["pills"].is_array(), "a row carries its card: {row}");
         assert!(

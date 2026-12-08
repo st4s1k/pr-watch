@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A click on a teammate's PR in PR reviews opens it in Detail
+- **Changed** A click on a teammate's PR in PR reviews shows it in Detail. No card opens under the row.
+- **Changed** No card opens by itself any more. The row's tag and "need you" still say which PRs wait for you.
+- **Changed** Detail takes the place of the Review queue. The `Review queue` button brings the queue back.
+- **Changed** A click on a Review queue row shows its PR in Detail.
+- **Fixed** A click on a greyed move arrow in the Review queue no longer opens the row.
+
 ### A selected log box's outline ends at the log's last line
 
 - **Fixed** Nothing changes for you in PR Watch, only on the devboard. The outline of a selected short log ran down

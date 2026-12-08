@@ -39,7 +39,7 @@ fn pr(number: u32, turn: &str) -> Value {
     json!({
         "repo": "api", "number": number, "title": format!("PR {number}"),
         "url": format!("https://github.com/acme/api/pull/{number}"), "section": section,
-        "tag": tag, "needsYou": needs, "opens": needs, "move": true,
+        "tag": tag, "needsYou": needs, "move": true,
         "reason": "waits", "activeAt": "2026-11-23T10:00:00Z", "author": "lena", "authorName": "Lena Kim",
         "lines": number * 10, "ci": {"state": "green"}, "queued": null, "background": null, "lock": null,
         "liveLock": false,

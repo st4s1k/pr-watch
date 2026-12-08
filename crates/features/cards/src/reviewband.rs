@@ -58,7 +58,7 @@ impl ReviewBand {
         json!({
             "name": id, "title": section.title(), "count": rows.len(), "needs": needs,
             "said": if rows.is_empty() { CALM } else { section.said() }, "empty": section.empty(),
-            "folded": section.folded(), "closed": true, "rows": rows,
+            "folded": section.folded(), "rows": rows,
         })
     }
 

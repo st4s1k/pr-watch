@@ -18,6 +18,7 @@ use prw_window::merged::Which;
 use prw_window::mergedstate::MergedState;
 use prw_window::myprs::MyPrs;
 use prw_window::pending::Pending;
+use prw_window::reviewdetail::ReviewDetail;
 use prw_window::reviews::{CardTone, ReviewsState, Said};
 use prw_window::reviewspane::ReviewsPane;
 use prw_window::rowroom::RowRoom;
@@ -41,7 +42,7 @@ struct ReviewsFixture {
 }
 
 impl ReviewsFixture {
-    fn new(open_card: Option<&str>, tag_on_first: bool) -> Self {
+    fn new(picked: Option<&str>, tag_on_first: bool) -> Self {
         fix_clock();
         let mut world = cards_world();
         if tag_on_first {
@@ -53,8 +54,8 @@ impl ReviewsFixture {
         }
         let mut reviews = ReviewsState::default();
         reviews.answer = Some(world);
-        if let Some(key) = open_card {
-            reviews.flip_open(key);
+        if let Some(key) = picked {
+            reviews.pick(key);
         }
         Self {
             reviews,
@@ -62,6 +63,27 @@ impl ReviewsFixture {
             merged: MergedState::default(),
             pending: Pending::default(),
         }
+    }
+
+    fn pane(&mut self, ui: &mut egui::Ui) {
+        ReviewsPane {
+            state: &self.reviews,
+            folds: &mut self.folds,
+            merged: &self.merged,
+        }
+        .ui(ui);
+    }
+
+    fn detail(&self, ui: &mut egui::Ui) {
+        let row = self.reviews.picked_row().expect("a picked row");
+        ReviewDetail {
+            row,
+            card: row.card.as_ref(),
+            all_checks: false,
+            refused: None,
+            pending: &self.pending,
+        }
+        .show(ui);
     }
 }
 
@@ -229,13 +251,7 @@ fn stages_sits_at_the_right_end_of_line_two() {
         .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
-                ReviewsPane {
-                    state: &f.reviews,
-                    folds: &mut f.folds,
-                    merged: &f.merged,
-                    pending: &f.pending,
-                }
-                .ui(ui);
+                f.pane(ui);
             },
             fixture,
         );
@@ -276,13 +292,7 @@ fn titles_line_up_in_open_and_closed_bands() {
         .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
-                ReviewsPane {
-                    state: &f.reviews,
-                    folds: &mut f.folds,
-                    merged: &f.merged,
-                    pending: &f.pending,
-                }
-                .ui(ui);
+                f.pane(ui);
             },
             fixture,
         );
@@ -359,7 +369,7 @@ fn a_row_title_ends_before_its_status() {
 }
 
 #[test]
-fn a_card_bar_wraps_inside_the_card() {
+fn the_button_bar_wraps_inside_detail() {
     let fixture = ReviewsFixture::new(Some("api#209"), false);
     let width = 360.0;
 
@@ -368,19 +378,13 @@ fn a_card_bar_wraps_inside_the_card() {
         .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
-                ReviewsPane {
-                    state: &f.reviews,
-                    folds: &mut f.folds,
-                    merged: &f.merged,
-                    pending: &f.pending,
-                }
-                .ui(ui);
+                f.detail(ui);
             },
             fixture,
         );
     harness.run();
 
-    let limit = width - theme::PAD + 0.5;
+    let limit = width - f32::from(theme::DETAIL_PAD_X) + 0.5;
     for label in [
         "Approve again",
         "Review now",
@@ -393,7 +397,7 @@ fn a_card_bar_wraps_inside_the_card() {
             let rect = node.rect();
             assert!(
                 rect.max.x <= limit,
-                "card bar button '{label}' {rect:?} overflows right edge {limit}"
+                "bar button '{label}' {rect:?} overflows right edge {limit}"
             );
         }
         assert!(count > 0, "expected at least one '{label}' button");
@@ -409,13 +413,7 @@ fn a_linked_pill_shows_the_pointing_hand() {
         .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
-                ReviewsPane {
-                    state: &f.reviews,
-                    folds: &mut f.folds,
-                    merged: &f.merged,
-                    pending: &f.pending,
-                }
-                .ui(ui);
+                f.detail(ui);
             },
             fixture,
         );
@@ -508,19 +506,21 @@ fn narrow_panes_pictures() {
         );
         save_picture(
             folder,
-            &format!("reviews-open-{suffix}.png"),
+            &format!("reviews-picked-{suffix}.png"),
             egui::vec2(640.0, 900.0),
             dark,
             ReviewsFixture::new(Some("api#209"), true),
             |ui, f| {
-                ReviewsPane {
-                    state: &f.reviews,
-                    folds: &mut f.folds,
-                    merged: &f.merged,
-                    pending: &f.pending,
-                }
-                .ui(ui);
+                f.pane(ui);
             },
+        );
+        save_picture(
+            folder,
+            &format!("reviews-detail-320-{suffix}.png"),
+            egui::vec2(320.0, 600.0),
+            dark,
+            ReviewsFixture::new(Some("api#209"), true),
+            |ui, f| f.detail(ui),
         );
     }
 }

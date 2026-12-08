@@ -28,7 +28,6 @@
  "repos[].prs[].section=review_requested|in_review|approved|draft|not_reviewed",
  "repos[].prs[].tag",
  "repos[].prs[].needsYou",
- "repos[].prs[].opens",
  "repos[].prs[].move",
  "repos[].prs[].stops",
  "repos[].prs[].reason",

@@ -1,3 +1,4 @@
+use crate::detail::pick_text;
 use crate::inplace::InPlace;
 use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
@@ -8,63 +9,100 @@ use crate::reviews::{
 };
 use crate::reviewspane::ReviewsGo;
 use crate::running::{PrOf, Running};
-use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, Stroke, Ui};
-use num_traits::ToPrimitive;
+use eframe::egui::{self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Ui};
 use prw_ui::spin::Spin;
-use prw_ui::{parts, theme, widgets};
+use prw_ui::widgets::{self, selectable};
+use prw_ui::{controls, parts, theme};
 
-pub struct ReviewCardView<'a> {
+pub struct ReviewDetail<'a> {
     pub row: &'a ReviewRow,
-    pub card: &'a ReviewCard,
+    pub card: Option<&'a ReviewCard>,
     pub all_checks: bool,
     pub refused: Option<&'a str>,
     pub pending: &'a Pending,
 }
 
-impl ReviewCardView<'_> {
+impl ReviewDetail<'_> {
+    pub fn empty(ui: &mut Ui) {
+        pick_text(ui, "Pick a pull request in PR reviews");
+    }
+
     pub fn show(&self, ui: &mut Ui) -> Option<ReviewsGo> {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
         let mut go = None;
-        let left = ReviewRowView::text_left().to_i8().unwrap_or(i8::MAX);
-        let frame = Frame::new().inner_margin(Margin {
-            left,
-            right: theme::PAD_MARGIN,
-            top: theme::NO_MARGIN,
-            bottom: theme::ROW_MARGIN,
-        });
-        let shown = frame.show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.spacing_mut().item_spacing = egui::vec2(theme::SMALL_GAP, theme::ROW_GAP);
-            self.body(ui, &mut go);
-        });
-        let rect = shown.response.rect;
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.hair),
-        );
+        let margin = Margin::symmetric(theme::DETAIL_PAD_X, theme::DETAIL_PAD_Y);
+        ScrollArea::vertical()
+            .id_salt(("review_detail", &self.row.key))
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                Frame::new().inner_margin(margin).show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
+                    ui.spacing_mut().item_spacing = egui::vec2(theme::SMALL_GAP, theme::TIGHT_GAP);
+                    self.head(ui);
+                    if let Some(card) = self.card {
+                        ui.add_space(theme::ROW_GAP);
+                        ui.spacing_mut().item_spacing.y = theme::SECTION_GAP;
+                        self.body(ui, card, &mut go);
+                    }
+                });
+            });
         go
     }
 
-    fn body(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+    fn head(&self, ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
-        let (card, row) = (self.card, self.row);
+        let row = self.row;
+        if !row.title.is_empty() {
+            ui.add(selectable(
+                RichText::new(&row.title).font(theme::semibold(theme::TITLE)),
+            ));
+        }
+        let link = format!("{} #{} ↗", row.repo, row.number);
+        if row.url.is_empty() {
+            ui.add(selectable(RichText::new(link).color(t.blue)));
+        } else {
+            controls::web_link(ui, &link, &row.url);
+        }
+        let by = row.by().map(|by| format!("by {by}"));
+        let pieces: Vec<String> = [by, row.size()].into_iter().flatten().collect();
+        let tag = ReviewRowView::tag(row);
+        if pieces.is_empty() && tag.is_none() {
+            return;
+        }
+        ui.add_space(theme::TIGHT_GAP);
+        Sides::new().shrink_left().truncate().show(
+            ui,
+            |ui| {
+                if !pieces.is_empty() {
+                    ui.add(selectable(RichText::new(pieces.join(" · ")).color(t.muted)));
+                }
+            },
+            |ui| {
+                if let Some(tag) = tag {
+                    ReviewRowView::tag_pill(ui, tag);
+                }
+            },
+        );
+    }
+
+    fn body(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
+        let t = theme::tokens(ui.ctx());
+        let row = self.row;
         if !card.notes.is_empty() {
             ui.label(RichText::new(&card.notes).color(t.muted));
         }
         if let Some(run) = &card.run {
             Self::said_line(ui, &run.meta);
         }
-        self.pills(ui, go);
-        self.waits(ui, go);
+        self.pills(ui, card, go);
+        self.waits(ui, card, go);
         Self::said_line(ui, &card.session);
         if !card.gone.is_empty() {
             ui.label(RichText::new(&card.gone).color(t.amber));
         }
         Self::said_line(ui, &card.line);
         Self::stops(ui, &card.stops);
-        self.bar(ui, go);
+        self.bar(ui, card, go);
         if let Some(run) = &card.run {
             let (mut asking, mut watch) = (None, None);
             let on = PrOf {
@@ -86,9 +124,9 @@ impl ReviewCardView<'_> {
         }
     }
 
-    fn waits(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+    fn waits(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
         let t = theme::tokens(ui.ctx());
-        if let Some(line) = &self.card.queued {
+        if let Some(line) = &card.queued {
             self.queued(ui, line, go);
         } else if let Some(why) = self.refused {
             ui.label(RichText::new(why).color(t.red));
@@ -113,8 +151,8 @@ impl ReviewCardView<'_> {
         });
     }
 
-    fn bar(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
-        let (card, row) = (self.card, self.row);
+    fn bar(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
+        let row = self.row;
         let words = card.approve.is_some()
             || card.go.is_some()
             || card.resume.is_some()
@@ -144,8 +182,8 @@ impl ReviewCardView<'_> {
                     *go = Some(ReviewsGo::Card(action));
                 }
             }
-            self.review_resume(ui, go);
-            self.review_now(ui, go);
+            self.review_resume(ui, card, go);
+            self.review_now(ui, card, go);
             self.busy().reason(ui);
             if let Some(quiet) = &card.quiet {
                 let action = CardAction::Press {
@@ -184,8 +222,8 @@ impl ReviewCardView<'_> {
         });
     }
 
-    fn review_resume(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
-        let Some(press) = &self.card.resume else {
+    fn review_resume(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
+        let Some(press) = &card.resume else {
             return;
         };
         let action = CardAction::ReviewResume {
@@ -205,11 +243,11 @@ impl ReviewCardView<'_> {
         }
     }
 
-    fn review_now(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
+    fn review_now(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
         if self.busy().draw(ui) || InPlace::of(self.pending, &self.now()).draw(ui) {
             return;
         }
-        let Some(press) = &self.card.go else { return };
+        let Some(press) = &card.go else { return };
         if press.off {
             let drawn = ui.add_enabled_ui(false, |ui| widgets::link(ui, &press.words, false));
             drawn.inner.on_disabled_hover_text(&press.tip);
@@ -243,8 +281,7 @@ impl ReviewCardView<'_> {
         )
     }
 
-    fn pills(&self, ui: &mut Ui, go: &mut Option<ReviewsGo>) {
-        let card = self.card;
+    fn pills(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
         if card.pills.is_empty() {
             return;
         }

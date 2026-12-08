@@ -280,22 +280,6 @@ pub struct ReviewCard {
 }
 
 impl ReviewCard {
-    pub fn is_empty(&self) -> bool {
-        self.pills.is_empty()
-            && self.notes.is_empty()
-            && self.line.is_empty()
-            && self.session.is_empty()
-            && self.gone.is_empty()
-            && self.approve.is_none()
-            && self.run.is_none()
-            && self.did.is_none()
-            && self.go.is_none()
-            && self.resume.is_none()
-            && self.queued.is_none()
-            && self.quiet.is_none()
-            && self.stops.is_empty()
-    }
-
     pub fn pill_line(&self, all: bool) -> Vec<PillItem<'_>> {
         let last_folded = self.pills.iter().rposition(|pill| pill.folded);
         let mut line = Vec::new();
@@ -356,8 +340,6 @@ pub struct ReviewRow {
     pub checks: Checks,
     pub pass: Option<PassState>,
     pub tag: Option<Said>,
-    #[serde(rename = "opens", deserialize_with = "null_default")]
-    pub opens_by_itself: bool,
     #[serde(rename = "canMove", deserialize_with = "null_default")]
     pub can_move: bool,
     pub card: Option<ReviewCard>,
@@ -386,10 +368,6 @@ impl ReviewRow {
     pub fn label(&self) -> String {
         format!("{}, #{}, {}", self.title, self.number, self.words)
     }
-
-    pub fn opens(&self) -> bool {
-        self.card.as_ref().is_some_and(|card| !card.is_empty())
-    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -409,8 +387,6 @@ pub struct ReviewBand {
     pub empty: String,
     #[serde(deserialize_with = "null_default")]
     pub folded: bool,
-    #[serde(deserialize_with = "null_default")]
-    pub closed: bool,
     #[serde(deserialize_with = "null_default")]
     pub rows: Vec<ReviewRow>,
 }
@@ -450,9 +426,13 @@ impl Reviews {
         self.band.bands.iter().map(|band| band.count).sum()
     }
 
-    pub fn card_of(&self, key: &str) -> Option<&ReviewCard> {
+    pub fn row_of(&self, key: &str) -> Option<&ReviewRow> {
         let mut rows = self.band.bands.iter().flat_map(|band| &band.rows);
-        rows.find(|row| row.key == key)?.card.as_ref()
+        rows.find(|row| row.key == key)
+    }
+
+    pub fn card_of(&self, key: &str) -> Option<&ReviewCard> {
+        self.row_of(key)?.card.as_ref()
     }
 }
 
@@ -463,8 +443,7 @@ pub struct ReviewsState {
     pub answer: Option<Reviews>,
     pub failed: Option<String>,
     reading: Option<Reading>,
-    opened: HashSet<String>,
-    closed_by_hand: HashSet<String>,
+    picked: Option<String>,
     all_checks: HashSet<String>,
     shown_bands: RefCell<HashSet<String>>,
     reveal: Option<String>,
@@ -538,35 +517,20 @@ impl ReviewsState {
         self.refresh(prw);
     }
 
-    fn default_open(&self, key: &str) -> bool {
-        self.answer.as_ref().is_some_and(|answer| {
-            answer.band.bands.iter().any(|band| {
-                band.rows
-                    .iter()
-                    .any(|row| row.key == key && (!band.closed || row.opens_by_itself))
-            })
-        })
+    pub fn pick(&mut self, key: &str) {
+        self.picked = Some(key.to_string());
     }
 
-    pub fn is_open_row(&self, band: &ReviewBand, row: &ReviewRow) -> bool {
-        if !band.closed || row.opens_by_itself {
-            !self.closed_by_hand.contains(&row.key)
-        } else {
-            self.opened.contains(&row.key)
-        }
+    pub fn picked(&self) -> Option<&str> {
+        self.picked.as_deref()
     }
 
-    pub fn is_open(&self, key: &str) -> bool {
-        if self.default_open(key) {
-            !self.closed_by_hand.contains(key)
-        } else {
-            self.opened.contains(key)
-        }
+    pub fn picked_row(&self) -> Option<&ReviewRow> {
+        self.answer.as_ref()?.row_of(self.picked()?)
     }
 
     pub fn show(&mut self, key: &str) {
-        self.opened.insert(key.to_string());
-        self.closed_by_hand.remove(key);
+        self.pick(key);
         self.reveal = Some(key.to_string());
         self.scroll_to.set(None);
         self.again = true;
@@ -601,25 +565,13 @@ impl ReviewsState {
         mine
     }
 
-    pub fn flip_open(&mut self, key: &str) {
-        if self.default_open(key) {
-            Self::flip(&mut self.closed_by_hand, key);
-        } else {
-            Self::flip(&mut self.opened, key);
-        }
-    }
-
     pub fn shows_all_checks(&self, key: &str) -> bool {
         self.all_checks.contains(key)
     }
 
     pub fn flip_checks(&mut self, key: &str) {
-        Self::flip(&mut self.all_checks, key);
-    }
-
-    fn flip(keys: &mut HashSet<String>, key: &str) {
-        if !keys.remove(key) {
-            keys.insert(key.to_string());
+        if !self.all_checks.remove(key) {
+            self.all_checks.insert(key.to_string());
         }
     }
 }

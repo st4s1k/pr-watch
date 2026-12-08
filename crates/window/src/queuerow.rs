@@ -213,6 +213,7 @@ impl QueueRowView<'_> {
                 .id_salt(("queue-moves", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::NO_GAP;
+        child.interact(strip, child.scope_id().with("no-row-click"), Sense::click());
         let moving = Control::Queue("move".into());
         if InPlace::at(self.pending, moving, self.row.key.clone()).draw(&mut child) {
             return;

@@ -47,7 +47,7 @@ counts as its busy worker, and the queued row says which session it waits for.
   own: it cannot be dragged, and Go first does not move it. The menu-bar panel does the same: one row per PR, the
   job behind it named in the row's tooltip. A short pass waits for an earlier pass's window only while someone has it
   open or it owes your session an answer; an idle one closes for it.
-- A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
+- A click on a row shows its PR in **Detail**.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".
 - Each pass works in a folder of its own (`jobs/<id>`), where it reads code with `prw read code`. A repo with
@@ -82,6 +82,6 @@ counts as its busy worker, and the queued row says which session it waits for.
 - **PR reviews** stands first, then **My PRs**. Each has a line with its workers ("2 workers · 1 busy"). The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
 - A row has its mark in one column. That is the place, a spinner while the review runs, or two amber bars while a Pause holds it. Beside it stand the PR, why it waits, and the grey "Next:" lines of its later jobs.
 - A review that runs has **Pause** (**Resume** once paused) and **Stop** at the right. Stop asks first. A pass a limit holds has **Copy as prompt** and **Open in my session**. A press says *Pausing…*, *Resuming…*, *Stopping…* or *Opening…* at once, dim, until the answer comes.
-- A click on a row shows its card. A PR of someone else shows in PR reviews: its band opens if it was folded, and the list scrolls to the card. A PR of yours shows in Detail. A pass with no card yet only reads.
+- A click on a row shows its PR in **Detail**, which takes the queue's place. For a PR of someone else, **PR reviews** shows too. Its band opens if it was folded, and the list scrolls to its row. A pass with no card yet only reads.
 - The notes under the list say why nothing starts and how many passes ran today. The two items at the right of the status bar say each queue's state ("PR reviews: 1 running, 2 workers"). A click on one opens **PR reviews** with the **Review queue** panel.
 - The workers' **−** and **+**, your own order and **Reset to automatic order** are not in the window yet. The page has them.

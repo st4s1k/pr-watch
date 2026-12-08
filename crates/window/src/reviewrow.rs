@@ -1,4 +1,4 @@
-use crate::reviews::{Checks, ReviewRow};
+use crate::reviews::{Checks, ReviewRow, Said};
 use crate::rowactions::RowAction;
 use eframe::egui::{
     self, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role, Sense, Stroke,
@@ -18,8 +18,7 @@ pub struct Painted {
 pub struct ReviewRowView<'a> {
     pub row: &'a ReviewRow,
     pub now: i64,
-    pub caret: Option<bool>,
-    pub joined: bool,
+    pub picked: bool,
 }
 
 impl ReviewRowView<'_> {
@@ -32,33 +31,22 @@ impl ReviewRowView<'_> {
         let t = theme::tokens(ui.ctx());
         let row = self.row;
         let high = theme::ROW * LINES;
-        let sense = match self.caret {
-            Some(_) => Sense::click(),
-            None => Sense::hover(),
-        };
         let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), high), sense);
-        response.widget_info(|| match self.caret {
-            Some(open) => WidgetInfo::selected(Role::Button, true, open, row.label()),
-            None => WidgetInfo::labeled(Role::Label, true, row.label()),
-        });
-        if response.hovered() {
+            ui.allocate_exact_size(egui::vec2(ui.available_width(), high), Sense::click());
+        response.widget_info(|| WidgetInfo::selected(Role::Button, true, self.picked, row.label()));
+        if self.picked {
+            ui.painter().rect_filled(rect, 0.0, t.selected);
+        } else if response.hovered() {
             ui.painter().rect_filled(rect, 0.0, t.hover);
         }
-        if !self.joined {
-            ui.painter().hline(
-                rect.x_range(),
-                rect.bottom(),
-                Stroke::new(theme::KIT_STROKE, t.hair),
-            );
-        }
+        ui.painter().hline(
+            rect.x_range(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.hair),
+        );
         let first = rect.top() + theme::ROW / 2.0;
         let second = first + theme::ROW;
         let mark_at = rect.left() + theme::PAD + theme::CARET + theme::CARET / 2.0;
-        if let Some(open) = self.caret {
-            let caret_at = rect.left() + theme::PAD + theme::CARET / 2.0;
-            widgets::caret(ui, Pos2::new(caret_at, first), open);
-        }
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
         let left = rect.left() + Self::text_left();
         let right = rect.right() - theme::PAD;
@@ -78,8 +66,19 @@ impl ReviewRowView<'_> {
         Painted { response, stages }
     }
 
+    pub(crate) fn tag(row: &ReviewRow) -> Option<&Said> {
+        row.tag.as_ref().filter(|tag| !tag.words.is_empty())
+    }
+
+    pub(crate) fn tag_pill(ui: &mut Ui, tag: &Said) {
+        let drawn = parts::pill(ui, &tag.words, tag.tone.pill(), false);
+        if !tag.tip.is_empty() {
+            drawn.on_hover_text(&tag.tip);
+        }
+    }
+
     fn tag_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> f32 {
-        let Some(tag) = self.row.tag.as_ref().filter(|tag| !tag.words.is_empty()) else {
+        let Some(tag) = Self::tag(self.row) else {
             return right;
         };
         let half = theme::ROW / 2.0;
@@ -91,10 +90,7 @@ impl ReviewRowView<'_> {
                 .id_salt(("review-tag", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        let drawn = parts::pill(&mut child, &tag.words, tag.tone.pill(), false);
-        if !tag.tip.is_empty() {
-            drawn.on_hover_text(&tag.tip);
-        }
+        Self::tag_pill(&mut child, tag);
         child.min_rect().left() - theme::WIDE_GAP
     }
 

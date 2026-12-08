@@ -14,10 +14,12 @@ fn append(file: &str, note: &str) -> Value {
     bash(&format!("date; cat >> dev/{file} <<'EOF'\n\n{note}\nEOF"))
 }
 
+const ADVICE: &str = "write the line with Bash and take its time from `date` in the same command: t=$(date '+%H:%M'), then \"- $t ...\" in an unquoted heredoc.";
+
 fn blocked(hook: &Value, now: DateTime, time: &str, clock: &str) {
     let reason =
         Guard::refusal_at(hook, now).unwrap_or_else(|| panic!("{time} at {clock} was allowed"));
-    let want = format!("{time} is later than now ({clock}): run date in a call of its own, then write the note with the time it printed.");
+    let want = format!("{time} is later than now ({clock}): {ADVICE}");
     assert_eq!(reason, want);
 }
 
@@ -201,4 +203,68 @@ fn a_note_into_the_new_topics_folder_is_read_too() {
         "date; cat >> ~/.pr-watch-dev/topics/x.md <<'EOF'\n\n## Notes (2026-11-05 22:27)\nEOF",
     );
     blocked(&note, at(2026, 11, 5, 22, 20), "2026-11-05 22:27", "22:20");
+}
+
+const AWAY: &str = "~/.pr-watch-dev/topics/away.md";
+
+fn typed(cmd: &str) {
+    let reason = Guard::refusal_at(&bash(cmd), at(2026, 12, 7, 22, 37))
+        .unwrap_or_else(|| panic!("allowed: {cmd}"));
+    assert_eq!(
+        reason,
+        format!("topic-time: 22:41 is typed by hand: {ADVICE}")
+    );
+}
+
+fn passes(cmd: &str) {
+    assert_eq!(
+        Guard::refusal_at(&bash(cmd), at(2026, 12, 7, 22, 37)),
+        None,
+        "{cmd}"
+    );
+}
+
+#[test]
+fn a_heredoc_append_with_a_typed_time_is_refused() {
+    let note = "- 22:41 Found: the watch is blind, it's late";
+    typed(&format!("cat >> {AWAY} <<'EOF'\n{note}\nEOF"));
+    typed(&format!("cat <<EOF >>{AWAY}\n{note}\nEOF"));
+    typed(&format!("tee -a {AWAY} <<'EOF'\n{note}\nEOF"));
+    typed(&format!("f={AWAY}; cat >> \"$f\" <<'EOF'\n{note}\nEOF"));
+}
+
+#[test]
+fn a_time_taken_from_date_passes() {
+    passes(&format!(
+        "t=$(date '+%H:%M'); cat >> {AWAY} <<EOF\n- $t Found: the watch is blind\nEOF"
+    ));
+    passes(&format!("echo \"- $(date +%H:%M) Found\" >> {AWAY}"));
+}
+
+#[test]
+fn a_time_inside_the_text_of_a_topic_line_passes() {
+    passes(&format!(
+        "cat >> {AWAY} <<'EOF'\n- Found at 22:41: the watch is blind\nEOF"
+    ));
+    passes(&format!("sed -i '' 's/- 22:30 old/- 22:30 new/' {AWAY}"));
+    passes(&format!("grep -- '- 22:30 ' {AWAY}"));
+}
+
+#[test]
+fn a_typed_time_written_elsewhere_passes() {
+    passes("cat >> ~/notes/away.md <<'EOF'\n- 22:30 Found\nEOF");
+    passes(&format!(
+        "cat {AWAY}; echo '- 22:30 Found' >> ~/notes/away.md"
+    ));
+    passes(&format!(
+        "cat >> ~/notes/a.md <<'EOF'\necho '- 22:30 x' >> {AWAY}\nEOF"
+    ));
+}
+
+#[test]
+fn an_echo_a_printf_and_a_sed_insert_with_a_typed_time_are_refused() {
+    typed(&format!("echo '- 22:41 Found' >> {AWAY}"));
+    typed(&format!("printf '\\n- 22:41 Found\\n' >> {AWAY}"));
+    typed(&format!("sed -i '' '3i\\\n- 22:41 Found\n' {AWAY}"));
+    typed(&format!("sed -i '/Found/a - 22:41 Found' {AWAY}"));
 }

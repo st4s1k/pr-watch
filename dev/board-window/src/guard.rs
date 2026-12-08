@@ -1,4 +1,4 @@
-use jiff::civil::{Date, DateTime};
+use jiff::civil::DateTime;
 use regex::Regex;
 use serde_json::Value;
 
@@ -15,7 +15,8 @@ pub const RULES: &[(&str, &str)] = &[
     ("agent-max", "an agent at effort max on Sonnet or Opus. A plan or a decision runs on Fable at high. Research (a dig, a search, a review) runs on Opus at xhigh, and so does any work while Fable is at its limit"),
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
-    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: run date in a call of its own (guard.rs)"),
+    ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: take the time from `date` in the same command (notetime.rs)"),
+    ("topic-time", "a line added to a file under ~/.pr-watch-dev/topics/ that starts with a time typed by hand: take it from `date` in the same command (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
 ];
 
@@ -29,8 +30,8 @@ impl Guard {
     pub fn refusal_at(hook: &Value, now: DateTime) -> Option<String> {
         let (tool, input) = crate::devchat::DevChat::tool_and_input(hook)?;
         let text = |k: &str| input.get(k).and_then(Value::as_str);
-        if let Some(late) = note_time(&tool, &input, now) {
-            return Some(late);
+        if let Some(said) = crate::notetime::refusal(&tool, &input, now) {
+            return Some(said);
         }
         match tool.as_str() {
             "Bash" | "run_command" => bash(text("command").or_else(|| text("CommandLine"))?),
@@ -207,7 +208,7 @@ fn pkill_wide(words: &[String]) -> Option<String> {
     })
 }
 
-fn segments(cmd: &str) -> Vec<Vec<String>> {
+pub(crate) fn segments(cmd: &str) -> Vec<Vec<String>> {
     let (mut out, mut words, mut word) = (Vec::new(), Vec::new(), String::new());
     let (mut quote, mut has_word) = (None::<char>, false);
     let end_word = |words: &mut Vec<String>, word: &mut String, has: &mut bool| {
@@ -242,86 +243,4 @@ fn stdin_script(cmd: &str) -> bool {
     let re = lazy_regex::regex!(r"(?m)(?:^|[;&(])\s*(?:python3?|node|perl|ruby)\s+-(?:\s|$)(.*)$");
     let fed = re.captures_iter(cmd).all(|c| c[1].contains('<'));
     !fed
-}
-
-const SLACK_MINUTES: i32 = 5;
-const SLACK: jiff::SignedDuration = jiff::SignedDuration::from_mins(SLACK_MINUTES as i64);
-
-fn heads() -> [&'static Regex; 4] {
-    [
-        lazy_regex::regex!(
-            r"^- (?P<h>\d{2}):(?P<m>\d{2})(?: \((?P<d>\d{4}-\d{2}-\d{2})\))?(?:[.,\s]|$)"
-        ),
-        lazy_regex::regex!(r"^##.*\((?P<d>\d{4}-\d{2}-\d{2}) (?P<h>\d{2}):(?P<m>\d{2})\)"),
-        lazy_regex::regex!(r"Opened: (?P<d>\d{4}-\d{2}-\d{2}) (?P<h>\d{2}):(?P<m>\d{2})"),
-        lazy_regex::regex!(
-            r"^(?:- )?\w[^()>]{0,60}?\((?P<d>\d{4}-\d{2}-\d{2}) (?P<h>\d{2}):(?P<m>\d{2})\)"
-        ),
-    ]
-}
-
-fn note_time(tool: &str, input: &Value, now: DateTime) -> Option<String> {
-    let text = |k: &str| input.get(k).and_then(Value::as_str);
-    let (target, bodies): (&str, Vec<&str>) = match tool {
-        "Bash" | "run_command" => {
-            let cmd = text("command").or_else(|| text("CommandLine"))?;
-            (cmd, vec![cmd])
-        }
-        "Write" | "write_file" => (
-            text("file_path").or_else(|| text("Path"))?,
-            vec![text("content").or_else(|| text("Content"))?],
-        ),
-        "Edit" | "edit_file" => {
-            let path = text("file_path").or_else(|| text("Path"))?;
-            let mut list: Vec<&str> = text("new_string")
-                .or_else(|| text("Replacement"))
-                .into_iter()
-                .collect();
-            if let Some(edits) = input.get("Edits").and_then(Value::as_array) {
-                list.extend(
-                    edits
-                        .iter()
-                        .filter_map(|e| e.get("Replacement").and_then(Value::as_str)),
-                );
-            }
-            if list.is_empty() {
-                return None;
-            }
-            (path, list)
-        }
-        _ => return None,
-    };
-    if !["dev/topics/", "dev/memory/", ".pr-watch-dev/topics/"]
-        .iter()
-        .any(|d| target.contains(d))
-    {
-        return None;
-    }
-    bodies
-        .into_iter()
-        .flat_map(str::lines)
-        .filter(|l| !l.trim_start().starts_with('>'))
-        .find_map(|line| later_than(line, now))
-}
-
-fn later_than(line: &str, now: DateTime) -> Option<String> {
-    let (hour, minute) = (now.hour(), now.minute());
-    heads().iter().find_map(|re| {
-        let c = re.captures(line)?;
-        let (h, m) = (c["h"].parse::<i8>().ok()?, c["m"].parse::<i8>().ok()?);
-        let date = c.name("d").and_then(|d| d.as_str().parse::<Date>().ok());
-        let ahead = match date {
-            Some(d) => d.at(h, m, 0, 0) > now.date().at(hour, minute, 0, 0) + SLACK,
-            None => (SLACK_MINUTES + 1..=720).contains(
-                &(i32::from(h) * 60 + i32::from(m) - i32::from(hour) * 60 - i32::from(minute)),
-            ),
-        };
-        let time = match date {
-            Some(d) => format!("{d} {h:02}:{m:02}"),
-            None => format!("{h:02}:{m:02}"),
-        };
-        ahead.then(|| {
-            format!("{time} is later than now ({hour:02}:{minute:02}): run date in a call of its own, then write the note with the time it printed.")
-        })
-    })
 }

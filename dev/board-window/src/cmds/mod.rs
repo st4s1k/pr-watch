@@ -1,3 +1,4 @@
+pub mod agentspan;
 pub mod buildcost;
 pub mod check;
 pub mod devedition;
@@ -114,6 +115,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("set-order", "<plan|build> add <source word> | remove|up|down <n>", "the Sources card's Plan order or Build order changed in state/sources.json (the devboard's presses run it); n counts from 1. The source words are api, subscription, antigravity-claude-subscription, antigravity-gemini-subscription, antigravity-claude-api and antigravity-gemini-api."),
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks the session to save progress and run /handover, again after 5 MB more. Never blocks."),
+    ("agent-span", "", "the dev chat's SubagentStop hook: one agent span in state/trace.log, with the agent's turns, tokens, cost and time, read from its transcript."),
     ("reply-check", "", "the dev chat's Stop hook: a pick (\"my pick is\") in the last reply needs \"because\" and \"downside\" in its paragraph or the next, else it exits 2 and says what is missing. Never loops: it nudges once."),
     ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. While the dev mode is not normal, each prompt also carries the mode line; the first prompt after it returns to normal carries a recap line for the away notes. Never blocks."),
     ("buildcost", "[since]", "each runner build session's own time and cost since that answer-file stamp (like 20261007-0148): its stamp, model, how, minutes, main and subagent M units, agent logs, result."),
@@ -320,6 +322,13 @@ pub fn main(args: &[String]) -> i32 {
         "release-mirror" => return Mirror::main(&tools),
         "session-size-reminder" => return SizeReminder::main(&tools),
         "reply-check" => return ReplyCheck::main(),
+        "agent-span" => return agentspan::AgentSpan::main(),
+        "usage" if args[1..] == ["--gate".to_string()] => {
+            return finish(
+                name,
+                Some(usage::gatehook::GateHook::run(&tools, &args[1..])),
+            )
+        }
         "chat-room" => return usage::chatroom::ChatRoom::main(&tools),
         "buildcost" => return BuildCost::main(&tools, &args[1..]),
         "limit-alert" => return LimitAlert::main(&tools),
@@ -375,7 +384,11 @@ pub fn main(args: &[String]) -> i32 {
         "strings" => return Strings::main(&tools, &args[1..]),
         _ => {}
     }
-    match run(&tools, args, board) {
+    finish(name, run(&tools, args, board))
+}
+
+fn finish(name: &str, done: Option<Result<String, Error>>) -> i32 {
+    match done {
         Some(Ok(said)) => {
             if !said.is_empty() {
                 println!("{said}");

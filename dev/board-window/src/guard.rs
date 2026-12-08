@@ -1,3 +1,5 @@
+use crate::held::World;
+use crate::hookspan::HookSpan;
 use jiff::civil::DateTime;
 use regex::Regex;
 use serde_json::Value;
@@ -23,6 +25,27 @@ pub const RULES: &[(&str, &str)] = &[
 pub struct Guard;
 
 impl Guard {
+    pub fn checked(hook: &Value) -> Option<String> {
+        let span = HookSpan::open("guard", Some(hook));
+        let reason = Self::refusal(hook).or_else(|| World::for_message(hook)?.hold(hook));
+        match &reason {
+            Some(why) => {
+                span.verdict("deny");
+                span.rule(Self::rule_of(why));
+            }
+            None => span.verdict("allow"),
+        }
+        reason
+    }
+
+    fn rule_of(reason: &str) -> &'static str {
+        let word = reason.split_once(':').map_or("", |(word, _)| word);
+        RULES
+            .iter()
+            .find(|(name, _)| *name == word)
+            .map_or("held", |(name, _)| name)
+    }
+
     pub fn refusal(hook: &Value) -> Option<String> {
         Self::refusal_at(hook, jiff::Zoned::now().datetime())
     }

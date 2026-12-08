@@ -55,6 +55,14 @@ pub struct Review {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
+pub struct AskEvent {
+    pub login: String,
+    pub at: String,
+    pub removed: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct Said {
     pub by: String,
     pub at: String,
@@ -352,6 +360,7 @@ pub struct Picture {
     pub my_resolved: u32,
     pub approvals: u32,
     pub requested: Vec<String>,
+    pub asks: Vec<AskEvent>,
     pub waits: Vec<String>,
     #[serde(default, with = "OptionId")]
     pub ticket: Option<TicketKey>,

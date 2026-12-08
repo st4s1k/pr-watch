@@ -24,6 +24,7 @@
     {"requestedReviewer": {"__typename": "User", "login": "cy"}},
     {"requestedReviewer": {"__typename": "Team", "slug": "orders-team"}}
   ]},
+  "timelineItems": {"nodes": []},
   "comments": {"totalCount": 2, "nodes": [
     {"id": "C1", "url": "https://x/pull/301#issuecomment-1", "createdAt": "2026-11-01T10:00:00Z",
      "body": "<!-- pr-watch:out-of-date -->\nOut of date.", "isMinimized": false,

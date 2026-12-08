@@ -4,7 +4,7 @@ use testkit::Whole;
 
 use super::Node;
 use crate::answer::Pull;
-use crate::picture::Picture;
+use crate::picture::{AskEvent, Picture};
 
 type Read = (Picture, Option<(prw_types::GitLogin, String)>);
 
@@ -85,6 +85,29 @@ fn an_emptied_comment_list_is_an_error_not_no_comments() {
     let mut node = node();
     node["comments"]["nodes"] = json!([]);
     assert!(read(&node.to_string()).is_none());
+}
+
+#[test]
+fn timeline_requests_become_asks() {
+    let mut node = node();
+    let cy = json!({"__typename": "User", "login": "cy"});
+    node["timelineItems"]["nodes"] = json!([
+        {"__typename": "ReviewRequestedEvent", "createdAt": "2026-11-01T10:00:00Z", "requestedReviewer": cy},
+        {"__typename": "ReviewRequestRemovedEvent", "createdAt": "2026-11-01T11:00:00Z", "requestedReviewer": cy},
+    ]);
+    let (picture, _) = read(&node.to_string()).expect("the picture");
+    let ask = |at: &str, removed| AskEvent {
+        login: "cy".into(),
+        at: at.into(),
+        removed,
+    };
+    assert_eq!(
+        picture.asks,
+        [
+            ask("2026-11-01T10:00:00Z", false),
+            ask("2026-11-01T11:00:00Z", true)
+        ]
+    );
 }
 
 #[test]

@@ -318,6 +318,14 @@ pub fn long(secs: i64) -> String {
     )
 }
 
+pub fn month_day_time(secs: i64) -> String {
+    let moment = secs + local_offset(secs);
+    let Civil {
+        day: number, month, ..
+    } = Civil::of_days(moment.div_euclid(DAY));
+    format!("{} {number} {}", month_name(month), clock_of(moment))
+}
+
 fn clock_of(moment: i64) -> String {
     let rest = moment.rem_euclid(DAY);
     format!("{:02}:{:02}", rest / 3600, rest % 3600 / 60)

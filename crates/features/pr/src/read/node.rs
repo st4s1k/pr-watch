@@ -1,6 +1,6 @@
-use crate::answer::{Author, Context, Pull, Reviewer, Say as Line, ThreadNode};
+use crate::answer::{Author, Context, Pull, Reviewer, Say as Line, ThreadNode, TimelineEvent};
 use crate::conversation::Conversation;
-use crate::picture::{Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
+use crate::picture::{AskEvent, Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
 use prw_types::prkey::PrKey;
 
 const SHORT_MARKERS: [&str; 3] = [
@@ -167,14 +167,10 @@ impl<'a> Node<'a> {
                 .review_requests
                 .nodes
                 .iter()
-                .filter_map(|request| match request.requested_reviewer.as_ref()? {
-                    Reviewer::User { login } => {
-                        (!login.is_empty() && !login.ends_with("[bot]")).then(|| login.clone())
-                    }
-                    Reviewer::Team { slug } => (!slug.is_empty()).then(|| slug.clone()),
-                    Reviewer::Other => None,
-                })
+                .filter_map(|request| request.requested_reviewer.as_ref()?.person_or_team())
+                .map(String::from)
                 .collect(),
+            asks: self.asks(),
             waits,
             commits: u32::try_from(pull.commits.total_count).unwrap_or(u32::MAX),
             changes_url,
@@ -193,6 +189,29 @@ impl<'a> Node<'a> {
             .then(|| author.parse().ok().map(|login| (login, name.to_string())))
             .flatten();
         (picture, who)
+    }
+
+    fn asks(&self) -> Vec<AskEvent> {
+        let events = self.pull.timeline_items.nodes.iter();
+        events
+            .filter_map(|event| {
+                let (at, reviewer, removed) = match event {
+                    TimelineEvent::ReviewRequestedEvent {
+                        created_at,
+                        requested_reviewer,
+                    } => (created_at, requested_reviewer, false),
+                    TimelineEvent::ReviewRequestRemovedEvent {
+                        created_at,
+                        requested_reviewer,
+                    } => (created_at, requested_reviewer, true),
+                };
+                Some(AskEvent {
+                    login: reviewer.as_ref()?.person_or_team()?.into(),
+                    at: at.clone(),
+                    removed,
+                })
+            })
+            .collect()
     }
 
     fn answered(&self, thread: &ThreadNode) -> bool {

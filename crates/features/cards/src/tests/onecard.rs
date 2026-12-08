@@ -3,6 +3,7 @@ use prw_pr::pr::Pr;
 use prw_store::store;
 use serde_json::{json, Value};
 
+use crate::ask_notes::AskNotes;
 use crate::card::Card;
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
@@ -30,6 +31,7 @@ pub(crate) fn card(state: Pr, why: &str, pic: Picture) -> Card {
         review: ReviewNotes::default(),
         push: PushNotes::of(&conn, KEY).unwrap(),
         merge: MergeNotes::of(&conn, KEY, &pic).unwrap(),
+        asking: AskNotes::of(&conn, KEY, pic.head_str()).unwrap(),
         questions: Vec::new(),
         said: json!({}),
         author_name: String::new(),

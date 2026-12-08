@@ -17,6 +17,7 @@ use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
 use serde_json::{json, Map, Value};
 
+use crate::ask_notes::AskNotes;
 use crate::handsteps::HandSteps;
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
@@ -51,6 +52,7 @@ pub struct Card {
     pub review: ReviewNotes,
     pub push: PushNotes,
     pub merge: MergeNotes,
+    pub asking: AskNotes,
     pub questions: Vec<String>,
     pub said: Value,
     pub author_name: String,
@@ -212,6 +214,7 @@ impl Card {
                 said: Self::said(conn, &kept.key, &pic.threads, &push.pushed)?,
                 review: ReviewNotes::of(conn, &kept.key, pic.ticket.as_ref(), pic.head_str())?,
                 merge: MergeNotes::of(conn, &kept.key, &pic)?,
+                asking: AskNotes::of(conn, &kept.key, pic.head_str())?,
                 items: Items::of(conn, &kept.key, &listed)?,
                 author_name,
                 level: "",

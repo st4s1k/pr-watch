@@ -1,10 +1,12 @@
 use serde_json::{json, Value};
 
 use prw_store::checkouts;
+use prw_types::clock;
 
 use prw_pr::jobs::Job;
 use prw_pr::pr::Pr;
 
+use crate::asks::Asks;
 use crate::card::Card;
 use crate::minefold::SESSION_CALL;
 
@@ -401,10 +403,23 @@ impl<'a> Ready<'a> {
         let missing = self.missing_points();
         let approved = self.card.pic.approvals > 0;
         let mut items = missing.clone();
+        let mut said = Value::Null;
         if !approved {
-            items.push(json!({"point": 0, "kind": "approval", "say": "a teammate's approval", "owner": "a teammate"}));
+            let asks = Asks::of(self.card);
+            let people = asks.people();
+            let since = asks.since(&people);
+            said = json!({"say": asks.say(), "asked": people});
+            items.push(json!({
+                "point": 0, "kind": "approval", "say": said["say"], "owner": "a teammate",
+                "asked": said["asked"], "since": since.map(clock::stamp),
+            }));
         }
-        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line(&items)})
+        let mut line = line(&items);
+        if line["state"] == "review" {
+            line["say"] = said["say"].clone();
+            line["asked"] = said["asked"].clone();
+        }
+        json!({"ready": missing.is_empty(), "approval": approved, "missing": missing, "line": line})
     }
 }
 

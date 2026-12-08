@@ -166,6 +166,8 @@ pub struct Fact {
     #[serde(deserialize_with = "null_default")]
     pub checks: bool,
     pub quiet: Option<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub say: String,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -350,6 +352,20 @@ pub struct FoldLine {
     pub left: Option<u64>,
     #[serde(deserialize_with = "null_default")]
     pub checks: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub say: String,
+    #[serde(deserialize_with = "null_default")]
+    pub asked: Vec<String>,
+}
+
+impl FoldLine {
+    pub fn waiting(say: &str, checks: bool) -> &str {
+        match say {
+            "" if checks => "waits for checks and a teammate's approval",
+            "" => "waits for a teammate's approval",
+            said => said,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -608,10 +624,10 @@ impl Card {
         let fact = self.fact.as_ref()?;
         if let Some(ready) = fact.ready.as_deref().filter(|r| !r.is_empty()) {
             return Some(match ready {
-                "review" if fact.checks => {
-                    "Ready for review · waits for checks and a teammate's approval".to_string()
-                }
-                "review" => "Ready for review · waits for a teammate's approval".to_string(),
+                "review" => format!(
+                    "Ready for review · {}",
+                    FoldLine::waiting(&fact.say, fact.checks)
+                ),
                 "not" => format!("Not ready · {} left before merge", fact.left.unwrap_or(0)),
                 _ => "Ready to merge · all clear".to_string(),
             });

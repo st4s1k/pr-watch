@@ -8,7 +8,7 @@ use prw_core::config::Settings;
 use prw_core::github::Wrote;
 use prw_core::log;
 use prw_errors::Report;
-use prw_pr::engine::{Ctx, REBASED_SAME};
+use prw_pr::engine::{Ctx, ASKED, REBASED_SAME};
 use prw_pr::picture::{Picture, Review};
 use prw_store::keep;
 use prw_types::clock;
@@ -18,7 +18,6 @@ use prw_types::settings::Repo;
 use crate::Error;
 use prw_pr::request::PullRequest;
 
-const ASKED: &str = "asked";
 const AGAIN: &str = "asked-again";
 const TURN: &str = "review-turn";
 const DAYS: i64 = 30;

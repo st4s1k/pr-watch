@@ -408,15 +408,15 @@ fn top_bar_tooltips_stay_outside_middle_pane_headers_when_detail_is_closed() {
         for (role, label, tip_text) in [
             (Role::ComboBox, "Every", "How often PR Watch checks GitHub"),
             (Role::Button, "Update", "v1.402.0 available"),
-            (Role::Button, "Ask", "Ask: a clean chat"),
+            (Role::Button, "Notifications", "Notifications o"),
         ] {
             button(&harness, "Check now", false).hover();
             harness.run_steps(3);
             harness.get_by_role_and_label(role, label).hover();
             harness.run_steps(6);
             let tip = harness
-                .query_all_by_label(tip_text)
-                .next()
+                .query_all_by_label_contains(tip_text)
+                .find(|node| node.accesskit_node().role() != Role::Button)
                 .unwrap_or_else(|| panic!("{view:?}: missing tooltip for {label}"))
                 .rect();
             assert!(

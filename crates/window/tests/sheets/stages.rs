@@ -37,11 +37,11 @@ impl Stages {
                             ],
                             air: 4.0,
                         }),
-                        Act::Hover("Ask"),
+                        Act::Hover("Notifications"),
                         Act::Cut(Cut {
                             id: "tooltip-over-detail",
                             anchors: &[
-                                Anchor::every("Ask"),
+                                Anchor::every("Notifications"),
                                 Anchor::every("Expand ticket"),
                                 Anchor::first("API-31 ↗"),
                             ],

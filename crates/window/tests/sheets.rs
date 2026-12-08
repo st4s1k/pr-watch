@@ -273,7 +273,7 @@ mod style_sheets {
     }
 
     #[test]
-    fn ask_tooltip_stays_outside_detail_header_and_inside_window() {
+    fn a_top_bar_tooltip_stays_outside_detail_header_and_inside_window() {
         let (_stage, _cut, harness) = run_to_cut("tooltip-over-detail");
         let window = harness.ctx.viewport_rect();
         let pane = harness
@@ -285,17 +285,17 @@ mod style_sheets {
             eframe::egui::Pos2::new(pane.max.x, pane.min.y + prw_ui::theme::HEAD_ROW),
         );
         let tip = harness
-            .query_all_by_label("Ask: a clean chat")
+            .query_all_by_label_contains("Notifications o")
             .next()
-            .expect("Ask tooltip")
+            .expect("the bell's tooltip")
             .rect();
         assert!(
             window.contains_rect(tip),
-            "Ask tooltip ({tip:?}) must stay inside window ({window:?})"
+            "the tooltip ({tip:?}) must stay inside window ({window:?})"
         );
         assert!(
             !tip.intersects(detail_band),
-            "Ask tooltip ({tip:?}) overlaps Detail header ({detail_band:?})"
+            "the tooltip ({tip:?}) overlaps Detail header ({detail_band:?})"
         );
     }
 

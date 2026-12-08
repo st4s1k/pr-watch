@@ -1,4 +1,5 @@
 use eframe::egui;
+use egui_kittest::kittest::NodeT;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, SeenError, SeenRepo};
@@ -494,6 +495,34 @@ fn the_sidebar_lists_the_repos_prw_watches() {
         harness.query_by_label("api").is_none(),
         "no sample repo is drawn"
     );
+}
+
+#[test]
+fn a_repo_switch_says_why_it_is_off_while_the_master_is_off() {
+    const WHY: &str = "Auto review is off for every repo";
+    for master in [false, true] {
+        let mut state = State::new();
+        state.my_prs = Some(MyPrs {
+            watched: vec![watched("orders", false, "")],
+            auto_review: master,
+            ..Default::default()
+        });
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(300.0, 400.0))
+            .with_context_setup(crate::common::setup)
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Sidebar { state }.ui(ui);
+                },
+                state,
+            );
+        harness.run();
+        let switch = harness.get_by_label("Auto review, orders");
+        assert_eq!(switch.accesskit_node().is_disabled(), !master);
+        switch.hover();
+        harness.run_steps(8);
+        assert_eq!(harness.query_by_label(WHY).is_some(), !master, "{master}");
+    }
 }
 
 #[test]

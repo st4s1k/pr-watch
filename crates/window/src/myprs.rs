@@ -84,6 +84,11 @@ impl Band {
     pub fn card(&self, key: &str) -> Option<&Card> {
         self.cards.iter().find(|card| card.key == key)
     }
+
+    pub fn needing(&self) -> usize {
+        let strong = self.counts.iter().find(|count| count.strong);
+        strong.map_or(0, |count| count.count)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

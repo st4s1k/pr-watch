@@ -205,6 +205,14 @@ fn the_popup_does_not_list_the_actions_that_open_it() {
 }
 
 #[test]
+fn the_popup_lists_ask() {
+    assert_eq!(
+        found(&everything(false), "ask", Scope::All),
+        vec![(FoundKind::Actions, vec!["Ask".to_string()])]
+    );
+}
+
+#[test]
 fn find_in_pane_takes_the_focused_panes_kind() {
     assert_eq!(Scope::of_pane(Some(Pane::List)), Scope::Prs);
     assert_eq!(Scope::of_pane(Some(Pane::Detail)), Scope::Prs);

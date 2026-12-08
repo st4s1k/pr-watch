@@ -313,12 +313,12 @@ fn a_chip_press_keeps_what_you_typed_in_the_box() {
 }
 
 #[test]
-fn ask_pressed_twice_opens_two_clean_tabs() {
+fn ask_run_twice_opens_two_clean_tabs() {
     let (prw, _) = Watching::new();
     let mut harness = window("chat-ask-twice.json", prw);
-    harness.get_by_label("Ask").click();
+    harness.state_mut().ask();
     harness.run_steps(6);
-    harness.get_by_label("Ask").click();
+    harness.state_mut().ask();
     harness.run_steps(6);
     let tabs = &harness.state().state.chats.tabs;
     assert_eq!(tabs.len(), 2);

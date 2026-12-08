@@ -23,6 +23,11 @@ slow-timeout = { period = "60s", terminate-after = 10 }
 filter = "test(=docs::docs_pictures)"
 slow-timeout = { period = "60s", terminate-after = 10 }
 
+# The profile opens all 17 screens one after another. It took 17 s alone (2026-12-08) and passed 180 s in a full run.
+[[profile.default.overrides]]
+filter = "test(=profile::profiles_all_seventeen_screens_over_long_lists)"
+slow-timeout = { period = "60s", terminate-after = 5 }
+
 # The fakes (fake-gh, fake-claude...) build once and start once before any test starts (testkit's warm-fakes: the first
 # start of a new program waits on the system's check), and no test builds them again (testkit sandbox.rs build_fakes).
 # Not inside a test's time limit: on a cold

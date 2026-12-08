@@ -7,7 +7,6 @@ use prw_window::myprs::{MyPrs, Watched};
 use prw_window::prw::{CardAction, Prw};
 use prw_window::sidebar::Sidebar;
 use prw_window::state::State;
-use prw_window::window::Window;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -219,7 +218,7 @@ fn dialog<'a>(prw: Fake, filter: &str) -> Harness<'a, World> {
     };
     let mut harness = Harness::builder()
         .with_size(egui::vec2(900.0, 600.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, world: &mut World| {
                 if let Some(words) = AddRepo::show(ui.ctx(), &mut world.slot, &world.prw) {
@@ -421,7 +420,7 @@ fn a_filter_that_matches_no_repo_says_no_repo_has_its_words() {
 fn the_plus_on_the_repos_line_opens_add_repo() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(300.0, 400.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Sidebar { state }.ui(ui);
@@ -479,7 +478,7 @@ fn the_sidebar_lists_the_repos_prw_watches() {
     });
     let mut harness = Harness::builder()
         .with_size(egui::vec2(300.0, 400.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Sidebar { state }.ui(ui);
@@ -501,7 +500,7 @@ fn the_sidebar_lists_the_repos_prw_watches() {
 fn the_sidebar_lists_no_repo_before_the_first_read() {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(300.0, 400.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Sidebar { state }.ui(ui);
@@ -676,7 +675,7 @@ fn an_added_repo_shows_in_the_sidebar_at_once() {
     };
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(4);
     harness

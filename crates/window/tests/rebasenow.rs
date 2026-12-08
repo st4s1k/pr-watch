@@ -9,7 +9,6 @@ use num_traits::ToPrimitive;
 use prw_window::app::App;
 use prw_window::folds::Folds;
 use prw_window::myprs::{FoldRow, MyPrs};
-use prw_window::window::Window;
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -38,7 +37,7 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
     let (prw, held) = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD).holding();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
             app.state.selected = Some(key.clone());
@@ -188,7 +187,7 @@ fn a_succeeded_switch_keeps_its_new_state_when_follow_up_read_fails() {
     let (prw, prs_held) = prw.holding_my_prs();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
             app.state.selected = Some(key.clone());
@@ -225,7 +224,7 @@ fn a_failed_rebase_ask_repaints_at_once_with_its_reason() {
     let (prw, rebase_held) = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD).holding_rebase();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
             app.state.selected = Some(key.clone());
@@ -267,7 +266,7 @@ fn rebase_all_stays_hidden_until_the_list_reads_again() {
     let (prw, prs_held) = prw.holding_my_prs();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
             app.state.selected = Some(key0.clone());
@@ -335,7 +334,7 @@ fn rebase_all_says_why_in_the_band_when_the_ask_fails() {
     let (prw, prs_held) = prw.holding_my_prs();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(2);
     prs_held.lock().unwrap()[0].send(Ok(data)).unwrap();
@@ -395,7 +394,7 @@ fn rebase_question_for_one_and_several_prs_uses_calm_copy_main_button_and_keeps_
     data.band.rebase_all = vec![key0.clone(), "api#214".into()];
     let mut all_harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(
                 layout,

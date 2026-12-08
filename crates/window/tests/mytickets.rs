@@ -1238,7 +1238,7 @@ fn levels_harness(
         .with_size(egui::vec2(840.0, 960.0))
         .with_theme(shade)
         .with_context_setup(move |ctx| {
-            prw_window::window::Window::setup(ctx);
+            crate::common::setup(ctx);
             theme::install(ctx, palette);
         })
         .with_render_cursor(false)

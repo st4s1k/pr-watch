@@ -8,7 +8,6 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::myprs::MyPrs;
-use prw_window::window::Window;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -30,7 +29,7 @@ fn window(
     let hold = Arc::clone(&feed.hold_presses);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(feed)));
     harness.run_steps(4);

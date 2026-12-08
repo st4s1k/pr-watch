@@ -1130,7 +1130,7 @@ fn a_pass_that_ended_while_the_window_was_unfocused_is_not_a_lag() {
     let mut harness = reviews_window("reviews-lag-unfocused.json", prw);
     focus(&mut harness, false);
     harness.run_steps(2);
-    std::env::set_var("PRW_NOW", "2026-11-23T14:46:11Z");
+    prw_types::clock::fix("2026-11-23T14:46:11Z");
     focus(&mut harness, true);
     harness.run_steps(2);
     notify.send(()).unwrap();

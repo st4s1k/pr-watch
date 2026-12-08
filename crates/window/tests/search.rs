@@ -12,7 +12,6 @@ use prw_window::search::{Findable, Found, FoundKind, Scope};
 use prw_window::settings::Section;
 use prw_window::tickets::{TicketGroup, TicketLine, TicketRow, Tickets, TicketsRead};
 use prw_window::welcome::Welcome;
-use prw_window::window::Window;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -614,7 +613,7 @@ fn built(name: &str, jira: bool, tickets_fail: Option<&'static str>, hold: bool)
     };
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);

@@ -8,7 +8,6 @@ use egui_kittest::{
 use panelled::{Asked, Panelled};
 use prw_window::app::App;
 use prw_window::panel::PanelPress;
-use prw_window::window::Window;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
@@ -22,7 +21,7 @@ fn running() -> String {
 }
 
 fn open(name: &str, world: &str) -> (Harness<'static, App>, Arc<Mutex<Asked>>) {
-    std::env::set_var("PRW_NOW", "2026-11-23T12:00:00Z");
+    prw_types::clock::fix("2026-11-23T12:00:00Z");
     open_over(name, &[world])
 }
 
@@ -35,7 +34,7 @@ fn open_over(name: &str, worlds: &[&str]) -> (Harness<'static, App>, Arc<Mutex<A
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(4);
     (harness, asked)
@@ -119,6 +118,13 @@ fn the_chip_says_the_state_prw_gives_and_the_interval_in_force() {
             .is_none(),
         "shut down: no interval to pick"
     );
+}
+
+#[test]
+fn the_load_meter_of_a_test_window_shows_the_fixed_load() {
+    let (harness, _) = open("load.json", WORLD);
+    harness.get_by_label("2.0");
+    harness.get_by_label_contains("8 cores");
 }
 
 #[test]
@@ -361,11 +367,11 @@ fn the_chip_counts_its_age_on_with_the_clock_and_reads_nothing_new() {
     let finished = prw_types::clock::parse("2026-11-23T14:45:37Z").unwrap();
     let mut world: serde_json::Value = serde_json::from_str(WORLD).unwrap();
     world["state"]["at"] = serde_json::json!(finished);
-    std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
+    prw_types::clock::fix("2026-11-23T14:46:00Z");
     let (mut harness, asked) = open_over("chip-age.json", &[&world.to_string()]);
     harness.get_by_label_contains("23 s ago");
     let reads = asked.lock().unwrap().panel_reads;
-    std::env::set_var("PRW_NOW", "2026-11-23T14:46:01Z");
+    prw_types::clock::fix("2026-11-23T14:46:01Z");
     harness.run_steps(2);
     harness.get_by_label_contains("24 s ago");
     assert_eq!(asked.lock().unwrap().panel_reads, reads);

@@ -121,10 +121,7 @@ impl ErrorsPane<'_> {
             ui.label(RichText::new(words).color(colour));
             return;
         };
-        ui.scope(|ui| {
-            if health.is_checking() {
-                ui.set_opacity(theme::BUSY_OPACITY);
-            }
+        widgets::busy_faded(ui, health.is_checking(), |ui| {
             for check in &answer.checks {
                 Self::check(ui, check, health.is_lit(&check.id, now), t, ask);
             }

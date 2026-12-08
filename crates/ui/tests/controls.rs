@@ -76,6 +76,68 @@ fn painted_in_combo(harness: &Harness<'static, ()>) -> Vec<(String, egui::Color3
 }
 
 #[test]
+fn a_disabled_link_that_waits_keeps_the_busy_fade() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(320.0, 120.0))
+        .with_context_setup(set_up)
+        .build_ui(|ui| {
+            widgets::pending(ui, true, |ui| {
+                ui.add_enabled_ui(false, |ui| widgets::stop_link(ui, "Stopping"))
+                    .inner
+            });
+        });
+    harness.run_steps(3);
+    let inked = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == "Stopping" => text
+                .galley
+                .rows
+                .iter()
+                .flat_map(|placed| &placed.row.visuals.mesh.vertices)
+                .map(|vertex| vertex.color)
+                .next(),
+            _ => None,
+        })
+        .expect("the link paints its words");
+    assert_eq!(
+        inked,
+        SPRING_NIGHT.faint.gamma_multiply(theme::BUSY_OPACITY)
+    );
+}
+
+#[test]
+fn a_link_disabled_twice_over_paints_solid() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(320.0, 120.0))
+        .with_context_setup(set_up)
+        .build_ui(|ui| {
+            ui.add_enabled_ui(false, |ui| {
+                ui.add_enabled_ui(false, |ui| widgets::stop_link(ui, "Stopping"))
+            });
+        });
+    harness.run_steps(3);
+    let inked = harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == "Stopping" => text
+                .galley
+                .rows
+                .iter()
+                .flat_map(|placed| &placed.row.visuals.mesh.vertices)
+                .map(|vertex| vertex.color)
+                .next(),
+            _ => None,
+        })
+        .expect("the link paints its words");
+    assert_eq!(inked, SPRING_NIGHT.faint);
+}
+
+#[test]
 fn a_default_pick_shows_its_short_face_when_closed_and_keeps_its_default_row_selected() {
     let mut harness = draw_pick_face(true);
     let shown = painted_in_combo(&harness);

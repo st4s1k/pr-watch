@@ -1,5 +1,6 @@
 use crate::icons::Icon;
 use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
+use crate::widgets::{disabled_look, solid_when_disabled};
 use egui::{
     self, accesskit::Role, pos2, vec2, Color32, Context, Id, IdSalt, Image, Rect, Response,
     RichText, Sense, Stroke, Ui, WidgetInfo,
@@ -224,11 +225,8 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
     res.widget_info(|| WidgetInfo::selected(Role::Switch, ui.is_enabled(), *on, name));
     if ui.is_rect_visible(rect) {
         let how_on = ui.ctx().animate_bool_responsive(res.id, *on);
-        let track = t.raised.lerp_to_gamma(t.blue, how_on);
         let hovered = res.hovered() || theme::forced_hover(ui.ctx());
-        let edge = if !ui.is_enabled() {
-            t.hair
-        } else if *on {
+        let edge = if *on {
             if hovered {
                 t.text
             } else {
@@ -239,12 +237,20 @@ pub fn switch(ui: &mut Ui, on: &mut bool, name: &str, hover: &str) -> Response {
         } else {
             t.raised_edge
         };
+        let mut track = t.raised.lerp_to_gamma(t.blue, how_on);
+        let mut ring = edge;
+        let mut knob = t.muted.lerp_to_gamma(theme::ink_on(t.blue), how_on);
+        if !ui.is_enabled() {
+            let disabled = disabled_look(t);
+            (track, ring, knob) = (disabled.fill, disabled.edge, disabled.ink);
+        }
         let radius = 0.5 * rect.height();
-        let p = ui.painter();
-        p.rect(rect, radius, track, (1.0, edge), egui::StrokeKind::Inside);
         let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), how_on);
-        let knob = t.muted.lerp_to_gamma(theme::ink_on(t.blue), how_on);
-        p.circle_filled(pos2(x, rect.center().y), radius - 2.0, knob);
+        solid_when_disabled(ui, |ui| {
+            let p = ui.painter();
+            p.rect(rect, radius, track, (1.0, ring), egui::StrokeKind::Inside);
+            p.circle_filled(pos2(x, rect.center().y), radius - 2.0, knob);
+        });
     }
     res.on_hover_text(hover)
 }

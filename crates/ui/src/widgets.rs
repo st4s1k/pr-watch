@@ -2,11 +2,12 @@ use crate::controls;
 use crate::icons::Icon;
 use crate::theme::{self, Palette, Tone};
 use egui::{
-    self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
+    self, Align2, Color32, Id, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
 };
 use std::f32::consts::FRAC_PI_2;
 
 const ARC: u8 = 5;
+const BUSY_FADE: &str = "prw-busy-fade";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mark {
@@ -137,6 +138,34 @@ pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     );
 }
 
+pub(crate) struct DisabledLook {
+    pub(crate) fill: Color32,
+    pub(crate) edge: Color32,
+    pub(crate) ink: Color32,
+}
+
+pub(crate) fn disabled_look(t: &Palette) -> DisabledLook {
+    DisabledLook {
+        fill: t.raised,
+        edge: t.faint,
+        ink: t.faint,
+    }
+}
+
+pub(crate) fn solid_when_disabled<R>(ui: &mut Ui, draw: impl FnOnce(&mut Ui) -> R) -> R {
+    let faded = ui.opacity();
+    if !ui.is_enabled() {
+        let marked = ui
+            .ctx()
+            .data(|data| data.get_temp::<Id>(Id::unique(BUSY_FADE)));
+        let busy = marked.is_some_and(|id| ui.stack().iter().any(|at| at.unique_id == id));
+        ui.set_opacity(if busy { theme::BUSY_OPACITY } else { 1.0 });
+    }
+    let drawn = draw(ui);
+    ui.set_opacity(faded);
+    drawn
+}
+
 pub fn switch(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
     switch_with(ui, on, label, false)
 }
@@ -146,6 +175,10 @@ pub fn switch_on_chrome(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
 }
 
 fn switch_with(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Response {
+    solid_when_disabled(ui, |ui| paint_switch(ui, on, label, on_chrome))
+}
+
+fn paint_switch(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let sense = if enabled {
@@ -175,13 +208,14 @@ fn switch_with(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Resp
     };
     let hover_edge = if on_chrome { t.on_chrome } else { t.text };
     let off_knob = if on_chrome { t.on_chrome } else { t.muted };
+    let disabled = disabled_look(t);
     let track = if enabled {
         off_fill.lerp_to_gamma(on_fill, slide)
     } else {
-        off_fill.gamma_multiply(0.55)
+        disabled.fill
     };
     let edge = if !enabled {
-        t.hair
+        disabled.edge
     } else if on_now {
         on_fill
     } else if hovered {
@@ -192,7 +226,7 @@ fn switch_with(ui: &mut Ui, on: &mut bool, label: &str, on_chrome: bool) -> Resp
     let knob = if enabled {
         off_knob.lerp_to_gamma(theme::ink_on(on_fill), slide)
     } else {
-        t.dim
+        disabled.ink
     };
     ui.painter().rect(
         rect,
@@ -282,6 +316,10 @@ pub fn icon_button_ready(
 }
 
 pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
+    solid_when_disabled(ui, |ui| paint_chip(ui, rect, text))
+}
+
+fn paint_chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let id = ui.next_auto_id();
@@ -294,15 +332,20 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
     let response = ui.interact(rect, id, sense);
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, text));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
-    let fill = if hovered { t.hover } else { t.raised };
+    let disabled = disabled_look(t);
+    let fill = match (enabled, hovered) {
+        (false, _) => disabled.fill,
+        (true, true) => t.hover,
+        (true, false) => t.raised,
+    };
     let edge = if !enabled {
-        t.hair
+        disabled.edge
     } else if hovered {
         t.muted
     } else {
         t.raised_edge
     };
-    let ink = if enabled { t.text } else { t.dim };
+    let ink = if enabled { t.text } else { disabled.ink };
     ui.painter().rect(
         rect,
         theme::corner(),
@@ -325,9 +368,14 @@ pub fn chip(ui: &mut Ui, rect: Rect, text: &str) -> Response {
 }
 
 pub fn main_button(ui: &mut Ui, words: &str) -> Response {
+    solid_when_disabled(ui, |ui| paint_main_button(ui, words))
+}
+
+fn paint_main_button(ui: &mut Ui, words: &str) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
-    let ink = if enabled { t.on_green } else { t.dim };
+    let disabled = disabled_look(t);
+    let ink = if enabled { t.on_green } else { disabled.ink };
     let galley = ui
         .painter()
         .layout_no_wrap(words.to_owned(), theme::semibold(theme::BODY), ink);
@@ -344,11 +392,19 @@ pub fn main_button(ui: &mut Ui, words: &str) -> Response {
     response.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, words));
     let hovered = enabled && (response.hovered() || theme::forced_hover(ui.ctx()));
     let fill = match (enabled, hovered) {
-        (false, _) => t.raised.gamma_multiply(0.55),
+        (false, _) => disabled.fill,
         (true, true) => t.green.lerp_to_gamma(t.text, 0.2),
         (true, false) => t.green,
     };
     ui.painter().rect_filled(rect, theme::corner(), fill);
+    if !enabled {
+        ui.painter().rect_stroke(
+            rect,
+            theme::corner(),
+            Stroke::new(theme::KIT_STROKE, disabled.edge),
+            egui::StrokeKind::Inside,
+        );
+    }
     if response.has_focus() {
         ui.painter().rect_stroke(
             rect,
@@ -375,10 +431,18 @@ pub fn stop_link(ui: &mut Ui, text: &str) -> Response {
 }
 
 fn words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
+    solid_when_disabled(ui, |ui| paint_words(ui, text, external, tone))
+}
+
+fn paint_words(ui: &mut Ui, text: &str, external: bool, tone: Tone) -> Response {
     let t = theme::tokens(ui.ctx());
     let enabled = ui.is_enabled();
     let font = theme::regular(theme::BODY);
-    let base = if enabled { tone.colour(t) } else { t.dim };
+    let base = if enabled {
+        tone.colour(t)
+    } else {
+        disabled_look(t).ink
+    };
     let galley = ui
         .painter()
         .layout_no_wrap(text.to_owned(), font.clone(), base);
@@ -642,17 +706,34 @@ pub fn selectable(text: impl Into<egui::WidgetText>) -> egui::Label {
 }
 
 pub fn pending(ui: &mut Ui, waits: bool, draw: impl FnOnce(&mut Ui) -> Response) -> Response {
-    let opacity = ui.opacity();
-    if waits {
-        ui.set_opacity(theme::BUSY_OPACITY);
-    }
-    let response = draw(ui);
-    ui.set_opacity(opacity);
+    let response = busy_faded(ui, waits, draw);
     if waits {
         ui.ctx()
             .accesskit_node_builder(response.id, egui::accesskit::Node::set_busy);
     }
     response
+}
+
+pub fn busy_faded<R>(ui: &mut Ui, busy: bool, draw: impl FnOnce(&mut Ui) -> R) -> R {
+    let key = Id::unique(BUSY_FADE);
+    let opacity = ui.opacity();
+    let outer = ui.ctx().data(|data| data.get_temp::<Id>(key));
+    if busy {
+        let here = ui.unique_id();
+        ui.ctx().data_mut(|data| data.insert_temp(key, here));
+        ui.set_opacity(theme::BUSY_OPACITY);
+    }
+    let drawn = draw(ui);
+    if busy {
+        ui.ctx().data_mut(|data| match outer {
+            Some(outer) => {
+                data.insert_temp(key, outer);
+            }
+            None => data.remove::<Id>(key),
+        });
+    }
+    ui.set_opacity(opacity);
+    drawn
 }
 
 pub fn refused(ui: &mut Ui, reason: &str) {

@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The ticket flow and the new-comment check decide from plain values
+
+- **Changed** Nothing changes for you. The check's ticket moves and new comments are decided by pure rules in
+  `prw-tickets`, and one shell commits their changes before any action runs.
+- **Changed** A new comment's notes and move now commit together. When another writer moved the row first, none of
+  them is written, and the next check decides again.
+
 ### Reference repos is a picker right after Repos
 
 - **Changed** Reference repos sits right after Repos in Settings › Repos & rules, outside the Advanced fold.

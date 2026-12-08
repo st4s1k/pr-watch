@@ -1,0 +1,150 @@
+use prw_core::state::State;
+use prw_core::table::{Owner, TableDef, Who};
+
+use crate::decision::{Action, Change, Decision, Move};
+use crate::event::StepEvent;
+use crate::flow::TABLE;
+use crate::prs::{self, Pr};
+use crate::step::Step;
+
+pub struct At<'a> {
+    pub key: &'a str,
+    pub step: Step,
+    pub version: i64,
+}
+
+pub struct WorkFlags {
+    pub fixing: bool,
+    pub finishes: bool,
+    pub hand: bool,
+}
+
+pub struct TicketFlags {
+    pub strayed: bool,
+    pub parts: bool,
+}
+
+pub struct Facts<'a> {
+    pub mine: bool,
+    pub done: bool,
+    pub prs: &'a [Pr],
+    pub blocker: Option<&'a str>,
+    pub claimed: bool,
+    pub on_it: Option<String>,
+    pub reopened: Option<String>,
+    pub work: WorkFlags,
+    pub flags: TicketFlags,
+}
+
+impl Facts<'_> {
+    pub fn event(&self, step: Step) -> Option<(StepEvent, String)> {
+        if step == Step::Done {
+            return self
+                .reopened
+                .as_deref()
+                .filter(|_| self.mine)
+                .map(|why| (StepEvent::Reopened, why.to_string()));
+        }
+        let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
+        if self.done && !self.work.fixing && step != Step::Done && !Step::AFTER_PR.contains(&step) {
+            return Some((StepEvent::AllMerged, "Jira says Done".into()));
+        }
+        if Step::AFTER_PR.contains(&step)
+            && !matches!(step, Step::MovingJira | Step::YourCall)
+            && ended
+        {
+            if self.done {
+                return Some((
+                    StepEvent::AllMerged,
+                    "Jira says Done and no PR is open".into(),
+                ));
+            }
+            let merged = self.prs.iter().any(|pr| pr.merged);
+            match (step, merged) {
+                (Step::Pr, true) => return Some((StepEvent::Merged, "its last PR merged".into())),
+                (Step::Pr, false) => {
+                    return Some((StepEvent::PrClosed, "its last PR closed".into()))
+                }
+                _ => {}
+            }
+        }
+        if step == Step::Finishing && !self.work.finishes {
+            return Some(if self.work.hand {
+                (StepEvent::ByHand, "a part by hand is left".into())
+            } else {
+                (
+                    StepEvent::Delivered,
+                    "Finish in Jira is off: nothing is owed".into(),
+                )
+            });
+        }
+        if self.mine && !self.claimed && !self.flags.parts && Step::HAND_PR.contains(&step) {
+            if let Some(pr) = prs::open(self.prs) {
+                return Some((
+                    StepEvent::PrOpened,
+                    format!("a PR of yours is open: #{}", pr.number),
+                ));
+            }
+        }
+        if !self.mine && self.flags.strayed && Step::WORKING.contains(&step) {
+            return Some((
+                StepEvent::Reassigned,
+                "it is not yours in Jira any more".into(),
+            ));
+        }
+        if step == Step::NotYours && self.mine && !self.claimed && self.on_it.is_none() {
+            return Some((StepEvent::BackOnIt, "it is yours in Jira again".into()));
+        }
+        if step == Step::Waits && self.blocker.is_none() && !self.claimed {
+            return Some(match &self.on_it {
+                Some(line) => (StepEvent::OnIt, line.clone()),
+                None => (StepEvent::SiblingDone, "its sibling is done or over".into()),
+            });
+        }
+        None
+    }
+
+    pub fn decide(&self, at: &At, table: &TableDef, siblings: bool) -> Decision {
+        let Some((event, why)) = self
+            .event(at.step)
+            .filter(|(event, _)| (*event == StepEvent::SiblingDone) == siblings)
+        else {
+            return Decision::default();
+        };
+        let from = at.step.def().id;
+        let job_kind = table
+            .next_from(from)
+            .find(|row| row.event == event.as_str())
+            .and_then(|row| match table.state(row.to)?.owner {
+                Owner::Session(kind) => Some(kind.word()),
+                Owner::Itself | Owner::You | Owner::App | Owner::Github | Owner::Nobody => None,
+            });
+        let mut actions = Vec::new();
+        if let Some(row) = table.row(Some(from), event.as_str(), Who::Check) {
+            let key = at.key;
+            actions.push(Action::Log(format!("{key}: {from} → {}: {why}", row.to)));
+            match row.to {
+                "finishing" => actions.push(Action::TellToFinish),
+                "plan" if event == StepEvent::Reopened => actions.push(Action::RestartFix),
+                "plan" => actions.push(Action::BeginPlan),
+                _ => {}
+            }
+        }
+        Decision {
+            changes: vec![Change::Move(Move {
+                tbl: TABLE,
+                key: at.key.to_string(),
+                event: event.as_str(),
+                by: Who::Check,
+                why,
+                job_kind,
+                read: at.version,
+            })],
+            actions,
+        }
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/flow.rs"]
+mod tests;

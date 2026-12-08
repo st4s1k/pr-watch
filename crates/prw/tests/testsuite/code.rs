@@ -2182,6 +2182,29 @@ mod layers {
             .collect();
         assert!(begins.is_empty(), "{begins:?} begin a transaction");
     }
+
+    #[test]
+    fn a_ticket_rule_names_no_mock_and_no_port() {
+        let rules: Vec<(String, String)> = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, _)| path.starts_with("crates/features/tickets/src/rules/"))
+            .map(|(_, path, text)| (path, text))
+            .collect();
+        assert!(!rules.is_empty(), "the ticket rules live in rules/");
+        let ported: Vec<&str> = rules
+            .iter()
+            .filter(|(_, text)| {
+                ["Mock", "Connection", "StateDir", "dyn "]
+                    .iter()
+                    .any(|word| text.contains(word))
+            })
+            .map(|(path, _)| path.as_str())
+            .collect();
+        assert!(
+            ported.is_empty(),
+            "{ported:?} reach a port: a rule takes plain values"
+        );
+    }
 }
 
 mod python_gone {
@@ -2689,10 +2712,16 @@ mod table_senders {
             .map(|path| (path.strip_prefix(root()).unwrap(), code_of(path)))
             .filter(|(_, code)| {
                 !code.contains("pub fn table() -> TableDef")
-                    && ["call.send(", ".press(", "move_as(", ".advance("]
-                        .iter()
-                        .chain(ENTERS.iter())
-                        .any(|call| code.contains(call))
+                    && [
+                        "call.send(",
+                        ".press(",
+                        "move_as(",
+                        ".advance(",
+                        "Change::Move(",
+                    ]
+                    .iter()
+                    .chain(ENTERS.iter())
+                    .any(|call| code.contains(call))
             })
             .map(|(path, code)| (path.display().to_string(), code))
             .collect()

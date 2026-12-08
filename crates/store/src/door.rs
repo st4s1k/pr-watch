@@ -67,14 +67,28 @@ pub struct MoveRow {
     pub refused: bool,
 }
 
-struct Sent {
+#[must_use = "a sent move tells its line once the transaction commits"]
+pub struct Sent {
     answer: Result<Moved, Failure>,
     line: Option<String>,
 }
 
+impl Sent {
+    pub fn answer(&self) -> &Result<Moved, Failure> {
+        &self.answer
+    }
+
+    pub fn told(self) -> Result<Moved, Failure> {
+        if let Some(line) = self.line {
+            tracing::info!(target: log::STATE_MACHINE, "{line}");
+        }
+        self.answer
+    }
+}
+
 impl Call<'_> {
     pub fn send(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
-        self.deliver(conn, reg, now, None)
+        Store::write(conn, |tx| self.apply(tx, reg, now, None))?.told()
     }
 
     pub fn send_at(
@@ -84,16 +98,16 @@ impl Call<'_> {
         now: i64,
         read: i64,
     ) -> Result<Moved, Failure> {
-        self.deliver(conn, reg, now, Some(read))
+        Store::write(conn, |tx| self.apply(tx, reg, now, Some(read)))?.told()
     }
 
-    fn deliver(
+    pub fn apply(
         &self,
-        conn: &mut Connection,
+        tx: &Transaction,
         reg: &Registry,
         now: i64,
         read: Option<i64>,
-    ) -> Result<Moved, Failure> {
+    ) -> Result<Sent, Failure> {
         let table = reg.table(self.tbl).ok_or_else(|| {
             usage(format!(
                 "no table {}: the tables are {}",
@@ -103,11 +117,7 @@ impl Call<'_> {
         })?;
         let who =
             Who::of(self.by).ok_or_else(|| usage("--by is you, app, check or session:<id>"))?;
-        let sent = Store::write(conn, |tx| self.decide(tx, table, who, now, read))?;
-        if let Some(line) = sent.line {
-            tracing::info!(target: log::STATE_MACHINE, "{line}");
-        }
-        sent.answer
+        self.decide(tx, table, who, now, read)
     }
 
     fn decide(

@@ -59,3 +59,8 @@ Then (2026-12-08, the build's): a batch read of the ticket board answers one `Ba
 for comments alike. A key the board does not know (404) is `Ok(None)`. The shared `Batch::run` reads 4 at once, and
 the git host's batch reads take it in part 11. `RichText` and `TicketFields` wrap the JSON the callers build from
 `Value`, since three of them edit a document before they send it.
+
+Then (2026-12-08, the build's): the ticket flow and the new-comment check decide in `rules/` of `prw-tickets`, from
+plain values, and return a `Decision`. `Shell::run` commits its changes in one transaction, each move pinned to its
+read. It runs the actions after the commit. A stale move rolls them all back and runs no action. A refused move stops
+the changes after it, and its refused row commits, as before.

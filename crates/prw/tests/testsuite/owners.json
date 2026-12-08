@@ -270,7 +270,7 @@
     },
     "tickets": {
       "contains_as_str": 8,
-      "match_as_str": 4
+      "match_as_str": 3
     },
     "writing": {
       "contains_as_str": 1

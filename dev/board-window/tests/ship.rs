@@ -1150,6 +1150,48 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     );
 }
 
+const LOST_CARGO: &str = r#"#!/bin/sh
+echo "$*" >> "$CALLS"
+case "$*" in "nextest run --no-fail-fast -E not "*)
+  n=$(grep -c '^nextest run --no-fail-fast -E not ' "$CALLS")
+  if [ "$n" = 1 ] || [ -n "$ALWAYS" ]; then
+    echo "        FAIL [   0.0s] (1/9) prw-cards reviewrow::tests::x"
+    echo "  error: [double-spawn] failed to exec: No such file or directory"
+    exit 100
+  fi
+;; esac
+echo ok
+"#;
+
+#[test]
+fn a_run_that_lost_its_binary_runs_again_whole_and_names_no_flake() {
+    let dir = temp("lost");
+    let (cargo, log, calls) = (
+        dir.join("cargo"),
+        dir.join("sessions/cargo-abc1234.log"),
+        dir.join("calls.txt"),
+    );
+    program(&cargo, LOST_CARGO);
+    std::env::set_var("CALLS", &calls);
+    let mut flakes = vec![];
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!((bad, flakes), (Vec::<String>::new(), Vec::<String>::new()));
+    let ran = fs::read_to_string(&calls).unwrap();
+    assert_eq!(ran.lines().filter(|l| *l == APP_TEST).count(), 2, "{ran}");
+}
+
 const STOPPED_CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "$CALLS"
 case "$*" in "nextest run --no-fail-fast -E not "*)

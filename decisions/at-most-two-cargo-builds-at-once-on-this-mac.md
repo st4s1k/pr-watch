@@ -22,3 +22,5 @@ carry no debug info").
 
 Why: on 2026-11-24 at 17:37 swap held 59 GB with several work folders building and linking Rust at once, each rustc
 or linker at 1 to 3 GB. The dev chat added this on 2026-11-24.
+
+Then (2026-12-08 23:08, topic dev-speed): a cloud session that builds an App bugs or Refactor item also runs the item's full check. It runs the same cargo steps as the ship on the Mac. The ship then takes the cloud's green result for the same tree. On the Mac it runs only the replay over main and its short second check in a slot. A test that needs macOS does not run in the cloud, and the release suite on the Mac runs it. The other lanes follow when these two run well. Why: on 2026-12-08 an item waited 67 minutes for a slot and then held it for 41. Cloud checks make the two slots go about 15 times further. The maintainer said "ok your pick" to the dev chat's pick.

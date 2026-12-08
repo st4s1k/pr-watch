@@ -29,6 +29,7 @@ pub struct ReviewNotes {
     pub stopped: Option<String>,
     pub stops: Vec<String>,
     pub has_runs: bool,
+    pub found_in_runs: u64,
     pub by_itself: bool,
     pub reviewed_at: String,
     pub pass_head: String,
@@ -48,6 +49,7 @@ impl ReviewNotes {
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default();
         let has_runs = !runs.is_empty();
+        let found_in_runs = runs.iter().filter_map(|run| run["findings"].as_u64()).sum();
         let short_head: String = head.chars().take(7).collect();
         let mut stops: Vec<String> = if short_head.is_empty() {
             Vec::new()
@@ -93,6 +95,7 @@ impl ReviewNotes {
                 }),
             stops,
             has_runs,
+            found_in_runs,
             by_itself: false,
             reviewed_at: keep::Keep::on(conn)
                 .note_get(PASS_ENDED_AT, key)?

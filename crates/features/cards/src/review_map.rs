@@ -51,11 +51,12 @@ fn walk(pass: &[MoveRow], now: Reviewed) -> Vec<Step> {
 }
 
 fn done_row(table: &TableDef, steps: &[Step], state: Reviewed, pass: &[MoveRow]) -> Value {
+    let word = table.state(state.id()).map_or("", |def| def.word);
     let into: Vec<&Step> = steps.iter().filter(|step| step.to == state).collect();
     let (first, last) = (into.first(), into.last());
     let owner = table.state(state.id()).map(|def| def.owner);
     json!({
-        "table": "review", "state": state.word(), "label": state.word(),
+        "table": "review", "state": word, "label": word,
         "kind": owner.map_or("stopped", kind),
         "first": first.map(|step| step.at.clone()), "last": last.map(|step| step.at.clone()), "count": into.len(),
         "by": last.map(|step| step.by.clone()), "why": last.map(|step| step.why.clone()),
@@ -128,7 +129,9 @@ impl<'a> ReviewMap<'a> {
                 seen.push(step.to);
             }
         }
-        let table = Reviewed::table();
+        let found_any = card.found_any();
+        let table = Reviewed::table_of(found_any);
+        let word = |state: Reviewed| state.word_of(found_any);
         let done: Vec<Value> = seen
             .iter()
             .filter(|state| **state != now)
@@ -137,14 +140,14 @@ impl<'a> ReviewMap<'a> {
         let taken: Vec<String> = steps
             .iter()
             .map(|step| {
-                let from = step.from.map_or("", Reviewed::word);
-                format!("review:{from}>{}", step.to.word())
+                let from = step.from.map_or("", word);
+                format!("review:{from}>{}", word(step.to))
             })
             .collect();
         let going: Vec<Value> = now
         .way()
         .iter()
-        .map(|state| json!({"part": "review", "state": state.word(), "label": state.word(), "who": state.who()}))
+        .map(|state| json!({"part": "review", "state": word(*state), "label": word(*state), "who": state.who()}))
         .collect();
         let ticket = card
             .pic
@@ -157,12 +160,12 @@ impl<'a> ReviewMap<'a> {
             "prs": ticket_prs(cards, ticket),
             "done": done, "taken": taken, "toGo": going,
             "now": {
-                "part": "review", "state": now.word(), "label": now.word(),
+                "part": "review", "state": word(now), "label": word(now),
                 "since": steps.last().map(|step| step.at.clone()), "words": now.who(),
                 "running": now == Reviewed::ReviewingNow,
             },
             "keptFrom": pass.first().map(|row| row.at.clone()),
-            "partial": false,
+            "partial": false, "foundAny": found_any,
             "review": key, "repo": repo, "number": number, "author": card.pic.author,
         }))
     }

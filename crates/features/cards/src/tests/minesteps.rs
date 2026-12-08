@@ -350,10 +350,10 @@ fn the_header_the_review_step_and_the_list_count_the_same_findings() {
 }
 
 #[test]
-fn review_says_nothing_open_when_every_finding_has_a_mark() {
+fn review_says_all_handled_when_every_finding_has_a_mark() {
     let pr = reviewed(json!([{"id": "f1", "mark": "done"}]), json!({}));
     assert_eq!(
         said(&steps(&pr), "Review"),
-        pair("done", "09:22 · nothing open")
+        pair("done", "09:22 · all handled")
     );
 }

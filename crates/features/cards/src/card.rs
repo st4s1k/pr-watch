@@ -132,6 +132,10 @@ impl Card {
         self.pic.findings + self.items.unsettled()
     }
 
+    pub fn found_any(&self) -> bool {
+        self.pic.my_resolved > 0 || self.review.found_in_runs > 0 || self.items.any_finding()
+    }
+
     pub fn open_findings(&self) -> u32 {
         self.unsettled() - self.items.for_you()
     }

@@ -82,13 +82,14 @@ impl<'a> Node<'a> {
             })
             .collect();
         let conversation = Conversation::of(&pull.talk, &pull.review_threads.nodes, me);
-        let (mut findings, mut unanswered) = (0, 0);
+        let (mut findings, mut unanswered, mut my_resolved) = (0, 0, 0);
         let (mut threads, mut resolved_threads) = (Vec::new(), Vec::new());
         for thread in &pull.review_threads.nodes {
             let first = thread.comments.nodes.first();
             if is_me(login(first.and_then(|one| one.author.as_ref()))) {
                 let open = !thread.is_resolved;
                 findings += u32::from(open);
+                my_resolved += u32::from(!open);
                 unanswered += u32::from(open && self.answered(thread));
             } else if thread.is_resolved {
                 resolved_threads.push(self.open_thread(thread, first));
@@ -160,6 +161,7 @@ impl<'a> Node<'a> {
                 .unwrap_or(u32::MAX),
             threads,
             resolved_threads,
+            my_resolved,
             approvals,
             requested: pull
                 .review_requests

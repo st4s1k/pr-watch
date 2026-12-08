@@ -35,18 +35,19 @@ impl Part {
 
     pub fn diagram(&self, reg: &Registry) -> Option<(String, String)> {
         let mut review = None;
-        Some((self.build_map(reg, &mut review)?.svg(), Map::rules()))
+        Some((self.build_map(reg, &mut review, false)?.svg(), Map::rules()))
     }
 
-    pub fn scene(&self, reg: &Registry) -> Option<Value> {
+    pub fn scene(&self, reg: &Registry, found_any: bool) -> Option<Value> {
         let mut review = None;
-        Some(self.build_map(reg, &mut review)?.scene())
+        Some(self.build_map(reg, &mut review, found_any)?.scene())
     }
 
     fn build_map<'a>(
         &self,
         reg: &'a Registry,
         review: &'a mut Option<prw_core::table::TableDef>,
+        found_any: bool,
     ) -> Option<Map<'a>> {
         Some(match self {
             Part::Pr => Map::from_config("pr", "A PR's states", reg.table("pr")?, self.layout()),
@@ -57,7 +58,7 @@ impl Part {
                 self.layout(),
             ),
             Part::Review => {
-                let table = review.insert(Reviewed::table());
+                let table = review.insert(Reviewed::table_of(found_any));
                 Map::from_config("review", "A reviewed PR's states", table, self.layout())
             }
         })

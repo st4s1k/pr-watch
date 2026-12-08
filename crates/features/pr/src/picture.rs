@@ -349,6 +349,7 @@ pub struct Picture {
     pub teammate_comments: u32,
     pub threads: Vec<Thread>,
     pub resolved_threads: Vec<Thread>,
+    pub my_resolved: u32,
     pub approvals: u32,
     pub requested: Vec<String>,
     pub waits: Vec<String>,

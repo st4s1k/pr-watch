@@ -16,10 +16,19 @@ pub enum Tag {
     Stopped,
     ReadyToApprove,
     ChangesAsked,
-    NothingOpen,
+    AllHandled,
+    NothingFound,
 }
 
 impl Tag {
+    pub const fn clean(found_any: bool) -> Tag {
+        if found_any {
+            Tag::AllHandled
+        } else {
+            Tag::NothingFound
+        }
+    }
+
     pub const fn words(self) -> &'static str {
         match self {
             Tag::AutoReview => "Auto review",
@@ -31,7 +40,8 @@ impl Tag {
             Tag::Stopped => "Stopped",
             Tag::ReadyToApprove => "Ready to approve",
             Tag::ChangesAsked => "Changes asked",
-            Tag::NothingOpen => "Nothing open",
+            Tag::AllHandled => "All handled",
+            Tag::NothingFound => "Nothing found",
         }
     }
 
@@ -41,7 +51,7 @@ impl Tag {
             Tag::Reviewing | Tag::AutoReview => "blue",
             Tag::Stopped => "red",
             Tag::ReadyToApprove => "green",
-            Tag::Queued | Tag::ChangesAsked | Tag::NothingOpen => "muted",
+            Tag::Queued | Tag::ChangesAsked | Tag::AllHandled | Tag::NothingFound => "muted",
         }
     }
 
@@ -54,7 +64,8 @@ impl Tag {
             | Tag::Queued
             | Tag::Reviewing
             | Tag::ChangesAsked
-            | Tag::NothingOpen => false,
+            | Tag::AllHandled
+            | Tag::NothingFound => false,
         }
     }
 
@@ -123,7 +134,7 @@ impl Tag {
         {
             return Tag::ChangesAsked;
         }
-        Tag::NothingOpen
+        Self::clean(card.found_any())
     }
 }
 

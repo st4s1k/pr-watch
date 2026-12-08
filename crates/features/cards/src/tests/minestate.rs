@@ -431,7 +431,7 @@ fn a_head_not_reviewed_says_so_or_starts_by_itself() {
 }
 
 #[test]
-fn a_clean_review_says_nothing_open_or_nothing_found() {
+fn a_clean_review_says_all_handled_or_nothing_found() {
     let s = state(&reviewed(json!([]), json!({})));
     assert_eq!(
         (
@@ -453,7 +453,7 @@ fn a_clean_review_says_nothing_open_or_nothing_found() {
     let settled = state(&reviewed(json!([{"id": "f1", "mark": "done"}]), json!({})));
     assert_eq!(
         (&settled["kind"], &settled["word"]),
-        (&json!("clean"), &json!("Nothing open"))
+        (&json!("clean"), &json!("All handled"))
     );
 }
 

@@ -5,6 +5,7 @@ use crate::mineentry::{findings_word, list, said, text, truthy, Entry};
 use crate::minefold::MineFold;
 use crate::minequeue::Queue;
 use crate::minesteps::MineSteps;
+use crate::tag::Tag;
 
 const SHORT: usize = 60;
 const FIXES: [&str; 3] = ["findings", "local", "comments"];
@@ -179,11 +180,7 @@ impl MineState {
                 ..Self::new(kind, word, Colour::Grey, rank)
             };
         }
-        let word = if list(&review["findings"]).is_empty() {
-            "Nothing found"
-        } else {
-            "Nothing open"
-        };
+        let word = Tag::clean(!list(&review["findings"]).is_empty()).words();
         MineState {
             when: reviewed(),
             ..Self::new(Kind::Clean, word, Colour::Green, 5)

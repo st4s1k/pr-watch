@@ -17,7 +17,8 @@ fn at() -> i64 {
 }
 
 fn answer(map: &Value, part: &Part) -> Value {
-    let scene = part.scene(&registry()).unwrap_or(Value::Null);
+    let found_any = map["foundAny"] == true;
+    let scene = part.scene(&registry(), found_any).unwrap_or(Value::Null);
     Stages {
         map,
         scene,
@@ -366,6 +367,23 @@ fn the_windows_worlds_are_what_stages_answers() {
         assert!(
             have == want,
             "{name} is not what Stages answers: run with PRW_WORLD_WRITE=1"
+        );
+    }
+}
+
+#[test]
+fn a_reviewed_prs_quiet_box_says_the_prs_own_word() {
+    for (found_any, word) in [
+        (true, "Reviewed, all handled"),
+        (false, "Reviewed, nothing found"),
+    ] {
+        let mut map = review();
+        map["foundAny"] = json!(found_any);
+        let said = answer(&map, &Part::Review);
+        let boxes = said["picture"]["boxes"].as_array().unwrap();
+        assert!(
+            boxes.iter().any(|one| one["title"] == word),
+            "no box says {word}"
         );
     }
 }

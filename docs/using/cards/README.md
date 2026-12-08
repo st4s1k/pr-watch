@@ -14,7 +14,7 @@ Each section folds at its heading. Click the heading or **Fold** at the right to
 A teammate's PR sits in the first section it matches:
 
 - **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. Cards without it open by themselves.
-- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you and open by themselves. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, and **Nothing open**.
+- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you and open by themselves. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**.
 - **Approved**, folded at first: your last own review on GitHub (`DISMISSED` ignored) is an approval.
 - **Draft**, folded at first: the PR is a draft on GitHub.
 - **Not reviewed**, folded at first: you moved the PR there with **Move to Not reviewed**, or no rule and no review ask takes it.

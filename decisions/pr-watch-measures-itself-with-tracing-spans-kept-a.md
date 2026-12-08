@@ -21,3 +21,15 @@ asked to align it with the archiving. It runs at the rotation, not at a clock ti
 midnight and the rotation then runs on wake.
 
 The build starts with a plan session that works out the spans, their budgets and the file format first.
+
+Then (2026-12-08, topic dev-tracing, the dev chat from the maintainer's words): the dev tools measure themselves the
+same way. Each runner session, cargo check, wait, hook verdict, dev chat reply and agent writes a span. The span holds
+its time, its result, its tokens and its cost. The spans use the app's format and writer, one file a day, and 7 are
+kept. `prw-dev trace` reads them for the dev chat, and no screen shows them yet. At the same daily rotation the
+Refactor finder also reads the dev tools' day file, with code. It queues at most 3 tools items a day, each with its
+number. They name the slowest steps, the costliest sessions, the steps that fail again and again and the hooks that
+misfire. A tools item from the finder may be a fix, because no Errors triage reads the dev tools. There is still no
+new job. Why: on 2026-12-08 the maintainer asked for a trace of each dev tools step with its time, result and tokens.
+It helps the dev chat debug and cut waste. They also asked for a regular job that queues tools items from it, and
+named the refactoring job. A dig found 879 of the dev chat's 6,611 Bash calls in one week reading logs and transcripts
+by hand. The tools item comes from topic dev-tracing.

@@ -4,6 +4,7 @@ use super::runners::HEALTH;
 use super::worker::LaneWorker;
 use super::{RealTmux, Tmux, World};
 use crate::cmds::files;
+use crate::cmds::tracefind;
 use crate::loops::pass::Pass;
 use crate::loops::passworld::NEW_CODE;
 use crate::program::Program;
@@ -40,13 +41,15 @@ impl HealthLoop<'_> {
                 .iter()
                 .any(|name| LaneWorker::of_tmux(name).is_some()),
         );
-        if let Err(why) = (LogDay {
+        let rotated = LogDay {
             tools: self.tools,
             now: &jiff::Zoned::now(),
-        })
-        .rotate()
-        {
-            files::say(self.tools, &format!("logs: the daily step failed: {why}"));
+        }
+        .rotate();
+        match rotated {
+            Ok(Some(spans)) => tracefind::run(self.tools, &spans),
+            Ok(None) => {}
+            Err(why) => files::say(self.tools, &format!("logs: the daily step failed: {why}")),
         }
     }
 

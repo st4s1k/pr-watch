@@ -40,6 +40,10 @@ pub enum Kind {
     Shape,
     Unused,
     Span,
+    Step,
+    Tokens,
+    Fails,
+    Refusals,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -65,7 +69,7 @@ pub trait FinderWorld {
     fn say(&mut self, line: &str);
 }
 
-fn ask(m: &Measure) -> (&'static str, String, String) {
+pub(super) fn ask(m: &Measure) -> (&'static str, String, String) {
     let (what, n) = (&m.what, m.number);
     match m.kind {
         Kind::Lint => (
@@ -107,6 +111,26 @@ fn ask(m: &Measure) -> (&'static str, String, String) {
             "span",
             format!("Make the span {what} faster."),
             format!("{n} ms saved at p95"),
+        ),
+        Kind::Step => (
+            "step",
+            format!("Make the {what} step faster"),
+            format!("{n} min a day"),
+        ),
+        Kind::Tokens => (
+            "tokens",
+            format!("Cut the tokens of {what}"),
+            format!("{n} k tokens a day"),
+        ),
+        Kind::Fails => (
+            "fails",
+            format!("Find why {what} fails again and again"),
+            format!("{n} fails a day"),
+        ),
+        Kind::Refusals => (
+            "refusals",
+            format!("Check why {what} refuses so often"),
+            format!("{n} refusals a day"),
         ),
     }
 }
@@ -174,7 +198,7 @@ fn crate_of(m: &Measure) -> Option<String> {
             .rsplit('/')
             .next()
             .map(str::to_string),
-        Kind::Slow | Kind::Lint | Kind::Span => None,
+        Kind::Slow | Kind::Lint | Kind::Span | Kind::Step | Kind::Tokens | Kind::Fails | Kind::Refusals => None,
     }
 }
 

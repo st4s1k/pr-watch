@@ -144,3 +144,15 @@ fn a_start_that_works_in_between_clears_the_count() {
     assert_eq!(world.note("fixfails", &job), None);
     assert_eq!(world.state(), Pr::Fixing, "why: {}", world.why());
 }
+
+#[test]
+fn auto_fix_starts_no_session_for_findings_already_there() {
+    let mut world = World::holding("old-only", Pr::Fixing, crate::world::picture());
+    world.already_there("f1");
+    world.auto_fix();
+
+    checked(&mut world, &Mocks::default());
+
+    assert_eq!(world.sessions(), []);
+    assert_ne!(world.state(), Pr::Fixing);
+}

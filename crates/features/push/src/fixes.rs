@@ -16,11 +16,13 @@ use prw_pr::engine::{Answer, Ctx, STAGED_UNREAD};
 use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
 
+use crate::fixsession::FixSession;
 use crate::nopush::NoPush;
 use crate::note::PushNote;
 use crate::push::{Push, REBASED_FROM};
@@ -118,6 +120,7 @@ impl<'a> Stage<'a> {
         review: bool,
     ) -> Result<Staged, Failure> {
         let key = pr.to_string();
+        FixSession(&key).takes(ctx, &[Pr::WaitsForGitHub])?;
         let kept = PullRequest::load(ctx, &key)?.into_kept();
         let job = kept.job.clone();
         let ends = Ends {

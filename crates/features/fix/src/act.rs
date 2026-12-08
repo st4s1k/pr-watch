@@ -17,6 +17,7 @@ use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_push::fixsession::FixSession;
 use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
@@ -128,7 +129,9 @@ impl Act<'_> {
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
             let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
-            if open.is_empty() {
+            let none_for_auto_fix = open.is_empty()
+                || open.only_already_there(ctx, &key) && !FixSession(&key).lives(ctx)?;
+            if none_for_auto_fix {
                 let stay = Wait::of(ctx.conn, &kept, &key)?.since;
                 let held = Owner::of(
                     &key,
@@ -328,7 +331,11 @@ impl Act<'_> {
         let working = prw_sessions::record::Record::of_pr(ctx.conn, key)
             .map_err(usage)?
             .is_some_and(|session| session.state != "idle");
-        if working || picture.staged.fixes {
+        let unstaged = FixSession(key).lives(ctx)?
+            && prw_pr::items::ItemRow::list(ctx, key)?
+                .iter()
+                .any(|row| row.state == "fixed_locally");
+        if working || unstaged || picture.staged.fixes {
             return Ok(());
         }
         if let Some(who) = Claim::held(ctx.conn, key)? {
@@ -398,7 +405,7 @@ impl Act<'_> {
             pass: Pass::Full,
             model: None,
         };
-        match Launcher::of(
+        let said = match Launcher::of(
             fixes.state_dir,
             fixes.sessions,
             fixes.programs,
@@ -410,10 +417,12 @@ impl Act<'_> {
         {
             Started::Started(id) => {
                 Tell::of(id.as_str(), key).heard(ctx.conn, &open.heard(), ctx.now)?;
-                Ok(format!("the fix session {id} started"))
+                format!("the fix session {id} started")
             }
-            Started::Has(id) => Ok(format!("{id} holds it already")),
-        }
+            Started::Has(id) => format!("{id} holds it already"),
+        };
+        FixSession(key).takes(ctx, &[Pr::WaitsForGitHub, Pr::YourCall])?;
+        Ok(said)
     }
 
     fn merged(ctx: &mut Ctx, state_dir: &StateDir, sessions: &dyn Sessions) -> Result<(), Failure> {

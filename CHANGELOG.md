@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session you start can stage its fixes
+
+- **Fixed** A fix session you start on a PR in `Waits for GitHub` or `Your call` now moves it to `Fixing`. Before,
+  `prw settled` and `prw fixes-staged` refused that session.
+- **Fixed** A fix session already left in `Waits for GitHub` can now run both commands. Its work is not done again.
+- **Fixed** Auto-fix starts no session when the only open findings are `Already there`.
+
 ### A new PR in a repo with auto review off waits in Not reviewed
 - **Fixed** A teammate's new PR in a repo with auto review off now waits in **Not reviewed**, not in Your turn.
   After **Review now**, it is placed as before. **Move to Quiet** still works on it. A rule that takes the PR

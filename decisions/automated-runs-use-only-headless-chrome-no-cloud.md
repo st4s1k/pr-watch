@@ -47,3 +47,5 @@ the trial had nothing to measure. Refactor has a few plain code moves, where a b
 maintainer said yes when the dev chat proposed it.
 
 Then (2026-12-04 23:26): every lane builds on the Mac again, and no new cloud session starts. A cloud session already running ends by itself. Why: the Claude week may run out before a cloud session ends its work, and that would be bad. The maintainer asked for it.
+
+Then (2026-12-08 17:35): the maintainer moved five lanes to cloud builds with the switch on the devboard. They are App features, App bugs, Tests, Tools and Refactor. This replaces the Then of 2026-12-04 23:26 for these lanes. The cloud session writes the code. The item then waits for a cargo slot on the Mac for its checks and its push. The settings lines in queue.log hold the switch, and no words came with it. The dev chat wrote this line the same day (topic dev-speed).

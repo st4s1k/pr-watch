@@ -41,6 +41,7 @@ pub mod guard;
 pub mod header;
 pub mod held;
 mod hold;
+pub mod hookspan;
 pub mod jobs;
 pub mod jobset;
 mod keepsteps;

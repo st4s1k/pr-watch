@@ -9,6 +9,7 @@ mod usagecase;
 #[path = "common/watchkit.rs"]
 mod watchkit;
 
+mod agentspan;
 mod agy;
 mod agylog;
 mod batch;

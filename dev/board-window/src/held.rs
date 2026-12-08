@@ -23,9 +23,18 @@ impl World {
         }
     }
 
+    pub fn for_message(hook: &Value) -> Option<World> {
+        let (tool, _) = crate::devchat::DevChat::tool_and_input(hook)?;
+        Self::sends(&tool).then(Self::live)
+    }
+
+    fn sends(tool: &str) -> bool {
+        matches!(tool, "SendMessage" | "send_message")
+    }
+
     pub fn hold(&self, hook: &Value) -> Option<String> {
         let (tool, input) = crate::devchat::DevChat::tool_and_input(hook)?;
-        if !matches!(tool.as_str(), "SendMessage" | "send_message") {
+        if !Self::sends(&tool) {
             return None;
         }
         let to = input

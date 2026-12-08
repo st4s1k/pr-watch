@@ -209,6 +209,14 @@ impl SessionHooks {
             &format!("{beside}/prw-dev run target-sweep drop --hook"),
             60,
         );
+        Self::put(
+            hooks,
+            "SubagentStop",
+            None,
+            &["prw-dev run agent-span"],
+            &format!("{beside}/prw-dev run agent-span"),
+            10,
+        );
         Self::object(root, "extraKnownMarketplaces").insert(
             "pr-watch-tools".into(),
             json!({"source": {"source": "directory", "path": tools}}),

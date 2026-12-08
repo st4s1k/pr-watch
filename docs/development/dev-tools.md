@@ -154,6 +154,10 @@ from the nearest parent that has them. It rotates with the other logs.
 - `ship`: one commit's checks and push, with how it ended.
 - `cargo`: one cargo check, with its log and how many steps failed.
 - `wait`: a wait for a cargo or ship lock, for a source with room, or at the usage gate. A lock wait is the child of its check.
+- `hook`: one verdict of the dev guard, the usage gate hook or the size reminder, with the rule that refused. It holds no
+  command, path or prompt text.
+- `reply` and `agent`: one reply or one agent of the dev chat, with turns, tokens, cost and time from its transcript. The
+  `agent` span comes from the SubagentStop hook `prw-dev run agent-span`.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a

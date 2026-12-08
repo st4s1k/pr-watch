@@ -15,6 +15,7 @@ use crate::cmds::devhome::DevHome;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
+use prw_core::cli::logtokens::LogTokens;
 use regex::Regex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -219,6 +220,13 @@ pub fn usd_of(model: &str, input: f64, cache_read: f64, output: f64) -> Option<f
     let lower = model.to_ascii_lowercase();
     let p = USD_PRICES.iter().find(|p| lower.contains(p.alias))?;
     Some((input * p.input + cache_read * p.cache_read + output * p.output) / 1e6)
+}
+
+pub fn usd_of_tokens(t: &LogTokens) -> Option<f64> {
+    let written_1h = t.cache_creation_1h;
+    let written_5m = (t.cache_creation - written_1h).max(0.0);
+    let input = t.input + 1.25 * written_5m + 2.0 * written_1h;
+    usd_of(&t.model, input, t.cache_read, t.output)
 }
 
 fn beside(answer: &Path, ext: &str) -> PathBuf {
@@ -588,13 +596,10 @@ fn claude_log_usd(logs: &[PathBuf]) -> Option<f64> {
             let Some(t) = entry.tokens else {
                 continue;
             };
-            if !seen.insert(t.message_key) {
+            if !seen.insert(t.message_key.clone()) {
                 continue;
             }
-            let written_1h = t.cache_creation_1h;
-            let written_5m = (t.cache_creation - written_1h).max(0.0);
-            let input = t.input + 1.25 * written_5m + 2.0 * written_1h;
-            if let Some(usd) = usd_of(&t.model, input, t.cache_read, t.output) {
+            if let Some(usd) = usd_of_tokens(&t) {
                 total += usd;
                 found = true;
             }

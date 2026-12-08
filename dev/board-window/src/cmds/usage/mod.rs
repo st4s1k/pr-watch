@@ -4,6 +4,7 @@ mod extra;
 mod falls;
 pub mod figures;
 pub mod gate;
+pub mod gatehook;
 pub(crate) mod lines;
 pub(crate) mod logs;
 pub mod look;

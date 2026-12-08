@@ -1,22 +1,63 @@
-use prw_core::cli::{log::SessionLog, logwho::LogWho};
+use super::agentspan::TokenSum;
+use crate::devchat::DevChat;
+use prw_core::cli::{log::SessionLog, logentry::LogEntry, logwho::LogWho};
 use serde_json::Value;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Read;
+use tracing::field::Empty;
 
 pub struct ReplyCheck;
 
 impl ReplyCheck {
-    pub fn last_reply(transcript: &str) -> String {
-        let mut reply = String::new();
-        for entry in SessionLog::parse_any(transcript) {
-            if !entry.meta && entry.who == LogWho::User && !entry.text.trim().is_empty() {
-                reply.clear();
-            } else if entry.who == LogWho::Model && !entry.text.trim().is_empty() {
-                reply = entry.text;
-            }
-        }
+    fn since_prompt(entries: &[LogEntry]) -> &[LogEntry] {
+        let prompt = entries
+            .iter()
+            .rposition(|e| !e.meta && e.who == LogWho::User && !e.text.trim().is_empty());
+        &entries[prompt.map_or(0, |at| at + 1)..]
+    }
+
+    fn text_of(reply: &[LogEntry]) -> &str {
         reply
+            .iter()
+            .rev()
+            .find(|e| e.who == LogWho::Model && !e.text.trim().is_empty())
+            .map_or("", |e| e.text.as_str())
+    }
+
+    pub fn last_reply(transcript: &str) -> String {
+        let entries = SessionLog::parse_any(transcript);
+        Self::text_of(Self::since_prompt(&entries)).to_string()
+    }
+
+    pub fn checked(hook: &Value, transcript: &str) -> Vec<String> {
+        let span = tracing::info_span!(
+            "reply",
+            sid = Empty,
+            turns = Empty,
+            tokens_in = Empty,
+            tokens_out = Empty,
+            cache_read = Empty,
+            cache_write = Empty,
+            tokens = Empty,
+            usd = Empty,
+            took_s = Empty,
+            verdict = Empty,
+        );
+        if let Some(sid) = DevChat::session_id(hook) {
+            span.record("sid", sid.as_str());
+        }
+        let entries = SessionLog::parse_any(transcript);
+        let reply = Self::since_prompt(&entries);
+        TokenSum::of(reply).record(&span);
+        let bare = Self::bare_picks(Self::text_of(reply));
+        let verdict = if bare.is_empty() {
+            "pass".to_string()
+        } else {
+            format!("bare {}", bare.len())
+        };
+        span.record("verdict", verdict.as_str());
+        bare
     }
 
     fn paragraphs(reply: &str) -> Vec<String> {
@@ -92,21 +133,21 @@ impl ReplyCheck {
         };
         if hook["stop_hook_active"] == true
             || hook["continuationActive"] == true
-            || !crate::devchat::DevChat::is(&hook)
+            || !DevChat::is(&hook)
         {
             return 0;
         }
-        let Some(transcript) = crate::devchat::DevChat::transcript_path(&hook)
-            .and_then(|p| fs::read_to_string(p).ok())
+        let Some(transcript) =
+            DevChat::transcript_path(&hook).and_then(|p| fs::read_to_string(p).ok())
         else {
             return 0;
         };
-        let bare = Self::bare_picks(&Self::last_reply(&transcript));
+        let bare = Self::checked(&hook, &transcript);
         if bare.is_empty() {
             return 0;
         }
         let reason = Self::refusal(&bare);
-        if crate::devchat::DevChat::is_agy(&hook) {
+        if DevChat::is_agy(&hook) {
             println!(
                 "{}",
                 serde_json::json!({ "decision": "continue", "reason": reason.trim_end() })

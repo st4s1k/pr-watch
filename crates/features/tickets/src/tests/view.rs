@@ -28,9 +28,10 @@ fn no_empty_status_fold() {
     let read = json!({"sprints": true, "rows": rows});
     let shown = groups(&units, &lines, &read, &Folds::none());
     let ids: Vec<&str> = shown.iter().filter_map(|g| g["id"].as_str()).collect();
-    assert_eq!(ids, ["active:42", "status:42:pending"]);
-    assert_eq!(shown[1]["rows"].as_array().unwrap().len(), 2);
-    assert_eq!(shown[1]["open"], true);
+    assert_eq!(ids, ["active:42"]);
+    assert_eq!(inner_ids(&shown[0]), ["status:42:pending"]);
+    assert_eq!(shown[0]["sprints"][0]["rows"].as_array().unwrap().len(), 2);
+    assert_eq!(shown[0]["sprints"][0]["open"], true);
     assert_eq!(waiting(&shown), 0);
 }
 
@@ -79,6 +80,13 @@ fn ids(shown: &[Value]) -> Vec<&str> {
     shown.iter().filter_map(|g| g["id"].as_str()).collect()
 }
 
+fn inner_ids(group: &Value) -> Vec<&str> {
+    group["sprints"]
+        .as_array()
+        .map(|inner| ids(inner))
+        .unwrap_or_default()
+}
+
 fn keys_of(group: &Value) -> Vec<&str> {
     group["rows"]
         .as_array()
@@ -92,13 +100,13 @@ fn keys_of(group: &Value) -> Vec<&str> {
 fn a_row_that_waits_for_you_leaves_its_sprint_for_the_band() {
     let rows = [active("API-1"), active("API-2")];
     let shown = shown_with(&rows, &["API-1"], true);
-    assert_eq!(ids(&shown), ["waiting", "active:42", "status:42:pending"]);
+    assert_eq!(ids(&shown), ["waiting", "active:42"]);
     assert_eq!(keys_of(&shown[0]), ["API-1"]);
-    assert_eq!(shown[0]["note"], "1");
+    assert_eq!(shown[0]["count"], "1");
     assert_eq!(shown[0]["title"], "Waiting for you");
-    assert_eq!(shown[0]["fold"], false);
-    assert_eq!(shown[1]["note"], "1");
-    assert_eq!(keys_of(&shown[2]), ["API-2"]);
+    assert_eq!(shown[0]["fold"], true);
+    assert_eq!(shown[1]["count"], "1");
+    assert_eq!(keys_of(&shown[1]["sprints"][0]), ["API-2"]);
     assert_eq!(waiting(&shown), 1);
 }
 
@@ -130,7 +138,7 @@ fn a_project_without_sprints_has_the_band_first() {
 fn nothing_waiting_gives_no_band() {
     let rows = [active("API-1")];
     let shown = shown_with(&rows, &[], true);
-    assert_eq!(ids(&shown), ["active:42", "status:42:pending"]);
+    assert_eq!(ids(&shown), ["active:42"]);
     assert_eq!(waiting(&shown), 0);
 }
 
@@ -164,10 +172,10 @@ fn shown_with_cards(rows: &[Value], cards: &[(&str, &str)]) -> Vec<Value> {
 fn a_started_ticket_whose_card_says_you_goes_to_the_band() {
     let rows = [active("API-1"), active("API-2"), active("API-3")];
     let shown = shown_with_cards(&rows, &[("API-2", "you"), ("API-3", "run")]);
-    assert_eq!(ids(&shown), ["waiting", "active:42", "status:42:pending"]);
+    assert_eq!(ids(&shown), ["waiting", "active:42"]);
     assert_eq!(keys_of(&shown[0]), ["API-2"]);
     assert_eq!(waiting(&shown), 1);
-    assert_eq!(shown[1]["note"], "2");
+    assert_eq!(shown[1]["count"], "2");
 }
 
 fn pr(number: &str, merged: bool) -> Pr {
@@ -346,8 +354,10 @@ fn pending_fold(story: &Value, sub_status: &str) -> Value {
     let read = json!({"sprints": true, "rows": [story]});
     let shown = groups(&units, &lines, &read, &Folds::none());
     shown
-        .into_iter()
+        .iter()
+        .flat_map(|group| group["sprints"].as_array().into_iter().flatten())
         .find(|group| group["id"] == "status:42:pending")
+        .cloned()
         .unwrap()
 }
 
@@ -446,7 +456,8 @@ fn twelve_ended_sprints_fold_the_older_eleven_above_done_no_sprint() {
     assert_eq!(ids(&shown), ["past:12", "older-sprints", "done"]);
     let older = &shown[1];
     assert_eq!(older["title"], "Older sprints");
-    assert_eq!(older["note"], "11");
+    assert_eq!(older["count"], "11");
+    assert_eq!(older["note"], "");
     assert_eq!(older["fold"], true);
     assert_eq!(older["open"], false);
     assert_eq!(older["rows"], json!([]));
@@ -467,4 +478,68 @@ fn one_ended_sprint_gives_no_older_sprints_fold() {
     ];
     let shown = past_shown(&rows);
     assert_eq!(ids(&shown), ["past:1", "done"]);
+}
+
+#[test]
+fn an_active_sprint_folds_open_and_holds_its_status_groups() {
+    let mut row = active("PRJ-1");
+    row["sprint"]["end"] = json!("2026-12-08T12:00:00Z");
+    let shown = shown_with(&[row], &[], true);
+    assert_eq!(ids(&shown), ["active:42"]);
+    let sprint = &shown[0];
+    assert_eq!(sprint["fold"], true);
+    assert_eq!(sprint["open"], true);
+    assert_eq!(inner_ids(sprint), ["status:42:pending"]);
+    assert_eq!(sprint["count"], "1");
+    assert_eq!(sprint["note"], "ends Tue 8 Dec");
+}
+
+#[test]
+fn every_section_folds_and_the_started_one_starts_open() {
+    let sprint = |id: usize, state: &str| {
+        json!({"id": id, "name": format!("Sprint {id}"), "state": state,
+            "start": format!("2026-01-{id:02}"), "end": format!("2026-02-{id:02}")})
+    };
+    let loose = |key: &str, category: &str| {
+        let mut row = ticket(key, &Value::Null);
+        row["category"] = json!(category);
+        row
+    };
+    let mut done = loose("PRJ-6", "done");
+    done["status"] = json!("Closed");
+    let mut closed = ticket("PRJ-4", &Value::Null);
+    closed["category"] = json!("done");
+    closed["past"] = sprint(2, "closed");
+    let mut older = ticket("PRJ-7", &Value::Null);
+    older["category"] = json!("done");
+    older["past"] = sprint(1, "closed");
+    let rows = [
+        active("PRJ-1"),
+        loose("PRJ-2", "indeterminate"),
+        future("PRJ-3"),
+        closed,
+        older,
+        loose("PRJ-5", "new"),
+        done,
+        ticket("PRJ-8", &sprint(3, "future")),
+    ];
+    let shown = shown_with(&rows, &["PRJ-8"], true);
+    let ids = ids(&shown);
+    for id in [
+        "waiting",
+        "started",
+        "backlog",
+        "past:2",
+        "older-sprints",
+        "done",
+    ] {
+        assert!(ids.contains(&id), "{id} in {ids:?}");
+    }
+    assert!(ids.iter().any(|id| id.starts_with("future:")), "{ids:?}");
+    for group in &shown {
+        let id = group["id"].as_str().unwrap();
+        assert_eq!(group["fold"], true, "{id} folds");
+        let open = ["waiting", "started", "active:42"].contains(&id);
+        assert_eq!(group["open"], open, "{id} starts open");
+    }
 }

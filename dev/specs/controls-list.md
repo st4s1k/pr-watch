@@ -92,6 +92,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 
 ### My tickets
 - Open the tab and Read again (link) · `POST /api/tickets/read` `GET /api/tickets` · rust-tickets · test: tickets_last_list · window: My tickets › Refresh My tickets
+- My tickets section fold and group fold (header) · reads the kept layout, no request · rust-tickets · test: mytickets · window: My tickets › Questions
 - Start (button) · `POST /api/tickets/start` · rust-tickets · test: tickets_work · window: My tickets › Start · at once: Starting…
 - Resume (button) · `POST /api/tickets/resume` · rust-tickets · test: tickets_work · window: My tickets › Resume · at once: Resuming… · sends POST /api/tickets/start
 - Build it (button) · `POST /api/tickets/build` · rust-tickets · test: tickets_work · window: My tickets › Build it · at once: Building…

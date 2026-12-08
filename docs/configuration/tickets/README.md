@@ -93,7 +93,7 @@ ticket** row in Settings.
 ### Open groups up to
 
 `tickets.open_up_to`, default `"Pending"`. In each active sprint on My tickets, the tickets sit in a fold per Jira
-status, in the board's column order. The folds up to this status start open, the rest folded. A fold you press stays so
+status inside the sprint's fold, in the board's column order. The folds up to this status start open, the rest folded. A fold you press stays so
 until the page reloads. Shown once Jira is connected.
 
 ### Testing statuses

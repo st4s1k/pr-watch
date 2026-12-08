@@ -1,25 +1,24 @@
 use crate::chatstate::ChatUse;
+use crate::folds::Folds;
 use crate::rowactions::Show;
 use crate::tickets::OtherQuestion;
-use eframe::egui::{
-    self, text::LayoutJob, Pos2, Rect, Role, Sense, Stroke, TextFormat, Ui, UiBuilder, WidgetInfo,
-};
+use eframe::egui::{self, Pos2, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo};
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::theme;
-use prw_ui::widgets;
+use prw_ui::widgets::{self, FoldNote};
 
 const NOTE: &str = "Note";
 
 pub struct QuestionsBand<'a> {
     pub questions: &'a [OtherQuestion],
+    pub folds: &'a mut Folds,
 }
 
 impl QuestionsBand<'_> {
-    pub fn show(&self, ui: &mut Ui) -> Option<Show> {
-        if self.questions.is_empty() {
+    pub fn show(&mut self, ui: &mut Ui) -> Option<Show> {
+        if self.questions.is_empty() || !self.fold_open(ui) {
             return None;
         }
-        self.head(ui);
         let mut shown = None;
         for question in self.questions {
             if Self::row(ui, question) {
@@ -30,54 +29,28 @@ impl QuestionsBand<'_> {
         shown
     }
 
-    fn head(&self, ui: &mut Ui) {
-        let t = theme::tokens(ui.ctx());
+    fn fold_open(&mut self, ui: &mut Ui) -> bool {
         let waiting = self.questions.iter().filter(|q| q.answer.is_none()).count();
-        let label = if waiting > 0 {
-            format!("Questions {waiting}")
+        let count = if waiting > 0 {
+            waiting.to_string()
         } else {
-            "Questions".into()
+            String::new()
         };
-        let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::BAND_ROW),
-            Sense::hover(),
-        );
-        response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, label.as_str()));
-        let p = ui.painter();
-        p.rect_filled(rect, theme::NO_GAP, t.chrome);
-        p.hline(
-            rect.x_range(),
-            rect.top(),
-            Stroke::new(theme::KIT_STROKE, t.band_line),
-        );
-        p.hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.edge),
-        );
-        let x = rect.left() + theme::PAD + theme::TREE_STEP;
-        let mut job = LayoutJob::default();
-        job.append(
+        let key = Folds::status("questions");
+        let was = self.folds.open(&key, true);
+        let mut open = was;
+        widgets::fold_header(
+            ui,
             "Questions",
-            0.0,
-            TextFormat::simple(theme::semibold(theme::BAND_TEXT), t.on_chrome),
+            &count,
+            FoldNote::default(),
+            None,
+            &mut open,
         );
-        if waiting > 0 {
-            job.append(
-                &format!(" {waiting}"),
-                0.0,
-                TextFormat::simple(theme::regular(theme::BODY), t.on_chrome_muted),
-            );
+        if open != was {
+            self.folds.keep(&key, open);
         }
-        job.wrap.max_width = (rect.right() - theme::PAD - x).max(0.0);
-        job.wrap.max_rows = 1;
-        job.wrap.break_anywhere = true;
-        let galley = p.layout_job(job);
-        p.galley(
-            Pos2::new(x, rect.center().y - galley.size().y / 2.0),
-            galley,
-            t.on_chrome,
-        );
+        open
     }
 
     fn blocks(q: &OtherQuestion) -> String {
@@ -111,11 +84,8 @@ impl QuestionsBand<'_> {
             words: false,
             unread: false,
         };
-        let pressed = ui
-            .scope_builder(UiBuilder::new().max_rect(cell), |ui| {
-                chat.show(ui).clicked()
-            })
-            .inner;
+        let mut slot = ui.new_child(UiBuilder::new().max_rect(cell));
+        let pressed = chat.show(&mut slot).clicked();
         let blocks = Self::blocks(q);
         let ink = if q.kind == "blocks" { t.amber } else { t.faint };
         let words = ui

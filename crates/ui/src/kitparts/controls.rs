@@ -11,6 +11,7 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
     vec![
         Box::new(DropdownPart),
         Box::new(FoldHeaderPart),
+        Box::new(GroupFoldPart),
         Box::new(CaretPart),
         Box::new(SwitchPart),
         Box::new(BoardSwitchPart),
@@ -156,6 +157,58 @@ impl Part for FoldHeaderPart {
             .filter(|(words, _)| !words.is_empty());
         let mut open = fixture.bool("open");
         widgets::fold_header(ui, &title, &count, note, link, &mut open);
+        fixture.set_bool("open", open);
+    }
+}
+
+pub struct GroupFoldPart;
+
+impl Part for GroupFoldPart {
+    fn id(&self) -> &'static str {
+        "group-fold"
+    }
+
+    fn title(&self) -> &'static str {
+        "Group fold"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Fold
+    }
+
+    fn note(&self) -> &'static str {
+        "The fold inside a fold header: one column in, no fill, small words, and a line under it while shut."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["caret"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![
+            Setting::text("title", "Pending", "Group name."),
+            Setting::text("count", "3", "Count shown after the name."),
+            Setting::text("note", "ended Wed 11 Nov", "Faint words after the count."),
+            Setting::bool("open", false, "Whether the fold arrow points down."),
+        ]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A group fold only opens or closes its group."),
+            error: StateEntry::Lacks("None. A group fold carries no error colour."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let title = fixture.text("title").to_string();
+        let count = fixture.text("count").to_string();
+        let note = fixture.text("note").to_string();
+        let mut open = fixture.bool("open");
+        widgets::group_fold(ui, &title, &count, &note, &mut open);
         fixture.set_bool("open", open);
     }
 }

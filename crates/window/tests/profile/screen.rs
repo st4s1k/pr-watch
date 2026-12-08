@@ -305,7 +305,7 @@ fn reviews() -> Fixed {
 }
 
 fn tickets() -> Fixed {
-    let world = Long::world(TICKETS_WORLD, &[("/groups/1/rows", ROWS)]);
+    let world = Long::world(TICKETS_WORLD, &[("/groups/0/sprints/0/rows", ROWS)]);
     Fixed::new(prs(WORLD), world, REVIEWS_WORLD)
 }
 

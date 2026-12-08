@@ -65,6 +65,8 @@ pub struct TicketGroup {
     #[serde(deserialize_with = "null_default")]
     pub title: String,
     #[serde(deserialize_with = "null_default")]
+    pub count: String,
+    #[serde(deserialize_with = "null_default")]
     pub note: String,
     #[serde(deserialize_with = "null_default")]
     pub fold: bool,
@@ -77,10 +79,6 @@ pub struct TicketGroup {
 }
 
 impl TicketGroup {
-    pub fn is_status(&self) -> bool {
-        self.id.starts_with("status:")
-    }
-
     pub fn all_rows(&self) -> impl Iterator<Item = &TicketRow> {
         self.rows
             .iter()

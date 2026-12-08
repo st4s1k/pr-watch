@@ -156,6 +156,27 @@ impl Words<'_> {
         })
     }
 
+    fn ticket_group(out: &mut String, group: &Value) {
+        let head: Vec<&str> = ["title", "count", "note"]
+            .iter()
+            .filter_map(|part| group[*part].as_str())
+            .filter(|words| !words.is_empty())
+            .collect();
+        let _ = writeln!(out, "{}", head.join(" · "));
+        for row in group["rows"].as_array().into_iter().flatten() {
+            let _ = writeln!(
+                out,
+                "  {} {} · {}",
+                row["key"].as_str().unwrap_or(""),
+                row["status"].as_str().unwrap_or(""),
+                row["title"].as_str().unwrap_or("")
+            );
+        }
+        for inner in group["sprints"].as_array().into_iter().flatten() {
+            Self::ticket_group(out, inner);
+        }
+    }
+
     pub fn tickets(&self) -> Reply {
         let conn = self.app.open()?;
         let answer =
@@ -165,21 +186,7 @@ impl Words<'_> {
         }
         let mut out = String::new();
         for group in answer["groups"].as_array().into_iter().flatten() {
-            let _ = writeln!(
-                out,
-                "{} · {}",
-                group["title"].as_str().unwrap_or(""),
-                group["note"].as_str().unwrap_or("")
-            );
-            for row in group["rows"].as_array().into_iter().flatten() {
-                let _ = writeln!(
-                    out,
-                    "  {} {} · {}",
-                    row["key"].as_str().unwrap_or(""),
-                    row["status"].as_str().unwrap_or(""),
-                    row["title"].as_str().unwrap_or("")
-                );
-            }
+            Self::ticket_group(&mut out, group);
         }
         if out.is_empty() {
             let _ = writeln!(

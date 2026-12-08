@@ -558,3 +558,27 @@ fn pre_change_picture_sqlite_rows_roundtrip_commit_shas() {
     assert_eq!(saved_empty["tip"], "");
     assert_eq!(saved_empty["forked"], "");
 }
+
+#[test]
+fn a_dismissed_lock_is_not_your_review() {
+    let head: prw_types::CommitSha = "aaaa001".parse().unwrap();
+    let picture = Picture {
+        head: Some(head.clone()),
+        reviews: vec![Review {
+            mine: true,
+            state: "DISMISSED".into(),
+            head: Some(head),
+            at: "2026-11-02T09:00:00Z".into(),
+            lock: Some(crate::lockline::Lock {
+                step: 3,
+                of: 6,
+                name: "Code".into(),
+            }),
+            ..Review::default()
+        }],
+        ..Picture::default()
+    };
+    assert!(!picture.reviewed());
+    assert_eq!(picture.my_verdict(), None);
+    assert_eq!(picture.my_last_review(), None);
+}

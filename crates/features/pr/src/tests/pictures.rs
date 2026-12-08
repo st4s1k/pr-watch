@@ -316,3 +316,95 @@ mod gone_owner {
         );
     }
 }
+
+fn state_after_made_draft(name: &str, mine: bool, held: bool) -> String {
+    let (path, mut conn, reg, state_dir) =
+        your_call_rebase::setup(name, false, true, &[("seen_open", "check", "seen")]);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: your_call_rebase::NOW + 30,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    let mut apply = |draft: bool| {
+        let pic = Picture {
+            key: your_call_rebase::KEY.into(),
+            mine,
+            flags: crate::picture::PrFlags {
+                draft,
+                ..Default::default()
+            },
+            ..Picture::default()
+        };
+        Pictures::of(&[pic]).apply(&mut ctx).unwrap();
+        if held && !draft {
+            PullRequest::load(&ctx, your_call_rebase::KEY)
+                .unwrap()
+                .move_to_quiet(&mut ctx)
+                .unwrap();
+        }
+        door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+            .unwrap()
+            .unwrap()
+            .state
+    };
+    apply(false);
+    let state = apply(true);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    state
+}
+
+#[test]
+fn your_own_pr_made_draft_keeps_its_state() {
+    assert_ne!(state_after_made_draft("own-draft", true, false), "draft");
+}
+
+#[test]
+fn a_moved_pr_made_draft_stays_moved() {
+    assert_eq!(state_after_made_draft("held-draft", false, true), "held");
+}
+
+#[test]
+fn an_open_pr_made_draft_moves_to_draft() {
+    let (path, mut conn, reg, state_dir) =
+        your_call_rebase::setup("made-draft", false, true, &[("seen_open", "check", "seen")]);
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: your_call_rebase::NOW + 30,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    let pic = Picture {
+        key: your_call_rebase::KEY.into(),
+        head: "aaaa001".parse().ok(),
+        flags: crate::picture::PrFlags {
+            draft: true,
+            ..Default::default()
+        },
+        ..Picture::default()
+    };
+    Pictures::of(&[pic]).apply(&mut ctx).unwrap();
+    let kept = door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+        .unwrap()
+        .unwrap();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    assert_eq!(kept.state, "draft");
+}

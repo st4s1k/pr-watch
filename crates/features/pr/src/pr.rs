@@ -336,11 +336,16 @@ impl State for Pr {
                     (from, link(PrEvent::Closed, Pr::Closed, CHECK).quiet()),
                 ]
             });
+        let drafts = Pr::ALL
+            .iter()
+            .filter(|&&state| !def(state).end && state != Pr::Draft)
+            .map(|&from| (from, link(PrEvent::MadeDraft, Pr::Draft, CHECK).quiet()));
         holds
             .into_iter()
             .chain(stops)
             .chain(picks)
             .chain(ends)
+            .chain(drafts)
             .collect()
     }
 }

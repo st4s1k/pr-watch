@@ -268,7 +268,7 @@ impl ReposSection<'_> {
             toolparts::muted(ui, "No groups yet.");
         }
         ui.add_space(theme::ROW_GAP);
-        if ui.button("+ Add group").clicked() {
+        if widgets::link(ui, "+ Add group", false).clicked() {
             self.state.group = Some(GroupEditor::default());
         }
     }

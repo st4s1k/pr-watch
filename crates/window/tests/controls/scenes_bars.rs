@@ -89,7 +89,7 @@ impl BarScenes {
             Scene::of("Status bar › Close the failure", Pane::List, Worlds::prs)
                 .after(&[Target::label("Check now")])
                 .hides("Close the failure"),
-            Scene::of("Top bar › OK", Pane::List, || {
+            Scene::of("Top bar › Got it", Pane::List, || {
                 Self::over(Self::pause_note)
             })
             .sends("POST /api/action pause-note-seen"),
@@ -105,10 +105,10 @@ impl BarScenes {
                 Self::over(|answer| Self::banner(answer, BannerButton::Settings))
             })
             .shows("AI provider"),
-            Scene::of("Top bar › OK, provider note", Pane::List, || {
+            Scene::of("Top bar › Got it, provider note", Pane::List, || {
                 Self::over(Self::provider_note)
             })
-            .pressing(Target::label("OK"))
+            .pressing(Target::label("Got it"))
             .sends("POST /api/action provider-note-seen"),
             Scene::of("Top bar › AI provider settings", Pane::List, || {
                 Self::over(Self::provider_note)

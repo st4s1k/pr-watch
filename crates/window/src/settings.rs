@@ -900,8 +900,7 @@ impl Settings<'_> {
                     }
                 }
                 ui.add_space(theme::KIT_SECTION_GAP);
-                if ui
-                    .button("Undo last save")
+                if widgets::link(ui, "Undo last save", false)
                     .on_hover_text(
                         "Lists what the last save changed, then asks before putting it back",
                     )

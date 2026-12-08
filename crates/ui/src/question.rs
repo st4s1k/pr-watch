@@ -1,6 +1,5 @@
-use crate::controls::{self, Kind};
+use crate::dialogfoot::{Foot, Press, Pressed};
 use crate::theme::{self, semibold};
-use crate::widgets;
 use egui::{self, Context, Id, Image, Modal, RichText, Stroke, Ui};
 
 pub struct Question<'a> {
@@ -26,23 +25,20 @@ pub fn body(ui: &mut Ui, question: Question<'_>, first: bool) -> Answer {
         ui.label(RichText::new(line).color(t.muted));
     }
     ui.add_space(theme::SECTION_GAP);
-    ui.horizontal(|ui| {
-        framed(ui);
-        let cancel = ui.button("Cancel");
-        if first {
-            cancel.request_focus();
-        }
-        let yes = match question.icon {
-            Some(icon) => controls::plain_button(ui, icon, question.words, Kind::Danger),
-            None => widgets::main_button(ui, question.words),
-        };
-        match (yes.clicked(), cancel.clicked()) {
-            (true, _) => Answer::Yes,
-            (_, true) => Answer::No,
-            _ => Answer::Waiting,
-        }
-    })
-    .inner
+    let press = match question.icon {
+        Some(icon) => Press::danger(question.words).icon(icon),
+        None => Press::main(question.words),
+    };
+    let foot = Foot {
+        cancel: Some(Press::boxed("Cancel")),
+        presses: &[press],
+        first,
+    };
+    match foot.show_holding_cancel(ui) {
+        Pressed::Press(_) => Answer::Yes,
+        Pressed::Cancel => Answer::No,
+        Pressed::Waiting => Answer::Waiting,
+    }
 }
 
 pub fn show(ctx: &Context, question: Question<'_>, first: bool) -> Answer {

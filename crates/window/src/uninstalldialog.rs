@@ -1,9 +1,8 @@
 use crate::uninstall::{Question, Removed, UninstallState};
-use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
+use eframe::egui::{Context, Id, Modal, RichText, Ui};
 use prw_ui::controls;
-use prw_ui::question;
+use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
 
 const GOES: [&str; 4] = [
     "The watcher, the review sessions and the dashboard stop.",
@@ -71,17 +70,16 @@ impl UninstallDialog {
             "Your settings, your own team presets, review marks and logs stay in the state folder, so a reinstall picks up where it left off. Unticked: those go too.",
         );
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let yes = widgets::stop_link(ui, "Uninstall");
-            question::framed(ui);
-            let cancel = ui.button("Cancel");
-            match (yes.clicked(), cancel.clicked()) {
-                (true, _) => Answer::Yes(*keep),
-                (_, true) => Answer::Close,
-                _ => Answer::Waiting,
-            }
-        })
-        .inner
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel")),
+            presses: &[Press::danger("Uninstall")],
+            first: dialogfoot::newly_shown(ui, "uninstall"),
+        };
+        match foot.show(ui) {
+            Pressed::Press(_) => Answer::Yes(*keep),
+            Pressed::Cancel => Answer::Close,
+            Pressed::Waiting => Answer::Waiting,
+        }
     }
 
     fn done(ui: &mut Ui, removed: &Removed) -> Answer {
@@ -105,14 +103,14 @@ impl UninstallDialog {
             ui.label(RichText::new("Nothing of PR Watch is left running.").color(t.muted));
         }
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            question::framed(ui);
-            if ui.button("Close").clicked() {
-                Answer::Close
-            } else {
-                Answer::Waiting
-            }
-        })
-        .inner
+        let foot = Foot {
+            cancel: Some(Press::boxed("Close")),
+            presses: &[],
+            first: false,
+        };
+        match foot.show(ui) {
+            Pressed::Waiting => Answer::Waiting,
+            Pressed::Cancel | Pressed::Press(_) => Answer::Close,
+        }
     }
 }

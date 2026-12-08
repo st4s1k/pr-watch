@@ -1,8 +1,7 @@
 use crate::undo::UndoState;
-use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
-use prw_ui::question;
+use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
 use std::fmt::Write as _;
 
 #[derive(PartialEq, Eq)]
@@ -109,28 +108,30 @@ impl UndoDialog {
             ui.label(RichText::new(why).color(t.red));
             ui.add_space(theme::ROW_GAP);
         }
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let undo = mark.map(|_| {
-                ui.add_enabled_ui(!undoing, |ui| {
-                    widgets::stop_link(
-                        ui,
-                        if undoing {
-                            "Undoing…"
-                        } else {
-                            "Undo these changes"
-                        },
-                    )
-                })
-                .inner
-            });
-            question::framed(ui);
-            let close = ui.button(if mark.is_some() { "Cancel" } else { "Close" });
-            match (undo.is_some_and(|u| u.clicked()), close.clicked(), mark) {
-                (true, _, Some(mark)) => Answer::Undo(mark.to_string()),
-                (_, true, _) => Answer::Close,
-                _ => Answer::Waiting,
-            }
+        let undo = Press::danger(if undoing {
+            "Undoing…"
+        } else {
+            "Undo these changes"
         })
-        .inner
+        .enabled(!undoing);
+        let presses: &[Press] = if mark.is_some() {
+            std::slice::from_ref(&undo)
+        } else {
+            &[]
+        };
+        let foot = Foot {
+            cancel: Some(Press::boxed(if mark.is_some() {
+                "Cancel"
+            } else {
+                "Close"
+            })),
+            presses,
+            first: mark.is_some() && dialogfoot::newly_shown(ui, "undo"),
+        };
+        match (foot.show(ui), mark) {
+            (Pressed::Press(_), Some(mark)) => Answer::Undo(mark.to_string()),
+            (Pressed::Cancel, _) => Answer::Close,
+            _ => Answer::Waiting,
+        }
     }
 }

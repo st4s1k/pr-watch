@@ -199,11 +199,13 @@ impl Bars<'_> {
         else {
             return;
         };
-        let button =
-            prw_ui::controls::button(RichText::new(version).color(t.on_chrome_muted).monospace())
-                .frame(false)
-                .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
-        let response = ui.add(button);
+        let response = ui
+            .scope(|ui| {
+                ui.spacing_mut().interact_size.y = theme::STATUS;
+                ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);
+                controls::word_button(ui, version, t.on_chrome_muted)
+            })
+            .inner;
         response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "What's new"));
         if widgets::tooltip(response, &format!("What's new in version {version}")).clicked() {
             let version = version.to_owned();
@@ -255,14 +257,11 @@ impl Bars<'_> {
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let button = prw_ui::controls::button(
-            RichText::new("Check now")
-                .color(t.green)
-                .font(theme::semibold(theme::CHECK_NOW_TEXT)),
-        )
-        .fill(t.green_wash)
-        .stroke(Stroke::new(theme::KIT_STROKE, t.green_edge))
-        .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
+        let words = RichText::new("Check now")
+            .color(t.green)
+            .font(theme::semibold(theme::CHECK_NOW_TEXT));
+        let button =
+            controls::green_face(words, t).min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
         let response = ui.add_enabled(!self.app.is_checking(), button);
         if response.clicked() {
             self.app.act(Act::CheckNow);
@@ -1042,12 +1041,7 @@ impl Bars<'_> {
         };
         let words = RichText::new(words).size(theme::STATUS_TEXT).color(red);
         ui.label(words);
-        let close = prw_ui::controls::button(RichText::new("\u{d7}").color(red))
-            .frame(false)
-            .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
-        let response = ui.add(close);
-        response.widget_info(|| egui::WidgetInfo::labeled(Role::Button, true, "Close the failure"));
-        if widgets::tooltip(response, "Close").clicked() {
+        if controls::close_mark_in(ui, "Close the failure", red).clicked() {
             self.app.said.close();
         }
     }

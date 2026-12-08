@@ -1,6 +1,7 @@
 use crate::systemerror::SystemError;
 use crate::wake::Wake;
 use eframe::egui::{Context, Id, Modal, RichText};
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -172,16 +173,16 @@ impl LoginFailed {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(text).color(t.muted));
             ui.add_space(theme::SECTION_GAP);
-            let mut go = None;
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Open Login Items").clicked() {
-                    go = Some(LoginGo::OpenSettings);
-                }
-                if ui.button("OK").clicked() {
-                    go = Some(LoginGo::Dismiss);
-                }
-            });
-            go
+            let foot = Foot {
+                cancel: Some(Press::boxed("Got it")),
+                presses: &[Press::main("Open Login Items")],
+                first: false,
+            };
+            match foot.show(ui) {
+                Pressed::Press(_) => Some(LoginGo::OpenSettings),
+                Pressed::Cancel => Some(LoginGo::Dismiss),
+                Pressed::Waiting => None,
+            }
         });
         match modal.inner {
             None if modal.should_close() => Some(LoginGo::Dismiss),

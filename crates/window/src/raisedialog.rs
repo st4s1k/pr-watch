@@ -1,10 +1,9 @@
 use crate::prw::CardAction;
 use crate::queuepress::QueuePress;
 use crate::raise::{Cost, Raise};
-use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
-use prw_ui::question;
+use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
 
 #[derive(PartialEq, Eq)]
 enum Answer {
@@ -56,17 +55,16 @@ impl RaiseDialog {
             );
         }
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let yes = widgets::main_button(ui, &ask.yes);
-            question::framed(ui);
-            let cancel = ui.button("Cancel");
-            match (yes.clicked(), cancel.clicked()) {
-                (true, _) => Answer::Yes,
-                (_, true) => Answer::No,
-                _ => Answer::Waiting,
-            }
-        })
-        .inner
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel")),
+            presses: &[Press::main(&ask.yes)],
+            first: false,
+        };
+        match foot.show(ui) {
+            Pressed::Press(_) => Answer::Yes,
+            Pressed::Cancel => Answer::No,
+            Pressed::Waiting => Answer::Waiting,
+        }
     }
 
     fn cost(ui: &mut Ui, cost: &Cost, least: u32) {

@@ -1,4 +1,5 @@
 use eframe::egui::{Context, Id, Modal, RichText};
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use std::path::Path;
 
@@ -36,7 +37,12 @@ impl Refusal {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(&self.text).color(t.muted));
             ui.add_space(theme::SECTION_GAP);
-            ui.button("Quit").clicked()
+            let foot = Foot {
+                cancel: None,
+                presses: &[Press::main("Quit")],
+                first: false,
+            };
+            foot.show(ui) == Pressed::Press(0)
         });
         modal.inner
     }

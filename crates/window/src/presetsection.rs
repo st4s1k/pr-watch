@@ -65,11 +65,10 @@ impl PresetsSection<'_> {
             self.editor(ui, asks);
         }
         ui.horizontal_wrapped(|ui| {
-            if ui.button("New preset").clicked() {
+            if widgets::link(ui, "New preset", false).clicked() {
                 Self::open(asks, "blank", "");
             }
-            if ui
-                .button("New from your config")
+            if widgets::link(ui, "New from your config", false)
                 .on_hover_text("The repos you watch with their switches, your working hours, check interval and Jira team, as saved")
                 .clicked()
             {
@@ -248,11 +247,10 @@ impl PresetsSection<'_> {
         }
         ui.add_space(theme::ROW_GAP);
         let fetching = self.state.presses.is_flying("refs fetch");
+        let words = if fetching { "Fetching…" } else { "Fetch now" };
         if ui
-            .add_enabled(
-                !fetching,
-                prw_ui::controls::button(if fetching { "Fetching…" } else { "Fetch now" }),
-            )
+            .add_enabled_ui(!fetching, |ui| widgets::link(ui, words, false))
+            .inner
             .on_hover_text("git fetch each one now; nothing else changes there")
             .clicked()
         {

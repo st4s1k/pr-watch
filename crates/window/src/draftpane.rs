@@ -6,6 +6,7 @@ use eframe::egui::{
     Align, Frame, Layout, Margin, OpenUrl, Panel, RichText, ScrollArea, TextEdit, Ui,
 };
 use egui_extras::{Size, StripBuilder};
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -65,7 +66,7 @@ impl DraftPane<'_> {
                 ui.label(RichText::new(&draft.words.under).color(t.muted));
             });
             ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if widgets::icon_button(ui, Icon::Cross, "Close the draft", false).clicked() {
+                if controls::close_mark(ui, "Close the draft").clicked() {
                     *go = Some(DraftGo::Close);
                 }
             });
@@ -101,7 +102,7 @@ impl DraftPane<'_> {
                 }
                 .show(ui)
                 .or(go.take());
-                if ui.button("Close").clicked() {
+                if widgets::link(ui, "Close", false).clicked() {
                     *go = Some(DraftGo::Close);
                 }
             });

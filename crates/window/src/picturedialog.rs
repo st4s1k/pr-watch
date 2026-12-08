@@ -1,9 +1,8 @@
 use eframe::egui::{
     self, containers::Sides, Frame, Id, Image, ImageSource, Margin, Modal, RichText,
 };
-use prw_ui::icons::Icon;
+use prw_ui::controls;
 use prw_ui::theme;
-use prw_ui::widgets;
 use std::path::Path;
 
 const DRAWN: [&str; 3] = ["png", "jpg", "jpeg"];
@@ -44,9 +43,7 @@ impl PictureDialog {
                             );
                         },
                         |ui| {
-                            closed =
-                                widgets::icon_button(ui, Icon::Cross, "Close the picture", false)
-                                    .clicked();
+                            closed = controls::close_mark(ui, "Close the picture").clicked();
                         },
                     );
                     ui.add(

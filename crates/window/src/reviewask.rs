@@ -1,7 +1,7 @@
 use crate::busyask::{BusyAsk, BusyWay};
 use crate::prw::CardAction;
-use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, Ui};
-use prw_ui::question;
+use eframe::egui::{Context, Id, Modal, RichText, Ui};
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 
 const CHOICES: [(Answer, &str, &str); 2] = [
@@ -110,12 +110,14 @@ impl ReviewAsk {
             ui.add_space(theme::ROW_GAP);
         }
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            question::framed(ui);
-            if ui.button("Cancel").clicked() {
-                answer = Answer::Cancel;
-            }
-        });
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel")),
+            presses: &[],
+            first: false,
+        };
+        if foot.show(ui) == Pressed::Cancel {
+            answer = Answer::Cancel;
+        }
         answer
     }
 }

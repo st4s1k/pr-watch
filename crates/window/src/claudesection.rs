@@ -162,7 +162,7 @@ impl ClaudeSection<'_> {
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
             for (kind, words) in KINDS {
-                if ui.button(words).clicked() {
+                if widgets::link(ui, words, false).clicked() {
                     self.state.editor = Some(Editor {
                         id: None,
                         kind: kind.into(),
@@ -329,15 +329,14 @@ impl ClaudeSection<'_> {
         }
         ui.add_space(theme::ROW_GAP);
         let adding = self.state.presses.is_flying("rules");
+        let words = if adding {
+            "Adding…"
+        } else {
+            "Add them for me"
+        };
         if ui
-            .add_enabled(
-                !adding,
-                prw_ui::controls::button(if adding {
-                    "Adding…"
-                } else {
-                    "Add them for me"
-                }),
-            )
+            .add_enabled_ui(!adding, |ui| widgets::main_button(ui, words))
+            .inner
             .clicked()
         {
             asks.push(ToolAsk::ClaudeRules);

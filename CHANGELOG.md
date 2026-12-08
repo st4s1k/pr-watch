@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Dialogs end the same way and close from the same X
+- **Changed** Every dialog ends the same way. Cancel comes first, then the main or red button at the right.
+- **Changed** Shut down and Uninstall are red, like the Power button.
+- **Changed** Settings, Usage and Welcome close from an X at the top right.
+- **Changed** Notices say `Got it`.
+- **Changed** Usage always shows its scroll bar.
+
 ### Plan by itself, the ended-session check and the Jira moves decide from plain values
 
 - **Changed** Nothing changes for you. Plan by itself, Build by itself, the ended-session check and the Jira moves

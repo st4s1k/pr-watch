@@ -1,3 +1,4 @@
+use crate::icons::Icon;
 use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
 use egui::{
     self, accesskit::Role, pos2, vec2, Color32, Context, Id, IdSalt, Image, Rect, Response,
@@ -44,6 +45,92 @@ pub fn button_face<'a>(icon: Image<'a>, words: &str, kind: Kind, t: &Palette) ->
 pub fn plain_button(ui: &mut Ui, icon: Image<'_>, words: &str, kind: Kind) -> Response {
     let t = theme::tokens(ui.ctx());
     ui.add(button_face(icon, words, kind, t))
+}
+
+pub fn green_face<'a>(atoms: impl egui::IntoAtoms<'a>, t: &Palette) -> egui::Button<'a> {
+    button(atoms)
+        .fill(t.green_wash)
+        .stroke(Stroke::new(theme::KIT_STROKE, t.green_edge))
+}
+
+pub fn danger_button(ui: &mut Ui, icon: Option<Image<'_>>, words: &str) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let text = RichText::new(words).color(t.red);
+    let face = match icon {
+        Some(icon) => button((icon, text)).image_tint_follows_text_color(true),
+        None => button(text),
+    };
+    let before = ui.visuals().widgets.clone();
+    let rest = if theme::forced_hover(ui.ctx()) {
+        t.red
+    } else {
+        t.red_edge
+    };
+    let widgets = &mut ui.visuals_mut().widgets;
+    for (state, edge) in [
+        (&mut widgets.inactive, rest),
+        (&mut widgets.noninteractive, t.red_edge),
+        (&mut widgets.hovered, t.red),
+        (&mut widgets.active, t.red),
+    ] {
+        state.weak_bg_fill = t.red_wash;
+        state.bg_stroke = Stroke::new(theme::KIT_STROKE, edge);
+    }
+    let response = ui.add(face);
+    ui.visuals_mut().widgets = before;
+    response
+}
+
+pub fn box_button(ui: &mut Ui, words: &str) -> Response {
+    let before = ui.visuals().widgets.clone();
+    crate::question::framed(ui);
+    let response = ui.add(button(words));
+    ui.visuals_mut().widgets = before;
+    response
+}
+
+pub fn close_mark(ui: &mut Ui, name: &str) -> Response {
+    let ink = ui.visuals().weak_text_color();
+    close_mark_in(ui, name, ink)
+}
+
+pub fn close_mark_in(ui: &mut Ui, name: &str, ink: Color32) -> Response {
+    let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    if response.hovered() || theme::forced_hover(ui.ctx()) {
+        let wash = ui.visuals().widgets.hovered.bg_fill;
+        ui.painter().rect_filled(rect, theme::corner(), wash);
+    }
+    let mark = Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::CLOSE_MARK));
+    Icon::Close.paint(ui, mark, ink);
+    crate::widgets::tooltip(response, name)
+}
+
+pub fn toggle_face<'a>(
+    atoms: impl egui::IntoAtoms<'a>,
+    open: bool,
+    t: &Palette,
+) -> egui::Button<'a> {
+    let face = button(atoms).frame_when_inactive(open);
+    if !open {
+        return face;
+    }
+    face.fill(t.chrome_active)
+        .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
+}
+
+pub fn chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
+    let words = RichText::new(words).color(t.muted);
+    button((words, Icon::Down.image(theme::ICON)))
+        .image_tint_follows_text_color(true)
+        .truncate()
+        .min_size(vec2(theme::NO_GAP, theme::COMPOSER_BUTTON.y))
+}
+
+pub fn key_face<'a>(words: String, colour: Color32, recording: bool) -> egui::Button<'a> {
+    button(RichText::new(words).color(colour))
+        .min_size(vec2(theme::KEY_FACE_WIDTH, theme::ROW))
+        .selected(recording)
 }
 
 const QUIET_PAD: f32 = (CONTROL_HIGH - ICON_BOX) / 2.0;

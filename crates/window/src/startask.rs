@@ -1,8 +1,7 @@
 use crate::prw::{CardAction, TicketPress};
-use eframe::egui::{self, Align, Context, Id, Layout, Modal, RichText, Ui};
-use prw_ui::question;
+use eframe::egui::{self, Context, Id, Modal, RichText, Ui};
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
 
 const CHOICES: [(bool, &str, &str); 2] = [
     (
@@ -90,19 +89,15 @@ impl StartAsk {
             ui.add_space(theme::ROW_GAP);
         }
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let start = widgets::main_button(ui, "Start");
-            if self.fresh {
-                start.request_focus();
-            }
-            question::framed(ui);
-            let cancel = ui.button("Cancel");
-            match (start.clicked(), cancel.clicked()) {
-                (true, _) => Answer::Start,
-                (_, true) => Answer::Cancel,
-                _ => Answer::Waiting,
-            }
-        })
-        .inner
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel")),
+            presses: &[Press::main("Start")],
+            first: self.fresh,
+        };
+        match foot.show(ui) {
+            Pressed::Press(_) => Answer::Start,
+            Pressed::Cancel => Answer::Cancel,
+            Pressed::Waiting => Answer::Waiting,
+        }
     }
 }

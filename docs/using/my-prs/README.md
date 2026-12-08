@@ -898,8 +898,7 @@ The **History** fold sits at the bottom of the **My PRs** pane, closed by defaul
 
 - **Sprints and tickets.** Opening **History** shows the active sprint open at the top with its end day and PR count. Past sprints follow newest first, closed by default, and **No sprint** sits last.
 - **Stories and PRs.** Stories fold with their key, title, Jira link and count. Parentless tickets and subtasks are plain rows with a Jira link. Each PR under a ticket shows `merged` in violet or `closed` in grey, its title, day, repo and number. In a narrow pane, the day and GitHub link wrap to a second line.
-- **GitHub search.** While **History** stays open, PR Watch searches each GitHub host once per check for `is:pr author:@me is:closed`. The first search reads all your ended PRs. Later checks ask for those closed since a day before the previous search, because GitHub's search can list a close late. Closing **History** stops the search.
-- **Branches.** The list shows as soon as the search answers. PR Watch then reads each new PR's branch, and until then the PR sits under **No sprint**. A branch that cannot be read at 3 checks is not asked for again.
+- **GitHub search.** While **History** stays open, PR Watch searches each GitHub host once per check for `is:pr author:@me is:closed`. The first search reads all your ended PRs. Later checks ask for those closed since a day before the previous search, because GitHub's search can list a close late. Closing **History** stops the search. The same search gives each PR's branch, so every PR shows in its sprint after the first search, with no read per PR.
 - **Link table and Merged today.** A small `pr_links` table keeps each PR's ticket, story and sprint past `keep_logs_days`. **Merged today** and **Clear all** do not hide PRs from **History**, and PRs that are still open are left out.
 - **Fold memory.** The window keeps which **History**, sprint and story folds are open in its layout file.
 

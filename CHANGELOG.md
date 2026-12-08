@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### History shows every PR in its sprint after the first search
+
+- **Fixed** On My PRs, History places every PR in its sprint once its first search answers. Before, PRs moved from
+  No sprint a few at a time, and 292 PRs took about 13 minutes.
+
 ### The Review count reads the same on every card
 
 - **Changed** The count beside **Review** now says `5 of 5 met` on every card, with no `AC` and no list name.

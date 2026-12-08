@@ -3,7 +3,7 @@ use std::path::Path;
 use prw_core::account::MockAccount;
 use prw_store::store;
 use prw_types::clock;
-use serde_json::json;
+use serde_json::{json, Value};
 
 use super::HistoryFind;
 
@@ -11,17 +11,32 @@ fn hosts(list: &[&str]) -> Vec<String> {
     list.iter().map(|h| (*h).to_string()).collect()
 }
 
-fn search_line(repo: &str, n: u64, title: &str, closed: &str, merged: &str) -> String {
-    format!(
-        "https://github.com/repos/{repo}\t{n}\t{title}\tclosed\t{closed}\t{merged}\thttps://github.com/{repo}/pull/{n}\n"
-    )
+fn node(
+    repo: &str,
+    n: u64,
+    title: &str,
+    closed: &str,
+    merged: &str,
+    branch: &str,
+    body: &str,
+) -> Value {
+    json!({
+        "number": n,
+        "title": title,
+        "url": format!("https://github.com/{repo}/pull/{n}"),
+        "closedAt": closed,
+        "mergedAt": if merged.is_empty() { Value::Null } else { json!(merged) },
+        "headRefName": branch,
+        "body": body,
+        "repository": {"nameWithOwner": repo},
+    })
 }
 
 #[test]
 fn no_search_while_history_is_closed() {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let mut account = MockAccount::new();
-    account.expect_searched().times(0);
+    account.expect_searched_prs().times(0);
 
     let found = HistoryFind {
         conn: &conn,
@@ -41,23 +56,25 @@ fn one_search_per_host_per_round() {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let mut account = MockAccount::new();
     account
-        .expect_searched()
-        .withf(|host, query, _| host == "github.com" && query == "is:pr author:@me is:closed")
+        .expect_searched_prs()
+        .withf(|host, query| host == "github.com" && query == "is:pr author:@me is:closed")
         .times(1)
-        .returning(|_, _, _| {
-            Ok(search_line(
+        .returning(|_, _| {
+            Ok(vec![node(
                 "acme/harbor",
                 214,
                 "Add retry",
                 "2026-11-16T10:00:00Z",
                 "2026-11-16T10:00:00Z",
-            ))
+                "main",
+                "",
+            )])
         });
     account
-        .expect_searched()
-        .withf(|host, query, _| host == "git.example" && query == "is:pr author:@me is:closed")
+        .expect_searched_prs()
+        .withf(|host, query| host == "git.example" && query == "is:pr author:@me is:closed")
         .times(1)
-        .returning(|_, _, _| Ok(String::new()));
+        .returning(|_, _| Ok(vec![]));
 
     let hosts = hosts(&["github.com", "git.example"]);
     let round = clock::parse("2026-11-16T12:00:00Z").unwrap();
@@ -91,30 +108,34 @@ fn after_the_first_search_only_those_closed_since_a_day_before_it() {
 
     let mut account = MockAccount::new();
     account
-        .expect_searched()
-        .withf(|_, query, _| query == "is:pr author:@me is:closed")
+        .expect_searched_prs()
+        .withf(|_, query| query == "is:pr author:@me is:closed")
         .times(1)
-        .returning(|_, _, _| {
-            Ok(search_line(
+        .returning(|_, _| {
+            Ok(vec![node(
                 "acme/harbor",
                 214,
                 "First",
                 "2026-11-16T10:00:00Z",
                 "2026-11-16T10:00:00Z",
-            ))
+                "main",
+                "",
+            )])
         });
     account
-        .expect_searched()
-        .withf(|_, query, _| query == "is:pr author:@me is:closed closed:>=2026-11-15T12:00:00Z")
+        .expect_searched_prs()
+        .withf(|_, query| query == "is:pr author:@me is:closed closed:>=2026-11-15T12:00:00Z")
         .times(1)
-        .returning(|_, _, _| {
-            Ok(search_line(
+        .returning(|_, _| {
+            Ok(vec![node(
                 "acme/harbor",
                 215,
                 "Second",
                 "2026-11-16T12:03:00Z",
                 "",
-            ))
+                "main",
+                "",
+            )])
         });
 
     let hosts = hosts(&["github.com"]);
@@ -153,20 +174,20 @@ fn a_close_github_lists_late_is_found_by_the_next_search() {
 
     let mut account = MockAccount::new();
     account
-        .expect_searched()
+        .expect_searched_prs()
         .times(1)
-        .returning(|_, _, _| Ok(String::new()));
+        .returning(|_, _| Ok(vec![]));
     account
-        .expect_searched()
+        .expect_searched_prs()
         .times(1)
-        .returning(move |_, query, _| {
+        .returning(move |_, query| {
             let since = query
                 .split_once("closed:>=")
                 .and_then(|(_, since)| clock::parse(since));
             Ok(if since <= clock::parse(closed) {
-                search_line("acme/harbor", 214, "Late", closed, "")
+                vec![node("acme/harbor", 214, "Late", closed, "", "main", "")]
             } else {
-                String::new()
+                vec![]
             })
         });
 
@@ -186,4 +207,59 @@ fn a_close_github_lists_late_is_found_by_the_next_search() {
     let found = search_at(t1 + 300);
 
     assert_eq!(found["prs"][0]["key"], "acme/harbor#214");
+}
+
+#[test]
+fn a_found_pr_carries_the_ticket_its_branch_names_first() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let closed = "2026-11-16T10:00:00Z";
+    let mut account = MockAccount::new();
+    account
+        .expect_searched_prs()
+        .times(1)
+        .returning(move |_, _| {
+            Ok(vec![
+                node(
+                    "acme/harbor",
+                    1,
+                    "PRJ-1: Add retry",
+                    closed,
+                    closed,
+                    "PRJ-2-retry",
+                    "",
+                ),
+                node(
+                    "acme/harbor",
+                    2,
+                    "Fix retry",
+                    closed,
+                    "",
+                    "fix-retry",
+                    "Closes PRJ-3",
+                ),
+                node("acme/harbor", 3, "Tidy", closed, "", "tidy", ""),
+            ])
+        });
+
+    let found = HistoryFind {
+        conn: &conn,
+        account: &account,
+        hosts: &hosts(&["github.com"]),
+        round: 1_763_300_000,
+        now: 1_763_300_000,
+    }
+    .run(true)
+    .unwrap();
+
+    let ticket = |key: &str| {
+        found["prs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|pr| pr["key"] == key)
+            .map(|pr| pr["ticket"].clone())
+    };
+    assert_eq!(ticket("acme/harbor#1"), Some(json!("PRJ-2")));
+    assert_eq!(ticket("acme/harbor#2"), Some(json!("PRJ-3")));
+    assert_eq!(ticket("acme/harbor#3"), Some(json!("")));
 }

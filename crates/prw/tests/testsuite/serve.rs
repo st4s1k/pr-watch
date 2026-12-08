@@ -3132,6 +3132,7 @@ mod json_answers {
         "/api/usage/mine",
         "/api/waits/after/clear",
         "/api/waits/clear",
+        "/api/waits/met",
         "/api/waits/set",
     ];
 

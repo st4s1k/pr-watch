@@ -1073,6 +1073,7 @@ impl App {
                     chat.input.quote(&row);
                 }
             }
+            Show::Mine(key) => self.show_mine(key),
         }
     }
 

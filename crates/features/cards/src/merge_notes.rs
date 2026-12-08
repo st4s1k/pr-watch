@@ -1,3 +1,4 @@
+use prw_pr::blockers::Blockers;
 use prw_pr::call::Call;
 use prw_pr::engine::HAND_TICKED;
 use prw_pr::mergeafter::MergeAfter;
@@ -7,10 +8,11 @@ use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
 use prw_store::keep;
 use prw_store::store::Connection;
-use prw_tickets::Blockers;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
+
+use crate::holdconditions::HoldConditions;
 
 pub struct BranchState {
     pub gone: bool,
@@ -28,16 +30,22 @@ pub struct MergeNotes {
     pub reruns: Vec<(String, Rerun)>,
     pub hand_ticked: Vec<String>,
     pub merge_after: Vec<Value>,
+    pub conditions: Vec<Value>,
 }
 
 impl MergeNotes {
     pub(crate) fn of(conn: &Connection, key: &str, pic: &Picture) -> Result<Self, Failure> {
         let refusal = Refusal::of(conn, key)?;
+        let held = Held::of(conn, pic)?;
         Ok(Self {
             auto: keep::Keep::on(conn)
                 .switch(key, "auto_merge")?
                 .unwrap_or(true),
-            held: Held::of(conn, pic)?,
+            conditions: held
+                .as_ref()
+                .map(|held| HoldConditions::of(conn, held))
+                .unwrap_or_default(),
+            held,
             refused: refusal.as_ref().map(|r| r.why.clone()).unwrap_or_default(),
             refused_yours: refusal.is_some_and(|r| r.yours(pic.head_str())),
             branch: BranchState {
@@ -63,10 +71,16 @@ impl MergeNotes {
             .unwrap_or_default())
     }
 
-    fn mark(held: &Held, mark: &Mark, ticket: &str) -> Value {
+    fn mark(&self, held: &Held, mark: &Mark, ticket: &str) -> Value {
         let on_pr = held.place.parse::<PrKey>().is_ok();
+        let met = self
+            .conditions
+            .iter()
+            .filter(|condition| condition["status"] == "met")
+            .count();
         json!({
             "who": mark.who, "what": mark.what, "link": mark.link, "by": mark.by, "at": mark.at,
+            "yours": held.yours, "conditions": self.conditions, "met": met, "of": self.conditions.len(),
             "ticket": if on_pr { ticket } else { held.place.as_str() },
             "pr": on_pr.then_some(&held.place),
         })
@@ -98,7 +112,7 @@ impl MergeNotes {
         let ticket = ticket.map_or("", prw_types::TicketKey::as_str);
         match &self.held {
             Some(held) => json!({
-                "mark": held.mark.as_ref().map(|kept| Self::mark(held, kept, ticket)),
+                "mark": held.mark.as_ref().map(|kept| self.mark(held, kept, ticket)),
                 "after": held.after.as_ref().map(|pr| json!({"pr": PrKey::shown_of(pr)})),
             }),
             None => json!({"mark": null, "after": null}),

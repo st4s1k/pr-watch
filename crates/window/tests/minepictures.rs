@@ -2,6 +2,8 @@ use crate::common;
 
 use common::fixed::*;
 use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::theme;
+use prw_ui::themes::Scheme;
 use prw_window::app::App;
 use prw_window::did::DidPanel;
 use prw_window::folds::Folds;
@@ -188,4 +190,88 @@ fn merge_after_picture() {
         harness.run_steps(4);
         harness.get_by_label_contains("and 1 more").hover();
     });
+}
+
+const APP: &str = "https://github.example/acme/app/pull/197";
+
+fn named(state: &str, seen: &str) -> Value {
+    json!({"key": "app#197", "state": state, "mine": false, "url": APP, "seen": seen})
+}
+
+fn held(file: &str, title: &str, conditions: &Value) {
+    let what = "Hold until the bootstrap job has run on dev and staging.";
+    for (dark, suffix) in [(true, "dark"), (false, "light")] {
+        picture(&format!("{file}-{suffix}.png"), 1400.0, |harness| {
+            theme::install(&harness.ctx, Scheme::default_for(dark).palette);
+            let mut prs = harness
+                .state()
+                .state
+                .my_prs
+                .clone()
+                .expect("the My PRs list");
+            let fold = prs.band.cards[0].fold.as_mut().expect("a fold");
+            let wait = fold
+                .rows
+                .iter_mut()
+                .find(|row| row.id == "wait-1")
+                .expect("the wait row");
+            wait.title = title.into();
+            wait.opens = json!({"kind": "wait", "key": "api#221", "after": null,
+                "mark": {"yours": true, "ticket": "API-12", "who": "you", "what": what, "link": null,
+                    "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "conditions": conditions}});
+            harness.state_mut().state.my_prs = Some(prs);
+        });
+    }
+}
+
+#[test]
+fn hold_conditions_pictures() {
+    let run = |kind: &str, text: &str| json!({"kind": kind, "text": text});
+    held(
+        "my-prs-hold-conditions",
+        "Your go \u{b7} 1 of 4 met",
+        &json!([
+            {"text": "Bootstrap job ran on dev", "status": "met", "names": [], "pr": null,
+                "check": run("command", "gh run list --workflow bootstrap --env dev -L 1"),
+                "marked": "marked by you, 10:58"},
+            {"text": "Bootstrap job ran on staging", "status": "you check", "names": [], "pr": null,
+                "check": run("link", "https://ci.example/runs/43")},
+            {"text": "Fix for the job failure merged", "status": "not met", "names": [], "check": null,
+                "pr": {"key": "app#197", "state": "review needed", "mine": true, "url": APP}},
+            {"text": "Columns filled", "status": "you check", "names": [], "pr": null,
+                "check": run("command", "select count(*) from cols where filled is null")},
+        ]),
+    );
+}
+
+#[test]
+fn hold_prs_pictures() {
+    let fix = |text: &str, status: &str, pr: Value, gone: bool| json!({"text": text, "status": status, "names": [], "check": null, "pr": pr, "gone": gone});
+    held(
+        "my-prs-hold-prs",
+        "Your go \u{b7} 1 of 6 met",
+        &json!([
+            fix("No review asked yet", "not met", named("open", ""), false),
+            fix(
+                "A review is asked",
+                "not met",
+                named("review needed", ""),
+                false
+            ),
+            fix(
+                "Approved, not merged",
+                "not met",
+                named("approved", ""),
+                false
+            ),
+            fix("Merged", "met", named("merged", ""), false),
+            fix("Closed unmerged", "not met", named("closed", ""), true),
+            fix(
+                "Read a while ago",
+                "not met",
+                named("review needed", "seen 12 min ago"),
+                false
+            ),
+        ]),
+    );
 }

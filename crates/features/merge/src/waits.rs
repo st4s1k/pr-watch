@@ -1,6 +1,7 @@
 use prw_core::log;
 use prw_pr::engine::Ctx;
-use prw_pr::waits::Mark;
+use prw_pr::met::Met;
+use prw_pr::waits::{Held, Mark};
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
@@ -165,6 +166,50 @@ impl Waits {
         let ticket = request["ticket"].as_str().unwrap_or_default();
         match Self::clear(ctx, &key, ticket) {
             Ok(said) => (200, json!({"ok": true, "message": said})),
+            Err(why) => (400, json!({"ok": false, "message": why.line})),
+        }
+    }
+
+    pub fn press_met(ctx: &mut Ctx, request: &Value) -> (u16, Value) {
+        let (Some((repo, number)), Some(n)) = (Self::asked(request), request["n"].as_u64()) else {
+            return Self::wrong("{\"repo\": <name>, \"pr\": <number>, \"n\": <condition, from 1>}");
+        };
+        let key = PrKey::new(repo, number).to_string();
+        let held = ctx
+            .picture(&key)
+            .ok()
+            .and_then(|picture| Held::of(ctx.conn, &picture).ok().flatten());
+        let Some((place, mark)) = held.and_then(|held| held.mark.map(|mark| (held.place, mark)))
+        else {
+            return (
+                400,
+                json!({"ok": false, "message": format!("{key} has no hold")}),
+            );
+        };
+        let conditions = mark.conditions();
+        let Some(condition) = usize::try_from(n)
+            .ok()
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|at| conditions.get(at))
+        else {
+            return (
+                400,
+                json!({"ok": false, "message": format!("no condition {n}")}),
+            );
+        };
+        let met = Met {
+            text: condition.text.clone(),
+            by: prw_errors::Report::caller(),
+            at: clock::stamp(ctx.now),
+        };
+        match Mark::put_met(ctx.conn, &place, &met) {
+            Ok(()) => {
+                log::action(&format!("{key}: {} is met, marked by {}", met.text, met.by));
+                (
+                    200,
+                    json!({"ok": true, "message": format!("{} is met", met.text)}),
+                )
+            }
             Err(why) => (400, json!({"ok": false, "message": why.line})),
         }
     }

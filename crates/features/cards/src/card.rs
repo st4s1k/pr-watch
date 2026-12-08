@@ -19,6 +19,7 @@ use serde_json::{json, Map, Value};
 
 use crate::ask_notes::AskNotes;
 use crate::handsteps::HandSteps;
+use crate::holdconditions::HoldConditions;
 use crate::items::Items;
 use crate::merge_notes::MergeNotes;
 use crate::push_notes::PushNotes;
@@ -262,6 +263,7 @@ impl Card {
             card.level_why = level.why;
             card.asking.set_groups(&settings, &card.repo);
             card.review.by_itself = Self::starts_by_itself(&settings, card.auto_review, &card.pic);
+            HoldConditions::link(&mut card.merge.conditions, &settings);
             if let Some(who) =
                 FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)
             {

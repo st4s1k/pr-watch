@@ -196,6 +196,7 @@ fn each_press_has_its_own_control_and_intent() {
             words("Clearing\u{2026}"),
         ),
         (MinePress::AfterClear, words("Clearing\u{2026}")),
+        (MinePress::ConditionMet { n: 4 }, words("Marking\u{2026}")),
     ];
     let mut controls: Vec<Control> = Vec::new();
     for (press, intent) in &table {
@@ -204,4 +205,16 @@ fn each_press_has_its_own_control_and_intent() {
         controls.push(press.control());
     }
     assert!(controls.contains(&MinePress::wait_set("API-12")));
+}
+
+#[test]
+fn condition_met_goes_to_the_waits_met_address() {
+    let press = MinePress::ConditionMet { n: 4 };
+    let (path, body) = press.wire(&prw_types::PrKey::new(
+        "api".parse().unwrap(),
+        prw_types::PrNumber::new(221),
+    ));
+    assert_eq!(path, "/api/waits/met");
+    assert_eq!(body, json!({"repo": "api", "pr": 221, "n": 4}));
+    assert_eq!(press.control(), Control::Word("condition-met:4".into()));
 }

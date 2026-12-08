@@ -86,7 +86,7 @@ impl<'a> Ready<'a> {
         }
         if let Some(held) = &self.card.merge.held {
             match (&held.mark, &held.after) {
-                (Some(mark), _) if mark.who == "you" => {
+                (Some(mark), _) if held.yours => {
                     let mut go = plain(4, "go", "Your go", "you");
                     go["act"] = json!(if mark.what.is_empty() {
                         "Clear"

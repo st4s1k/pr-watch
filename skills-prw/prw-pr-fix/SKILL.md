@@ -64,6 +64,10 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    words: `prw wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
    Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
    their own name: "what should I do I DON'T UNDERSTAND".
+   A hold with several things to check lists each on its own line after the first: `- <what> | <how to check> |
+   <repo#n>`. The check is a command or a link, and the last two parts are optional. A condition with a PR is met
+   once that PR merges. The card counts them and shows each one's state. Why: the maintainer, 2026-12-01, picked a
+   hold that lists its conditions under the row.
 8. **A GitHub step that fails on the network is reported, not waited on.** Your reply posts or a description
    edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `prw net-failed <repo> <pr>
    replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once

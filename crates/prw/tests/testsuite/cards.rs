@@ -897,6 +897,7 @@ mod cards_ready {
         assert_eq!(
             mark_of(&s, 403),
             json!({"who": "Lena", "what": "the answer", "link": "", "by": "session s-7", "at": T0,
+            "yours": false, "conditions": [], "met": 0, "of": 0,
             "ticket": "API-12", "pr": "orders#403"})
         );
         let unmarked = s.prw_with(&now, "", &["unwait", "orders", "403"]);
@@ -910,7 +911,34 @@ mod cards_ready {
         assert_eq!(
             mark_of(&s, 403),
             json!({"who": "Lena", "what": "the answer", "link": "", "by": "you", "at": T0,
+            "yours": false, "conditions": [], "met": 0, "of": 0,
             "ticket": "API-12", "pr": null})
+        );
+    }
+
+    #[test]
+    fn a_wait_on_you_says_your_go_from_the_kept_mark() {
+        let s = Sandbox::new(PRW);
+        s.config(CONFIG);
+        open_prs(&s, &[(403, node(403, "me", "Marked", &json!({})))]);
+        let now = [("PRW_NOW", T0)];
+        let run = s.prw_with(&now, "", &["check", "--once", "--json"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        let mark = s.prw_with(&now, "", &["wait", "orders", "403", "you", "ask QA"]);
+        assert_eq!(mark.code, 0, "{}{}", mark.out, mark.err);
+        let server = Server::start(&s, &now);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        server.stop();
+        let card = status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == 403)
+            .unwrap_or_else(|| panic!("no card 403 in {status:#}"));
+        assert_eq!(
+            card["mineState"]["word"], "Your go",
+            "{:#}",
+            card["mineState"]
         );
     }
 

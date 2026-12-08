@@ -282,8 +282,8 @@ const JIRA_NOTES: Allowed = word(
 
 const REVIEW: Spec = Spec {
     words: &[
-        MERGE_AFTER,
         WAITING,
+        MERGE_AFTER,
         REPORT,
         LIBFILE,
         CONFIG,
@@ -356,7 +356,6 @@ const REVIEW: Spec = Spec {
 
 const FIX: Spec = Spec {
     words: &[
-        MERGE_AFTER,
         word(Word::Ack, &[""], "mark a finding as read"),
         word(
             Word::Settled,
@@ -398,6 +397,7 @@ const FIX: Spec = Spec {
         word(Word::TicketNeededDone, &[""], "say the ticket was made"),
         WAIT,
         UNWAIT,
+        MERGE_AFTER,
         STEP,
         CONFIG,
         WRITING,
@@ -439,7 +439,6 @@ const FIX: Spec = Spec {
 
 const CONFLICT: Spec = Spec {
     words: &[
-        MERGE_AFTER,
         word(
             Word::ConflictsSolved,
             &[""],
@@ -453,6 +452,7 @@ const CONFLICT: Spec = Spec {
         NOW,
         WRITING,
         WAIT_BUILD,
+        MERGE_AFTER,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -470,7 +470,6 @@ const CONFLICT: Spec = Spec {
 
 const CHECK: Spec = Spec {
     words: &[
-        MERGE_AFTER,
         word(
             Word::CheckStaged,
             &[""],
@@ -484,6 +483,7 @@ const CHECK: Spec = Spec {
         NOW,
         WRITING,
         WAIT_BUILD,
+        MERGE_AFTER,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -507,7 +507,6 @@ const CHECK: Spec = Spec {
 
 const PLAN: Spec = Spec {
     words: &[
-        MERGE_AFTER,
         STEP,
         ASK,
         UNASK,
@@ -523,6 +522,7 @@ const PLAN: Spec = Spec {
         WRITING,
         word(Word::Repo, &[""], "name the one repo the ticket belongs to"),
         JIRA,
+        MERGE_AFTER,
         REPORT,
         LIBFILE,
         READ_REFS,
@@ -573,7 +573,6 @@ const LOCAL: Spec = Spec {
 
 const BUILD: Spec = Spec {
     words: &[
-        MERGE_AFTER,
         STEP,
         ASK,
         UNASK,
@@ -607,6 +606,7 @@ const BUILD: Spec = Spec {
         WAITING,
         WAIT,
         UNWAIT,
+        MERGE_AFTER,
         CONFIG,
         WRITING,
         WAIT_BUILD,

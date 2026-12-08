@@ -16,7 +16,7 @@ use crate::parts::ServeParts;
 
 type Press = fn(&mut Ctx, &StateDir, &dyn ServeParts, &Value) -> (u16, Value);
 
-const PRESSES: [(&str, Press); 9] = [
+const PRESSES: [(&str, Press); 10] = [
     ("/api/approve", |ctx, dir, parts, request| {
         prw_reviews::Approve::of(dir, parts.writes_or())
             .with_account(parts.account())
@@ -30,6 +30,9 @@ const PRESSES: [(&str, Press); 9] = [
     }),
     ("/api/waits/after/clear", |ctx, _, _, request| {
         Waits::press_after_clear(ctx, request)
+    }),
+    ("/api/waits/met", |ctx, _, _, request| {
+        Waits::press_met(ctx, request)
     }),
     ("/api/merged/remove", |ctx, _, _, request| {
         Branch::remove(ctx, request)

@@ -1,6 +1,9 @@
+use prw_types::clock;
 use serde_json::{json, Value};
 
-use crate::mineentry::{said, text, truthy};
+use crate::mineentry::{list, said, text, truthy};
+
+const STALE: i64 = 600;
 
 pub(crate) struct WaitBody;
 
@@ -29,7 +32,35 @@ impl WaitBody {
         json!({
             "yours": truthy(&mark["yours"]), "ticket": text(&mark["ticket"]), "who": text(&mark["who"]), "what": text(&mark["what"]), "link": link,
             "by": format!("{}{}", Self::holds(mark), Self::set_by(mark, now)),
+            "conditions": list(&mark["conditions"]).iter().map(|one| Self::condition(one, now)).collect::<Vec<_>>(),
+            "met": mark["met"], "of": mark["of"],
         })
+    }
+
+    fn condition(one: &Value, now: i64) -> Value {
+        let mut shown = one.clone();
+        if truthy(&one["by"]) {
+            let at = said(&one["at"], now);
+            let at = if at.is_empty() { at } else { format!(", {at}") };
+            shown["marked"] = json!(format!("marked by {}{at}", text(&one["by"])));
+        }
+        if one["pr"].is_object() {
+            shown["pr"] = Self::seen(&one["pr"], now);
+        }
+        shown["names"] = list(&one["names"])
+            .iter()
+            .map(|pr| Self::seen(pr, now))
+            .collect();
+        shown
+    }
+
+    fn seen(pr: &Value, now: i64) -> Value {
+        let mut shown = pr.clone();
+        let at = pr["readAt"].as_str().and_then(clock::parse);
+        if let Some(at) = at.filter(|at| now - at > STALE) {
+            shown["seen"] = json!(format!("seen {} ago", clock::span(now - at)));
+        }
+        shown
     }
 
     fn holds(mark: &Value) -> String {
@@ -55,3 +86,7 @@ impl WaitBody {
         format!(" · set by {}{at}", text(&mark["by"]))
     }
 }
+
+#[cfg(test)]
+#[path = "tests/minewait.rs"]
+mod tests;

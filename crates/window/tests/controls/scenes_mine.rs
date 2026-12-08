@@ -9,6 +9,7 @@ const BEHIND: Target = Target::row("Behind main");
 const CHANGE: Target = Target::row("Use the new name");
 const CHECK: Target = Target::row("test");
 const WAIT: Target = Target::row("Waits for Lena");
+const HELD: Target = Target::row("Your go \u{b7} 1 of 2 met");
 const COMMENT: Target = Target::row("Lena: run it in the transaction");
 const MARK_FINDING: Target = Target::role(eframe::egui::Role::ComboBox, "Mark this finding");
 const MARK_COMMENT: Target = Target::role(eframe::egui::Role::ComboBox, "Mark this comment");
@@ -179,6 +180,9 @@ impl MineScenes {
             Scene::of("My PRs › Clear the after-wait", Pane::List, Worlds::waiting)
                 .after(&[ROW, WAIT])
                 .sends("POST /api/waits/after/clear"),
+            Scene::of("My PRs › Mark met", Pane::List, Worlds::conditioned)
+                .after(&[ROW, HELD])
+                .sends("POST /api/waits/met"),
         ]
     }
 

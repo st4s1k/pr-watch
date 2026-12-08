@@ -168,6 +168,25 @@ impl Worlds {
         )
     }
 
+    pub fn conditioned() -> Fixed {
+        Self::with_row(
+            "wait-1",
+            "wait",
+            "Your go \u{b7} 1 of 2 met",
+            json!({
+                "kind": "wait", "key": "api#221", "after": null,
+                "mark": {"yours": true, "ticket": "API-12", "who": "you", "what": "Hold until the columns are filled.",
+                    "link": null, "by": "API-12 and the PRs on it \u{b7} set by you, 11:40", "met": 1, "of": 2,
+                    "conditions": [
+                        {"text": "Columns filled", "status": "you check", "names": [], "pr": null,
+                            "check": {"kind": "command", "text": "select count(*) from cols where filled is null"}},
+                        {"text": "Fix for the job failure merged", "status": "met", "check": null, "names": [],
+                            "pr": {"key": "app#197", "state": "merged", "mine": false, "url": "https://github.example/acme/app/pull/197"}},
+                    ]},
+            }),
+        )
+    }
+
     pub fn waitable() -> Fixed {
         Self::mine(|card| card.wait_ticket = "API-12".into())
     }

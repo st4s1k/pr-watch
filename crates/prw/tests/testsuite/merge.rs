@@ -3,7 +3,7 @@ pub(crate) mod pr_merge {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, main_checks, mine, open_prs_with};
+    use common::ghworld::{answer, main_checks, mine, node, open_prs_with};
     use common::gitworld::{kept, remote, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::World;
@@ -530,6 +530,183 @@ pub(crate) mod pr_merge {
         assert_eq!(cleared.json()["ok"], true, "{}", cleared.body);
         assert_eq!(listed(&server), 0);
         server.stop();
+    }
+
+    const HOLD: &str = "Hold until the bootstrap job has run on dev and staging.
+- Bootstrap job ran on dev | gh run list --workflow bootstrap --env dev -L 1
+- Bootstrap job ran on staging | https://example.invalid/runs/43
+- Fix for the job failure merged | | orders#168
+- Columns filled, see orders#169 | select count(*) from cols where filled is null";
+
+    fn held_world(s: &Sandbox, fix: &Value) {
+        let (number, node) = mine(167, ("a000167", BRANCH, "main"), "clean");
+        open_prs_with(s, &[(number, node), (168, fix.clone())], vec![]);
+        check(s);
+    }
+
+    fn held_card(s: &Sandbox) -> Value {
+        let server = Server::start(s, &[]);
+        let status = server.api("GET", "/api/status", &json!({})).json();
+        server.stop();
+        status["myPrs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|card| card["number"] == 167)
+            .unwrap_or_else(|| panic!("no card 167 in {status:#}"))
+            .clone()
+    }
+
+    fn statuses(card: &Value) -> Vec<&str> {
+        card["wait"]["mark"]["conditions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| one["status"].as_str().unwrap())
+            .collect()
+    }
+
+    fn met_kept(s: &Sandbox) -> i64 {
+        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        db.query_row(
+            "SELECT count(*) FROM serve WHERE name LIKE 'note:met:%'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    fn hold(s: &Sandbox) {
+        let set = s.prw(&["wait", "orders", "167", "you", HOLD]);
+        assert_eq!(set.code, 0, "{}", set.err);
+    }
+
+    #[test]
+    fn a_hold_counts_its_conditions() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        let fix = node(168, "ann", "Fix the job", &json!({}));
+        held_world(&s, &fix);
+        hold(&s);
+        let card = held_card(&s);
+        assert_eq!(card["mineState"]["word"], "Your go · 0 of 4 met");
+        assert_eq!(
+            statuses(&card),
+            ["you check", "you check", "not met", "you check"]
+        );
+        let conditions = &card["wait"]["mark"]["conditions"];
+        assert_eq!(
+            (
+                &conditions[0]["check"]["kind"],
+                &conditions[1]["check"]["kind"]
+            ),
+            (&json!("command"), &json!("link"))
+        );
+        assert_eq!(conditions[2]["pr"]["state"], "open");
+        assert_eq!(
+            conditions[2]["pr"]["url"],
+            "https://github.com/acme/orders/pull/168"
+        );
+        assert_eq!(
+            (
+                &conditions[3]["names"][0]["key"],
+                &conditions[3]["names"][0]["state"]
+            ),
+            (&json!("orders#169"), &json!("")),
+            "a PR named only in a text decides nothing"
+        );
+
+        let mut closed = fix.clone();
+        closed["closed"] = json!(true);
+        held_world(&s, &closed);
+        let card = held_card(&s);
+        let third = &card["wait"]["mark"]["conditions"][2];
+        assert_eq!(
+            (&third["status"], &third["gone"], &third["pr"]["state"]),
+            (&json!("not met"), &json!(true), &json!("closed"))
+        );
+
+        let mut merged = fix;
+        merged["merged"] = json!(true);
+        held_world(&s, &merged);
+        let card = held_card(&s);
+        assert_eq!(card["mineState"]["word"], "Your go · 1 of 4 met");
+        assert_eq!(statuses(&card)[2], "met");
+    }
+
+    #[test]
+    fn mark_met_stays_until_the_hold_is_set_again() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        held_world(&s, &node(168, "ann", "Fix the job", &json!({})));
+        hold(&s);
+        let server = Server::start(&s, &[]);
+        let met = press_met(&server, 4);
+        assert_eq!(met.json()["ok"], true, "{}", met.body);
+        let wrong = press_met(&server, 9);
+        assert_eq!(wrong.code, 400, "{}", wrong.body);
+        assert!(wrong.body.contains("no condition 9"), "{}", wrong.body);
+        server.stop();
+        let card = held_card(&s);
+        let fourth = &card["wait"]["mark"]["conditions"][3];
+        assert_eq!(
+            (&fourth["status"], &fourth["by"]),
+            (&json!("met"), &json!("you"))
+        );
+        assert!(fourth["at"].as_str().is_some_and(|at| !at.is_empty()));
+        assert_eq!(card["mineState"]["word"], "Your go · 1 of 4 met");
+
+        held_world(&s, &node(168, "ann", "Fix the job", &json!({})));
+        assert_eq!(
+            statuses(&held_card(&s))[3],
+            "met",
+            "it stays after a new read"
+        );
+        hold(&s);
+        assert_eq!(
+            statuses(&held_card(&s))[3],
+            "you check",
+            "a hold set again starts over"
+        );
+        assert_eq!(met_kept(&s), 0);
+
+        let server = Server::start(&s, &[]);
+        assert_eq!(press_met(&server, 4).json()["ok"], true);
+        server.stop();
+        assert_eq!(met_kept(&s), 1);
+        let cleared = s.prw(&["unwait", "orders", "167"]);
+        assert_eq!(cleared.code, 0, "{}", cleared.err);
+        assert_eq!(met_kept(&s), 0, "a cleared hold leaves no mark");
+    }
+
+    #[test]
+    fn a_condition_on_a_pr_it_does_not_follow_is_yours_to_check() {
+        let s = Sandbox::new(common::PRW);
+        s.config(CONFIG);
+        held_world(&s, &node(168, "ann", "Fix the job", &json!({})));
+        let what = "Hold until the upstream fix ships.\n- Upstream fix merged | | other#5";
+        let set = s.prw(&["wait", "orders", "167", "you", what]);
+        assert_eq!(set.code, 0, "{}", set.err);
+        let card = held_card(&s);
+        let first = &card["wait"]["mark"]["conditions"][0];
+        assert_eq!(
+            (&first["status"], &first["pr"]["key"], &first["pr"]["state"]),
+            (&json!("you check"), &json!("other#5"), &json!(""))
+        );
+        let server = Server::start(&s, &[]);
+        assert_eq!(press_met(&server, 1).json()["ok"], true);
+        server.stop();
+        let card = held_card(&s);
+        assert_eq!(statuses(&card), ["met"]);
+        assert_eq!(card["mineState"]["word"], "Your go \u{b7} 1 of 1 met");
+    }
+
+    fn press_met(server: &Server, n: u64) -> common::server::Reply {
+        server.api(
+            "POST",
+            "/api/waits/met",
+            &json!({"repo": "orders", "pr": 167, "n": n}),
+        )
     }
 }
 

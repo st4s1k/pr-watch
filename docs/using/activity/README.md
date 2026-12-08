@@ -5,7 +5,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Activity: review passes, holds and releases, newest first](activity.png)
 
-**Activity**, in the window status bar, opens its own **Activity** tab. 50 a page, with
+**Activity**, a button at the bottom of the left bar, opens the **Activity** panel. 50 a page, with
 **Newer**, **Page N of M** and **Older** when there is more than one page; the foot says how many and **newest first**.
 
 - **Review passes**: the last one marked on each PR, the ones running now, and each background review session
@@ -21,22 +21,22 @@ kind of session), from the sessions of the last 7 days: its passes, new findings
 someone else's PR posts its findings on GitHub), how many findings later passes raised on code it had read (missed:
 a new finding on a file the PR did not change since), and its use in units, a pass and its share of these sessions'
 use. It is how a cheaper model on a kind is judged against another. Units weigh tokens as the plan does,
-so the shares compare. ⚙ Settings → Usage shows them in % of your plan, once you turn the read on.
+so the shares compare. The Usage window (**View › Show Usage**) shows them in % of your plan, once you turn the read on.
 
 Filter by **Kind** and **Repo**. A row opens what it is about: the review or comment on GitHub, the PR or Settings.
 An update row opens nothing.
 
 It is read from `actions.log` (each change on GitHub there ends with its link), `settings.log` and the review marks.
 Each change to `config.json` adds one line to `settings.log`, e.g. `config changed: check_interval,
-repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Settings, the switches, the picker's menu, the setup
-page, `prw`, a team preset saved or deleted.
+repos.web.auto_review`, with who wrote it and the old → new value: ⚙ Settings, the switches, the picker's menu, `prw`, a team preset saved or deleted.
 
 ## Sessions
 
-**Sessions**, next to **Activity**: every session PR Watch started, live or ended, kept as long as the logs (7 days), live first.
-A row takes two lines: its name, state and time, with Stop and Export at the right, then what it does in grey.
-A cut name or line shows whole on hover. The status bar **Sessions** item counts the ones that run now (red with the rogue ones); the menu-bar panel's **Sessions** row shows no count.
-More than a page: ‹ 1 2 › under the rows, at the right.
+**Sessions** is a button at the bottom of the left bar. It lists every session PR Watch started, live or ended.
+They are kept as long as the logs (7 days), live first.
+A row has its name, state and time, then what it does in grey, then its presses as words, such as **Stop** and **Export**.
+A cut name or line shows whole on hover. The **Sessions** button counts the ones that run now (red with the rogue ones); the menu-bar panel's **Sessions** row shows no count.
+More than a page: **Newer**, **Page N of M** and **Older**.
 
 PR Watch watches every long session once a minute, for free. A live row's grey line ends with its watch log: a line every
 10 minutes, such as `00:40 · Working · silent 3 min · build · ok ×4 since 00:00`, 20 lines at most. Each start of the

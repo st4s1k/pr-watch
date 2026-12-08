@@ -9,12 +9,12 @@ right below it if you prefer a shell.
 **"gh is logged in as X, not Y".**
 A repo in `config.json` sets `me` to another login. Update that repo's `me` or sign in to `gh` as that user.
 
-**The chip says "Off".**
+**The chip says "Shut down".**
 It says so after **Shut down**. Press **Power on**: it restarts. There is no launchd job.
 
 **A card says "Lock stuck".**
-A review session stopped without taking its lock off, so the PR cannot merge. Click the pill to open the lock on
-GitHub and dismiss it, or restart the review.
+A review session stopped without taking its lock off, so the PR cannot merge. "Lock stuck" is plain text: open the PR on
+GitHub, dismiss the lock there, or restart the review.
 
 **I edited config.json by hand and nothing changed.**
 `prw` rereads it at every use, `check_interval` too. Settings in the window saves each field at once, with no Save

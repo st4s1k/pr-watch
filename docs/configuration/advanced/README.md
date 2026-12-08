@@ -3,7 +3,7 @@
 For a copy of PR Watch run from a git clone. Nobody needs it day to day. Back to [Configuration](../README.md) or
 the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/advanced`.
+Open Settings with the gear in the top bar and pick **Advanced**.
 
 ![Settings, Advanced](settings-advanced.png)
 

@@ -1,9 +1,9 @@
 # Settings → General
 
-Your name on the page, how it looks and moves, and how long a merged PR stays. Back to
+The name of PR Watch, and how long merged PRs and logs stay. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/general`.
+Open Settings with the gear in the top bar and pick **General**.
 
 ![Settings, General](settings-general.png)
 
@@ -16,35 +16,23 @@ Key `title`, default `PR watch`.
 
 ### Theme
 
-How the dashboard, the menu-bar panel and the setup look. Pick a family's wide tile, three to a line: Plain, GitHub, Spring, Ocean
-Breeze, Cosmic or Steampunk. Then pick its **Mode**: Light, Dark or Auto, the ones it has. **Auto** shows the family's
-Light by day and its Dark by night, as macOS switches. The default is Plain · Auto. The menu-bar icon follows the menu
-bar, never the theme. A pick that PR Watch could not keep says so in red under the tiles.
+The look is in Settings › **Appearance**: **Mode**, **Dark theme** and **Light theme**. The menu-bar icon follows the
+menu bar, never the theme.
 
-Kept by pr-watch, so the app and the menu-bar panel show the same theme, also after a
-restart. Not in `config.json`: in `pr-watch.db` ([Themes](../../using/themes/README.md)). `?theme=<id>` in the address shows one on that page without
-keeping it.
-
-### Reduce animations
-
-Stops the pulsing, sweeping and spinning on every page: the review's light, the breathing dot and the drifting line of
-a PR's steps, the spinners (a still "…" instead). The clocks still tick. Not set, it follows macOS (System Settings ›
-Accessibility › Display › Reduce motion). The switch, On or Off, wins over macOS.
-
-Kept by pr-watch like the theme: key `motion` in `pr-watch.db`, `reduce` or `full`. Not
-in `config.json`, and it makes no Save.
+Kept by pr-watch, so the window and the menu-bar panel show the same theme, also after a restart. Not in
+`config.json`: in `pr-watch.db` ([Themes](../../using/themes/README.md)).
 
 ### Merged PRs stay for
 
-Under **More options**, the fold under Reduce animations (the sidebar's Advanced is another page).
+Under the **Advanced** fold of the section.
 
-How long a PR that merged stays on the page: others' in the Merged list at the end of All, yours in the
+How long a PR that merged stays on the page: others' in the Merged list in PR reviews, yours in the
 same list at the end of My PRs ([a merged PR](../../using/cards/README.md#a-merged-pr)). × takes one off the
 page, a list's Clear all every one of that list; Delete branch deletes its branch on GitHub, after it asks. Off: a
 PR leaves the page the moment it merges, and the check reads no merged PRs.
 
-Key `merged_keep`, default `86400` (1 day), in seconds; `0` is Off. Presets from 1 h to 1 week, one of the last three custom
-values you saved, or a number in min or h. Rule: at least 1 min, or Off.
+Key `merged_keep`, default `86400` (1 day), in seconds; `0` is Off. Pick a preset from the dropdown. Rule: at least
+1 min, or Off.
 
 ### Keep logs for (days)
 

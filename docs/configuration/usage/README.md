@@ -1,38 +1,38 @@
-# Settings → Usage
+# Usage
 
-How much of your Claude plan PR Watch uses. Back to [Configuration](../README.md) or the [README](../../../README.md).
+How much of your Claude plan PR Watch uses, in a window of its own. Back to [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/usage`.
+Open it with **View › Show Usage**.
 
 ![Settings, Usage](settings-usage.png)
 
-### What the tab shows
+### What the window shows
 
-The tab opens with the box **Read my plan's usage**, and the numbers sit under it.
+The window opens with the box **Read my plan's usage**, and the numbers sit under it.
 
-With the read on, the tab shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". A span
+With the read on, the window shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". A span
 with a limit set leaves its share out there, since the limits' line says it. Under it
 come your plan's numbers as `/usage` shows them, led by the plan's name (read from Claude Code's login): the week's %,
 when it resets, the 5-hour window's % and when they were read. A plan with no 5-hour limit, such as Ultra, has no window
-in its answer: the tab shows no window, and no 5-hour limit holds anything. Then one row per kind of session: its passes, its model and its share of the plan. Your own sessions are never
+in its answer: none is shown, and no 5-hour limit holds anything. Then one row per kind of session: its passes, its model and its share of the plan. Your own sessions are never
 held. "Model per review ›" on the line under the table opens the model and effort per kind, to spend less.
 
 A share is PR Watch's use on this Mac since the plan last reset, over what one % of your plan costs here. PR Watch
 learns that cost from each reading of 10 % or more, and shows no share before it has one. A reading is kept for 5
-minutes. When a read fails (Claude Code logged out, an answer that changed), the tab counts on from the last reading and
+minutes. When a read fails (Claude Code logged out, an answer that changed), the window counts on from the last reading and
 PR Watch's use since, for up to an hour. After that it says "Can't read your plan since 14:20" and why, and Errors gets
 one line until a read works again.
 
-With the read off, the tab shows two lines: what PR Watch used this week on this Mac, with one total, and **Turn on the read**. No per-kind rows.
+With the read off, the window shows two lines: what PR Watch used this week on this Mac, with one total, and **Turn on the read**. No per-kind rows.
 
-When Antigravity is signed in, the tab also shows each Antigravity pool (`agy usage --json`) and weekly Antigravity M units when non-zero. When **When usage runs out, go on with the other provider** is on, a limit switches sessions to the other provider.
+When Antigravity is signed in, the window also shows each Antigravity pool (`agy usage --json`) and weekly Antigravity M units when non-zero. When **When usage runs out, go on with the other provider** is on, a limit switches sessions to the other provider.
 
 ### Read my plan's usage
 
 Reads the numbers `/usage` shows, with your Claude Code login on this Mac (its keychain entry, "Claude Code-credentials"),
 from the address Claude Code itself calls. It is not a published address: an update of Claude Code may change it, and the
-tab then says "the answer changed". Read only. The login is never stored, refreshed or sent anywhere else; only the
-numbers and when they were read are kept on this Mac (as notes in `pr-watch.db`: `usage-plan`, `usage-per-point`). Off on a new install: PR Watch asks first, in the setup's Options and here.
+window then says "the answer changed". Read only. The login is never stored, refreshed or sent anywhere else; only the
+numbers and when they were read are kept on this Mac (as notes in `pr-watch.db`: `usage-plan`, `usage-per-point`). Off on a new install.
 
 Key `usage.read`, default `false`.
 
@@ -44,7 +44,7 @@ share: No limit, 5, 10, 20, 30 or 50 % of the window or of the week. The week's 
 day's head start, so on Monday it is a little, and it reaches the whole share before the reset. The window's is a plain
 cap. "Stop PR Watch when I'm at" counts everything: your sessions, the web and the phone. Off, 70, 80 or 90 %. Turning the
 read on with no limit set picks a week share of 20 % and both stops at 90 %. The lists show these limits as soon as you
-tick the box, before Save. On a plan with no 5-hour limit the window lists do nothing.
+turn the box on. On a plan with no 5-hour limit the window lists do nothing.
 
 A pass of PR Watch's own starts only if it fits under each limit: its use so far, plus what the passes that run now still
 cost, plus one average pass of its kind (the last 7 days). The stops hold in the week's last 12 hours; the shares do not.
@@ -62,7 +62,7 @@ is greyed while Resume is off.
 
 ### The chart
 
-With a week budget set and a pace to read, the tab draws PR Watch's use of the week, under the rows of kinds. Each check
+With a week budget set and a pace to read, the window draws PR Watch's use of the week, under the rows of kinds. Each check
 keeps one point of it every 15 minutes, and the chart waits for two. A dropdown picks **Week** or **Day**
 (this Mac's midnight to midnight). The dashed amber line is the budget, with "budget" on it; with Resume on, a
 dashed green line under it is the go-on line. The green line is PR Watch's use so far, with a dot
@@ -79,18 +79,18 @@ line").
 
 A queued review a limit holds stays in the queue. Its card says which limit and until when ("Waits: week budget · Tue 23:30"),
 and Review now and Build it wait for it too. Auto-fix starts at the next check once the limit lifts. PR Watch notifies once
-a day that it waits. The tab's head says it too.
+a day that it waits. The window's head says it too.
 
 A held pass offers two buttons. **Copy as prompt** copies the prompt that starts the review in a session of yours ("Use the
 prw-pr-review skill on web PR 77"). **Open in my session** opens your own Claude session on the PR, in your folder of the
 repo, started with that prompt, so you can carry on yourself. The PR stays in the queue: stop it there if you do.
 
-### In the new window
+### Reading and saving
 
-**View › Show Usage** in `prw window` opens a Usage tab. It shows what the tab above shows, drawn from `prw serve` (`/api/usage`). It reads when it comes on screen and on **Refresh Usage**, the round arrow. A read that failed says why in amber and keeps the last answer. If `prw` could not work the answer out, the tab says so in red and draws no controls.
+The window is drawn from `prw serve` (`/api/usage`). It reads when it comes on screen and on **Refresh Usage**, the round arrow. A read that failed says why in amber and keeps the last answer. If `prw` could not work the answer out, it says so in red and draws no controls.
 
 - **Read my plan's usage** is a switch. The lines `prw` words stand under **Your plan's usage**: PR Watch's share first, then the plan's numbers, its use against its limits and what holds a pass now. A plan that cannot be read says why in amber. The table has a row for each kind of session: its passes and its share.
-- The chart is drawn as the page draws it, under a legend, with a **Chart view** list for **Week** or **Day**. The pointer on it shows a line and the % it is at. A chart view you pick lasts until the window closes.
+- The chart is drawn under a legend, with a **Chart view** list for **Week** or **Day**. The pointer on it shows a line and the % it is at. A chart view you pick lasts until the window closes.
 - **PR Watch may use** and **Stop PR Watch when I'm at** are four lists, the 5-hour window and the week each. They offer what `prw` says they may take. **Resume** is a switch with its **Gap** beside it, in % of your week. While **Read my plan's usage** is off, the lists and the gap are greyed. While **Resume** is off, the gap is.
-- A pick saves at once, with no Save button, and the list shows the pick until `prw` answers. A limit `prw` refuses keeps its old value and says its rule under it in red. The gap saves when you leave the field with a new number. Turning the read on with no limit set picks the limits it starts with, as on the page.
-- Not in the window yet: **Model per review ›** under the table, and the Advanced fold, which hides Resume on the page. Both come with Settings (part 32).
+- A pick saves at once, with no Save button, and the list shows the pick until `prw` answers. A limit `prw` refuses keeps its old value and says its rule under it in red. The gap saves when you leave the field with a new number. Turning the read on with no limit set picks the limits it starts with.
+- **Model per review ›** under the table opens the models. **Resume** sits in the **Advanced** fold.

@@ -46,12 +46,12 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 
 | Concept | Owner | Crate | Strays today | Removed by |
 |---|---|---|---|---|
-| GitHub | `Github` | core | none: `Gh::find` has one caller, `Github::find` | done |
+| GitHub | `GhCli` and `Gh` | adapters | none: `Gh::find` has one caller, `GhCli::find` | done |
 | git | `Git` | core | `Command::new` calls, see clippy | none queued |
-| Jira | `Jira` | core | none counted | none queued |
+| Jira | the port `TicketBoard`; `RestBoard` in adapters | core | none counted | none queued |
 | AI provider | `Cli` and `Provider` (`cli`) | core | not counted | none queued |
 | the clock | `Clock` (`prw_types::clock`) | types | `Instant::now`, `SystemTime::now` calls, see clippy | app-root |
-| session kind | `Kind` (today `core::session::frame`) | core | text matches, see `owners.json` | kind-in-core |
+| session kind | `Kind` (`core::session::Kind`; `frame` is in adapters) | core | text matches, see `owners.json` | kind-in-core |
 | PR key | `PrKey` (`prw_types::prkey`) | types | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | action | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
@@ -62,4 +62,4 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums).
 `code.rs` block `code_comments` fails on any comment in a Rust file under `crates/` or `dev/`. Clippy bans `Gh::find`,
-`Command::new` outside `core`, and the clock reads outside `core` and `types` (`crates/clippy.toml`).
+`Command::new` and the clock reads (`crates/clippy.toml`); `core`, `store`, `types` and `adapters` are exempt.

@@ -5,8 +5,8 @@ Also here: **Open groups up to**, **Remind after**, the skill of **Start in my s
 **Your instructions** are in [Settings → AI provider](../ai-provider/README.md#your-instructions).
 Back to [Configuration](../README.md) or the [README](../../../README.md).
 They are **Plan**, **Build**, Fully automatic, Ask for reviewers and Finish in Jira ([Automation](../automation/README.md)).
-**Plan** and **Build** are also in the flow at the top of the **My tickets** tab
-([The dashboard → My tickets](../../using/README.md)).
+Their switches are in Settings › Automation. A ticket's card on **My tickets** has its own **Fully automatic**
+([Using PR Watch → My tickets](../../using/README.md)).
 
 While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
 by its ticket, repo, PR and job, like `ABC-121-api-199-fix` (a second one for the same PR adds `-2`). The PR's findings, teammates' comments and failing checks go there, never to the story's
@@ -31,15 +31,16 @@ tickets ([The dashboard → My tickets](../../using/README.md)), asked in parts 
 back with the link to where it was decided, and the session puts the decision, with that link, in its plan, the PR's
 description and the story's status comment. The story keeps each decision, and its PRs' private reviews read them.
 
-Open it with ⚙, or the link `#settings/tickets`.
+Open Settings with the gear in the top bar and pick **Tickets**.
 
 ![Settings, Tickets](settings-tickets.png)
 
 ### Jira moves
 
-Four points of a ticket's work, each with the Jira status PR Watch moves the ticket to and **How**. The rows: **Start**
+Five points of a ticket's work, each with the Jira status PR Watch moves the ticket to and **How**. The rows: **Start**
 (the subtask, and its story while it is in To Do), **PR opened**, **Merged**, and **Story done** (the last subtask
-merged, also the PR of a ticket with no story). The statuses are your project's own, read from Jira once a
+merged, also the PR of a ticket with no story), and **A part by hand is left**, which also has **a subtask** pick:
+**Close it, checks to its story** or **Move it as this row**. The statuses are your project's own, read from Jira once a
 day; **Read again** under the rows reads them now. When that read fails, the page says so in red and the lists
 keep the last read. The time is your Mac's. **— (no move)** moves nothing. **How** is **By itself** (PR Watch
 moves it at the next check) or **Ask me** (the ticket's row on **My tickets** asks first: **Move** or **Not now**).
@@ -118,7 +119,7 @@ Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.
 A state that waits for you reminds you once, after this many hours, on its card in the state map and in a
 notification. They are a ticket's **Plan ready**, **Stopped**, **Not yours** and **Over**, a question's **Asks you**,
 a PR's **Waits for GitHub**, **Staged**, **Your call** and **Merge refused**, a finding's **Your call**, and a session
-that **Waits for approval**. A PR you moved to **Quiet** never reminds. A state you leave sooner never reminds. The notification follows your Notifications
+that **Waits for approval**. A PR you moved to **Not reviewed** never reminds. A state you leave sooner never reminds. The notification follows your Notifications
 switch and working hours; one held back by them comes at the next check inside the hours.
 
 Key `tickets.remind_hours`, default `4`. Rule: a whole number from 1 to 168.
@@ -130,7 +131,7 @@ each row of **My tickets** gets a **⋯** menu at its right end, with **Start in
 session on that ticket. Its first prompt is *"Use the ticket-workflow skill: let's work on ABC-123"*, and you drive it.
 
 The session is yours, not PR Watch's: your settings and your permission rules, and no guard. It opens in your local
-folder of the repo PR Watch picks for the ticket. Set that folder by clicking the repo's row (its chevron) in Repos & rules. Its terminal
+folder of the repo PR Watch picks for the ticket. Set that folder behind the repo's **Details** link in Repos & rules. Its terminal
 opens on the page, and **Open terminal** in the same menu opens it again while it runs.
 
 PR Watch claims the ticket first, so its own session never starts there. The row then says *"You claimed it"*, and

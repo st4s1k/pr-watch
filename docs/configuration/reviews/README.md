@@ -1,10 +1,10 @@
 # Settings → Reviews
 
-What a review may do, its limits, and the model per kind; plan use is in Settings › Usage. The switches that start a review are in [Automation](../automation/README.md). Back to
+What a review may do, its limits, and the model per kind; plan use is in the Usage window (**View › Show Usage**). The switches that start a review are in [Automation](../automation/README.md). Back to
 [Configuration](../README.md) or the [README](../../../README.md). How reviews run:
 [Reviews with Claude Code](../../reviews/README.md).
 
-Open it with ⚙, or the link `#settings/reviews`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
+Open Settings with the gear in the top bar and pick **Reviews**. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
 change What a review may do per repo or author, and the Automation switches Approve when clear,
 Suggest conflict fixes and Look into failing checks.
 
@@ -15,8 +15,8 @@ Suggest conflict fixes and Look into failing checks.
 An approval is your choice: by default a review leaves comments only. **Comments only** (the default): the
 review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request.
 **Full review**: comments, the short lock while it reviews, and its verdict; choose it here, or in a rule for a repo
-or a person. **Not reviewed**: no review by itself and no Your turn card; the PR shows folded under Not reviewed. Review now on it runs Comments only.
-The list's Default says which: "Default (Comments only)".
+or a person. **Not reviewed**: no review by itself and no Review requested card; the PR shows folded under Not reviewed. Review now on it runs Comments only.
+The list has these three choices.
 
 Key `review_level`, default `comments` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
 Only when you ask (`ask`) is the Automatic review switch (in [Automation](../automation/README.md)) off here; a rule may answer it too.
@@ -31,8 +31,8 @@ Key `auto_review.max_lines`, default `null` (no limit). Rule: a whole number of 
 ### Auto reviews per day
 
 Keeps reviews inside your usage plan. Every pass that starts counts. That is a teammate's review, a private review, a conflict pass, a failing-check pass
-and Review now. At the limit the queued ones wait until midnight, and Review now is refused. Empty: no limit. When Auto review comes back on, or the daily limit lifts, the PRs waiting in Your
-turn are queued at once.
+and Review now. At the limit the queued ones wait until midnight, and Review now is refused. Empty: no limit. When Auto review comes back on, or the daily limit lifts, the PRs waiting in
+Review requested are queued at once.
 
 Key `auto_review.max_per_day`, default `null` (no limit). Rule: a whole number of 1 or more, or empty for no limit.
 
@@ -60,7 +60,7 @@ More workers, more reviews done in the same time: this many of each queue run si
 are other people's PRs, **My PRs** the private reviews of yours; each queue has its own, so neither waits for the
 other. Each worker uses usage at the same time; a worker is one PR's whole review flow, not one session. A change applies
 at the next start: a review that runs is never stopped. Also with − and + on the Review queue's head. There every
-raise asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. Save in
+raise asks first ("Add another PR-review worker?") and says how many reviews would run at the same time. A pick in
 Settings raises without asking.
 
 Each pass works in a worktree of its own of pr-watch's copy (`<state_dir>/checkouts/.passes/<repo>-<PR>`), removed
@@ -84,8 +84,8 @@ Key `auto_review.when_busy`, default `ask`. Rule: Ask each time, Pause, Add anot
 
 ### Review in the background
 
-PR Watch starts the Claude Code session itself, one per worker, in the repo's local folder (click the
-repo's row, its chevron, in Repos & rules) or in a copy it keeps. Sessions run in prw's own host, no tmux. The dashboard
+PR Watch starts the Claude Code session itself, one per worker, in the repo's local folder (set it behind
+the repo's **Details** link in Repos & rules) or in a copy it keeps. Sessions run in prw's own host, no tmux. The window
 has a terminal for it. Needs Claude Code and the review skills. Off: no review starts by itself. Review now still starts one.
 
 Key `auto_review.background`, default `true`.

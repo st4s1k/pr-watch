@@ -1,9 +1,8 @@
 # Settings → My PRs
 
 How Auto-merge merges your PRs. The switches for your PRs are in [Automation](../automation/README.md). Back to [Configuration](../README.md) or the [README](../../../README.md).
-The same switches are in the flow on the **My PRs** page: [My PRs → The header](../../using/my-prs/README.md#the-header).
 
-Open it with ⚙, or the link `#settings/mine`.
+Open Settings with the gear in the top bar and pick **My PRs**.
 
 ![Settings, My PRs](settings-my-prs.png)
 
@@ -14,7 +13,7 @@ one commit of the PR. **Merge commit** and **Rebase** keep its commits. The repo
 merge the repo refuses says why on the PR's card ([My PRs → Merge](../../using/my-prs/README.md#merge)). If it
 refused the method, pick one the repo allows.
 
-The switch is **Auto-merge** in [Automation](../automation/README.md#auto-merge), and **Merge** in My PRs' flow. It is
+The switch is **Auto-merge** in [Automation](../automation/README.md#auto-merge). It is
 off by default (`auto_merge.on`). While it is off, the method does nothing and you merge on GitHub.
 
 Key `auto_merge.method`, default `squash`. Rule: Squash, Merge commit or Rebase.

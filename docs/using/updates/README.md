@@ -8,18 +8,19 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 
 ## The parts
 
-- **Update**, green, in the header: shows when a new release is out and nothing installs it: not while an update
-  installs (the version's tooltip says so), and with auto-update on only when it cannot install by itself. Its
+- **Update**, green, in the top bar: shows when a new release is out and nothing installs it: not while an update
+  installs, and with auto-update on only when it cannot install by itself. Its
   tooltip names the release, with one notification. A click shows what changed in every release after yours, then **Update now** or **Cancel**. With
   auto-update on, a release that did not install by itself says why and when it tries again ("Not installed by
   itself: the download failed · next try 14:35").
-  The new window shows the same in its top bar, beside Check now: with auto-update on, a green download icon,
+  It sits beside Check now: with auto-update on, a green download icon,
   "v1.261.17 available" and the reason in grey ("· Uncommitted changes: commit or stash them first."), and nothing when the release installs by
   itself; with auto-update off, the Update button. A click opens "Update available" with the notes, formatted (bullets, bold and code), and **Update now**.
 - **Check for updates**, in Settings › **Updates**: looks now. With auto-update on it installs what it finds at
   once, when that is safe; when not, it says why and the Update button stays: "v1.57.0 found · not installed now:
   Uncommitted changes: commit or stash them first.".
-- **The version** in the top bar (`v1.50.0`): a click shows **What's new** in it.
+- **The version** in the status bar, bottom right (`v1.50.0`): a click shows **What's new** in it. Its tooltip says
+  *"What's new in version 1.50.0"*.
 - **Auto-update**: ⚙ Settings → [Updates](../../configuration/updates/README.md) → **Install updates
   automatically**. Off by default. On, a new release installs by itself, also in Manual, also while sessions work
   (below).
@@ -43,20 +44,18 @@ themselves when auto-update is on.
 
 ## The restart
 
-Right before the swap, the page says **Updating to v1.51.0 · the app restarts by itself to finish**. The download,
-its checks and a wait for a running check never cover the page: a release that waits says so on Update. The app swaps
-itself in Applications and restarts within seconds: `prw serve` restarts itself and opens the app again once the old
-one has gone, with its window only if it was open. The page reloads on its own. A checkout restarts its dashboard.
+While it installs, the dialog says **Installing the new version…**. The app swaps itself in Applications and restarts
+within seconds: `prw serve` restarts itself and opens the app again once the old one has gone, with its window only if
+it was open.
 
-The dashboard always runs the code on disk, never a mix of old and new: the update tells it once the new files are in
-place, and it restarts as soon as the update is done (never before). `prw serve` restarts itself, and the app opens again within seconds of its exit. Opening the app never
-reuses a dashboard on older code: it stops that one and starts the new one on the same port.
+The app always runs the code on disk, never a mix of old and new. `prw serve` restarts as soon as the update is done
+(never before). Opening the app never reuses a `prw serve` on older code: it stops that one and starts the new one on
+the same port.
 
 ## What's new
 
 ![What's new: the version, its date and its changes](updates-whats-new.png)
 
-Click the version button in the top bar to open **What's new** with the current version's notes.
+Click the version in the status bar to open **What's new** with the current version's notes.
 
-- **Close** closes it.
-- **Show What's new**, in Settings › **Updates**, controls whether it opens after an update.
+It shows that one version. **Close** closes it. It does not open by itself.

@@ -3,8 +3,8 @@
 How often pr-watch looks at GitHub, when it works for you, and when it tells you. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/checking`. The picker in the header ("1m between checks") sets the
-interval and the working hours too.
+Open Settings with the gear in the top bar and pick **Checking**. The **Every** picker in the top bar sets the
+interval only; the working hours are here.
 
 ![Settings, Checking](settings-checking.png)
 
@@ -15,8 +15,8 @@ it checks only when you press **Check now** (none at login, at install or on Pow
 until you ask. The next check starts this long after the last one ended, so checks never overlap. A new value
 applies from the next check.
 
-Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset (Manual, 1 min to 1 h), one of the last three custom
-values you saved, or type a number in min or h. Rule: at least half a minute, or Manual.
+Key `check_interval`, default `60` (1 min), in seconds; `0` is Manual. Pick a preset from the dropdown (Manual, 1 min
+to 1 h). Rule: at least half a minute, or Manual.
 
 ### Notifications
 

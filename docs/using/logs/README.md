@@ -5,8 +5,8 @@ it for the exact history of a PR. Back to [Using the dashboard](../README.md) ·
 
 ![Logs at Events: a row per event, by day](logs.png)
 
-**Logs**, in the status bar or **View › Show Logs**, opens the Logs pane with **Events** and **Errors** (also from
-**Logs** in the menu-bar panel). The line under its title names the file the open tab reads. Every tab shows the newest
+**Logs** is a button at the bottom of the left bar. It, or **View › Show Logs**, opens the Logs pane with **Events** and
+**Errors**. **Logs** in the menu-bar panel opens it too. The line under its title names the file the open tab reads. Every tab shows the newest
 on top, and its foot says so: **newest first**. **Activity** opens in its own tab; see [Activity](../activity/README.md).
 
 - **Events**: what the watcher saw on GitHub: new PRs, pushes, replies, resolved comments. A row per event, with the
@@ -15,7 +15,7 @@ on top, and its foot says so: **newest first**. **Activity** opens in its own ta
   a PR opens it on GitHub. The tab says how many lines the file has.
 - **Errors**: every error as it happened, newest first: the icon by severity, the message, under it the time, the
   severity, the part that failed and the repo; **Details** unfolds what it said. The **Errors** tab keeps one row
-  per error with its count and Acknowledge: **Errors** in the status bar opens it.
+  per error with its count and Acknowledge: the **Errors** button on the left bar opens it.
 
 Events and Errors:
 

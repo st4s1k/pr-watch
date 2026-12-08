@@ -5,7 +5,7 @@ It is off until you switch it on. It is a skill that takes a Jira ticket from pl
 
 ## Switch it on
 
-Settings › **Claude Code** has the row **Ticket-workflow skill**. Setup has no Extras step.
+Settings › **AI provider** has the row **Ticket-workflow skill**.
 
 - **Ticket-workflow skill** has Claude take a Jira ticket from plan to merge in your own session. It installs
   PR Watch's `prw-ticket-workflow`, like the review skills. It is a copy you may edit, and updates keep it.
@@ -21,7 +21,7 @@ PR Watch never reads, moves or removes your own `~/.claude/skills/ticket-workflo
 
 ## How it works
 
-Every skill row of Settings › Claude Code has **How it works ›**: the review skills (with a pick of each skill) and
+Every skill row of Settings › AI provider has **How it works ›**: the review skills (with a pick of each skill) and
 ticket-workflow.
 
 It opens a fold under the switch. The steps are rows, each with its gist, then **Throughout** holds the skill's other

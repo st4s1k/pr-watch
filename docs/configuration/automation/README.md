@@ -1,11 +1,12 @@
 # Settings → Automation
 
 What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand. Back to
-[Configuration](../README.md) or the [README](../../../README.md). The same switches show on **My tickets** (the
-flow at its top) and on **My PRs** (the flow under its summary line): one state in two places. Their numbers and
-lists stay in [Reviews](../reviews/README.md), [My PRs](../my-prs/README.md) and [Tickets](../tickets/README.md).
+[Configuration](../README.md) or the [README](../../../README.md). The menu-bar panel has four switches:
+**Automatic review**, **Notifications**, **Auto-rebase** and **Private review of my PRs**. A ticket's card on
+**My tickets** has its own **Fully automatic**. Their numbers and lists stay in [Reviews](../reviews/README.md),
+[My PRs](../my-prs/README.md) and [Tickets](../tickets/README.md).
 
-Open it with ⚙, or the link `#settings/automation`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
+Open Settings with the gear in the top bar and pick **Automation**. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
 change Approve when clear, Suggest conflict fixes and Look into failing checks per repo or
 author.
 
@@ -17,19 +18,19 @@ Three groups: **Your tickets**, **Your PRs** and **Teammates' PRs**.
 
 ### Plan by itself
 
-A To Do ticket of yours in an active sprint, which nobody is on and nothing blocks, gets PR Watch's session by itself, inside the working hours: it reads the ticket and writes a plan. It uses your Claude plan. Off: only **Start** plans a ticket. The same switch as **Plan** in the flow at the top of **My tickets**.
+A To Do ticket of yours in an active sprint, which nobody is on and nothing blocks, gets PR Watch's session by itself, inside the working hours: it reads the ticket and writes a plan. It uses your Claude plan. Off: only **Start** plans a ticket.
 
 Key `tickets.auto_plan`, default `false`.
 
 ### Build by itself
 
-A plan that is ready is built without your **Build it**: the change, a test per criterion and a PR, inside the working hours. A ticket you claimed waits for you. Off: the row waits for your **Build it**. The same switch as **Build** in the flow at the top of **My tickets**.
+A plan that is ready is built without your **Build it**: the change, a test per criterion and a PR, inside the working hours. A ticket you claimed waits for you. Off: the row waits for your **Build it**.
 
 Key `tickets.auto_build`, default `false`.
 
 ### Fully automatic
 
-The PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Every Jira move is also made without asking. Off: they wait for you in My PRs. A ticket's own **Flow** switch, or the pick you made in Start's dialog, wins over this one. The same switch as **Fully automatic** in the flow on My tickets.
+The PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Every Jira move is also made without asking. Off: they wait for you in My PRs. A ticket's own **Fully automatic** switch on its card, or the pick you made in Start's dialog, wins over this one.
 
 Key `tickets.auto_full`, default `false`.
 
@@ -63,20 +64,19 @@ Key `tickets.finish_in_jira`, default `true`.
 
 Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off:
 none starts by itself and the ones in the queue leave it; **Review now** on a My PRs card still runs one. Automatic
-review off stops these too. The same switch is Review, in the flow under the My PRs title, and in the menu-bar
-panel. More in [My PRs](../../using/my-prs/README.md#the-private-review).
+review off stops these too. The menu-bar panel has it as **Private review of my PRs**. More in [My PRs](../../using/my-prs/README.md#the-private-review).
 
 Key `auto_review.mine.on`, default `true`.
 
 ### Auto-fix
 
-Each of your PRs gets its own **Auto-fix** switch; with it on, the PR's findings, teammates' comments and failing checks go to its session to fix ([My PRs → Auto-fix](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). Off: no Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it. The same switch as **Fix** in My PRs' flow.
+Each of your PRs gets its own **Auto-fix** switch; with it on, the PR's findings, teammates' comments and failing checks go to its session to fix ([My PRs → Auto-fix](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). Off: no Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it.
 
 Key `auto_fix.on`, default `true`.
 
 ### Auto-push
 
-Each of your PRs gets its own **Auto-push** switch, next to its **Auto-fix** and off for a new PR unless its ticket was started **Fully automatic** (My tickets → Start): PR Watch pushes the fixes once your session said they are staged and the review has read them. It is greyed while the PR's Auto-fix is off. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it. The same switch as **Push** in My PRs' flow.
+Each of your PRs gets its own **Auto-push** switch, next to its **Auto-fix** and off for a new PR unless its ticket was started **Fully automatic** (My tickets → Start): PR Watch pushes the fixes once your session said they are staged and the review has read them. It is greyed while the PR's Auto-fix is off. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it.
 
 Key `auto_push.on`, default `true`.
 
@@ -105,8 +105,8 @@ Key `ask_again.on`, default `true`.
 
 A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
 today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
-show in red on its My PRs card. The same switch sits at the right of the My PRs title; it is one for every repo.
-Turning it on asks first, in Settings when you press Save.
+show in red on its My PRs card. It is one switch for every repo, also in the menu-bar panel. A flip saves at once, with
+no question.
 More in [My PRs](../../using/my-prs/README.md#auto-rebase).
 
 Key `auto_rebase.on`, default `false`.
@@ -124,7 +124,7 @@ Key `solve_conflicts.on`, default `true`.
 
 ### Auto-merge
 
-Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). Turning it on asks first, because a merge cannot be taken back. In Settings the question comes when you press Save. Turning it off does not ask. Off: nothing is merged by itself; you merge on GitHub. The same switch as **Merge** in My PRs' flow.
+Each PR of yours into main is merged by itself at a check, once a person approved this commit, every check is green and nothing is open on its card (findings, comments, your calls). A PR into another branch is never merged. How it merges is **Merge my PRs with**, in [My PRs](../my-prs/README.md). A flip saves at once, with no question; a merge cannot be taken back. Off: nothing is merged by itself; you merge on GitHub.
 
 Key `auto_merge.on`, default `false`.
 
@@ -136,7 +136,7 @@ A Claude Code session reviews new events by itself: a new PR, a push, a reply. O
 ask, so no session starts by itself and no usage, and Review now still runs one at the level set below. A rule that gives Full
 review or Comments only still starts its PRs: the switch is the lowest rule for everyone
 ([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
-running finishes (Stop on its card ends it). The switch is also on the dashboard and in the menu-bar panel.
+running finishes (Stop on its card ends it). The switch is also in the Repos panel and the menu-bar panel.
 Turned on, for all or for one repo, it starts a check at once, so the open PRs are queued now. In Manual the next
 Check now does it.
 
@@ -145,8 +145,8 @@ Key `auto_review.on`, default `true`.
 ### Approve when clear
 
 Only for PRs that get Full review: by default reviews leave comments only. Off (manual approve): you stay the
-one who signs off. A review that finds nothing says "ready for approval", and the card waits under Ready for your
-approval with **Approve**, which approves only the head that was reviewed. On (auto approve): the review approves by
+one who signs off. A review that finds nothing says "ready for approval", and the card gets the **Ready to approve** tag with
+**Approve**, which approves only the head that was reviewed. On (auto approve): the review approves by
 itself.
 
 Key `auto_approve.on`, default `false`.

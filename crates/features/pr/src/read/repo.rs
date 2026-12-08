@@ -89,6 +89,7 @@ pub struct Repo<'a> {
     writes: &'a dyn PrWrites,
     target: &'a settings::Repo,
     limit: Duration,
+    teams: Option<&'a [String]>,
 }
 
 impl<'a> Repo<'a> {
@@ -103,7 +104,14 @@ impl<'a> Repo<'a> {
             writes,
             target,
             limit,
+            teams: Some(&[]),
         }
+    }
+
+    #[must_use]
+    pub fn with_teams(mut self, teams: Option<&'a [String]>) -> Self {
+        self.teams = teams;
+        self
     }
 
     pub fn read(&self, known: &[PrNumber]) -> (Timed, Result<Got, Error>) {
@@ -171,7 +179,9 @@ impl<'a> Repo<'a> {
                     continue;
                 };
                 let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
-                let (mut picture, who) = Node::of(repo.name.as_str(), me, &pull).picture();
+                let (mut picture, who) = Node::of(repo.name.as_str(), me, &pull)
+                    .with_teams(self.teams)
+                    .picture();
                 picture.main = batched.main().into();
                 if let Some(node) = node.filter(|_| picture.mine) {
                     picture.hide_refused = hide_old_notes(self.writes, repo, node, picture.merged);

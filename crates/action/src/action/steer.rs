@@ -77,11 +77,7 @@ impl Steer {
             ),),
             ButtonWord::QuietMove => Ok(Steer::new(
                 "`prw press quiet-move <repo> <pr>`",
-                "Move to Quiet: a teammate's PR held by hand.",
-            ),),
-            ButtonWord::QuietBack => Ok(Steer::new(
-                "`prw press quiet-back <repo> <pr>`",
-                "Back to Your turn: a PR held in Quiet is released.",
+                "Move to Not reviewed: a teammate's PR held by hand until GitHub asks you again.",
             ),),
             ButtonWord::MarkFinding => Ok(Steer::new(
                 "`prw press mark-finding <repo> <pr> <id> <mark> [<why>]`",

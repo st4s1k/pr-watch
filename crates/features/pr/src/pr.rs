@@ -83,7 +83,12 @@ pub const fn def(state: Pr) -> StateDef {
         ),
         Pr::Staged => waits("staged", "Staged", Owner::You, Limit::Remind),
         Pr::YourCall => waits("your_call", "Your call", Owner::You, Limit::Remind),
-        Pr::Held => waits("held", "Quiet", Owner::You, Limit::Wait("you set it aside")),
+        Pr::Held => waits(
+            "held",
+            "Not reviewed",
+            Owner::You,
+            Limit::Wait("you moved it here"),
+        ),
         Pr::BehindMain => waits(
             "behind_main",
             "Behind main",
@@ -218,7 +223,7 @@ impl State for Pr {
                     ]
                 }
             }
-            Pr::Held => const { &[link(PrEvent::Release, Pr::InReview, YOU)] },
+            Pr::Held => const { &[link(PrEvent::Release, Pr::InReview, CHECK_OR_YOU)] },
             Pr::BehindMain => {
                 const {
                     &[

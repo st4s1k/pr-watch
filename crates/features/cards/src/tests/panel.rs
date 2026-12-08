@@ -9,9 +9,37 @@ fn now() -> i64 {
 }
 
 fn pr(number: u32, turn: &str) -> Value {
+    let (section, tag, needs) = match turn {
+        "me" => (
+            "in_review",
+            Some(json!({"words": "Asks you", "tone": "amber"})),
+            true,
+        ),
+        "ready" => (
+            "in_review",
+            Some(json!({"words": "Ready to approve", "tone": "green"})),
+            true,
+        ),
+        "reviewing" => (
+            "in_review",
+            Some(json!({"words": "Reviewing", "tone": "blue"})),
+            false,
+        ),
+        "queued" => (
+            "in_review",
+            Some(json!({"words": "Queued", "tone": "muted"})),
+            false,
+        ),
+        _ => (
+            "in_review",
+            Some(json!({"words": "Changes asked", "tone": "muted"})),
+            false,
+        ),
+    };
     json!({
         "repo": "api", "number": number, "title": format!("PR {number}"),
-        "url": format!("https://github.com/acme/api/pull/{number}"), "turn": turn,
+        "url": format!("https://github.com/acme/api/pull/{number}"), "section": section,
+        "tag": tag, "needsYou": needs, "opens": needs, "move": true,
         "reason": "waits", "activeAt": "2026-11-23T10:00:00Z", "author": "lena", "authorName": "Lena Kim",
         "lines": number * 10, "ci": {"state": "green"}, "queued": null, "background": null, "lock": null,
         "liveLock": false,
@@ -51,13 +79,13 @@ fn tile<'a>(panel: &'a Value, id: &str) -> &'a Value {
 fn the_count_is_your_turn_and_what_needs_your_call() {
     let prs = vec![pr(1, "me"), pr(2, "me"), pr(3, "ready"), pr(4, "author")];
     let panel = Panel::of(&state(&prs, &[mine(9, true), mine(10, false)]), now());
-    assert_eq!(panel["yourTurn"], 2, "Ready is not your turn");
+    assert_eq!(panel["yourTurn"], 3, "Ready needs you too");
     assert_eq!(panel["needsYou"], 1);
-    assert_eq!(panel["count"], 3);
-    assert_eq!(panel["line"], "1 needs your call · 2 PRs: your turn");
+    assert_eq!(panel["count"], 4);
+    assert_eq!(panel["line"], "1 needs your call · 3 PRs need you");
     assert_eq!(
         panel["panelLine"], "1 needs your call",
-        "the tile says your turn"
+        "the tile says needs you"
     );
 }
 
@@ -75,7 +103,7 @@ fn the_line_says_when_nothing_waits_or_it_is_not_set_up() {
         &state(&[pr(1, "me")], &[mine(2, true), mine(3, true)]),
         now(),
     );
-    assert_eq!(one["line"], "2 need your call · 1 PR: your turn");
+    assert_eq!(one["line"], "2 need your call · 1 PR needs you");
 }
 
 #[test]
@@ -125,7 +153,7 @@ fn the_tip_names_the_state_in_full() {
     manual["errors"] = json!({"open": 1, "worst": "critical"});
     assert_eq!(
         Panel::of(&manual, now())["tip"],
-        "PR Watch: 1 PR: your turn · Manual · a critical error: see Errors"
+        "PR Watch: 1 PR needs you · Manual · a critical error: see Errors"
     );
 }
 
@@ -174,7 +202,7 @@ fn four_tiles_count_and_list_their_rows() {
         .collect();
     assert_eq!(ids, ["me", "reviewing", "queued", "mine"]);
     assert_eq!(tile(&panel, "me")["count"], 2, "your turn and ready");
-    assert_eq!(tile(&panel, "me")["caption"], "Your turn");
+    assert_eq!(tile(&panel, "me")["caption"], "Needs you");
     assert_eq!(tile(&panel, "reviewing")["caption"], "Reviewing now");
     assert_eq!(tile(&panel, "queued")["count"], 2);
     assert_eq!(tile(&panel, "mine")["caption"], "My PRs · private reviews");
@@ -391,10 +419,134 @@ fn the_state_carries_the_time_of_the_last_check_for_the_window_to_count_from() {
 #[test]
 fn the_panel_line_leaves_your_turn_to_its_tile() {
     let panel = Panel::of(&state(&[pr(1, "me"), pr(2, "me")], &[]), now());
-    assert_eq!(panel["panelLine"], "", "the tile already says 2 your turn");
-    assert_eq!(panel["line"], "2 PRs: your turn", "the menu has no tiles");
-    assert_eq!(panel["tip"], "PR Watch: 2 PRs: your turn");
+    assert_eq!(panel["panelLine"], "", "the tile already says 2 needs you");
+    assert_eq!(panel["line"], "2 PRs need you", "the menu has no tiles");
+    assert_eq!(panel["tip"], "PR Watch: 2 PRs need you");
 
     let quiet = Panel::of(&state(&[pr(1, "author")], &[]), now());
     assert_eq!(quiet["panelLine"], "Nothing waits for you");
+}
+
+#[test]
+fn the_counts_agree() {
+    use prw_core::account::MockAccount;
+    use prw_core::table::Registry;
+    use prw_pr::engine::{Ctx, PR};
+    use prw_pr::event::PrEvent;
+    use prw_pr::picture::{Picture, Review};
+    use prw_pr::pr::Pr;
+    use prw_pr::request::PullRequest;
+    use prw_store::{keep, store};
+
+    let dir = std::env::temp_dir().join(format!("prw-cards-counts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = prw_types::statedir::StateDir::new(&dir);
+    std::fs::write(
+        state_dir.config(),
+        json!({"repos": [{"repo": "acme/api", "name": "api"}]}).to_string(),
+    )
+    .unwrap();
+
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    prw_pr::register(&mut reg);
+    let now_ts = now();
+    let head = "a".repeat(40);
+
+    let seed = |conn: &mut prw_store::store::Connection, key: &str, mut pic: Picture| {
+        pic.key = key.into();
+        pic.mine = false;
+        keep::Keep::on(conn)
+            .put_picture(PR, key, now_ts, &serde_json::to_string(&pic).unwrap())
+            .unwrap();
+        let mut ctx = Ctx {
+            conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: now_ts,
+            auto_work: prw_core::check::AutoWork::default(),
+            auto_branch: prw_core::check::AutoBranch::default(),
+        };
+        PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
+        let loaded = PullRequest::load(&ctx, key).unwrap();
+        loaded
+            .enter(&mut ctx, Pr::InReview, prw_core::table::Who::Check, "open")
+            .unwrap();
+    };
+
+    let ready_pic = Picture {
+        head: Some(head.parse().unwrap()),
+        reviews: vec![Review {
+            by: "me".into(),
+            state: "COMMENTED".into(),
+            head: None,
+            mine: true,
+            url: String::new(),
+            at: String::new(),
+            lock: None,
+        }],
+        ..Picture::default()
+    };
+    seed(&mut conn, "api#1", ready_pic);
+    keep::Keep::on(&conn)
+        .note_put("review-offered", "api#1", &head)
+        .unwrap();
+
+    let stopped_pic = Picture {
+        head: Some(head.parse().unwrap()),
+        reviews: vec![Review {
+            by: "me".into(),
+            state: "COMMENTED".into(),
+            head: None,
+            mine: true,
+            url: String::new(),
+            at: String::new(),
+            lock: None,
+        }],
+        ..Picture::default()
+    };
+    seed(&mut conn, "api#2", stopped_pic);
+    keep::Keep::on(&conn)
+        .note_put(
+            "review-stopped",
+            "api#2",
+            &json!({"head": head}).to_string(),
+        )
+        .unwrap();
+
+    let mut asked_pic = Picture::default();
+    asked_pic.flags.review_requested = true;
+    seed(&mut conn, "api#3", asked_pic);
+
+    let mut changes_pic = Picture::default();
+    changes_pic.reviews.push(Review {
+        by: "me".into(),
+        state: "CHANGES_REQUESTED".into(),
+        head: None,
+        mine: true,
+        url: String::new(),
+        at: String::new(),
+        lock: None,
+    });
+    changes_pic.checks.failing = 1;
+    seed(&mut conn, "api#4", changes_pic);
+
+    let status = crate::status::Status::of(&state_dir, &conn, &reg);
+    let summary = status.summary().unwrap();
+    let answer = status
+        .json(now_ts, Some(&MockAccount::new()), &|_| Vec::new())
+        .unwrap();
+    let bands = crate::reviewband::ReviewBand::window(&answer, now_ts);
+    let in_review = bands["bands"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["name"] == "in_review")
+        .unwrap();
+    let panel = Panel::of(&answer, now_ts);
+
+    assert_eq!(in_review["needs"], 2);
+    assert_eq!(panel["yourTurn"], 2);
+    assert_eq!(summary["yourTurn"], 2);
 }

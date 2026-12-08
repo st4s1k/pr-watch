@@ -444,8 +444,8 @@ fn a_rebase_that_went_through_ends_the_conflict_read_for_the_old_head() {
 #[test]
 fn held_is_a_wait_set_aside_by_you() {
     let held = def(Pr::Held);
-    assert!(matches!(held.limit, Some(Limit::Wait("you set it aside"))));
-    assert_eq!(held.word, "Quiet");
+    assert!(matches!(held.limit, Some(Limit::Wait("you moved it here"))));
+    assert_eq!(held.word, "Not reviewed");
     assert_eq!(held.id, "held", "the id the rows and the history keep");
     assert!(!held.reminds());
 }

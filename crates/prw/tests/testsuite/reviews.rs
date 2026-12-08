@@ -555,14 +555,14 @@ mod passes {
         );
     }
 
-    fn turn_of_205(w: &World) -> String {
+    fn section_of_205(w: &World) -> String {
         let server = serve(w, T1_5);
-        let turn = card(&status(&server), 205)["turn"]
+        let section = card(&status(&server), 205)["section"]
             .as_str()
             .unwrap()
             .to_string();
         server.stop();
-        turn
+        section
     }
 
     #[test]
@@ -572,9 +572,9 @@ mod passes {
         check(&w, T1);
         assert!(running(&w).is_empty(), "no pass for a reviewed head");
         assert_eq!(
-            turn_of_205(&w),
-            "me",
-            "no pass ended on it: the old app calls it new"
+            section_of_205(&w),
+            "in_review",
+            "your review on it puts it in In review"
         );
     }
 
@@ -6642,8 +6642,8 @@ mod reviews_workers {
             json!({"prs": ["orders#202"], "mine": []}),
             "the PR counts once, whatever its sessions"
         );
-        assert_eq!(reason(&state, 201), "New PR by Name of ann");
-        assert_eq!(reason(&state, 202), "New PR by Name of bob");
+        assert_eq!(reason(&state, 201), "1st in the queue");
+        assert_eq!(reason(&state, 202), "2nd in the queue");
         assert!(!ids(&w).contains(&session_id(Kind::Review, "", "orders", "201").to_string()));
 
         w.s.prw(&["send", &fix, "quit"]);
@@ -6970,7 +6970,11 @@ mod review_bands {
     }
 
     fn approved() -> Value {
-        json!({"reviews": {"nodes": [review("erin", "APPROVED", "a000171")]}})
+        json!({"reviews": {"nodes": [review("me", "APPROVED", "a000171")]}})
+    }
+
+    fn asked() -> Value {
+        json!({"reviewRequests": {"nodes": [{"requestedReviewer": {"login": "me"}}]}})
     }
 
     fn full() -> String {
@@ -7015,7 +7019,8 @@ mod review_bands {
         reviewed(&w, &json!({}));
         world(&w, "a000171", &stale("FAILURE"));
         let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["turn"], "author", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
         assert_eq!(one["reason"], "Author must update the branch", "{one}");
         assert_eq!(one["staleMain"]["state"], "red", "{one}");
         assert_eq!(map["now"]["state"], "Author's turn", "{map}");
@@ -7024,28 +7029,29 @@ mod review_bands {
     #[test]
     fn a_green_stale_main_leaves_it_ready() {
         let (_w, one) = offered_then(&stale("SUCCESS"));
-        assert_eq!(one["turn"], "ready", "{one}");
-        assert_eq!(
-            one["reason"], "Reviewed at a000171: nothing outstanding, ready for your approval",
-            "{one}"
-        );
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Ready to approve", "{one}");
+        assert_eq!(one["reason"], "Nothing outstanding at a000171", "{one}");
     }
 
     #[test]
     fn red_then_green_goes_author_then_ready_with_no_new_pass() {
         let (w, one) = offered_then(&stale("FAILURE"));
-        assert_eq!(one["turn"], "author", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
         world(&w, "a000171", &stale("SUCCESS"));
         let one = read(&w, T1_10);
-        assert_eq!(one["turn"], "ready", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Ready to approve", "{one}");
         assert!(one["queued"].is_null(), "{one}");
-        assert_eq!(one["waitingForReview"], false, "{one}");
+        assert_eq!(one["needsYou"], true, "{one}");
     }
 
     #[test]
     fn a_pending_stale_main_stays_ready() {
         let (_w, one) = offered_then(&stale("PENDING"));
-        assert_eq!(one["turn"], "ready", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Ready to approve", "{one}");
     }
 
     #[test]
@@ -7055,8 +7061,9 @@ mod review_bands {
         w.s.config(&full().replace("\"on\": true", "\"on\": false"));
         world(&w, "a000171", &stale_red_and_failing());
         let one = read(&w, T1_5);
-        assert_eq!(one["turn"], "author", "{one}");
-        assert_eq!(one["reason"], one["stateName"], "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
+        assert_eq!(one["reason"], "Checks failing", "{one}");
         assert_ne!(one["reason"], "Author must update the branch", "{one}");
     }
 
@@ -7065,7 +7072,8 @@ mod review_bands {
         let w = World::new(CONFIG);
         reviewed(&w, &approved());
         let one = read(&w, T1_5);
-        assert_eq!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "approved", "{one}");
+        assert_eq!(one["tag"], Value::Null, "{one}");
         assert_eq!(one["reason"], "Approved", "{one}");
     }
 
@@ -7073,10 +7081,14 @@ mod review_bands {
     fn an_approved_pr_goes_back_to_your_turn_after_a_push() {
         let w = World::new(CONFIG);
         reviewed(&w, &approved());
-        world(&w, "a000172", &approved());
+        world(
+            &w,
+            "a000172",
+            &json!({"reviews": {"nodes": [review("me", "DISMISSED", "a000171")]}}),
+        );
         let one = read(&w, T1_5);
-        assert_eq!(one["waitingForReview"], true, "{one}");
-        assert_ne!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_ne!(one["tag"]["words"], "Nothing open", "{one}");
     }
 
     #[test]
@@ -7084,9 +7096,10 @@ mod review_bands {
         let w = World::new(CONFIG);
         reviewed(&w, &json!({}));
         let one = read(&w, T1_5);
-        assert_eq!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Nothing open", "{one}");
         assert_eq!(
-            one["reason"], "Reviewed · comments only · nothing open",
+            one["reason"], "Comments only · all threads resolved",
             "{one}"
         );
     }
@@ -7103,8 +7116,8 @@ mod review_bands {
             "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
         );
         let one = read(&w, T1_5);
-        assert_eq!(one["waitingForReview"], true, "{one}");
-        assert_ne!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Reviewing", "{one}");
     }
 
     #[test]
@@ -7116,12 +7129,9 @@ mod review_bands {
         ));
         world(&w, "a000171", &json!({}));
         let one = read(&w, T1_5);
-        assert_eq!(one["turn"], "skipped", "{one}");
-        assert!(
-            one["reason"].as_str().unwrap().starts_with("Not reviewed"),
-            "{one}"
-        );
-        assert_eq!(one["waitingForReview"], false, "{one}");
+        assert_eq!(one["section"], "not_reviewed", "{one}");
+        assert_eq!(one["reason"], "Auto review is off for dana", "{one}");
+        assert_eq!(one["needsYou"], false, "{one}");
         let server = serve(&w, T1_5);
         let summary = server.api("GET", "/api/summary", &json!({})).json();
         assert_eq!(summary["yourTurn"], 0, "{summary}");
@@ -7132,7 +7142,8 @@ mod review_bands {
         let w = World::new(CONFIG);
         world(&w, "a000171", &json!({"isDraft": true}));
         let one = read(&w, T1_5);
-        assert_eq!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "draft", "{one}");
+        assert_eq!(one["tag"], Value::Null, "{one}");
         assert_eq!(one["reason"], "Draft", "{one}");
     }
 
@@ -7141,17 +7152,20 @@ mod review_bands {
         let w = World::new(CONFIG);
         world(&w, "a000171", &json!({"isDraft": true}));
         let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "draft", "{one}");
         assert_eq!(map["now"]["state"], "Draft", "{map}");
     }
 
     #[test]
     fn the_maps_now_is_your_turn() {
-        let w = World::new(CONFIG);
-        w.s.config(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(&w, "a000171", &json!({}));
+        let w = World::new(&CONFIG.replace(
+            "\"me\": \"me\",",
+            "\"me\": \"me\", \"review_level\": \"none\",",
+        ));
+        world(&w, "a000171", &asked());
         let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["turn"], "me", "{one}");
+        assert_eq!(one["section"], "review_requested", "{one}");
+        assert_eq!(one["tag"], Value::Null, "{one}");
         assert_eq!(map["now"]["state"], "Your turn", "{map}");
         assert_eq!(map["now"]["words"], "you", "{map}");
     }
@@ -7161,6 +7175,7 @@ mod review_bands {
         let w = World::new(CONFIG);
         reviewed(&w, &approved());
         let (one, map) = read_with_map(&w, T1_5);
+        assert_eq!(one["section"], "approved", "{one}");
         assert_eq!(one["reason"], "Approved", "{one}");
         assert_eq!(map["now"]["state"], "Approved", "{map}");
     }
@@ -7174,7 +7189,7 @@ mod review_bands {
         ));
         world(&w, "a000171", &json!({}));
         let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["turn"], "skipped", "{one}");
+        assert_eq!(one["section"], "not_reviewed", "{one}");
         assert_eq!(map["now"]["state"], "Not reviewed", "{map}");
     }
 
@@ -7217,7 +7232,8 @@ mod review_bands {
         reviewed(&w, &json!({}));
         world(&w, "a000171", &both);
         let one = read(&w, T1_5);
-        assert_eq!(one["turn"], "author", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
     }
 
     #[test]
@@ -7228,7 +7244,8 @@ mod review_bands {
         reviewed(&w, &json!({}));
         world(&w, "a000171", &both);
         let (one, map) = read_with_map(&w, T1_5);
-        assert_eq!(one["turn"], "author", "{one}");
+        assert_eq!(one["section"], "in_review", "{one}");
+        assert_eq!(one["tag"]["words"], "Changes asked", "{one}");
         assert_eq!(map["now"]["state"], "Author's turn", "{map}");
         assert_eq!(map["now"]["words"], "the author", "{map}");
         let done: Vec<&str> = map["done"]
@@ -7259,7 +7276,7 @@ mod review_bands {
 
     fn waiting() -> World {
         let w = World::new(&CONFIG.replace("\"on\": true", "\"on\": false"));
-        world(&w, "a000171", &json!({}));
+        world(&w, "a000171", &asked());
         w
     }
 
@@ -7267,13 +7284,17 @@ mod review_bands {
     fn move_to_quiet_holds_a_teammates_pr() {
         let w = waiting();
         let one = read(&w, T1_5);
-        assert_eq!(one["quiet"], "move", "{one}");
+        assert_eq!(one["section"], "review_requested", "{one}");
+        assert_eq!(one["move"], true, "{one}");
         let server = serve(&w, T1_5);
         assert_eq!(press(&server, "quiet-move").code, 200);
         assert_eq!(state_of(&w), "held");
         let one = card(&status(&server), 171);
-        assert_eq!(one["turn"], "done", "{one}");
-        assert_eq!(one["reason"], "Quiet by you", "{one}");
+        assert_eq!(one["section"], "not_reviewed", "{one}");
+        assert_eq!(
+            one["reason"], "You moved it here · until GitHub asks you again",
+            "{one}"
+        );
         assert_eq!(press(&server, "quiet-move").code, 200);
         assert_eq!(state_of(&w), "held");
     }
@@ -7285,18 +7306,18 @@ mod review_bands {
         let server = serve(&w, T1_5);
         assert_eq!(press(&server, "quiet-move").code, 200);
         server.stop();
-        world(&w, "a000172", &json!({}));
+        world(&w, "a000172", &asked());
         read(&w, T1_5);
         world(
             &w,
             "a000172",
-            &json!({"comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
+            &json!({"reviewRequests": asked()["reviewRequests"], "comments": {"nodes": [{"id": "c1", "url": "https://github.com/acme/acme-orders/pull/171#c1",
             "createdAt": "2026-11-02T10:03:00Z", "body": "One more thing.", "isMinimized": false,
             "author": {"login": "erin", "__typename": "User", "name": "Erin"}}]}}),
         );
         let one = read(&w, T1_5);
         assert_eq!(state_of(&w), "held");
-        assert_eq!(one["turn"], "done", "{one}");
+        assert_eq!(one["section"], "not_reviewed", "{one}");
         let passes =
             w.s.prw(&["state", "list", "pass", "--json"])
                 .json()
@@ -7305,32 +7326,30 @@ mod review_bands {
     }
 
     #[test]
-    fn back_to_your_turn_releases_it() {
+    fn github_asking_again_releases_a_held_pr() {
         let w = waiting();
         read(&w, T1_5);
         let server = serve(&w, T1_5);
-        let first = press(&server, "quiet-back");
-        assert_eq!(first.code, 200, "not held: nothing changes {}", first.body);
-        assert_eq!(state_of(&w), "waits_for_github");
         assert_eq!(press(&server, "quiet-move").code, 200);
-        assert_eq!(press(&server, "quiet-back").code, 200);
-        assert_eq!(state_of(&w), "in_review");
-        let one = card(&status(&server), 171);
-        assert_eq!(one["turn"], "me", "{one}");
         server.stop();
-        let one = read(&w, T1_5);
-        assert_eq!(state_of(&w), "waits_for_github");
-        assert_eq!(one["waitingForReview"], true, "{one}");
+        world(&w, "a000171", &json!({}));
+        read(&w, T1_5);
+        assert_eq!(state_of(&w), "held");
+        world(&w, "a000171", &asked());
+        let one = read(&w, T1_10);
+        assert_eq!(state_of(&w), "in_review");
+        assert_eq!(one["section"], "review_requested", "{one}");
     }
 
     #[test]
-    fn the_card_offers_the_move_on_a_teammates_pr_only_and_the_way_back_with_no_session() {
+    fn the_card_offers_the_move_on_a_teammates_pr_only_and_clears_after_move() {
         let w = waiting();
         read(&w, T1_5);
         let server = serve(&w, T1_5);
         assert_eq!(press(&server, "quiet-move").code, 200);
         let one = card(&status(&server), 171);
-        assert_eq!(one["quiet"], "back", "{one}");
+        assert_eq!(one["move"], false, "{one}");
+        assert_eq!(one["section"], "not_reviewed", "{one}");
         assert!(
             one["background"].is_null() && one["past"].is_null(),
             "{one}"
@@ -7345,8 +7364,6 @@ mod review_bands {
         );
         prw(&mine, T1, &["check", "--once"]);
         let server = serve(&mine, T1_5);
-        let text = status(&server).to_string();
-        assert!(!text.contains("\"quiet\":\"move\""), "{text}");
         let refused = press(&server, "quiet-move");
         assert_eq!(refused.code, 400, "{}", refused.body);
         assert!(refused.body.contains("your own PR"), "{}", refused.body);

@@ -29,6 +29,7 @@ pub struct ReviewNotes {
     pub stopped: Option<String>,
     pub stops: Vec<String>,
     pub has_runs: bool,
+    pub by_itself: bool,
     pub reviewed_at: String,
     pub pass_head: String,
     pub pass_state: Option<(String, i64)>,
@@ -92,6 +93,7 @@ impl ReviewNotes {
                 }),
             stops,
             has_runs,
+            by_itself: false,
             reviewed_at: keep::Keep::on(conn)
                 .note_get(PASS_ENDED_AT, key)?
                 .unwrap_or_default(),
@@ -119,21 +121,6 @@ impl ReviewNotes {
 
     pub fn queued(&self) -> bool {
         !self.note["queued"].is_null()
-    }
-
-    pub fn never_ended(&self) -> bool {
-        self.pass_head.is_empty() && self.reviewed_at.is_empty()
-    }
-
-    pub fn never_started(&self) -> bool {
-        self.never_ended()
-            && !self.waits()
-            && self.stopped.is_none()
-            && self.dropped.is_none()
-            && !self
-                .pass_state
-                .as_ref()
-                .is_some_and(|(state, _)| state == "queued" || state == "running")
     }
 
     pub fn waits(&self) -> bool {

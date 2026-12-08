@@ -4,7 +4,6 @@ use serde_json::{json, Value};
 use crate::mineentry::{text, truthy};
 use crate::minestate::MineState;
 use crate::reviewcard::{ReviewCard, Runs};
-use crate::reviewgo::ReviewGo;
 
 struct Running {
     words: String,
@@ -29,7 +28,7 @@ impl<'a> ReviewRow<'a> {
             let run = self.lock();
             (run.words, run.tone, run.at, false)
         } else {
-            let moved = self.moved().filter(|_| !self.quiet());
+            let moved = self.moved();
             let old = moved.is_some_and(|(_, secs)| self.now - secs > clock::AGE_OLD);
             let at = moved.map(|(at, _)| at.to_string());
             (text(&pr["reason"]).to_string(), "", at, old)
@@ -41,17 +40,16 @@ impl<'a> ReviewRow<'a> {
             "mark": self.mark(), "words": words, "tone": tone, "at": at, "old": old,
             "checks": self.checks(),
             "pass": self.pr["pass"],
+            "tag": self.pr["tag"],
+            "needsYou": truthy(&self.pr["needsYou"]),
+            "opens": truthy(&self.pr["opens"]),
+            "canMove": truthy(&self.pr["move"]),
             "card": ReviewCard::of(pr, answer, self.band, self.runs(), self.now),
-            "back": self.back(answer),
         })
     }
 
-    fn back(&self, answer: &Value) -> Value {
-        if self.quiet() {
-            ReviewGo::new(self.pr, answer, self.runs(), self.now).back()
-        } else {
-            Value::Null
-        }
+    fn tag_words(&self) -> &str {
+        text(&self.pr["tag"]["words"])
     }
 
     fn runs_now(&self) -> bool {
@@ -59,7 +57,8 @@ impl<'a> ReviewRow<'a> {
     }
 
     fn running(&self) -> bool {
-        self.band == "reviewing" || self.band == "skipped" && self.runs_now()
+        matches!(self.tag_words(), "Reviewing" | "Asks you")
+            || (self.band == "not_reviewed" && self.runs_now())
     }
 
     fn runs(&self) -> Runs {
@@ -70,12 +69,14 @@ impl<'a> ReviewRow<'a> {
     }
 
     fn mark(&self) -> &'static str {
-        if self.running() {
-            return "run";
-        }
-        match self.band {
-            "me" | "ready" => "you",
-            "author" if self.fix() => "fix",
+        match self.tag_words() {
+            "Stopped" => "fix",
+            "Asks you" | "Ready to approve" => "you",
+            "Reviewing" => "run",
+            "Changes asked" if self.fix() => "fix",
+            "" if self.band == "review_requested" => "you",
+            _ if truthy(&self.pr["needsYou"]) => "you",
+            _ if self.running() => "run",
             _ => "idle",
         }
     }
@@ -94,10 +95,6 @@ impl<'a> ReviewRow<'a> {
             "red" => "red",
             _ => "",
         }
-    }
-
-    fn quiet(&self) -> bool {
-        self.band == "done"
     }
 
     fn moved(&self) -> Option<(&'a str, i64)> {
@@ -142,16 +139,31 @@ impl<'a> ReviewRow<'a> {
     }
 
     fn while_it_runs(&self, asking: bool) -> String {
-        let words = if truthy(&self.pr["lock"]["step"]) {
-            "Reviewing"
+        let lock = &self.pr["lock"];
+        if let (Some(step), Some(of)) = (
+            lock["step"].as_u64().filter(|s| *s > 0),
+            lock["of"].as_u64().filter(|o| *o > 0),
+        ) {
+            let detail = text(&lock["detail"]);
+            let name = text(&lock["name"]);
+            let what = if !asking && !detail.is_empty() {
+                detail
+            } else {
+                name
+            };
+            if !what.is_empty() {
+                return format!("Step {step} of {of} · {what}");
+            }
+        }
+        if truthy(&self.pr["lock"]["step"]) {
+            "Reviewing".to_string()
         } else if truthy(&self.pr["liveLock"]) {
-            "Reviewing now"
+            "Reviewing now".to_string()
         } else if asking {
-            "May be waiting for your answer"
+            "May be waiting for your answer".to_string()
         } else {
-            "Starting in the background"
-        };
-        words.to_string()
+            "Starting in the background".to_string()
+        }
     }
 }
 

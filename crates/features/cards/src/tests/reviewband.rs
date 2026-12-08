@@ -7,20 +7,17 @@ fn now() -> i64 {
     clock::parse("2026-11-23T12:00:00Z").unwrap()
 }
 
-fn pr(number: u32, turn: &str, active: &str) -> Value {
+fn pr(number: u32, section: &str, tag: Option<(&str, &str)>, needs: bool, active: &str) -> Value {
     json!({
         "repo": "api", "number": number, "title": format!("PR {number}"),
-        "url": format!("https://github.com/acme/api/pull/{number}"), "turn": turn,
+        "url": format!("https://github.com/acme/api/pull/{number}"), "section": section,
+        "tag": tag.map(|(words, tone)| json!({"words": words, "tone": tone})),
+        "needsYou": needs, "opens": needs || (section == "review_requested" && tag.is_none()),
+        "move": matches!(section, "review_requested" | "in_review"),
         "reason": "waits", "activeAt": active, "author": "lena", "authorName": "Lena Kim",
         "lines": 40, "ci": {"state": "green"}, "queued": null, "background": null, "lock": null,
         "liveLock": false,
     })
-}
-
-fn queued(number: u32, note: Value) -> Value {
-    let mut one = pr(number, "queued", "2026-11-23T10:00:00Z");
-    one["queued"] = note;
-    one
 }
 
 fn answer(prs: &[Value]) -> Value {
@@ -52,122 +49,147 @@ fn band<'a>(window: &'a Value, name: &str) -> &'a Value {
 #[test]
 fn bands_stand_in_order_and_empty_ones_go() {
     let prs = vec![
-        pr(3, "done", "2026-11-23T09:00:00Z"),
-        pr(2, "author", "2026-11-23T09:00:00Z"),
+        pr(5, "not_reviewed", None, false, "2026-11-23T09:00:00Z"),
+        pr(4, "draft", None, false, "2026-11-23T09:00:00Z"),
+        pr(3, "approved", None, false, "2026-11-23T09:00:00Z"),
+        pr(
+            2,
+            "in_review",
+            Some(("Asks you", "amber")),
+            true,
+            "2026-11-23T09:00:00Z",
+        ),
     ];
     let window = ReviewBand::window(&answer(&prs), now());
     assert_eq!(
         names(&window),
-        ["me", "author", "done"],
-        "no ready, no queue"
+        [
+            "review_requested",
+            "in_review",
+            "approved",
+            "draft",
+            "not_reviewed"
+        ]
     );
 
-    let me = band(&window, "me");
-    assert_eq!(me["count"], 0);
-    assert_eq!(me["empty"], "Nothing needs you right now");
-    assert_eq!(me["title"], "Your turn");
-    assert_eq!(band(&window, "author")["count"], 1);
+    let requested = band(&window, "review_requested");
+    assert_eq!(requested["count"], 0);
+    assert_eq!(requested["empty"], "Nothing needs you right now");
+    assert_eq!(requested["title"], "Review requested");
+
+    let in_review = band(&window, "in_review");
+    assert_eq!(in_review["count"], 1);
+    assert_eq!(in_review["needs"], 1);
+    assert_eq!(in_review["title"], "In review");
 }
 
 #[test]
 fn a_band_says_what_it_holds_while_folded() {
-    let prs = vec![pr(2, "author", "2026-11-23T09:00:00Z")];
+    let prs = vec![
+        pr(2, "approved", None, false, "2026-11-23T09:00:00Z"),
+        pr(3, "draft", None, false, "2026-11-23T09:00:00Z"),
+        pr(4, "not_reviewed", None, false, "2026-11-23T09:00:00Z"),
+    ];
     let window = ReviewBand::window(&answer(&prs), now());
-    assert_eq!(band(&window, "author")["said"], "nothing needs you");
+    assert_eq!(band(&window, "approved")["said"], "nothing needs you");
+    assert_eq!(band(&window, "draft")["said"], "nothing needs you");
+    assert_eq!(band(&window, "not_reviewed")["said"], "no review yet");
     assert_eq!(
-        band(&window, "me")["said"],
+        band(&window, "review_requested")["said"],
         "nothing needs you",
         "an empty band says it too"
-    );
-
-    let prs = vec![pr(2, "skipped", "2026-11-23T09:00:00Z")];
-    let window = ReviewBand::window(&answer(&prs), now());
-    assert_eq!(
-        band(&window, "skipped")["said"],
-        "a rule in Settings leaves them out"
     );
 }
 
 #[test]
 fn each_band_is_newest_first() {
     let prs = vec![
-        pr(1, "author", "2026-11-23T08:00:00Z"),
-        pr(2, "author", "2026-11-23T11:00:00Z"),
-        pr(3, "author", "2026-11-23T09:30:00Z"),
-        pr(4, "me", "2026-11-22T09:30:00Z"),
-        pr(5, "me", "2026-11-23T09:30:00Z"),
+        pr(1, "review_requested", None, false, "2026-11-23T08:00:00Z"),
+        pr(2, "review_requested", None, false, "2026-11-23T11:00:00Z"),
+        pr(3, "review_requested", None, false, "2026-11-23T09:30:00Z"),
+        pr(
+            4,
+            "in_review",
+            Some(("Asks you", "amber")),
+            true,
+            "2026-11-22T09:30:00Z",
+        ),
+        pr(
+            5,
+            "in_review",
+            Some(("Ready to approve", "green")),
+            true,
+            "2026-11-23T09:30:00Z",
+        ),
     ];
     let window = ReviewBand::window(&answer(&prs), now());
-    assert_eq!(numbers(&window, "author"), [2, 3, 1]);
-    assert_eq!(numbers(&window, "me"), [5, 4]);
+    assert_eq!(numbers(&window, "review_requested"), [2, 3, 1]);
+    assert_eq!(numbers(&window, "in_review"), [5, 4]);
+}
+
+#[test]
+fn in_review_puts_needs_you_first_then_newest_first() {
+    let prs = vec![
+        pr(
+            1,
+            "in_review",
+            Some(("Changes asked", "muted")),
+            false,
+            "2026-11-23T11:30:00Z",
+        ),
+        pr(
+            2,
+            "in_review",
+            Some(("Asks you", "amber")),
+            true,
+            "2026-11-23T09:00:00Z",
+        ),
+        pr(
+            3,
+            "in_review",
+            Some(("Stopped", "red")),
+            true,
+            "2026-11-23T10:00:00Z",
+        ),
+        pr(
+            4,
+            "in_review",
+            Some(("Reviewing", "blue")),
+            false,
+            "2026-11-23T11:45:00Z",
+        ),
+    ];
+    let window = ReviewBand::window(&answer(&prs), now());
+    assert_eq!(numbers(&window, "in_review"), [3, 2, 4, 1]);
+    assert_eq!(band(&window, "in_review")["needs"], 2);
 }
 
 #[test]
 fn a_pr_with_no_known_time_goes_last() {
-    let mut unknown = pr(1, "author", "");
+    let mut unknown = pr(1, "review_requested", None, false, "");
     unknown["activeAt"] = Value::Null;
-    let prs = vec![unknown, pr(2, "author", "2026-11-23T08:00:00Z")];
-    let window = ReviewBand::window(&answer(&prs), now());
-    assert_eq!(numbers(&window, "author"), [2, 1]);
-}
-
-#[test]
-fn queued_is_in_queue_order() {
-    let ordered = vec![
-        queued(1, json!({"order": 2})),
-        queued(2, json!({"order": 0})),
-        queued(3, json!({"order": 1})),
-        queued(4, json!({})),
-    ];
-    let window = ReviewBand::window(&answer(&ordered), now());
-    assert_eq!(
-        numbers(&window, "queued"),
-        [2, 3, 1, 4],
-        "your order, the ones with none last"
-    );
-
-    let placed = vec![
-        queued(1, json!({"retried": true})),
-        queued(2, json!({"quietUntil": "2026-11-23T13:00:00Z"})),
-        queued(3, json!({"place": 2})),
-        queued(4, json!({"quietUntil": "2026-11-23T12:30:00Z"})),
-        queued(5, json!({"place": 1})),
-        queued(6, json!({})),
-    ];
-    let window = ReviewBand::window(&answer(&placed), now());
-    assert_eq!(
-        numbers(&window, "queued"),
-        [5, 3, 4, 2, 6, 1],
-        "by place, then the ones that wait for their author soonest first, then the rest, a retry last"
-    );
-}
-
-#[test]
-fn queued_with_no_place_goes_by_size() {
-    let mut big = queued(1, json!({}));
-    big["lines"] = json!(900);
-    let mut small = queued(2, json!({}));
-    small["lines"] = json!(12);
-    let window = ReviewBand::window(&answer(&[big, small]), now());
-    assert_eq!(numbers(&window, "queued"), [2, 1], "fewer lines first");
-}
-
-#[test]
-fn quiet_and_not_reviewed_start_folded() {
     let prs = vec![
-        pr(1, "done", "2026-11-23T08:00:00Z"),
-        pr(2, "skipped", "2026-11-23T08:00:00Z"),
-        pr(3, "author", "2026-11-23T08:00:00Z"),
+        unknown,
+        pr(2, "review_requested", None, false, "2026-11-23T08:00:00Z"),
     ];
     let window = ReviewBand::window(&answer(&prs), now());
-    assert_eq!(band(&window, "done")["folded"], true, "Quiet starts folded");
-    assert_eq!(
-        band(&window, "skipped")["folded"],
-        true,
-        "Not reviewed starts folded"
-    );
-    assert_eq!(band(&window, "author")["folded"], false);
-    assert_eq!(band(&window, "me")["folded"], false);
+    assert_eq!(numbers(&window, "review_requested"), [2, 1]);
+}
+
+#[test]
+fn approved_draft_and_not_reviewed_start_folded() {
+    let prs = vec![
+        pr(1, "in_review", None, false, "2026-11-23T08:00:00Z"),
+        pr(2, "approved", None, false, "2026-11-23T08:00:00Z"),
+        pr(3, "draft", None, false, "2026-11-23T08:00:00Z"),
+        pr(4, "not_reviewed", None, false, "2026-11-23T08:00:00Z"),
+    ];
+    let window = ReviewBand::window(&answer(&prs), now());
+    assert_eq!(band(&window, "review_requested")["folded"], false);
+    assert_eq!(band(&window, "in_review")["folded"], false);
+    assert_eq!(band(&window, "approved")["folded"], true);
+    assert_eq!(band(&window, "draft")["folded"], true);
+    assert_eq!(band(&window, "not_reviewed")["folded"], true);
 }
 
 #[test]
@@ -214,33 +236,41 @@ fn before_the_first_check_it_says_why_there_is_nothing() {
 }
 
 #[test]
-fn only_your_turn_and_ready_open_their_cards() {
+fn cards_in_bands_mark_which_open_by_themselves() {
     let prs = vec![
-        pr(1, "me", "2026-11-23T11:00:00Z"),
-        pr(2, "ready", "2026-11-23T11:00:00Z"),
-        pr(3, "reviewing", "2026-11-23T11:00:00Z"),
-        queued(4, json!({"why": "auto"})),
-        pr(5, "author", "2026-11-23T11:00:00Z"),
-        pr(6, "done", "2026-11-23T11:00:00Z"),
-        pr(7, "skipped", "2026-11-23T11:00:00Z"),
+        pr(
+            1,
+            "in_review",
+            Some(("Asks you", "amber")),
+            true,
+            "2026-11-23T11:00:00Z",
+        ),
+        pr(
+            2,
+            "in_review",
+            Some(("Reviewing", "blue")),
+            false,
+            "2026-11-23T10:30:00Z",
+        ),
+        pr(3, "review_requested", None, false, "2026-11-23T11:00:00Z"),
     ];
     let shown = ReviewBand::window(&answer(&prs), now());
-    let closed = |name: &str| band(&shown, name)["closed"].clone();
-    assert_eq!(closed("me"), false, "Your turn shows its cards");
-    assert_eq!(closed("ready"), false, "Ready shows its cards");
-    for name in ["reviewing", "queued", "author", "done", "skipped"] {
-        assert_eq!(
-            closed(name),
-            true,
-            "{name} shows each PR closed until you open it"
-        );
-    }
+    let in_review = &band(&shown, "in_review")["rows"];
+    assert_eq!(in_review[0]["opens"], true);
+    assert_eq!(in_review[1]["opens"], false);
+    assert_eq!(band(&shown, "review_requested")["rows"][0]["opens"], true);
 }
 
 #[test]
 fn a_row_of_a_band_carries_its_card_from_the_status() {
-    let prs = vec![pr(1, "ready", "2026-11-23T11:00:00Z")];
+    let prs = vec![pr(
+        1,
+        "in_review",
+        Some(("Ready to approve", "green")),
+        true,
+        "2026-11-23T11:00:00Z",
+    )];
     let shown = ReviewBand::window(&answer(&prs), now());
-    let row = &band(&shown, "ready")["rows"][0];
+    let row = &band(&shown, "in_review")["rows"][0];
     assert_eq!(row["card"]["approve"]["words"], "Approve");
 }

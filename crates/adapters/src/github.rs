@@ -509,6 +509,13 @@ impl PrReads for GhCli {
         self.within(&repo.host, &args, limit)
     }
 
+    fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, Error> {
+        let path = "user/teams?per_page=100";
+        let args = ["api", path, "--paginate", "--jq", ".[].slug"];
+        let out = self.read(repo, &args)?;
+        Ok(out.lines().map(String::from).collect())
+    }
+
     fn branch_tip(&self, repo: &Repo, branch: &str, limit: Duration) -> Result<String, Failed> {
         let path = format!("repos/{}/branches/{branch}", repo.repo);
         let args = ["api", &path, "--jq", "{sha: .commit.sha}"];

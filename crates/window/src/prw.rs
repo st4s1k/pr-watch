@@ -287,7 +287,6 @@ impl CardAction {
             "review-pause" => "Pausing\u{2026}",
             "review-resume" | "pr-resume" => "Resuming\u{2026}",
             "quiet-move" => "Moving\u{2026}",
-            "quiet-back" => "Moving back\u{2026}",
             "review-close" | "end-rogue" | "session-end" => "Ending\u{2026}",
             "export" => "Exporting\u{2026}",
             _ => "Sending\u{2026}",

@@ -36,11 +36,23 @@ pub struct Node<'a> {
     pull: &'a Pull,
     name: &'a str,
     me: &'a str,
+    teams: Option<&'a [String]>,
 }
 
 impl<'a> Node<'a> {
     pub fn of(name: &'a str, me: &'a str, pull: &'a Pull) -> Node<'a> {
-        Node { pull, name, me }
+        Node {
+            pull,
+            name,
+            me,
+            teams: Some(&[]),
+        }
+    }
+
+    #[must_use]
+    pub fn with_teams(mut self, teams: Option<&'a [String]>) -> Self {
+        self.teams = teams;
+        self
     }
 
     fn is_me(&self, login: &str) -> bool {
@@ -107,6 +119,12 @@ impl<'a> Node<'a> {
                 }),
                 draft: pull.flags.is_draft,
                 unsure: !matches!(pull.mergeable.as_str(), "MERGEABLE" | "CONFLICTING"),
+            },
+            team_ask: crate::picture::TeamAsk {
+                team_requested: pull.review_requests.nodes.iter().any(|request| {
+                    matches!(&request.requested_reviewer, Some(Reviewer::Team { slug }) if self.teams.into_iter().flatten().any(|mine| mine.eq_ignore_ascii_case(slug)))
+                }),
+                unread: self.teams.is_none(),
             },
             merged: pull.merged,
             closed: pull.closed,

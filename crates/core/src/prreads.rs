@@ -43,6 +43,7 @@ pub trait PrReads: Send + Sync {
     fn check_runs(&self, repo: &Repo, commit: &str) -> Result<String, GithubError>;
     fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<String, Failed>;
     fn pr_batch(&self, repo: &Repo, query: &str, limit: Duration) -> Result<String, Failed>;
+    fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, GithubError>;
     fn branch_tip(&self, repo: &Repo, branch: &str, limit: Duration) -> Result<String, Failed>;
     fn compare_heads(
         &self,

@@ -343,8 +343,8 @@ fn prw_serve_gives_the_cards() {
         .find(|r| r["name"] == "auth")
         .unwrap();
     assert_eq!(
-        auth["prs"][0]["turn"], "me",
-        "auth#9 is new to you, as the old app reads it, though no pass is queued"
+        auth["prs"][0]["section"], "not_reviewed",
+        "auth#9 has no pass and no review request, so it waits in Not reviewed"
     );
     assert_eq!(
         auth["prs"][0]["state"], "waits_for_github",
@@ -355,7 +355,7 @@ fn prw_serve_gives_the_cards() {
     let calls = s.gh_calls().len();
     let summary = get("/api/summary").json();
     reads(&summary, "summary");
-    assert_eq!(summary["yourTurn"], 1);
+    assert_eq!(summary["yourTurn"], 0);
     assert_eq!(s.gh_calls().len(), calls, "the cards never call GitHub");
 
     let map = get("/api/map?repo=orders&number=167").json();
@@ -1171,10 +1171,12 @@ mod status_reviews {
         assert_eq!(background["atOnceMost"], 8);
         assert_eq!(background["raiseQuiet"], Value::Null);
         let (running, next, after) = (pr(&state, 201), pr(&state, 202), pr(&state, 204));
-        assert_eq!(running["turn"], "reviewing", "{running}");
+        assert_eq!(running["section"], "in_review", "{running}");
+        assert_eq!(running["tag"]["words"], "Reviewing", "{running}");
         assert_eq!(running["background"]["phase"], "reviewing");
         assert_eq!(running["background"].get("paused"), None);
-        assert_eq!(next["turn"], "queued", "{next}");
+        assert_eq!(next["section"], "in_review", "{next}");
+        assert_eq!(next["tag"]["words"], "Queued", "{next}");
         assert_eq!(map_now(&server, "orders", 201)["state"], "Reviewing now");
         assert_eq!(map_now(&server, "orders", 202)["state"], "Queued");
         for kind in ["checks", "conflict"] {
@@ -1235,7 +1237,8 @@ mod status_reviews {
         );
         let state = status(&server);
         let paused = pr(&state, 201);
-        assert_eq!(paused["turn"], "reviewing");
+        assert_eq!(paused["section"], "in_review");
+        assert_eq!(paused["tag"]["words"], "Reviewing");
         assert_eq!(paused["background"]["phase"], "reviewing", "{paused}");
         assert!(paused["background"]["paused"].is_string(), "{paused}");
         assert_eq!(
@@ -1338,7 +1341,8 @@ mod status_reviews {
         let server = serve(&w, T1);
         let state = status(&server);
         let offered = pr(&state, 201);
-        assert_eq!(offered["turn"], "ready", "{offered}");
+        assert_eq!(offered["section"], "in_review", "{offered}");
+        assert_eq!(offered["tag"]["words"], "Ready to approve", "{offered}");
         assert_eq!(
             map_now(&server, "orders", 201)["state"],
             "Ready for your approval"
@@ -1353,7 +1357,7 @@ mod status_reviews {
             offered["reason"]
                 .as_str()
                 .unwrap()
-                .contains("ready for your approval"),
+                .contains("Nothing outstanding at"),
             "{offered}"
         );
         server.stop();
@@ -1382,7 +1386,8 @@ mod status_reviews {
         check(&w, T1_5);
         let mid = serve(&w, T1_5);
         let running = pr(&status(&mid), 201);
-        assert_eq!(running["turn"], "reviewing", "{running}");
+        assert_eq!(running["section"], "in_review", "{running}");
+        assert_eq!(running["tag"]["words"], "Reviewing", "{running}");
         assert_eq!(running["liveLock"], true, "{running}");
         mid.stop();
         w.run(
@@ -1412,7 +1417,7 @@ mod status_reviews {
             let server = serve(&w, at);
             let card = pr(&status(&server), 201);
             server.stop();
-            assert_ne!(card["turn"], "reviewing", "{card}");
+            assert_ne!(card["tag"]["words"], "Reviewing", "{card}");
             assert!(card["background"].is_null(), "{card}");
             assert_eq!(card["liveLock"], false, "{card}");
         };
@@ -1804,7 +1809,7 @@ mod status_runs {
         reads(&list, "runs");
         assert_eq!(
             list["runs"],
-            json!([{"at": "2026-11-02T10:03:00Z", "head": "a000201", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full"}])
+            json!([{"at": "2026-11-02T10:03:00Z", "head": "a000201", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full", "why": "stopped by you"}])
         );
         let run = get(
             &server,

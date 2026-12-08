@@ -134,11 +134,11 @@ impl Checks {
         static FOLLOWS: LazyLock<&'static Regex> =
             LazyLock::new(|| lazy_regex::regex!(r"(?m)^\s*Follows:\s*DECISIONS\s+(\S[^\n]*)"));
         let caps = FOLLOWS.captures(text)?;
-        let got = caps[1]
-            .trim()
+        let got = caps[1].trim();
+        (!got
             .trim_matches(|c| matches!(c, '"' | '\'' | '`' | '.'))
-            .trim();
-        (!got.is_empty()).then(|| got.to_string())
+            .is_empty())
+        .then(|| got.to_string())
     }
 
     pub fn needs_follows(text: &str) -> bool {
@@ -157,11 +157,21 @@ impl Checks {
     }
 
     pub fn decisions_has_title(decisions: &str, title: &str) -> bool {
-        let bold = format!("**{title}");
-        let linked = format!("**[{title}");
+        let quotes = |c: char| matches!(c, '"' | '\'' | '`');
+        let lead = title.trim_start_matches(quotes);
+        let whole = title.trim_matches(|c| quotes(c) || c == '.').trim();
+        let bold = format!("**{whole}");
+        let linked = format!("**[{whole}");
         decisions.lines().any(|l| {
             let l = l.trim_start().trim_start_matches("- ");
-            l.starts_with(&bold) || l.starts_with(&linked)
+            if l.starts_with(&bold) || l.starts_with(&linked) {
+                return true;
+            }
+            let entry = l.strip_prefix("**[").or_else(|| l.strip_prefix("**"));
+            let entry = entry
+                .and_then(|e| e.split_once("](").or_else(|| e.split_once("**")))
+                .map(|(t, _)| t.trim_end_matches('.'));
+            entry.is_some_and(|t| !t.is_empty() && lead.starts_with(t))
         })
     }
 

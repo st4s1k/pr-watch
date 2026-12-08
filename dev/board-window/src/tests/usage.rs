@@ -561,7 +561,7 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
     use std::rc::Rc;
 
     let captured = Rc::new(RefCell::new(
-        None::<(eframe::egui::Rect, Vec<eframe::egui::Rect>)>,
+        None::<(f32, eframe::egui::Rect, Vec<eframe::egui::Rect>)>,
     ));
     let out = Rc::clone(&captured);
     let mut h = egui_kittest::Harness::builder()
@@ -577,7 +577,7 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
                 lit_day: None,
                 staircase: vec![],
                 plan_lines: vec![],
-                week_line: vec![],
+                week_line: vec![[50.0, 50.0], [100.0, 40.0]],
                 quiet_from: None,
                 free_at: None,
                 pause_line: vec![],
@@ -600,15 +600,21 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
                     y: 40.0,
                 }],
             };
+            let card_left = ui.max_rect().left();
             let outcome = SharedWeekChart::show(ui, &plot);
-            *out.borrow_mut() = Some((outcome.response.rect, outcome.tag_rects));
+            *out.borrow_mut() = Some((card_left, outcome.response.rect, outcome.tag_rects));
         });
     h.run_steps(2);
-    let (rect, tag_rects) = captured.borrow().clone().unwrap();
+    let (card_left, rect, tag_rects) = captured.borrow().clone().unwrap();
     assert_eq!(tag_rects.len(), 1);
     assert!(
-        tag_rects[0].min.x >= rect.left(),
-        "tag {:?} escaped left edge {}",
+        tag_rects[0].min.x >= card_left,
+        "tag {:?} escaped the card's left edge {card_left}",
+        tag_rects[0],
+    );
+    assert!(
+        tag_rects[0].max.x <= rect.left(),
+        "tag {:?} runs into the plot at {}, over the pace line",
         tag_rects[0],
         rect.left()
     );

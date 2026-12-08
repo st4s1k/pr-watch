@@ -387,10 +387,9 @@ impl Sandbox {
 
 pub(crate) fn kill_group(pid: u64) {
     #[cfg(unix)]
-    let _ = Command::new("kill")
-        .args(["-KILL", &format!("-{pid}")])
-        .stderr(Stdio::null())
-        .status();
+    if let Some(group) = libc::pid_t::try_from(pid).ok().filter(|group| *group > 1) {
+        unsafe { libc::kill(-group, libc::SIGKILL) };
+    }
     #[cfg(windows)]
     let _ = Command::new("taskkill")
         .args(["/F", "/T", "/PID", &pid.to_string()])

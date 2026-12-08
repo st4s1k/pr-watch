@@ -157,7 +157,8 @@ pub const ENTRIES: [Entry; 30] = [
     },
 ];
 
-pub const SESSION_ONLY: [&str; 6] = [
+pub const SESSION_ONLY: [&str; 7] = [
+    "prw-chat-widgets",
     "prw-local-work",
     "prw-pr-check",
     "prw-pr-conflict",

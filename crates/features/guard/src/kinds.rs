@@ -673,6 +673,11 @@ const YOURS: Spec = Spec {
     retired: &[],
 };
 
+const CHAT: Spec = Spec {
+    skills: &["prw-writing-std", "prw-chat-widgets"],
+    ..YOURS
+};
+
 pub fn spec(kind: Kind) -> &'static Spec {
     match kind {
         Kind::Review => &REVIEW,
@@ -682,7 +687,8 @@ pub fn spec(kind: Kind) -> &'static Spec {
         Kind::Plan => &PLAN,
         Kind::Build => &BUILD,
         Kind::Local => &LOCAL,
-        Kind::Chat | Kind::Mine => &YOURS,
+        Kind::Chat => &CHAT,
+        Kind::Mine => &YOURS,
         Kind::Watch => &WATCH,
     }
 }

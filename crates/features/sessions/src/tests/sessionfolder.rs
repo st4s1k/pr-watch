@@ -105,6 +105,33 @@ fn a_review_sessions_folder_holds_exactly_its_kinds_skills() {
 }
 
 #[test]
+fn a_chat_sessions_agy_folder_holds_the_widget_skill_and_a_plan_sessions_does_not() {
+    let (dir, state) = temp_state("chat-skills");
+    let mut all = prw_guard::spec(Kind::Plan).skills.to_vec();
+    all.extend(["prw-chat-widgets", "prw-writing-std"]);
+    plant_skills(&state, &all);
+    let has_it = |kind: Kind, id: &str| {
+        let job = Job {
+            kind,
+            ..review_job()
+        };
+        let session = Record {
+            kind,
+            cli: Cli::Agy,
+            ..Record::new(id.parse().unwrap())
+        };
+        let options = Options::of(&job, &state, session.id.as_str(), &agy_pick());
+        SessionFolder::build(&state, &session, &options, Path::new("/bin/prw"), None)
+            .unwrap()
+            .has("prw-chat-widgets")
+    };
+
+    assert!(has_it(Kind::Chat, "orders-chat"));
+    assert!(!has_it(Kind::Plan, "orders-plan"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn hooks_json_holds_the_five_events_with_the_sessions_id() {
     let (dir, state) = temp_state("hooks");
     let job = review_job();

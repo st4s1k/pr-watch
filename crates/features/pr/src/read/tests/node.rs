@@ -3,13 +3,13 @@ use serde_json::{json, Value};
 use testkit::Whole;
 
 use super::Node;
-use crate::answer::Pull;
 use crate::picture::{AskEvent, Picture};
+use prw_core::githost::remotepr::RemotePr;
 
 type Read = (Picture, Option<(prw_types::GitLogin, String)>);
 
 fn node() -> Value {
-    serde_json::from_str(include_str!("node.json")).expect("the node")
+    Whole::pr()
 }
 
 fn whole() -> Whole {
@@ -18,7 +18,7 @@ fn whole() -> Whole {
 
 fn read(text: &str) -> Option<Read> {
     let node = serde_json::from_str::<Value>(text).ok()?;
-    let pull = Pull::read(&node).ok()?;
+    let pull = RemotePr::read(&node).ok()?;
     Some(Node::of("acme/orders", "me", &pull).picture())
 }
 

@@ -56,9 +56,9 @@ runs after it, and the next check decides again. `Ticket` names it `Error::Stale
 connection until the held item `item-two-tools-and-no-server` hides it.
 
 Then (2026-12-08, the build's): a batch read of the ticket board answers one `BatchItem<T>` per key, for tickets and
-for comments alike. A key the board does not know (404) is `Ok(None)`. The shared `Batch::run` reads 4 at once, and
-the git host's batch reads take it in part 11. `RichText` and `TicketFields` wrap the JSON the callers build from
-`Value`, since three of them edit a document before they send it.
+for comments alike. A key the board does not know (404) is `Ok(None)`. The board's `Batch::run` reads 4 at once.
+`RichText` and `TicketFields` wrap the JSON the callers build from `Value`, since three of them edit a document before
+they send it.
 
 Then (2026-12-08, the build's): the ticket flow and the new-comment check decide in `rules/` of `prw-tickets`, from
 plain values, and return a `Decision`. `Shell::run` commits its changes in one transaction, each move pinned to its
@@ -75,3 +75,12 @@ methods, not 25. A fold of the PR state into the batch read would load 100 threa
 four comment calls would change what the mock lines assert; the Refactor lane allows neither. A call that answers JSON
 joins the port typed when its callers move. The release reads are a port of their own, `ReleaseFeed`. The error is
 `HostError`, and the port's files name no host.
+
+Then (2026-12-09, the plan's): the PR value `RemotePr` keeps its JSON read in the core, beside the port. Four test files
+of `prw-pr` build their pictures from JSON through it, and the cut checks of `Whole::broken` need its page checks. Only
+the batch's envelope and the query text sit in the adapter. The check reads the tips of all its bases in one call.
+
+Then (2026-12-09, the build's): the git host's batch reads take no `Batch::run`. One call reads 10 PRs, or the tips of
+all branches. The check reads the chunks one after the other, so nothing waits to run 4 at once. Each key answers a
+`Keyed<K, T>`, not a `BatchItem<T>`. Its key is a PR number or a branch name, not a `TicketKey`, and its error is
+`HostError`, not the board's `Fail`. One shared type would make one port name the other's key and error.

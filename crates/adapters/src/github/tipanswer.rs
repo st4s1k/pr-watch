@@ -1,0 +1,79 @@
+use std::fmt::Write as _;
+
+use prw_core::githost::Keyed;
+use prw_core::HostError;
+use prw_types::commitsha::CommitSha;
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+#[derive(Deserialize)]
+struct Answer {
+    data: Data,
+}
+
+#[derive(Deserialize)]
+struct Data {
+    repository: Map<String, Value>,
+}
+
+#[derive(Deserialize)]
+struct Ref {
+    target: Target,
+}
+
+#[derive(Deserialize)]
+struct Target {
+    oid: CommitSha,
+}
+
+pub(super) struct TipAnswer;
+
+impl TipAnswer {
+    pub fn query(names: &[String]) -> String {
+        let (mut asked, mut refs) = (String::new(), String::new());
+        for at in 0..names.len() {
+            let _ = write!(asked, ", $b{at}: String!");
+            let _ = write!(
+                refs,
+                "b{at}: ref(qualifiedName: $b{at}) {{ target {{ oid }} }} "
+            );
+        }
+        format!("query($owner: String!, $name: String!{asked}) {{ repository(owner: $owner, name: $name) {{ {refs}}} }}")
+    }
+
+    pub fn fields(names: &[String]) -> Vec<String> {
+        names
+            .iter()
+            .enumerate()
+            .map(|(at, name)| format!("b{at}=refs/heads/{name}"))
+            .collect()
+    }
+
+    pub fn read(
+        text: &str,
+        names: &[String],
+    ) -> Result<Vec<Keyed<String, CommitSha>>, serde_json::Error> {
+        let mut refs = serde_json::from_str::<Answer>(text)?.data.repository;
+        Ok(names
+            .iter()
+            .enumerate()
+            .map(|(at, name)| {
+                let found = refs.remove(&format!("b{at}")).unwrap_or(Value::Null);
+                let result = serde_json::from_value::<Option<Ref>>(found)
+                    .map(|tip| tip.map(|tip| tip.target.oid))
+                    .map_err(|why| HostError::Garbled {
+                        what: format!("GitHub's tip of {name}"),
+                        why,
+                    });
+                Keyed {
+                    key: name.clone(),
+                    result,
+                }
+            })
+            .collect())
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/tipanswer.rs"]
+mod tests;

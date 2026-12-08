@@ -2,7 +2,6 @@ use std::time::Duration;
 
 use prw_core::branches::Branches;
 use prw_core::environment::Environment;
-use prw_core::process::Failed;
 use prw_core::prreads::PrReads;
 use prw_core::HostError;
 use prw_store::memory::Memory;
@@ -53,13 +52,6 @@ impl FileRead {
             revision: String::new(),
             why,
         }
-    }
-}
-
-fn said(failed: Failed) -> String {
-    match failed {
-        Failed::TimedOut => "gh did not answer in time".into(),
-        Failed::Said(why) => why,
     }
 }
 
@@ -182,24 +174,16 @@ impl Deploys {
         if let Some(state) = known {
             return chip(state, String::new());
         }
-        match reads.compare_heads(&one.repo, &one.merge, &file.revision, LIMIT) {
+        match reads.behind(&one.repo, &one.merge, &file.revision, LIMIT) {
+            Ok(compared) if compared.behind == 0 => chip(YES, String::new()),
+            Ok(_) => chip(NO, String::new()),
+            Err(HostError::Garbled { .. }) => {
+                chip(UNKNOWN, "GitHub's compare answer is not readable".into())
+            }
             Err(error) => chip(
                 UNKNOWN,
-                format!(
-                    "{} not found in {}: {}",
-                    file.revision,
-                    one.repo.repo,
-                    said(error)
-                ),
+                format!("{} not found in {}: {error}", file.revision, one.repo.repo),
             ),
-            Ok(text) => match serde_json::from_str::<Value>(&text)
-                .ok()
-                .and_then(|answer| answer["behind"].as_u64())
-            {
-                Some(0) => chip(YES, String::new()),
-                Some(_) => chip(NO, String::new()),
-                None => chip(UNKNOWN, "GitHub's compare answer is not readable".into()),
-            },
         }
     }
 }

@@ -1,6 +1,8 @@
-use crate::answer::{Author, Context, Pull, Reviewer, Say as Line, ThreadNode, TimelineEvent};
 use crate::conversation::Conversation;
 use crate::picture::{AskEvent, Checks, FailedCheck, Picture, Review, Say, StaleMain, Thread};
+use prw_core::githost::remotepr::{
+    Author, Context, RemotePr, Reviewer, Say as Line, ThreadNode, TimelineEvent,
+};
 use prw_types::prkey::PrKey;
 
 const SHORT_MARKERS: [&str; 3] = [
@@ -33,14 +35,14 @@ fn first_found(words: [&str; 2]) -> &str {
 }
 
 pub struct Node<'a> {
-    pull: &'a Pull,
+    pull: &'a RemotePr,
     name: &'a str,
     me: &'a str,
     teams: Option<&'a [String]>,
 }
 
 impl<'a> Node<'a> {
-    pub fn of(name: &'a str, me: &'a str, pull: &'a Pull) -> Node<'a> {
+    pub fn of(name: &'a str, me: &'a str, pull: &'a RemotePr) -> Node<'a> {
         Node {
             pull,
             name,

@@ -2,7 +2,6 @@ mod ask;
 mod behind;
 mod faillog;
 mod node;
-mod query;
 mod repo;
 
 pub use node::Node;
@@ -19,11 +18,11 @@ use crate::picture::Picture;
 use crate::request::PullRequest;
 use crate::Error;
 use prw_core::check::Place;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notify::Notice;
 use prw_core::process;
 use prw_core::prreads::PrReads;
-use prw_core::prwrites::PrWrites;
 use prw_core::reach::{reach, Reach};
 use prw_store::keep;
 use prw_types::failure::{usage, Failure};
@@ -54,7 +53,7 @@ fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_types::PrNumber
 }
 
 fn teams_by_host(
-    reads: &dyn PrReads,
+    host: &dyn GitHost,
     repos: &[settings::Repo],
 ) -> HashMap<String, Option<Vec<String>>> {
     let mut teams = HashMap::new();
@@ -62,7 +61,7 @@ fn teams_by_host(
         if teams.contains_key(&repo.host) {
             continue;
         }
-        let slugs = match reads.my_teams(repo) {
+        let slugs = match host.my_teams(repo) {
             Ok(slugs) => Some(slugs),
             Err(why) => {
                 let host = if repo.host.is_empty() {
@@ -80,16 +79,16 @@ fn teams_by_host(
 }
 
 fn read_all(
-    github: Option<(&dyn PrReads, &dyn PrWrites)>,
+    github: Option<&dyn GitHost>,
     repos: &[settings::Repo],
     known: &[Vec<prw_types::PrNumber>],
     again: &[String],
 ) -> Vec<(Timed, Result<Got, Error>)> {
-    let Some((reads, writes)) = github else {
+    let Some(host) = github else {
         return Vec::new();
     };
     let limit = limit();
-    let teams = teams_by_host(reads, repos);
+    let teams = teams_by_host(host, repos);
     thread::scope(|scope| {
         let tasks: Vec<_> = repos
             .iter()
@@ -97,11 +96,7 @@ fn read_all(
             .map(|(repo, known)| {
                 let wanted = [known.clone(), numbers_of(again, repo)].concat();
                 let mine = teams.get(&repo.host).and_then(Option::as_deref);
-                scope.spawn(move || {
-                    Repo::new(reads, writes, repo, limit)
-                        .with_teams(mine)
-                        .read(&wanted)
-                })
+                scope.spawn(move || Repo::new(host, repo, limit).with_teams(mine).read(&wanted))
             })
             .collect();
         tasks
@@ -134,7 +129,7 @@ impl Repos {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         repos: &[settings::Repo],
-        github: Option<(&dyn PrReads, &dyn PrWrites)>,
+        github: Option<&dyn GitHost>,
     ) -> Result<Repos, Failure> {
         let open = PullRequest::open_keys(ctx)?;
         let known: Vec<Vec<prw_types::PrNumber>> =

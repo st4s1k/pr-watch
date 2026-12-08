@@ -6,9 +6,10 @@ use serde_json::Value;
 use crate::gh::Gh;
 use prw_core::account::Account;
 use prw_core::branches::Branches;
+use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
-    CommitAuthor, Edit, Facts, GitHost, Inline, MergeMethod, MergedReview, PrState, ReviewEvent,
-    Standing, Thread, Unread, Wrote,
+    CommitAuthor, Compared, Edit, Facts, GitHost, Inline, Keyed, MergeMethod, MergedReview,
+    PrBatch, PrState, ReviewEvent, Standing, Thread, Unread, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -25,19 +26,27 @@ use prw_types::settings::Repo;
 use prw_types::ticketkey::TicketKey;
 
 mod account;
+mod compareanswer;
 mod etagged;
 mod pr;
+mod pranswer;
+mod prquery;
 mod releaselist;
 mod reviews;
 mod state;
 mod threads;
+mod tipanswer;
 mod wrote;
 
 use account::AccountAnswer;
+use compareanswer::CompareAnswer;
 use etagged::Etagged;
 use pr::GithubPr;
+use pranswer::PrAnswer;
+use prquery::PrQuery;
 use releaselist::ReleaseList;
 use threads::{RESOLVE, STARTER};
+use tipanswer::TipAnswer;
 use wrote::WriteAnswer;
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -49,6 +58,7 @@ const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on 
     comments(last: 50) { nodes { createdAt body author { login } } } } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
 const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, started: .started_at, completed: .completed_at}]";
+const COMPARED: &str = "{behind: .behind_by, base: .merge_base_commit.sha}";
 const FAILED: &str =
     "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
@@ -88,6 +98,38 @@ impl GhCli {
     fn within(&self, host: &str, args: &[&str], limit: Duration) -> Result<String, Failed> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         self.read_within(host, &args, limit)
+    }
+
+    fn garbled(repo: &Repo, why: serde_json::Error) -> Error {
+        Error::Garbled {
+            what: format!("GitHub's answer for {} is no JSON", repo.name),
+            why,
+        }
+    }
+
+    fn graphql_within(
+        &self,
+        repo: &Repo,
+        query: &str,
+        fields: &[String],
+        limit: Duration,
+    ) -> Result<String, Error> {
+        let (owner, name) = (repo.repo.owner(), repo.repo.name());
+        let mut args = vec![
+            "api".to_string(),
+            "graphql".into(),
+            "-f".into(),
+            format!("query={query}"),
+            "-f".into(),
+            format!("owner={owner}"),
+            "-f".into(),
+            format!("name={name}"),
+        ];
+        for field in fields {
+            args.extend(["-f".into(), field.clone()]);
+        }
+        self.read_within(&repo.host, &args, limit)
+            .map_err(Error::from_failed)
     }
 
     fn run(&self, host: &str, args: &[&str], input: &str) -> Result<String, Failed> {
@@ -171,10 +213,7 @@ impl GhCli {
             args.extend(["-f", field]);
         }
         let out = self.read(repo, &args)?;
-        let page: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-            what: format!("GitHub's answer for {} is no JSON", repo.name),
-            why,
-        })?;
+        let page: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
         Ok(page["data"]["repository"]["refs"].clone())
     }
 }
@@ -324,6 +363,64 @@ impl GitHost for GhCli {
         let args = ["api", path, "--paginate", "--jq", ".[].slug"];
         let out = self.read(repo, &args)?;
         Ok(out.lines().map(String::from).collect())
+    }
+
+    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, Error> {
+        let path = format!("repos/{}/pulls?state=open&per_page=100", repo.repo);
+        let args = ["api", &path, "--paginate", "--jq", ".[].number"];
+        let out = self
+            .within(&repo.host, &args, limit)
+            .map_err(Error::from_failed)?;
+        Ok(out
+            .lines()
+            .filter_map(|line| line.trim().parse().ok())
+            .collect())
+    }
+
+    fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration) -> Result<PrBatch, Error> {
+        let mut all = PrBatch::default();
+        for chunk in numbers.chunks(PrBatch::SIZE) {
+            let out = self.graphql_within(repo, &PrQuery::of(chunk).text(), &[], limit)?;
+            let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
+            let batch = read.batch(chunk);
+            all.main = batch.main;
+            all.prs.extend(batch.prs);
+        }
+        Ok(all)
+    }
+
+    fn branch_tips(
+        &self,
+        repo: &Repo,
+        names: &[String],
+        limit: Duration,
+    ) -> Result<Vec<Keyed<String, CommitSha>>, Error> {
+        let (query, fields) = (TipAnswer::query(names), TipAnswer::fields(names));
+        let out = self.graphql_within(repo, &query, &fields, limit)?;
+        TipAnswer::read(&out, names).map_err(|why| Self::garbled(repo, why))
+    }
+
+    fn behind(
+        &self,
+        repo: &Repo,
+        tip: &str,
+        head: &str,
+        limit: Duration,
+    ) -> Result<Compared, Error> {
+        let path = format!("repos/{}/compare/{tip}...{head}?per_page=1", repo.repo);
+        let args = ["api", &path, "--jq", COMPARED];
+        let out = self
+            .within(&repo.host, &args, limit)
+            .map_err(Error::from_failed)?;
+        CompareAnswer::read(&out).map_err(|why| Self::garbled(repo, why))
+    }
+
+    fn talk(&self, repo: &Repo, number: PrNumber) -> Result<Talk, Error> {
+        let node = PrReads::pr_fields(self, repo, number, &PrQuery::talk_fields())?;
+        Talk::read(&node).map_err(|why| Error::Json {
+            step: "the PR's comments are not read",
+            why,
+        })
     }
 
     fn note(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
@@ -1018,48 +1115,22 @@ impl PrReads for GhCli {
         self.read(repo, &["api", &path, "--jq", RUNS])
     }
 
-    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<String, Failed> {
-        let path = format!("repos/{}/pulls?state=open&per_page=100", repo.repo);
-        let args = ["api", &path, "--paginate", "--jq", ".[].number"];
-        self.within(&repo.host, &args, limit)
-    }
-
-    fn pr_batch(&self, repo: &Repo, query: &str, limit: Duration) -> Result<String, Failed> {
-        let (owner, name) = (repo.repo.owner(), repo.repo.name());
-        let (query, owner, name) = (
-            format!("query={query}"),
-            format!("owner={owner}"),
-            format!("name={name}"),
-        );
-        let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
-        self.within(&repo.host, &args, limit)
-    }
-
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, Error> {
         GitHost::my_teams(self, repo)
     }
 
-    fn branch_tip(&self, repo: &Repo, branch: &str, limit: Duration) -> Result<String, Failed> {
-        let path = format!("repos/{}/branches/{branch}", repo.repo);
-        let args = ["api", &path, "--jq", "{sha: .commit.sha}"];
-        self.within(&repo.host, &args, limit)
+    fn talk(&self, repo: &Repo, number: PrNumber) -> Result<Talk, Error> {
+        GitHost::talk(self, repo, number)
     }
 
-    fn compare_heads(
+    fn behind(
         &self,
         repo: &Repo,
         tip: &str,
         head: &str,
         limit: Duration,
-    ) -> Result<String, Failed> {
-        let path = format!("repos/{}/compare/{tip}...{head}?per_page=1", repo.repo);
-        let args = [
-            "api",
-            &path,
-            "--jq",
-            "{behind: .behind_by, base: .merge_base_commit.sha}",
-        ];
-        self.within(&repo.host, &args, limit)
+    ) -> Result<Compared, Error> {
+        GitHost::behind(self, repo, tip, head, limit)
     }
 }
 

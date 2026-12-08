@@ -11,6 +11,7 @@ impl World {
     fn new(name: &str) -> World {
         let root =
             std::env::temp_dir().join(format!("prw-chat-origin-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
         let orders = root.join("clones").join("orders");
         std::fs::create_dir_all(&orders).unwrap();
         let state_dir = StateDir::new(root.join("state"));

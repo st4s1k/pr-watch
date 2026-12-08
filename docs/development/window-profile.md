@@ -675,7 +675,7 @@ The gain of the whole item, from 10 parts:
   list draws only the rows in view, and no row pops in or out" owns that time.
 - A window with nothing changed draws no frame. Part 6 did it. This part makes a frame that does draw allocate less.
 
-Found, not fixed: the Repos button always shows the badge "2" (`bars.rs:403`). It is a fixed value and needs a bugs item.
+The Repos button shows no badge.
 
 Found, read in egui's code and not measured: `ui.spacing_mut()` in a new child `Ui` copies the whole `Style`, because `style_mut` is
 clone-on-write. Most rows of the window do it. It is out of scope of this item.

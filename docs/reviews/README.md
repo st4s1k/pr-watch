@@ -47,7 +47,7 @@ The old message skill moved into `prw-writing-std`, word for word, and its Jira 
 A copy installed by an older version stays, as yours, until you delete it; updates leave it alone. The first update
 without channels closes each channel pr-watch had opened for your PRs, with a last message in it saying why.
 
-Set it up (the setup page's Extras step does the same):
+Set it up (Settings › **AI provider** has the same switches):
 
 ```bash
 prw install --skills                           # installs the skills for Claude (a copy you may edit)
@@ -81,7 +81,7 @@ prw rules                                      # the permission rules, with this
 
 ### The list of waiting PRs in your sessions
 
-`--session-list` (config `session_list`, the Extras switch **Show waiting PRs when you start Claude**) adds one
+`--session-list` (config `session_list`, Settings › AI provider, **Show waiting PRs when you start Claude**) adds one
 hook to `~/.claude/settings.json`, at a session's start (SessionStart) and at each prompt (UserPromptSubmit).
 
 - A copy of the old file goes to `<state_dir>/backups/` first; `--dry-run` says what it would do.
@@ -145,7 +145,7 @@ answering your session, planning a ticket, building a ticket, local work, chat, 
 - Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private reviews), the
   findings a later pass raised on code it had read (missed: a new finding on a file the PR did not change since that
   pass), and the use in units a pass and its share. Units weigh tokens as the plan does, so the
-  shares compare; ⚙ Settings → Usage shows them in % of your plan, once you turn the read on.
+  shares compare; the Usage window (View › Show Usage) shows them in % of your plan, once you turn the read on.
 
 **Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos & rules).
 
@@ -163,10 +163,7 @@ that PR, with the claim and release steps and the session's id.
   and the pane draws the session's screen, view only. Closing the pane detaches. To type in the session, run `prw attach`.
 - Only on the Mac itself (never through the phone's address), with PR Watch's token and its own Origin on every
   request.
-- Once its window has closed, the same button reads **Reopen terminal**: sessions are rows in `pr-watch.db`; an ended one
-  resumes with `claude --resume <id>` (or anew under its id when Claude Code kept no conversation) in a new host, in its own `jobs/<id>` folder, with the same list and hook. It
-  closes `stay_open_minutes` after your last input. Nothing is typed into it: the terminal's top line says how far the
-  PR moved since.
+- The card has the **Open terminal** link beside **Stop**. Sessions are rows in `pr-watch.db`.
 - A newer review of the PR closes the older idle session.
 - **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in
   `<state_dir>/exports/`, in code: no session, no tokens.
@@ -226,15 +223,16 @@ that PR, with the claim and release steps and the session's id.
 - Each end is a line in actions.log with its why: "closed: nothing to answer", "closed: idle too long",
   "closed from the dashboard" (End session), "its Claude Code ended".
 
-**Stop and End session** on its card (**Reviewing now**: **Stop** in the card's bar, **Open terminal** in its **⋯** menu):
+**Stop** is on its card, with the **Open terminal** link beside it. **End session** is only on the session's row in
+**Sessions**:
 
 - **Stop** ends the pass now, releases its claim and takes its reviewing lock off the PR (dismissed and folded away),
   so the PR is not left blocked. A session that claimed the PR since keeps its lock. Your approval at the head from
   before the pass counts again: the lock had taken it out of the count, so it is posted again.
 - A stopped pass is not tried again by itself: its next event, or **Review now**, starts a new pass.
 - **End session** ends a finished review's session early (also in its terminal); nothing changes on GitHub. While a
-  recheck you asked for in that window runs, the card shows **Stop** in its place; the recheck also ends when the
-  window closes after its time open for questions.
+  recheck you asked for in that session runs, the card shows **Stop**; the recheck also ends when the
+  session closes after its time open for questions.
 - `prw review-stop <repo> <pr>` does the same.
 - Each start, finish, stop and failure is a line in **Recent** and the actions log.
 - Each session's start and end, with why it ended, is a row in `pr-watch.db`: the
@@ -254,15 +252,13 @@ limits below (hours, size, per day) and the switch keep it in check.
 
 Claude Code and the `prw-pr-review` skill. No tmux: each session runs in its own host.
 
-- The setup's Before you start step has an **Install Claude Code** button when it is missing.
 - **Review in the background** off in ⚙ Settings (`auto_review.background: false`), or one of the two missing,
   brings back [the session you open yourself](#a-session-you-open-without-background-sessions).
 
 When a pass cannot start:
 
 - Claude Code must be signed in (press **Sign in** in Settings › AI provider or **Sign in…** in Health, or run `claude auth login`). Else no pass starts: the PRs wait in the queue
-  and are tried again at each check, one notification says why, and the header says **Background reviews not
-  starting** until one starts.
+  and are tried again at each check, and one notification says why.
 - A login check that does not answer in 20 s is not "not logged
   in": it says **claude did not answer in time**, with no login fix, and the PRs are tried again at each check. A
   good answer is kept 10 min, so the starts after it do not wait for the check again.
@@ -297,7 +293,7 @@ makes theirs wait, and theirs never make yours wait.
   new PR, a draft, one open before this rule came), and one reviewed before after each push, decided as an event:
   working hours, size and daily limits, the repo's Auto review switch. Several go as many at once as the My PRs
   queue allows, smallest first.
-- Its start also lists, read only, your rules for the repo (Settings › Claude Code, when PR Watch's session on the
+- Its start also lists, read only, your rules for the repo (Settings › AI provider, when PR Watch's session on the
   ticket made the PR) and the story's decisions with their whole text. The review never raises what your rules rule
   out, and gives each decision a verdict: `agree`, `doc lag` or `against`. An `against` is asked of the architect once,
   on the ticket, and the PR waits for the answer, which becomes a decision that settles the old one. A new decision
@@ -403,7 +399,7 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   yet, the pass's own trial merge: `--conflicts <file,file>`) or its Stale main check is red, `end-pass` posts no approval and
   no "ready for approval": the push that updates the branch would dismiss it. The review is posted as always; the
   triage note says "Nothing outstanding in the code. Approval after the branch is updated (conflicts with main /
-  Stale main red)", and the card stays under Author must fix. Never a change request for it. The pass after the
+  Stale main red)", and the card stays under **In review**. Never a change request for it. The pass after the
   author's push: `start-pass` compares the PR's own patches with `git range-diff`; unchanged (and no merge commit),
   the pass checks only the rebase and the conflict's resolution, then approves as usual. The same short pass after a
   rebase the author made on their own, when the last pass found nothing outstanding.
@@ -418,7 +414,7 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   repo's default branch (a stacked PR is never approved). Your own PRs: unchanged.
 - A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
   could not take off is critical: the next check tries once more. A failed approval leaves the card
-  under Ready for your approval, with Approve.
+  with the **Ready to approve** tag and **Approve**.
 - A second session is refused (exit 2, with the holder) and skips the event.
 - A claim expires after 3 hours. `prw review release <repo> <pr>` drops it on a stop before the lock
   (only its holder can).
@@ -461,27 +457,26 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 |---|---|
 | **Auto review** switch on the Repos heading | Off: every event only notifies you. Zero usage |
 | **Auto review** switch per repo | The same, for one repo |
-| Working hours, in the picker's **1m between checks** menu | Outside them, no review starts; it waits for the morning |
+| Working hours, in Settings › Checking | Outside them, no review starts; it waits for the morning |
 | Auto review up to *N* lines (`auto_review.max_lines`) | Bigger PRs get no review, and Review now refuses them |
 | Auto reviews per day (`auto_review.max_per_day`) | After *N* starts in a day, the rest wait until midnight and Review now is refused |
 
 - **The switch off**: no session starts or is woken. A background pass already running finishes; **Stop** on its card
   ends it. The session hook tells a session not to follow events at all.
-- **A switch on** (Automatic review, a repo's Auto review, or My PRs' Auto review: its switch on the page, in the
-  menu-bar panel or on the phone; not a Save in Settings) starts a check at once, as Check now does: what it finds
-  is queued now, not at the next check; one running checks again right after it. In Manual only Check now checks.
-  Reviewing now shows where a review is in four sections: Get ready (Next check, Queue, Get code), Read (Lock, Ticket,
-  Code), Find (Find, Comments) and Finish (Verdict, Result). A My PRs row shows them while its review runs. After a review, its result joins the line under the row while automatic review
+- **A switch on** (Automatic review or a repo's Auto review, wherever you turn it on) starts a check at once. What it
+  finds is queued now, not at the next check. A check already running is followed by another. In Manual only Check now
+  checks.
+  A running review shows its place in one list of nine steps: Next check, Queue, Get code, Lock, Ticket, Code, Find,
+  Comments, Verdict. A My PRs row shows them while its review runs. After a review, its result joins the line under the row while automatic review
   handles the PR.
 - **The working hours** (`working_hours`): local time, 24 h, off by default (always working); turned on, 08:00–19:00 unless you change them.
   - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is
     for reference only. With background sessions, a PR's pass waits for the hours to start.
-  - Outside them the hover of **Auto review** on the Repos heading says **waits until 08:00** (or **tomorrow
-    08:00**), and the picker shows the after-hours interval in a night tint.
+  - Set them in Settings › Checking.
   - A window across midnight works (22:00–06:00); the same time twice means all day.
   - Outside them a slow check runs (`after_hours_interval`; Off: no check until the hours start). See
     [Configuration](../configuration/README.md#the-keys).
-- **The daily limit**: in the hover of **Auto review** on the Repos heading, "3 of 5 today".
+- **The daily limit**: the **Review queue** says how far it is, "3 of 5 passes today".
 
 **Every event says what happens next**, in the log, the notification and the PR card:
 
@@ -492,7 +487,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 - A card that waits for a background pass says **review: next in the background**, **review: at 08:00, in the
   background** or, after a pass stopped at its time limit, **review: once more in the background**.
 - A later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the queue.
-- When Auto review comes back on, or the daily limit lifts, the PRs waiting in Your turn are queued at once.
+- When Auto review comes back on, or the daily limit lifts, the PRs waiting in Review requested are queued at once.
 - The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none
   counts toward the daily limit.
 
@@ -506,8 +501,8 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 | **Full review** | Comments, the short "reviewing" lock, and its verdict |
 | **Comments only** (default) | The review holds the merge while it runs (its lock, with its progress), then leaves only comments and a closing comment that is its triage (the head, and "Nothing outstanding." when no thread is open and the note lists nothing open): never an approval or a change request. Its lock's "Reviewed" line says "Comments only: no approval" |
 | **Only when you ask** | No pass starts by itself; **Review now** runs a full review. A repo's Auto review off says this for its PRs, Automatic review off for every PR no rule answers; then Review now runs at the level the switch gives when on |
-| **Not reviewed** | No pass by itself; **Review now** runs Comments only. No Your turn card, no notification; the PR shows folded under **Not reviewed** |
-| **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |
+| **Not reviewed** | No pass by itself; **Review now** runs Comments only. No **Review requested** card, no notification; the PR shows folded under **Not reviewed** |
+| **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card gets the **Ready to approve** tag, with **Approve** |
 
 - **Most specific wins**: a rule on a repo and a login, then on a repo and a group, then on a login, then on a group,
   then on a repo, then the global settings (`review_level`, `auto_approve`). Of two rules of the same kind, the higher
@@ -518,8 +513,8 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 - **An author** is a login, or a **group**: a named list of logins, used in any rule. Settings checks the rules as you
   edit them: one that never applies, disagrees with another or changes nothing says so, and a grid shows what each PR
   gets ([Repos & rules](../configuration/repos-and-rules/README.md#rules)).
-- A rule's approval word (auto, manual, or default) shows only on a Full review or default row; Comments only and Not
-  reviewed never approve, so a value there is dropped on Save.
+- A rule's approval word (auto, manual, or default) shows only on a Full review or default row. Comments only and Not
+  reviewed never approve, so a value there is dropped.
 - **Approve** posts your approval only at the head the review found nothing outstanding in; a new push takes it
   away, and the PR gets its own review.
 - **Approve again**: a review whose findings stand never puts back your approval its lock dropped. `end-pass

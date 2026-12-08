@@ -6,14 +6,14 @@ Your Jira site and login. My tickets, the ticket switches and a review that read
 Reviews work without Jira, but cannot check a PR against its ticket. My tickets and the ticket switches need the site
 and the login.
 
-Open it with ⚙, or the link `#settings/jira`.
+Open Settings with the gear in the top bar and pick **Jira**.
 
 ![Settings, Jira](settings-jira.png)
 
 ### Site
 
 Lets a review read the ticket a PR names, to check the PR does what the ticket asks. Your email and API token live
-in `~/.config/jira/credentials`, never in `config.json`. Save drops a last `/`.
+in `~/.config/jira/credentials`, never in `config.json`. A last `/` is dropped.
 
 Key `jira_site`, default `""`, e.g. `https://acme.atlassian.net`. Rule: starts with https://.
 
@@ -22,8 +22,7 @@ Key `jira_site`, default `""`, e.g. `https://acme.atlassian.net`. Rule: starts w
 Jira takes a token only with the address of the account that made it.
 
 PR Watch keeps it with the token in `~/.config/jira/credentials`, never in `config.json`. `prw jira login` writes the
-same file. Press Save beside the token to keep it: the page's Save at the bottom does not save the login. After that
-Save, a typed email and token stay in their boxes, and the page says they are not saved yet.
+same file. Press **Save** beside the token to keep it.
 
 ### API token
 

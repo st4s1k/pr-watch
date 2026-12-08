@@ -3,7 +3,7 @@
 How new releases of PR Watch come in. Back to [Configuration](../README.md) or the [README](../../../README.md).
 Updating by hand: [Install → Updating](../../install/README.md).
 
-Open it with ⚙, or the link `#settings/updates`.
+Open Settings with the gear in the top bar and pick **Updates**.
 
 ![Settings, Updates](settings-updates.png)
 
@@ -16,7 +16,7 @@ cannot install now (a running check, local changes, a download that failed) is n
 its tooltip and dialog, and it tries again at the next check, within 5 min. With it on,
 **Check for updates** installs what it finds at once
 ([Updates → While a session works](../../using/updates/README.md#while-a-session-works)).
-Off: the header offers **Update**.
+Off: the top bar offers **Update**.
 
 Key `auto_update`, default `false`.
 
@@ -35,8 +35,7 @@ Key `update_beta`, default `false`.
 
 ### Show What's new
 
-Opens the list of changes once after each update, with every release since you last saw it. Off: a short note
-"Updated to vX" with What's new instead. The box "Don't show this after updates" in What's new turns it off.
+No screen reads this setting now: What's new opens only when you click the version in the status bar.
 
 Key `update_show_whats_new`, default `true`.
 
@@ -46,5 +45,4 @@ How often the watcher looks for a new release, also in Manual; the dashboard als
 it starts, and a tiny look every 5 min asks whether the release list changed. **Off** turns all of them off;
 **Check for updates** still works.
 
-Key `update_check_interval`, default `21600` (6 h), in seconds; `0` is Off. Presets from 5 min to 1 day, or a
-number in min or h. A value saved in `config.json` stays until you change it. Rule: at least 5 min, or Off.
+Key `update_check_interval`, default `21600` (6 h), in seconds; `0` is Off. Pick a preset from the dropdown, 5 min to 1 day. A value saved in `config.json` stays until you change it. Rule: at least 5 min, or Off.

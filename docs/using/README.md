@@ -9,19 +9,15 @@ Back to the [README](../../README.md). One task in a line or two: [How do I…](
 
 From the top:
 
-1. **The header**, one row: the title, the status, **Check now**, the picker (**1m between checks**, or **manual**),
-   and on the right Update, the version, the coffee, the theme (a sun, moon or half moon), the bell (notifications), Settings (a cog) and **Power**.
-2. **The main column**: the tab bar (**All**, one tab per repo, **My PRs**, each counting the PRs that wait for
-   you, then **My tickets**), then the PRs in bands by who has the next move: **Your turn** first. Each band is one
-   surface, each PR a row in it.
-3. **The side column**: the links (**Logs**, **Check for updates**, **Activity**, **Sessions**, **Errors**), the
-   **Review queue**, your **Repos** with their count and **Auto review** for all of them on their heading, and
-   **Recent** with its pages (‹ 1 2 ›) on its heading. Drag the gap between the cards and this column to
-   resize it, from 320 px to half the page; double-click the gap for 400 px.
+1. **The top bar**: the status, the **Every** picker and **Check now**, with **Update** when a release waits. At the
+   right are **Load**, **Status**, the theme, the bell (notifications), Settings (a cog) and **Power**.
+2. **The two icon bars**: **PR reviews**, **My PRs** and **My tickets** at the top of the left one pick the view in the
+   middle. The other buttons open panels, such as **Repos**, **Detail** and **Review queue** on the right one.
+3. **The view** in the middle. **PR reviews** lists the PRs in bands: **Review requested**, **In review**,
+   **Approved**, **Draft** and **Not reviewed**.
+4. **The status bar** at the bottom, with the version at its right.
 
-A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
-
-**My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, in two lines each. The tab opens on
+**My tickets** lists your Jira tickets, done ones too, in two lines each. The tab opens on
 the last list at once; the title says, muted, what it is as of (*"as of 14:41"*), *"checking now"* while Jira is read
 again (the list then changes in place), or *"Jira did not answer 14:46 · as of 14:41"* in amber, the list kept.
 *"Reading your tickets…"* shows only before the first read. The first line has the key,
@@ -29,8 +25,7 @@ the title and, at the right, the row's button. The second is the **owner line**:
 the ticket waits for you, else *"Nothing for you now:"*, and what is going on (*"You: answer its question before it
 plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The tickets that wait for you stand
 in a **Waiting for you** section above the first sprint, in sprint order, and leave their sprint, whose count drops. With none
-waiting there is no such section. The status, points and priority
-are in the side column. Who is on a
+waiting there is no such section. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
 a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*.
 Every section is a fold with the same header and caret: **Questions**, **Waiting for you**, each sprint and the rest.
@@ -48,10 +43,9 @@ opens to a row per PR, open ones first, such as *"PR #194"* and *"PR #197 · mer
 in columns at the right: the priority as its mark, its word on hover; the points as a number in a small tag; the status only
 when it differs from its fold. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs
-(*"Implementing · idle · waits for Fixing #108's test run"*), and *"reminded 17:05"* once a wait for you ran long. While PR Watch's session on a ticket runs, its row has
-**My PRs** in the place of **Start**, open or closed. While its session asks you, the row says *"You: answer its question …"*; **My PRs** opens the card with the box. It opens the ticket's card on My PRs and lights it: the question,
-the plan with **Build it** and the steps are there, and so are the **Fully automatic** switch, **Open terminal** and
-**Stop**. A question Claude Code opens in the session's window shows on that card, with a button for each choice. Its short card here is **Subtasks**. **Start** and **Resume** stay on My tickets. A ticket
+(*"Implementing · idle · waits for Fixing #108's test run"*), and *"reminded 17:05"* once a wait for you ran long. While its session asks you, the row says *"You: answer its question …"*. The card of a ticket PR Watch's session
+runs on has the question, the plan with **Build it**, the steps, the **Fully automatic** switch, **Open terminal** and
+**Stop**. A question Claude Code opens in the session's window shows on that card, with a button for each choice. A ticket
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
 rows it shows. A ticket Jira reopens after its PR merged goes back to Plan and shows **Start**; its Ticket chat reopens a
 ticket in Jira, starts its fix, moves its status or edits its story's status comment when you ask. You can also ask the chat for what a row's button does,
@@ -101,8 +95,8 @@ edit's day), and the text as Jira shows it, with lists, tables, code and links. 
 A reply sits under its thread's first comment, indented with a thin line at the left, oldest reply first; a reply whose first
 comment was deleted shows as a comment of its own. Each subtask says *"· 2 comments"* on its line. With none, it says *"No comments yet."*; when Jira cannot be read,
 *"Can't read Jira comments: …"* and why. It reads Jira when you open a ticket and writes nothing there.
-A running ticket's card here has no session buttons: **Stop** and **Open terminal** (on the Mac) are on its My PRs card.
-Stop (it asks first, on either card) keeps the branch, the worktree and the plan for **Resume**. The card here keeps **Resume** or **Build it**, and
+A running ticket's card has **Stop** and **Open terminal** (on the Mac).
+Stop (it asks first) keeps the branch, the worktree and the plan for **Resume**. The card keeps **Resume** or **Build it**, and
 **Start** when no session runs. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `prw claims` lists every claim, who holds it, since when and whether that session still runs. `prw claim-ticket <KEY>`
@@ -119,8 +113,7 @@ The message box has a model and effort picker left of **Send**, such as *"Opus �
 ⚙ Settings → Reviews → **Model per kind of session**. A pick restarts that chat's session in the same conversation.
 While the session works on a reply, the pick applies from the next reply.
 
-**New ticket**, the button at the right of My tickets' title (with a Jira login), opens its chat in the side column, a full-height
-sheet on a phone. Each chat is a tab: **×** hides it, and the eraser (**Clear**) ends its session and starts a clean chat in the tab. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. A pasted text over 200 characters becomes a row; shorter text is typed. A pasted screenshot and a file copied in Finder become rows too. **Picture or file…** shows the system's file dialog. A click on a picture's thumbnail shows it large. Its own session reads
+The **New ticket** chat opens from **A ticket is needed** (below), in the chat dock. Each chat is a tab: **×** hides it, and the eraser (**Clear**) ends its session and starts a clean chat in the tab. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. A pasted text over 200 characters becomes a row; shorter text is typed. A pasted screenshot and a file copied in Finder become rows too. **Picture or file…** shows the system's file dialog. A click on a picture's thumbnail shows it large. Its own session reads
 it, your board, the open PRs and the code they touch, then names a ticket that may be the same, asks what it is unsure
 of, and drafts. It fills the ticket from the newest ticket of the epic, a Task with no assignee and no sprint. Tell it
 what to change in the chat, such as *"make it a story, in the current sprint, assigned to me"*; each answer shows one
@@ -172,9 +165,9 @@ A session of yours keeps a decision with `prw decision <KEY> "<decision>" [--lin
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first
-push. The dialog opens on the **Fully automatic** switch of the flow below, and a ticket Plan starts by itself follows
-that switch. A pick unlike the switch, or the opened ticket's **Flow** switch, is the ticket's own: it stays when the
-switch changes. The row says *"· fully automatic"*, and the **Flow** switch changes it later, for the PRs it has
+push. The dialog opens on the **Fully automatic** switch of Settings › Automation, and a ticket Plan by itself starts follows
+that switch. A pick unlike the switch, or the opened ticket's **Fully automatic** switch, is the ticket's own: it stays
+when the switch changes. The row says *"· fully automatic"*, and the card's switch changes it later, for the PRs it has
 open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
 it reads the ticket and the reference repos, checks the repo and plans one test per acceptance criterion. PR Watch
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
@@ -210,22 +203,21 @@ Before it pushes its PR, PR Watch asks Jira whether the
 ticket is still yours. Reassigned, Done or out of its sprint: the session stops, keeps its work, and its row says
 *"Stopped before the push: …"*.
 
-At the top of the tab, under its first line, is the flow: **Plan**, **Build** and **Fully automatic**, each a switch, then
-*"then My PRs: Review, Fix, Push, Merge"*. All three are off by default; each runs only inside the working hours. A name's
-hover says what its switch does.
+The ticket switches are in Settings › Automation: **Plan by itself**, **Build by itself** and **Fully automatic**.
+All three are off by default; each runs only inside the working hours. A ticket's card has its own **Fully automatic**.
 
-- **Plan** starts PR Watch's session by itself on each story, and each ticket that is no story, with a To Do ticket
+- **Plan by itself** starts PR Watch's session by itself on each story, and each ticket that is no story, with a To Do ticket
   of your active sprints that nobody is on and nothing blocks, in the order of the rows. A story counts as one
   session. The ones it starts next say *"Queued · 1st"*. A session that ended by itself (a crash) is started again
   once; a second crash, or one you stopped, is yours to **Resume**. After the Mac restarts, every session the restart
   ended is started again, once per restart.
-- **Build** presses Build it for you on a ready plan, whatever its points; only a ticket you claimed waits.
+- **Build by itself** presses Build it for you on a ready plan, whatever its points; only a ticket you claimed waits.
   While Build takes a plan, its row has no Build it: *"Builds by itself · waiting since 20:31"*. After 10 minutes
   inside the working hours it turns amber, *"Builds by itself · waiting 12 min, longer than usual"*, and the Errors
   panel says which ticket waits and why. That record goes once the build starts.
 - **Fully automatic** is every ticket's default for what happens to its PRs: on, the PRs of the tickets PR Watch
   starts get **Auto-fix** and **Auto-push** from their first push, and a fix session each. Off, they wait for you in
-  My PRs. A ticket whose own choice you set (Start's dialog, or its card's **Flow** switch) keeps it. Turning the
+  My PRs. A ticket whose own choice you set (Start's dialog, or its card's **Fully automatic** switch) keeps it. Turning the
   switch changes the PRs of the tickets that follow it, not the others.
 
 At the check after the session's PR opens, when GitHub asked nobody to review (no code owners), PR Watch asks the whole
@@ -244,14 +236,13 @@ your own skill: a ticket's
 
 Each has its own page, with its picture:
 
-- [The header](header/README.md): the status, the picker, Manual and working hours, power, Check now, the bell
-  (notifications).
+- [The header](header/README.md): the status, the picker, Manual, power, Check now, the bell (notifications).
 - [Cards](cards/README.md): the bands, a PR's row, its facts (failing checks, Stale main, conflicts) and its
   buttons (Review now, Go first, Approve, Stop).
 - [My PRs](my-prs/README.md): your own PRs, their private review, its findings and prompts, behind main.
 - [Review queue](review-queue/README.md): what reviews next, in which order, and your own order.
-- [Repos](repos/README.md): the repos you watch, main's CI as a dot before each, their Auto review switch, and the
-  one for all on the heading.
+- [Repos](repos/README.md): the repos you watch, a dot before each that shows whether it reads, their Auto review
+  switch, and the one for all on the heading.
 - [Recent](recent/README.md): what happened lately on your PRs.
 - [Errors](errors/README.md): every problem once, what to do, and the health check.
 - [Activity](activity/README.md): everything pr-watch did under your name, and Sessions: every Claude session it
@@ -260,44 +251,36 @@ Each has its own page, with its picture:
   did, every error as it happened.
 - [The menu-bar panel](menu-bar-panel/README.md): the icon, its panel in every state, the plain menu.
 - [On your phone](phone/README.md): the dashboard on your phone, on the same Wi-Fi.
-- [Themes](themes/README.md): the theme families, each with Light, Dark or Auto, GitHub's own colours among them.
+- [Themes](themes/README.md): the dark and light themes, GitHub's own colours among them.
 - [Updates](updates/README.md): Update, Check for updates, auto-update, the restart, What's new.
 
 What each setting does: [Configuration](../configuration/README.md).
 
 ![The Repos list with one repo picked](dashboard-tab.png)
 
-## When the page has old data
+## When the data is old
 
-The cards are what the watcher's last check read: the dashboard itself never reads GitHub for them, and they redraw
-the moment a check ends. Back at the window after a while, they stay as they were, sharp. A check that runs never
-greys them: the chip says **checking now** (or **Checking… slow**). In Manual the cards are as of the last
-**Check now**.
+The cards are what the watcher's last check read: the window never reads GitHub for them, and they redraw the moment
+a check ends. A check that runs never greys them: the state in the top bar says **Checking**. In Manual the cards are
+as of the last **Check now**.
 
-The PRs, Repos and Recent blur only when something is wrong, and a line over them says why:
+When something is wrong, a red line over the list says why:
 
-- **Can't reach github.com · VPN or network?** (or another reason the check could read no repo), with **Retry**,
-  which is Check now.
-- **The dashboard is restarting…**; after 30 s **The dashboard stopped** (in the app, **Open the log**).
-- **Updating to v1.2.3**: the app restarts by itself to finish.
-- **The page could not start: …**, with **Reload**: the page met an error before its first data, or had none 10 s
-  after it opened. The error is also in Errors. In the app, a page that has no data 15 s after it loads, while its
-  window shows, is loaded once more; if that fails too, the window says what is wrong, with **Reload** and **Open
-  Errors** (the records as text).
+- **Can't reach github.com · VPN or network?** (or another reason the check could read no repo), with when the cards
+  were last read and **Retry**, which is Check now.
+- **PR Watch's state is unknown**, with the reason and **Retry**, which reads again.
 
-It goes the moment fresh data comes. The header, the controls and the tabs stay usable meanwhile. When GitHub fails,
-the cards stay as they were, greyed, "as of 14:01", also after the dashboard restarts. Before the first check there
-are no cards: the page says **No cards yet** (in Manual: **press Check now**).
+It goes the moment fresh data comes. Before the first check there are no cards: **PR reviews** says **No cards yet**.
 
 ## Times
 
-Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within a week, then
+Every time in the window reads the same way: **14:41** today, **yesterday 14:41**, **Sat 14:41** within a week, then
 **26 Sept 14:41**. Spans read **42 s**, **25 min**, **3 h**, **2 d**, then weeks (**18 w**).
 
-## The new window (preview)
+## The window
 
-PR Watch is moving to a native window, screen by screen. The PR Watch app is this window now. Run `prw window` in a terminal
-for a second one without the app's menu-bar icon, login item and Quit. The dashboard stays as it is until every screen has moved.
+The PR Watch app is a native window. Run `prw window` in a terminal for a second one without the app's menu-bar icon,
+login item and Quit.
 
 ![The window: views on the left, Detail on the right](window.png)
 
@@ -317,7 +300,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   failed (hover says why). With **Auto review** off on that line, each repo's switch is grey, and its hover says "Auto
   review is off for every repo".
 - The **PR reviews** and **My PRs** buttons show in amber how many PRs wait on you. With none, they show no number.
-- The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **AI provider** and **Shortcuts** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
+- The gear in the top bar opens **Settings**, with 15 sections on the left, from **General** to **Appearance** ([Configuration](../configuration/README.md)). A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
 - **Settings › Shortcuts** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
   default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
@@ -325,7 +308,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   repo or a Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
 - **Status** in the top bar counts open errors, stuck sessions, and Jira not answering, and a click opens them. **Load** beside it shows the Mac's load and cores, and opens the load panel.
-- **Check now** in the top bar checks everything now, as the dashboard's does. **Cmd+R** (**Ctrl+R** on Windows and Linux)
+- **Check now** in the top bar checks everything now. **Cmd+R** (**Ctrl+R** on Windows and Linux)
   does the same. The state in the top bar says **Checking** and its step. The status bar says "Checking…" at its left until the answer. A check that fails says why in red at
   the left of the status bar. The words stay until their **×**, or until a check works. A press that works says
   nothing there. A press that fails says why there too, until its **×** or until the same press works.
@@ -339,7 +322,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   Settings section, shows the PR in the Detail pane, or shows the ticket's row in **My tickets**. Escape closes it. The
   three keys can be changed in **Settings › Shortcuts**.
 - **My tickets** on the left bar, or **View › Show My tickets**, opens the **My tickets** view. It is there only while
-  Jira is signed in. When Jira is signed out, the window goes back to My PRs. It shows your tickets sprint by sprint, as the dashboard does. A sprint has a
+  Jira is signed in. When Jira is signed out, the window goes back to My PRs. It shows your tickets sprint by sprint. A sprint has a
   heading, then a fold for each status. Future sprints and Backlog are folds too. Press a fold to open or close it; a new
   list keeps what you pressed. A row has the ticket's key (a link to Jira), its title, status, points and priority, and who
   it waits for now. A row in a status fold leaves out the fold's status. The priority most rows share is left out, so
@@ -359,7 +342,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   *Moving…*, *Building…*, *Sending…* or *Stopping…*. A press that PR Watch refuses puts the button back and says why
   beside it and in the status bar.
 - **PR reviews** on the left bar, or **View › Show PR reviews**, opens the view. It lists the open PRs of
-  others in the bands the dashboard has, two lines for each PR. A band folds at its heading, and the window keeps it as you left it, with its layout. **Refresh PR reviews**, the round arrow in the
+  others in its bands, two lines for each PR. A band folds at its heading, and the window keeps it as you left it, with its layout. **Refresh PR reviews**, the round arrow in the
   header, reads again. See [Cards](cards/README.md#in-the-new-window).
 - The **Activity** button opens the **Activity** panel. It lists what PR Watch did under your
   name, newest first. It has **Kind** and **Repo** filters, **Models this week** and pages. A click on a row opens its PR, or Settings for a settings change. The

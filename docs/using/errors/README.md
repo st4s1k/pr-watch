@@ -5,7 +5,7 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 
 ![Errors: the health check on top, then a critical error with its fix, and a warning](errors.png)
 
-**Errors**, in the window status bar, opens an **Errors** tab. It shows a count while some are open, red when one is an error or critical.
+**Errors**, a button at the bottom of the left bar, opens the **Errors** panel. It shows a count while some are open, red when one is an error or critical.
 
 ## The list
 
@@ -63,7 +63,7 @@ for a few seconds (a part changed when its colour did, or it came or went), or *
 - **Config**: `config.json` checked as ⚙ Settings checks it.
 - **Updates**: the last look for a new release; the only line that goes amber.
 
-The menu-bar panel shows the open errors too, inside it: see [The menu-bar panel](../menu-bar-panel/README.md).
+The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu-bar panel](../menu-bar-panel/README.md).
 
 ## In the new window
 

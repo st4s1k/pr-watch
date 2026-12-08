@@ -3,21 +3,20 @@
 The repos you watch, the ones reviews read for decisions and contracts, what a review may do per repo or author, and
 team presets. Back to [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/repos`.
+Open Settings with the gear in the top bar and pick **Repos & rules**.
 
 ![Settings, Repos & rules](settings-repos-and-rules.png)
 
 ### Repos
 
-The repos whose PRs you review. Add one by searching yours or typing `owner/name`; Save checks that `gh` can read
+The repos whose PRs you review. Add one by searching yours or typing `owner/name`; PR Watch checks that `gh` can read
 it. A search that finds nothing says so. Type `owner/name` in full and press **Add**. Each row has:
 
 - **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,
   but for the authors a more specific rule gives a review level (see [Rules](#rules): the switch is a built-in rule).
   Switching it off takes the PRs it decides out of the queue at once; a running pass finishes.
-- **Click the row** (anywhere but the switch) to open its details:
-  - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name shows in its rules as you
-    type, and Save writes it there too.
+- **Details**, a link on the row, opens its details:
+  - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name is written in its rules too.
   - **Host**: only for a repo on another host than the one in GitHub.
   - **Local folder**: only if you want its background reviews to run in your own clone. Nothing is written in it.
     Empty: a copy pr-watch keeps in its state folder.
@@ -29,13 +28,13 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
     its merge commit with the revision. Your merged PR then reads `dev ✓` (deployed), `dev ·` (an older revision runs)
     or `dev ?` (not readable; hover for the reason), in the order of the lines. Empty: no marks, no reads. A line
     that does not parse is refused with its number.
-  - **Stop watching <name>**: the red button under the fields. It asks nothing and takes the repo off the list at the next
-    Save; **Undo** brings it back.
+  - **Stop watching <name>**: the red button under the fields. It asks first, with **Stop watching for good**, and takes the repo off the
+    list at once.
 
 Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_review?, auto_rebase?, environments?}`; `"auto_review": false` keeps
 it notify-only; `"environments": [{"name": "dev", "repo": "team-rocket/deploys", "file": "launch-api/dev.yaml", "pattern": "tag: *\"?([\\w.-]+)"}]` names where its merged PRs are deployed (a GitOps repo on the same host); `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is **Auto-rebase**, one switch in
-Settings › Automation; an `"on"` there from an earlier version is ignored and dropped on the next Save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
-guard pr-watch had before) is ignored and dropped on the next Save. At least one repo is required.
+Settings › Automation; an `"on"` there from an earlier version is ignored and dropped at the next save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
+guard pr-watch had before) is ignored and dropped at the next save. At least one repo is required.
 
 ### Reference repos
 
@@ -54,7 +53,7 @@ says "as of" the last good one.
 
 A folder with no git is read as it is on disk, so your own edits count, and shows "docs 3fa91c2": the short hash of
 its files (hidden files and folders left out). Settings refuses a folder inside a git repo, and one it cannot read,
-when you save.
+when it saves.
 
 Key `reference_repos`, default `[]`.
 
@@ -91,17 +90,16 @@ investigation (on or off).
 | Each repo | a rule on a repo, then each repo's Auto review switch, last | Everyone |
 | Everyone | one line: the Automatic review switch and the settings in [Reviews](../reviews/README.md) | nothing: the fallback |
 
-A login's rule beats a group's, wherever it sits. Within one kind the higher rule wins: drag it by its grip (or Alt+↑
-and Alt+↓ on the grip). A rule never moves into another group; a drop there is refused, in red, with the reason. To
+A login's rule beats a group's, wherever it sits. Within one kind the higher rule wins: move it with its **Up** and **Down** buttons. A rule never moves into another
+group. To
 make a rule more or less specific, change its repo or its author: it moves to its group by itself, at the top.
 
-**Each rule reads as a sentence**, its words are its dropdowns: "In auth, PRs by dotnet get Comments only · conflicts
-default (on)". A setting the rule leaves alone reads "default (…)", muted, with the value the rules below give; its
-hover says where that comes from. The approval shows only where a review can approve; Not reviewed reads "… are Not
-reviewed" and sets nothing more; Only when you ask reads "… are reviewed only when you ask". × removes a rule; **+ Add rule** adds one under the list, where it waits until it
+**The rules are a table**, with the columns **Repo**, **Author**, **Review**, **Approval**, **Conflicts** and
+**Checks**; each cell is a dropdown. A grey value is the default: it comes from the rules below; press it to set it.
+The approval shows only where a review can approve. × removes a rule; **+ Add rule** adds a row, which waits until it
 names a repo or an author.
 
-**The switches are the defaults: the lowest line of their kind**, with a lock: they cannot be removed or dragged.
+**The switches are the defaults: the lowest line of their kind**, with a lock: they cannot be removed or moved.
 Each repo's Auto review is the last line of Each repo: on, "In platform, PRs get Comments only"; off, "In trading,
 PRs are reviewed only when you ask". The Automatic review switch (in Automation) and What a review may do (in Reviews) are one line, the very
 last of Everyone: by default "PRs get Comments only · …"; picking Only when you ask there turns the switch off.
@@ -117,7 +115,7 @@ and every PR no rule answers is reviewed only when you ask. To stop every review
 Until you set it, it follows the rules above. Once set, it stays, also with Automatic review off. Shut down and Manual
 still stop every review. On your own PR the value before you set it is that of private review.
 
-**A check reads the rules as you edit them**, and says what it finds under each, in amber; it never blocks Save:
+**A check reads the rules as you edit them**, and says what it finds on each, in amber:
 
 - **Never applies**: more specific or higher rules decide every PR it matches, or it matches no PR (its repo is not
   watched, its group has no members).
@@ -125,20 +123,20 @@ still stop every review. On your own PR the value before you set it is that of p
   on one repo) and give different values.
 - **Changes nothing**: it gives what the rules below give anyway.
 
-Plain grey under a rule: "wins over … for …", the rule it overrides and for whom.
+Plain grey on a rule: "wins over 2"; its hover names the rules it overrides and for whom.
 
 **Effective settings**, under the rules: what each PR gets, repos down and authors across (each group with rules, a
 login named in a rule or in two such groups, and anyone else). Full review is green, Comments only blue; grey are Not
 reviewed and Only when you ask. Pointing at a cell, or focusing it, names the rule that
-decided it and why it won. It follows your edits before you save.
+decided it and why it won. It follows your edits.
 
 Key `rules`, default `[]`. Each rule is `{repo?, author? or group?, review_level?, auto_approve?, suggest_conflicts?,
 investigate_checks?}`; `repo` is its short name (an `owner/name` written by hand stays as written). Of two rules of
 the same kind, the later in `config.json` wins: the list shows it higher. An approval on a Comments only or Not
-reviewed rule is dropped on Save. A rule keeps its repo when you rename the repo; a rule on a repo you no longer watch
+reviewed rule is dropped at the next save. A rule keeps its repo when you rename the repo; a rule on a repo you no longer watch
 reads, for example, "web (no longer watched)" in red and applies to no PR until you pick another repo or remove it.
 Each rule is checked as you type: one that names nobody or sets nothing, or a login GitHub would not take, says so
-under its own row, with the word to fix in red; a rule left blank is dropped on Save.
+under its own row, with the word to fix in red; a rule left blank is dropped at the next save.
 
 ![Settings, a rule being made](settings-new-rule.png)
 
@@ -146,7 +144,8 @@ under its own row, with the word to fix in red; a rule left blank is dropped on 
 
 A name for a list of authors, used in any rule, e.g. the members of another team. One line per group: its name, its
 members, **Edit** and a red **Remove** (it drops the whole group). Edit opens its list: type a login under it and press Enter (a paste with commas or spaces
-adds several), × takes one out; **Done** closes it. **+ Add group** adds one. A group with no login, or a name with a
+adds several), × takes one out; **Save group** keeps it and **Cancel** drops the change. **Remove** asks first. **+ Add group**
+adds one. A group with no login, or a name with a
 comma or starting with @, says so under its own line.
 
 Key `groups`, default `{}`. Each group is `{name: [logins]}`.
@@ -176,17 +175,10 @@ there are none until you add one. Each preset names its host; the evidence of a 
 - An update never touches your file (the app's swaps only the app), and `prw uninstall --keep` keeps it,
   as **Uninstall PR Watch…** does with **Keep my settings** ticked.
 
-**In the setup:** step 2's **Your team (optional)** box lists them.
+**Use** on a preset in ⚙ Settings → **Team presets** adds its repos, sets their switches and fills its hours and
+interval.
 
-- **Use it** ticks the team's repos in the list below, each tagged with the team's name (its evidence on hover), sets
-  their switches and fills its hours and interval.
-- A green line says what changed, with **Undo**. A second team adds on top of the first.
-- You can still change every repo after; nothing is saved until **Start watching**.
-
-**Later:** ⚙ Settings → **Team presets**, **Use** on a preset: the same changes.
-
-- **Use** refuses with unsaved changes (*Save your changes first*) and saves only the preset's merge.
-- It is checked with GitHub first.
+- It saves only the preset's merge, and is checked with GitHub first.
 
 **Your own:** ⚙ Settings → **Team presets** lists the ones you added.
 
@@ -203,6 +195,6 @@ there are none until you add one. Each preset names its host; the evidence of a 
 
 **When there are none, or one is wrong:**
 
-- Without any preset there is no **Your team** box. **Team presets** is always there.
+- **Team presets** is there even with none.
 - Your file that is wrong: **Team presets** says so, and your next change there keeps it as
   `presets.json.broken` and starts a new one. It also goes to **Errors**.

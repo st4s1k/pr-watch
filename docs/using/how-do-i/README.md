@@ -5,18 +5,18 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ## Checking
 
-- **Check right now**: press **Check now**. It says what it found, such as *"api #209: reply from james"* or
-  *"nothing new"*. [More](../header/README.md#check-now-and-power)
-- **Check more or less often**: open **1m between checks** in the header. Pick **manual**, 1 min to 1 hour, or your own
-  interval. [More](../header/README.md#how-often-it-checks-the-picker)
+- **Check right now**: press **Check now**. A check that works says nothing; one that fails says why in the status bar.
+  [More](../header/README.md#check-now-and-power)
+- **Check more or less often**: open **Every** in the top bar. Pick **Manual** or 1 min to 1 hour.
+  [More](../header/README.md#how-often-it-checks-the-picker)
 - **Check slower at night**: open Settings › **Checking**, turn on **Working hours**, set their times, and pick how
   often inside and outside them. [More](../../configuration/checking/README.md)
-- **Stop the PR checks for a while**: pick **manual** in the same menu, so only **Check now** checks. Updates still
+- **Stop the PR checks for a while**: pick **Manual** in the same menu, so only **Check now** checks. Updates still
   run. [More](../header/README.md#how-often-it-checks-the-picker)
 - **Turn the watcher off**: press the red power button, **Shut down**. No checks, reviews or updates run, even after
   a restart, until you press **Power on**. [More](../header/README.md#check-now-and-power)
-- **Know when main breaks**: look at the dot before each repo in **Repos**. Red means a check on main failed, and you
-  get a notification. [More](../repos/README.md#mains-ci)
+- **Know when a repo does not read**: look at the dot before each repo in **Repos**. Red means the read failed.
+  [More](../repos/README.md)
 
 ## Reviews
 
@@ -26,7 +26,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   run, then the order of the next ones and why. [More](../review-queue/README.md)
 - **Run more reviews at once**: press **+** or **−** on a queue's heading, for 1 to 8 workers. More workers use more
   of your plan. [More](../review-queue/README.md)
-- **Choose what reviews next**: drag a queued row by its handle (⋮⋮), or press **Move up** or **Move down**.
+- **Choose what reviews next**: press **Move up** or **Move down** on a queued row.
   [More](../review-queue/README.md#your-own-order)
 - **Watch a review that runs**: press **Open terminal** on the running review to open its screen in the **Sessions**
   pane. [More](../cards/README.md#its-buttons)
@@ -40,22 +40,22 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Check your own PR against its ticket**: open **My PRs**. Its first private review checks each acceptance
   criterion of the ticket. [More](../my-prs/README.md#the-private-review)
 - **Have PR Watch build a ticket of yours**: press **Start** on a ticket in **My tickets**, then **Build it** once
-  its plan is ready, in the ticket's chat on **My PRs**. [More](../README.md#what-you-see-first)
-- **Get the findings into your session**: turn on **Fix** under the **My PRs** title, then the card's **Auto-fix**.
+  its plan is ready, on its card there. [More](../README.md#what-you-see-first)
+- **Get the findings into your session**: turn on **Auto-fix** in Settings › **Automation**, then the card's **Auto-fix**.
   [More](../my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)
 - **Ask the review about its findings**: your session runs `prw reply <repo> <pr> <id> "<text>"`, and
   the answer comes back to it. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
-- **Hold the reviews of your own PRs**: turn off **Review** under the **My PRs** title. **Review now** still runs one.
+- **Hold the reviews of your own PRs**: turn off **Private review** in Settings › **Automation**. **Review now** still runs one.
   [More](../my-prs/README.md#the-private-review)
 - **See when your PR's checks fail or still run**: open its card on **My PRs** and look at **Checks**.
   [More](../my-prs/README.md#a-card)
 - **See your teammates' comments on your PRs**: open its card on **My PRs** and their comments are rows of its **Not ready** fold.
   [More](../my-prs/README.md#your-teammates-comments)
-- **See what merged today**: look at **Merged today**, at the end of **All**. Yours are at the end of **My PRs**.
+- **See what merged today**: look at **Merged today**, in **PR reviews**. Yours are at the end of **My PRs**.
   [More](../cards/README.md#a-merged-pr)
-- **Merge your PRs by themselves**: turn on **Merge** under the **My PRs** title. A PR into main merges at a check
+- **Merge your PRs by themselves**: turn on **Auto-merge** in Settings › **Automation**. A PR into main merges at a check
   once it is approved, current with main, green and with nothing open. [More](../my-prs/README.md#merge)
-- **Keep your PRs on main**: turn on **Auto-rebase** at the right of the **My PRs** title, or press **Rebase now** on
+- **Keep your PRs on main**: turn on **Auto-rebase** in Settings › **Automation**, or press **Rebase now** on
   a card. [More](../my-prs/README.md#auto-rebase)
 
 ## Settings
@@ -71,9 +71,9 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ## Logs and errors
 
-- **Read the logs**: open **Logs** in the status bar. It holds **Events** and **Errors**; **Activity** is its own tab
-  in the status bar. [More](../logs/README.md)
-- **See every session it started, and any rogue one**: open **Sessions** in the status bar. A rogue one is red, with
+- **Read the logs**: open **Logs**, a button at the bottom of the left bar. It holds **Events** and **Errors**;
+  **Activity** is its own button there. [More](../logs/README.md)
+- **See every session it started, and any rogue one**: open **Sessions**, a button at the bottom of the left bar. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
 - **Report a PR Watch problem from any session**: run `prw report "<what went wrong>"`. It adds one
   Error, announced once. [More](../errors/README.md)

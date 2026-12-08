@@ -5,22 +5,16 @@ Nothing of it goes to GitHub. Back to [Using the dashboard](../README.md) · the
 
 ![My PRs: your own PR opened: where it stands, the Not ready fold with its two findings and who acts on each, one opened to its thread](my-prs.png)
 
-The **My PRs** tab, after the repo tabs. Its count is the PRs that need you, as *N need you* in the header.
+**My PRs** on the left bar. Its button shows in amber how many PRs need you.
 
 ## The header
 
-My PRs is one surface, its heading inside. The title and its count on one line, **Auto-rebase** at its right end
-(below), its words then its switch, and the summary line under it (*"**2 need you** · 2 clean · private reviews"*).
-Under that, across the surface under a faint line, the **flow**: what happens to your PRs, left to right, in four
-equal columns: **Review**, **Fix**, **Push** and **Merge**. Each step is a small switch with its name under it, the
-switches on one level. A line joins each switch to the next: green when both are on, dashed grey otherwise. **Push**
-is greyed and cannot be turned while **Fix** is off; **Merge** does not depend on Push. Point at a step's name (or
-focus it) for what it does on and off, and its default. In a window under 300 px the flow stacks, one step per
-row, its name after its switch; every phone keeps the row.
+The title, its counts and **Refresh My PRs**. The switches for your PRs are in Settings › **Automation**: **Private
+review**, **Auto-fix**, **Auto-push**, **Auto-rebase** and **Auto-merge**.
 
 ## Grouped by ticket
 
-Under the flow, your PRs are grouped by ticket. A group has a title line, *"[ABC-12] Void a market"*, the ticket's
+Under the header, your PRs are grouped by ticket. A group has a title line, *"[ABC-12] Void a market"*, the ticket's
 Jira link (*"ABC-12 ↗"*) and, at the right, how many PRs it holds. Under the title comes its owner line: **You:** (amber)
 and the first card's state word when a card needs you, else **Nothing for you now:** and the word. The cards are the
 ones below, in their order, so the group that needs you is first. A PR counts under the first ticket key its branch
@@ -33,37 +27,17 @@ or title names.
   on its second line. There is no **Open in Jira**, because the key's link opens Jira.
 - A story groups its PRs and subtasks in a tree joined by faint lines with round corners at the last child. Each
   subtask folds to its own PRs.
-- A ticket has its group from **Start** until it is Done, before any PR: the card's
-  status line, and *"No PR yet"* at the right. After the last merge it stays at *"Moving in Jira"* and says what it
-  waits for. One that waits for you comes first; one that works comes after the
-  groups that need you. Its count includes the merged PRs: *"1 open · 2 merged"*.
+- A ticket has its group once it has a PR. After the last merge it stays at *"Moving in Jira"* and says what it waits
+  for. Its count includes the merged PRs: *"1 open · 2 merged"*.
 - A story built as itself leaves My PRs when it is Done, and shows on My tickets only, with *"3 PRs merged"*.
 - PRs that name no ticket stay flat at the bottom, with no story head. Each row says *"no subtask"* on its second line.
 
 ### A ticket in progress
 
-A ticket whose step is on and that holds no PR yet is a card, not a plain group. With one PR it is that PR's
-card; with a story's PRs, the title line, each subtask's line and its PRs' cards under them, full width, no **PRs** label.
-Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards. It is drawn with the
-parts of a PR's card, so its text sizes are the same.
+A started ticket with no PR yet has no card here. Its steps, plan, **Stop** and **Open terminal** are on its card on
+**My tickets**.
 
 ![A ticket in progress, with its title, its steps from Read to PR, its plan and its buttons](my-prs-tickets.png)
-
-- The title is *"[KEY] its title"* on one line, cut with *"…"* when long. Beside it, who is up, with a line under it: when a
-  PR row under the card is amber, it says so, *"You"* and *"2 findings"* or *"Nothing for you now"* and *"Waits for Lena."*.
-- Under the title, one line of plain links and words: the repo, the ticket's key (opens Jira), the **My tickets** button (a jump to the
-  ticket's row there, it lights it), how many PRs it holds and *"fully automatic"* when that is on.
-- With no PR yet, five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. Once a PR is open the steps go: on the PR's
-  card **Built** is its first step. A step done is green with *"done"* under it (**Plan** says how many criteria its
-  plan has); the current one is amber with *"yours"* or blue with *"working"*.
-- **Plan** is a line like a PR card's **Review**: with no PR yet it lists its criteria with their status. When Claude
-  Code asks in its own window, **In its window** shows the question; answer it there. When its session asks you,
-  **Question** shows the question with **Chat**, as on My tickets: you answer in the ticket's chat.
-- At the bottom: **Chat** (the ticket's chat, below) and **Open terminal** (on the Mac, while its session runs) in blue, and **Stop**
-  in red, which asks first. **Stop** shows only while it reads, plans, builds or tests. On a one-PR card **Chat** is first in its bar and the other two are in its **⋯** menu. **Stop** ends the
-  session and keeps its branch, worktree and plan; **Resume** is on My tickets. The link says *Stopping…* at once, dim,
-  until the answer comes.
-- My tickets keeps the switches and the Jira comments; its row has **My PRs**.
 
 ### A ticket's chat
 
@@ -116,7 +90,7 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
 - **Ask ›** on a criterion of the opened Review, or on a row of the Not ready fold, opens the chat with that row quoted
   above your words. **×** removes the quote. It goes with your message.
 - In a chat, point at the session's message for **Copy** and **Quote**. A right click on a message gives **Copy message**,
-  **Quote message** and **Select message**; on words you selected, **Copy** and **Quote** of just those words. On a phone, press and hold a message.
+  **Quote message** and **Select message**; on words you selected, **Copy** and **Quote** of just those words.
 
 #### Widgets in the chat
 
@@ -137,8 +111,6 @@ never before.
   failing one a red edge. A gap of 14 px stands between stories. A click on the card picks it and the Detail pane
   shows the PR in full, with the card's hint, such as *"On PR 184, answer Roman"*; the picked card stays tinted. A card
   lights up a little under the mouse. A title that is cut shows in full as a hover, and nothing else does.
-- In a window wider than 1,240 px the page grows, up to 1,600 px, on every tab. Text that wraps (the review's summary,
-  a criterion's words, a finding's details, the chat) stops at about 85 characters; one-line rows use the full width.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
@@ -179,8 +151,8 @@ never before.
   min**, *"waits for API-12"* under it (*"waits for the review"* when the review is stuck). Your move: amber **Your
   move · 1 failing check** (or your calls, an approval, the open items), with who is on the rest under it (*"API-7 on
   2 items"*), else why (*"test failed"*, *"pick a session"*).
-- While its private review runs, the step it is at is written large under the row, over one bar of four sections
-  (**Get ready**, **Read**, **Find**, **Finish**); the byline says **Reviewing**. As in
+- While its private review runs, the step it is at is written large under the row, over one bar of nine parts,
+  its steps listed; the byline says **Reviewing**. As in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - Closed, a card is its row and one line: **Not ready · 3 left before merge** (**Not ready** amber) or **Ready to
   merge · all clear** (green, nothing to open). When only a teammate's approval is left it says
@@ -192,7 +164,7 @@ never before.
   what it opens.
 - The **Not ready · N left before merge** fold is open with the card. It has one row for each thing that is not
   green, and **N** counts them, the approval's row too. Each row has a mark, its words and, at the right, who acts: a
-  session's name (a link to its screen, view only; its menu is a small **⌄** beside it, with what it does now and when it was told in its hover), **GitHub**, a teammate, or
+  session's name (a link to its screen, with what it does now and when it was told in its hover), **GitHub**, a teammate, or
   **You** (its hover says what you do). A finding is one row each, a teammate's comment one row, a required check that
   fails one row, a conflict one row, your calls one row each, a change a session handed to the fix session one row,
   and a merge GitHub refused or blocks one row. A criterion a finding names is that finding's row only. A green dot
@@ -211,10 +183,10 @@ never before.
   A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now* or *Mark it
   ready on GitHub*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
   the next review confirms"*, grey: it is nobody's move.
-- A session's name in the fold opens its screen, view only. Its menu is the small **⌄** beside it: pick another session there, or **Stop telling** or **Tell again**. Its hover
+- A session's name in the fold opens its screen, view only. **Stop telling** and **Tell again** are links. Its hover
   says when it was told and what it does now (*"Fixing #107 · working · 2 runs going"*, what the session set with
   `prw now`, each check read, never guessed). **You** says in its hover what you do, *"you stopped telling
-  API-12."* What Auto-push did sits in the **Push** step (*"pushed 4a1b2c3 · fixed 3 ⌄"*; on a phone *"pushed ⌄"*): the ⌄ opens a small panel hanging from the step, a row for each fix with the session's own words for it; a click on a row shows the teammate's comment, then the fix, code as the chat shows it. No hover box.
+  API-12."* What Auto-push did sits in the **Push** step (*"pushed 4a1b2c3 · fixed 3 ⌄"*): the ⌄ opens a small panel hanging from the step, a row for each fix with the session's own words for it; a click on a row shows the teammate's comment, then the fix, code as the chat shows it. No hover box.
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"0 of 2 · idle 12 min"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
@@ -222,8 +194,7 @@ never before.
   what it does now (*"running tests · 2 min"*, *"waits for a build slot"*, *"pushing"*, *"rebasing"*, *"editing
   notes.md"*, *"reading the code"*). A session that is idle leaves the step still. A step that waits on a teammate
   (an approval, changes asked) is a still hollow amber dot. The "on it" times tick each second, with no redraw. With
-  reduced motion on, nothing moves and the times still tick. On a
-  phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
+  reduced motion on, nothing moves and the times still tick.
   A PR in Your call reads *"3 of 4 · your call"* in **Fix**; its Not ready row says *"2 fix sessions ended, 1 comment
   still open"* once, opens to the comment, and carries **Start a fix session** beside the ›. While your own session
   holds the ticket, **Fix** reads *"3 of 5 · with ORD-012-orders"*, your session's full name; hover on it names the fix
@@ -235,19 +206,19 @@ never before.
   settled. Opened, a heading per kind (**Finding**, **Comments**, **Change handed to the session**) and a row each,
   always one line, at any width: a green ✓, the title cut with "…", and what settled it at the end (*"fixed"*,
   *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
-  fixed), **Where**, its replies behind **› 3 replies**, and **Copy as prompt**.
+  fixed), **Where** and its replies behind **› 3 replies**.
 - The **Review** row: **Review**, then the criteria's count, *"AC 8 of 10 met · 1 out of scope"* (it names no partly or
   missed one: each is a row of its own above), with a **⌄** that opens the review (**Summary** when no criteria were
   read), and **What it did ›** at the right, which opens the review's steps and actions in a panel, whose header picks
-  any earlier run of the PR (it opens on the newest with findings; on a phone a plain select). Opened: the review's
+  any earlier run of the PR (it opens on the newest with findings). Opened: the review's
   summary, each criterion (its **Ask ›** under its verdict), what the last push fixed, what starts the next review, **✓ Reviewed in 6 min · 6 steps**
   with the review's facts after it (*"at 4f1c2a0 · Opus · questions until 14:41"*), and last **Settled · N**. While a
   review runs, its steps show here instead of the count.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch (a switch you press shows its new
   state at once, dim, until `prw` answers; a failure puts it back and says why under it), then **Review now** (or **Go
-  first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review
-  session's **Open terminal** or **Reopen terminal**, **Export** and **End session**. A folded card shows no
-  buttons: a click on its row opens it.
+  first**, **Stop**), **Send all to my session** and **Wait for someone** as blue links, with its review session's
+  **Open terminal**. **Export** and **End session** are in the **Sessions** panel. A folded card shows no buttons: a
+  click on its row opens it.
 - With the PR's **Auto-fix** off, its Fixing is yours: the card says *"Fixing · you"*, it is not read again at 70 minutes, and it reminds after 4 hours.
 - A PR past its state's time limit is read again from its sessions, its folder and GitHub, once a stay. When they say another state, it moves there. It is never parked for the time. A PR whose fix, conflict, check or rework session never started goes to Your call, with what the read found as the reason. Before PR Watch itself puts a PR in Your call, it reads the PR again the same way. When another state is true, the PR goes there. Else the reason says what the read found.
 - **The open items.** The review's findings, your teammates' comments, the failing
@@ -259,7 +230,7 @@ never before.
   refused"*); an older finding's first sentence; a comment's first line; a check's name and the test that failed
   (*"build failed: TierUsageIT"*). A long one is cut to one line with "…"; open the row for the full text.
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
-  told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
+  told 23:10 · no answer"* in red when stuck, *"API-7 · on it 3 min"* in blue, **You** in amber (your
   calls, and a conflict nobody was handed; with none, no heading). A session that has the work heads its group with
   what it does now: *"ABC-39-api-201-fix · rebased · running tests · 6 min"*; a conflict handed to it is one row
   there. A failing check that is not required is no one's: a grey row of its
@@ -267,13 +238,12 @@ never before.
   sends again. Red groups come first, then amber, then blue. A row whose time
   differs from its group's says its own at its end (*"stuck 22 min"*).
 - The session told heads its group with how it got the PR and when it was told; behind a fold, the other sessions
-  on the ticket, which get nothing. Its name there is the session's menu when the sentence does not hold it.
+  on the ticket, which get nothing.
 - A click on a row opens it under itself; with the keys, Tab to its caret and press Enter. Opened: what is wrong in
   full, who is on it, the newest 3 replies (older ones behind *"2 earlier replies"*), then one row: where (a link to
-  the line on GitHub) and **Send to my session** at the left, its mark and **Copy as prompt** at the right. Its fix
+  the line on GitHub) and **Send to my session** at the left, its mark at the right. Its fix
   comes last, behind **› The fix** (*"The suggested words"* for the PR's description). It stays open or folded as
   you left it; one that waits for your call opens by itself, its fix open.
-- On a phone its state goes under the title, as a muted second line.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - A PR of yours keeps one commit. With more, an amber line in **Branch** says so: *"2 commits: fold them into
@@ -290,7 +260,7 @@ never before.
 
 - **Stages** is the small blue button (blue word, soft blue fill and edge) at the end of an opened card's row of buttons, after **Review now**. It opens **Stages**, a popup that
   fills the window, the same gap on every side (the page under it stays still). **Close**, Esc or a
-  click beside it shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
+  click beside it shuts it.
 - The head says the ticket and the repo (*"API-13 · subtask of API-12 · api"* for a subtask). When the ticket has
   more than one PR, a plain **PR #109** menu picks which one the list is about.
 - One line sums it up: *"9 done · now **Waits for GitHub**: checks run, then an approval · 4 to go"*. The words after
@@ -313,8 +283,7 @@ never before.
   *"now"* while it waits (blue while a session or PR Watch works on it), the boxes still to go and their arrows are
   grey and dashed, and every other box and arrow is faint. Rest on a box for half a second to read its when, who moved it and why (*"3
   times"* when it came round again), or for a faint box its owner; click a box to open its row in the list.
-  It shows the PR's states only: the ticket has its own map. Under 560 px
-  the diagram sits in **› The diagram** under the list and scrolls sideways inside its own frame.
+  It shows the PR's states only: the ticket has its own map.
 - The legend is one line at the bottom. **−**, the percent, **+** and **Fit** sit at the top right. Pinch or **⌘** + scroll
   zooms around the pointer, up to 400 %. Zoomed in, scroll or drag to move the picture, and **Fit** goes back. Each opening
   starts at **Fit**.
@@ -327,8 +296,7 @@ never before.
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits. An edit gets its pass whatever state the PR is in, once no session works
   on it.
-- **Review**, the flow's first step (Private review; on by default; also in Settings → Automation, and
-  in the menu-bar panel), turns that off for your PRs alone: no private review starts by
+- **Private review** (Settings › Automation, on by default; also in the menu-bar panel) turns that off for your PRs alone: no private review starts by
   itself, the ones in the queue leave it at once, and a running one goes on. **Review now** on a card still runs one.
   On again, each PR of yours new or pushed meanwhile goes in the queue at the next check. Automatic review off stops
   them too.
@@ -384,7 +352,7 @@ never before.
 ## Findings
 
 - Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold **› The fix**. A long fix
-  folds; **Show all** opens it.
+  folds.
 - The critical ones come first, each with the word **critical**.
 - Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 out of scope"*, or
   *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
@@ -395,18 +363,14 @@ never before.
 - A ticket with no criteria, nor its parent: *"ABC-12 has no acceptance criteria · checked against the
   description"*. The review never makes some up.
 - One about the PR's own text says *"description"* (or *"title"*) where a file would be, its fold the suggested text.
-  Edit it on GitHub: the edit gets the next review, as a push does. Its **Copy as prompt** names the PR description
-  in place of a file and line.
+  Edit it on GitHub: the edit gets the next review, as a push does. In a message to your session it names the PR description in place of a
+  file and line.
 - Mark each **Open**, **Done**, **Not relevant** or **Left as is** (a smaller fix taken, settled but not fixed).
   **Fixed locally** shows when the review read your fix in your checkout and you have not pushed it yet (below); the
   push makes it **Done**, and so does a later review pass that reads a head without the problem while nothing is staged.
-- **Copy as prompt** on a finding, or **Copy all as prompt** for the open ones: the findings as text, to paste into a
-  session already open in that repo. It says only what was found: *"Review finding"*, the place, the problem and the
-  suggested fix (several: *"Review findings (2)"*, numbered). It tells the session nothing to do: no fix, test, commit
-  or push steps; that is your session's and your call.
 - **Send to my session** at the left of its row, or **Send all to my session** in the card's bar: the finding (or the open ones)
-  goes to the PR's ticket's Claude session (below) at once, each by its id, in the words of **Copy as prompt**, with the
-  command that answers it (below); also with the PR's Auto-fix off, as a press is yours. The toast says who is told
+  goes to the PR's ticket's Claude session (below) at once, each by its id, with the place, the problem, the
+  suggested fix and the command that answers it (below); also with the PR's Auto-fix off, as a press is yours. The toast says who is told
   (*"api #199: f1 to your session; telling API-12"*). With the PR's Auto-fix on, a finding told by itself shows
   *"sent to API-12 at 20:58"*, muted, in place of Send, until your session answers it; a press meanwhile sends nothing
   (*"Already with your session since 20:58"*), and **Send all to my session** is gone while every open finding waits
@@ -425,7 +389,7 @@ never before.
   reviewers**, under the private review's. Opened: its first comment in full (*"lena · 14:05 · …"*), *"outdated"*
   when GitHub says so, its replies (the newest 3; older ones fold, *"2 earlier replies"*), then one row: its place
   (*"src/db.js:42"*) opening the thread on GitHub, a status box (reads **Mark**; **Open**, **Done**, **Not relevant**, **Left as
-  is**) that marks it here only (nothing changes on GitHub) and **Copy as prompt**. One you started yourself does
+  is**) that marks it here only (nothing changes on GitHub). One you started yourself does
   not show.
 - A teammate's comment in the PR's conversation shows the same way, and so does a review's own text when it says more
   than a few words. In place of a file and line it says *"in the conversation"* or *"in a review"*, and its link opens the
@@ -441,7 +405,6 @@ never before.
 - The card's word counts them with the private review's open findings (*"2 findings"*). A change request outranks
   it: amber *"Changes requested by sam"*, until sam approves or the review is dismissed. A review's lock (*"Reviewing ·
   …"*) is no change request.
-- **Copy all as prompt** takes the open ones too, each with its place and its link.
 - With the PR's own **Auto-fix** on, each new comment goes to the PR's ticket's session (below), once: who, where,
   what it says and its link. Nothing goes for your own comments, a thread you answered or one you marked. With no
   session on the ticket PR Watch starts its own for it at once, as for a finding (below).
@@ -494,7 +457,7 @@ fix session the change through PR Watch, never as its own message: `prw change <
 pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
-- **Fix**, the flow's second step (Auto-fix; on by default; `auto_fix.on`), sends nothing
+- **Auto-fix** (Settings › Automation; on by default; `auto_fix.on`), sends nothing
   itself: on, each card gets its own **Auto-fix** switch, at the left of its bar, with **Auto-push** beside it, also
   with nothing open. A new PR of yours starts with both off, so you read its findings and decide. The PR of a ticket you
   started **Fully automatic** (My tickets, Start) starts with both on, the moment PR Watch first sees it: it is fixed
@@ -526,22 +489,13 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   in a clone of it is on the ticket. A session that claimed the PR, or one you gave it, stays. With the PR's Auto-fix
   on, it is told the open findings with no press, then each new review's result, a mark you set on the card, and each
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
-  name. The card's sentence names it, *"**API-12** **⌄** was told 2 findings at 22:32"* with *"picked by PR Watch"*
+  name. The card's sentence names it, *"**API-12** was told 2 findings at 22:32"* with *"picked by PR Watch"*
   under it, the session's latest request in its name's hover. Another session on the ticket gets nothing, and the
   card says so behind a fold under the sentence: *"1 other on this ticket gets nothing"*. The session's name opens its
-  screen, view only, wherever a card names it. Its menu is the small **⌄** beside it (**API-12 ⌄**, **ABC-123's session ⌄**,
-  or **a session ⌄** while nobody is told) when you have another session to switch to. Under **Switch to:** it lists only your own sessions in a clone of the PR's repo, the ticket's first, then
-  the others, the most recent first. A session PR Watch started is never listed, nor one in another repo. With none, there is
-  no **⌄**, and **Stop telling**, **Tell again** and **Start a new fix session** are in the card's **⋯** menu.
-  A pick asks first: *"Send #199's 2 findings to API-7 instead of API-12?"*, **Send** or **Cancel**. The one you pick is
-  told by every PR of the ticket in that repo from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under
-  it). The menu's last row is **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to
-  that session, not even **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says
-  so once (in actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is
-  the ticket's again.
-- **Two of one name.** Two sessions with the same name each show their folder in the menu (*"API-12 · api-2"*). With
-  the same folder too, each also shows when it opened. A closed window's session, left exiting, is not listed. A
-  session you rename or resume stays the ticket's, under its new name.
+  screen, view only, wherever a card names it. **Stop telling**, **Tell again** and **Start a new fix session** are
+  links on the card. After Stop telling, nothing goes to that session, not even **Send to my session**, until you press
+  **Tell again**. When the ticket's session ends, PR Watch says so once (in actions.log); nothing is told meanwhile,
+  and one that comes back is the ticket's again. A session you rename or resume stays the ticket's, under its new name.
 - **A session claims its PR.** PR Watch's own pick only proposes. The session that works on the PR runs
   `prw claim api 199` (`unclaim` lets it go): from then on the sentence says *"API-12 is on 2 findings"*
   (*"claimed #199 at 14:52"* under it), PR Watch tells it and only it, and never picks another over it. PR Watch takes the claimer to be the
@@ -556,11 +510,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   settled keeps its answer. A teammate's comment told to it counts too, by its label (`c14701`), and its owner line
   shows under the comment; the 20 min stuck clock below covers findings and teammates' comments, not checks. No answer in 10 min: one reminder,
   or, with the PR's Auto-fix on, PR Watch's own session takes the PR (below). In 20 min: the item says *"Stuck 22
-  min: API-12 has not answered · nudged at 15:02 · switch the session above"* in red, the card turns red (*"2
-  findings · stuck 22 min"*), its sentence says *"**API-12 ⌄** has not answered 2 findings for 22 min"*, and you get
+  min: API-12 has not answered · nudged at 15:02"* in red. The card turns red (*"2
+  findings · stuck 22 min"*), its sentence says *"**API-12** has not answered 2 findings for 22 min"*, and you get
   one notification, by your notification settings. Each item gets these once; a finding marked or a check turned
-  green owes nothing. The session's name in the card's sentence is the one place to switch: pick another session
-  there, and the stuck items go to it at once.
+  green owes nothing. **Start a new fix session** on the card hands the work to a session of PR Watch's.
   **Open its window** shows a session PR Watch started. The same clock runs for the review: your session's question
   it has not answered.
 - **A session held by a prompt.** A session that waits at a prompt in its window gets no reminder, and PR Watch does
@@ -571,7 +524,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   Auto-merge.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
   PR""*. Nothing more goes to the session that said no, and PR Watch never picks it for the PR again.
-- **Nobody claimed it.** The card's sentence says *"Your move: 2 findings wait for a session ⌄"*, each open finding
+- **Nobody claimed it.** The card's sentence says *"Your move: 2 findings wait for a session"*, each open finding
   *"Waits for a session"*, and the Not ready row offers **Start a fix session**, or says *"<name> holds it"* while your own session
   holds the ticket. With nothing open, the row is gone. The note under the sentence gives the claim command. With the PR's Auto-fix on and no session on the ticket, PR Watch starts one itself at once, named by its job,
   ticket, repo and PR (`UPL-018-api-199-fix`; started again, `-2`). It follows PR Watch's own fix skill, `pr-fix`, never your own
@@ -590,8 +543,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   for 10 min.
   The row says *"PR Watch's own session fixes this: no session of yours answered in 10 min"* (or *"API-12 ended"*),
   with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
-  comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken;
-  picking it in the session's name menu on the card gives it back. A session PR Watch started is never taken from. A fix
+  comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken. A session PR Watch started is never taken from. A fix
   session that ended with work waiting is started once more, a third never.
 - **Your own work comes first.** When the repo has a **Local folder** and your branch there has commits not on
   GitHub, or its checkout has uncommitted changes, PR Watch's own session does not start and does not push. This
@@ -613,11 +565,10 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 - A reply on the card names the session that ran the reply command, never the one PR Watch told.
 - A message Claude Code holds for your approval (the two sessions run in different permission modes) says
   *"waiting for your approval in API-12"* on that line, with one info in Errors; the next one still goes. One its
-  session did not take within 2 min says *"not delivered"*, with **Tell again** in its name's menu; **Copy as prompt** stays.
-  A message that did not reach the session goes again when it runs in a new window, when you pick another, or on
-  **Tell again**.
-- At a prompt, with the PR's **Auto-fix** on and **Show waiting PRs when you start Claude** on (Settings → Claude
-  Code: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears the open findings once
+  session did not take within 2 min says *"not delivered"*, with a **Tell again** link.
+  A message that did not reach the session goes again when it runs in a new window or on **Tell again**.
+- At a prompt, with the PR's **Auto-fix** on and **Show waiting PRs when you start Claude** on (Settings › AI
+  provider: one hook in `~/.claude/settings.json`), a session on that branch not told yet hears the open findings once
   per review, with the command that answers them, when it is the ticket's session or the ticket has none yet (then
   it becomes it). A Claude Code without session messaging is told only this way. A session on another branch, or
   another one on the ticket, hears nothing.
@@ -636,8 +587,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   and a fix names its folder or diff as a reply does.
 - **The review never asks in its own window**, because nobody reads it: it runs the reply and its marks itself. If
   it asks anyway, the card shows the question at once (*"the review asks: …"*), and **Open terminal** answers it.
-- **A reply reads as written**: its lines, its lists, its code as code blocks. One longer than 6 lines shows its first
-  6 and **Show all**. A diff goes as a file, never in the text: `prw settled api 199 f1 fixed
+- **A reply reads as written**: its lines, its lists, its code as code blocks. One longer than 6 lines folds. A diff goes as a file, never in the text: `prw settled api 199 f1 fixed
   "fixed locally" --diff <file>`. The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
   Show"*, that opens to it; the review gets it whole with the reply. A diff pasted in the text folds the same way.
 - **A failing check takes your session's word too.** `prw settled api 199 check:labeler no-change
@@ -694,15 +644,14 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   fix came with a rebase or your own push) is settled the same way, `prw settled <id> fixed` with nothing staged in a
   clean worktree at that head: the review reads the head again. With nothing staged, a reply that speaks of a change is refused until its change is
   staged in the PR's worktree; a branch that diverged from origin is refused with "rebase onto origin/<branch>". Off: the fixes stay staged for your push, into the PR's one commit.
-- **Push**, the flow's step after Fix (Auto-push; on by default, greyed while Fix is off; `auto_push.on`,
+- **Auto-push** (Settings › Automation; on by default, greyed while Auto-fix is off; `auto_push.on`,
   each flip a line in Activity). Off: no card shows its Auto-push, the settled fixes stay staged for your push
   (*"all agreed · ready to push"*), and PR Watch pushes nothing. On again, each card's Auto-push is as you
   left it.
 - **What needs your call.** A finding gone to you, a teammate's comment your session left to you, or a push only you
   can clear: under the card's state, an
-  amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the top of the page shows **Needs you
-  · 2** (a click opens the first), the menu-bar panel and the icon's count show it too, and each new one notifies
-  you once.
+  amber *"needs your call"* (*"· 2"* for more), the card opens and comes first, the menu-bar panel and the icon's count
+  show it too, and each new one notifies you once.
 - **Review before the push.** Fix in your checkout and push once: when your session says *"fixed locally"* (or its
   Auto-fix had the fix staged), the review reads that work, against the head it reviewed, and answers per finding.
   It reads only the fix your session's reply names: `--folder <path>`, `--diff <file>`, or, for a reply that says
@@ -754,23 +703,19 @@ GitHub is wrong for about a minute after a push, so one read is not enough.
   the PR. Auto-fix takes its conversation up again later.
 - A rebase or a conflict session refused at two checks in a row is listed in **Health**, with the PR and the reason.
 
-- Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
-  is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are, with the suggested resolution when there is
-  one. No fetch, rebase or push steps.
 - The line goes at the next read once the branch has its base's head.
 
 ## Auto-rebase
 
-The **Auto-rebase** switch at the right of the **My PRs** title (off by default; also in Settings → Automation, and in the
-menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
+The **Auto-rebase** switch (Settings › Automation, off by default; also in the menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
 each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
 the repo dismisses approvals on push, it drops them. It is one switch for every repo, with none per repo: it only
 ever rebases your own PRs. Turning it on asks first. Turning it off does not.
 
 - Only your own PRs whose base is main, from a branch of the repo (not a fork); never while its private review runs;
   inside the working hours, not while shut down.
-- It works in a copy pr-watch keeps, never your checkout. It runs the repo's **Auto-rebase check** (its **⋯** in
-  Settings → Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
+- It works in a copy pr-watch keeps, never your checkout. It runs the repo's **Auto-rebase check** (behind its **Details** link in
+  Settings › Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
   overwritten.
 - A PR PR Watch's own session is fixing: its worktree moves to the new head, its changes kept, and the session is
   told. That session never stops the rebase: a rebase stopped in the folder is given up and run again, unless the
@@ -789,7 +734,7 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
 - Its private review follows it. Patches unchanged: no new review; the findings, with your marks, move to the new
   head (their lines moved with main's changes), and the card says *"carried over from 1a2b3c4 after a rebase on main
   a718468"*. Patches changed: one private review, after the quiet wait, that reads only what changed.
-- It skips, in red on the card, with **Copy as prompt** next to it: conflicts (the files named), a failed check (its
+- It skips, in red on the card: conflicts (the files named), a failed check (its
   last lines under **details**), commits by someone else, your local branch with commits not on GitHub, or your
   checkout of it with uncommitted changes. One warning in Errors, one line in the actions log. It tries again only
   once main or the branch moves.
@@ -821,7 +766,7 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
 
 ## Rebase now
 
-**Rebase now** on a card behind main (and on its row in the menu-bar panel) runs the same steps once, now, whatever
+**Rebase now** on a card behind main runs the same steps once, now, whatever
 the switches, the working hours or Manual say. It asks first, with what it will do:
 
 ```
@@ -840,9 +785,9 @@ its own commits onto #199's rebased head"*), whose question says **Base** in pla
 A press that meets a conflict with main starts the conflict session at once, with **Solve conflicts** on or off. That
 session solves the files, and PR Watch finishes the rebase and pushes. A rebase that stopped earlier in the PR's copy
 is given up and run again. A press on a PR with leftover files is refused in red, with no question: *"Leftover files
-block the rebase: Set aside or Keep, in the ⋯ menu"*.
+block the rebase: Set aside or Keep, in the ⋯ menu"*. **Set aside** and **Keep** are links on the card.
 
-**Rebase all behind (3)**, next to the title (and in the panel's my PRs caption), shows while two or more of your PRs
+**Rebase all behind (3)**, under the title, shows while two or more of your PRs
 are behind main: one question lists them all, then they are rebased one after another. The card says **Rebasing…**
 while it runs, then what it did or why not; a line under the title sums the run up for an hour ("1 rebased, 1 not:
 conflicts with main in a.txt (api #147)"). Not for a PR whose private review runs now, a fork's branch or another
@@ -853,13 +798,12 @@ base. Only one Rebase now runs at a time; the automatic one waits for it.
 When a PR waits for an answer from someone outside GitHub, such as a question on Slack, mark it. The PR and every
 open PR of yours stacked on it turn amber, or every PR of yours on the story when you mark the whole story. The
 story's other PRs go on. A held PR is amber: *"Waits for Lena"*, with what for and the link under it (*"which markets count as
-void? · Slack ↗"*). The opened card says it first and has a **Waits** part with **Clear**. The menu-bar panel says
-*"waits for Lena"*. Merge never merges these PRs while the mark is set (*"held: waits for Lena"*). Review, Fix and
+void? · Slack ↗"*). The opened card says it first and has a **Waits** part with **Clear**. Merge never merges these PRs while the mark is set (*"held: waits for Lena"*). Review, Fix and
 Push go on.
 
-- **On the card**: its **⋯** menu, **Waits for someone…**, opens a small form: who, what, a link (optional), and
+- **On the card**: the **Wait for someone** link opens a small form: who, what, a link (optional), and
   what it holds: **This PR and the ones on it** (the default) or **The whole story**. The
-  form is on the Mac only; **Clear** works from the phone too.
+  form is on the Mac only.
 - **From a session or a tool**: `prw wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story]`, and
   `prw unwait <repo> <pr>`. Without `--story` it holds that PR and the PRs on it. PR Watch's messages to your session name both commands. Each one is a line
   in Activity.
@@ -873,7 +817,7 @@ Push go on.
 
 ## Merge
 
-**Merge**, the flow's last step (off by default; `auto_merge.on`, each flip a line in Activity), merges a PR of yours
+**Auto-merge** (Settings › Automation, off by default; `auto_merge.on`, each flip a line in Activity), merges a PR of yours
 by itself at a check, inside the working hours, once it is ready: its base is the repo's main branch, it is
 approved (GitHub's review decision), every check is green, GitHub says it merges cleanly, it is not a draft, and
 nothing is open on its card (no open finding, teammate's comment or call, no private review running or queued).
@@ -919,8 +863,8 @@ The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/
 - The header shows the count, the state summary, and *"private reviews"*, with a **Refresh My PRs** button at the right.
 - Each PR is one row with its mark, title, `#N ↗`, repo, line count, draft tag, age, state word, and *"needs your call"* badge. Point at a row to read its fact.
 - Click a row to open its card in the **Detail** pane.
-- A story, a ticket with two PRs or more and *"No ticket"* fold at a title line. It shows the PR count and who acts first, such as *"You: 2 findings"*, with *"You:"* in amber when a PR needs you. A PR with a finding that holds it back needs you. One whose findings are all already there does not, and its line says so. A long title is cut with "…" to keep these and the ticket link readable. A story lists its own PRs, then a line for each subtask, such as *"API-8 ↗ · Settle its bets"*, with its PRs under it.
-- The window keeps what is open, so a fold stays as you left it, also after a restart. A ticket with one PR is a plain card with no title line.
+- A story and every ticket fold at a title line; *"No ticket"* PRs stay flat. It shows the PR count and who acts first, such as *"You: 2 findings"*, with *"You:"* in amber when a PR needs you. A PR with a finding that holds it back needs you. One whose findings are all already there does not, and its line says so. A long title is cut with "…" to keep these and the ticket link readable. A story lists its own PRs, then a line for each subtask, such as *"API-8 ↗ · Settle its bets"*, with its PRs under it.
+- The window keeps what is open, so a fold stays as you left it, also after a restart. A ticket with one PR has a story head, like any other ticket.
 - A started ticket with no PR yet has no card here and shows on **My tickets**. While Jira is signed out, the PRs are one plain list.
 - The card bar shows the **Auto-fix** and **Auto-push** switches. **Auto-push** stays grey and disabled while **Auto-fix** is off.
 - **Push** and **Mark it ready on GitHub** are blue words in the owner cell of the **Not ready** row that asks for them, "Fixes not pushed" and "It is a draft". `prw` decides when a row has one, and the window sends the press back.
@@ -932,7 +876,7 @@ The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/
 - While a review of your PR runs, its **Review** row has no fold. One thin bar of nine equal parts shows it: green done, blue running, amber when paused, grey to come, and a dim part for a step a private review skips.
 - Under the bar the nine steps are listed: Next check, Queue, Get code, Lock, Ticket, Code, Find, Comments and Verdict. The first three carry their facts, such as *"seen 11:15"*, *"waited 0 s"* and the short head. The running step says its own words and *"working"*, or *"paused"*.
 - **Pause** sits beside **Stop**. Once paused, **Resume** takes the place of **Pause**. **Stop** asks first, *"Stop the review of api #230?"*, and **Cancel** sends nothing. All three work with no network, since they press `prw` and not GitHub. A press says *Pausing…*, *Resuming…* or *Stopping…* at once, dim, until the answer comes.
-- **Open terminal** is a blue word after **Stop** while the review has a session. It shows the session's screen in the **Sessions** pane, for watching only. To type into it, run `prw attach` in your own terminal.
+- **Open terminal** is a blue word after **Stop** while the review has a session. It shows the session's screen in the **Sessions** pane, **View only** at first; **Allow input** lets you type into it.
 - Stopping a PR's fix, conflict, check, or rework session moves the PR to **Stopped**. The card opens by itself until you fold it. It says *"Stopped by you"*, the state it left, and what stays on disk. Auto-fix starts nothing on a **Stopped** PR. **Resume** sits first in blue on the opened card's bar and returns to that state in the same conversation. If **Resume** cannot go on, the card says why and stays **Stopped**.
 - A private review puts nothing on GitHub, so its Lock, Comments and Verdict steps read as skipped, and Lock no longer shows as done.
 - A draft PR of your own gets a private review too, so **Pause**, **Resume** and **Review now** work on it.

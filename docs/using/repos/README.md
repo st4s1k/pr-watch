@@ -5,7 +5,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
 ![Repos: All repos, then api and web, each with its chat button and Auto review switch](repos.png)
 
-In the left sidebar, with **Add repo** and **All repos**.
+**Repos**, a button on the right bar, opens it, with **Add repo** and **All repos**.
 
 - **The name**: a click filters by that repo; **All repos** shows every repo.
 - **The status dot**: green when the repo reads well, amber before its first read, red on a read error.
@@ -16,7 +16,7 @@ In the left sidebar, with **Add repo** and **All repos**.
   [Reviews → On, off, or limited](../../reviews/README.md#automatic-review-on-off-or-limited).
 - **Auto review** on a repo's line: automatic review for this repo alone. Off, its PRs leave the review queue at once
   (a running pass goes on); **Review now** on a card still works.
-- **Auto-rebase** has no switch here: the one at the right of the My PRs title is for every repo, as it rebases only
+- **Auto-rebase** has no switch here: the one in Settings › **Automation** is for every repo, as it rebases only
   your own PRs. [More](../my-prs/README.md#auto-rebase).
 
 Add, remove or rename repos, and add a whole team's repos at once with a team preset: ⚙ Settings →

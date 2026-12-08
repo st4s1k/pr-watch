@@ -7,9 +7,9 @@ to do next without opening GitHub. Back to [Using the dashboard](../README.md) �
 
 ## The bands
 
-From the top, each section lists its PRs newest first (and **In review** puts cards that need you first). Repos mix on **All**. On a repo tab, only that repo shows.
+From the top, each section lists its PRs newest first (and **In review** puts cards that need you first). Repos mix in each band.
 
-Each section folds at its heading. Click the heading or **Fold** at the right to close it. A folded section says how many PRs it holds. **In review** shows **N need you** in amber while any card inside needs you. Other sections show *"· nothing needs you"* or *"· no review yet"* while empty of needs. Each band stays as you left it across restarts.
+Each section folds at its heading. Click the heading, with its caret, to close it. A folded section says how many PRs it holds. **In review** shows **N need you** in amber while any card inside needs you. Other sections show *"· nothing needs you"* or *"· no review yet"* while empty of needs. Each band stays as you left it across restarts.
 
 A teammate's PR sits in the first section it matches:
 
@@ -26,11 +26,11 @@ Each row has one state tag at most on the right of its title line. **Reviewing**
 
 ## The review's stages
 
-No PR row draws them. They show in **Reviewing now**, as one bar of four equal sections under the step written large
-(**Get ready**: Next check, Queue, Get code; **Read**: Lock, Ticket, Code; **Find**: Find, Comments; **Finish**:
-Verdict, Result), and on a row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card)). A section
-fills in proportion to its done steps, green; the running step is blue, the rest grey. Each section has one label, the
-running one blue. The words of the stages below are on the card's line of facts, not under the bar.
+No PR row draws them. They show in **Reviewing now**, as one bar of nine parts under the step written large, with the
+steps listed: **Next check**, **Queue**, **Get code**, **Lock**, **Ticket**, **Code**, **Find**, **Comments** and
+**Verdict**. A row of your own PRs shows them while its review runs ([My PRs](../my-prs/README.md#a-card)). A part
+fills once its step is done, green; the running step is blue, the rest grey. The words of the stages below are on the
+card's line of facts, not under the bar.
 
 An opened card in **Review requested** or **In review** is calm: one surface, its tags and pills, its result line, and one row of links.
 
@@ -43,14 +43,12 @@ An opened card in **Review requested** or **In review** is calm: one surface, it
 | **Next check** | none: the stages start once a check has seen the PR | *"seen 15:10"* |
 | **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
 | **Get code** | *"cloning the repo"*, *"fetching 05cea1e"*, then *"starting the reviewer"*, until its Lock step | the head it read |
-| **Review** | *"Find"*, its six steps listed under the bar | |
-| **Result** | waits while the review runs; then its result joins the line under the row (above) | |
+| **Lock** to **Verdict** | the running step and what it does | done, or skipped with why |
 
 ## A card
 
 - Line 1: a mark, the title, and a green tick or a red cross when its checks passed or failed. An amber dot needs you,
-  a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits. The ⋯ menu is at the
-  right.
+  a blue one is being reviewed, a red diamond waits for the author to fix, a hollow ring waits.
 - Line 2, grey: the repo, the number (a click opens the PR on GitHub), the author, how long ago it last moved ("48
   min"), then the sentence that says why it is here ("James Okafor replied"), or "as of 14:01" when GitHub could not
   be read.
@@ -61,7 +59,7 @@ An opened card in **Review requested** or **In review** is calm: one surface, it
 
 ![A teammate's PR you review: Stages, at Author's turn, with what is done, where it waits and what is left](cards-map.png)
 
-- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address `#api/209/map` opens it too.
+- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages).
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
@@ -70,12 +68,11 @@ An opened card in **Review requested** or **In review** is calm: one surface, it
 - The diagram draws the review pass as four boxes in a row: **Queued**, **Running**, **Paused** and **Ended**.
 - Now is always the card's band, with its owner and since when (*"Author's turn since yesterday 20:27 · the author"*). The history comes from the moves prw keeps; a PR
   that PR Watch met late shows *"Kept from Oct 22"*.
-- On a phone the list stands alone; **The diagram** opens under it.
 
 ## A merged PR
 
 A PR that merged stays on the page for a day (**Merged PRs stay for**, in [Settings, General](../../configuration/general/README.md#merged-prs-stay-for)),
-in **Merged today**, the list at the end of All (and of a repo's tab, its own): a band like the others, its merge
+in **Merged today**, the list at the end of **PR reviews**: a band like the others, its merge
 icon in GitHub's merged violet. One line each, newest first: the title (it opens the PR on GitHub), then *"web #75 ·
 sam · 14:41"*: the repo in bold, its number, who merged it (**you** for you) and when. What merged before today folds
 under *"2 more from yesterday"*. No Review now, no queue, no channel: a merged PR never starts a review and never
@@ -139,11 +136,8 @@ Each fact is a few plain words under the row's sentence. One with ↗ opens what
 ## Its buttons
 
 A card's buttons are blue links on one line under its row, above its folds, with no box around them. Its main
-button comes first: **Review now**, **Queued**, **Go first**, **Approve** or **Stop**. The rare ones are in **⋯** at
-that line's right end: **Open
-terminal**, **Reopen terminal**, **Export** and **End session**. The menu floats over the card and opens upward near
-the window's bottom. Escape or a click outside closes it, and the arrow keys move in it. On a phone the buttons go
-under the switches.
+button comes first: **Review now**, **Queued**, **Go first**, **Approve** or **Stop**. **Export** and **End session** are
+on the session's row in the **Sessions** panel.
 
 - **Review now**, on every card no review runs on or waits for: a full review in the background now, also at a head reviewed before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes ahead of PRs that only came in, starts at once when a worker is free, and runs at any hour. Over the size or daily limit it does not start and says why on the card. On a held **Not reviewed** PR, **Review now** brings it back into **In review**.
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
@@ -164,31 +158,17 @@ under the switches.
 - A card of your own PR lists every found finding in the **Review** part of the **Detail** pane. Each row has the
   severity mark, the title, and the file and line. The header and the Review step count them all. The Fix step counts
   only the ones that hold.
-- **Next ›**, on the first card of Ready for your approval (or of Your turn), and on a card a notification opened:
-  takes you through the PRs that wait for you, one at a time. With one PR waiting there is no round: no Next and no
-  "1 of 1". The order is Ready for your approval, then Your turn,
-  each oldest first, counted when you start. The card you are on is lit and says where you are: **2 of 5 · then Your
-  turn**. A PR that leaves the list on the way is passed over, and a new one joins the end. After the last comes
-  **All seen**, with how many you approved, reviewed and skipped, and **Back to the list**; it says **Nothing left**
-  only when Ready for your approval and Your turn are both empty. Choosing another tab ends the round.
-  A PR a finished round has passed is seen, and so is one you mark with its green **New** label. Under the pointer
-  that label reads **Mark seen**. Next walks only the PRs not seen, and shows again for two or more of them. Before
-  the first round, a PR is new when it was opened in the last 24 hours.
-- **Skip**, on Next's card: goes to the next PR and leaves this one as it is. Nothing changes on GitHub.
-- **Open on GitHub**, on Next's card: opens the PR on GitHub.
-- **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session in the page.
-  Type into it, answer its questions; Esc and Tab go to the session; Close leaves it running.
-- **Reopen terminal**, once that session has closed (on the Mac only): starts the PR's latest review session again,
-  with its memory, so you can ask it about what it reviewed. The terminal's top line says when the PR moved since
-  ("Review of 1a2b3c4 · the PR is now at 5d6e7f8 (2 pushes since)"). A new head always gets a new review: while a
-  newer one runs or waits, the reopened session changes nothing, and the terminal says so with **Reopen** (opens the
-  newer one). It closes by itself as long after your last input as a review's window stays open; **End session**
-  ends it now. When it cannot be reopened, the card says why ("Nothing to reopen: Claude Code no longer has its session").
-- **Export**, in the card's ⋯ and in the terminal: saves the session's whole history as one Markdown file in
+- **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session's screen in
+  the window. It opens **View only**; press **Allow input** to type into it and answer its questions.
+- **Open terminal**, once that session has closed (on the Mac only): starts the PR's latest review session again,
+  with its memory, so you can ask it about what it reviewed. A new head always gets a new review. It closes by itself
+  as long after your last input as a review's window stays open. When it cannot be reopened, the card says why
+  ("Nothing to reopen: Claude Code no longer has its session").
+- **Export**, on the session's row in **Sessions**: saves the session's whole history as one Markdown file in
   `<state_dir>/exports/` and shows it in Finder.
 - **Stop**: ends the review pass now; its claim and lock come off.
-- **End session**, once the review is done (its session stays open for your questions): ends that session early.
-  Nothing changes on GitHub. The terminal has it too, next to its Close (which only closes the terminal).
+- **End session**, on the session's row in **Sessions**, once the review is done (its session stays open for your
+  questions): ends that session early. Nothing changes on GitHub.
 
 The tooltip of a background review has `tmux -L pr-watch attach -t review-web-77`, which opens it in a terminal.
 More: [Reviews → Background review sessions](../../reviews/README.md#background-review-sessions).
@@ -219,4 +199,4 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - The switch follows the [rules](../../configuration/repos-and-rules/README.md#rules) until you set it. Then your setting stays. Off takes a waiting review out of the queue; a running one finishes.
 - While the switch is off, **Review now** asks first. **Review once** runs one full review. **Review and turn Auto review on** also turns the switch on. **Cancel** starts nothing.
 - While the switch is on, **Review now** starts a full review at once.
-- Also in the window: **What it did**, **Stages**, repo tabs, and **Merged today**.
+- Also in the window: **What it did**, **Stages** and **Merged today**. My PRs cards have **Review now** and **Go first** too.

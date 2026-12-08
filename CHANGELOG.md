@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs match the app again
+
+- **Fixed** Updated the docs to match the PR Watch window. Settings opens with the gear and saves each change at once. Usage is its own window. The bars, panels and menu-bar panel are described as they are now.
+
 ### A PR with every finding handled says All handled
 
 - **Changed** On **My PRs**, a reviewed PR whose findings are all handled says **All handled**. A review with no findings

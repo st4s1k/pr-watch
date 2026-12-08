@@ -419,8 +419,9 @@ impl<'a> Under<'a> {
             Pos2::new(x + room.max(0.0), cy + theme::SUB_ROW / 2.0),
         );
         if let Some(line) = self.blocked {
-            let muted = theme::tokens(ui.ctx()).muted;
-            line.show(&mut Self::line_ui(ui, spot, ("ticket-blocked", key)), muted);
+            let mut child = Self::line_ui(ui, spot, ("ticket-blocked", key));
+            child.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
+            line.show(&mut child, theme::tokens(ui.ctx()).muted);
             return;
         }
         if let Some(url) = self.link {

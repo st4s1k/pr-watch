@@ -159,7 +159,7 @@ impl<'a> Shown<'a> {
             "staleMain": pic.stale_main,
             "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
             "pass": card.review.pass_state.as_ref().map(|(state, since)| json!({"state": state, "since": since})),
-            "autoReview": card.auto_review.json(),
+            "autoReview": card.auto_review.json(), "mergeAfter": card.merge.merge_after_line(pic),
         })
     }
 

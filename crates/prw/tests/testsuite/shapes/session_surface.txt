@@ -19,6 +19,7 @@ build prw jira search
 build prw jira text
 build prw jira transition
 build prw libfile
+build prw merge-after
 build prw now
 build prw open
 build prw pr-edit --base --body-file --title
@@ -40,6 +41,7 @@ build prw yield
 check prw check-call
 check prw check-staged
 check prw libfile
+check prw merge-after
 check prw now
 check prw read refs
 check prw report
@@ -48,6 +50,7 @@ check prw writing check
 conflict prw conflicts-call
 conflict prw conflicts-solved
 conflict prw libfile
+conflict prw merge-after
 conflict prw now
 conflict prw read refs
 conflict prw report
@@ -68,6 +71,7 @@ fix prw jira root
 fix prw jira search
 fix prw jira text
 fix prw libfile
+fix prw merge-after
 fix prw net-failed
 fix prw now
 fix prw open
@@ -112,6 +116,7 @@ plan prw jira search
 plan prw jira text
 plan prw jira transition
 plan prw libfile
+plan prw merge-after
 plan prw now
 plan prw question
 plan prw read refs
@@ -179,6 +184,7 @@ prompts-and-skills prw jira sync
 prompts-and-skills prw jira text
 prompts-and-skills prw jira transition
 prompts-and-skills prw libfile
+prompts-and-skills prw merge-after
 prompts-and-skills prw net-failed
 prompts-and-skills prw now
 prompts-and-skills prw now --clear
@@ -324,6 +330,7 @@ review prw jira root
 review prw jira search
 review prw jira text
 review prw libfile
+review prw merge-after
 review prw read code
 review prw read job
 review prw read log

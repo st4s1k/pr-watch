@@ -17,6 +17,8 @@ pub mod jobs;
 pub mod late;
 pub mod lockline;
 pub mod mainred;
+pub mod mergeafter;
+pub mod mergeafterread;
 pub mod moves;
 pub mod named;
 pub mod outcome;

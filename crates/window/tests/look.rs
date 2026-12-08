@@ -1517,3 +1517,21 @@ fn chat_box_picture() {
     std::fs::create_dir_all(&folder).unwrap();
     all.save(Path::new(&folder).join("chat-box.png")).unwrap();
 }
+
+#[test]
+fn reviews_card_merge_after_picture() {
+    let mut world: serde_json::Value =
+        serde_json::from_str(REVIEWS_CARDS_WORLD).expect("a valid reviews cards world");
+    world["band"]["bands"][0]["rows"][0]["card"]["mergeAfter"] = serde_json::json!({
+        "lead": "Merge after ", "key": "API-3310", "url": "https://jira.example/browse/API-3310",
+        "rest": " · Testing", "text": "Merge after API-3310 · Testing", "hover": ""
+    });
+    reviews_shot(
+        "reviews-card-merge-after.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        Box::leak(world.to_string().into_boxed_str()),
+        |app| picked_in_detail(app, "api#212"),
+        |_| {},
+    );
+}

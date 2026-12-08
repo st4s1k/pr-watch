@@ -1,4 +1,5 @@
 use crate::autoreview::AutoReviewLine;
+use crate::blockedline::BlockedLine;
 use crate::did::DidPanel;
 use crate::handsteps::HandSteps;
 use crate::reviewersrow::Reviewers;
@@ -505,6 +506,7 @@ pub struct Card {
     #[serde(flatten)]
     pub auto: CardAuto,
     pub auto_review: Option<AutoReviewLine>,
+    pub merge_after: Option<BlockedLine>,
     pub ticket: Option<String>,
     #[serde(deserialize_with = "null_default")]
     pub plan: Vec<PlanCriterion>,

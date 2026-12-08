@@ -43,6 +43,10 @@ pub enum MinePress {
         ticket: String,
     },
     AfterClear,
+    Reviewers {
+        add: Vec<String>,
+        remove: Vec<String>,
+    },
 }
 
 impl MinePress {
@@ -91,6 +95,9 @@ impl MinePress {
             ),
             MinePress::WaitClear { ticket } => own("/api/waits/clear", json!({"ticket": ticket})),
             MinePress::AfterClear => own("/api/waits/after/clear", json!({})),
+            MinePress::Reviewers { add, remove } => {
+                act("pr-reviewers", json!({"add": add, "remove": remove}))
+            }
         }
     }
 
@@ -108,6 +115,7 @@ impl MinePress {
             MinePress::WaitSet { ticket, .. } => Self::wait_set(ticket),
             MinePress::WaitClear { ticket } => word(format!("wait-clear:{ticket}")),
             MinePress::AfterClear => word("after-clear".to_string()),
+            MinePress::Reviewers { .. } => word("reviewers".to_string()),
         }
     }
 
@@ -135,6 +143,8 @@ impl MinePress {
             MinePress::TeamPost { .. } => "Posting\u{2026}",
             MinePress::WaitSet { .. } => "Setting the wait\u{2026}",
             MinePress::WaitClear { .. } | MinePress::AfterClear => "Clearing\u{2026}",
+            MinePress::Reviewers { add, .. } if add.is_empty() => "Taking off\u{2026}",
+            MinePress::Reviewers { .. } => "Asking\u{2026}",
         };
         Some(Intent::Words(words))
     }

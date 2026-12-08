@@ -122,6 +122,9 @@ impl Steer {
             }
             ButtonWord::TakeWatcher | ButtonWord::PauseNoteSeen => Err("it does nothing any more"),
             ButtonWord::ProviderNoteSeen => Err("a notice, not a card's move"),
+            ButtonWord::PrReviewers => {
+                Err("`prw pr-edit` adds and takes off reviewers from a session")
+            }
             ButtonWord::EndRogue => Err(
                 "it ends a session's window, and Stop and Resume wait for the topic session-no-end",
             ),

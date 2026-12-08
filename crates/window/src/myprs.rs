@@ -1,6 +1,7 @@
 use crate::autoreview::AutoReviewLine;
 use crate::did::DidPanel;
 use crate::handsteps::HandSteps;
+use crate::reviewersrow::Reviewers;
 use crate::sessions::Watch;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
@@ -518,6 +519,7 @@ pub struct Card {
     pub did: Option<DidPanel>,
     pub hand: Option<HandSteps>,
     pub ticket_claim: Option<TicketClaim>,
+    pub reviewers: Option<Reviewers>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

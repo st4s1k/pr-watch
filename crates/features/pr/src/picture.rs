@@ -416,6 +416,40 @@ impl Picture {
         self.head.as_ref().map_or("", CommitSha::as_str)
     }
 
+    pub fn reviewers_changed(
+        ctx: &mut Ctx,
+        key: &str,
+        added: &[String],
+        removed: &[String],
+    ) -> Result<(), Failure> {
+        Self::rewrite(ctx, key, |ctx, picture| {
+            let at = prw_types::clock::stamp(ctx.now);
+            for (logins, removed) in [(added, false), (removed, true)] {
+                for login in logins {
+                    let listed = picture
+                        .requested
+                        .iter()
+                        .any(|one| one.eq_ignore_ascii_case(login));
+                    if listed != removed {
+                        continue;
+                    }
+                    picture
+                        .requested
+                        .retain(|one| !one.eq_ignore_ascii_case(login));
+                    if !removed {
+                        picture.requested.push(login.clone());
+                    }
+                    picture.asks.push(AskEvent {
+                        login: login.clone(),
+                        at: at.clone(),
+                        removed,
+                    });
+                }
+            }
+            Ok(true)
+        })
+    }
+
     pub fn stale_main_red(&self) -> bool {
         self.stale_main
             .as_ref()
@@ -626,6 +660,15 @@ impl Picture {
 
     pub fn news(&self) -> Vec<String> {
         self.told().names()
+    }
+
+    pub fn approved_by(&self, login: &str) -> bool {
+        self.reviews
+            .iter()
+            .rfind(|review| {
+                review.by.eq_ignore_ascii_case(login) && VERDICTS.contains(&review.state.as_str())
+            })
+            .is_some_and(|review| review.state == "APPROVED" && review.head == self.head)
     }
 
     pub fn my_last_review(&self) -> Option<&Review> {

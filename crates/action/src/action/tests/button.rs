@@ -58,6 +58,11 @@ fn bare(word: ButtonWord) -> Button<'static> {
         ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(none())),
         ButtonWord::PrStop => Button::PrStop(none()),
         ButtonWord::PrResume => Button::PrResume(none()),
+        ButtonWord::PrReviewers => Button::PrReviewers {
+            pr: none(),
+            add: vec![],
+            remove: vec![],
+        },
         ButtonWord::ReviewNow | ButtonWord::ReviewMine => Button::Review(ReviewButton::Now(none())),
         ButtonWord::PrAutoReview => Button::Review(ReviewButton::AutoReview {
             pr: none(),

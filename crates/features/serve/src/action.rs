@@ -96,6 +96,7 @@ impl Buttons {
             | Button::MergeAgain(_)
             | Button::PrStop(_)
             | Button::PrResume(_)
+            | Button::PrReviewers { .. }
             | Button::Fix(_) => Self::off_thread(app, request).await,
             Button::TakeWatcher => {
                 Self::retired("the check loop runs in this prw: nothing to move")

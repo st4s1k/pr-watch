@@ -2,6 +2,7 @@ use prw_core::git::{Failed, MockGit};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::pr::Pr;
+use prw_store::pushoutcome::PushOutcome;
 
 use crate::post::Post;
 use crate::pushworld::{picture, World, BRANCH, KEY, NOW};
@@ -134,4 +135,35 @@ fn a_staged_message_with_nothing_else_staged_is_staged_not_no_push() {
     let staged = stage(&mut world, &git).unwrap();
     assert_ne!(staged.outcome, "no_push");
     assert!(world.staged_heads(KEY).is_some());
+}
+
+#[test]
+fn a_stage_refused_before_the_push_keeps_it_as_the_push_outcome() {
+    let mut world = World::new("stage-no-job");
+    world.pr(KEY, Pr::InReview, picture("aaaa111"));
+    let mut git = MockGit::new();
+    git.expect_expanded_url().returning(|_| None);
+    let why = stage(&mut world, &git).err().unwrap().line;
+    assert!(why.starts_with("no fix job runs on orders#167"), "{why}");
+    let kept = PushOutcome::of(world.ctx(NOW).conn, KEY).map(|one| (one.word, one.why));
+    assert_eq!(kept, Some(("push_refused".to_string(), why)));
+}
+
+#[test]
+fn a_stage_held_by_your_checkout_keeps_no_push_outcome() {
+    let mut world = fixing("stage-held");
+    prw_store::keep::Keep::on(&world.conn)
+        .put_switch(KEY, "auto_push", true)
+        .unwrap();
+    let mut git = MockGit::new();
+    git.expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
+    git.expect_staged().returning(|_| true);
+    git.expect_resolve().returning(|_, _| None);
+    git.expect_worktrees()
+        .returning(|dir| vec![(dir.into(), Some(format!("refs/heads/{BRANCH}")))]);
+    git.expect_rebasing_branch().returning(|_| None);
+    git.expect_clean().returning(|_| false);
+    assert_eq!(stage(&mut world, &git).unwrap().outcome, "held");
+    assert_eq!(PushOutcome::of(world.ctx(NOW).conn, KEY), None);
 }

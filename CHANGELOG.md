@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat hears how a push it waits for ends
+- **Fixed** A chat that says it acts after a push now does that step after PR Watch pushes the PR. This holds also
+  when its session ended in between.
+- **Fixed** When PR Watch does not push, the chat's thread says why. It also says the step is not done.
+- **Added** `prw chat <id> say "<text>" --after-push <repo#n>` leaves such a step with PR Watch.
+
 ### PR reviews puts a teammate's PR in the first section it matches, and a tag names its state
 
 - **Changed** PR reviews now puts each teammate's PR in the first matching section: `Review requested`, `In review`, `Approved`, `Draft`, `Not reviewed`, or `Merged today`.

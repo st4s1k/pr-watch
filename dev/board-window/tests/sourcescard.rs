@@ -2,6 +2,7 @@ use crate::common;
 use common::{card, choose, fold, picture, running, saved, set, settle, wait_for, H, WIDE};
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::Recorder;
 use serde_json::Value;
 
@@ -16,14 +17,73 @@ fn open(read: Value, rec: &Recorder) -> H {
     h
 }
 
+const LEFT_OUT: Step = Step::Agy(Pool::Claude, Way::Api);
+
+fn plan_without_one() -> Value {
+    let mut r = saved();
+    set(&mut r, |s| s.orders.plan.retain(|step| *step != LEFT_OUT));
+    r
+}
+
+fn dropdowns(h: &H, label: &str) -> usize {
+    h.query_all(By::new().label(label).role(Role::ComboBox))
+        .count()
+}
+
+#[test]
+fn with_six_steps_a_table_has_no_add_step_row() {
+    let h = open(saved(), &Recorder::new());
+    for stage in ["Plan", "Build"] {
+        assert_eq!(
+            h.query_all(By::new().label_contains(&format!("{stage} add step")))
+                .count(),
+            0,
+            "{stage}"
+        );
+    }
+    let h = open(plan_without_one(), &Recorder::new());
+    assert_eq!(dropdowns(&h, "Plan add step"), 1);
+    assert_eq!(dropdowns(&h, "Build add step"), 0);
+}
+
+#[test]
+fn the_add_step_menu_holds_only_the_sources_not_in_the_table() {
+    let mut h = open(plan_without_one(), &Recorder::new());
+    let add = h.get_by_label("Plan add step").rect();
+    h.get_by_label("Plan add step").click();
+    settle(&mut h);
+    let offered: Vec<String> = h
+        .query_all(By::new())
+        .filter(|n| {
+            let label = n.accesskit_node().label();
+            Step::ALL
+                .iter()
+                .any(|step| label.as_deref() == Some(step.label()))
+        })
+        .filter(|n| n.accesskit_node().role() != Role::Label && n.rect().min.y > add.min.y)
+        .filter_map(|n| n.accesskit_node().label())
+        .collect();
+    assert_eq!(offered, [LEFT_OUT.label()]);
+}
+
+#[test]
+fn a_step_shows_its_source_as_plain_text_with_no_dropdown() {
+    let h = open(saved(), &Recorder::new());
+    for stage in ["Plan", "Build"] {
+        for i in 1..=6 {
+            let name = format!("{stage} step {i} source");
+            assert_eq!(dropdowns(&h, &name), 0, "{name}");
+            assert!(h.get_by_label(&name).value().is_some(), "{name}");
+        }
+    }
+}
+
 #[test]
 fn add_remove_and_move_presses_run_set_order() {
     let rec = Recorder::new();
-    let mut h = open(saved(), &rec);
+    let mut h = open(plan_without_one(), &rec);
     choose(&mut h, "Plan add step", "Antigravity Claude API");
     wait_for(&mut h, &rec, 1);
-    choose(&mut h, "Build step 2 source", "Claude subscription");
-    wait_for(&mut h, &rec, 2);
     let frame = card(&h, "SOURCES").frame;
     let press = |h: &mut H, step: &str, name: &str| {
         let row = h.get_by_label(&format!("{step} source")).rect();
@@ -35,16 +95,15 @@ fn add_remove_and_move_presses_run_set_order() {
             .click();
     };
     press(&mut h, "Plan step 1", "Move down");
-    wait_for(&mut h, &rec, 3);
+    wait_for(&mut h, &rec, 2);
     press(&mut h, "Plan step 2", "Move up");
-    wait_for(&mut h, &rec, 4);
+    wait_for(&mut h, &rec, 3);
     press(&mut h, "Plan step 2", "Remove step");
-    wait_for(&mut h, &rec, 5);
+    wait_for(&mut h, &rec, 4);
     assert_eq!(
         rec.calls(),
         [
             "set-order plan add antigravity-claude-api",
-            "set-order build source 2 subscription",
             "set-order plan down 1",
             "set-order plan up 2",
             "set-order plan remove 2",
@@ -81,7 +140,7 @@ fn the_order_tables_hold_the_six_sources_with_no_model_column() {
         "Antigravity Claude API",
         "Antigravity Gemini API",
     ];
-    let mut h = open(saved(), &Recorder::new());
+    let h = open(saved(), &Recorder::new());
     for stage in ["Plan", "Build"] {
         for (i, label) in labels.iter().enumerate() {
             assert_eq!(
@@ -100,23 +159,35 @@ fn the_order_tables_hold_the_six_sources_with_no_model_column() {
             "no Model column"
         );
     }
+}
+
+#[test]
+fn the_add_step_menu_lists_the_six_sources_in_order_when_the_table_is_empty() {
+    let mut r = saved();
+    set(&mut r, |s| s.orders.plan.clear());
+    let mut h = open(r, &Recorder::new());
     let add = h.get_by_label("Plan add step").rect();
     h.get_by_label("Plan add step").click();
     settle(&mut h);
-    let at: Vec<f32> = labels
+    let at: Vec<f32> = Step::ALL
         .iter()
-        .map(|label| {
-            h.query_all(By::new().label(label))
+        .map(|step| {
+            h.query_all(By::new().label(step.label()))
                 .filter(|n| n.accesskit_node().role() != Role::Label && n.rect().min.y > add.min.y)
                 .map(|n| n.rect().min.y)
                 .next()
-                .unwrap_or_else(|| panic!("no {label} in the dropdown"))
+                .unwrap_or_else(|| panic!("no {} in the dropdown", step.label()))
         })
         .collect();
     assert!(
         at.windows(2).all(|pair| pair[0] < pair[1]),
         "the six labels in order: {at:?}"
     );
+}
+
+#[test]
+fn the_sources_card_with_one_source_to_add() {
+    let mut h = open(plan_without_one(), &Recorder::new());
     h.get_by_label("Plan add step").click();
     settle(&mut h);
     let frame = card(&h, "SOURCES").frame;

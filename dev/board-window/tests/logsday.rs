@@ -1,7 +1,7 @@
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
-use prw_dev::control::logs::LogDay;
+use prw_dev::control::logs::{DaySpans, LogDay};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -121,6 +121,9 @@ fn archives_past_the_keep_days_go() {
     for day in ["2026-10-20", "2026-10-21", "2026-10-22"] {
         fs::write(archive.join(format!("queue-{day}.log.gz")), "x").unwrap();
     }
+    for day in ["2026-10-21", "2026-10-22"] {
+        fs::write(archive.join(format!("trace-{day}.log.gz")), "x").unwrap();
+    }
     LogDay {
         tools: &t,
         now: &now(),
@@ -129,10 +132,10 @@ fn archives_past_the_keep_days_go() {
     .unwrap();
     assert_eq!(
         names(&archive),
-        ["queue-2026-10-22.log.gz"],
+        ["queue-2026-10-22.log.gz", "trace-2026-10-22.log.gz"],
         "8 days old goes with keep 7, 7 days old stays"
     );
-    assert!(said(&t).contains("removed 2 old files"), "{}", said(&t));
+    assert!(said(&t).contains("removed 3 old files"), "{}", said(&t));
     let t = tools("keep-10");
     let archive = t.join("state/archive");
     fs::create_dir_all(&archive).unwrap();
@@ -199,4 +202,32 @@ fn old_session_files_go_and_a_txt_sid_stays_28_days() {
     );
     assert_eq!(names(&s.join("a")), ["new.txt"]);
     assert!(said(&t).contains("removed 3 old files"), "{}", said(&t));
+}
+
+#[test]
+fn the_trace_moves_with_the_logs_and_its_text_is_handed_over() {
+    let t = tools("trace");
+    aged(&t.join("state/trace.log"), "a span\n", 1);
+    let rotate = || {
+        LogDay {
+            tools: &t,
+            now: &now(),
+        }
+        .rotate()
+        .unwrap()
+    };
+    assert_eq!(
+        rotate(),
+        Some(DaySpans {
+            day: "2026-10-28".into(),
+            text: "a span\n".into()
+        })
+    );
+    assert_eq!(names(&t.join("state/archive")), ["trace-2026-10-28.log"]);
+    assert_eq!(
+        fs::read_to_string(t.join("state/trace.log")).unwrap(),
+        "",
+        "the trace is there again, empty"
+    );
+    assert_eq!(rotate(), None, "once a day");
 }

@@ -10,7 +10,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::SystemTime;
 
-const STATE_LOGS: [&str; 7] = [
+const TRACE: &str = "trace.log";
+const STATE_LOGS: [&str; 8] = [
+    TRACE,
     "queue.log",
     "live.log",
     "flaky.log",
@@ -22,6 +24,12 @@ const STATE_LOGS: [&str; 7] = [
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 const SID_DAYS: i64 = 28;
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct DaySpans {
+    pub day: String,
+    pub text: String,
+}
 
 #[derive(Clone, Copy)]
 pub struct LogDay<'a> {
@@ -137,7 +145,7 @@ impl LogDay<'_> {
             .at(name)
     }
 
-    pub fn rotate(&self) -> Result<(), Error> {
+    pub fn rotate(&self) -> Result<Option<DaySpans>, Error> {
         let LogDay { tools, now } = *self;
         let (state, archive) = (
             DevHome::of(tools).join("state"),
@@ -149,11 +157,11 @@ impl LogDay<'_> {
         );
         let marked = || fs::read_to_string(&marker).unwrap_or_default().trim() == today;
         if marked() {
-            return Ok(());
+            return Ok(None);
         }
         files::with_lock(&state.join(".logs.lock.d"), || {
             if marked() {
-                return Ok(());
+                return Ok(None);
             }
             let yesterday = now.date().saturating_sub(Span::new().days(1)).to_string();
             for file in files::names(&archive)
@@ -163,6 +171,7 @@ impl LogDay<'_> {
                 Self::compress(&archive, file)?;
             }
             let mut moved = 0;
+            let mut spans = None;
             for name in STATE_LOGS {
                 let Ok(m) = fs::metadata(state.join(name)) else {
                     continue;
@@ -176,6 +185,13 @@ impl LogDay<'_> {
                 } else {
                     yesterday.clone()
                 };
+                if name == TRACE {
+                    spans = Some(DaySpans {
+                        text: String::from_utf8_lossy(&fs::read(state.join(name)).at(name)?)
+                            .into_owned(),
+                        day: day.clone(),
+                    });
+                }
                 Self::move_log(
                     &state,
                     &archive,
@@ -225,7 +241,7 @@ impl LogDay<'_> {
                 tools,
                 &format!("logs: moved {moved} to archive, removed {removed} old files"),
             );
-            Ok(())
+            Ok(spans)
         })?
     }
 }

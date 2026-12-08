@@ -3,7 +3,7 @@
 Every problem pr-watch ran into, once each, with what to do, and a health check of every part. Open it when the
 chip is not green. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![Errors: the health check on top, then an error and a warning, each with its fix](errors.png)
+![Errors: the health check on top, then a critical error with its fix, and a warning](errors.png)
 
 **Errors**, in the window status bar, opens an **Errors** tab. It shows a count while some are open, red when one is an error or critical.
 

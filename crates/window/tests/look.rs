@@ -134,35 +134,12 @@ fn add_repo_picture() {
 
 #[test]
 fn settings_github_picture() {
-    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
-        return;
-    };
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("look-settings-github.json");
-    let _ = std::fs::remove_file(&layout);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(
-                layout,
-                Box::new(served(world(), TICKETS_WORLD, REVIEWS_WORLD)),
-            );
-            app.focus_pane(Pane::Settings);
-            app.state.settings.access = Some(Access {
-                ok: true,
-                message: "GitHub access is fine. 2 repos read.".into(),
-                fields: std::collections::BTreeMap::new(),
-                lines: Vec::new(),
-            });
-            app
-        });
-    harness.run_steps(3);
-    let image = harness.render().expect("draw the window");
-    std::fs::create_dir_all(&folder).unwrap();
-    image
-        .save(Path::new(&folder).join("settings-github.png"))
-        .unwrap();
+    pane_shot(
+        "settings-github.png",
+        Pane::Settings,
+        access_checked,
+        |_| {},
+    );
 }
 
 #[test]
@@ -195,11 +172,7 @@ fn settings_jira_signed_out_picture() {
 }
 
 fn tickets_picture(tickets: &'static str, picture: &str, opened: &'static [&str]) {
-    tickets_shot(tickets, picture, move |app| {
-        for key in opened {
-            app.state.folds.keep(&Folds::ticket(key), true);
-        }
-    });
+    tickets_shot(tickets, picture, move |app| open_tickets(app, opened));
 }
 
 fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut App) + 'static) {
@@ -276,6 +249,38 @@ fn ticket_start_picture() {
     });
 }
 
+pub(crate) fn middle_closed(app: &mut App) {
+    app.close_pane(Pane::List);
+    app.close_pane(Pane::Detail);
+}
+
+pub(crate) fn recent_alone(app: &mut App) {
+    for pane in [Pane::List, Pane::Detail, Pane::Logs, Pane::Sessions] {
+        app.close_pane(pane);
+    }
+}
+
+pub(crate) fn open_tickets(app: &mut App, keys: &[&str]) {
+    for key in keys {
+        app.state.folds.keep(&Folds::ticket(key), true);
+    }
+}
+
+pub(crate) fn access_checked(app: &mut App) {
+    app.state.settings.access = Some(Access {
+        ok: true,
+        message: "GitHub access is fine. 2 repos read.".into(),
+        fields: std::collections::BTreeMap::new(),
+        lines: Vec::new(),
+    });
+}
+
+pub(crate) fn update_open(app: &mut App) {
+    let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
+    app.state.update.answer = Some(line);
+    app.state.update.open();
+}
+
 fn pane_shot(
     picture: &str,
     pane: Pane,
@@ -318,7 +323,7 @@ fn reviews_shot(
     save_picture(&mut harness, Path::new(&folder), picture);
 }
 
-fn pane_window_with(
+pub(crate) fn pane_window_with(
     picture: &str,
     pane: Pane,
     size: eframe::egui::Vec2,
@@ -359,27 +364,29 @@ fn pane_window(
     )
 }
 
-const ERRORS_SIZE: eframe::egui::Vec2 = eframe::egui::vec2(1600.0, 1200.0);
+pub(crate) const TALL_SIZE: eframe::egui::Vec2 = eframe::egui::vec2(1600.0, 1200.0);
 
-fn errors_alone(set_up: impl FnOnce(&mut App) + 'static) -> impl FnOnce(&mut App) + 'static {
+pub(crate) fn tall_bottom(
+    set_up: impl FnOnce(&mut App) + 'static,
+) -> impl FnOnce(&mut App) + 'static {
     move |app| {
-        app.frame.sizes.bottom = PanelSizes::bottom_limit(ERRORS_SIZE.y);
+        app.frame.sizes.bottom = PanelSizes::bottom_limit(TALL_SIZE.y);
         set_up(app);
     }
 }
 
-fn errors_set_up(app: &mut App) {
+pub(crate) fn errors_set_up(app: &mut App) {
     app.state.errors.resolved_open = true;
     app.state.errors.details.insert("e1".into());
 }
 
 #[test]
 fn errors_window_reads_the_panel_and_holds_each_open_error() {
-    let set_up = errors_alone(errors_set_up);
+    let set_up = tall_bottom(errors_set_up);
     let harness = pane_window(
         "errors-rows.png",
         Pane::Errors,
-        ERRORS_SIZE,
+        TALL_SIZE,
         REVIEWS_WORLD,
         set_up,
     );
@@ -398,13 +405,7 @@ fn errors_shot(
     set_up: impl FnOnce(&mut App) + 'static,
     press: impl FnOnce(&mut Harness<'static, App>),
 ) {
-    sized_shot(
-        picture,
-        Pane::Errors,
-        ERRORS_SIZE,
-        errors_alone(set_up),
-        press,
-    );
+    sized_shot(picture, Pane::Errors, TALL_SIZE, tall_bottom(set_up), press);
 }
 
 #[test]
@@ -432,10 +433,7 @@ fn logs_picture() {
         "logs.png",
         Pane::Logs,
         eframe::egui::vec2(1600.0, 440.0),
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |harness| {
             let logs = &mut harness.state_mut().state.logs;
             logs.scroll.to = Some(60.0);
@@ -450,10 +448,7 @@ fn reviews_picture() {
         "reviews.png",
         Pane::Reviews,
         eframe::egui::vec2(1600.0, 900.0),
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |_| {},
     );
 }
@@ -546,10 +541,7 @@ fn sessions_picture() {
         "sessions.png",
         Pane::Sessions,
         eframe::egui::vec2(1600.0, 640.0),
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |_| {},
     );
 }
@@ -566,10 +558,7 @@ fn sessions_stop_picture() {
         Pane::Sessions,
         eframe::egui::vec2(1600.0, 640.0),
         feed,
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
     );
     harness.run_steps(6);
     save_picture(&mut harness, Path::new(&folder), "sessions-stop.png");
@@ -581,10 +570,7 @@ fn review_queue_picture() {
         "review-queue.png",
         Pane::Queue,
         eframe::egui::vec2(1600.0, 640.0),
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |_| {},
     );
 }
@@ -636,10 +622,7 @@ fn session_screen_picture() {
     pane_shot(
         "session-screen.png",
         Pane::Sessions,
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |harness| {
             harness.get_by_label_contains("api #212 · review").click();
         },
@@ -955,12 +938,9 @@ fn my_tickets_stages_picture() {
     tickets_picture(STAGES_TICKETS_WORLD, "my-tickets-stages.png", &["API-212"]);
 }
 
-fn update_shot(picture: &str, size: eframe::egui::Vec2, line: UpdateLine, open: bool) {
+fn update_shot(picture: &str, size: eframe::egui::Vec2, line: UpdateLine) {
     pane_shot_over(picture, size, move |app| {
         app.state.update.answer = Some(line);
-        if open {
-            app.state.update.open();
-        }
     });
 }
 
@@ -993,12 +973,7 @@ fn pane_shot_over(
 #[test]
 fn update_line_picture() {
     let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
-    update_shot(
-        "update-line.png",
-        eframe::egui::vec2(1600.0, 360.0),
-        line,
-        false,
-    );
+    update_shot("update-line.png", eframe::egui::vec2(1600.0, 360.0), line);
 }
 
 #[test]
@@ -1008,22 +983,15 @@ fn update_button_picture() {
         why: None,
         ..UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture")
     };
-    update_shot(
-        "update-button.png",
-        eframe::egui::vec2(1600.0, 360.0),
-        line,
-        false,
-    );
+    update_shot("update-button.png", eframe::egui::vec2(1600.0, 360.0), line);
 }
 
 #[test]
 fn update_dialog_picture() {
-    let line = UpdateLine::parse(UPDATE_WORLD).expect("valid update line world fixture");
-    update_shot(
+    pane_shot_over(
         "update-dialog.png",
         eframe::egui::vec2(1600.0, 760.0),
-        line,
-        true,
+        update_open,
     );
 }
 
@@ -1182,11 +1150,7 @@ fn recent_picture() {
         "recent.png",
         Pane::Recent,
         eframe::egui::vec2(1400.0, 560.0),
-        |app| {
-            for pane in [Pane::List, Pane::Detail, Pane::Logs, Pane::Sessions] {
-                app.close_pane(pane);
-            }
-        },
+        recent_alone,
         |_| {},
     );
 }
@@ -1313,10 +1277,7 @@ fn reviews_stages_picture() {
         Pane::Reviews,
         eframe::egui::vec2(1600.0, 900.0),
         REVIEWS_CARDS_WORLD,
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |harness| {
             harness
                 .query_all_by_label("Stages")
@@ -1349,10 +1310,7 @@ fn review_queue_raise_picture() {
         "review-queue-raise.png",
         Pane::Queue,
         eframe::egui::vec2(1600.0, 640.0),
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |harness| {
             harness.get_by_label("PR reviews: one more worker").click();
         },
@@ -1365,10 +1323,7 @@ fn settings_uninstall_picture() {
         "settings-uninstall.png",
         Pane::Settings,
         eframe::egui::vec2(1600.0, 700.0),
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-        },
+        middle_closed,
         |harness| {
             harness.get_by_label("Uninstall PR Watch").click();
         },

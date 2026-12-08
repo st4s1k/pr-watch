@@ -3,7 +3,7 @@
 What reviews next, and in which order, and how many workers review side by side; look here to know when yours starts.
 Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![The review queue: a PR sent by Review now first, then a new PR, then your own in private](review-queue.png)
+![The review queue: a review running and a paused one, then the PRs that wait, then your own in private](review-queue.png)
 
 The **Review queue** panel, above Repos. Two queues: **PR reviews** (other people's PRs) and **My PRs** (private
 reviews of yours). Each has its own workers: one worker is one PR's whole review flow (its review, fix, conflict and check

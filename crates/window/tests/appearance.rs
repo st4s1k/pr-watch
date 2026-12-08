@@ -356,13 +356,24 @@ fn each_list_holds_its_own_sides_themes_only() {
 fn frame_in(scheme: &Scheme) -> RgbaImage {
     let mode = if scheme.dark { Mode::Dark } else { Mode::Light };
     let name = format!("frame-{}.json", scheme.id);
-    let mut window = open(
-        &name,
-        Some(look(mode, scheme.id, scheme.id)),
-        Ok(ok()),
-        false,
-    );
+    let look = look(mode, scheme.id, scheme.id);
+    let mut window = open(&name, Some(look), Ok(ok()), false);
     window.harness.render().expect("draw the window")
+}
+
+pub(crate) fn sheet_of_themes(draw: impl Fn(&Scheme) -> RgbaImage) -> RgbaImage {
+    let (cols, wide, high) = (3u32, 800u32, 450u32);
+    let rows = u32::try_from(Scheme::ALL.len())
+        .unwrap_or(u32::MAX)
+        .div_ceil(cols);
+    let mut sheet = RgbaImage::new(cols * wide, rows * high);
+    for (i, scheme) in Scheme::ALL.iter().enumerate() {
+        let small = imageops::resize(&draw(scheme), wide, high, imageops::FilterType::Triangle);
+        let i = u32::try_from(i).unwrap_or(u32::MAX);
+        let (x, y) = (i % cols * wide, i / cols * high);
+        imageops::overlay(&mut sheet, &small, i64::from(x), i64::from(y));
+    }
+    sheet
 }
 
 #[test]
@@ -370,20 +381,8 @@ fn themes_all_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let (cols, wide, high) = (3u32, 800u32, 450u32);
-    let rows = u32::try_from(Scheme::ALL.len())
-        .unwrap_or(u32::MAX)
-        .div_ceil(cols);
-    let mut sheet = RgbaImage::new(cols * wide, rows * high);
-    for (i, scheme) in Scheme::ALL.iter().enumerate() {
-        let picture = frame_in(scheme);
-        let small = imageops::resize(&picture, wide, high, imageops::FilterType::Lanczos3);
-        let i = u32::try_from(i).unwrap_or(u32::MAX);
-        let (x, y) = (i % cols * wide, i / cols * high);
-        imageops::overlay(&mut sheet, &small, i64::from(x), i64::from(y));
-    }
     std::fs::create_dir_all(&folder).unwrap();
-    sheet
+    sheet_of_themes(frame_in)
         .save(Path::new(&folder).join("themes-all.png"))
         .unwrap();
 }

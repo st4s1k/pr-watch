@@ -21,6 +21,11 @@ fn told(change: impl FnOnce(&mut Value)) -> Told {
 
 fn shown(name: &str, prw: Watching, draft: bool) -> Harness<'static, App> {
     let mut harness = window(name, prw);
+    show_chat(&mut harness, draft);
+    harness
+}
+
+pub(crate) fn show_chat(harness: &mut Harness<'static, App>, draft: bool) {
     if !draft {
         harness.state_mut().close_pane(Pane::List);
     }
@@ -32,7 +37,6 @@ fn shown(name: &str, prw: Watching, draft: bool) -> Harness<'static, App> {
         harness.state_mut().focus_pane(Pane::Chat);
         harness.run_steps(8);
     }
-    harness
 }
 
 fn save(harness: &mut Harness<'static, App>, folder: &Path, name: &str) {

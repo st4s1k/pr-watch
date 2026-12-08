@@ -3,7 +3,7 @@
 The full record, line by line: what the watcher saw on GitHub, what pr-watch did under your name, and every error. Read
 it for the exact history of a PR. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![The Logs sheet at its Events tab: by day, a row per event](logs.png)
+![Logs at Events: a row per event, by day](logs.png)
 
 **Logs**, in the status bar or **View › Show Logs**, opens the Logs pane with **Events** and **Errors** (also from
 **Logs** in the menu-bar panel). The line under its title names the file the open tab reads. Every tab shows the newest

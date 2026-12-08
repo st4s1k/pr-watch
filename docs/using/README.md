@@ -60,7 +60,7 @@ your own included. Only a plan, build or chat session answers it. A new Jira com
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
 sprint as it is: the sprint is never moved.
-![A story's card on My tickets: its subtasks, one picked](my-tickets.png)
+![My tickets: a story with its subtasks and their PRs](my-tickets.png)
 Clicking a row or a subtask shows its ticket in the **Detail** pane, and its row turns light blue (a row that is open keeps its look).
 Detail shows the key, title, status and priority, then **Stages** (when a step is kept) and **Chat**.
 **Expand** sits in its top-right corner. Under them come the assignee, type, sprint, points, parent, decisions, description and comments, newest last.
@@ -82,7 +82,7 @@ with the list and the picture of the steps. A tap on a row says when, by whom an
 ticket's PRs, each a link that opens that PR's map in the same window, with **‹** back. A story's **Stages** lists its subtasks,
 each with its step and since when (*"not started"* when it has none); a tap opens that subtask's map. The picture puts each
 subtask's key under the step it is in.
-![A ticket's Stages, Where it is: Reading, Planning and Plan ready done, Building now, four steps to go](my-tickets-map.png)
+![A ticket's Stages: Reading, Planning, Building and Testing done, PR open now, two steps to go](my-tickets-map.png)
 The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged"*, then a box per
 subtask in two lines: its key, title and status; then where it is, or who acts. A subtask never opens: a click shows it
 in Detail. A Jira move asked of you shows **Move** and **Not now** right after its words. The chat icon is on every ticket and subtask row, at rest. It opens the ticket's chat, and your message starts its session. A blue dot on it says the chat wrote since you last opened the row. A ticket with
@@ -299,7 +299,7 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 PR Watch is moving to a native window, screen by screen. The PR Watch app is this window now. Run `prw window` in a terminal
 for a second one without the app's menu-bar icon, login item and Quit. The dashboard stays as it is until every screen has moved.
 
-![The window: views on the left, Repos and Detail on the right](window.png)
+![The window: views on the left, Detail on the right](window.png)
 
 - Three buttons on the left bar pick the view that fills the middle.
   They are **PR reviews**, **My PRs** and **My tickets**.

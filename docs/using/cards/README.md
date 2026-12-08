@@ -59,7 +59,7 @@ An opened card in **Review requested** or **In review** is calm: one surface, it
 
 ## Stages
 
-![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
+![A teammate's PR you review: Stages, at Author's turn, with what is done, where it waits and what is left](cards-map.png)
 
 - **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the

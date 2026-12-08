@@ -14,33 +14,59 @@ use std::rc::Rc;
 const WORLD: &str = include_str!("worlds/panel.json");
 const OFF: &str = include_str!("worlds/panel-off.json");
 
-fn panel_picture(world: &str, go: Option<PanelGo>) -> RgbaImage {
-    let (prw, _) = panelled::Panelled::new(&[world]);
-    let mut state = PanelState::default();
-    state.poll(&prw, 0.0);
-    state.poll(&prw, 0.0);
-    if let Some(go) = go {
-        state.go(go, &prw);
+pub(crate) struct PanelShot {
+    harness: Harness<'static>,
+    height: Rc<Cell<f32>>,
+}
+
+impl PanelShot {
+    pub(crate) fn new(world: &str, go: Option<PanelGo>) -> PanelShot {
+        let (prw, _) = panelled::Panelled::new(&[world]);
+        let mut state = PanelState::default();
+        state.poll(&prw, 0.0);
+        state.poll(&prw, 0.0);
+        if let Some(go) = go {
+            state.go(go, &prw);
+        }
+        let height = Rc::new(Cell::new(0.0f32));
+        let measured = Rc::clone(&height);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(300.0, 640.0))
+            .with_context_setup(crate::common::setup)
+            .with_render_cursor(false)
+            .build_ui(move |ui| {
+                PanelView::show(ui, &state, false);
+                measured.set(ui.min_rect().height());
+            });
+        harness.run_steps(6);
+        PanelShot { harness, height }
     }
-    let height = Rc::new(Cell::new(0.0f32));
-    let measured = Rc::clone(&height);
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(300.0, 640.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_ui(move |ui| {
-            PanelView::show(ui, &state, false);
-            measured.set(ui.min_rect().height());
-        });
-    harness.run_steps(6);
-    let full = harness.render().expect("draw the panel");
-    let scale = full.width().to_f32().unwrap_or_default() / 300.0;
-    let high = (height.get() * scale)
-        .ceil()
-        .to_u32()
-        .unwrap_or(u32::MAX)
-        .min(full.height());
-    imageops::crop_imm(&full, 0, 0, full.width(), high).to_image()
+
+    pub(crate) fn picture(&mut self) -> RgbaImage {
+        let full = self.harness.render().expect("draw the panel");
+        let scale = full.width().to_f32().unwrap_or_default() / 300.0;
+        let high = (self.height.get() * scale)
+            .ceil()
+            .to_u32()
+            .unwrap_or(u32::MAX)
+            .min(full.height());
+        imageops::crop_imm(&full, 0, 0, full.width(), high).to_image()
+    }
+}
+
+pub(crate) fn side_by_side(panels: &[RgbaImage]) -> RgbaImage {
+    let pad = 24u32;
+    let width = panels.iter().map(image::ImageBuffer::width).sum::<u32>()
+        + pad * (u32::try_from(panels.len()).unwrap_or(u32::MAX) + 1);
+    let tallest = panels.iter().map(image::ImageBuffer::height).max();
+    let height = tallest.unwrap_or_default() + pad * 2;
+    let mut sheet = RgbaImage::from_pixel(width, height, image::Rgba([22, 24, 30, 255]));
+    let mut x = pad;
+    for panel in panels {
+        imageops::overlay(&mut sheet, panel, i64::from(x), i64::from(pad));
+        x += panel.width() + pad;
+    }
+    sheet
 }
 
 #[test]
@@ -48,21 +74,11 @@ fn menu_panel_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    let panels = [
-        panel_picture(WORLD, None),
-        panel_picture(OFF, None),
-        panel_picture(WORLD, Some(PanelGo::Power)),
-    ];
-    let pad = 24u32;
-    let width = panels.iter().map(image::ImageBuffer::width).sum::<u32>()
-        + pad * (u32::try_from(panels.len()).unwrap_or(u32::MAX) + 1);
-    let height = panels.iter().map(image::ImageBuffer::height).max().unwrap() + pad * 2;
-    let mut sheet = RgbaImage::from_pixel(width, height, image::Rgba([22, 24, 30, 255]));
-    let mut x = pad;
-    for panel in &panels {
-        imageops::overlay(&mut sheet, panel, i64::from(x), i64::from(pad));
-        x += panel.width() + pad;
-    }
+    let sheet = side_by_side(&[
+        PanelShot::new(WORLD, None).picture(),
+        PanelShot::new(OFF, None).picture(),
+        PanelShot::new(WORLD, Some(PanelGo::Power)).picture(),
+    ]);
     std::fs::create_dir_all(&folder).unwrap();
     sheet
         .save(Path::new(&folder).join("menu-panel.png"))

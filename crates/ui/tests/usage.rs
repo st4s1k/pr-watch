@@ -1,3 +1,4 @@
+use egui::epaint::Shape;
 use egui::{vec2, Context, FontDefinitions, FontFamily, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
@@ -204,4 +205,107 @@ fn week_plot_restores_the_prior_text_color_override() {
         Some(SPRING_NIGHT.text),
         "WeekChart::show keeps the palette's text override for widgets drawn after it"
     );
+}
+
+#[test]
+fn the_axis_fits_the_widest_tag() {
+    let seen = Rc::new(RefCell::new(None::<(egui::Rect, Vec<egui::Rect>)>));
+    let out = Rc::clone(&seen);
+    let mut h = Harness::builder()
+        .with_size(vec2(300.0, 260.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                id: "week-axis",
+                top: 104.0,
+                week_colour: SPRING_NIGHT.amber,
+                day_marks: vec![],
+                lit_day: None,
+                staircase: vec![],
+                plan_lines: vec![],
+                week_line: vec![],
+                quiet_from: None,
+                free_at: None,
+                pause_line: vec![],
+                go_on_line: vec![],
+                spend: None,
+                ring: None,
+                extra: vec![],
+                extra_label: None,
+                allowed: None,
+                prwatch: vec![],
+                builds: vec![],
+                used: vec![[0.0, 0.0], [20.0, 24.0]],
+                ahead: vec![],
+                wait_dot: None,
+                run_out: None,
+                lit_line: None,
+                tags: vec![AxisTag {
+                    words: "2.3 % until 07:00".into(),
+                    colour: SPRING_NIGHT.red,
+                    y: 20.0,
+                }],
+            };
+            let shown = WeekChart::show(ui, &plot);
+            *out.borrow_mut() = Some((shown.response.rect, shown.tag_rects));
+        });
+    h.run_steps(2);
+    let (plot, tags) = seen.borrow().clone().expect("the chart drew");
+    assert_eq!(tags.len(), 1);
+    assert!(
+        tags.iter().all(|tag| tag.max.x <= plot.left()),
+        "{tags:?} left of the plot {plot:?}"
+    );
+}
+
+#[test]
+fn the_week_floor_label_stays_and_clears_the_first_day() {
+    let mut h = Harness::builder()
+        .with_size(vec2(300.0, 260.0))
+        .with_context_setup(set_up)
+        .build_ui(move |ui| {
+            let plot = WeekPlot {
+                id: "week-floor",
+                top: 104.0,
+                week_colour: SPRING_NIGHT.amber,
+                day_marks: vec![(0.0, "Sun"), (50.0, "Wed")],
+                lit_day: None,
+                staircase: vec![],
+                plan_lines: vec![],
+                week_line: vec![],
+                quiet_from: None,
+                free_at: None,
+                pause_line: vec![],
+                go_on_line: vec![],
+                spend: None,
+                ring: None,
+                extra: vec![],
+                extra_label: None,
+                allowed: None,
+                prwatch: vec![],
+                builds: vec![],
+                used: vec![[0.0, 0.0], [20.0, 24.0]],
+                ahead: vec![],
+                wait_dot: None,
+                run_out: None,
+                lit_line: None,
+                tags: vec![],
+            };
+            let _ = WeekChart::show(ui, &plot);
+        });
+    h.run_steps(2);
+    let painted = |words: &str| {
+        h.output()
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                Shape::Text(text) if text.galley.text() == words => {
+                    Some(text.visual_bounding_rect())
+                }
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("{words} is painted"))
+    };
+    let (floor, day) = (painted("0 %"), painted("Sun"));
+    assert!(!floor.intersects(day), "{floor:?} sits over {day:?}");
 }

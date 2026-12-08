@@ -4,7 +4,7 @@ use crate::reader::sources::{Orders, Step};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | <plan|build> source <n> <the same six words>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n>";
 
 pub struct SetOrder;
 
@@ -21,11 +21,17 @@ impl SetOrder {
             .ok_or_else(|| Error::Usage(USAGE.into()))
     }
 
-    fn change(steps: &mut Vec<Step>, args: &[&str]) -> Result<String, Error> {
+    fn change(stage: &str, steps: &mut Vec<Step>, args: &[&str]) -> Result<String, Error> {
         let usage = || Error::Usage(USAGE.into());
         match args {
             ["add", word] => {
                 let step = Self::step_of(word).ok_or_else(usage)?;
+                if steps.contains(&step) {
+                    return Err(Error::Usage(format!(
+                        "set-order: the {stage} order already has {}",
+                        step.text()
+                    )));
+                }
                 steps.push(step);
                 Ok(format!("added {}", step.text()))
             }
@@ -55,15 +61,6 @@ impl SetOrder {
                 steps.swap(at, to);
                 Ok(format!("moved {} down", steps[to].text()))
             }
-            ["source", n, word] => {
-                let at = Self::index_at(steps.len(), n)?;
-                let step = Self::step_of(word).ok_or_else(usage)?;
-                if steps[at] == step {
-                    return Ok(format!("step {} stays {}", at + 1, step.text()));
-                }
-                let was = std::mem::replace(&mut steps[at], step);
-                Ok(format!("step {} {} → {}", at + 1, was.text(), step.text()))
-            }
             _ => Err(usage()),
         }
     }
@@ -78,7 +75,7 @@ impl SetOrder {
             &state.join("sources.json.lock"),
             || -> Result<String, Error> {
                 let (mut orders, _) = Orders::read(&state);
-                let said = Self::change(orders.of_mut(stage), rest)?;
+                let said = Self::change(stage, orders.of_mut(stage), rest)?;
                 orders.write(&state)?;
                 Ok(said)
             },

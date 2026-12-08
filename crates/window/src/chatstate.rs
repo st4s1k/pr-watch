@@ -101,13 +101,14 @@ impl ChatUse {
     }
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Doing {
     Open,
     Send,
     Say,
     Act(&'static str),
-    Card(&'static str),
+    Card,
+    Needed(String),
     Seen,
     Clear,
     Widget(i64),
@@ -119,9 +120,9 @@ struct Pressing {
     answer: Answer,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ChatEvent {
-    Tickets,
+    Needed(String),
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -487,11 +488,13 @@ impl ChatState {
             ),
             _ => return,
         };
+        let doing = if path.ends_with("/open") {
+            Doing::Needed(message.fields.id.clone())
+        } else {
+            Doing::Card
+        };
         let answer = prw.tool_post(path.into(), body);
-        self.pressing.push(Pressing {
-            doing: Doing::Card(path),
-            answer,
-        });
+        self.pressing.push(Pressing { doing, answer });
     }
 
     pub fn widget(&mut self, prw: &dyn Prw, n: i64, id: &str) -> Option<String> {
@@ -756,10 +759,15 @@ impl ChatState {
                 }
                 None
             }
-            Doing::Card(path) => {
+            Doing::Card => {
                 self.note = refusal(told);
                 self.read(prw);
-                (told.ok && path.ends_with("/open")).then_some(ChatEvent::Tickets)
+                None
+            }
+            Doing::Needed(ask) => {
+                self.note = refusal(told);
+                self.read(prw);
+                told.ok.then_some(ChatEvent::Needed(ask))
             }
             Doing::Widget(n) => {
                 if let Some(shown) = self.surfaces.get_mut(&n) {

@@ -555,7 +555,7 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
 }
 
 #[test]
-fn a_card_that_asks_for_a_ticket_opens_the_ask_or_dismisses_it_and_opening_shows_my_tickets() {
+fn a_card_that_asks_for_a_ticket_opens_the_new_ticket_chat_or_dismisses_it() {
     let ask = || {
         thread(|body| {
             body["chat"] = json!({"id": "cd34ef56", "spec": "Ticket", "state": "started", "hold": "", "view": "", "borrowed": false,
@@ -573,10 +573,20 @@ fn a_card_that_asks_for_a_ticket_opens_the_ask_or_dismisses_it_and_opening_shows
         harness.run_steps(10);
         harness
     };
+    let new_tickets = |harness: &Harness<'static, App>| {
+        harness
+            .state()
+            .state
+            .chats
+            .tabs
+            .iter()
+            .filter(|tab| tab.using == Some(ChatUse::needed("ask1")))
+            .count()
+    };
     let (prw, seen) = Watching::new();
     let mut harness = open(
         "chat-needed.json",
-        prw.tool_read_answers("/api/chat", vec![ask()]),
+        prw.tool_read_answers("/api/chat", vec![ask(); 4]),
     );
     harness.get_by_label("Open a ticket\u{2026}").click();
     harness.run_steps(8);
@@ -584,10 +594,51 @@ fn a_card_that_asks_for_a_ticket_opens_the_ask_or_dismisses_it_and_opening_shows
         posted(&seen, "/api/newticket/needed/open"),
         vec![json!({"id": "ask1", "how": "open"})]
     );
-    assert!(
-        harness.state().on_screen(Pane::Tickets),
-        "the ticket the ask opened is in My tickets"
+    assert_eq!(new_tickets(&harness), 1, "the New ticket chat has a tab");
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().using,
+        Some(ChatUse::needed("ask1")),
+        "the New ticket chat is the one shown"
     );
+    assert!(harness.state().on_screen(Pane::Chat));
+    assert!(!harness.state().on_screen(Pane::Tickets));
+    harness.state_mut().state.chats.pick(0);
+    harness.run_steps(8);
+    harness.get_by_label("Chat about it").click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/newticket/needed/open").len(),
+        2,
+        "the second press posts too"
+    );
+    assert_eq!(
+        new_tickets(&harness),
+        1,
+        "a second press opens the same tab"
+    );
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().using,
+        Some(ChatUse::needed("ask1"))
+    );
+
+    let (prw, seen) = Watching::new();
+    let refused = Told {
+        ok: false,
+        body: json!({"ok": false, "message": "That ask is gone."}),
+    };
+    let mut harness = open(
+        "chat-needed-refused.json",
+        prw.tool_read_answers("/api/chat", vec![ask(); 4])
+            .tool_post_answers("/api/newticket/needed/open", vec![refused]),
+    );
+    harness.get_by_label("Open a ticket\u{2026}").click();
+    harness.run_steps(8);
+    assert_eq!(posted(&seen, "/api/newticket/needed/open").len(), 1);
+    assert!(
+        shown(&harness, "That ask is gone."),
+        "the refusal shows under the chat"
+    );
+    assert_eq!(new_tickets(&harness), 0, "a refusal opens no tab");
 
     let (prw, seen) = Watching::new();
     let mut harness = open(
@@ -600,6 +651,7 @@ fn a_card_that_asks_for_a_ticket_opens_the_ask_or_dismisses_it_and_opening_shows
         posted(&seen, "/api/newticket/needed/dismiss"),
         vec![json!({"id": "ask1"})]
     );
+    assert_eq!(new_tickets(&harness), 0);
     assert!(!harness.state().on_screen(Pane::Tickets));
 }
 

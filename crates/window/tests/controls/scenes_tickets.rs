@@ -6,6 +6,9 @@ use crate::common::fixed::{
 use eframe::egui::Role;
 use prw_window::pane::Pane;
 
+const CHAT_NEEDED: &str = include_str!("../worlds/chat-ticket-needed.json");
+const NEEDED_IN_CHAT: &str = include_str!("../worlds/needed-chat.json");
+
 const STARTED_ROW: Target = Target::row("Void the market state");
 const ASKING_ROW: Target = Target::row("Refund after check-in");
 const STAGES_ROW: Target = Target::row("Payouts for voided bets");
@@ -86,6 +89,27 @@ impl TicketScenes {
                 .sends("POST /api/newticket/needed/open"),
             Scene::of("My tickets › Not needed", Pane::Tickets, Worlds::asks)
                 .sends("POST /api/newticket/needed/dismiss"),
+            Scene::of("My tickets › open the chat", Pane::Tickets, || {
+                let mut fixed = Worlds::asks();
+                fixed.needed = Some(NEEDED_IN_CHAT);
+                fixed
+            })
+            .sends("POST /api/chat/open"),
+            Scene::of("Chat › Open a ticket\u{2026}", Pane::Chat, || {
+                Worlds::asks().answering("/api/chat", CHAT_NEEDED)
+            })
+            .after(&[Target::label("New chat")])
+            .sends("POST /api/newticket/needed/open"),
+            Scene::of("Chat › Chat about it", Pane::Chat, || {
+                Worlds::asks().answering("/api/chat", CHAT_NEEDED)
+            })
+            .after(&[Target::label("New chat")])
+            .sends("POST /api/newticket/needed/open"),
+            Scene::of("Chat › Not needed", Pane::Chat, || {
+                Worlds::asks().answering("/api/chat", CHAT_NEEDED)
+            })
+            .after(&[Target::label("New chat")])
+            .sends("POST /api/newticket/needed/dismiss"),
             Scene::of(
                 "My tickets › A ticket is needed",
                 Pane::Tickets,

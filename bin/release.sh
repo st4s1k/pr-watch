@@ -211,7 +211,7 @@ BASE=$(git rev-parse HEAD)
 unreleased > "$NOTES"
 cut_section
 git add -- CHANGELOG.md "changelog/$VERSION.md"
-git commit --quiet -m "Release $VERSION" -- CHANGELOG.md "changelog/$VERSION.md"
+git commit --quiet -m "Release $VERSION"
 git tag -a "$VERSION" -m "Release $VERSION"
 take_back() {
   git merge --abort >/dev/null 2>&1 || true

@@ -9,6 +9,12 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
+fn failed_row(key: &str, state: &std::path::Path) -> Option<stuck::StuckRow> {
+    stuck::failed_marks(state)
+        .into_iter()
+        .find(|row| row.key == key)
+}
+
 const HOUR: u64 = 3600;
 
 fn temp(name: &str) -> PathBuf {
@@ -1015,19 +1021,19 @@ fn a_net_that_panics_shows_in_errors_until_a_clean_net() {
     let dir = temp("net-failed");
     let tools = dir.join("clone/dev");
     let state = tools.join("state");
-    assert_eq!(stuck::net_failed(&state), None);
+    assert_eq!(failed_row("net-failed", &state), None);
     TargetSweep::net_kept(&tools, || panic!("no cargo-sweep"));
-    let row = stuck::net_failed(&state).unwrap();
+    let row = failed_row("net-failed", &state).unwrap();
     assert_eq!(row.key, "net-failed");
     assert_eq!(row.tone, Tone::Error);
     assert_eq!(row.what, "target-sweep net failed: no cargo-sweep");
     TargetSweep::net_kept(&tools, || Err(Error::Failed("hdiutil: busy".into())));
     assert_eq!(
-        stuck::net_failed(&state).unwrap().what,
+        failed_row("net-failed", &state).unwrap().what,
         "target-sweep net failed: hdiutil: busy"
     );
     TargetSweep::net_kept(&tools, || Ok(String::new()));
-    assert_eq!(stuck::net_failed(&state), None);
+    assert_eq!(failed_row("net-failed", &state), None);
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1070,7 +1076,7 @@ fn compact_error_logs_not_compacted_and_shows_in_errors() {
         "{:?}",
         log(&tools)
     );
-    let row = stuck::compact_failed(&tools.join("state")).unwrap();
+    let row = failed_row("compact-failed", &tools.join("state")).unwrap();
     assert!(row.what.contains("busy"), "{}", row.what);
     let _ = fs::remove_dir_all(&dir);
 }
@@ -1127,7 +1133,7 @@ fn failed_recreate_logs_even_when_skip_said_recently() {
             .any(|l| l.contains("not compacted: fresh image failed: hdiutil create: no space")),
         "{lines:?}"
     );
-    assert!(stuck::compact_failed(&tools.join("state")).is_some());
+    assert!(failed_row("compact-failed", &tools.join("state")).is_some());
     let _ = fs::remove_dir_all(&dir);
 }
 
@@ -1208,7 +1214,7 @@ fn attach_compact_error_writes_compact_failed_and_logs_not_compacted() {
         log(&tools)
     );
     assert!(tools.join("state").join(COMPACTED_MARK).exists());
-    let row = stuck::compact_failed(&tools.join("state")).unwrap();
+    let row = failed_row("compact-failed", &tools.join("state")).unwrap();
     assert!(row.what.contains("broken"), "{}", row.what);
     let _ = fs::remove_dir_all(&dir);
 }

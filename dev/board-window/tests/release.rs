@@ -432,10 +432,22 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     w.let_go();
     assert!(!tools.join("state/.ship.lock").exists());
     let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
-    assert_eq!(said, format!("cut v1.3.0 on release-cut\ntests: test \"$(git rev-parse HEAD)\" = {sha}\nincremental: 0 lane: none tools: none\n"));
+    let rel = w.work.join("release");
+    let draw = format!(
+        "{} run docs-pictures {}",
+        tools.join("board-window/target/release/prw-dev").display(),
+        rel.display()
+    );
+    assert_eq!(said, format!("cut v1.3.0 on release-cut\ntests: test \"$(git rev-parse HEAD)\" = {sha} && {draw}\nincremental: 0 lane: none tools: none\n"));
+    assert_eq!(queueworld::git(&rel, &["rev-parse", "HEAD"]), sha);
+
+    fs::write(rel.join("bin/release.sh"), format!("{SCRIPT}# staged\n")).unwrap();
+    queueworld::git(&rel, &["add", "-A"]);
+    assert!(w.cut("v1.3.1", &sha, false));
     assert_eq!(
-        queueworld::git(&w.work.join("release"), &["rev-parse", "HEAD"]),
-        sha
+        queueworld::git(&rel, &["status", "--porcelain"]),
+        "",
+        "a cut starts clean: what a failed cut left staged is dropped"
     );
 
     assert!(!w.cut("v9.9.9", &sha, false));

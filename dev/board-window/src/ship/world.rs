@@ -586,7 +586,11 @@ impl Git for Real {
         if self
             .q
             .branch
-            .run(&rel, &["checkout", "-q", "-B", "release-cut", sha], "")
+            .run(
+                &rel,
+                &["checkout", "-q", "-f", "-B", "release-cut", sha],
+                "",
+            )
             .ok()
         {
             self.q
@@ -623,7 +627,7 @@ impl Git for Real {
         script
             .env(
                 "RELEASE_TESTS",
-                format!("test \"$(git rev-parse HEAD)\" = {sha}"),
+                format!("test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder}"),
             )
             .env("GIT_CONFIG_COUNT", "2")
             .env("GIT_CONFIG_KEY_0", "core.attributesFile")

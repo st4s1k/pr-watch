@@ -4,6 +4,8 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+const BUILDERS: [&str; 3] = ["cargo", "cargo-nextest", "rustc"];
+
 pub struct Busy(Option<(Vec<String>, Vec<PathBuf>)>);
 
 impl Busy {
@@ -40,6 +42,16 @@ impl Busy {
             pid = parent;
         }
         found
+    }
+
+    pub fn builds(&self) -> bool {
+        let Some((commands, _)) = &self.0 else {
+            return true;
+        };
+        commands
+            .iter()
+            .filter_map(|c| Path::new(c.split_whitespace().next()?).file_name())
+            .any(|name| BUILDERS.iter().any(|b| name == *b))
     }
 
     pub fn holds(&self, folder: &Path) -> bool {

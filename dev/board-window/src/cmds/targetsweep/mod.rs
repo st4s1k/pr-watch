@@ -310,7 +310,8 @@ impl TargetSweep {
         if !wanted {
             let _ = fs::write(&want, "");
         }
-        if Busy::of(w).holds(&w.builds_disk()) {
+        let busy = Busy::of(w);
+        if busy.holds(&w.builds_disk()) || busy.builds() {
             let line = if !wanted {
                 "builds disk: compact wanted, new builds wait up to an hour"
             } else if Self::within_the_hour(&want, w.now()) {

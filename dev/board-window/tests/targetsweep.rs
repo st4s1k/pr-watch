@@ -648,6 +648,26 @@ fn a_build_on_the_disk_sets_the_want_and_waits() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_cargo_run_that_names_no_path_on_the_disk_holds_the_compact() {
+    let dir = temp("waste-cargo");
+    let tools = dir.join("clone/dev");
+    let mut w = wasting(&dir, 200.0, 200.0);
+    let nextest = "/Users/x/.cargo/bin/cargo-nextest nextest run --no-fail-fast";
+    w.procs = Ok(vec![proc("42", nextest)]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(
+        w.compacted.get(),
+        0,
+        "a running test run keeps its binaries"
+    );
+    assert!(w.want.exists(), "new builds wait");
+    w.procs = Ok(vec![]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
 fn aged(path: &Path, hours: u64) {
     fs::File::options()
         .write(true)

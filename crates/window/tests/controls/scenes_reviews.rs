@@ -7,63 +7,73 @@ use prw_window::pane::Pane;
 const AUTHOR_ROW: Target =
     Target::row("Cap the daily limit per player, #209, Checks failed · Inês fixes them");
 const RUNNING_ROW: Target = Target::row("Rework the lock around the review, #81, Reviewing");
+const READY_ROW: Target =
+    Target::row("Round the payouts to cents, #220, Nothing outstanding at 5baf4e2");
+const FIRST_ROW: Target =
+    Target::row("Void a market once its bets settle, #212, Lena asked you for a review");
 
 pub struct ReviewScenes;
 
 impl ReviewScenes {
     pub fn all() -> Vec<Scene> {
         vec![
-            Scene::of("PR reviews › Approve", Pane::Reviews, || {
+            Scene::of("Detail › Approve", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
+            .after(&[READY_ROW])
             .sends("POST /api/approve"),
-            Scene::of("PR reviews › Approve again", Pane::Reviews, || {
+            Scene::of("Detail › Approve again", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
             .after(&[AUTHOR_ROW])
             .sends("POST /api/approve"),
-            Scene::of("PR reviews › Review now", Pane::Reviews, || {
+            Scene::of("Detail › Review now", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_GO_WORLD)
             })
+            .after(&[FIRST_ROW])
             .sends("POST /api/action review-now"),
-            Scene::of("PR reviews › Go first", Pane::Reviews, || {
+            Scene::of("Detail › Go first", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_GO_WORLD)
             })
             .after(&[Target::row(
                 "Retry the settle job, #217, Review queued · next in the background",
             )])
             .sends("POST /api/action review-now"),
-            Scene::of("PR reviews › Move to Not reviewed", Pane::Reviews, || {
+            Scene::of("Detail › Move to Not reviewed", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_GO_WORLD)
             })
+            .after(&[FIRST_ROW])
             .sends("POST /api/action quiet-move"),
             Scene::of(
                 "PR reviews › Wait at the front",
                 Pane::Reviews,
                 Worlds::busy_reviews,
             )
-            .after(&[Target::label("Review now")])
+            .after(&[FIRST_ROW, Target::label("Review now")])
             .sends("POST /api/action review-busy"),
-            Scene::of("PR reviews › Stop", Pane::Reviews, || {
+            Scene::of("Detail › Stop", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
             .after(&[RUNNING_ROW])
             .sends("POST /api/action review-stop")
             .asks(Target::last("Stop")),
-            Scene::of("PR reviews › Resume", Pane::Reviews, || {
+            Scene::of("Detail › Resume", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_STOPPED_WORLD)
             })
+            .after(&[Target::row(
+                "Void a market once its bets settle, #212, 2 tries · no verdict",
+            )])
             .sends("POST /api/action review-resume"),
             Scene::of("PR reviews › Stages", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
             .sends("GET /api/stages"),
-            Scene::of("PR reviews › What it did", Pane::Reviews, || {
+            Scene::of("Detail › What it did", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
             .after(&[AUTHOR_ROW])
             .sends("GET /api/did?repo=api&pr=209"),
-            Scene::of("PR reviews › Open terminal", Pane::Reviews, || {
+            Scene::of("Detail › Open terminal", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
             .after(&[RUNNING_ROW])

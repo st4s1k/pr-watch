@@ -6,9 +6,7 @@ use crate::merged::Which;
 use crate::mergedstate::MergedState;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::panehead::PaneHead;
-use crate::pending::Pending;
 use crate::prw::CardAction;
-use crate::reviewcard::ReviewCardView;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::{ReviewBand, ReviewRow, Reviews, ReviewsState};
 use crate::sessions::Watch;
@@ -21,7 +19,7 @@ use prw_ui::widgets::{self, FoldNote};
 pub enum ReviewsGo {
     Refresh,
     CheckNow,
-    Open {
+    Pick {
         key: String,
     },
     Checks {
@@ -51,7 +49,6 @@ pub struct ReviewsPane<'a> {
     pub state: &'a ReviewsState,
     pub folds: &'a mut Folds,
     pub merged: &'a MergedState,
-    pub pending: &'a Pending,
 }
 
 impl ReviewsPane<'_> {
@@ -166,7 +163,7 @@ impl ReviewsPane<'_> {
                 PaneHead::line(ui, &band.empty, t.muted);
             }
             for row in &band.rows {
-                if let Some(press) = self.row(ui, band, row, now) {
+                if let Some(press) = self.row(ui, row, now) {
                     go = Some(press);
                 }
             }
@@ -174,44 +171,24 @@ impl ReviewsPane<'_> {
         go
     }
 
-    fn row(&self, ui: &mut Ui, band: &ReviewBand, row: &ReviewRow, now: i64) -> Option<ReviewsGo> {
+    fn row(&self, ui: &mut Ui, row: &ReviewRow, now: i64) -> Option<ReviewsGo> {
         crate::profile_fn!();
-        let state = self.state;
-        let opens = row.opens();
-        let card = row.card.as_ref().filter(|_| opens);
-        let can_open = band.closed && opens;
-        let open = state.is_open_row(band, row);
-        let shown = card.filter(|_| open);
         let view = ReviewRowView {
             row,
             now,
-            caret: can_open.then_some(open),
-            joined: shown.is_some(),
+            picked: self.state.picked() == Some(row.key.as_str()),
         };
-        let mut go = None;
         let painted = view.show(ui);
-        if state.takes_scroll(&row.key) {
+        if self.state.takes_scroll(&row.key) {
             painted.response.scroll_to_me(Some(Align::TOP));
         }
+        let key = || row.key.clone();
         if painted.stages {
-            go = Some(ReviewsGo::Stages {
-                key: row.key.clone(),
-            });
-        } else if painted.response.clicked() && can_open {
-            go = Some(ReviewsGo::Open {
-                key: row.key.clone(),
-            });
+            Some(ReviewsGo::Stages { key: key() })
+        } else if painted.response.clicked() {
+            Some(ReviewsGo::Pick { key: key() })
+        } else {
+            None
         }
-        if let Some(card) = shown {
-            let view = ReviewCardView {
-                row,
-                card,
-                all_checks: state.shows_all_checks(&row.key),
-                refused: state.now.refused(&row.key, &card.stamp),
-                pending: self.pending,
-            };
-            go = view.show(ui).or(go);
-        }
-        go
     }
 }

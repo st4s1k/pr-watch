@@ -225,7 +225,6 @@ impl<'a> Shown<'a> {
             "section": place.section().id(),
             "tag": place.tag().map(Tag::json),
             "needsYou": place.needs_you(),
-            "opens": place.opens(),
             "move": place.can_move(),
             "reason": place.detail(),
             "lock": null,

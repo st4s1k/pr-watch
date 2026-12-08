@@ -517,14 +517,30 @@ fn reviews_card_picture() {
         Pane::Reviews,
         eframe::egui::vec2(1600.0, 900.0),
         REVIEWS_CARDS_WORLD,
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-            app.state.reviews.flip_open("api#209");
-            app.state.reviews.flip_open("api#216");
-        },
+        |app| picked_in_detail(app, "api#209"),
         |_| {},
     );
+}
+
+#[test]
+fn reviews_card_light_picture() {
+    use prw_ui::themes::Scheme;
+    reviews_shot(
+        "reviews-card-light.png",
+        Pane::Reviews,
+        eframe::egui::vec2(1600.0, 900.0),
+        REVIEWS_CARDS_WORLD,
+        |app| picked_in_detail(app, "api#209"),
+        |harness| {
+            prw_ui::theme::install(&harness.ctx, Scheme::default_for(false).palette);
+        },
+    );
+}
+
+fn picked_in_detail(app: &mut App, key: &str) {
+    app.close_pane(Pane::List);
+    app.state.reviews.pick(key);
+    app.focus_pane(Pane::Detail);
 }
 
 #[test]
@@ -557,9 +573,7 @@ fn reviews_busy_picture() {
         eframe::egui::vec2(1600.0, 900.0),
         REVIEWS_GO_WORLD,
         move |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-            app.state.reviews.flip_open("api#216");
+            picked_in_detail(app, "api#216");
             app.state.busy = Some(BusyAsk::new(question));
         },
         |_| {},
@@ -573,11 +587,7 @@ fn reviews_running_picture() {
         Pane::Reviews,
         eframe::egui::vec2(1600.0, 900.0),
         REVIEWS_CARDS_WORLD,
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-            app.state.reviews.flip_open("web#81");
-        },
+        |app| picked_in_detail(app, "web#81"),
         |_| {},
     );
 }
@@ -1378,11 +1388,7 @@ fn reviews_did_picture() {
         Pane::Reviews,
         eframe::egui::vec2(1600.0, 900.0),
         REVIEWS_CARDS_WORLD,
-        |app| {
-            app.close_pane(Pane::List);
-            app.close_pane(Pane::Detail);
-            app.state.reviews.flip_open("api#209");
-        },
+        |app| picked_in_detail(app, "api#209"),
         |harness| {
             harness.get_by_label("What it did").click();
             harness.run_steps(6);

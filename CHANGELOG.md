@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused `cd` now shows as info in Errors
+
+- **Fixed** Errors shows a background session's refused `cd` as info, not as a warning.
+- **Fixed** The session reads to use the full path or `git -C <folder>` instead. `cd` stays refused.
+
 ### A dragged tool button shows the spot where it lands
 
 - **Changed** While you drag a tool button over an icon bar, the other buttons move aside.

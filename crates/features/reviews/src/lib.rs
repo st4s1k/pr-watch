@@ -49,6 +49,7 @@ mod shortclear;
 mod shortpost;
 mod standing;
 mod start;
+mod stops;
 mod textpass;
 mod ticketprint;
 mod time;

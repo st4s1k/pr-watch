@@ -74,6 +74,40 @@ impl StopCause {
             Self::Unknown => "The review stopped early. A new push starts another review.".into(),
         }
     }
+
+    pub fn retries(self) -> bool {
+        match self {
+            Self::StopPressed | Self::UsageLimit | Self::NewCommits | Self::TimeLimitRetry => false,
+            Self::TimeLimitFinal
+            | Self::NoAnswer
+            | Self::AppError
+            | Self::Interrupted
+            | Self::Unknown => true,
+        }
+    }
+
+    pub fn short(self, step: Option<&str>) -> String {
+        let in_step = |base: &str| match step {
+            Some(step) => format!("{base} in {step}"),
+            None => base.to_string(),
+        };
+        match self {
+            Self::TimeLimitFinal | Self::TimeLimitRetry => in_step("the time limit ran out"),
+            Self::NoAnswer => in_step("the session stopped answering"),
+            Self::AppError => in_step("an error in PR Watch"),
+            Self::Interrupted => match step {
+                Some(step) => format!("PR Watch quit in {step}"),
+                None => "PR Watch quit mid-review".to_string(),
+            },
+            Self::Unknown => match step {
+                Some(step) => format!("its session closed in {step}"),
+                None => "its session closed before the Verdict step".to_string(),
+            },
+            Self::StopPressed => "stopped by you".to_string(),
+            Self::UsageLimit => "AI usage limit".to_string(),
+            Self::NewCommits => "new commits arrived".to_string(),
+        }
+    }
 }
 const BAR: &str = "\\rule{72px}{6px}";
 

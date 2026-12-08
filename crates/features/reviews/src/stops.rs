@@ -1,0 +1,100 @@
+use prw_pr::engine::Ctx;
+use prw_sessions::record::Record;
+use prw_store::keep;
+use prw_store::store::Connection;
+use prw_types::failure::Failure;
+
+use crate::act::Act;
+use crate::lockbody::StopCause;
+use crate::pass::ReviewPass;
+use crate::press::REVIEW_STOPPED;
+use crate::queue::Entry;
+use crate::runs::Runs;
+use crate::short::Kind;
+
+const LIMIT_STOP: &str = "pass-limit";
+const STOP_WAITS: &str = "pass-stop-waits";
+
+pub struct Stops;
+
+impl Stops {
+    pub fn record(ctx: &mut Ctx, key: &str, cause: StopCause) -> Result<bool, Failure> {
+        let pass = ReviewPass::of(key);
+        if Kind::of(ctx.conn, key).is_some() {
+            Self::clean(ctx, key, cause)?;
+            return Ok(false);
+        }
+        let step = Runs::last_step(ctx.conn, key);
+        let picture = ctx.picture(key).ok();
+        let mine = picture.as_ref().is_some_and(|p| p.mine);
+        let head = match pass.head_read(ctx)? {
+            Some(head) => head,
+            None => picture
+                .as_ref()
+                .map_or_else(String::new, |p| p.head_str().to_string()),
+        };
+        let claude = pass
+            .session(ctx)?
+            .and_then(|id| id.parse().ok())
+            .and_then(|sid| Record::get(ctx.conn, &sid).ok().flatten())
+            .and_then(|session| session.conversation)
+            .map(|conv| conv.to_string())
+            .unwrap_or_default();
+        Runs::stopped(ctx, key, mine, &cause.short(step));
+        let already = keep::Keep::on(ctx.conn)
+            .note_get(LIMIT_STOP, key)?
+            .as_deref()
+            == Some(head.as_str());
+        if cause.retries() && !already && Act::reviewable(ctx, key) {
+            keep::Keep::on(ctx.conn).note_put(LIMIT_STOP, key, &head)?;
+            keep::Keep::on(ctx.conn).note_del(STOP_WAITS, key)?;
+            pass.queue(ctx)?;
+            let lines = picture.map_or(0, |p| p.size);
+            Entry {
+                at: ctx.now,
+                lines,
+                retry: true,
+                ..Entry::default()
+            }
+            .put(ctx.conn, key)?;
+            return Ok(true);
+        }
+        Self::clean(ctx, key, cause)?;
+        if !matches!(cause, StopCause::UsageLimit | StopCause::NewCommits) && !head.is_empty() {
+            Self::hold(ctx.conn, key, &head)?;
+            if !mine
+                && keep::Keep::on(ctx.conn)
+                    .note_get(REVIEW_STOPPED, key)?
+                    .is_none()
+            {
+                let note = serde_json::json!({"head": head, "claude": claude});
+                keep::Keep::on(ctx.conn).note_put(REVIEW_STOPPED, key, &note.to_string())?;
+            }
+        }
+        Ok(false)
+    }
+
+    fn clean(ctx: &mut Ctx, key: &str, cause: StopCause) -> Result<(), Failure> {
+        if cause == StopCause::UsageLimit {
+            return Ok(());
+        }
+        ReviewPass::of(key).stopped_on(ctx)
+    }
+
+    pub fn hold(conn: &Connection, key: &str, head: &str) -> Result<(), Failure> {
+        if head.is_empty() {
+            return Ok(());
+        }
+        keep::Keep::on(conn).note_put(STOP_WAITS, key, head)
+    }
+
+    pub fn waits(conn: &Connection, key: &str, head: &str) -> Result<bool, Failure> {
+        Ok(!head.is_empty()
+            && keep::Keep::on(conn).note_get(STOP_WAITS, key)?.as_deref() == Some(head))
+    }
+
+    pub fn clear(conn: &Connection, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(LIMIT_STOP, key)?;
+        keep::Keep::on(conn).note_del(STOP_WAITS, key)
+    }
+}

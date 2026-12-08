@@ -1467,7 +1467,7 @@ mod maps_look {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::reviewsworld::{check, github, prompted, watch_looked, CONFIG, T1, T1_5};
+    use common::reviewsworld::{check, github, prompted, CONFIG, T1, T1_5};
     use common::World;
     use serde_json::{json, Value};
 
@@ -1486,9 +1486,8 @@ mod maps_look {
         github(&w);
         check(&w, T1);
         prompted(&w, the_id());
-        let idle = w.s.prw(&["event", the_id(), "idle"]);
-        assert_eq!(idle.code, 0, "{}", idle.err);
-        watch_looked(&w, the_id());
+        let stop = w.run(&[], "", &["review-stop", "orders", "201"]);
+        assert_eq!(stop.code, 0, "{}", stop.err);
         check(&w, T1_5);
         w
     }

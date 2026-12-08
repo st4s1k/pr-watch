@@ -34,6 +34,7 @@ use crate::posting::Posting;
 use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
 use crate::standing::Standing;
+use crate::stops::Stops;
 
 type Said = Result<String, Failure>;
 
@@ -484,12 +485,14 @@ impl<'a> SessionWords<'a> {
     pub fn release(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) -> Said {
         let key = pr.to_string();
         let held = Claim::held(ctx.conn, &key, ctx.now)?.filter(|claim| claim.session == session);
-        if held.is_some() && !ReviewPass::of(&key).end_pending(ctx) {
-            Runs::stopped(ctx, &key, false);
-        }
-        let off = match Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session) {
+        let lock = Lock::get(ctx.conn, &key)?.filter(|lock| lock.session == session);
+        let cause = lock
+            .as_ref()
+            .map(|lock| Self::stop_cause(ctx.conn, &key, lock));
+        let stopped_early = held.is_some() && !ReviewPass::of(&key).end_pending(ctx);
+        let off = match lock {
             Some(lock) => {
-                let cause = Self::stop_cause(ctx.conn, &key, &lock);
+                let cause = cause.unwrap_or(StopCause::Unknown);
                 self.locks()
                     .take_off(&lock, ctx.conn, repo, pr, ctx.now, Off::Early(cause))
             }
@@ -497,7 +500,13 @@ impl<'a> SessionWords<'a> {
         };
         Claim::release(ctx.conn, &key, session)?;
         if let Some(held) = held {
-            ReviewPass::of(&key).settle(ctx, session, &held.head)?;
+            if stopped_early {
+                ReviewPass::of(&key).done(ctx, session)?;
+                Close::pass_ended(ctx, &key)?;
+                let _ = Stops::record(ctx, &key, cause.unwrap_or(StopCause::Unknown))?;
+            } else {
+                ReviewPass::of(&key).settle(ctx, session, &held.head)?;
+            }
         }
         off.map_err(refused)?;
         Ok(format!("{key}: released\n"))

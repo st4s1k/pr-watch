@@ -122,6 +122,28 @@ fn stop_ends_the_running_session_once() {
 }
 
 #[test]
+fn your_stop_of_a_queued_pass_holds_the_head() {
+    let mut w = World::new("stop-queued-holds");
+    w.watched();
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::request::PullRequest::first_seen(
+            ctx,
+            KEY,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::WaitsForGitHub,
+        )
+        .unwrap();
+        ReviewPass::of(KEY).queue(ctx).unwrap();
+    });
+    let said = pressed(&mut w, "stop");
+    assert!(said.ok, "{}", said.message);
+    w.ctx(|_, _, _, ctx| {
+        let head = ctx.picture(KEY).unwrap().head_str().to_string();
+        assert!(crate::stops::Stops::waits(ctx.conn, KEY, &head).unwrap());
+    });
+}
+
+#[test]
 fn stop_with_no_review_is_refused() {
     let mut w = World::new("stop-none");
     w.watched();

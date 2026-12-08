@@ -726,3 +726,27 @@ fn provider_shows_only_when_both_signed_in_and_continuations_show_in_order() {
     let agy_at = words.iter().position(|w| *w == "Antigravity").unwrap();
     assert!(claude_at < agy_at, "{words:?}");
 }
+
+#[test]
+fn stopped_twice_shows_both_reasons() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let runs = json!([
+        {"at": "2026-11-23T11:30:00Z", "head": "abc1234", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full", "why": "its session closed before the Verdict step"},
+        {"at": "2026-11-23T11:00:00Z", "head": "abc1234", "outcome": "stopped", "tone": "red", "findings": 0, "kind": "full", "why": "the time limit ran out in Code"}
+    ]);
+    prw_store::keep::Keep::on(&conn)
+        .note_put("review-runs", "api#212", &runs.to_string())
+        .unwrap();
+    let notes = crate::review_notes::ReviewNotes::of(&conn, "api#212", None, HEAD).unwrap();
+    assert_eq!(
+        notes.stops,
+        vec![
+            "the time limit ran out in Code".to_string(),
+            "its session closed before the Verdict step".to_string(),
+        ]
+    );
+    let mut one = pr("me");
+    one["stops"] = json!(notes.stops);
+    let shown = card(&one, "me");
+    assert_eq!(shown["stops"], json!(notes.stops));
+}

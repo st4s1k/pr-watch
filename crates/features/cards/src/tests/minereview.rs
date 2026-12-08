@@ -83,32 +83,25 @@ fn the_count_says_met_and_out_of_scope_else_summary() {
         json!({"acs": rows, "acs_from": "Acceptance criteria", "acs_numbered": true}),
         json!({}),
     );
-    assert_eq!(row(&named)["count"], "AC 2 of 3 met · 1 out of scope");
+    assert_eq!(row(&named)["count"], "2 of 3 met · 1 out of scope");
 
     let done = json!([
         criterion("a", "met", json!({})),
         criterion("b", "met", json!({}))
     ]);
-    let other = card(
-        json!({"acs": done, "acs_from": "Definition of done"}),
-        json!({}),
-    );
-    assert_eq!(row(&other)["count"], "Definition of done: 2 of 2 met");
-
-    let short = card(json!({"acs": done, "acs_from": "ACs"}), json!({}));
-    assert_eq!(
-        row(&short)["count"],
-        "AC 2 of 2 met",
-        "the ticket's \"ACs\" says AC"
-    );
-    let dotted = card(json!({"acs": done, "acs_from": "  A.C.s: list"}), json!({}));
-    assert_eq!(row(&dotted)["count"], "AC 2 of 2 met");
-    let access = card(json!({"acs": done, "acs_from": "Access rules"}), json!({}));
-    assert_eq!(
-        row(&access)["count"],
-        "Access rules: 2 of 2 met",
-        "a word that only starts with ac is its own name"
-    );
+    for from in ["Acceptance criteria", "Definition of done"] {
+        let listed = card(
+            json!({"acs": done, "acs_from": from, "acs_key": "ABC-4590"}),
+            json!({}),
+        );
+        assert_eq!(row(&listed)["count"], "2 of 2 met", "{from}");
+        assert_eq!(
+            row(&listed)["criteria"]["source"],
+            json!({"ticket": "ABC-4590", "from": from})
+        );
+    }
+    let before = card(json!({"acs": done}), json!({}));
+    assert_eq!(row(&before)["count"], "2 of 2 met");
 
     let plain = card(json!({"summary": "It retries."}), json!({}));
     assert_eq!(row(&plain)["count"], "Summary");

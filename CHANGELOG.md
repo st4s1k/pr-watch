@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Review count reads the same on every card
+
+- **Changed** The count beside **Review** now says `5 of 5 met` on every card, with no `AC` and no list name.
+- **Changed** The list's own name still shows inside the opened review, in its source line.
+
 ### Every PR row names its repo
 
 - **Changed** On **My PRs**, the number link names the repo (`ledger #203 ↗`). The second line no longer repeats

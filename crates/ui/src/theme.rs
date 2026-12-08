@@ -641,7 +641,6 @@ pub const MAP_GAP: f32 = 4.0;
 pub const MAP_PAD: f32 = 12.0;
 pub const MAP_OFF: f32 = 0.22;
 pub const MAP_ARROW_OFF: f32 = 0.14;
-pub const MAP_LABEL_OFF: f32 = 0.3;
 pub const MAP_WASH: f32 = 0.18;
 pub const MAP_DONE_WASH: f32 = 0.12;
 pub const ZOOM_MAX: f32 = 4.0;

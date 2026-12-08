@@ -1,5 +1,7 @@
+use crate::cli::models::Models;
 use crate::cli::providerrule::ProviderRule;
 use crate::cli::providers::Providers;
+use crate::cli::runson::RunsOn;
 use crate::cli::Cli;
 use crate::config::Settings;
 use crate::session::Kind;
@@ -14,6 +16,33 @@ pub struct Pick {
 }
 
 impl Pick {
+    pub fn plain(cli: Cli) -> Pick {
+        Pick {
+            cli,
+            model: String::new(),
+            effort: String::new(),
+            why: String::new(),
+        }
+    }
+
+    pub fn runs_on(&self, settings: &Settings, state_dir: &StateDir, row: &str) -> RunsOn {
+        let models = Models::of(self.cli, state_dir);
+        let (model, effort) = settings.model_of(self.cli, row);
+        let (mut model, mut effort) = models.kept(&model, &effort);
+        let default = self.cli.provider().info().default_for(row);
+        if model.is_empty() {
+            model = default.model.to_string();
+        }
+        if effort.is_empty() {
+            effort = default.effort.to_string();
+        }
+        let base = RunsOn {
+            name: model,
+            effort,
+        };
+        models.over(base, &self.model, &self.effort)
+    }
+
     pub fn of(settings: &Settings, kind: Kind) -> Pick {
         Self::resolve(settings, kind, &|_| true)
     }
@@ -28,31 +57,19 @@ impl Pick {
         let rules = ProviderRule::list(settings);
         let best = rules.into_iter().find(|rule| rule.matches(kind));
         let Some(rule) = best else {
-            return Pick {
-                cli: default_cli,
-                model: String::new(),
-                effort: String::new(),
-                why: String::new(),
-            };
+            return Pick::plain(default_cli);
         };
         let Some(rule_cli) = rule.provider() else {
-            return Pick {
-                cli: default_cli,
-                model: String::new(),
-                effort: String::new(),
-                why: String::new(),
-            };
+            return Pick::plain(default_cli);
         };
         if !signed_in(rule_cli) {
             return Pick {
-                cli: default_cli,
-                model: String::new(),
-                effort: String::new(),
                 why: format!(
                     "{} is signed out, running on {}",
                     rule_cli.name(),
                     default_cli.name()
                 ),
+                ..Pick::plain(default_cli)
             };
         }
         Pick {

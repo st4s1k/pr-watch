@@ -6,6 +6,7 @@ use serde_json::json;
 
 use crate::cli::model::Model;
 use crate::cli::modelflags::ModelFlags;
+use crate::cli::runson::RunsOn;
 use crate::cli::Cli;
 use crate::process;
 use crate::session::EnvError;
@@ -289,6 +290,19 @@ impl Models {
             }
         };
         (model, effort)
+    }
+
+    pub fn over(&self, base: RunsOn, model: &str, effort: &str) -> RunsOn {
+        let (model, effort) = if model.is_empty() {
+            (String::new(), self.kept(&base.name, effort).1)
+        } else {
+            self.kept(model, effort)
+        };
+        let or_base = |own: String, base: String| if own.is_empty() { base } else { own };
+        RunsOn {
+            name: or_base(model, base.name),
+            effort: or_base(effort, base.effort),
+        }
     }
 
     pub fn flags(&self, model: &str, effort: &str) -> ModelFlags {

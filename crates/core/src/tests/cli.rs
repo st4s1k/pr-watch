@@ -440,31 +440,37 @@ fn claude_login_status_caches_account_label_without_respawning() {
     assert_eq!(runs_after_clear, 2);
 }
 
+fn no_state() -> StateDir {
+    StateDir::new("/no/such/state")
+}
+
 #[test]
 fn source_words_setting_antigravity_gives_antigravity() {
     let settings = Settings::from(json!({"sessions": {"cli": "agy"}}));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
     assert_eq!(words.label, "Antigravity");
 }
 
 #[test]
 fn source_words_setting_claude_gives_claude_code() {
     let settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
     assert_eq!(words.label, "Claude Code");
 }
 
 #[test]
 fn source_words_only_antigravity_signed_in_gives_antigravity() {
     let settings = Settings::from(json!({}));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|cli| cli == Cli::Agy);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|cli| {
+        cli == Cli::Agy
+    });
     assert_eq!(words.label, "Antigravity");
 }
 
 #[test]
 fn source_words_no_setting_both_signed_in_gives_claude_code() {
     let settings = Settings::from(json!({}));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
     assert_eq!(words.label, "Claude Code");
 }
 
@@ -478,7 +484,7 @@ fn source_words_rule_to_other_cli_shows_both_with_default_first() {
             ]
         }
     }));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
     assert_eq!(words.label, "Claude Code + Antigravity");
 }
 
@@ -492,7 +498,9 @@ fn source_words_rule_to_signed_out_cli_keeps_default_alone() {
             ]
         }
     }));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|cli| cli == Cli::Claude);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|cli| {
+        cli == Cli::Claude
+    });
     assert_eq!(words.label, "Claude Code");
 }
 
@@ -506,20 +514,79 @@ fn source_words_hover_lists_each_started_kind_with_cli_and_model() {
             ]
         }
     }));
-    let words = crate::cli::sourcewords::SourceWords::resolve(&settings, &|_| true);
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
     assert_eq!(words.hover.len(), Kind::STARTED.len());
     assert!(
         words
             .hover
-            .contains(&"Review: Antigravity, gemini-4-neon".to_string()),
+            .contains(&"Review: Antigravity, gemini-4-neon, high".to_string()),
         "{:?}",
         words.hover
     );
     assert!(
         words
             .hover
-            .contains(&"Fix: Claude Code, default model".to_string()),
+            .contains(&"Fix: Claude Code, sonnet, high".to_string()),
         "{:?}",
         words.hover
     );
+}
+
+#[test]
+fn source_words_hover_shows_the_config_row_of_a_kind() {
+    let settings = Settings::from(json!({
+        "sessions": {"cli": "claude"},
+        "auto_review": {"models": {"claude": {"building": {"model": "opus", "effort": "medium"}}}}
+    }));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
+    assert!(
+        words
+            .hover
+            .contains(&"Build: Claude Code, opus, medium".to_string()),
+        "{:?}",
+        words.hover
+    );
+}
+
+#[test]
+fn source_words_hover_shows_the_provider_default_without_a_config_row() {
+    let settings = Settings::from(json!({"sessions": {"cli": "claude"}}));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
+    let default = Cli::Claude.provider().info().default_for("watch");
+    let expected = format!("Watch: Claude Code, {}, {}", default.model, default.effort);
+    assert!(words.hover.contains(&expected), "{:?}", words.hover);
+}
+
+#[test]
+fn source_words_line_with_no_model_says_default_model() {
+    let line = crate::cli::sourcewords::SourceWords::line(Kind::Fix, Cli::Claude, "", "");
+    assert_eq!(line, "Fix: Claude Code, default model");
+}
+
+#[test]
+fn source_words_hover_matches_the_config_answer_for_every_kind() {
+    let rows: serde_json::Map<String, serde_json::Value> = Kind::STARTED
+        .into_iter()
+        .zip(
+            ["low", "medium", "high", "xhigh", "max"]
+                .into_iter()
+                .cycle(),
+        )
+        .map(|(kind, effort)| {
+            let entry = json!({"model": "haiku", "effort": effort});
+            (kind.model_row().to_string(), entry)
+        })
+        .collect();
+    let settings = Settings::from(json!({
+        "sessions": {"cli": "claude"},
+        "auto_review": {"models": {"claude": rows}}
+    }));
+    let words = crate::cli::sourcewords::SourceWords::resolve(&no_state(), &settings, &|_| true);
+    for (kind, line) in Kind::STARTED.into_iter().zip(&words.hover) {
+        let (model, effort) = settings.model_of(Cli::Claude, kind.model_row());
+        assert_eq!(
+            line,
+            &format!("{}: Claude Code, {model}, {effort}", kind.label())
+        );
+    }
 }

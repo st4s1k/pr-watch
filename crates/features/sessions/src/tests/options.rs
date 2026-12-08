@@ -124,7 +124,7 @@ fn options(prompt: &str, model: &str) -> Options {
     Options {
         prompt: prompt.into(),
         system: None,
-        model: Model {
+        model: RunsOn {
             name: model.into(),
             effort: String::new(),
         },
@@ -377,7 +377,7 @@ fn chosen_for_chat(settings: &str, own: Option<(&str, &str)>) -> (String, String
     let state = StateDir::new(&dir);
     std::fs::write(state.config(), settings).unwrap();
     let chat = Job {
-        model: own.map(|(name, effort)| Model {
+        model: own.map(|(name, effort)| RunsOn {
             name: name.into(),
             effort: effort.into(),
         }),

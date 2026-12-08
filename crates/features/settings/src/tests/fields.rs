@@ -1,3 +1,4 @@
+use prw_core::session::Kind;
 use std::fs;
 use std::path::Path;
 
@@ -67,7 +68,8 @@ fn every_model_row_is_read_by_the_row_table() {
         .filter(|part| part.key.starts_with("auto_review.models."))
     {
         let row = part.key.split('.').nth(2).unwrap();
-        let read = table.contains(&format!("\"{row}\""));
+        let read = table.contains(&format!("\"{row}\""))
+            || Kind::STARTED.iter().any(|kind| kind.model_row() == row);
         let listed = UNREAD.contains(&part.key);
         if !read && !listed {
             wrong.push(format!(

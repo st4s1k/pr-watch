@@ -79,18 +79,25 @@ impl Kind {
         matches!(self, Kind::Plan | Kind::Build | Kind::Local)
     }
 
-    pub fn of_model_row(row: &str) -> Kind {
-        match row {
-            "conflict" => Kind::Conflict,
-            "checks" => Kind::Check,
-            "planning" => Kind::Plan,
-            "building" => Kind::Build,
-            "local" => Kind::Local,
-            "fix" => Kind::Fix,
-            "chat" => Kind::Chat,
-            "watch" => Kind::Watch,
-            _ => Kind::Review,
+    pub fn model_row(self) -> &'static str {
+        match self {
+            Kind::Review | Kind::Mine => "full",
+            Kind::Fix => "fix",
+            Kind::Conflict => "conflict",
+            Kind::Check => "checks",
+            Kind::Plan => "planning",
+            Kind::Build => "building",
+            Kind::Local => "local",
+            Kind::Chat => "chat",
+            Kind::Watch => "watch",
         }
+    }
+
+    pub fn of_model_row(row: &str) -> Kind {
+        Kind::STARTED
+            .into_iter()
+            .find(|kind| kind.model_row() == row)
+            .unwrap_or(Kind::Review)
     }
 }
 

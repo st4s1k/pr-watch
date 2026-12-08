@@ -40,7 +40,7 @@ fn github_and_git_are_retried_until_found_and_then_cached() {
             if gh_ready_in.load(Ordering::SeqCst) {
                 GhCli::find()
             } else {
-                Err(GithubError::NoGh)
+                Err(HostError::NoProgram)
             }
         }),
         Box::new(move || {

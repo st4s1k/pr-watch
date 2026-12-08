@@ -6,7 +6,7 @@ use prw_core::changelog::Changelog;
 use prw_core::config::Settings;
 use prw_core::git::{Files, Git};
 use prw_core::here::Here;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_errors::Report;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -103,7 +103,7 @@ impl<'a> Look<'a> {
         let (here, upstream) = (self.here, self.here.upstream(self.git));
         if here.app.is_some() {
             let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
-            let branches = self.branches.ok_or(GithubError::NoGh)?;
+            let branches = self.branches.ok_or(HostError::NoProgram)?;
             let found = Release::updates(&Release::list(branches, &host, &repo)?, self.edition);
             return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
         }

@@ -15,7 +15,7 @@ pub enum Error {
         why: serde_json::Error,
     },
     #[error(transparent)]
-    Github(#[from] prw_core::GithubError),
+    Github(#[from] prw_core::HostError),
     #[error(transparent)]
     Store(#[from] prw_store::StoreError),
     #[error(transparent)]

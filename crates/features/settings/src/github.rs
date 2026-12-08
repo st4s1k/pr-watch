@@ -1,5 +1,5 @@
 use prw_core::account::Account;
-use prw_core::github::Unread;
+use prw_core::githost::Unread;
 use prw_core::reach::Reach;
 use serde_json::{Map, Value};
 

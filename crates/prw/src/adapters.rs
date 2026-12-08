@@ -19,12 +19,12 @@ use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::systemclock::SystemClock;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{GitError, GithubError};
+use prw_core::{GitError, HostError};
 use prw_serve::ServeParts;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
-type GhFinder = Box<dyn Fn() -> Result<GhCli, GithubError> + Send + Sync>;
+type GhFinder = Box<dyn Fn() -> Result<GhCli, HostError> + Send + Sync>;
 type GitFinder = Box<dyn Fn() -> Result<GitCli, GitError> + Send + Sync>;
 
 pub struct Adapters {
@@ -53,7 +53,7 @@ impl Adapters {
             state_dir: state_dir.clone(),
             github: OnceLock::new(),
             find_gh,
-            github_why: GithubError::NoGh.to_string(),
+            github_why: HostError::NoProgram.to_string(),
             git: OnceLock::new(),
             find_git,
             git_why: GitError::NoGit.to_string(),

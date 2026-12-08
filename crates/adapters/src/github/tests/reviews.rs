@@ -2,7 +2,8 @@ use proptest::prelude::*;
 use serde_json::json;
 use testkit::Whole;
 
-use super::{Facts, Review, Standing};
+use super::ReviewAnswer;
+use prw_core::githost::Standing;
 
 fn facts() -> Whole {
     Whole::of(json!({
@@ -29,9 +30,9 @@ fn reviews() -> Whole {
 
 fn approved(text: &str) -> Option<bool> {
     let me = "me".parse().unwrap();
-    Review::read(text)
+    ReviewAnswer::read(text)
         .ok()
-        .map(|reviews| Review::approved_at(&reviews, &me, &"abcdef0".parse().unwrap()))
+        .map(|reviews| ReviewAnswer::approved_at(&reviews, &me, &"abcdef0".parse().unwrap()))
 }
 
 proptest! {
@@ -43,22 +44,22 @@ proptest! {
 
     #[test]
     fn broken_facts_are_an_error_or_the_whole_facts(text in facts().broken()) {
-        let truth = Facts::read(facts().text()).ok();
-        let read = Facts::read(&text).ok();
+        let truth = ReviewAnswer::facts(facts().text()).ok();
+        let read = ReviewAnswer::facts(&text).ok();
         prop_assert!(read.is_none() || read == truth, "{read:?} from {text:?}");
     }
 
     #[test]
     fn a_broken_standing_is_an_error_or_the_whole_standing(text in standing().broken()) {
-        let truth = Standing::read(standing().text()).ok();
-        let read = Standing::read(&text).ok();
+        let truth = ReviewAnswer::standing(standing().text()).ok();
+        let read = ReviewAnswer::standing(&text).ok();
         prop_assert!(read.is_none() || read == truth, "{read:?} from {text:?}");
     }
 }
 
 #[test]
 fn the_whole_facts_name_an_open_pr_and_its_branches() {
-    let read = Facts::read(facts().text()).expect("the facts");
+    let read = ReviewAnswer::facts(facts().text()).expect("the facts");
     assert!(read.open);
     assert_eq!(
         (
@@ -72,17 +73,20 @@ fn the_whole_facts_name_an_open_pr_and_its_branches() {
 
 #[test]
 fn empty_facts_are_an_error_not_a_closed_pr() {
-    assert!(Facts::read("").is_err());
+    assert!(ReviewAnswer::facts("").is_err());
 }
 
 #[test]
 fn an_empty_standing_is_an_error_not_an_active_review() {
-    assert!(Standing::read("").is_err());
+    assert!(ReviewAnswer::standing("").is_err());
     assert_eq!(
-        Standing::read("DISMISSED\n").ok(),
+        ReviewAnswer::standing("DISMISSED\n").ok(),
         Some(Standing::Dismissed)
     );
-    assert_eq!(Standing::read("APPROVED\n").ok(), Some(Standing::Active));
+    assert_eq!(
+        ReviewAnswer::standing("APPROVED\n").ok(),
+        Some(Standing::Active)
+    );
 }
 
 #[test]

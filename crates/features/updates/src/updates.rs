@@ -138,7 +138,7 @@ impl<'a> Updates<'a> {
             return json!({"ok": false, "message": look::NO_UPSTREAM});
         };
         let Some(branches) = self.branches else {
-            return json!({"ok": false, "message": look::cut(&prw_core::GithubError::NoGh)});
+            return json!({"ok": false, "message": look::cut(&prw_core::HostError::NoProgram)});
         };
         match crate::releases::Release::list(branches, &host, &repo) {
             Ok(entries) => {

@@ -69,3 +69,9 @@ Then (2026-12-08, the build's): Plan by itself, Build by itself, the ended-sessi
 `rules/` too. A Jira move's rule asks for each read and for the move itself, one `Need` at a time. So each read runs
 only where it ran before. `Settle` turns the answers into the kept flag and the next step. The flag records what Jira
 answered, so the moves keep their own order and do not run through `Shell::run`.
+
+Then (2026-12-08, the plan's): the git host port `GitHost` keeps today's calls under today's names, and ends near 73
+methods, not 25. A fold of the PR state into the batch read would load 100 threads to read one word, and a fold of the
+four comment calls would change what the mock lines assert; the Refactor lane allows neither. A call that answers JSON
+joins the port typed when its callers move. The release reads are a port of their own, `ReleaseFeed`. The error is
+`HostError`, and the port's files name no host.

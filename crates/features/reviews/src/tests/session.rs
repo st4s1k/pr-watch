@@ -1,5 +1,5 @@
 use prw_core::branches::MockBranches;
-use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
+use prw_core::githost::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;

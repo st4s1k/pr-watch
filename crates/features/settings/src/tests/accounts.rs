@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 
 use prw_core::account::MockAccount;
 use prw_core::cli::providers::Providers;
-use prw_core::github::Unread;
+use prw_core::githost::Unread;
 use prw_core::reach::Reach;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::statedir::StateDir;

@@ -1,6 +1,6 @@
 use super::*;
 use crate::sessionworld::{World, KEY};
-use prw_core::github::{Why, Wrote};
+use prw_core::githost::{Why, Wrote};
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Checks, MainDiff, Picture};
 

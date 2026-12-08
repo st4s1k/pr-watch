@@ -193,7 +193,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use prw_core::check::{AutoBranch, AutoWork, Round};
     use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
-    use prw_core::github::{Facts, ReviewEvent, Wrote};
+    use prw_core::githost::{Facts, ReviewEvent, Wrote};
     use prw_core::notifier::MockNotifier;
     use prw_core::prreads::MockPrReads;
     use prw_core::prwrites::MockPrWrites;

@@ -2205,6 +2205,82 @@ mod layers {
             "{ported:?} reach a port: a rule takes plain values"
         );
     }
+
+    fn word_parts(name: &str) -> Vec<String> {
+        let mut parts = Vec::new();
+        let mut part = String::new();
+        let mut after_lower = false;
+        for ch in name.chars() {
+            if ch == '_' || (ch.is_ascii_uppercase() && after_lower) {
+                parts.push(std::mem::take(&mut part));
+            }
+            after_lower = ch.is_ascii_lowercase() || ch.is_ascii_digit();
+            if ch != '_' {
+                part.push(ch.to_ascii_lowercase());
+            }
+        }
+        parts.push(part);
+        parts.retain(|part| !part.is_empty());
+        parts
+    }
+
+    fn names_a_host(name: &str) -> bool {
+        let lower = name.to_ascii_lowercase();
+        lower.contains("github")
+            || lower.contains("graphql")
+            || word_parts(name).iter().any(|part| part == "gh")
+    }
+
+    fn identifiers(text: &str) -> Vec<String> {
+        use super::code_shape::{code, ident_at, is_ident};
+        let blanked = code(text);
+        let b = blanked.as_bytes();
+        (0..b.len())
+            .filter(|&i| {
+                is_ident(b[i]) && !b[i].is_ascii_digit() && (i == 0 || !is_ident(b[i - 1]))
+            })
+            .map(|i| ident_at(b, i).to_string())
+            .collect()
+    }
+
+    #[test]
+    fn the_git_host_port_names_no_host() {
+        for planted in ["NoGh", "from_gh", "GithubError", "GRAPHQL", "gh"] {
+            assert!(names_a_host(planted), "{planted} names a host");
+        }
+        for plain in ["GitHost", "high", "thiserror", "GitLogin", "Ghost"] {
+            assert!(!names_a_host(plain), "{plain} names no host");
+        }
+        let core = super::python_gone::root().join("crates/core/src");
+        assert!(
+            core.join("githost.rs").is_file(),
+            "crates/core/src/githost.rs holds the git host port"
+        );
+        let mut files = vec![
+            core.join("githost.rs"),
+            core.join("releasefeed.rs"),
+            core.join("hosterror.rs"),
+        ];
+        files.extend(
+            std::fs::read_dir(core.join("githost"))
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|entry| entry.path())
+                .filter(|path| path.is_file()),
+        );
+        let named: Vec<String> = files
+            .iter()
+            .flat_map(|path| {
+                let text = std::fs::read_to_string(path).unwrap_or_default();
+                identifiers(&text)
+                    .into_iter()
+                    .filter(|name| names_a_host(name))
+                    .map(move |name| format!("{}: {name}", path.display()))
+            })
+            .collect();
+        assert!(named.is_empty(), "{named:?} name a host");
+    }
 }
 
 mod python_gone {
@@ -4069,7 +4145,7 @@ mod adapter_id_types {
         fields: &'static [(&'static str, &'static str)],
     }
 
-    const RULES: [PortRule; 24] = [
+    const RULES: [PortRule; 25] = [
         PortRule {
             file: "crates/core/src/ticketboard.rs",
             fns: &[
@@ -4180,7 +4256,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/github/reviews.rs",
+            file: "crates/core/src/githost/facts.rs",
             fns: &[],
             params: &[],
             ret_fns: &[],
@@ -4280,18 +4356,21 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/github/reviews.rs",
+            file: "crates/core/src/githost/facts.rs",
             fns: &[],
             params: &[],
             ret_fns: &[],
-            fields: &[
-                ("Facts", "author"),
-                ("MergedReview", "author"),
-                ("MergedReview", "reviewers"),
-            ],
+            fields: &[("Facts", "author")],
         },
         PortRule {
-            file: "crates/core/src/github/threads.rs",
+            file: "crates/core/src/githost/mergedreview.rs",
+            fns: &[],
+            params: &[],
+            ret_fns: &[],
+            fields: &[("MergedReview", "author"), ("MergedReview", "reviewers")],
+        },
+        PortRule {
+            file: "crates/core/src/githost/thread.rs",
             fns: &[],
             params: &[],
             ret_fns: &[],
@@ -4545,14 +4624,14 @@ pub trait TicketBoard {
 
         let branch_sample = r"
 pub trait Branches {
-    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, GithubError>;
+    fn branches_named(&self, repo: &Repo, key: &str) -> Result<Vec<String>, HostError>;
 }
 ";
         assert_eq!(hits(branch_sample, &RULES[1]).len(), 1);
 
         let clean_branch = r"
 pub trait Branches {
-    fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, GithubError>;
+    fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, HostError>;
 }
 ";
         let clean = hits(clean_branch, &RULES[1]);

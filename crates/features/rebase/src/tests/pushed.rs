@@ -1,5 +1,5 @@
 use prw_core::git::Failed;
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_types::prkey::PrKey;
 
 use crate::note::MARKER;

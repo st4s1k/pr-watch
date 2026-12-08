@@ -1,0 +1,130 @@
+mod commitauthor;
+mod edit;
+mod facts;
+mod inline;
+mod mergedreview;
+mod mergemethod;
+mod prstate;
+mod reviewevent;
+mod standing;
+mod thread;
+mod unread;
+mod wrote;
+
+pub use commitauthor::CommitAuthor;
+pub use edit::Edit;
+pub use facts::Facts;
+pub use inline::Inline;
+pub use mergedreview::MergedReview;
+pub use mergemethod::MergeMethod;
+pub use prstate::PrState;
+pub use reviewevent::ReviewEvent;
+pub use standing::Standing;
+pub use thread::Thread;
+pub use unread::Unread;
+pub use wrote::{Why, Wrote};
+
+use std::path::Path;
+
+use crate::process::Failed;
+use crate::HostError;
+use prw_types::commitsha::CommitSha;
+use prw_types::gitlogin::GitLogin;
+use prw_types::prkey::PrNumber;
+use prw_types::reposlug::RepoSlug;
+use prw_types::settings::Repo;
+use prw_types::ticketkey::TicketKey;
+
+#[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
+pub trait GitHost: Send + Sync {
+    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<CommitAuthor>, HostError>;
+    fn facts(&self, repo: &Repo, number: PrNumber) -> Result<Facts, HostError>;
+    fn standing(&self, repo: &Repo, number: PrNumber, id: &str) -> Result<Standing, HostError>;
+    fn review_off(&self, repo: &Repo, number: PrNumber, id: &str) -> bool;
+    fn compare(
+        &self,
+        repo: &Repo,
+        number: PrNumber,
+        from: &CommitSha,
+        to: &CommitSha,
+    ) -> Result<String, HostError>;
+    fn state(&self, repo: &Repo, number: PrNumber) -> PrState;
+    fn threads(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Thread>, HostError>;
+    fn diff(&self, repo: &Repo, number: PrNumber) -> Result<String, HostError>;
+    fn files(&self, repo: &Repo, number: PrNumber) -> Result<Vec<String>, HostError>;
+    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<GitLogin>, HostError>;
+    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<GitLogin>, HostError>;
+    fn job_log(&self, repo: &Repo, id: &str) -> Result<String, HostError>;
+    fn failed_runs(&self, repo: &Repo, head: &CommitSha) -> Result<Vec<String>, HostError>;
+    fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, HostError>;
+    fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, HostError>;
+    fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
+
+    fn note(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
+    fn comment(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
+    fn comment_open(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
+    fn comment_once(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
+    fn reply(&self, repo: &Repo, number: PrNumber, thread: &str, body: &str) -> Wrote;
+    fn edit(&self, repo: &Repo, number: PrNumber, edit: &Edit) -> Wrote;
+    fn set_base(&self, repo: &Repo, number: PrNumber, base: &str) -> Wrote;
+    fn approve(&self, repo: &Repo, number: PrNumber, head: &CommitSha) -> Wrote;
+    fn review(
+        &self,
+        repo: &Repo,
+        number: PrNumber,
+        event: ReviewEvent,
+        head: &CommitSha,
+        body: &str,
+        inline: &[Inline],
+    ) -> Wrote;
+    fn edit_review(&self, repo: &Repo, number: PrNumber, id: &str, body: &str) -> Wrote;
+    fn dismiss(&self, repo: &Repo, number: PrNumber, id: &str, message: &str) -> Wrote;
+    fn hide_review(&self, repo: &Repo, number: PrNumber, id: &str) -> Wrote;
+    fn fold_notes_after_merge(&self, repo: &Repo, number: PrNumber) -> Result<(), HostError>;
+    fn fold_old_reviews(&self, repo: &Repo, number: PrNumber, lock: &str) -> Result<(), HostError>;
+    fn ready(&self, repo: &Repo, number: PrNumber) -> Wrote;
+    fn merge(&self, repo: &Repo, number: PrNumber, method: MergeMethod, head: &CommitSha) -> Wrote;
+    fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote;
+    fn remove_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote;
+    fn minimize(&self, repo: &Repo, node: &str) -> Wrote;
+    fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote;
+    fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote;
+    fn edit_inline(&self, repo: &Repo, id: &str, body: &str) -> Wrote;
+    fn resolve(&self, repo: &Repo, thread: &str) -> Wrote;
+    fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote;
+
+    fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, HostError>;
+    fn branches(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
+    fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, HostError>;
+    fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, HostError>;
+    fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, HostError>;
+    fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote;
+    fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote;
+    fn merged_under(
+        &self,
+        repo: &Repo,
+        branch: &str,
+        default: &str,
+    ) -> Result<Option<(PrNumber, CommitSha)>, HostError>;
+    fn merged_into(
+        &self,
+        repo: &Repo,
+        default: &str,
+    ) -> Result<Vec<(PrNumber, CommitSha)>, HostError>;
+    fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, HostError>;
+    fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
+    fn file_since(
+        &self,
+        host: &str,
+        repo: &RepoSlug,
+        path: &str,
+        etag: Option<String>,
+    ) -> Result<(Option<String>, String), HostError>;
+
+    fn login(&self, host: &str) -> Result<GitLogin, Unread>;
+    fn unreadable(&self, host: &str, repo: &RepoSlug) -> Option<Unread>;
+    fn quick_login(&self, host: &str) -> Result<Option<GitLogin>, Failed>;
+    fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed>;
+    fn signed_in(&self, host: &str) -> bool;
+    fn unreachable(&self, host: &str) -> bool;
+}

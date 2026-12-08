@@ -4,7 +4,7 @@ use prw_core::branches::Branches;
 use prw_core::environment::Environment;
 use prw_core::process::Failed;
 use prw_core::prreads::PrReads;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_store::memory::Memory;
 use prw_store::store::Connection;
 use prw_types::failure::Failure;
@@ -149,7 +149,7 @@ impl Deploys {
                 },
                 None => FileRead::failed(format!("no match for the pattern in {}", env.file)),
             },
-            Err(GithubError::NotModified(_)) if kept.as_ref().is_some_and(|k| k.why.is_empty()) => {
+            Err(HostError::NotModified(_)) if kept.as_ref().is_some_and(|k| k.why.is_empty()) => {
                 kept.unwrap_or_else(|| FileRead::failed(String::new()))
             }
             Err(error) => FileRead::failed(format!("{} not read: {error}", env.file)),

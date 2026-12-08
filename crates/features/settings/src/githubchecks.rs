@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use prw_core::account::Account;
-use prw_core::github::Unread;
+use prw_core::githost::Unread;
 use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
 use prw_types::reposlug::RepoSlug;

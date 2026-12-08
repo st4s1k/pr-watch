@@ -1,9 +1,9 @@
 use prw_core::branches::MockBranches;
-use prw_core::GithubError;
+use prw_core::HostError;
 
 use super::Asked;
 
-fn asked(answer: Result<(Option<String>, String), GithubError>) -> Asked {
+fn asked(answer: Result<(Option<String>, String), HostError>) -> Asked {
     let mut branches = MockBranches::new();
     let mut answer = Some(answer);
     branches
@@ -18,7 +18,7 @@ fn an_unchanged_or_not_modified_etag_is_unchanged_a_new_one_changed_and_no_gh_un
     let listed = |etag: &str| Ok((Some(etag.to_string()), "[]".to_string()));
     assert!(matches!(asked(listed("v1")), Asked::Unchanged));
     assert!(matches!(
-        asked(Err(GithubError::NotModified("304".into()))),
+        asked(Err(HostError::NotModified("304".into()))),
         Asked::Unchanged
     ));
     assert!(matches!(asked(listed("v2")), Asked::Changed(etag) if etag == "v2"));

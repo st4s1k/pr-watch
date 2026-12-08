@@ -3,7 +3,7 @@ use prw_core::branches::Branches;
 use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::github::{Facts, Inline, Thread};
+use prw_core::githost::{Facts, Inline, Thread};
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
@@ -100,7 +100,7 @@ impl<'a> SessionWords<'a> {
         .with_account(self.account)
     }
 
-    fn gh(result: Result<String, prw_core::GithubError>) -> Said {
+    fn gh(result: Result<String, prw_core::HostError>) -> Said {
         result.map_err(|e| refused(e.to_string()))
     }
 

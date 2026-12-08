@@ -9,7 +9,7 @@ use std::path::Path;
 
 use prw_core::jira::adf;
 use prw_core::session::Kind;
-use prw_core::{GitError, GithubError};
+use prw_core::{GitError, HostError};
 use prw_jira::Filing;
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::{Job, Pass};
@@ -81,7 +81,7 @@ impl Work {
             .and_then(|name| Settings::of(state_dir).repo(&name))
             .ok_or_else(|| InstructionsError::NotYourRepo(repo.to_string()))?;
         let git = git.ok_or(GitError::NoGit)?;
-        let branches = branches.ok_or(GithubError::NoGh)?;
+        let branches = branches.ok_or(HostError::NoProgram)?;
         let (ticket, _) =
             TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
         let folder =

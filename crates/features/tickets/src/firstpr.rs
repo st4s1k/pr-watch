@@ -4,9 +4,9 @@ use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::table::Registry;
-use prw_core::{log, GitError, GithubError};
+use prw_core::{log, GitError, HostError};
 use prw_pr::picture::Picture;
 use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
@@ -100,7 +100,7 @@ impl FirstPr<'_> {
         if base != git.default_branch(folder)
             && self
                 .branches
-                .ok_or(GithubError::NoGh)?
+                .ok_or(HostError::NoProgram)?
                 .base_merged(watched, base)?
         {
             return Err(FirstPrError::Refused(format!(
@@ -147,7 +147,7 @@ impl FirstPr<'_> {
     ) -> Result<String, FirstPrError> {
         let wrote = self
             .branches
-            .ok_or(GithubError::NoGh)?
+            .ok_or(HostError::NoProgram)?
             .create_pr(watched, branch, base, title, body);
         let again = matches!(wrote, Wrote::Unsure(_) | Wrote::Unreached(_));
         wrote.landed().map_err(|why| {
@@ -166,7 +166,7 @@ impl FirstPr<'_> {
     ) -> Result<Option<String>, FirstPrError> {
         Ok(self
             .branches
-            .ok_or(GithubError::NoGh)?
+            .ok_or(HostError::NoProgram)?
             .open_pr_on(watched, branch)?)
     }
 

@@ -1,7 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
-    Github(#[from] prw_core::GithubError),
+    Github(#[from] prw_core::HostError),
     #[error("{0}")]
     NotAKey(#[from] prw_types::prkey::NotAKey),
     #[error("{0}")]

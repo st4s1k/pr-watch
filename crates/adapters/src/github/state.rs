@@ -1,13 +1,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PrState {
-    Open,
-    Merged { sha: String },
-    Closed,
-    Unknown,
-}
+use prw_core::githost::PrState;
 
 #[derive(serde::Deserialize)]
 enum Word {
@@ -21,8 +15,10 @@ enum Word {
     Other,
 }
 
-impl PrState {
-    pub fn parse(pr: &Value) -> PrState {
+pub(super) struct StateAnswer;
+
+impl StateAnswer {
+    pub(super) fn parse(pr: &Value) -> PrState {
         match Word::deserialize(&pr["state"]).unwrap_or(Word::Other) {
             Word::Open => PrState::Open,
             Word::Merged => pr

@@ -1,5 +1,5 @@
 use crate::account::MockAccount;
-use crate::github::Unread;
+use crate::githost::Unread;
 use crate::reach::Reach;
 use prw_types::settings::Repo;
 

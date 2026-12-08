@@ -3,7 +3,7 @@ use crate::checkspass::ChecksPass;
 use crate::conflictpass::ConflictPass;
 use crate::sessionworld::{World, KEY};
 use prw_core::account::MockAccount;
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::prwrites::MockPrWrites;
 
 const BODY: &str = "<!-- marker -->\nthe suggestions";

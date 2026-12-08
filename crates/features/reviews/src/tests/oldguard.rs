@@ -1,7 +1,7 @@
 use super::*;
 use crate::sessionworld::{World, NOW};
 use prw_core::check::Round;
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Picture, Review};

@@ -1,9 +1,9 @@
 #[derive(Debug, thiserror::Error)]
 pub enum FirstPrError {
     #[error(transparent)]
-    Github(#[from] prw_core::GithubError),
+    Github(#[from] prw_core::HostError),
     #[error("{0}: say the word again")]
-    TryAgain(prw_core::GithubError),
+    TryAgain(prw_core::HostError),
     #[error("{0}")]
     Git(String),
     #[error(transparent)]

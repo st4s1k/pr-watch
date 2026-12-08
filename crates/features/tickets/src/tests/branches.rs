@@ -1,6 +1,6 @@
 use super::{names, Branches};
 use prw_core::branches::MockBranches;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_errors::Record;
 use prw_store::store;
 use prw_types::statedir::StateDir;
@@ -64,7 +64,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
     let mut failing = MockBranches::new();
     failing
         .expect_branches()
-        .returning(|_| Err(GithubError::Gh("down".into())));
+        .returning(|_| Err(HostError::Said("down".into())));
     let lines = Branches {
         state_dir: &dir,
         branches: Some(&failing),

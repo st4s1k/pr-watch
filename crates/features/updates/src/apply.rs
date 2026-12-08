@@ -6,7 +6,7 @@ use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::{log, GithubError};
+use prw_core::{log, HostError};
 use prw_errors::Report;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -161,7 +161,7 @@ impl Apply<'_> {
         };
         let swapped = self
             .branches
-            .ok_or_else(|| Refusal::new("download", GithubError::NoGh.to_string()))
+            .ok_or_else(|| Refusal::new("download", HostError::NoProgram.to_string()))
             .and_then(|branches| {
                 AppSwap {
                     state_dir,

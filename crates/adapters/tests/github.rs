@@ -1,7 +1,7 @@
 pub(crate) mod github_owner {
     use prw_adapters::github::GhCli;
     use prw_core::branches::Branches;
-    use prw_core::github::{Edit, Wrote};
+    use prw_core::githost::{Edit, Wrote};
     use prw_core::prreads::PrReads;
     use prw_core::prwrites::PrWrites;
     use prw_types::settings::Repo;
@@ -102,11 +102,11 @@ pub(crate) mod github_owner {
         assert_eq!(
             commits,
             [
-                prw_core::github::CommitAuthor {
+                prw_core::githost::CommitAuthor {
                     login: "ann".parse().ok(),
                     email: "a@x".to_string(),
                 },
-                prw_core::github::CommitAuthor {
+                prw_core::githost::CommitAuthor {
                     login: None,
                     email: "b@x".to_string(),
                 },
@@ -193,7 +193,7 @@ pub(crate) mod github_owner {
 
 mod github_owner_first {
     use prw_adapters::github::GhCli;
-    use prw_core::github::Wrote;
+    use prw_core::githost::Wrote;
     use prw_core::prwrites::PrWrites;
     use serde_json::json;
 
@@ -469,7 +469,7 @@ mod github_owner_first {
 mod github_owner_merge {
     use prw_adapters::github::GhCli;
     use prw_core::branches::Branches;
-    use prw_core::github::{MergeMethod, Wrote};
+    use prw_core::githost::{MergeMethod, Wrote};
     use prw_core::prreads::PrReads;
     use prw_core::prwrites::PrWrites;
     use serde_json::json;
@@ -680,7 +680,7 @@ mod github_owner_repo {
     use prw_adapters::github::GhCli;
     use prw_core::account::Account;
     use prw_core::branches::Branches;
-    use prw_core::github::Wrote;
+    use prw_core::githost::Wrote;
     use prw_core::prreads::PrReads;
     use prw_core::prwrites::PrWrites;
     use prw_core::reach::Reach;
@@ -888,7 +888,7 @@ mod github_owner_reviews {
     use prw_adapters::github::GhCli;
     use prw_core::account::Account;
     use prw_core::branches::Branches;
-    use prw_core::github::{Inline, PrState, ReviewEvent, Standing, Wrote};
+    use prw_core::githost::{Inline, PrState, ReviewEvent, Standing, Wrote};
     use prw_core::prreads::PrReads;
     use prw_core::prwrites::PrWrites;
     use serde_json::{json, Value};
@@ -1349,7 +1349,7 @@ mod github_owner_reviews {
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.release_list_since("github.com", &"acme/orders".parse().unwrap(), None),
-            Err(prw_core::GithubError::NotModified(_))
+            Err(prw_core::HostError::NotModified(_))
         ));
     }
 

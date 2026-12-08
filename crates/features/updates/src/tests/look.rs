@@ -1,7 +1,7 @@
 use mockall::predicate::eq;
 use prw_core::git::Files;
 use prw_core::here::Here;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_types::reposlug::RepoSlug;
 use serde_json::json;
 
@@ -70,7 +70,7 @@ fn a_checkout_fetches_the_branch_the_setting_names() {
         world
             .branches
             .expect_release_list()
-            .returning(|_, _| Err(GithubError::NoGh));
+            .returning(|_, _| Err(HostError::NoProgram));
         let refs = [
             format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"),
             "+refs/tags/v*:refs/tags/v*".to_string(),

@@ -5,7 +5,7 @@ use std::path::Path;
 use prw_action::wire::Args;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
-use prw_core::github::Edit;
+use prw_core::githost::Edit;
 use prw_core::log;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;

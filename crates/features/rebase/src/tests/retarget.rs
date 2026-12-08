@@ -1,5 +1,5 @@
-use prw_core::github::Wrote;
-use prw_core::GithubError;
+use prw_core::githost::Wrote;
+use prw_core::HostError;
 use prw_pr::pr::Pr;
 use prw_types::prkey::PrKey;
 
@@ -144,7 +144,7 @@ fn a_failed_list_of_merged_prs_is_named() {
     mocks
         .branches
         .expect_merged_into()
-        .returning(|_, _| Err(GithubError::NotJson));
+        .returning(|_, _| Err(HostError::NotJson));
     let state_dir = world.state_dir.clone();
     let why = Under::in_history(&mut world.ctx(NOW), mocks.rebases(&state_dir), KEY)
         .err()

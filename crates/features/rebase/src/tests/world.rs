@@ -7,7 +7,7 @@ use prw_core::branches::MockBranches;
 use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
 use prw_core::git::{Failed, MockGit};
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
@@ -100,7 +100,7 @@ impl Mocks {
         self.signed_in("me");
         self.checked_out("0000111");
         self.reads.expect_commits().returning(|_, _| {
-            Ok(vec![prw_core::github::CommitAuthor {
+            Ok(vec![prw_core::githost::CommitAuthor {
                 login: "me".parse().ok(),
                 email: "me@example.test".into(),
             }])

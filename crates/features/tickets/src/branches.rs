@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_errors::{Message, Report};
 use prw_store::keep;
 use prw_store::store::Connection;
@@ -32,7 +32,7 @@ pub fn names(branch: &str, key: &str) -> bool {
 impl Branches<'_> {
     pub fn naming(&self, key: &str) -> Result<Vec<String>, Error> {
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
-        let branches = self.branches.ok_or(GithubError::NoGh)?;
+        let branches = self.branches.ok_or(HostError::NoProgram)?;
         let mut found = Vec::new();
         for repo in Settings::of(self.state_dir).watched() {
             found.extend(
@@ -79,7 +79,7 @@ impl Branches<'_> {
         for repo in Settings::of(state_dir).watched() {
             let listed = self
                 .branches
-                .ok_or(GithubError::NoGh)
+                .ok_or(HostError::NoProgram)
                 .and_then(|branches| branches.branches(&repo));
             let named = match listed {
                 Ok(listed) => naming_any(repo.name.as_str(), &listed, &keys),

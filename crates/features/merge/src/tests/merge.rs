@@ -1,6 +1,6 @@
 use prw_core::account::MockAccount;
 use prw_core::config::Settings;
-use prw_core::github::{MergeMethod, Why, Wrote};
+use prw_core::githost::{MergeMethod, Why, Wrote};
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;

@@ -8,7 +8,7 @@ use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;

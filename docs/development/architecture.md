@@ -18,8 +18,9 @@ crates/
                  `SessionHost`, `HostNotifier`, and `HostProvider`: one-shot turns, messages, the plan read); only prw
                  and prw-host name it
   core/          prw-core: the ports and the crate that touches the rest of the outside world (files, Claude,
-                 Antigravity, the state folder), each with a stand-in for tests; `Provider` is the model provider's
-                 port, and `CliProvider` holds each CLI's hooks, logs, commands and folders
+                 Antigravity, the state folder), each with a stand-in for tests; its three ports are `Provider` for
+                 the model, `TicketBoard` for the tickets and `GitHost` for the git host, which names no host, with
+                 `ReleaseFeed` for the app's releases; `CliProvider` holds each CLI's hooks, logs, commands and folders
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module

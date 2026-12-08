@@ -1,14 +1,15 @@
 use serde_json::{json, Value};
 
+use super::reviews::{ReviewAnswer, ALREADY, NODES};
+use super::state::StateAnswer;
+use super::threads::{ThreadAnswer, THREADS};
 use super::{GhCli, REPLY};
-use prw_core::github::reviews::{Review, ALREADY, NODES};
-use prw_core::github::threads::THREADS;
-use prw_core::github::{
-    CommitAuthor, Edit, Facts, Inline, MergeMethod, Outdated, PrState, ReviewEvent, Standing,
+use prw_core::githost::{
+    CommitAuthor, Edit, Facts, GitHost, Inline, MergeMethod, PrState, ReviewEvent, Standing,
     Thread, Why, Wrote,
 };
-use prw_core::prwrites::PrWrites;
-use prw_core::GithubError as Error;
+use prw_core::github::Outdated;
+use prw_core::HostError as Error;
 use prw_types::commitsha::CommitSha;
 use prw_types::footer::Footer;
 use prw_types::gitlogin::GitLogin;
@@ -161,8 +162,8 @@ impl GithubPr<'_> {
             return false;
         };
         self.reviews_out()
-            .and_then(|out| Review::read(&out))
-            .is_ok_and(|reviews| Review::approved_at(&reviews, me, head))
+            .and_then(|out| ReviewAnswer::read(&out))
+            .is_ok_and(|reviews| ReviewAnswer::approved_at(&reviews, me, head))
     }
 
     pub(super) fn fold_notes_after_merge(&self) -> Result<(), Error> {
@@ -208,7 +209,7 @@ impl GithubPr<'_> {
 
     pub(super) fn ready(&self) -> Wrote {
         if let Ok(now) = self.view("state,isDraft,mergeCommit") {
-            match PrState::parse(&now) {
+            match StateAnswer::parse(&now) {
                 PrState::Merged { .. } => {
                     return Wrote::Refused(Why("PR is already merged".into()));
                 }
@@ -286,8 +287,8 @@ impl GithubPr<'_> {
         let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
         let out = self
             .github
-            .read(self.repo, &["api", &path, "--jq", Facts::JQ])?;
-        Facts::read(&out)
+            .read(self.repo, &["api", &path, "--jq", ReviewAnswer::JQ])?;
+        ReviewAnswer::facts(&out)
     }
 
     pub(super) fn review(
@@ -331,14 +332,14 @@ impl GithubPr<'_> {
             .github
             .read(self.repo, &["api", &path, "--jq", ".state"])
         {
-            Ok(state) => Standing::read(&state),
+            Ok(state) => ReviewAnswer::standing(&state),
             Err(Error::Gone(_)) => Ok(Standing::Gone),
             Err(
-                why @ (Error::NoGh
-                | Error::GhTimedOut
+                why @ (Error::NoProgram
+                | Error::TimedOut
                 | Error::NoNode(_)
                 | Error::NotModified(_)
-                | Error::Gh(_)
+                | Error::Said(_)
                 | Error::Garbled { .. }
                 | Error::NotJson
                 | Error::Json { .. }),
@@ -417,11 +418,11 @@ impl GithubPr<'_> {
 
     pub(super) fn state(&self) -> PrState {
         self.view("state,mergeCommit")
-            .map_or(PrState::Unknown, |pr| PrState::parse(&pr))
+            .map_or(PrState::Unknown, |pr| StateAnswer::parse(&pr))
     }
 
     pub(super) fn threads(&self) -> Result<Vec<Thread>, Error> {
-        Thread::list(&self.github.graphql(self.repo, THREADS, self.number)?)
+        ThreadAnswer::list(&self.github.graphql(self.repo, THREADS, self.number)?)
     }
 
     pub(super) fn view(&self, fields: &str) -> Result<Value, Error> {
@@ -490,7 +491,7 @@ fn needless(now: &Value, logins: &[GitLogin]) -> bool {
             .any(|one| one.eq_ignore_ascii_case(login.as_str()))
     });
     matches!(
-        PrState::parse(now),
+        StateAnswer::parse(now),
         PrState::Merged { .. } | PrState::Closed
     ) || all_asked
 }

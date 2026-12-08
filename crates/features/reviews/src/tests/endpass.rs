@@ -1,7 +1,7 @@
 use super::*;
 use crate::claim::Triage;
 use prw_core::account::MockAccount;
-use prw_core::github::{Facts, Why};
+use prw_core::githost::{Facts, Why};
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;

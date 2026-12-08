@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::prreads::PrReads;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
@@ -85,7 +85,7 @@ impl Wait {
             .and_then(|pr| pr.repo_name())
             .and_then(|name| Settings::of(state_dir).repo(&name))?;
         let Some(reads) = reads else {
-            return Some(Wait::Unread(GithubError::NoGh.to_string()));
+            return Some(Wait::Unread(HostError::NoProgram.to_string()));
         };
         let run = prw_pr::mainred::run_of(reads, &repo, commit, &clock::stamp(now));
         let sha = short(commit).to_string();

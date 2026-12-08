@@ -41,16 +41,16 @@ impl Asked {
                     Asked::Changed(now)
                 }
             }
-            Err(prw_core::GithubError::NotModified(_)) => Asked::Unchanged,
+            Err(prw_core::HostError::NotModified(_)) => Asked::Unchanged,
             Err(
-                prw_core::GithubError::NoGh
-                | prw_core::GithubError::GhTimedOut
-                | prw_core::GithubError::NoNode(_)
-                | prw_core::GithubError::Gone(_)
-                | prw_core::GithubError::Gh(_)
-                | prw_core::GithubError::Garbled { .. }
-                | prw_core::GithubError::NotJson
-                | prw_core::GithubError::Json { .. },
+                prw_core::HostError::NoProgram
+                | prw_core::HostError::TimedOut
+                | prw_core::HostError::NoNode(_)
+                | prw_core::HostError::Gone(_)
+                | prw_core::HostError::Said(_)
+                | prw_core::HostError::Garbled { .. }
+                | prw_core::HostError::NotJson
+                | prw_core::HostError::Json { .. },
             ) => Asked::Unknown,
         }
     }

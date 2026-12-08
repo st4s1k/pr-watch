@@ -5,7 +5,7 @@ use prw_types::statedir::StateDir;
 
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, ASKED, REBASED_SAME};

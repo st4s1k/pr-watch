@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::Duration;
 
-use prw_core::GithubError;
+use prw_core::HostError;
 
 use prw_core::process::{Failed, Reply};
 
@@ -18,7 +18,7 @@ pub struct Gh {
 }
 
 impl Gh {
-    pub fn find() -> Result<Gh, GithubError> {
+    pub fn find() -> Result<Gh, HostError> {
         let program = which::which("gh")
             .ok()
             .or_else(|| {
@@ -27,7 +27,7 @@ impl Gh {
                     .map(PathBuf::from)
                     .find(|place| place.is_file())
             })
-            .ok_or(GithubError::NoGh)?;
+            .ok_or(HostError::NoProgram)?;
         Ok(Gh { program })
     }
 

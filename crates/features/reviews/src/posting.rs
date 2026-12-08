@@ -1,4 +1,4 @@
-use prw_core::github::{Inline, ReviewEvent, Wrote};
+use prw_core::githost::{Inline, ReviewEvent, Wrote};
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_types::commitsha::CommitSha;

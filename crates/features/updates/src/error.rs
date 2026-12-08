@@ -5,7 +5,7 @@ pub enum Error {
     #[error("{0}")]
     Git(String),
     #[error(transparent)]
-    Github(#[from] prw_core::GithubError),
+    Github(#[from] prw_core::HostError),
     #[error(transparent)]
     Here(#[from] prw_core::HereError),
     #[error("the release {0} names no commit")]

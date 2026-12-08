@@ -1,5 +1,5 @@
-use crate::github::{Edit, Inline, MergeMethod, ReviewEvent, Wrote};
-use crate::GithubError;
+use crate::githost::{Edit, Inline, MergeMethod, ReviewEvent, Wrote};
+use crate::HostError;
 use prw_types::commitsha::CommitSha;
 use prw_types::gitlogin::GitLogin;
 use prw_types::prkey::PrNumber;
@@ -27,13 +27,8 @@ pub trait PrWrites: Send + Sync {
     fn edit_review(&self, repo: &Repo, number: PrNumber, id: &str, body: &str) -> Wrote;
     fn dismiss(&self, repo: &Repo, number: PrNumber, id: &str, message: &str) -> Wrote;
     fn hide_review(&self, repo: &Repo, number: PrNumber, id: &str) -> Wrote;
-    fn fold_notes_after_merge(&self, repo: &Repo, number: PrNumber) -> Result<(), GithubError>;
-    fn fold_old_reviews(
-        &self,
-        repo: &Repo,
-        number: PrNumber,
-        lock: &str,
-    ) -> Result<(), GithubError>;
+    fn fold_notes_after_merge(&self, repo: &Repo, number: PrNumber) -> Result<(), HostError>;
+    fn fold_old_reviews(&self, repo: &Repo, number: PrNumber, lock: &str) -> Result<(), HostError>;
     fn ready(&self, repo: &Repo, number: PrNumber) -> Wrote;
     fn merge(&self, repo: &Repo, number: PrNumber, method: MergeMethod, head: &CommitSha) -> Wrote;
     fn request_reviewers(&self, repo: &Repo, number: PrNumber, logins: &[GitLogin]) -> Wrote;

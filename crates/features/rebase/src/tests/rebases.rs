@@ -1,4 +1,4 @@
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_pr::pr::Pr;
 
 use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, UPSTREAM};
@@ -43,7 +43,7 @@ fn a_pr_whose_parent_squash_merged_moves_only_its_own_commits() {
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
     mocks.reads.expect_commits().returning(|_, _| {
-        Ok(vec![prw_core::github::CommitAuthor {
+        Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
             email: "me@example.test".into(),
         }])
@@ -124,7 +124,7 @@ fn a_rebase_succeeds_without_me_in_config() {
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     mocks.checked_out("0000111");
     mocks.reads.expect_commits().returning(|_, _| {
-        Ok(vec![prw_core::github::CommitAuthor {
+        Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
             email: "me@example.test".into(),
         }])

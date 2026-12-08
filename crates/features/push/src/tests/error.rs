@@ -1,4 +1,4 @@
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_types::failure::refused;
 
 use super::*;
@@ -14,7 +14,7 @@ fn the_push_errors_keep_their_words() {
     assert_eq!(Error::from(refused("kept")).to_string(), "kept");
     let why = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     let said = why.to_string();
-    let unread = GithubError::Json {
+    let unread = HostError::Json {
         step: "no JSON",
         why,
     };

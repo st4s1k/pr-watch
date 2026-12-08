@@ -62,14 +62,7 @@ fn parents<'a>(rows: &[&'a Value]) -> HashMap<&'a str, &'a str> {
 
 fn blocked_outside(row: &Value, parents: &HashMap<&str, &str>) -> bool {
     let story = prw_store::claimed::story_in(row);
-    row["blockedBy"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|one| {
-            let sibling = one.as_str().and_then(|key| parents.get(key)).copied();
-            story.is_none() || sibling != story
-        })
+    read::blockers(row).any(|key| story.is_none() || parents.get(key).copied() != story)
 }
 
 fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {

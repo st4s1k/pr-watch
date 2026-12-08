@@ -1,0 +1,77 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 10:15",
+  "count": 5,
+  "groups": [
+    {
+      "id": "active:24",
+      "title": "Acme Sprint 24",
+      "count": "5",
+      "note": "ends Tue 8 Dec",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-3320",
+          "title": "Export: retry failed writes before the nightly run",
+          "url": "https://jira.example/browse/API-3320",
+          "status": "In Progress",
+          "tone": "prog",
+          "now": {"kind": "pr", "tone": "", "label": "", "text": "#201 open · waits for GitHub"},
+          "blocked": {"lead": "Jira: blocked by ", "key": "API-3326", "url": "https://jira.example/browse/API-3326",
+            "rest": " · Blocked", "text": "Jira: blocked by API-3326 · Blocked", "hover": ""}
+        },
+        {
+          "key": "API-3324",
+          "title": "Backfill the old export rows",
+          "url": "https://jira.example/browse/API-3324",
+          "status": "To Do",
+          "tone": "todo",
+          "blocked": {"lead": "Jira: blocked by ", "key": "API-3327", "url": "https://jira.example/browse/API-3327",
+            "rest": " · Waiting for External Vendor Environment Provisioning and Sign-off from the platform team",
+            "text": "Jira: blocked by API-3327 · Waiting for External Vendor Environment Provisioning and Sign-off from the platform team",
+            "hover": ""}
+        },
+        {
+          "key": "API-3325",
+          "title": "Wallet statements export",
+          "url": "https://jira.example/browse/API-3325",
+          "status": "In Progress",
+          "tone": "prog",
+          "subtasks": [
+            {
+              "key": "API-3328",
+              "title": "Partition monthly statement files",
+              "url": "https://jira.example/browse/API-3328",
+              "status": "To Do",
+              "tone": "todo",
+              "blocked": {"lead": "Jira: blocked by ", "key": "API-3326", "url": "https://jira.example/browse/API-3326",
+                "rest": " · Blocked", "text": "Jira: blocked by API-3326 · Blocked", "hover": ""}
+            }
+          ]
+        },
+        {
+          "key": "API-3331",
+          "title": "Update staging webhook secret",
+          "url": "https://jira.example/browse/API-3331",
+          "status": "To Do",
+          "tone": "todo",
+          "blocked": {"lead": "Jira: depends on ", "key": "API-3340", "url": "https://jira.example/browse/API-3340",
+            "rest": " · In Progress", "text": "Jira: depends on API-3340 · In Progress", "hover": ""}
+        },
+        {
+          "key": "API-3335",
+          "title": "Enable multi-currency payout batches",
+          "url": "https://jira.example/browse/API-3335",
+          "status": "In Progress",
+          "tone": "prog",
+          "stage": {"text": "Plan ready · 2 subtasks"},
+          "blocked": {"lead": "Jira: blocked by ", "key": "API-3298", "url": "https://jira.example/browse/API-3298",
+            "rest": " and 3 more", "text": "Jira: blocked by API-3298 and 3 more",
+            "hover": "blocked by API-3298 · Blocked\nblocked by API-3299 · In Progress\ndepends on API-3304 · Testing\ndepends on API-3312 · To Do"}
+        }
+      ]
+    }
+  ]
+}

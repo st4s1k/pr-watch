@@ -28,6 +28,11 @@ in a **Waiting for you** section above the first sprint, in sprint order, and le
 waiting there is no such section. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
 a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*.
+A ticket with an open **is blocked by** or **depends on** link in Jira gets one grey line under its state line,
+such as *"Jira: blocked by ABC-3326 · Blocked"*. The blocker's key opens it in Jira; its Jira status follows. With
+several, the line reads *"Jira: blocked by ABC-3298 and 3 more"*, and its hover lists each with its status. A Done
+blocker shows nothing. A subtask whose state line already says it waits for that ticket gets no second line. The line
+only tells: Plan, Start and a subtask's wait act as before.
 Every section is a fold with the same header and caret: **Questions**, **Waiting for you**, each sprint and the rest.
 Questions, Waiting for you, the active sprints and *"Started, outside this sprint"* start open, the others closed. Each
 active sprint has a header such as *"Sprint 42  9  ends Wed 14 Oct"*. Inside it, status groups are smaller folds,

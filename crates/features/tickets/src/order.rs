@@ -34,12 +34,7 @@ impl Needs {
             rows.iter()
                 .filter_map(|row| {
                     let key = row["key"].as_str()?;
-                    let mut list: Vec<String> = row["blockedBy"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(|one| one.as_str().map(String::from))
-                        .collect();
+                    let mut list: Vec<String> = read::blockers(row).map(String::from).collect();
                     for one in after.remove(key).unwrap_or_default() {
                         if !list.contains(&one) {
                             list.push(one);

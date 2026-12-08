@@ -1,9 +1,12 @@
+use prw_action::action::Told;
 use prw_core::git::Failed;
 use prw_core::github::{Why, Wrote};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_push::fixes::Stage;
 use prw_types::prkey::PrKey;
 
+use crate::settled::{Close, Outcome, Place};
 use crate::world::{picture, Mocks, World, KEY, NOW};
 
 use super::*;
@@ -187,4 +190,109 @@ fn the_keep_button_moves_the_changes_onto_the_head_and_starts_a_fix_session_ther
     let sessions = world.sessions();
     assert_eq!(sessions.len(), 1);
     assert_eq!(sessions[0].kind, prw_core::session::Kind::Fix);
+}
+
+fn started_on_what_was_already_there(name: &str) -> (World, Mocks) {
+    let mut world = dirty(name);
+    world.already_there("f1");
+    world.enter(Pr::WaitsForGitHub, "only old findings");
+    let mut mocks = Mocks::default();
+    mocks.git.expect_fetch().returning(|_, _| Ok(()));
+    mocks.git.expect_has_commit().returning(|_, _| true);
+    mocks.git.expect_rebasing().returning(|_| false);
+    mocks
+        .git
+        .expect_resolve()
+        .returning(|_, _| "aaaa111".parse().ok());
+    mocks
+        .git
+        .expect_head()
+        .returning(|_| Ok("aaaa111".parse().unwrap()));
+    mocks.git.expect_files().returning(|_, _| Ok(Vec::new()));
+    mocks.git.expect_staged().returning(|_| true);
+    mocks
+        .sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    mocks.sessions.expect_list().returning(Vec::new);
+    let start = Tell::Session(Ok(Told::Start));
+    let (done, line) = pressed_row(&mut world, &mocks, start);
+    assert!(done, "{line}");
+    (world, mocks)
+}
+
+fn settled_fixed(world: &mut World, mocks: &Mocks) {
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    let folder = state_dir.pr_worktree(&pr).display().to_string();
+    let close = Close {
+        outcome: Outcome::Fixed,
+        why: "",
+        reply: None,
+        message: None,
+        place: Place::Folder(Some(&folder)),
+        git: &mocks.git,
+    };
+    close
+        .settle(&mut world.ctx(NOW), &state_dir, &pr, "f1")
+        .unwrap();
+}
+
+fn settled_and_staged(world: &mut World, mocks: &Mocks) {
+    settled_fixed(world, mocks);
+    let state_dir = world.state_dir.clone();
+    let pr: PrKey = KEY.parse().unwrap();
+    Stage::of(
+        &mocks.git,
+        &mocks.writes,
+        &mocks.reads,
+        &mocks.branches,
+        &mocks.sessions,
+        &mocks.programs,
+        None,
+    )
+    .run(&mut world.ctx(NOW), &state_dir, &pr, None, None, false)
+    .unwrap();
+}
+
+#[test]
+fn a_fix_session_you_start_in_waits_for_github_takes_the_fix_job_and_stages() {
+    let (mut world, mocks) = started_on_what_was_already_there("old-start");
+    assert_eq!(world.state(), Pr::Fixing);
+
+    settled_and_staged(&mut world, &mocks);
+
+    assert_eq!(world.item_state("f1"), "staged");
+    assert_eq!(world.state(), Pr::Staged);
+}
+
+#[test]
+fn a_fix_session_left_in_waits_for_github_still_settles_and_stages() {
+    let (mut world, mocks) = started_on_what_was_already_there("old-left");
+    world.enter(Pr::WaitsForGitHub, "as an older version left it");
+
+    settled_and_staged(&mut world, &mocks);
+
+    assert_eq!(world.item_state("f1"), "staged");
+    assert_eq!(world.state(), Pr::Staged);
+}
+
+#[test]
+fn an_idle_fix_session_keeps_its_job_until_its_fix_is_staged() {
+    let (mut world, mut mocks) = started_on_what_was_already_there("old-idle");
+    mocks
+        .sessions
+        .expect_info()
+        .returning(|_| Ok(serde_json::json!({})));
+    settled_fixed(&mut world, &mocks);
+    world
+        .conn
+        .execute("UPDATE sessions SET state = 'idle'", [])
+        .unwrap();
+    let state_dir = world.state_dir.clone();
+
+    Act::each(&mut world.ctx(NOW), mocks.fixes(&state_dir)).unwrap();
+
+    assert_eq!(world.state(), Pr::Fixing);
 }

@@ -6,7 +6,9 @@ use prw_pr::debate::Debate;
 use prw_pr::engine::Ctx;
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem, FIXED_AT, SAID};
+use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_push::fixsession::FixSession;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
 use prw_push::reword::Reword;
@@ -220,7 +222,8 @@ impl Close<'_> {
 }
 
 impl Of<'_, '_> {
-    fn fix_job(&self, ctx: &Ctx) -> Result<String, Failure> {
+    fn fix_job(&self, ctx: &mut Ctx) -> Result<String, Failure> {
+        FixSession(self.key).takes(ctx, &[Pr::WaitsForGitHub])?;
         let kept = PullRequest::load(ctx, self.key)?.into_kept();
         if kept.job.starts_with("fix-") {
             return Ok(kept.job);

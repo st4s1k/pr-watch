@@ -6,6 +6,7 @@ use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::procs;
 use crate::ship::hold::{LockWorld, Step};
+use crate::ship::short;
 use crate::Error;
 use std::cell::Cell;
 use std::fmt::Write as _;
@@ -89,7 +90,56 @@ impl GitHooks {
         1
     }
 
-    pub fn pre_push(stdin: &str) -> i32 {
+    pub fn turn(
+        stdin: &str,
+        lock: &Path,
+        pid: &str,
+        w: &LockWorld,
+        main_now: &dyn Fn() -> String,
+    ) -> Result<(), Error> {
+        if !pushes_main(stdin) {
+            return Ok(());
+        }
+        let waited = Cell::new(false);
+        let noted = LockWorld {
+            stopped: w.stopped,
+            alive: w.alive,
+            sleep: &|seconds| {
+                waited.set(true);
+                (w.sleep)(seconds);
+            },
+            say: w.say,
+            ahead: w.ahead,
+        };
+        noted.hold(
+            lock,
+            pid,
+            &Step {
+                who: "a push by hand",
+                what: "push to main",
+                next: "pushes to main",
+            },
+        );
+        if !waited.get() {
+            return Ok(());
+        }
+        let sent = sent_over_main(stdin);
+        if sent.chars().all(|c| c == '0') {
+            return Ok(());
+        }
+        let now = main_now();
+        if now == sent {
+            return Ok(());
+        }
+        let _ = std::fs::remove_dir_all(lock);
+        Err(Error::Refused(format!(
+            "main moved on origin while this push waited ({} to {}): nothing pushed. Push with prw-dev run hand-push.",
+            short(sent),
+            short(&now)
+        )))
+    }
+
+    pub fn pre_push(remote: &str, stdin: &str) -> i32 {
         if !pushes_main(stdin) {
             return 0;
         }
@@ -115,16 +165,18 @@ impl GitHooks {
             ahead: false,
         };
         let _ = lock.parent().map(std::fs::create_dir_all);
-        w.hold(
-            &lock,
-            &parent_id().to_string(),
-            &Step {
-                who: "a push by hand",
-                what: "push to main",
-                next: "pushes to main",
-            },
-        );
-        0
+        let main_now = || {
+            git_out(&["ls-remote", remote, "refs/heads/main"])
+                .and_then(|out| out.split_whitespace().next().map(str::to_string))
+                .unwrap_or_default()
+        };
+        match Self::turn(stdin, &lock, &parent_id().to_string(), &w, &main_now) {
+            Ok(()) => 0,
+            Err(e) => {
+                eprintln!("{e}");
+                1
+            }
+        }
     }
 
     pub fn post_merge() -> i32 {
@@ -240,10 +292,10 @@ impl GitHooks {
             ("commit-msg", Some(file)) => Self::commit_msg(Path::new(file)),
             ("pre-commit", _) => Self::pre_commit(),
             ("post-merge", _) => Self::post_merge(),
-            ("pre-push", _) => {
+            ("pre-push", remote) => {
                 let mut stdin = String::new();
                 let _ = std::io::stdin().read_to_string(&mut stdin);
-                Self::pre_push(&stdin)
+                Self::pre_push(remote.map_or("origin", String::as_str), &stdin)
             }
             _ => {
                 eprintln!("usage: commit-msg <message file> | pre-commit | pre-push | post-merge (the name this program is linked as)");
@@ -335,10 +387,20 @@ fn formatted(root: &Path) -> bool {
     }
 }
 
-fn pushes_main(stdin: &str) -> bool {
+fn main_line(stdin: &str) -> Option<&str> {
     stdin
         .lines()
-        .any(|l| l.split_whitespace().nth(2) == Some("refs/heads/main"))
+        .find(|l| l.split_whitespace().nth(2) == Some("refs/heads/main"))
+}
+
+fn pushes_main(stdin: &str) -> bool {
+    main_line(stdin).is_some()
+}
+
+fn sent_over_main(stdin: &str) -> &str {
+    main_line(stdin)
+        .and_then(|l| l.split_whitespace().nth(3))
+        .unwrap_or_default()
 }
 
 fn ship_lock() -> PathBuf {

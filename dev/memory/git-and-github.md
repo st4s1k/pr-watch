@@ -24,7 +24,7 @@ The company copy froze at v1.382.0, and the maintainer deleted it on 2026-11-18 
 - Job repos live on the job GitHub host. Run gh for them with `GH_HOST` set (2026-11-03 "Could not resolve to a Repository").
 - A stacked PR's base set to main by hand drops PR Watch's link to the merged PR. Its old commits then need the conflict path. Prefer Auto-rebase (2026-11-05 #139).
 - Company repo settings (auto-merge, update branch, delete branch on merge) are off and nobody reachable can change them. Never propose a repo setting or asking admins. PR Watch keeps its own rebase, merge and clean-up. A GitHub Action through a PR is the only lever (2026-10-29).
-- A push to main by hand first waits until `~/.pr-watch-dev/state/.ship.lock` is gone. Then it fetches, rebases and pushes. Else the pre-push check waits inside the open connection, and GitHub cuts it (2026-11-10, four tries for in-flight-stuck). The lock is a folder, so test it with `[ -e ~/.pr-watch-dev/state/.ship.lock ]`. `ls` prints its two files, "for" and "pid", and I read that as no lock on 2026-11-12 17:28. The push then hung 5 minutes and was cut.
+- A push to main by hand is `prw-dev run hand-push`: it waits its turn, then fetches, rebases and pushes (2026-12-08, a hand push failed after 1 h 52 min at the lock).
 
 
 Push a DECISIONS commit to main as soon as it is made (2026-11-13, one sat local until the flow watch said the clone was 2 behind).

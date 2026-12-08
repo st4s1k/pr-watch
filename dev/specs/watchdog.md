@@ -145,7 +145,7 @@ second run on the same sha asks and queues nothing. A look that throws is one li
 ## The build files' net
 
 Each look runs `target-sweep net` (README.md, "Build files"), at most hourly. It deletes a work folder's or agent
-worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in use. Each delete says the GB in queue.log.
+worktree's `target/` idle 24 h. Under 30 GB free it deletes any that is not in use, checked again just before each delete. Each delete says the GB in queue.log.
 
 ## The Sonar net
 

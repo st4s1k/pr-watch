@@ -470,7 +470,7 @@ impl TargetSweep {
                 .into_iter()
                 .map(|twin| (twin.clone(), Self::targets_in(&twin), LOW_GB)),
         );
-        let mut candidates: Vec<(Option<SystemTime>, PathBuf, String)> = vec![];
+        let mut candidates: Vec<(Option<SystemTime>, PathBuf, PathBuf, String)> = vec![];
         for (folder, targets, free) in each {
             if targets.is_empty() {
                 continue;
@@ -493,12 +493,14 @@ impl TargetSweep {
                     };
                     format!("idle {} h", idle / HOUR)
                 };
-                candidates.push((newest, target, why));
+                candidates.push((newest, folder.clone(), target, why));
             }
         }
-        candidates.sort_by_key(|(newest, _, _)| *newest);
-        for (_, target, why) in candidates {
-            said.extend(Self::delete(tools, &target, &why));
+        candidates.sort_by_key(|(newest, ..)| *newest);
+        for (_, folder, target, why) in candidates {
+            if !Busy::in_use(w, &folder) {
+                said.extend(Self::delete(tools, &target, &why));
+            }
         }
         said.join("\n")
     }

@@ -3,6 +3,9 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 use prw_dev::control::health::{AgyTelemetry, Facts, Problem};
 use prw_dev::control::holds::Holds;
+use prw_dev::control::serving::Serving;
+use prw_dev::reader::procs::{ps_lines, Proc};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -85,6 +88,7 @@ fn world() -> Facts {
         clone_behind: false,
         agy_telemetry: AgyTelemetry::Off,
         sources_out: None,
+        serve: Serving::Answers(vec![]),
     }
 }
 fn without(mut f: Facts, name: &str) -> Facts {
@@ -860,4 +864,97 @@ fn full_agy_pool_asks_nothing_while_another_source_runs() {
         Some(jiff::Timestamp::from_second(1_759_999_000 + 3600).unwrap())
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+const KEY: &str = "made-up-serve-key";
+
+fn dev_serve() -> Vec<Proc> {
+    ps_lines("7 1 05:00 /Applications/PR Watch (Dev).app/Contents/Resources/pr-watch/bin/prw serve --state-dir /x")
+}
+
+#[test]
+fn serve_is_found_in_either_edition_and_missing_from_an_empty_list() {
+    assert!(Serving::runs(&dev_serve()));
+    assert!(Serving::runs(&ps_lines(
+        "7 1 05:00 /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/prw serve"
+    )));
+    assert!(!Serving::runs(&ps_lines(
+        "7 1 05:00 /Applications/PR Watch (Dev).app/Contents/Resources/pr-watch/bin/prw served"
+    )));
+    let silent = Facts {
+        serve: Serving::read(Some(&[]), &StateDir::new("/nowhere")),
+        ..world()
+    };
+    let said = ["prw serve: does not answer · dev session"];
+    assert_eq!(lines(Facts::serve_answers, &silent), said);
+    let later = Facts {
+        now: now() + SignedDuration::from_mins(10),
+        ..silent
+    };
+    assert_eq!(lines(Facts::serve_answers, &later), said);
+}
+
+#[test]
+fn only_an_error_still_seen_and_failing_over_an_hour_is_a_problem() {
+    let utc = |minutes: i64| stamp(minutes).strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let error = |detail: &str, seen: i64, failing: i64, recovered: Value| {
+        json!({"detail": detail, "message": "m", "lastSeen": utc(seen),
+               "failingSince": utc(failing), "recoveredAt": recovered})
+    };
+    let f = Facts {
+        serve: Serving::Answers(vec![
+            error("old\nand seen", 5, 90, Value::Null),
+            error("recovered", 5, 90, json!(utc(1))),
+            error("young", 5, 30, Value::Null),
+            error("stale", 45, 90, Value::Null),
+        ]),
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::app_errors, &f),
+        ["app error still failing: old and seen · dev session"]
+    );
+}
+
+fn answered(name: &str, reply: &'static str) -> (Serving, String) {
+    let dir = std::env::temp_dir().join(format!("prw-serving-{name}-{}", std::process::id()));
+    let state = StateDir::new(&dir);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port().to_string();
+    let conn = prw_store::store::open(&state.db()).unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .serve_put_all(&[("port", &port), ("token", KEY)])
+        .unwrap();
+    let server = std::thread::spawn(move || loop {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut request = [0u8; 1024];
+        let read = std::io::Read::read(&mut stream, &mut request).unwrap();
+        if read > 0 {
+            std::io::Write::write_all(&mut stream, reply.as_bytes()).unwrap();
+            return String::from_utf8_lossy(&request[..read]).into_owned();
+        }
+    });
+    let got = Serving::read(Some(&dev_serve()), &state);
+    let request = server.join().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    (got, request)
+}
+
+#[test]
+fn the_error_list_is_asked_at_the_kept_address_and_the_key_stays_out() {
+    let (got, request) = answered("ok", "HTTP/1.1 200 OK\r\n\r\n{\"errors\":[]}");
+    assert!(request.starts_with(&format!("GET /api/errors?t={KEY} ")));
+    assert_eq!(got, Serving::Answers(vec![]));
+    for (name, reply) in [
+        ("refused", "HTTP/1.1 403 No\r\n\r\nmade-up-serve-key"),
+        ("garbled", "HTTP/1.1 200 OK\r\n\r\nmade-up-serve-key"),
+    ] {
+        let f = Facts {
+            serve: answered(name, reply).0,
+            ..world()
+        };
+        let (said, code) = f.answer(true);
+        assert_eq!(code, 1);
+        assert!(!said.contains(KEY), "the key is in the answer");
+    }
 }

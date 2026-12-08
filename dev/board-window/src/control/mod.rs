@@ -6,6 +6,7 @@ pub mod originlock;
 pub mod pause;
 pub mod restart;
 pub mod runners;
+pub mod serving;
 pub mod start;
 pub mod status;
 pub(crate) mod stop;

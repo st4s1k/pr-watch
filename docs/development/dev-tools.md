@@ -638,7 +638,11 @@ On 2026-11-21, v1.387.0 used 80 to 82 % CPU during a check and 0.0 % between che
 ## Health, the dev board and the session
 
 - `prw-dev run health` (the maintainer, 2026-10-28: "the dev board checks its own numbers"): the dev side answers "am
-  I healthy?" itself, ten rules (`Facts::problems`, adding `agy_telemetry` and `sources_run` to the earlier eight), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
+  I healthy?" itself, twelve rules (`Facts::problems`), each a method of `Facts` and a test. It is Rust's now (`prw-dev run health`, `board-window/src/control/health.rs`; its tests are `board-window/tests/devhealth.rs`). No AI, reads only.
+- Two of those rules watch PR Watch itself (`control/serving.rs`), in either edition. "prw serve: does not answer" shows
+  when no serve process runs or its error list does not come in 10 s. "app error still failing" shows for an error not
+  recovered, seen in the last 30 min and failing for over an hour. Both belong to the dev session. The port and key come
+  from `~/.pr-watch/pr-watch.db` and are never printed.
 - `queue.log` says who pressed: every Pause, Resume, Start, Stop and setting change (the usage gate too: `setting: usage gate: mode whole → workdays, keep_day 8 → 9, by you, on the board`) ends "by you, on the board" or "by
   Claude, from the command line".
 - `prw-dev run ship-docs` takes only `--changelog` (the maintainer, 2026-10-27: the queue is a folder, BUILDING.md keeps

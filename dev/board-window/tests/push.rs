@@ -674,3 +674,39 @@ fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
     );
     assert_eq!(bad, ["guard test"]);
 }
+
+#[test]
+fn a_hand_push_takes_its_turn_then_fetches_rebases_and_pushes() {
+    let mut w = kit();
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert_eq!(
+        w.steps,
+        [
+            "hold",
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "push HEAD",
+            "let go"
+        ]
+    );
+    assert_eq!(
+        w.holds,
+        [("push to main".to_string(), "pushes to main".to_string())]
+    );
+    assert_eq!(w.said, ["  pushed item to main"]);
+}
+
+#[test]
+fn a_hand_push_that_clashes_pushes_nothing_and_names_the_files() {
+    let mut w = kit();
+    w.clash = vec!["a.rs".into(), "b.md".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert!(w.steps_of("push HEAD").is_empty(), "{:?}", w.steps);
+    assert_eq!(w.steps.last().unwrap(), "let go");
+    assert_eq!(
+        w.said,
+        ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
+    );
+}

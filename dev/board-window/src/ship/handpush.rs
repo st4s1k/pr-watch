@@ -1,0 +1,95 @@
+use super::clock::Clock;
+use super::git::Git;
+use super::held::Held;
+use super::lane::Lane;
+use super::release::ShipRelease;
+use super::world::Real;
+use super::{short, MAIN};
+use crate::queue::Queue;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub trait Checkout {
+    fn head(&self) -> String;
+    fn rebase(&self) -> Result<(), Vec<String>>;
+    fn push(&self) -> bool;
+}
+
+pub struct Here(pub PathBuf);
+
+impl Here {
+    fn git(&self) -> Command {
+        let mut git = Command::new("git");
+        git.arg("-C").arg(&self.0);
+        git
+    }
+
+    fn out(&self, args: &[&str]) -> String {
+        self.git().args(args).output().map_or_else(
+            |_| String::new(),
+            |out| String::from_utf8_lossy(&out.stdout).trim().to_string(),
+        )
+    }
+
+    fn done(&self, args: &[&str]) -> bool {
+        self.git().args(args).status().is_ok_and(|s| s.success())
+    }
+}
+
+impl Checkout for Here {
+    fn head(&self) -> String {
+        self.out(&["rev-parse", "HEAD"])
+    }
+
+    fn rebase(&self) -> Result<(), Vec<String>> {
+        if self.done(&["rebase", "--autostash", MAIN]) {
+            return Ok(());
+        }
+        let clashing = self.out(&["diff", "--name-only", "--diff-filter=U"]);
+        self.done(&["rebase", "--abort"]);
+        Err(clashing.lines().map(str::to_string).collect())
+    }
+
+    fn push(&self) -> bool {
+        self.done(&["push", "origin", "HEAD:main"])
+    }
+}
+
+pub struct HandPush;
+
+impl HandPush {
+    pub fn run(
+        _clock: &dyn Clock,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        here: &dyn Checkout,
+    ) -> i32 {
+        let _held = Held::take(release, "push to main", "pushes to main");
+        git.fetch();
+        let _old = here.head();
+        if let Err(files) = here.rebase() {
+            release.say(&format!(
+                "  the rebase on main clashes in {}: rebase undone, nothing pushed",
+                files.join(", ")
+            ));
+            return 1;
+        }
+        let new = here.head();
+        if !here.push() {
+            release.say("  the push to main failed: nothing pushed");
+            return 1;
+        }
+        release.say(&format!("  pushed {} to main", short(&new)));
+        0
+    }
+
+    pub fn main(tools: &Path, args: &[String]) -> i32 {
+        if !args.is_empty() {
+            eprintln!("usage: prw-dev run hand-push");
+            return 2;
+        }
+        let w = Real::on(Queue::at(tools), Lane::of("", "", "a push by hand", ""));
+        let here = Here(std::env::current_dir().unwrap_or_default());
+        Self::run(&w, &w, &w, &here)
+    }
+}

@@ -98,14 +98,14 @@ impl ChatModelPicker<'_> {
         let mut asked = None;
         ui.label(RichText::new("Model").color(t.muted));
         for offer in &model.models {
-            if controls::menu_item(ui, &offer.name).clicked() {
+            if controls::menu_item_checked(ui, &offer.name, offer.id == model.id).clicked() {
                 asked = Some(model.with_model(offer));
             }
         }
         ui.separator();
         ui.label(RichText::new("Effort").color(t.muted));
         for effort in model.efforts() {
-            if controls::menu_item(ui, effort).clicked() {
+            if controls::menu_item_checked(ui, effort, effort == model.effort).clicked() {
                 asked = Some((model.id.clone(), effort.to_string()));
             }
         }

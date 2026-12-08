@@ -738,6 +738,32 @@ mod github_owner_repo {
     }
 
     #[test]
+    fn ended_prs_are_paged_by_one_graphql_search() {
+        let page = |next: bool, number: u64, branch: &str| {
+            json!({"data": {"search": {
+                "pageInfo": {"hasNextPage": next, "endCursor": "C1"},
+                "nodes": [{"number": number, "headRefName": branch}]}}})
+            .to_string()
+        };
+        let s = testkit::Sandbox::answering(&json!([
+            {"args": ["api", "graphql"], "has": ["after=C1"], "stdout": page(false, 2, "PRJ-2-b")},
+            {"args": ["api", "graphql"], "stdout": page(true, 1, "PRJ-1-a")}
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let nodes = github
+            .searched_prs("git.x.com", "is:pr author:@me is:closed")
+            .unwrap();
+        let branches: Vec<&str> = nodes
+            .iter()
+            .map(|node| node["headRefName"].as_str().unwrap_or(""))
+            .collect();
+        assert_eq!(branches, vec!["PRJ-1-a", "PRJ-2-b"]);
+        let seen = s.gh_seen();
+        assert_eq!(seen.len(), 2);
+        assert!(seen[0].contains("q=is:pr author:@me is:closed"));
+    }
+
+    #[test]
     fn an_account_is_asked_by_host() {
         let s = testkit::Sandbox::answering(&json!([
             {"args": ["api", "user"], "stdout": "me\n"},

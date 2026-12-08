@@ -905,6 +905,33 @@ impl Account for GhCli {
         .map_err(brief_error)
     }
 
+    fn searched_prs(&self, host: &str, query: &str) -> Result<Vec<Value>, Error> {
+        let mut found = Vec::new();
+        let mut after = String::new();
+        let search = format!("query={SEARCH}");
+        let asked = format!("q={query}");
+        for _ in 0..SEARCH_PAGES {
+            let cursor = format!("after={after}");
+            let mut args = vec!["api", "graphql", "-f", &search, "-f", &asked];
+            if !after.is_empty() {
+                args.extend(["-f", &cursor]);
+            }
+            let out = self.read_on(host, &args).map_err(brief_error)?;
+            let page: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+                what: format!("GitHub's search answer on {host} is no JSON"),
+                why,
+            })?;
+            let search = &page["data"]["search"];
+            found.extend(search["nodes"].as_array().into_iter().flatten().cloned());
+            let next = &search["pageInfo"]["endCursor"];
+            if search["pageInfo"]["hasNextPage"] != true || !next.is_string() {
+                break;
+            }
+            after = next.as_str().unwrap_or_default().into();
+        }
+        Ok(found)
+    }
+
     fn visible(&self, host: &str) -> Result<String, Error> {
         self.read_on(
             host,
@@ -953,6 +980,10 @@ const NAMED: &str = "query($owner: String!, $name: String!, $key: String!) { rep
 const ALL: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) \
     { refs(refPrefix: \"refs/heads/\", first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } } } }";
 const PAGES: usize = 20;
+const SEARCH: &str = "query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: 100, after: $after) \
+    { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number title url closedAt mergedAt headRefName body \
+    repository { nameWithOwner } } } } }";
+const SEARCH_PAGES: usize = 10;
 
 const MISSING: &str = "reference does not exist";
 

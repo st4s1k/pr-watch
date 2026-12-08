@@ -190,6 +190,21 @@ impl<'a> ReviewPass<'a> {
     }
 
     pub fn ended_on(&self, ctx: &mut Ctx, head: &str) -> Result<(), Failure> {
+        self.finish_cleanup(ctx, Some(head))
+    }
+
+    pub fn stopped_on(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let head = match ctx.picture(self.key) {
+            Ok(picture) if picture.mine => Some(
+                self.head_read(ctx)?
+                    .unwrap_or_else(|| picture.head_str().to_string()),
+            ),
+            _ => None,
+        };
+        self.finish_cleanup(ctx, head.as_deref())
+    }
+
+    fn finish_cleanup(&self, ctx: &mut Ctx, head: Option<&str>) -> Result<(), Failure> {
         let key = self.key;
         if keep::Keep::on(ctx.conn)
             .note_get(PASS_SHORT, key)?
@@ -203,7 +218,9 @@ impl<'a> ReviewPass<'a> {
             .and_then(|mark| serde_json::from_str::<Mark>(&mark).ok())
             .map(|mark| mark.at);
         Debate::of(key).pass_ended(ctx.conn, began.as_deref())?;
-        PassEnded::keep(ctx.conn, key, head, ctx.now)?;
+        if let Some(head) = head {
+            PassEnded::keep(ctx.conn, key, head, ctx.now)?;
+        }
         keep::Keep::on(ctx.conn).note_del(NEWS, key)?;
         keep::Keep::on(ctx.conn).note_del(RESUME, key)
     }

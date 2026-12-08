@@ -575,3 +575,54 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
     end.resume(&mut ctx);
     assert_eq!(w.reviewed(), Some("a000301".into()));
 }
+
+#[test]
+fn a_clean_full_pass_off_the_default_base_offers() {
+    let mut w = World::new();
+    w.full();
+    w.asked();
+    w.facts("a000301", "release");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.finish();
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap(),
+        Some("a000301".into())
+    );
+}
+
+#[test]
+fn no_mark_keeps_the_last_finished_head() {
+    let mut w = World::new();
+    prw_pr::engine::PassEnded::keep(&w.conn, KEY, "old0001", NOW - 100).unwrap();
+    w.programs
+        .expect_prw()
+        .returning(|_| Err(std::io::Error::other("not here")));
+    let _ = w.run(|end, ctx| {
+        end.run(
+            ctx,
+            &repo(),
+            &pr(),
+            &Ask {
+                session: "s1",
+                head: "a000301",
+                verdict: "none",
+                note: None,
+                no_mark: true,
+            },
+        )
+    });
+    w.facts("a000301", "main");
+    w.lock_comes_off();
+    w.finish();
+    assert_eq!(
+        prw_store::keep::Keep::on(&w.conn)
+            .note_get(prw_pr::engine::PASS_ENDED, KEY)
+            .unwrap(),
+        Some("old0001".into())
+    );
+}

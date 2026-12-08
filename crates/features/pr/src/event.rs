@@ -46,6 +46,7 @@ events!(PrEvent {
     Closed = "closed",
     Reopened = "reopened",
     ReopenedDraft = "reopened_draft",
+    MadeDraft = "made_draft",
 });
 
 impl PrEvent {
@@ -68,7 +69,7 @@ impl PrEvent {
             Pr::InReview => PrEvent::NewHead,
             Pr::Merging => PrEvent::ApprovedAndGreen,
             Pr::WaitsForGitHub => PrEvent::NothingOpen,
-            Pr::Draft => PrEvent::MarkedReady,
+            Pr::Draft => PrEvent::MadeDraft,
             Pr::Staged => PrEvent::PushHeld,
             Pr::YourCall => PrEvent::YourCall,
             Pr::Held => PrEvent::Hold,

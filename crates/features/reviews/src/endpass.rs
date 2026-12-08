@@ -244,6 +244,7 @@ impl<'a> EndPass<'a> {
                 pass.keep_run(ctx, &claim, ask.no_mark);
                 if ask.no_mark {
                     pass.advance(ctx, PassEvent::Done, Who::App)?;
+                    pass.stopped_on(ctx)?;
                 } else {
                     pass.settle(ctx, &claim.session, &claim.head)?;
                 }
@@ -443,7 +444,6 @@ impl<'a> EndPass<'a> {
         }
         let offer = (carried
             && !level.comments_only()
-            && facts.to_default()
             && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr)))
         .then_some(head.as_str());
         if offer.is_some() || event == ReviewEvent::Approve {

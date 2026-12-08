@@ -5,17 +5,15 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::plan::Plan;
 use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::env;
 use crate::session::EnvError;
-use crate::turn::{agy_args, agy_response, Turn};
-use crate::{PlanError, TurnError};
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
 
+use super::cliprovider::CliProvider;
 use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;
 use super::hookpayload::HookPayload;
@@ -32,7 +30,6 @@ use super::logwho::LogWho;
 use super::modeldefault::ModelDefault;
 use super::models::Models;
 use super::ownpath::OwnPath;
-use super::provider::Provider;
 use super::providererror::ProviderError;
 use super::providerinfo::{ProviderInfo, FLAG_GUARD_READS_AGENTS, FLAG_SESSION_FOLDER};
 use super::runcommand::RunCommand;
@@ -206,7 +203,7 @@ impl Agy {
     }
 }
 
-impl Provider for Agy {
+impl CliProvider for Agy {
     fn info(&self) -> &'static ProviderInfo {
         &INFO
     }
@@ -284,26 +281,6 @@ impl Provider for Agy {
             }
         }
         false
-    }
-
-    fn message(&self, dir: &Path, prompt: &str, name: &str) -> Result<String, Failed> {
-        super::claude::Claude.message(dir, prompt, name)
-    }
-
-    fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError> {
-        if turn.cli != INFO.id {
-            return turn.cli.provider().turn(turn);
-        }
-        let agy = programs::find("agy").ok_or(TurnError::NoAgy)?;
-        let mut command = Command::new(agy);
-        env::quiet(&mut command)
-            .args(agy_args(turn))
-            .current_dir(turn.folder);
-        match process::run(command, "agy", turn.limit) {
-            Ok(reply) => Ok(agy_response(&reply.out)),
-            Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
-            Err(Failed::Said(why)) => Err(TurnError::Said(why)),
-        }
     }
 
     fn read_hook(&self, payload: &Value) -> HookPayload {
@@ -581,10 +558,6 @@ impl Provider for Agy {
 
     fn memory_folder(&self, _start: &Path) -> Option<PathBuf> {
         None
-    }
-
-    fn plan(&self) -> Result<Plan, PlanError> {
-        Err(PlanError::NotLoggedIn)
     }
 
     fn usage_groups(&self, state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {

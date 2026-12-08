@@ -2134,6 +2134,25 @@ mod layers {
     }
 
     #[test]
+    fn the_model_provider_is_built_only_in_the_adapters_crate() {
+        let root = super::python_gone::root();
+        let adapter = std::fs::read_to_string(root.join("crates/adapters/src/provider.rs"))
+            .unwrap_or_default();
+        assert!(
+            adapter.contains("impl Provider for HostProvider"),
+            "crates/adapters/src/provider.rs builds no HostProvider"
+        );
+        let in_core: Vec<String> = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, text)| {
+                path.starts_with("crates/core/src/") && text.contains("impl Provider for")
+            })
+            .map(|(_, path, _)| path)
+            .collect();
+        assert!(in_core.is_empty(), "{in_core:?} build the model provider");
+    }
+
+    #[test]
     fn the_core_names_no_terminal_crate() {
         let deps = dependencies_of(&metadata(), "prw-core").expect("prw-core is in the workspace");
         let wrong: Vec<&String> = deps
@@ -3519,6 +3538,10 @@ mod provider_layer {
         })
     }
 
+    fn is_provider_code(path: &str) -> bool {
+        path.starts_with("crates/core/src/cli/") || path == "crates/adapters/src/provider.rs"
+    }
+
     fn branch_count(text: &str) -> usize {
         code(text)
             .lines()
@@ -3536,7 +3559,7 @@ mod provider_layer {
     fn no_code_outside_cli_names_a_providers_flag_or_file() {
         let mut hits = Vec::new();
         for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
-            if path.starts_with("crates/core/src/cli/") {
+            if is_provider_code(&path) {
                 continue;
             }
             for needle in FORBIDDEN {
@@ -3547,7 +3570,7 @@ mod provider_layer {
         }
         assert!(
             hits.is_empty(),
-            "code outside crates/core/src/cli/ names a provider flag or file: {hits:?}"
+            "code outside crates/core/src/cli/ and crates/adapters/src/provider.rs names a provider flag or file: {hits:?}"
         );
     }
 
@@ -3556,7 +3579,7 @@ mod provider_layer {
         let ceilings: BTreeMap<&str, usize> = BRANCH_CEILING.into_iter().collect();
         let mut counts: BTreeMap<String, usize> = BTreeMap::new();
         for (_crate_name, path, text) in sources().into_iter().chain(board_sources()) {
-            if path.starts_with("crates/core/src/cli/") {
+            if is_provider_code(&path) {
                 continue;
             }
             let n = branch_count(&text);
@@ -3579,7 +3602,7 @@ mod provider_layer {
         }
         assert!(
             errors.is_empty(),
-            "provider branches:\n{}",
+            "provider branches outside crates/core/src/cli/ and crates/adapters/src/provider.rs:\n{}",
             errors.join("\n")
         );
     }
@@ -4101,7 +4124,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/cli/provider.rs",
+            file: "crates/core/src/cli/cliprovider.rs",
             fns: &[
                 "new_session_id",
                 "guard_session_id",
@@ -4133,7 +4156,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/cli/provider.rs",
+            file: "crates/core/src/cli/cliprovider.rs",
             fns: &["show_session"],
             params: &["session_id"],
             ret_fns: &[],

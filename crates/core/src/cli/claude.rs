@@ -4,16 +4,14 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::plan::{self, Plan};
 use crate::process::{self, Failed};
 use crate::programs;
 use crate::session::{env, EnvError};
-use crate::turn::{Turn, TOOLS};
-use crate::{PlanError, TurnError};
 use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
 
+use super::cliprovider::CliProvider;
 use super::guardreply::GuardReply;
 use super::guardverdict::GuardVerdict;
 use super::hookpayload::HookPayload;
@@ -30,7 +28,6 @@ use super::logwho::LogWho;
 use super::modeldefault::ModelDefault;
 use super::models::Models;
 use super::ownpath::OwnPath;
-use super::provider::{Provider, MESSAGE_LIMIT};
 use super::providererror::ProviderError;
 use super::providerinfo::{
     ProviderInfo, FLAG_CLAUDE_MODEL_RULES, FLAG_GUARD_HELPER, FLAG_GUARD_OTHER,
@@ -51,7 +48,6 @@ const LIMIT: Duration = Duration::from_secs(20);
 const MISSING: &str = "claude is not installed";
 const LOGGED_OUT: &str = "claude is not logged in";
 const ALLOWED: &str = r#"{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","permissionDecisionReason":"lent by a handed change"}}"#;
-const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
 
 const DEFAULTS: [(&str, ModelDefault); 8] = [
     (
@@ -248,7 +244,7 @@ impl Claude {
     }
 }
 
-impl Provider for Claude {
+impl CliProvider for Claude {
     fn info(&self) -> &'static ProviderInfo {
         &INFO
     }
@@ -320,54 +316,6 @@ impl Provider for Claude {
 
     fn deliver_message(&self, _conversation_id: Option<ConversationId>, _text: &str) -> bool {
         false
-    }
-
-    fn message(&self, dir: &Path, prompt: &str, name: &str) -> Result<String, Failed> {
-        let mut run = env::claude_command().map_err(|why| Failed::Said(why.to_string()))?;
-        run.current_dir(dir)
-            .args(["-p", prompt, "--name", name])
-            .args([
-                "--tools",
-                MESSAGE_TOOLS,
-                "--allowedTools",
-                "SendMessage",
-                "ToolSearch",
-            ])
-            .args([
-                "--permission-mode",
-                "dontAsk",
-                "--strict-mcp-config",
-                "--safe-mode",
-            ]);
-        process::run(run, "claude", Duration::from_secs(MESSAGE_LIMIT)).map(|reply| reply.out)
-    }
-
-    fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError> {
-        if turn.cli != INFO.id {
-            return turn.cli.provider().turn(turn);
-        }
-        let claude = programs::find("claude").ok_or(TurnError::NoClaudeCode)?;
-        let tools = TOOLS.join(",");
-        let mut command = Command::new(claude);
-        env::quiet(&mut command)
-            .args(["-p", turn.prompt, "--name", turn.name, "--tools", &tools])
-            .arg("--allowedTools")
-            .args(TOOLS)
-            .args(["--permission-mode", "dontAsk", "--strict-mcp-config"]);
-        for (flag, value) in [
-            ("--model", turn.flags.model.as_str()),
-            ("--effort", turn.flags.effort.as_str()),
-        ] {
-            if !value.is_empty() {
-                command.args([flag, value]);
-            }
-        }
-        command.current_dir(turn.folder);
-        match process::run(command, "claude", turn.limit) {
-            Ok(reply) => Ok(reply.out),
-            Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
-            Err(Failed::Said(why)) => Err(TurnError::Said(why)),
-        }
     }
 
     fn read_hook(&self, payload: &Value) -> HookPayload {
@@ -622,10 +570,6 @@ impl Provider for Claude {
         let name = Self::slug(start);
         let config = Self::dir()?;
         (name.len() <= 200).then(|| config.join("projects").join(name).join("memory"))
-    }
-
-    fn plan(&self) -> Result<Plan, PlanError> {
-        plan::read()
     }
 
     fn usage_groups(&self, _state: &StateDir) -> Result<Vec<UsageGroup>, ProviderError> {

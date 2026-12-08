@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Model turns, messages and the plan read leave the core
+
+- **Changed** Nothing changes for you. The code that runs a one-shot model turn, sends a message to a session and
+  reads the Claude plan moved to `prw-adapters`. An edit there now rebuilds 2 crates in 13 s, not 31.
+
 ### A chat hears how a push it waits for ends
 - **Fixed** A chat that says it acts after a push now does that step after PR Watch pushes the PR. This holds also
   when its session ended in between.

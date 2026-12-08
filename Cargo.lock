@@ -4885,7 +4885,9 @@ dependencies = [
 name = "prw-adapters"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "crossterm",
+ "keyring",
  "portable-pty",
  "prw-core",
  "prw-types",
@@ -4937,10 +4939,8 @@ dependencies = [
 name = "prw-core"
 version = "0.1.0"
 dependencies = [
- "chrono",
  "flate2",
  "getrandom 0.3.4",
- "keyring",
  "mockall",
  "proptest",
  "prw-types",

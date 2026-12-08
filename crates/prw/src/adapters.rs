@@ -5,10 +5,10 @@ use prw_adapters::github::GhCli;
 use prw_adapters::jira::RestBoard;
 use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
+use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
 use prw_core::account::Account;
 use prw_core::branches::Branches;
-use prw_core::cli::claude::Claude;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::here::Here;
@@ -37,7 +37,7 @@ pub struct Adapters {
     git_why: String,
     sessions: SessionHost,
     programs: HostPrograms,
-    provider: Claude,
+    provider: HostProvider,
     notifier: Arc<HostNotifier>,
     clock: Arc<SystemClock>,
     board: RestBoard,
@@ -59,7 +59,7 @@ impl Adapters {
             git_why: GitError::NoGit.to_string(),
             sessions: SessionHost::new(state_dir),
             programs: HostPrograms,
-            provider: Claude,
+            provider: HostProvider,
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),

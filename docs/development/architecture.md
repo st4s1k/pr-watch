@@ -14,10 +14,12 @@ crates/
   action/        prw-action: the words of a command, a button and a wire line (`Action`, `Word`, `Args`, A2UI); it names
                  only prw-types, so a new word rebuilds no core
   adapters/      prw-adapters: the adapters behind the core's ports: `gh`, `git`, Jira REST, the programs, the session
-                 host and the notices (`GhCli`, `GitCli`, `RestBoard`, `HostPrograms`, `SessionHost`, `HostNotifier`);
-                 only prw and prw-host name it
+                 host, the notices and the model provider (`GhCli`, `GitCli`, `RestBoard`, `HostPrograms`,
+                 `SessionHost`, `HostNotifier`, and `HostProvider`: one-shot turns, messages, the plan read); only prw
+                 and prw-host name it
   core/          prw-core: the ports and the crate that touches the rest of the outside world (files, Claude,
-                 Antigravity, the state folder), each with a stand-in for tests
+                 Antigravity, the state folder), each with a stand-in for tests; `Provider` is the model provider's
+                 port, and `CliProvider` holds each CLI's hooks, logs, commands and folders
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module

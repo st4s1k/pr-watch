@@ -4,6 +4,7 @@ pub mod github;
 pub mod jira;
 pub mod notify;
 pub mod programs;
+pub mod provider;
 pub mod session;
 
 #[cfg(test)]

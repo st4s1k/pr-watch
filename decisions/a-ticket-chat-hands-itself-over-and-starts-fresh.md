@@ -35,3 +35,11 @@ not load where ticket sessions run (`dev/topics/ticket-settle.md`).
 Then (2026-12-07). `/handover` stands beside `/settle`, and each name is checked on its own. A session with no ticket
 writes a hand-over file in its own project folder under `~/.claude/projects/`, and the tool takes `file`. The rule
 holds: nothing is shared with `dev/skills/settle`, `dev/skills/handover`, `dev/settle-mod` or `prw-dev settle`.
+Then (2026-12-08). Every session the mod serves shows two buttons under the prompt, handover and settle, before the
+usage line. A press runs `/handover` or `/settle`, as typing does. No command turns them on, and a job session has no
+away switch. A hand-over with no ticket stays in the session's folder under `~/.claude/projects/`, never in a
+`SETTLE_HANDOVER.md` in the working folder. Why: the maintainer wished on 2026-12-08 for the dev chat's band and
+settle in every session, perhaps turned on by a command. Both commands are in every such session since 2026-12-07,
+so the buttons need no switch. Away has no meaning in a job session yet, and a switch that does nothing breaks honest
+state. A file in the working folder can go into a company repo by `git add -A`, and two sessions in one folder
+write one file. Dev chat pick, maintainer away (topic settle-mod-everywhere).

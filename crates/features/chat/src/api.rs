@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use crate::attach::Offered;
 use crate::origin::Origin;
-use crate::session::ChatSession;
+use crate::session::{ChatSession, Typing};
 use crate::spec::Spec;
 use crate::undo::Undo;
 use crate::widget::{Press, Widget};
@@ -97,16 +97,16 @@ impl<'a> Api<'a> {
         (200, json!({"ok": true, "chat": Spec::public(&chat)}))
     }
 
-    pub fn send(&mut self, request: &Value) -> (u16, Value) {
+    pub fn send(&mut self, request: &Value) -> ((u16, Value), Option<Typing>) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,
-            Err(missing) => return missing,
+            Err(missing) => return (missing, None),
         };
         let text = request["text"].as_str().unwrap_or("");
         let offered = Offered::of(request);
         let again = request["start"] == true;
         if text.trim().is_empty() && offered.is_empty() && !again {
-            return Self::answer(400, "There is nothing to send.");
+            return (Self::answer(400, "There is nothing to send."), None);
         }
         let session = ChatSession::of(
             self.state_dir,
@@ -119,23 +119,50 @@ impl<'a> Api<'a> {
         .with_card(self.card);
         if text.trim().is_empty() && offered.is_empty() {
             return match session.ensure(self.conn, self.now) {
-                Ok(_) => (
-                    200,
-                    json!({"ok": true, "messages": [], "chat": Spec::public(&Chat::get(self.conn, &chat.id).unwrap_or(chat))}),
-                ),
-                Err(why) => Self::answer(409, &why.to_string()),
+                Ok(_) => (self.sent(chat, &[]), None),
+                Err(why) => (Self::answer(409, &why.to_string()), None),
             };
         }
-        match session.send(self.conn, text, &offered, self.now) {
-            Ok(added) => {
-                let chat = Chat::get(self.conn, &chat.id).unwrap_or(chat);
-                (
-                    200,
-                    json!({"ok": true, "messages": added, "chat": Spec::public(&chat)}),
-                )
+        match session.store(self.conn, text, &offered, self.now) {
+            Ok((stored, typing)) => (self.sent(chat, &stored), Some(typing)),
+            Err(why) => (Self::answer(409, &why.to_string()), None),
+        }
+    }
+
+    pub fn send_and_type(&mut self, request: &Value) -> (u16, Value) {
+        let (answer, typing) = self.send(request);
+        let Some(typing) = typing else {
+            return answer;
+        };
+        let chat = match self.chat_of(request) {
+            Ok(chat) => chat,
+            Err(missing) => return missing,
+        };
+        let typed = ChatSession::of(
+            self.state_dir,
+            self.sessions,
+            self.programs,
+            self.claude,
+            self.notifier,
+            &chat,
+        )
+        .with_card(self.card)
+        .type_after(self.conn, &typing, self.now);
+        match typed {
+            Ok(()) => {
+                let added = Chat::messages(self.conn, &chat.id, typing.n - 1);
+                self.sent(chat, &added)
             }
             Err(why) => Self::answer(409, &why.to_string()),
         }
+    }
+
+    fn sent(&self, chat: Chat, messages: &[Value]) -> (u16, Value) {
+        let chat = Chat::get(self.conn, &chat.id).unwrap_or(chat);
+        (
+            200,
+            json!({"ok": true, "messages": messages, "chat": Spec::public(&chat)}),
+        )
     }
 
     pub fn widget_action(&mut self, request: &Value) -> (u16, Value) {

@@ -70,6 +70,65 @@ fn nothing() -> Offered<'static> {
     Offered::of(&NOTHING)
 }
 
+trait SendNow {
+    fn send_now(&self, conn: &mut Connection, text: &str, now: i64) -> Result<(), Error>;
+}
+
+impl SendNow for ChatSession<'_> {
+    fn send_now(&self, conn: &mut Connection, text: &str, now: i64) -> Result<(), Error> {
+        let (_, typing) = self.store(conn, text, &nothing(), now)?;
+        self.type_after(conn, &typing, now)
+    }
+}
+
+#[test]
+fn store_keeps_the_message_and_types_nothing() {
+    let mut w = World::new("stored");
+    w.live("chat", "idle");
+    let (mut sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    sessions.expect_send().times(0);
+    let chat = w.chat.clone();
+
+    ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .store(&mut w.conn, "Add the void flag", &nothing(), NOW)
+    .unwrap();
+
+    assert_eq!(w.thread()[0]["text"], "Add the void flag");
+    assert_eq!(w.thread()[0]["fields"]["sent"], true);
+    assert_eq!(w.record(MINE).state, "idle");
+}
+
+#[test]
+fn type_after_types_the_stored_message() {
+    let mut w = World::new("typed-after");
+    w.live("chat", "idle");
+    let (sessions, programs) = (hears(MINE, "Add the void flag", 1), MockPrograms::new());
+    let chat = w.chat.clone();
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let session = ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        &chat,
+    );
+    let (_, typing) = session
+        .store(&mut w.conn, "Add the void flag", &nothing(), NOW)
+        .unwrap();
+
+    session.type_after(&mut w.conn, &typing, NOW).unwrap();
+
+    assert_eq!(w.record(MINE).state, "working");
+}
+
 #[test]
 fn a_message_is_typed_once_into_the_chats_live_session_and_marks_it_working() {
     let mut w = World::new("typed");
@@ -85,7 +144,7 @@ fn a_message_is_typed_once_into_the_chats_live_session_and_marks_it_working() {
         &MockNotifier::new(),
         &chat,
     )
-    .send(&mut w.conn, "Add the void flag", &nothing(), NOW)
+    .send_now(&mut w.conn, "Add the void flag", NOW)
     .unwrap();
 
     assert_eq!(w.record(MINE).state, "working");
@@ -107,7 +166,7 @@ fn a_message_the_session_did_not_take_says_so_in_the_thread() {
         &MockNotifier::new(),
         &chat,
     )
-    .send(&mut w.conn, "Add the void flag", &nothing(), NOW);
+    .send_now(&mut w.conn, "Add the void flag", NOW);
 
     assert!(sent.is_err());
     assert_eq!(
@@ -215,7 +274,7 @@ fn your_message_while_an_ask_waits_goes_to_the_told_session_with_the_ask_mark() 
         &MockNotifier::new(),
         &chat,
     )
-    .send(&mut w.conn, "The second one", &nothing(), NOW)
+    .send_now(&mut w.conn, "The second one", NOW)
     .unwrap();
 
     assert_eq!(w.record(MINE).state, "idle");
@@ -443,7 +502,7 @@ fn a_pick_while_working_waits_for_the_reply_and_a_message_meanwhile_goes_once_af
         &MockNotifier::new(),
         &chat,
     )
-    .send(&mut w.conn, "And the void flag?", &nothing(), NOW)
+    .send_now(&mut w.conn, "And the void flag?", NOW)
     .unwrap();
 
     assert!(w.chat.restart);
@@ -577,7 +636,7 @@ fn a_message_after_the_reply_ended_restarts_the_session_without_waiting_for_a_ch
         &MockNotifier::new(),
         &chat,
     )
-    .send(&mut w.conn, "And now?", &nothing(), NOW)
+    .send_now(&mut w.conn, "And now?", NOW)
     .unwrap();
 
     let command = started.lock().unwrap()[0].clone();
@@ -769,4 +828,29 @@ fn a_step_a_live_session_did_not_take_reaches_the_next_session() {
 
     assert!(input.ends_with(STEP), "{input}");
     assert_eq!(w.thread()[0]["fields"]["after_push"], Value::Null);
+}
+
+#[test]
+fn a_typing_that_fails_without_a_line_of_its_own_still_says_why() {
+    let mut w = World::new("hostless");
+    w.live("chat", "idle");
+    w.conn.execute("UPDATE sessions SET host = ''", []).unwrap();
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let chat = w.chat.clone();
+
+    let sent = ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &chat,
+    )
+    .send_now(&mut w.conn, "Add the void flag", NOW);
+
+    let why = sent.unwrap_err();
+    assert_eq!(
+        w.said("status"),
+        [format!("Its session did not take your message: {why}")]
+    );
 }

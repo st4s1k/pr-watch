@@ -33,8 +33,16 @@ const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
 const UNTOLD: &str = "untold";
 const HELD: &str = "held";
+const NOT_STARTED: &str = "Its session did not start: ";
+const NOT_TAKEN: &str = "Its session did not take your message: ";
 const NO_REPLY: &str =
     "\nYour session started again on another model. Nothing waits for you: send no reply now.";
+
+pub struct Typing {
+    pub n: i64,
+    told: String,
+    typed: String,
+}
 
 #[derive(Clone, Copy)]
 pub struct ChatSession<'a> {
@@ -153,7 +161,7 @@ impl<'a> ChatSession<'a> {
     }
 
     fn did_not_start(&self, conn: &mut Connection, why: &Error, now: i64) {
-        let line = format!("Its session did not start: {why}");
+        let line = format!("{NOT_STARTED}{why}");
         Chat::status(conn, &self.chat.id, &line, now);
     }
 
@@ -402,13 +410,13 @@ impl<'a> ChatSession<'a> {
         Ok((Self::live(conn, &started).ok_or(Error::NotStarted)?, made))
     }
 
-    pub fn send(
+    pub fn store(
         &self,
         conn: &mut Connection,
         text: &str,
         offered: &Offered,
         now: i64,
-    ) -> Result<Vec<Value>, Error> {
+    ) -> Result<(Vec<Value>, Typing), Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let since = Ask::replies_since_you(conn, &chat.id);
         let n = Chat::add(
@@ -425,20 +433,54 @@ impl<'a> ChatSession<'a> {
             Chat::mark(conn, &chat.id, n, "attachments", json!(kept));
         }
         let told = Offered::told(text, &kept);
-        let waiting = Ask::waiting(conn, &chat.id);
-        if let Some(sent) =
-            waiting.and_then(|one| one.answer(self.sessions, conn, chat, &told, now))
-        {
-            sent?;
-            return Ok(Chat::messages(conn, &chat.id, n - 1));
-        }
         let typed = if since.is_empty() {
-            told
+            told.clone()
         } else {
             format!("Since your last message: {since}\n{told}")
         };
         let typed = typed.split_whitespace().collect::<Vec<_>>().join(" ");
-        self.type_in(conn, n, &typed, now)
+        let stored = Chat::messages(conn, &chat.id, n - 1);
+        Ok((stored, Typing { n, told, typed }))
+    }
+
+    pub fn type_after(
+        &self,
+        conn: &mut Connection,
+        typing: &Typing,
+        now: i64,
+    ) -> Result<(), Error> {
+        let before = Chat::messages(conn, &self.chat.id, typing.n - 1)
+            .last()
+            .and_then(|one| one["n"].as_i64())
+            .unwrap_or(typing.n);
+        self.type_stored(conn, typing, now).inspect_err(|why| {
+            if !self.said_why(conn, before) {
+                Self::not_taken(conn, &self.chat.id, why, now);
+            }
+        })
+    }
+
+    fn type_stored(&self, conn: &mut Connection, typing: &Typing, now: i64) -> Result<(), Error> {
+        let chat = self.chat;
+        let waiting = Ask::waiting(conn, &chat.id);
+        if let Some(sent) =
+            waiting.and_then(|one| one.answer(self.sessions, conn, chat, &typing.told, now))
+        {
+            return sent.map(|_| ());
+        }
+        self.type_in(conn, typing.n, &typing.typed, now).map(|_| ())
+    }
+
+    fn said_why(&self, conn: &Connection, after: i64) -> bool {
+        Chat::messages(conn, &self.chat.id, after)
+            .iter()
+            .filter(|one| one["who"] == "app")
+            .filter_map(|one| one["text"].as_str())
+            .any(|text| text.starts_with(NOT_STARTED) || text.starts_with(NOT_TAKEN))
+    }
+
+    pub fn not_taken(conn: &mut Connection, id: &str, why: &dyn std::fmt::Display, now: i64) {
+        Chat::status(conn, id, &format!("{NOT_TAKEN}{why}"), now);
     }
 
     pub fn act(
@@ -484,14 +526,9 @@ impl<'a> ChatSession<'a> {
             return Ok(Chat::messages(conn, &chat.id, n - 1));
         }
         let host = record.host.as_ref().ok_or(Error::NotStarted)?;
-        self.sessions.send(host, typed).inspect_err(|why| {
-            Chat::status(
-                conn,
-                &chat.id,
-                &format!("Its session did not take your message: {why}"),
-                now,
-            );
-        })?;
+        self.sessions
+            .send(host, typed)
+            .inspect_err(|why| Self::not_taken(conn, &chat.id, why, now))?;
         let change = Change {
             state: Some(Session::Working),
             event: "prompt",

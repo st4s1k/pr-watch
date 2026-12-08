@@ -52,16 +52,14 @@ one a release changed. "
     };
     format!(
         "The pr-watch queue \
-runner sweeps the docs for words and pictures that no longer match the app, and you are that short session, \
+runner sweeps the docs for words that no longer match the app, and you are that short session, \
 started by the runner; nobody is watching. First git -C {repo} fetch -q origin; read everything as it is on \
 origin/main (git -C {repo} show origin/main:<path>, git -C {repo} grep -n <words> origin/main -- <paths>). \
 {which}The pages: {pages}. A drift is words that no longer say what the app does or shows: a button, a setting, a \
 step or a name that is gone, renamed or moved; check each against the code on origin/main, never from memory. \
 For each drift: {t}/{PROGRAM} run docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now, a \
 few words>\" <the release that changed it, vX.Y.Z>; <page> is the path of the file that holds the words, from \
-the repo root. A picture that shows an old look while its page's words still match: \
-{t}/{PROGRAM} run docsweep picture <page> <the picture's path from the repo root> <vX.Y.Z>; the pictures of a \
-page with a drift are listed by themselves. Skip what a queued item ({home}/queue/app/*.json) already fixes. Change nothing \
+the repo root. Skip what a queued item ({home}/queue/app/*.json) already fixes. Change nothing \
 yourself: never edit a file, commit, push or queue; the runner queues one item per page from what you found, \
 after you end. Never end your reply while something of yours runs. End with exactly one last line: READY docs, \
 or FAILED docs · <why>."

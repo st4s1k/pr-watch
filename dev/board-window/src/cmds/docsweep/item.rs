@@ -1,5 +1,4 @@
 use crate::queue::text::title_of_text;
-use lazy_regex::regex;
 use serde::Deserialize;
 
 #[derive(Deserialize, Clone, Default)]
@@ -11,14 +10,6 @@ pub struct Drift {
     pub version: String,
 }
 
-#[derive(Deserialize, Clone, Default)]
-#[serde(default)]
-pub struct Picture {
-    pub page: String,
-    pub picture: String,
-    pub version: String,
-}
-
 pub type PageLines = (String, Vec<String>);
 
 pub const CONFIRMED: &str = "Confirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\" (the daily docs sweep queues each page that drifted).";
@@ -27,7 +18,6 @@ const OURS: [&str; 3] = [
     " no longer matches the app",
     " shows an old look",
 ];
-const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter.";
 const NEW: &str = "Docs sweep: ";
 const MANY: usize = 4;
 
@@ -58,25 +48,7 @@ fn clean(words: &str) -> String {
         .join(" ")
 }
 
-pub fn picture_links(text: &str) -> Vec<String> {
-    let links = regex!(r#"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img[^>]*\ssrc=["']([^"']+)"#)
-        .captures_iter(text)
-        .filter_map(|m| m.get(1).or(m.get(2)))
-        .map(|m| m.as_str());
-    let bare = links.map(|l| l.split(['#', '?']).next().unwrap_or(""));
-    bare.filter(|l| {
-        regex!(r"(?i)\.(png|jpe?g|gif|svg|webp)$").is_match(l) && !regex!(r"^[a-z]+:").is_match(l)
-    })
-    .map(String::from)
-    .collect()
-}
-
-pub fn bullets(
-    page: &str,
-    drifts: &[&Drift],
-    pictures: &[Picture],
-    size_of: impl Fn(&str) -> String,
-) -> Vec<String> {
+pub fn bullets(page: &str, drifts: &[&Drift]) -> Vec<String> {
     let mut lines = vec![format!("- {page}")];
     lines.extend(drifts.iter().map(|d| {
         format!(
@@ -86,19 +58,6 @@ pub fn bullets(
             d.version
         )
     }));
-    for p in pictures {
-        let size = Some(size_of(&p.picture)).filter(|s| !s.is_empty());
-        let since = Some(p.version.as_str())
-            .filter(|v| !v.is_empty())
-            .map(|v| format!("its look changed in {v}"));
-        let notes: Vec<String> = size.into_iter().chain(since).collect();
-        let notes = if notes.is_empty() {
-            String::new()
-        } else {
-            format!(" ({})", notes.join(", "))
-        };
-        lines.push(format!("  - The picture {}{notes} {WAITS}", p.picture));
-    }
     lines
 }
 

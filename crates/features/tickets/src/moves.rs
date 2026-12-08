@@ -3,10 +3,8 @@ use std::collections::HashMap;
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
 use prw_core::log;
-use prw_core::state::State;
 use prw_core::table::{Registry, Who};
 use prw_core::ticketboard::TicketBoard;
-use prw_errors::Report;
 use prw_store::claimed::story_in;
 use prw_store::keep;
 use prw_store::store::Connection;
@@ -18,12 +16,12 @@ use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::event::StepEvent;
 use crate::lefthand::LeftByHand;
-use crate::mover::{Mover, Note, Qa, EMPTY_NOTE, PAST, STUCK};
-use crate::path;
+use crate::mover::{Mover, Qa, PAST, STUCK};
 use crate::points;
 use crate::prs::Pr;
 use crate::read::{self, Read};
-use crate::standing::{column_of, reached, source, stuck, Owed, Round, Slot, Standing, KIND};
+use crate::rules::moves::{before, lowered, Fact, Known, Left, Need, Owing, Row, Settle, Turned};
+use crate::standing::{column_of, source, stuck, Owed, Round, Slot, Standing, KIND};
 use crate::step::{Column, Step};
 use crate::storywait::Wait;
 use crate::ticket::Ticket;
@@ -40,15 +38,6 @@ const DEFAULT: [(&str, &str, &str); 5] = [
 ];
 pub const POINTS: [&str; 5] = ["start", "pr", "merge", "story", "hand"];
 
-pub type Row = (Option<String>, String);
-
-pub(crate) fn lowered(text: &str) -> String {
-    let mut chars = text.chars();
-    chars.next().map_or(String::new(), |first| {
-        first.to_lowercase().chain(chars).collect()
-    })
-}
-
 #[derive(Clone, Copy)]
 struct Due<'a> {
     key: &'a str,
@@ -56,22 +45,6 @@ struct Due<'a> {
     column: Column,
     owes: bool,
     last: bool,
-}
-
-#[derive(Clone, Copy)]
-struct Move<'a> {
-    slot: Slot<'a>,
-    status: &'a str,
-    why: &'a str,
-    columns: Option<&'a Columns>,
-}
-
-enum Turn {
-    Passed,
-    At(String),
-    Holds(Value),
-    Blocked { wait_stands: bool },
-    Way,
 }
 
 pub struct Moves<'a> {
@@ -276,9 +249,8 @@ impl Moves<'_> {
             owes,
             last,
         } = *due;
-        let step_id = step.map_or("", |step| step.def().id);
         let kept = Self::flag(conn, key);
-        let before = kept.clone().filter(|flag| flag["column"] == column.word());
+        let before = before(kept.as_ref(), column);
         let mut owed = if owes {
             check.round.owed(self.state_dir, conn, key, column)
         } else {
@@ -288,83 +260,39 @@ impl Moves<'_> {
             owed.retain(|one| last && one.point == "story" && one.issue != key);
         }
         let mut lines = Vec::new();
-        let (mut holds, mut blocked, mut keeps, mut way) = (None, false, None, false);
-        let mut hand_at: Option<String> = None;
+        let mut turns = Vec::new();
         let again = step == Some(Step::YourCall);
         for one in &owed {
-            let (turn, said) = self.turn(conn, check, one, before.as_ref(), again);
-            lines.extend(said);
-            match turn {
-                Turn::Passed => {}
-                Turn::At(status) => {
-                    if one.point == "hand" {
-                        hand_at = Some(status);
-                    }
-                }
-                Turn::Holds(flag) => {
-                    holds = Some(flag);
-                    break;
-                }
-                Turn::Blocked { wait_stands } => {
-                    blocked = true;
-                    keeps = Some(wait_stands);
-                    break;
-                }
-                Turn::Way => {
-                    way = true;
-                    break;
-                }
+            let turned = self.turn(conn, check, one, before, again);
+            lines.extend(turned.line);
+            for action in &turned.actions {
+                action.report(self.state_dir);
+            }
+            let ends = turned.turn.ends();
+            turns.push((one.point, turned.turn));
+            if ends {
+                break;
             }
         }
-        let closed = hand_at.is_some() && self.carries(conn, check.round, key);
-        let asking = holds.as_ref().is_some_and(|flag| flag["carry"] == true);
-        let declined = before
-            .as_ref()
-            .map_or(json!([]), |flag| flag["declined"].clone());
-        let flag = match keeps {
-            Some(wait_stands) => before.filter(|flag| wait_stands || flag["state"] != "waits"),
-            None => holds.filter(|_| !way),
-        };
-        if kept.is_some_and(|flag| flag["error"] == true)
-            && !flag.as_ref().is_some_and(|flag| flag["error"] == true)
-        {
+        let settled = Settle {
+            step,
+            column,
+            kept: kept.as_ref(),
+            turns: &turns,
+            carries: self.carries(conn, check.round, key),
+        }
+        .decide();
+        if settled.recovered {
             prw_errors::Record::recovered(self.state_dir, &source(key));
         }
-        match flag {
-            Some(mut flag) => {
-                flag["column"] = json!(column.word());
-                flag["step"] = json!(step_id);
-                flag["declined"] = declined;
-                Self::put(conn, key, &flag);
-            }
-            None if declined.as_array().is_some_and(|list| !list.is_empty()) => Self::put(
-                conn,
-                key,
-                &json!({"column": column.word(), "step": step_id, "state": "declined", "declined": declined}),
-            ),
+        match &settled.flag {
+            Some(flag) => Self::put(conn, key, flag),
             None => self.clear(conn, key),
         }
-        let stuck = Self::flag(conn, key).filter(|flag| flag["state"] == "stuck");
-        let settled =
-            !blocked && Self::flag(conn, key).is_none_or(|flag| flag["state"] == "declined");
-        let next = match (step, stuck) {
-            (Some(Step::MovingJira), Some(flag)) => {
-                let said = flag["said"].as_str().unwrap_or("");
-                let why = said.lines().next().unwrap_or("").to_string();
-                Some((StepEvent::NoWay, why))
-            }
-            (Some(Step::YourCall), _) if way => {
-                Some((StepEvent::Way, "Jira offers a way again".to_string()))
-            }
-            (Some(Step::MovingJira | Step::YourCall), _) if settled => {
-                Some((StepEvent::InJira, "Jira is at its status".to_string()))
-            }
-            _ => None,
-        };
-        if step == Some(Step::Done) || asking || matches!(next, Some((StepEvent::InJira, _))) {
+        if let Some(Left { hand_at, closed }) = settled.left {
             lines.extend(self.left(reg, conn, check, key, hand_at, closed));
         }
-        if let Some((event, why)) = next {
+        if let Some((event, why)) = settled.next {
             lines.extend(Self::step_on(reg, conn, key, event, &why, check.now));
         }
         lines
@@ -422,140 +350,76 @@ impl Moves<'_> {
         one: &Owed,
         before: Option<&Value>,
         again: bool,
-    ) -> (Turn, Option<String>) {
+    ) -> Turned {
+        let at = Standing::of(check.round.read, &one.issue);
+        let owing = Owing {
+            owed: one,
+            carries: one.point == "hand" && self.carries(conn, check.round, &one.issue),
+            wanted: check.wanted,
+            before,
+            at: &at,
+            again,
+            full: check.full,
+            now: check.now,
+        };
+        let mut known = Known::default();
+        loop {
+            match owing.decide(&known) {
+                Ok(turned) => return turned,
+                Err(need) => self.learn(conn, check, &owing, need, &mut known),
+            }
+        }
+    }
+
+    fn learn(
+        &self,
+        conn: &mut Connection,
+        check: &Check,
+        owing: &Owing,
+        need: Need,
+        known: &mut Known,
+    ) {
         let Check {
-            board,
-            round,
-            wanted,
-            full,
-            now,
-            ..
+            board, round, now, ..
         } = *check;
-        let state_dir = self.state_dir;
-        let Owed {
-            issue,
-            point,
-            words: why,
-        } = one;
-        let carries = *point == "hand" && self.carries(conn, round, issue);
-        let row: &str = if carries { "merge" } else { point };
-        let Some((_, (Some(status), how))) = wanted.iter().find(|(name, _)| *name == row) else {
-            return (Turn::Passed, None);
-        };
-        let how = if carries { "ask" } else { how };
-        let slot = Slot { key: issue, point };
-        let mine = before.filter(|flag| flag["issue"] == issue.as_str() && flag["point"] == *point);
-        let id = format!("{issue}:{point}");
-        if before.is_some_and(|flag| {
-            flag["declined"]
-                .as_array()
-                .is_some_and(|list| list.iter().any(|one| *one == id.as_str()))
-        }) {
-            return (Turn::Passed, None);
-        }
-        let at = Standing::of(round.read, issue);
-        let columns = Columns::for_key(state_dir, conn, board, round.read, issue, now);
-        let passed = |target: &str| reached(columns.as_ref(), &at, target);
-        if let Some(stuck) = mine.filter(|flag| {
-            flag["state"] == "stuck"
-                && flag["from"] == at.status.as_str()
-                && !flag["target"].as_str().is_some_and(passed)
-        }) {
-            if again {
-                let target = stuck["target"].as_str().unwrap_or("");
-                if matches!((Mover { board }).way(issue, target), Ok(true)) {
-                    let line = format!("{issue}: Jira offers a way to {target} again");
-                    return (Turn::Way, Some(line));
-                }
+        let issue = owing.owed.issue.as_str();
+        match need {
+            Need::Columns => {
+                known.columns = Fact::Read(Columns::for_key(
+                    self.state_dir,
+                    conn,
+                    board,
+                    round.read,
+                    issue,
+                    now,
+                ));
             }
-            return (Turn::Holds(stuck.clone()), None);
-        }
-        let noted = |target: &str| {
-            if *point == "merge" || *point == "story" {
+            Need::Way(target) => {
+                known.way = Some(matches!((Mover { board }).way(issue, &target), Ok(true)));
+            }
+            Need::Wait => {
+                known.wait = Fact::Read(Wait::of(
+                    self.state_dir,
+                    conn,
+                    check.claims.reads,
+                    round.read,
+                    issue,
+                    now,
+                ));
+            }
+            Need::Qa => {
                 let story = round.story_of(issue).unwrap_or(issue);
-                match Qa::read(board, story) {
-                    Ok(Qa::Cannot) => Ok(Note::Target("Closed".to_string())),
-                    Ok(Qa::Empty(link)) if *point == "story" => Ok(Note::Empty(link)),
-                    Ok(_) => Ok(Note::Target(target.to_string())),
-                    Err(fail) => Err(format!("{issue}: its status comment was not read: {fail}")),
-                }
-            } else {
-                Ok(Note::Target(target.to_string()))
+                known.qa = Some(Qa::read(board, story));
             }
-        };
-        let flag = |state: &str, target: &str, said: &str| json!({"issue": issue, "point": point, "target": target, "state": state, "said": said, "url": "", "note": false, "from": "", "error": false, "at": now});
-        let waiting = if *point == "story" {
-            Wait::of(state_dir, conn, check.claims.reads, round.read, issue, now)
-        } else {
-            None
-        };
-        if let Some(wait) = &waiting {
-            let target = if passed(status) {
-                noted(status).map(|note| note.target(status))
-            } else {
-                Ok(status.clone())
-            };
-            match target {
-                Ok(target) if passed(&target) => {}
-                Ok(_) => return self.waits(wait, flag("waits", status, ""), slot, mine),
-                Err(line) => return (Turn::Blocked { wait_stands: true }, Some(line)),
+            Need::Carry => {
+                known.carried = Some(self.hand_over(conn, board, round, issue));
+            }
+            Need::Move(status) => {
+                let columns = known.columns.found();
+                let moved = self.make(conn, check, owing, &status, columns);
+                known.moved = Some(moved);
             }
         }
-        let mut empty = None;
-        let status = match noted(status) {
-            Ok(Note::Target(target)) => target,
-            Ok(Note::Empty(link)) => {
-                empty = Some(link);
-                status.clone()
-            }
-            Err(line) => return (Turn::Blocked { wait_stands: false }, Some(line)),
-        };
-        if path::plain(&at.status) == path::plain(&status) {
-            if carries {
-                if let Err(fail) = self.hand_over(conn, board, round, issue) {
-                    let line = format!("{issue}: its by-hand checks were not carried: {fail}");
-                    return (Turn::Blocked { wait_stands: false }, Some(line));
-                }
-            }
-            return (Turn::At(status), None);
-        }
-        if passed(&status) {
-            return (Turn::Passed, None);
-        }
-        let same =
-            mine.is_some_and(|flag| flag["state"] == "asked" && flag["target"] == status.as_str());
-        if let Some(link) = empty {
-            let mut asked = flag("asked", &status, EMPTY_NOTE);
-            (asked["note"], asked["url"]) = (json!(true), json!(link));
-            let new = !(same && mine.is_some_and(|flag| flag["note"] == true));
-            return (
-                Turn::Holds(asked),
-                new.then(|| format!("{issue}: asks for its QA note")),
-            );
-        }
-        if same && !full && mine.is_some_and(|flag| flag["note"] != true) {
-            return (Turn::Holds(mine.cloned().unwrap_or_default()), None);
-        }
-        if how == "ask" && !full {
-            let said = if carries {
-                format!("Close {issue}? Its by-hand checks go to its story's For QA.")
-            } else {
-                format!("{}. Move it to {status}?", lowered(why))
-            };
-            let mut asked = flag("asked", &status, &said);
-            asked["carry"] = json!(carries);
-            return (
-                Turn::Holds(asked),
-                Some(format!("{issue}: asks to move to {status}")),
-            );
-        }
-        let made = Move {
-            slot,
-            status: &status,
-            why,
-            columns: columns.as_ref(),
-        };
-        self.make(conn, check, &made, flag)
     }
 
     fn carries(&self, conn: &Connection, round: &Round, key: &str) -> bool {
@@ -586,84 +450,30 @@ impl Moves<'_> {
             })
     }
 
-    fn waits(
-        &self,
-        wait: &Wait,
-        mut flag: Value,
-        slot: Slot,
-        before: Option<&Value>,
-    ) -> (Turn, Option<String>) {
-        let (said, url) = wait.said(flag["at"].as_i64().unwrap_or(0));
-        let unread = if let Wait::Unread(fail) = wait {
-            let what = format!("{}: main's run of its last merge was not read", slot.key);
-            let mut error = Report::new(&source(slot.key), "error", &what);
-            error.detail = Some(fail.clone());
-            error.fix_hint = Some("It is tried again at the next check.".into());
-            error.send(self.state_dir);
-            true
-        } else {
-            false
-        };
-        let new = before.is_none_or(|one| one["said"] != said.as_str());
-        let line = new.then(|| format!("{}: {}", slot.key, lowered(&said)));
-        flag["said"] = json!(said);
-        flag["url"] = json!(url);
-        flag["error"] = json!(unread);
-        (Turn::Holds(flag), line)
-    }
-
     fn make(
         &self,
         conn: &mut Connection,
         check: &Check,
-        made: &Move,
-        flag: impl Fn(&str, &str, &str) -> Value,
-    ) -> (Turn, Option<String>) {
+        owing: &Owing,
+        status: &str,
+        columns: Option<&Columns>,
+    ) -> Result<String, Fail> {
         let Check { board, round, .. } = *check;
-        let Move {
-            slot,
-            status,
-            why,
-            columns,
-        } = *made;
-        let Slot { key, point } = slot;
-        let what = format!("{key}: its move to {status} in Jira failed");
+        let Owed {
+            issue: key,
+            point,
+            words: why,
+        } = owing.owed;
+        let (key, point) = (key.as_str(), *point);
         if point == "pr" || point == "hand" {
             prw_sessions::worked::Worked::of(self.state_dir).log_live(conn, board, key);
         }
-        let moved = if point == "hand" && self.carries(conn, round, key) {
+        if owing.carries {
             self.hand_over(conn, board, round, key)
         } else {
             Ok(())
         }
-        .and_then(|()| (Mover { board }).to_status(slot, status, why, columns));
-        match moved {
-            Ok(said) if said.starts_with(STUCK) => {
-                let from = Standing::of(round.read, key).status;
-                (
-                    Turn::Holds(stuck(flag("stuck", status, ""), &said, &from)),
-                    Some(format!("{key}: {}", said.lines().next().unwrap_or(""))),
-                )
-            }
-            Ok(said) if said.starts_with(PAST) => (Turn::Passed, None),
-            Ok(said) => (
-                Turn::At(status.to_string()),
-                Some(format!("{key}: {}", said.lines().next().unwrap_or(""))),
-            ),
-            Err(fail) => {
-                let mut error = Report::new(&source(key), "error", &what);
-                error.detail = Some(fail.to_string());
-                error.fix_hint = Some("It is tried again at the next check.".into());
-                error.send(self.state_dir);
-                let said = format!(
-                    "Move to {status} failed: {}; tried again at the next check",
-                    fail.to_string().chars().take(200).collect::<String>()
-                );
-                let mut failed = flag("failed", status, &said);
-                failed["error"] = json!(true);
-                (Turn::Holds(failed), Some(what))
-            }
-        }
+        .and_then(|()| (Mover { board }).to_status(Slot { key, point }, status, why, columns))
     }
 
     pub fn reopen(&self, board: &dyn TicketBoard, key: &str) -> Result<String, crate::Error> {

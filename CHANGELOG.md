@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Plan by itself, the ended-session check and the Jira moves decide from plain values
+
+- **Changed** Nothing changes for you. Plan by itself, Build by itself, the ended-session check and the Jira moves
+  now decide in `rules/` of `prw-tickets`. 19 new rule tests check them with plain values and no mock.
+
 ### The subtask sorting turn reads only its own folders
 
 - **Fixed** Sorting a story's subtasks no longer searches your home folder, so macOS asks no more for Music, Desktop

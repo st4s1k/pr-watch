@@ -9,10 +9,10 @@ use serde_json::{json, Map, Value};
 
 use crate::claims::Claims;
 use crate::localwork::LocalWork;
-use crate::moves::lowered;
 use crate::plan::{By, Plan};
 use crate::points;
 use crate::prs::{self, Pr};
+use crate::rules::moves::lowered;
 use crate::ticket::Ticket;
 use crate::Error;
 

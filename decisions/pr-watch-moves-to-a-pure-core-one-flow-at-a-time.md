@@ -54,3 +54,8 @@ Then (2026-12-08, the plan's): an automated move pins the version its machine re
 first, the move writes nothing and answers a stale error (exit code 4). Every caller sees it as an error, so no action
 runs after it, and the next check decides again. `Ticket` names it `Error::Stale`. A press refuses an old version as before. The feature crates keep their own
 connection until the held item `item-two-tools-and-no-server` hides it.
+
+Then (2026-12-08, the build's): a batch read of the ticket board answers one `BatchItem<T>` per key, for tickets and
+for comments alike. A key the board does not know (404) is `Ok(None)`. The shared `Batch::run` reads 4 at once, and
+the git host's batch reads take it in part 11. `RichText` and `TicketFields` wrap the JSON the callers build from
+`Value`, since three of them edit a document before they send it.

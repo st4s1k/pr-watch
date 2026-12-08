@@ -1,5 +1,6 @@
 use prw_core::jira::adf;
 use prw_core::prreads::PrReads;
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::{keep, store};
 use prw_types::failure::{usage, Failure, Reply};
@@ -109,6 +110,7 @@ impl Comment<'_> {
             let old = self.board.comment_by_id(&key, id).map_err(failure)?;
             ByHand::kept(&old.body, &mut body);
         }
+        let body = RichText::from(body);
         let said = match update {
             Some(id) => self.board.edit_comment(&key, id, &body),
             None => self.board.add_comment(&key, &body, parent_id),

@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 use prw_action::wire::Args;
 use prw_core::jira::metadata::FieldSpec;
 use prw_core::jira::{adf, Fail};
+use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::TicketKey;
@@ -305,7 +306,10 @@ impl Create<'_> {
             );
             return Ok(out);
         }
-        let key = self.board.create_ticket(&fields).map_err(failure)?;
+        let key = self
+            .board
+            .create_ticket(&TicketFields::from(fields))
+            .map_err(failure)?;
         for other in self
             .relates
             .unwrap_or("")

@@ -18,12 +18,12 @@ fn reading(summary: &'static str) -> MockTicketBoard {
         .returning(move |_, _| {
             vec![BatchItem {
                 key: "ORD-5".parse().unwrap(),
-                result: Ok(Ticket {
+                result: Ok(Some(Ticket {
                     summary: summary.into(),
                     description: Value::Null,
                     comment_total: Some(0),
                     ..Ticket::stub("ORD-5".parse().unwrap())
-                }),
+                })),
             }]
         });
     board

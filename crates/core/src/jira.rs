@@ -1,5 +1,7 @@
 use std::fmt;
 
+use crate::ticketboard::capability::Capability;
+
 pub mod adf;
 pub mod metadata;
 pub mod ticket;
@@ -12,6 +14,7 @@ pub enum Fail {
     NoLogin(String),
     Refused(String),
     Failed { status: Option<u16>, line: String },
+    Unsupported(Capability),
 }
 
 impl fmt::Display for Fail {
@@ -20,6 +23,7 @@ impl fmt::Display for Fail {
             Fail::NoLogin(line) | Fail::Refused(line) | Fail::Failed { line, .. } => {
                 out.write_str(line)
             }
+            Fail::Unsupported(what) => write!(out, "The ticket board cannot {what}."),
         }
     }
 }
@@ -40,7 +44,7 @@ impl Fail {
         match self {
             Fail::Refused(_) => Some(401),
             Fail::Failed { status, .. } => *status,
-            Fail::NoLogin(_) => None,
+            Fail::NoLogin(_) | Fail::Unsupported(_) => None,
         }
     }
 }

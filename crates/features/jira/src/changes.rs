@@ -175,13 +175,14 @@ impl Changes<'_> {
         let mut out = String::new();
         for item in batch {
             let key = item.key;
-            let ticket = match item.result {
-                Ok(ticket) => ticket,
-                Err(fail) if matches!(fail.status(), Some(400 | 404)) => {
-                    let _ = writeln!(out, "{key}  not found or no access");
-                    continue;
-                }
+            let found = match item.result {
+                Ok(found) => found,
+                Err(fail) if matches!(fail.status(), Some(400 | 404)) => None,
                 Err(fail) => return Err(failure(fail)),
+            };
+            let Some(ticket) = found else {
+                let _ = writeln!(out, "{key}  not found or no access");
+                continue;
             };
             let updated = moment(&ticket.updated);
             let status = &ticket.status.name;

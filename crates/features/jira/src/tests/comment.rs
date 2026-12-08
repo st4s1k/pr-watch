@@ -2,6 +2,7 @@ use std::fs;
 
 use mockall::predicate::eq;
 use prw_core::jira::ticket::{Comment as JiraComment, Person};
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::TicketKey;
 use serde_json::json;
@@ -68,7 +69,11 @@ fn a_comment_is_posted_once_with_its_words_and_kept_as_pr_watchs_own() {
     ]);
     board
         .expect_add_comment()
-        .with(eq(tk("PRJ-1")), eq(doc(&[paragraph("A note")])), eq(None))
+        .with(
+            eq(tk("PRJ-1")),
+            eq(RichText::from(doc(&[paragraph("A note")]))),
+            eq(None),
+        )
         .times(1)
         .returning(|_, _, _| Ok(JiraComment::from_rest(&json!({"id": "77"}))));
     let (state_dir, dir) = state();
@@ -130,7 +135,11 @@ fn an_edit_changes_the_comment_in_place_and_asks_nothing_first() {
     board.expect_site().returning(|| "https://jira.test".into());
     board
         .expect_edit_comment()
-        .with(eq(tk("PRJ-1")), eq("77"), eq(doc(&[paragraph("A note")])))
+        .with(
+            eq(tk("PRJ-1")),
+            eq("77"),
+            eq(RichText::from(doc(&[paragraph("A note")]))),
+        )
         .times(1)
         .returning(|_, _, _| Ok(JiraComment::default()));
     let (state_dir, _) = state();
@@ -155,7 +164,7 @@ fn a_reply_goes_into_the_thread_of_the_comment_it_answers() {
         .expect_add_comment()
         .with(
             eq(tk("PRJ-1")),
-            eq(doc(&[paragraph("A note")])),
+            eq(RichText::from(doc(&[paragraph("A note")]))),
             eq(Some(70)),
         )
         .times(1)
@@ -229,7 +238,7 @@ fn an_edit_keeps_the_by_hand_lines_the_comment_already_has_under_for_qa() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq(tk("PRJ-1")), eq("77"), eq(sent))
+        .with(eq(tk("PRJ-1")), eq("77"), eq(RichText::from(sent)))
         .times(1)
         .returning(|_, _, _| Ok(JiraComment::default()));
     let (state_dir, _) = state();

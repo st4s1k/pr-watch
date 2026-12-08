@@ -2,18 +2,21 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Barrier, Mutex};
 
-use serde_json::{json, Value};
+use serde_json::json;
 
-use crate::jira::metadata::{
-    BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
-};
+use crate::jira::metadata::{BoardLogin, StatusSpec, Transition};
 use crate::jira::ticket::{Comment, LinkSide, Person, Ticket, TicketList};
-use crate::jira::{Fail, WorklogEntry, Wrote};
+use crate::jira::{Fail, WorklogEntry};
+use crate::ticketboard::batch::Batch;
+use crate::ticketboard::capability::Capability;
+use crate::ticketboard::richtext::RichText;
+use crate::ticketboard::ticketfields::TicketFields;
 use crate::ticketboard::{TicketBoard, TicketScope};
 use prw_types::ticketkey::TicketKey;
 
 struct FakeSingle {
     fail_on: &'static str,
+    broken_on: &'static str,
     calls: Mutex<Vec<String>>,
     active: AtomicUsize,
     peak: AtomicUsize,
@@ -24,6 +27,7 @@ impl FakeSingle {
     fn new(fail_on: &'static str, concurrent_with: Option<usize>) -> Self {
         Self {
             fail_on,
+            broken_on: "NONE",
             calls: Mutex::new(Vec::new()),
             active: AtomicUsize::new(0),
             peak: AtomicUsize::new(0),
@@ -79,6 +83,11 @@ impl TicketBoard for FakeSingle {
                 status: Some(404),
                 line: format!("{key} gone"),
             })
+        } else if key.as_str() == self.broken_on {
+            Err(Fail::Failed {
+                status: Some(500),
+                line: format!("{key} broke"),
+            })
         } else {
             Ok(Ticket {
                 summary: format!("Title {key}"),
@@ -120,10 +129,6 @@ impl TicketBoard for FakeSingle {
         Ok(String::new())
     }
 
-    fn attachment_bytes(&self, _: &str) -> Result<Vec<u8>, Fail> {
-        Ok(Vec::new())
-    }
-
     fn comments(&self, _: &TicketKey) -> Result<Vec<Comment>, Fail> {
         Ok(Vec::new())
     }
@@ -134,10 +139,6 @@ impl TicketBoard for FakeSingle {
 
     fn comment_by_id(&self, _: &TicketKey, _: &str) -> Result<Comment, Fail> {
         Ok(Comment::default())
-    }
-
-    fn changelog(&self, _: &TicketKey) -> Result<Vec<HistoryEntry>, Fail> {
-        Ok(Vec::new())
     }
 
     fn find_people(&self, _: &str) -> Result<Vec<Person>, Fail> {
@@ -160,23 +161,11 @@ impl TicketBoard for FakeSingle {
         Ok(Vec::new())
     }
 
-    fn issue_types(&self, _: &str) -> Result<Vec<IssueTypeSpec>, Fail> {
-        Ok(Vec::new())
-    }
-
-    fn create_fields(&self, _: &str, _: &str) -> Result<Vec<FieldSpec>, Fail> {
-        Ok(Vec::new())
-    }
-
-    fn link_types(&self) -> Result<Vec<LinkTypeSpec>, Fail> {
-        Ok(Vec::new())
-    }
-
-    fn add_comment(&self, _: &TicketKey, _: &Value, _: Option<i64>) -> Result<Comment, Fail> {
+    fn add_comment(&self, _: &TicketKey, _: &RichText, _: Option<i64>) -> Result<Comment, Fail> {
         Ok(Comment::default())
     }
 
-    fn edit_comment(&self, _: &TicketKey, _: &str, _: &Value) -> Result<Comment, Fail> {
+    fn edit_comment(&self, _: &TicketKey, _: &str, _: &RichText) -> Result<Comment, Fail> {
         Ok(Comment::default())
     }
 
@@ -184,19 +173,15 @@ impl TicketBoard for FakeSingle {
         Ok(())
     }
 
-    fn create_ticket(&self, _: &Value) -> Result<TicketKey, Fail> {
+    fn create_ticket(&self, _: &TicketFields) -> Result<TicketKey, Fail> {
         Ok("PRJ-1".parse().unwrap())
     }
 
-    fn set_parent(&self, _: &TicketKey, _: &TicketKey) -> Result<(), Fail> {
+    fn set_description(&self, _: &TicketKey, _: &RichText) -> Result<(), Fail> {
         Ok(())
     }
 
-    fn set_description(&self, _: &TicketKey, _: &Value) -> Result<(), Fail> {
-        Ok(())
-    }
-
-    fn edit_ticket(&self, _: &TicketKey, _: &Value) -> Result<(), Fail> {
+    fn edit_ticket(&self, _: &TicketKey, _: &TicketFields) -> Result<(), Fail> {
         Ok(())
     }
 
@@ -206,10 +191,6 @@ impl TicketBoard for FakeSingle {
 
     fn link_tickets(&self, _: &str, _: &TicketKey, _: &TicketKey) -> Result<(), Fail> {
         Ok(())
-    }
-
-    fn log_work(&self, _: &TicketKey, _: &WorklogEntry) -> Result<Wrote, Fail> {
-        Ok(Wrote::Posted(String::new()))
     }
 }
 
@@ -228,9 +209,9 @@ fn default_batch_reads_all_items_in_order_and_keeps_going_past_one_failure() {
         let want: TicketKey = format!("PRJ-{}", idx + 1).parse().unwrap();
         assert_eq!(item.key, want);
         if want.as_str() == "PRJ-3" {
-            assert_eq!(item.result.as_ref().unwrap_err().status(), Some(404));
+            assert!(item.result.as_ref().unwrap().is_none());
         } else {
-            let ticket = item.result.as_ref().unwrap();
+            let ticket = item.result.as_ref().unwrap().as_ref().unwrap();
             assert_eq!(ticket.key, want);
             assert_eq!(ticket.summary, format!("Title {want}"));
         }
@@ -243,6 +224,84 @@ fn default_batch_reads_all_items_in_order_and_keeps_going_past_one_failure() {
     let batch = parallel.read_tickets(&four, TicketScope::Facts);
     assert_eq!(batch.len(), 4);
     assert_eq!(parallel.peak.load(Ordering::SeqCst), 4);
+}
+
+fn nine_keys() -> Vec<TicketKey> {
+    (1..=9)
+        .map(|n| format!("PRJ-{n}").parse().unwrap())
+        .collect()
+}
+
+#[test]
+fn nine_keys_are_read_at_most_four_at_once() {
+    let fake = FakeSingle::new("NONE", None);
+    let keys = nine_keys();
+    let batch = fake.read_tickets(&keys, TicketScope::Facts);
+
+    assert_eq!(fake.calls.lock().unwrap().len(), 9);
+    let read: Vec<&TicketKey> = batch.iter().map(|item| &item.key).collect();
+    assert_eq!(read, keys.iter().collect::<Vec<_>>());
+    assert!((1..=Batch::WORKERS).contains(&fake.peak.load(Ordering::SeqCst)));
+    assert_eq!(Batch::WORKERS, 4);
+}
+
+#[test]
+fn an_unknown_key_is_none_and_one_failed_key_keeps_the_other_eight() {
+    let fake = FakeSingle {
+        broken_on: "PRJ-5",
+        ..FakeSingle::new("PRJ-3", None)
+    };
+    let batch = fake.read_tickets(&nine_keys(), TicketScope::Facts);
+
+    assert_eq!(batch.len(), 9);
+    assert_eq!(batch[4].result.as_ref().unwrap_err().status(), Some(500));
+    assert!(batch[2].result.as_ref().unwrap().is_none());
+    let found: Vec<&str> = batch
+        .iter()
+        .filter_map(|item| item.result.as_ref().ok()?.as_ref())
+        .map(|ticket| ticket.key.as_str())
+        .collect();
+    assert_eq!(
+        found,
+        ["PRJ-1", "PRJ-2", "PRJ-4", "PRJ-6", "PRJ-7", "PRJ-8", "PRJ-9"]
+    );
+}
+
+#[test]
+fn a_board_without_a_capability_answers_unsupported() {
+    let board = FakeSingle::new("NONE", None);
+    let key: TicketKey = "PRJ-1".parse().unwrap();
+
+    assert_eq!(
+        board
+            .log_work(&key, &WorklogEntry::with_text(60, 0, ""))
+            .unwrap_err(),
+        Fail::Unsupported(Capability::LogWork)
+    );
+    assert_eq!(
+        board.attachment_bytes("a-1").unwrap_err(),
+        Fail::Unsupported(Capability::Attachment)
+    );
+    assert_eq!(
+        board.changelog(&key).unwrap_err(),
+        Fail::Unsupported(Capability::Changelog)
+    );
+    assert_eq!(
+        board.set_parent(&key, &key).unwrap_err(),
+        Fail::Unsupported(Capability::Reparent)
+    );
+    assert_eq!(
+        board.issue_types("PRJ").unwrap_err(),
+        Fail::Unsupported(Capability::Schema)
+    );
+    assert_eq!(
+        board.create_fields("PRJ", "1").unwrap_err(),
+        Fail::Unsupported(Capability::Schema)
+    );
+    assert_eq!(
+        board.link_types().unwrap_err(),
+        Fail::Unsupported(Capability::Schema)
+    );
 }
 
 #[test]

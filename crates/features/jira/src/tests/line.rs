@@ -1,5 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Comment;
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::TicketKey;
 use serde_json::json;
@@ -47,7 +48,7 @@ fn board(nodes: Vec<Value>, sent: Option<Vec<Value>>) -> MockTicketBoard {
     if let Some(sent) = sent {
         board
             .expect_edit_comment()
-            .with(eq(tk("PRJ-1")), eq("63"), eq(doc(&sent)))
+            .with(eq(tk("PRJ-1")), eq("63"), eq(RichText::from(doc(&sent))))
             .times(1)
             .returning(|_, _, _| Ok(Comment::default()));
     }

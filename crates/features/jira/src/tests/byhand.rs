@@ -1,5 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Comment;
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::TicketKey;
 use serde_json::json;
@@ -45,7 +46,7 @@ fn a_by_hand_check_goes_under_for_qa_with_the_subtask_key() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq(tk("API-9")), eq("77"), eq(sent))
+        .with(eq(tk("API-9")), eq("77"), eq(RichText::from(sent)))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     ByHand {
@@ -83,7 +84,7 @@ fn the_same_check_is_added_once() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq(tk("API-9")), eq("77"), eq(again))
+        .with(eq(tk("API-9")), eq("77"), eq(RichText::from(again)))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     ByHand {

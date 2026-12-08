@@ -30,11 +30,15 @@ fn rest_board_adds_and_edits_comments_once() {
     ]);
     let rest = board(&jira);
     let made = rest
-        .add_comment(&tk("PRJ-1"), &json!({"type": "doc"}), None)
+        .add_comment(&tk("PRJ-1"), &json!({"type": "doc"}).into(), None)
         .expect("posted");
     assert_eq!(made.id, "77");
-    rest.edit_comment(&tk("PRJ-1"), "77", &json!({"type": "doc", "version": 1}))
-        .expect("put");
+    rest.edit_comment(
+        &tk("PRJ-1"),
+        "77",
+        &json!({"type": "doc", "version": 1}).into(),
+    )
+    .expect("put");
     let writes = jira.writes();
     assert_eq!(writes.len(), 2);
     assert_eq!(
@@ -153,7 +157,7 @@ fn rest_board_batches_100_keys_in_one_search_call() {
         let want = tk(&format!("PRJ-{}", idx + 1));
         assert_eq!(item.key, want);
         assert_eq!(
-            item.result.as_ref().unwrap().summary,
+            item.result.as_ref().unwrap().as_ref().unwrap().summary,
             format!("S{}", idx + 1)
         );
     }
@@ -190,8 +194,11 @@ fn rest_board_retries_single_keys_on_batch_400() {
     let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Print);
     assert_eq!(batch.len(), 2);
-    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
-    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(404));
+    assert_eq!(
+        batch[0].result.as_ref().unwrap().as_ref().unwrap().summary,
+        "Alive"
+    );
+    assert!(batch[1].result.as_ref().unwrap().is_none());
 }
 
 #[test]
@@ -212,8 +219,11 @@ fn rest_board_batches_changes_in_one_get_search_call() {
     let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Changes);
     assert_eq!(batch.len(), 2);
-    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Changed");
-    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(404));
+    assert_eq!(
+        batch[0].result.as_ref().unwrap().as_ref().unwrap().summary,
+        "Changed"
+    );
+    assert!(batch[1].result.as_ref().unwrap().is_none());
     assert_eq!(fake.seen().len(), 1);
 }
 
@@ -243,8 +253,11 @@ fn rest_board_changes_retries_single_keys_on_batch_400() {
     let keys = vec![tk("PRJ-1"), tk("PRJ-2")];
     let batch = board.read_tickets(&keys, TicketScope::Changes);
     assert_eq!(batch.len(), 2);
-    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
-    assert_eq!(batch[1].result.as_ref().unwrap_err().status(), Some(404));
+    assert_eq!(
+        batch[0].result.as_ref().unwrap().as_ref().unwrap().summary,
+        "Alive"
+    );
+    assert!(batch[1].result.as_ref().unwrap().is_none());
 }
 
 #[test]
@@ -281,8 +294,14 @@ fn rest_board_batches_keep_duplicate_keys_as_ok() {
     for scope in [TicketScope::Print, TicketScope::Changes] {
         let batch = board.read_tickets(&keys, scope);
         assert_eq!(batch.len(), 2);
-        assert_eq!(batch[0].result.as_ref().unwrap().summary, "One");
-        assert_eq!(batch[1].result.as_ref().unwrap().summary, "One");
+        assert_eq!(
+            batch[0].result.as_ref().unwrap().as_ref().unwrap().summary,
+            "One"
+        );
+        assert_eq!(
+            batch[1].result.as_ref().unwrap().as_ref().unwrap().summary,
+            "One"
+        );
     }
 }
 
@@ -396,8 +415,14 @@ fn rest_board_retries_batch_400_concurrently() {
     let _ = server.join();
 
     assert_eq!(batch.len(), 2);
-    assert_eq!(batch[0].result.as_ref().unwrap().summary, "Alive");
-    assert_eq!(batch[1].result.as_ref().unwrap().summary, "Alive");
+    assert_eq!(
+        batch[0].result.as_ref().unwrap().as_ref().unwrap().summary,
+        "Alive"
+    );
+    assert_eq!(
+        batch[1].result.as_ref().unwrap().as_ref().unwrap().summary,
+        "Alive"
+    );
     let peak = gate.0.lock().unwrap().1;
     assert!(peak >= 2, "expected concurrent retry, peak={peak}");
 }

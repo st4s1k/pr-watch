@@ -759,7 +759,7 @@ fn closing_board(posts: usize, edits: Arc<Mutex<Vec<Value>>>) -> MockTicketBoard
     board.expect_edit_comment().returning(move |key, id, body| {
         assert_eq!(key.as_str(), "PRJ-9");
         assert_eq!(id, "77");
-        edits.lock().unwrap().push(body.clone());
+        edits.lock().unwrap().push(Value::clone(body));
         Ok(Comment::default())
     });
     board

@@ -1,9 +1,10 @@
 use prw_core::jira::ticket::Comment;
 use prw_core::table::Registry;
-use prw_core::ticketboard::MockTicketBoard;
+use prw_core::ticketboard::{BatchItem, MockTicketBoard};
 use prw_store::keep;
 use prw_store::store::{self, Connection};
 use prw_types::clock;
+use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 use super::*;
@@ -64,9 +65,18 @@ fn board_returning(comments: &[Value]) -> MockTicketBoard {
         .return_const("https://j.test".to_string());
     let parsed: Vec<Comment> = comments.iter().map(Comment::from_rest).collect();
     board
-        .expect_comments()
-        .returning(move |_| Ok(parsed.clone()));
+        .expect_comments_of()
+        .returning(move |keys| each(keys, |_| parsed.clone()));
     board
+}
+
+fn each(
+    keys: &[TicketKey],
+    read: impl Fn(&TicketKey) -> Vec<Comment>,
+) -> Vec<BatchItem<Vec<Comment>>> {
+    keys.iter()
+        .map(|key| BatchItem::of(key, Ok(read(key))))
+        .collect()
 }
 
 #[test]
@@ -78,7 +88,7 @@ fn every_state_has_links_with_a_sender_and_every_event_has_a_link() {
 fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
     let (mut conn, reg) = db();
     let mut none = MockTicketBoard::new();
-    none.expect_comments().times(0);
+    none.expect_comments_of().times(0);
     NewComments {
         board: &none,
         data: &page(vec![(KEY, "u1"), (DONE, "u1")]),
@@ -91,9 +101,11 @@ fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
     board
         .expect_site()
         .return_const("https://j.test".to_string());
-    board.expect_comments().returning(|key| {
-        let id = if key.as_str() == KEY { "11" } else { "21" };
-        Ok(vec![Comment::from_rest(&ana(id, T0 + 300))])
+    board.expect_comments_of().returning(|keys| {
+        each(keys, |key| {
+            let id = if key.as_str() == KEY { "11" } else { "21" };
+            vec![Comment::from_rest(&ana(id, T0 + 300))]
+        })
     });
     NewComments {
         board: &board,
@@ -113,7 +125,7 @@ fn someone_elses_comment_turns_the_row_amber_done_ones_too() {
     }
 
     let mut same = MockTicketBoard::new();
-    same.expect_comments().times(0);
+    same.expect_comments_of().times(0);
     NewComments {
         board: &same,
         data: &page(vec![(KEY, "u2"), (DONE, "u2")]),
@@ -256,7 +268,7 @@ fn only_a_changed_updated_reads_comments() {
         })
     };
     let mut none = MockTicketBoard::new();
-    none.expect_comments().times(0);
+    none.expect_comments_of().times(0);
     NewComments {
         board: &none,
         data: &rows(None),
@@ -266,10 +278,10 @@ fn only_a_changed_updated_reads_comments() {
 
     let mut one = MockTicketBoard::new();
     one.expect_site().return_const("https://j.test".to_string());
-    one.expect_comments()
+    one.expect_comments_of()
         .times(1)
-        .withf(|key| key.as_str() == "PRJ-107")
-        .returning(|_| Ok(vec![Comment::from_rest(&ana("11", T0 + 300))]));
+        .withf(|keys| keys.len() == 1 && keys[0].as_str() == "PRJ-107")
+        .returning(|keys| each(keys, |_| vec![Comment::from_rest(&ana("11", T0 + 300))]));
     NewComments {
         board: &one,
         data: &rows(Some(7)),
@@ -359,4 +371,39 @@ fn a_new_comment_of_a_ticket_that_left_your_read_is_cleared() {
     }
     .follow(&reg, &mut conn);
     assert_eq!(NewComment::of(&conn, KEY).state(), Some(NewComment::Seen));
+}
+
+#[test]
+fn the_comments_of_many_keys_come_from_one_call() {
+    let (mut conn, reg) = db();
+    let silent = MockTicketBoard::new();
+    let rows = vec![(KEY, "u1"), (DONE, "u1"), ("PRJ-4", "u1")];
+    NewComments {
+        board: &silent,
+        data: &page(rows),
+        now: T0,
+    }
+    .follow(&reg, &mut conn);
+
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_comments().times(0);
+    board
+        .expect_comments_of()
+        .times(1)
+        .withf(|keys| keys.len() == 3)
+        .returning(|keys| each(keys, |_| vec![Comment::from_rest(&ana("11", T0 + 300))]));
+    let lines = NewComments {
+        board: &board,
+        data: &page(vec![(KEY, "u2"), (DONE, "u2"), ("PRJ-4", "u2")]),
+        now: T1,
+    }
+    .follow(&reg, &mut conn);
+
+    assert_eq!(lines.len(), 3);
+    for key in [KEY, DONE, "PRJ-4"] {
+        assert_eq!(NewComment::of(&conn, key).state(), Some(NewComment::New));
+    }
 }

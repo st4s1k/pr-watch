@@ -1,17 +1,10 @@
 use prw_core::config::Settings;
 use prw_core::jira::ticket::Ticket;
-use prw_core::jira::Fail;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use std::fmt::Write as _;
-
-fn prw_jira_failure(fail: &Fail) -> Failure {
-    usage(match fail {
-        Fail::NoLogin(line) | Fail::Refused(line) | Fail::Failed { line, .. } => line.as_str(),
-    })
-}
 
 pub struct JiraRead<'a> {
     pub state_dir: &'a StateDir,
@@ -20,9 +13,7 @@ pub struct JiraRead<'a> {
 
 impl JiraRead<'_> {
     fn open(&self) -> Result<&dyn TicketBoard, Failure> {
-        self.board
-            .check_login()
-            .map_err(|fail| prw_jira_failure(&fail))?;
+        self.board.check_login().map_err(usage)?;
         Ok(self.board)
     }
 
@@ -37,9 +28,7 @@ impl JiraRead<'_> {
             [] | ["open"] => None,
             words => Some(words.join(" ")),
         };
-        let found = board
-            .board_tickets(project, query, 50)
-            .map_err(|fail| prw_jira_failure(&fail))?;
+        let found = board.board_tickets(project, query, 50).map_err(usage)?;
         Ok(found.into_iter().fold(String::new(), |mut out, one| {
             let status = if one.status.name.is_empty() {
                 "-"
@@ -89,7 +78,7 @@ impl JiraRead<'_> {
         let ticket = self
             .open()?
             .read_ticket(&key, TicketScope::Facts)
-            .map_err(|fail| prw_jira_failure(&fail))?;
+            .map_err(usage)?;
         Ok(Self::facts_of(&key, &ticket))
     }
 
@@ -98,7 +87,7 @@ impl JiraRead<'_> {
         let ticket = self
             .open()?
             .read_ticket(&key, TicketScope::Details)
-            .map_err(|fail| prw_jira_failure(&fail))?;
+            .map_err(usage)?;
         let mut out = Self::facts_of(&key, &ticket);
         out.push_str("\ncomments:\n");
         for comment in &ticket.comments {

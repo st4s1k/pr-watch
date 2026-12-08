@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# README pictures are retaken at every release, by `bin/release.sh`
+# Docs pictures are redrawn at every release from the window test scenes
 
 (`docs/development/make-theme-preview.sh`
 and `docs/development/make-screenshots.sh`, from the test fixtures, with the version being released in the header).
@@ -18,3 +18,5 @@ Why: the maintainer: "every release should have updates, no need to do it every 
 fell behind the UI (old controls row, "Settings" as a word, a commit hash in the header).
 
 Then (2026-12-07) docs pictures show no version in their header. A release commits only the pictures whose look changed. Was: the header showed the version being released, so nine pictures changed at every release. Why: releases come 4 to 6 times a day, and the maintainer picked no version on 2026-12-07, in [docs-sweep-pictures-1].
+
+Then (2026-12-08) the release cut redraws the docs pictures from the window test scenes in `crates/window/tests/docs.rs`, through `prw-dev run docs-pictures`. It commits only those whose pixels changed. Was: `bin/release.sh` drew them with `make-screenshots.sh`, which ee1e77342 removed on 2026-11-06. Why: from that day no release redrew a picture, and the README showed the old web page.

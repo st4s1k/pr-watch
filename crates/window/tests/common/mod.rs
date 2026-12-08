@@ -2,6 +2,7 @@
 pub mod fixed;
 pub mod plus;
 pub mod watching;
+pub mod windowed;
 
 use eframe::egui;
 use egui_kittest::kittest::Queryable;

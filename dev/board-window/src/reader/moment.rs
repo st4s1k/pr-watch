@@ -380,8 +380,7 @@ impl Moment {
             stop: held.stop.is_some(),
             held: &held,
         });
-        rows.extend(stuck::net_failed(&state));
-        rows.extend(stuck::compact_failed(&state));
+        rows.extend(stuck::failed_marks(&state));
         let lock = originlock::read(kept, &state, now.as_second());
         let mut made = done::read(kept, tools);
         done::price(&mut made.lanes, &prices, now);

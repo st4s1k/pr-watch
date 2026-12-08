@@ -16,6 +16,7 @@ pub mod lints;
 pub mod macwait;
 pub mod park;
 pub mod parsed;
+pub mod pictures;
 pub mod process;
 pub mod prw;
 pub mod push;

@@ -13,6 +13,7 @@ use super::watchdog::Watchdog;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::targetsweep::{COMPACT_FAILED, NET_FAILED};
 use crate::control::worker::LaneWorker;
+use crate::ship::pictures::PICTURES_FAILED;
 use crate::Error;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
@@ -99,28 +100,35 @@ fn row(key: String, tone: Tone, what: String, since: &str) -> StuckRow {
     }
 }
 
-pub fn net_failed(state: &Path) -> Option<StuckRow> {
-    let file = state.join(NET_FAILED);
-    let why = std::fs::read_to_string(&file).ok()?;
-    let since = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
-    let since = jiff::Timestamp::try_from(since).ok()?;
-    Some(row(
-        "net-failed".to_string(),
-        Tone::Error,
-        format!("target-sweep net failed: {}", why.trim()),
-        &hm(since),
-    ))
+const FAILED_MARKS: [(&str, &str, &str); 3] = [
+    (NET_FAILED, "net-failed", "target-sweep net failed"),
+    (
+        COMPACT_FAILED,
+        "compact-failed",
+        "builds disk not compacted",
+    ),
+    (
+        PICTURES_FAILED,
+        "docs-pictures-failed",
+        "docs pictures not redrawn",
+    ),
+];
+
+pub fn failed_marks(state: &Path) -> Vec<StuckRow> {
+    FAILED_MARKS
+        .iter()
+        .filter_map(|(file, key, words)| failed_mark(&state.join(file), key, words))
+        .collect()
 }
 
-pub fn compact_failed(state: &Path) -> Option<StuckRow> {
-    let file = state.join(COMPACT_FAILED);
-    let why = std::fs::read_to_string(&file).ok()?;
-    let since = std::fs::metadata(&file).and_then(|m| m.modified()).ok()?;
+fn failed_mark(file: &Path, key: &str, words: &str) -> Option<StuckRow> {
+    let why = std::fs::read_to_string(file).ok()?;
+    let since = std::fs::metadata(file).and_then(|m| m.modified()).ok()?;
     let since = jiff::Timestamp::try_from(since).ok()?;
     Some(row(
-        "compact-failed".to_string(),
+        key.to_string(),
         Tone::Error,
-        format!("builds disk not compacted: {}", why.trim()),
+        format!("{words}: {}", why.trim()),
         &hm(since),
     ))
 }

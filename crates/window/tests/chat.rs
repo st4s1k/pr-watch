@@ -441,7 +441,6 @@ fn a_card_of_the_ticket_chat_acts_with_its_button() {
 fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
     use common::fixed::{Fixed, REVIEWS_WORLD, TICKETS_WORLD, WORLD};
     use prw_window::myprs::MyPrs;
-    use prw_window::window::Window;
 
     common::watching::fix_clock();
     let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
@@ -451,7 +450,7 @@ fn every_ticket_has_chat_on_its_row_and_it_says_when_prw_read_new_words() {
     let layout = common::watching::fresh("chat-tickets.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     harness.state_mut().close_pane(Pane::List);
@@ -568,7 +567,6 @@ fn a_session_that_did_not_answer_says_so_and_offers_its_terminal() {
 fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     use common::fixed::{Fixed, ASKS_WORLD, NEEDED_WORLD, REVIEWS_WORLD, WORLD};
     use prw_window::myprs::MyPrs;
-    use prw_window::window::Window;
 
     common::watching::fix_clock();
     let mut prs = MyPrs::parse(WORLD).expect("valid my-prs world fixture");
@@ -579,7 +577,7 @@ fn the_ticket_a_session_asked_for_opens_its_chat_in_the_chat_pane() {
     let layout = common::watching::fresh("chat-needed-open.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     harness.state_mut().close_pane(Pane::List);

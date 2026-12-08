@@ -13,7 +13,21 @@ pub const LOCK_SLOW: i64 = 300;
 pub const LOCK_STUCK: i64 = 600;
 pub const AGE_OLD: i64 = 3 * 3600;
 
+#[cfg(any(test, feature = "mocks"))]
+thread_local! {
+    static FIXED: std::cell::Cell<Option<i64>> = const { std::cell::Cell::new(None) };
+}
+
+#[cfg(any(test, feature = "mocks"))]
+pub fn fix(at: &str) {
+    FIXED.set(parse(at));
+}
+
 pub fn now() -> i64 {
+    #[cfg(any(test, feature = "mocks"))]
+    if let Some(at) = FIXED.get() {
+        return at;
+    }
     std::env::var("PRW_NOW")
         .ok()
         .and_then(|fixed| parse(&fixed))

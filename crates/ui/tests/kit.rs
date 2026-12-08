@@ -137,6 +137,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "surface.rs::offers_act",
     "widgets.rs::status_width",
     "widgets.rs::record_header",
+    "loadmeter.rs::fix",
     "loadmeter.rs::from_palette",
     "loadmeter.rs::cells",
     "loadmeter.rs::colour",

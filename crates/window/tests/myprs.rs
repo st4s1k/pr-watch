@@ -19,7 +19,6 @@ use prw_window::myprs::{
 use prw_window::prw::{CardAction, Prw};
 use prw_window::state::State;
 use prw_window::ticketbranch::{Branch, Kid};
-use prw_window::window::Window;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -332,7 +331,7 @@ fn harness(name: &str, prw: impl Prw + 'static) -> Harness<'static, App> {
     let layout = fresh(name);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness
@@ -692,7 +691,7 @@ fn a_wait_asks_for_no_frame_before_its_answer() {
     let layout = fresh("repaint-schedule.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
 
     harness.step();
@@ -770,7 +769,7 @@ fn check_finishing_during_an_in_flight_read_triggers_a_fresh_read() {
     let layout = fresh("overlap-check-read.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(2);
     assert!(harness.query_by_label("Before check").is_some());
@@ -875,7 +874,7 @@ fn detail_head_keeps_link_and_calls_inside_a_narrow_pane() {
     let width = 240.0;
     let mut harness = Harness::builder()
         .with_size(egui::vec2(width, 200.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Detail {
@@ -914,7 +913,7 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 200.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -1659,7 +1658,7 @@ fn clicking_a_row_opens_fold_and_plan_code_pieces() {
 fn code_pill_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(width, 160.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_ui(move |ui| {
             egui::CentralPanel::default().show(ui, |ui| {
@@ -1871,7 +1870,7 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
     let layout = fresh("revert-autofix.json");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
 
@@ -1903,7 +1902,7 @@ fn failed_switch_action_reverts_when_server_is_unreachable() {
     let layout2 = fresh("revert-autopush.json");
     let mut harness2 = Harness::builder()
         .with_size(egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| App::new(layout2, Box::new(prw2)));
     harness2.run_steps(3);
 
@@ -1955,7 +1954,7 @@ fn ready_fold_still_renders_heads_and_optional_checks() {
     state.my_prs = Some(world_with(card));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 400.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Detail {
@@ -2098,7 +2097,7 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
     state.my_prs = Some(world_with(card));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Detail {
@@ -2679,7 +2678,7 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
     );
     let mut harness = Harness::builder()
         .with_size(egui::vec2(400.0, 200.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui(move |ui| {
             let story_kids = [Kid::pr(pr_rect, 1), Kid::sub(sub_rect, 1, true)];
             Branch::from_head(head.left(), head.center().y, 0, &story_kids).paint(ui);
@@ -2728,7 +2727,7 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
     state.my_prs = Some(grouped());
     let mut list_harness = Harness::builder()
         .with_size(egui::vec2(720.0, 720.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -2801,7 +2800,7 @@ fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
     state.my_prs = Some(grouped());
     let mut list_harness = Harness::builder()
         .with_size(egui::vec2(720.0, 640.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -3129,7 +3128,7 @@ fn a_pressed_group_is_as_left_after_a_restart() {
         let (prw, _, _, _) = FakePrw::recording(vec![], Ok(grouped()));
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1600.0, 900.0))
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
         harness
@@ -3182,7 +3181,7 @@ fn a_card_in_the_list_draws_no_chevron() {
     state.my_prs = Some(world_with(opened_card()));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 400.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -3229,7 +3228,7 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
     state.my_prs = Some(grouped());
     let mut harness = Harness::builder()
         .with_size(egui::vec2(720.0, 720.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -3272,7 +3271,7 @@ fn list_of(card: Card, width: f32) -> Harness<'static, State> {
     state.my_prs = Some(world_with(card));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(width, 200.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -3343,7 +3342,7 @@ fn detail_of(card: Card, width: f32) -> Harness<'static, State> {
     state.my_prs = Some(data);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(width, 400.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Detail {
@@ -3568,7 +3567,7 @@ fn each_card_starts_where_the_one_above_ends() {
     state.my_prs = Some(data);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(900.0, 300.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);

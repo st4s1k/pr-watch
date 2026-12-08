@@ -25,7 +25,6 @@ use prw_window::systemerror::SystemError;
 use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry, TrayMenu};
 use prw_window::wake::Wake;
-use prw_window::window::Window;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -508,7 +507,7 @@ fn the_refusal_is_the_only_thing_the_window_draws_and_its_quit_ends_the_app() {
     };
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1000.0, 700.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
     harness.run_steps(3);
     harness.get_by_label("Move PR Watch to Applications first");
@@ -773,7 +772,7 @@ fn running(name: &str, world: &str, login: FakeLogin) -> Running {
     let tray = Tray::new(Box::new(FakeBar(bars.clone())));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             App::new(layout, Box::new(prw))
                 .with_tray(tray)
@@ -1039,7 +1038,7 @@ fn an_uninstall_that_ran_leaves_the_window_to_say_what_it_removed_and_the_next_w
     );
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_shell(shell));
     harness.state_mut().close_pane(Pane::List);
     harness.state_mut().close_pane(Pane::Detail);
@@ -1103,7 +1102,7 @@ fn power_on_in_the_menu_presses_the_same_word_as_the_panel() {
     let tray = Tray::new(Box::new(FakeBar(bars.clone())));
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             App::new(layout, Box::new(prw))
                 .with_tray(tray)
@@ -1154,7 +1153,7 @@ fn app_dialog_pictures() {
     .unwrap();
     let mut harness = Harness::builder()
         .with_size(egui::vec2(900.0, 520.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_refusal(refusal));
     harness.run_steps(6);

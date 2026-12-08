@@ -20,7 +20,6 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::welcome::Welcome;
-use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
@@ -278,7 +277,7 @@ fn window(name: &str, recorder: Recorder) -> Harness<'static, App> {
     let layout = fresh(name);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(recorder)));
     harness.run_steps(3);

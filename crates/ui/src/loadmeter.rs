@@ -58,6 +58,14 @@ pub struct Meter {
 }
 
 impl Meter {
+    fn of(reading: &Reading) -> Self {
+        Self {
+            load: reading.load[0],
+            cores: reading.cores,
+            limit: reading.limit,
+        }
+    }
+
     pub fn cells(&self) -> usize {
         if self.limit <= 0.0 {
             return 0;
@@ -174,14 +182,24 @@ fn read() -> Option<Meter> {
     None
 }
 
+fn fixed_id() -> Id {
+    Id::unique("load-fixed")
+}
+
+pub fn fix(ctx: &Context, reading: fn() -> Reading) {
+    ctx.data_mut(|d| d.insert_temp(fixed_id(), reading));
+}
+
 pub fn show_with(ui: &mut Ui, shown: MeterShow, colours: MeterColours, source: MeterSource) {
+    let fixed: Option<fn() -> Reading> = ui.data(|d| d.get_temp(fixed_id()));
+    let read_reading = fixed.unwrap_or(source.read_reading);
     let now = ui.input(|i| i.time);
     let id = Id::unique("load-meter");
     let kept: Option<(f64, Option<Meter>)> = ui.data(|d| d.get_temp(id));
     let meter = match kept {
         Some((at, m)) if now - at < EVERY => m,
         _ => {
-            let m = read();
+            let m = fixed.map_or_else(read, |reading| Some(Meter::of(&reading())));
             ui.data_mut(|d| d.insert_temp(id, (now, m)));
             m
         }
@@ -195,9 +213,9 @@ pub fn show_with(ui: &mut Ui, shown: MeterShow, colours: MeterColours, source: M
     let panel = ui.data_mut(|d| {
         d.get_temp_mut_or_insert_with(panel_id, || {
             if source.show_builds {
-                LoadPanel::new(source.read_reading)
+                LoadPanel::new(read_reading)
             } else {
-                LoadPanel::without_builds(source.read_reading)
+                LoadPanel::without_builds(read_reading)
             }
         })
         .clone()

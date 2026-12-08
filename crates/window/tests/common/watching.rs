@@ -22,7 +22,6 @@ use prw_window::tickets::{Tickets, TicketsRead};
 use prw_window::updateline::UpdateLine;
 use prw_window::usage::UsageAnswer;
 use prw_window::welcome::Welcome;
-use prw_window::window::Window;
 use std::collections::{BTreeMap, VecDeque};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -61,7 +60,7 @@ pub const ENDED_SCREEN_WORLD: &str = include_str!("../worlds/session-screen-ende
 pub type Answer<T> = Result<T, String>;
 
 pub fn fix_clock() {
-    std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
+    prw_types::clock::fix("2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
 }
 
@@ -846,7 +845,7 @@ pub fn window_on(layout: PathBuf, prw: Watching, size: egui::Vec2) -> Harness<'s
     fix_clock();
     let mut harness = Harness::builder()
         .with_size(size)
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);

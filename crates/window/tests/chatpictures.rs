@@ -282,7 +282,6 @@ fn chat_ticket_row_pictures() {
     use prw_ui::theme;
     use prw_ui::themes::SPRING;
     use prw_window::myprs::MyPrs;
-    use prw_window::window::Window;
 
     let Some(folder) = folder() else { return };
     for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
@@ -292,7 +291,7 @@ fn chat_ticket_row_pictures() {
         let layout = common::watching::fresh(&format!("chat-ticket-row-{tone}.json"));
         let mut harness = Harness::builder()
             .with_size(eframe::egui::vec2(1400.0, 900.0))
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
         harness.run_steps(3);
         harness.state_mut().close_pane(Pane::List);
@@ -346,7 +345,6 @@ fn question_pictures() {
     use prw_ui::theme;
     use prw_ui::themes::SPRING;
     use prw_window::myprs::MyPrs;
-    use prw_window::window::Window;
 
     let Some(folder) = folder() else { return };
     for (palette, tone) in [(&theme::SPRING_NIGHT, "dark"), (&SPRING, "light")] {
@@ -356,7 +354,7 @@ fn question_pictures() {
         let layout = common::watching::fresh(&format!("questions-{tone}.json"));
         let mut harness = Harness::builder()
             .with_size(eframe::egui::vec2(1400.0, 900.0))
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
         harness.run_steps(3);
         harness.state_mut().close_pane(Pane::List);

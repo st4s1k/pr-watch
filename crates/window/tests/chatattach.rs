@@ -12,7 +12,6 @@ use prw_window::chattabs::ChatTabs;
 use prw_window::desk::Desk;
 use prw_window::pane::Pane;
 use prw_window::prw::Told;
-use prw_window::window::Window;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
@@ -68,7 +67,7 @@ fn attach_window(name: &str, prw: Watching, desk: FakeDesk) -> Harness<'static, 
     let layout = fresh(name);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)).with_desk(Box::new(desk)));
     harness.run_steps(3);

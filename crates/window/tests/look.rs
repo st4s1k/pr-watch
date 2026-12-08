@@ -25,7 +25,6 @@ use prw_window::startask::StartAsk;
 use prw_window::uikit::{UiKit, UiKitState};
 use prw_window::updateline::{Show as UpdateShow, UpdateLine};
 use prw_window::welcome::Welcome;
-use prw_window::window::Window;
 use std::path::{Path, PathBuf};
 
 fn world() -> MyPrs {
@@ -48,7 +47,7 @@ fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, fil
     let feed = served(data, TICKETS_WORLD, REVIEWS_WORLD);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(feed));
@@ -167,7 +166,7 @@ fn add_repo_picture() {
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(
@@ -194,7 +193,7 @@ fn settings_github_picture() {
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(
@@ -228,7 +227,7 @@ fn settings_jira_signed_out_picture() {
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(
@@ -265,7 +264,7 @@ fn tickets_shot(tickets: &'static str, picture: &str, set_up: impl FnOnce(&mut A
     data.jira_signed_in = true;
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(served(data, tickets, REVIEWS_WORLD)));
@@ -378,13 +377,13 @@ fn pane_window_with(
     feed: Fixed,
     set_up: impl FnOnce(&mut App) + 'static,
 ) -> Harness<'static, App> {
-    std::env::set_var("PRW_NOW", "2026-11-23T14:46:00Z");
+    prw_types::clock::fix("2026-11-23T14:46:00Z");
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("look-{picture}.json"));
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(size)
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(feed));
@@ -694,7 +693,7 @@ fn keys_window(name: &str) -> Harness<'static, App> {
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_os(OperatingSystem::Mac)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
@@ -748,7 +747,7 @@ fn welcome_window(name: &str, rows: &str) -> Harness<'static, App> {
     let rows = Welcome::parse(rows).expect("valid welcome world fixture");
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(
@@ -827,7 +826,7 @@ fn search_window(name: &str, data: MyPrs, query: &str) -> Harness<'static, App> 
     let query = query.to_string();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(served(data, TICKETS_WORLD, REVIEWS_WORLD)));
@@ -867,7 +866,7 @@ fn ui_kit_shot(part_id: &'static str) -> RgbaImage {
     state.select(part_id);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1040.0, 920.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_ui_state(
             |ui, state: &mut UiKitState| {
@@ -924,7 +923,7 @@ fn draft_diff_picture() {
     let mut open = std::collections::HashSet::new();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(760.0, 420.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_ui(move |ui| {
             let fill = ui.visuals().panel_fill;
@@ -953,7 +952,7 @@ fn stages_picture(
     data.jira_signed_in = true;
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(
@@ -1021,7 +1020,7 @@ fn pane_shot_over(
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(size)
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(
@@ -1086,7 +1085,7 @@ fn settings_section_shot(section: Section, height: f32) -> RgbaImage {
     );
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1000.0, height))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_ui_state(
             |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
@@ -1279,7 +1278,7 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
     );
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1000.0, height))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_ui_state(
             |ui, (state, folds): &mut (prw_window::settings::SettingsState, Folds)| {
@@ -1325,7 +1324,7 @@ fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 
     data.jira_signed_in = true;
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 1500.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut prw = served(data, ASKS_WORLD, REVIEWS_WORLD);

@@ -11,7 +11,6 @@ use prw_window::appearance::Appearance;
 use prw_window::framelayout::FrameLayout;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
-use prw_window::window::Window;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -192,7 +191,7 @@ impl Stage {
         }
         let mut harness = Harness::builder()
             .with_size(WINDOW)
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .with_render_cursor(false)
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);

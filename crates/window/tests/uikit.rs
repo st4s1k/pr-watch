@@ -7,7 +7,6 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
 use prw_window::uikit::{UiKit, UiKitState};
-use prw_window::window::Window;
 use std::path::PathBuf;
 use std::sync::mpsc;
 
@@ -171,7 +170,7 @@ fn harness_in(name: &str) -> (Harness<'static, App>, PathBuf) {
     let app = App::new(file, Box::new(Quiet));
     let harness = Harness::builder()
         .with_size(eframe::egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(|_cc| app);
     (harness, dir)
@@ -252,7 +251,7 @@ fn editing_a_setting_redraws_the_part_live() {
 fn full_width_parts_keep_setting_fields_inside_pane() {
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1040.0, 920.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_ui_state(
             |ui, state: &mut UiKitState| {

@@ -22,7 +22,6 @@ use prw_window::reviews::{CardPress, ReviewsState};
 use prw_window::reviewspane::ReviewsPane;
 use prw_window::rowroom::RowRoom;
 use prw_window::state::State;
-use prw_window::window::Window;
 use std::path::Path;
 
 fn my_prs_state() -> State {
@@ -87,7 +86,7 @@ fn merged_heading_words_end_before_its_buttons() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 600.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -146,7 +145,7 @@ fn detail_steps_take_two_lines_under_340() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(320.0, 600.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 Detail {
@@ -203,7 +202,7 @@ fn a_merged_row_starts_where_a_my_prs_row_does() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(600.0, 600.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, state: &mut State| {
                 List { state }.ui(ui);
@@ -227,7 +226,7 @@ fn stages_sits_at_the_right_end_of_line_two() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(800.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
                 ReviewsPane {
@@ -274,7 +273,7 @@ fn titles_line_up_in_open_and_closed_bands() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(800.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
                 ReviewsPane {
@@ -366,7 +365,7 @@ fn a_card_bar_wraps_inside_the_card() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(width, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
                 ReviewsPane {
@@ -407,7 +406,7 @@ fn a_linked_pill_shows_the_pointing_hand() {
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(800.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, f: &mut ReviewsFixture| {
                 ReviewsPane {
@@ -465,7 +464,7 @@ fn save_picture<S: 'static>(
         .with_size(size)
         .with_theme(shade)
         .with_context_setup(move |ctx| {
-            Window::setup(ctx);
+            crate::common::setup(ctx);
             theme::install(ctx, palette);
         })
         .with_render_cursor(false)

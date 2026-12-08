@@ -5,7 +5,6 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::app::App;
 use prw_window::folds::Folds;
 use prw_window::myprs::{FoldRow, MyPrs, TicketStop};
-use prw_window::window::Window;
 use serde_json::json;
 use std::path::PathBuf;
 
@@ -44,7 +43,7 @@ fn window(name: &str) -> (Harness<'static, App>, Held) {
     let (prw, held) = Fixed::new(data, TICKETS_WORLD, REVIEWS_WORLD).holding();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));
             app.state.selected = Some(key.clone());

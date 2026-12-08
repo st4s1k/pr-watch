@@ -24,6 +24,22 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 
+pub fn setup(ctx: &egui::Context) {
+    Window::setup(ctx);
+    prw_ui::loadmeter::fix(ctx, fixed_load);
+}
+
+fn fixed_load() -> prw_ui::loadreading::Reading {
+    let none = prw_ui::loadreading::Texts {
+        ps: String::new(),
+        vm_stat: String::new(),
+        sysctl: String::new(),
+        df_main: String::new(),
+        df_builds: None,
+    };
+    prw_ui::loadreading::Reading::parse([2.0; 3], 8, 16.0, &none, |_| false)
+}
+
 pub fn scrolled_click(harness: &mut Harness<'static, App>, label: &str) {
     harness.get_by_label(label).scroll_to_me();
     harness.run_steps(3);
@@ -335,7 +351,7 @@ pub fn reads_of(reads: &Reads) -> Vec<TicketsRead> {
 pub fn window_at(layout: PathBuf, prw: Jira) -> Harness<'static, App> {
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(setup)
         .with_accessibility_check(true)
         .build_eframe(|_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);

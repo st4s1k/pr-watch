@@ -184,7 +184,6 @@ mod panel {
     use prw_window::panel::{PanelAnswer, PanelPress, PanelRow};
     use prw_window::panelstate::{Outside, PanelState};
     use prw_window::panelview::PanelView;
-    use prw_window::window::Window;
     use std::cell::RefCell;
     use std::rc::Rc;
     use std::sync::{Arc, Mutex};
@@ -223,7 +222,7 @@ mod panel {
         let (shared, collected) = (Rc::clone(&state), Rc::clone(&outside));
         let harness = Harness::builder()
             .with_size(egui::vec2(300.0, 760.0))
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .build_ui(move |ui| {
                 let go = PanelView::show(ui, &shared.borrow(), false);
                 if let Some(go) = go {

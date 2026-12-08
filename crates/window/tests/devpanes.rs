@@ -437,7 +437,6 @@ fn dev_stop_now_from_tray_asks_before_running_even_without_dev_pane_open() {
     use prw_window::appmenu::AppMenu;
     use prw_window::tray::{Bar, Item, Listen, Tray};
     use prw_window::traymenu::{Choice, Entry};
-    use prw_window::window::Window;
     use std::sync::{Arc, Mutex};
 
     struct NoopItem;
@@ -465,7 +464,7 @@ fn dev_stop_now_from_tray_asks_before_running_even_without_dev_pane_open() {
     let layout = common::watching::fresh("dev-stop-now-confirm.json");
     let mut harness = Harness::builder()
         .with_size(vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_accessibility_check(true)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw)).with_tray(Tray::new(Box::new(bar)));
@@ -501,7 +500,6 @@ fn dev_restart_quits_without_stopping_watcher() {
     use prw_window::loginitem::{Login, LoginItem, LoginState};
     use prw_window::shell::Shell;
     use prw_window::systemerror::SystemError;
-    use prw_window::window::Window;
     use std::sync::mpsc::{channel, Receiver};
     use std::sync::{Arc, Mutex};
 
@@ -560,7 +558,7 @@ fn dev_restart_quits_without_stopping_watcher() {
     let (prw, _) = Watching::new();
     let mut harness = Harness::builder()
         .with_size(vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw)).with_shell(shell);
             app.state.dev_panes.set_board(Board::new(board_fixture()));

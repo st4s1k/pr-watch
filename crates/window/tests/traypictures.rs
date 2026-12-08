@@ -7,7 +7,6 @@ use num_traits::ToPrimitive;
 use prw_window::menuicon::{Badge, IconLook, Ink, MenuIcon};
 use prw_window::panelstate::{PanelGo, PanelState};
 use prw_window::panelview::PanelView;
-use prw_window::window::Window;
 use std::cell::Cell;
 use std::path::Path;
 use std::rc::Rc;
@@ -27,7 +26,7 @@ fn panel_picture(world: &str, go: Option<PanelGo>) -> RgbaImage {
     let measured = Rc::clone(&height);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(300.0, 640.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_ui(move |ui| {
             PanelView::show(ui, &state, false);

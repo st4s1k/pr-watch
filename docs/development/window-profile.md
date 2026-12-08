@@ -491,7 +491,7 @@ What stays, and why:
 
 - The hover words of the grid's column members, of a preset's Use and of a theme's swatch. egui hands them to the screen reader.
   A hover built only when shown changes what the screen reader says.
-- An editor that is open (a group, a preset, an instruction, a new rule), the row of the new rule and the reference repos box.
+- An editor that is open (a group, a preset, an instruction, a new rule), the row of the new rule and the reference folder field.
   Each copies what it edits while it is open. A person types in one at a time.
 - The account on the GitHub and Jira pages, which is copied once a frame. The three keys of the Claude Code switches. A group's key.
 - The name of a control whose setting has several parts. It joins the setting's name and the part's label.

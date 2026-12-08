@@ -1,7 +1,8 @@
-use crate::repostool::{PresetEditor, ReposState};
-use crate::toolparts;
+use crate::repostool::{PresetEditor, RefRow, ReposState};
+use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
-use eframe::egui::{self, RichText, TextEdit, Ui};
+use eframe::egui::{self, Align, Label, Layout, RichText, TextEdit, Ui, Vec2};
+use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 use serde_json::json;
@@ -223,62 +224,26 @@ impl PresetsSection<'_> {
         }
     }
 
-    pub fn folders(&mut self, ui: &mut Ui, saved: &str, asks: &mut Vec<ToolAsk>) {
-        let mut text = self
-            .state
-            .drafts
-            .get("refs")
-            .cloned()
-            .unwrap_or_else(|| saved.to_string());
-        let res = ui.add(
-            TextEdit::multiline(&mut text)
-                .desired_rows(3)
-                .desired_width(theme::KIT_PREVIEW_MIN * 2.0)
-                .hint_text("~/work/decisions"),
-        );
-        res.widget_info(|| {
-            egui::WidgetInfo::labeled(
-                egui::accesskit::Role::MultilineTextInput,
-                true,
-                "Reference repos",
-            )
-        });
-        if res.changed() {
-            self.state.drafts.insert("refs".into(), text.clone());
-        }
-        if res.lost_focus() {
-            if text.trim() == saved.trim() {
-                self.state.drafts.remove("refs");
-            } else {
-                asks.push(ToolAsk::Repos {
-                    key: "refs".into(),
-                    body: json!({"do": "refs.save", "text": text}),
-                });
-            }
-        }
-        toolparts::said(ui, self.state.presses.said("refs").filter(|said| !said.ok));
-    }
-
     pub fn refs(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
         let Some(view) = self.state.feed.answer.clone() else {
             self.unread(ui);
             return;
         };
-        let t = theme::tokens(ui.ctx());
-        for row in &view.refs.rows {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(
-                    RichText::new(&row.name)
-                        .font(theme::semibold(theme::BODY))
-                        .color(t.text),
-                )
-                .on_hover_text(&row.path);
-                let colour = if row.bad { t.red } else { t.muted };
-                ui.label(RichText::new(&row.line).color(colour));
-            });
+        for (at, row) in view.refs.rows.iter().enumerate() {
+            if at > 0 {
+                ui.scope(|ui| {
+                    ui.set_max_width(Self::reference_width(ui));
+                    ui.separator();
+                });
+            }
+            Self::reference(ui, row, asks);
         }
         if view.refs.rows.is_empty() {
-            toolparts::muted(ui, "No reference repos saved above.");
+            toolparts::muted(ui, "No reference repos yet.");
+        }
+        ui.add_space(theme::SECTION_GAP);
+        self.add_reference(ui, asks);
+        if view.refs.rows.is_empty() {
             return;
         }
         ui.add_space(theme::ROW_GAP);
@@ -297,5 +262,51 @@ impl PresetsSection<'_> {
             });
         }
         toolparts::said(ui, self.state.presses.said("refs fetch"));
+    }
+
+    fn reference_width(ui: &Ui) -> f32 {
+        ui.available_width().min(theme::KIT_PREVIEW_MIN * 2.5)
+    }
+
+    fn reference(ui: &mut Ui, row: &RefRow, asks: &mut Vec<ToolAsk>) {
+        crate::profile_fn!();
+        let t = theme::tokens(ui.ctx());
+        let size = Vec2::new(Self::reference_width(ui), theme::ICON_BUTTON.y);
+        let ends = Layout::right_to_left(Align::Center);
+        ui.allocate_ui_with_layout(size, ends, |ui| {
+            let name = format!("Remove {}", row.name);
+            if widgets::icon_button(ui, Icon::Cross, &name, false).clicked() {
+                asks.push(ToolAsk::reference("refs.drop", &row.path));
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                let column = Vec2::new(theme::KIT_FIELD_WIDTH, theme::ICON_BUTTON.y);
+                ui.allocate_ui_with_layout(column, Layout::left_to_right(Align::Center), |ui| {
+                    ui.set_min_width(column.x);
+                    let words = RichText::new(&row.name)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text);
+                    ui.add(Label::new(words).truncate())
+                        .on_hover_text(&row.path);
+                });
+                let colour = if row.bad { t.red } else { t.muted };
+                ui.add(Label::new(RichText::new(&row.line).color(colour)).wrap());
+            });
+        });
+    }
+
+    fn add_reference(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
+        let line = AddLine {
+            key: "refs",
+            button: "Add reference…",
+            hint: "~/work/decisions",
+            name: "Add a reference: folder",
+            width: theme::KIT_PREVIEW_MIN,
+        };
+        match toolparts::add_line(ui, &mut self.state.drafts, &line) {
+            Added::Open => asks.push(ToolAsk::OpenAddReference),
+            Added::Typed(folder) => asks.push(ToolAsk::reference("refs.add", &folder)),
+            Added::Nothing => {}
+        }
+        toolparts::said(ui, self.state.presses.said("refs").filter(|said| !said.ok));
     }
 }

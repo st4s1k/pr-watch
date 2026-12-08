@@ -118,6 +118,52 @@ fn typed_edit(
     None
 }
 
+pub struct AddLine<'a> {
+    pub key: &'a str,
+    pub button: &'a str,
+    pub hint: &'a str,
+    pub name: &'a str,
+    pub width: f32,
+}
+
+pub enum Added {
+    Nothing,
+    Open,
+    Typed(String),
+}
+
+pub fn add_line(
+    ui: &mut Ui,
+    drafts: &mut std::collections::BTreeMap<String, String>,
+    line: &AddLine,
+) -> Added {
+    use eframe::egui::{accesskit::Role, Key, TextEdit, WidgetInfo};
+    let mut typed = drafts.get(line.key).cloned().unwrap_or_default();
+    let mut added = Added::Nothing;
+    ui.horizontal_wrapped(|ui| {
+        if ui.button(line.button).clicked() {
+            added = Added::Open;
+        }
+        let res = ui.add(
+            TextEdit::singleline(&mut typed)
+                .hint_text(line.hint)
+                .desired_width(line.width),
+        );
+        res.widget_info(|| WidgetInfo::labeled(Role::TextInput, true, line.name));
+        let enter = res.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+        let go = widgets::link(ui, "Add", false).clicked() || enter;
+        if go && !typed.trim().is_empty() {
+            added = Added::Typed(typed.trim().to_string());
+        }
+    });
+    if typed.is_empty() {
+        drafts.remove(line.key);
+    } else {
+        drafts.insert(line.key.to_string(), typed);
+    }
+    added
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Answer {
     Waiting,

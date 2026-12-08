@@ -18,14 +18,34 @@ fn the_answer_marks_the_watched_repos() {
         seen("o/new", false),
     ];
     let raw = json!({"repos": [{"repo": "O/API"}, {"repo": "other/x"}]});
+    let answer = Seen::answer(&list, &raw);
+    let marks: Vec<_> = answer
+        .as_array()
+        .expect("a list")
+        .iter()
+        .map(|one| json!([one["repo"], one["private"], one["watched"]]))
+        .collect();
     assert_eq!(
-        Seen::answer(&list, &raw),
+        json!(marks),
         json!([
-            {"repo": "o/api", "private": false, "watched": true},
-            {"repo": "o/Secret", "private": true, "watched": false},
-            {"repo": "o/new", "private": false, "watched": false},
+            ["o/api", false, true],
+            ["o/Secret", true, false],
+            ["o/new", false, false],
         ])
     );
+}
+
+#[test]
+fn the_answer_gives_each_repo_its_clone_folder() {
+    let clone = std::env::temp_dir().join(format!("prw-seen-clone-{}", std::process::id()));
+    std::fs::create_dir_all(&clone).expect("a clone folder");
+    let raw = json!({"repos": [
+        {"repo": "O/API", "folder": clone},
+        {"repo": "o/gone", "folder": clone.join("nowhere")},
+    ]});
+    let answer = Seen::answer(&[seen("o/api", false), seen("o/gone", false)], &raw);
+    assert_eq!(answer[0]["folder"], json!(clone));
+    assert_eq!(answer[1]["folder"], json!(""));
 }
 
 #[test]

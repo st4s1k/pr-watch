@@ -1015,8 +1015,8 @@ fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
         Leftovers::end(&h.repo, "rust build session", &h.tools),
         "  ended 2 leftover processes of the rust build session"
     );
-    assert_eq!(Leftovers::end(&h.repo, "rust build session", &h.tools), "");
     assert!(loops.wait().is_ok());
+    assert_eq!(Leftovers::end(&h.repo, "rust build session", &h.tools), "");
     assert!(stays.try_wait().unwrap().is_none());
     assert_eq!(Leftovers::end(&h.tools, "tools session", &h.tools), "");
     stays.kill().unwrap();

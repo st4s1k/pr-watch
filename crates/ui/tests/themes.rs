@@ -310,7 +310,7 @@ fn each_palette_story_band_differs_and_reads() {
 }
 
 #[test]
-fn each_palette_guide_differs_from_surfaces_and_band_line_differs_from_chrome() {
+fn each_palette_guide_differs_from_surfaces() {
     for scheme in Scheme::ALL {
         let (name, p) = (scheme.name, scheme.palette);
         for (ground_name, ground) in [
@@ -322,8 +322,6 @@ fn each_palette_guide_differs_from_surfaces_and_band_line_differs_from_chrome() 
         ] {
             assert_ne!(p.guide, ground, "{name}: guide != {ground_name}");
         }
-        assert_ne!(p.band_line, p.chrome, "{name}: band_line != chrome");
-        assert_ne!(p.band_line, p.bg, "{name}: band_line != bg");
     }
 }
 

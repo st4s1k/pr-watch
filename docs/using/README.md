@@ -28,22 +28,22 @@ again (the list then changes in place), or *"Jira did not answer 14:46 · as of 
 the title and, at the right, the row's button. The second is the **owner line**: a dot, then *"You:"* in amber when
 the ticket waits for you, else *"Nothing for you now:"*, and what is going on (*"You: answer its question before it
 plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The tickets that wait for you stand
-in a **Waiting for you** band above the first sprint, in sprint order, and leave their sprint, whose count drops. With none
-waiting there is no band. The status, points and priority
+in a **Waiting for you** section above the first sprint, in sprint order, and leave their sprint, whose count drops. With none
+waiting there is no such section. The status, points and priority
 are in the side column. Who is on a
 ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
 a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*.
-Bands, status groups, tickets and sub-lines stand apart by fill, size, indent and 1 px tree guides. Each band has a
-chrome fill, 14 px bold text and a 28 px row. Non-folding bands keep an empty caret slot. Each active sprint has a band
-such as *"Sprint 42 · ends Wed 14 Oct · 9"*. Under it, status groups draw as 22 px rows with 12 px muted headings
-indented one step, in the board's column order. The folds up to Pending start open (Settings › Tickets › Open groups
-up to). Then come *"Started, outside this sprint"*, the next sprints soonest first, the **Backlog**, and the newest
-ended sprint. All older ended sprints fold into one *"Older sprints · N"* row above *"Done, no sprint"*, closed at
-first. A ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click
+Every section is a fold with the same header and caret: **Questions**, **Waiting for you**, each sprint and the rest.
+Questions, Waiting for you, the active sprints and *"Started, outside this sprint"* start open, the others closed. Each
+active sprint has a header such as *"Sprint 42  9  ends Wed 14 Oct"*. Inside it, status groups are smaller folds,
+22 px rows with 12 px muted headings indented one step, in the board's column order. The folds up to Pending start open
+(Settings › Tickets › Open groups up to). Then come *"Started, outside this sprint"*, the next sprints soonest first, the **Backlog**, and the newest
+ended sprint. All older ended sprints fold into one *"Older sprints  N"* section above *"Done, no sprint"*, with each
+sprint a smaller fold inside it. A ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click
 anywhere else on a row, Enter or Space too, opens its one **card** under it. A second click folds it. Every ticket row
-is 26 px tall, indented one step under its group or band. Sub-lines sit under the ticket's key in 12 px text on 22 px
+is 26 px tall, indented one step under its group or section. Sub-lines sit under the ticket's key in 12 px text on 22 px
 rows. Tree guides join tickets to their status group, and sub-lines or subtasks to their ticket. The last child has a
-round corner. Bands draw no guide under their chevron, so tickets directly under a band have none. A subtask with PRs
+round corner. Sections draw no guide under their chevron, so tickets directly under a section have none. A subtask with PRs
 opens to a row per PR, open ones first, such as *"PR #194"* and *"PR #197 · merged"*. Status, points and priority stand
 in columns at the right: the priority as its mark, its word on hover; the points as a number in a small tag; the status only
 when it differs from its fold. A line PR Watch's session holds
@@ -345,7 +345,7 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
   it waits for now. A row in a status fold leaves out the fold's status. The priority most rows share is left out, so
   only a different one shows. A ticket with an open PR says the PR once. A click on a story shows its subtasks. **Refresh My tickets**, the round arrow in the header, reads Jira
   now. The header says when the list was read, and in amber when Jira did not answer. The tickets that wait for you stand
-  in a **Waiting for you** band above the first sprint. The view's button shows how many in amber.
+  in a **Waiting for you** section above the first sprint. The view's button shows how many in amber.
   A ticket you started with no PR yet has a caret too. It opens to its five steps (Read, Plan, Build, Test, PR), its plan and
   **Stop**, which asks first. A started story's card holds only its **Stop**: the subtask being worked shows its steps in its own row. The
   story's **Stop** ends the subtask that runs and drops the ones waiting, so none starts.

@@ -11,9 +11,10 @@
     {
       "id": "waiting",
       "title": "Waiting for you",
-      "note": "2",
-      "fold": false,
-      "open": false,
+      "count": "2",
+      "note": "",
+      "fold": true,
+      "open": true,
       "rows": [
         {
           "key": "API-31",
@@ -93,71 +94,77 @@
     {
       "id": "active:24",
       "title": "Sprint 24",
-      "note": "ends Wed 14 Oct · 2",
-      "fold": false,
-      "open": false,
-      "rows": []
-    },
-    {
-      "id": "status:24:in-progress",
-      "title": "In Progress",
-      "note": "1",
+      "count": "2",
+      "note": "ends Wed 14 Oct",
       "fold": true,
       "open": true,
-      "rows": [
+      "rows": [],
+      "sprints": [
         {
-          "key": "WEB-9",
-          "title": "Fix the header on small screens",
-          "url": "https://jira.example/browse/WEB-9",
-          "status": "In Progress",
-          "tone": "prog",
-          "points": "",
-          "priority": "",
-          "ptone": "",
-          "now": {
-            "kind": "theirs",
-            "tone": "",
-            "text": "James Okafor"
-          },
-          "theirs": true
-        }
-      ]
-    },
-    {
-      "id": "status:24:to-do",
-      "title": "To Do",
-      "note": "2",
-      "fold": true,
-      "open": false,
-      "rows": [
-        {
-          "key": "API-44",
-          "title": "Bump the date library",
-          "url": "https://jira.example/browse/API-44",
-          "status": "To Do",
-          "tone": "todo",
-          "points": "1 pt",
-          "priority": "= Medium",
-          "ptone": "medium",
-          "now": null
+          "id": "status:24:in-progress",
+          "title": "In Progress",
+          "count": "1",
+          "note": "",
+          "fold": true,
+          "open": true,
+          "rows": [
+            {
+              "key": "WEB-9",
+              "title": "Fix the header on small screens",
+              "url": "https://jira.example/browse/WEB-9",
+              "status": "In Progress",
+              "tone": "prog",
+              "points": "",
+              "priority": "",
+              "ptone": "",
+              "now": {
+                "kind": "theirs",
+                "tone": "",
+                "text": "James Okafor"
+              },
+              "theirs": true
+            }
+          ]
         },
         {
-          "key": "API-45",
-          "title": "Paging for the order list",
-          "url": "https://jira.example/browse/API-45",
-          "status": "To Do",
-          "tone": "todo",
-          "points": "3 pts",
-          "priority": "= Medium",
-          "ptone": "medium",
-          "now": null
+          "id": "status:24:to-do",
+          "title": "To Do",
+          "count": "2",
+          "note": "",
+          "fold": true,
+          "open": false,
+          "rows": [
+            {
+              "key": "API-44",
+              "title": "Bump the date library",
+              "url": "https://jira.example/browse/API-44",
+              "status": "To Do",
+              "tone": "todo",
+              "points": "1 pt",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": null
+            },
+            {
+              "key": "API-45",
+              "title": "Paging for the order list",
+              "url": "https://jira.example/browse/API-45",
+              "status": "To Do",
+              "tone": "todo",
+              "points": "3 pts",
+              "priority": "= Medium",
+              "ptone": "medium",
+              "now": null
+            }
+          ]
         }
       ]
     },
     {
       "id": "future:25",
       "title": "Sprint 25",
-      "note": "starts Mon 19 Oct · 1",
+      "count": "1",
+      "note": "starts Mon 19 Oct",
       "fold": true,
       "open": false,
       "rows": [
@@ -178,7 +185,8 @@
     {
       "id": "backlog",
       "title": "Backlog",
-      "note": "1",
+      "count": "1",
+      "note": "",
       "fold": true,
       "open": false,
       "rows": [

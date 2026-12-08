@@ -459,6 +459,60 @@ pub fn fold_header(
     header_row(ui, title, count, note, link, open, false).room
 }
 
+pub fn group_fold(ui: &mut Ui, title: &str, count: &str, note: &str, open: &mut bool) -> Rect {
+    let t = theme::tokens(ui.ctx());
+    let (rect, response) = ui.allocate_exact_size(
+        egui::vec2(ui.available_width(), theme::GROUP_ROW),
+        Sense::click(),
+    );
+    if response.clicked() {
+        *open = !*open;
+    }
+    let now = *open;
+    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), now, title));
+    if response.hovered() || theme::forced_hover(ui.ctx()) {
+        ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
+    }
+    let caret_x = rect.left() + theme::PAD + theme::TREE_STEP;
+    caret(
+        ui,
+        Pos2::new(caret_x + theme::CARET / 2.0, rect.center().y),
+        now,
+    );
+    let x = caret_x + theme::TREE_STEP;
+    let format = |font, colour| egui::TextFormat::simple(font, colour);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(
+        title,
+        0.0,
+        format(theme::semibold(theme::GROUP_TEXT), t.muted),
+    );
+    for words in [count, note].into_iter().filter(|words| !words.is_empty()) {
+        job.append(
+            words,
+            theme::PAD,
+            format(theme::regular(theme::GROUP_TEXT), t.faint),
+        );
+    }
+    job.wrap.max_width = (rect.right() - theme::PAD - x).max(0.0);
+    job.wrap.max_rows = 1;
+    job.wrap.break_anywhere = true;
+    let galley = ui.painter().layout_job(job);
+    ui.painter().galley(
+        Pos2::new(x, rect.center().y - galley.size().y / 2.0),
+        galley,
+        t.muted,
+    );
+    if !now {
+        ui.painter().hline(
+            caret_x..=rect.right(),
+            rect.bottom(),
+            Stroke::new(theme::KIT_STROKE, t.hair),
+        );
+    }
+    rect
+}
+
 pub fn story_header(
     ui: &mut Ui,
     title: &str,

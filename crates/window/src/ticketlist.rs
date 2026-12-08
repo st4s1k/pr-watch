@@ -19,11 +19,10 @@ use crate::ticketcolumns::Columns;
 use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
 use eframe::egui::{
-    self, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke,
-    TextFormat, Ui, WidgetInfo,
+    self, text::LayoutJob, Frame, Margin, Rect, RichText, ScrollArea, TextFormat, Ui,
 };
 use prw_ui::theme::{self, Palette};
-use prw_ui::widgets;
+use prw_ui::widgets::{self, FoldNote};
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -262,6 +261,14 @@ impl MyTickets<'_> {
                 let Some(answer) = answer.as_ref() else {
                     return;
                 };
+                let asked = QuestionsBand {
+                    questions: &answer.questions,
+                    folds: &mut *folds,
+                }
+                .show(ui);
+                if asked.is_some() {
+                    *show = asked;
+                }
                 let wanted = asks.needed.answer.clone();
                 let listed = wanted.as_deref().map_or(&[][..], |needed| &needed.asks);
                 let needs = NeededCard::placed(listed, answer);
@@ -283,19 +290,7 @@ impl MyTickets<'_> {
                     scroll,
                     chats,
                     pending,
-                    band_lead: if answer.questions.is_empty() {
-                        BandLead::Top
-                    } else {
-                        BandLead::AfterContent
-                    },
                 };
-                let asked = QuestionsBand {
-                    questions: &answer.questions,
-                }
-                .show(ui);
-                if asked.is_some() {
-                    *opening.show = asked;
-                }
                 opening.needed(ui, "");
                 for group in &answer.groups {
                     opening.group(ui, group);
@@ -364,12 +359,6 @@ impl MyTickets<'_> {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum BandLead {
-    Top,
-    AfterContent,
-}
-
 struct Opening<'a> {
     folds: &'a mut Folds,
     asks: &'a mut TicketAsks,
@@ -388,47 +377,21 @@ struct Opening<'a> {
     scroll: bool,
     chats: &'a mut TicketChats,
     pending: &'a Pending,
-    band_lead: BandLead,
 }
 
 impl Opening<'_> {
     fn group(&mut self, ui: &mut Ui, group: &TicketGroup) {
-        if group.is_status() {
-            self.band_lead = BandLead::AfterContent;
+        if group.fold {
             let was = shows(group, self.folds);
             let mut open = was;
-            let head = Self::status_header(ui, group, &mut open);
+            let note = FoldNote {
+                rest: &group.note,
+                ..FoldNote::default()
+            };
+            widgets::fold_header(ui, &group.title, &group.count, note, None, &mut open);
             if open != was {
                 self.folds.keep(&Folds::status(&group.id), open);
             }
-            if !open {
-                return;
-            }
-            let mut kids = Vec::with_capacity(group.rows.len());
-            for row in &group.rows {
-                let rect = self.tree(ui, row, 2);
-                kids.push(Kid::ticket(rect, 2, row.opens()));
-            }
-            Branch::from_head(head.left(), head.center().y, 1, &kids).paint(ui);
-            return;
-        }
-        if group.fold || !group.title.is_empty() {
-            if self.band_lead == BandLead::AfterContent {
-                ui.add_space(theme::SECTION_GAP);
-            }
-            let open = if group.fold {
-                let was = shows(group, self.folds);
-                let mut open = was;
-                Self::band_header(ui, group, Some(&mut open));
-                if open != was {
-                    self.folds.keep(&Folds::status(&group.id), open);
-                }
-                open
-            } else {
-                Self::band_header(ui, group, None);
-                true
-            };
-            self.band_lead = BandLead::Top;
             if !open {
                 return;
             }
@@ -436,13 +399,30 @@ impl Opening<'_> {
         for row in &group.rows {
             self.tree(ui, row, 1);
         }
-        for sprint in &group.sprints {
-            self.group(ui, sprint);
+        for inner in &group.sprints {
+            self.inner(ui, inner);
         }
     }
 
+    fn inner(&mut self, ui: &mut Ui, group: &TicketGroup) {
+        let was = shows(group, self.folds);
+        let mut open = was;
+        let head = widgets::group_fold(ui, &group.title, &group.count, &group.note, &mut open);
+        if open != was {
+            self.folds.keep(&Folds::status(&group.id), open);
+        }
+        if !open {
+            return;
+        }
+        let mut kids = Vec::with_capacity(group.rows.len());
+        for row in &group.rows {
+            let rect = self.tree(ui, row, 2);
+            kids.push(Kid::ticket(rect, 2, row.opens()));
+        }
+        Branch::from_head(head.left(), head.center().y, 1, &kids).paint(ui);
+    }
+
     fn tree(&mut self, ui: &mut Ui, row: &TicketRow, depth: u8) -> Rect {
-        self.band_lead = BandLead::AfterContent;
         let key = Folds::ticket(&row.key);
         let version = row.version_in(self.versions);
         let mut actions = RowActions::of(row, version);
@@ -500,7 +480,6 @@ impl Opening<'_> {
 
     fn needed(&mut self, ui: &mut Ui, key: &str) {
         for ask in self.needs.get(key).into_iter().flatten() {
-            self.band_lead = BandLead::AfterContent;
             NeededCard { ask }.show(ui, self.asks);
         }
     }
@@ -526,126 +505,6 @@ impl Opening<'_> {
             Does::Watch(session) => *self.watch = Some(session),
             Does::Show(show) => *self.show = Some(show),
         }
-    }
-
-    fn band_header(ui: &mut Ui, group: &TicketGroup, open: Option<&mut bool>) {
-        let t = theme::tokens(ui.ctx());
-        let sense = if open.is_some() {
-            Sense::click()
-        } else {
-            Sense::hover()
-        };
-        let (rect, response) =
-            ui.allocate_exact_size(egui::vec2(ui.available_width(), theme::BAND_ROW), sense);
-        let is_open = if let Some(open) = open {
-            if response.clicked() {
-                *open = !*open;
-            }
-            let now = *open;
-            response.widget_info(|| {
-                WidgetInfo::selected(Role::Button, true, now, group.title.as_str())
-            });
-            Some(now)
-        } else {
-            response.widget_info(|| WidgetInfo::labeled(Role::Heading, true, group.title.as_str()));
-            None
-        };
-        let hovered = is_open.is_some() && (response.hovered() || theme::forced_hover(ui.ctx()));
-        let fill = if hovered { t.chrome_hover } else { t.chrome };
-        let p = ui.painter();
-        p.rect_filled(rect, theme::NO_GAP, fill);
-        p.hline(
-            rect.x_range(),
-            rect.top(),
-            Stroke::new(theme::KIT_STROKE, t.band_line),
-        );
-        p.hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.edge),
-        );
-        if let Some(is_open) = is_open {
-            widgets::caret_coloured(
-                ui,
-                Pos2::new(
-                    rect.left() + theme::PAD + theme::CARET / 2.0,
-                    rect.center().y,
-                ),
-                is_open,
-                t.on_chrome_muted,
-            );
-        }
-        let x = rect.left() + theme::PAD + theme::TREE_STEP;
-        let mut words = LayoutJob::default();
-        words.append(
-            &group.title,
-            0.0,
-            TextFormat::simple(theme::semibold(theme::BAND_TEXT), t.on_chrome),
-        );
-        if !group.note.is_empty() {
-            words.append(
-                &format!(" · {}", group.note),
-                0.0,
-                TextFormat::simple(theme::regular(theme::BODY), t.on_chrome_muted),
-            );
-        }
-        words.wrap.max_width = (rect.right() - theme::PAD - x).max(0.0);
-        words.wrap.max_rows = 1;
-        words.wrap.break_anywhere = true;
-        let galley = p.layout_job(words);
-        p.galley(
-            Pos2::new(x, rect.center().y - galley.size().y / 2.0),
-            galley,
-            t.on_chrome,
-        );
-    }
-
-    fn status_header(ui: &mut Ui, group: &TicketGroup, open: &mut bool) -> Rect {
-        let t = theme::tokens(ui.ctx());
-        let (rect, response) = ui.allocate_exact_size(
-            egui::vec2(ui.available_width(), theme::GROUP_ROW),
-            Sense::click(),
-        );
-        if response.clicked() {
-            *open = !*open;
-        }
-        let now = *open;
-        response
-            .widget_info(|| WidgetInfo::selected(Role::Button, true, now, group.title.as_str()));
-        let hovered = response.hovered() || theme::forced_hover(ui.ctx());
-        if hovered {
-            ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
-        }
-        let caret_x = rect.left() + theme::PAD + theme::TREE_STEP;
-        widgets::caret(
-            ui,
-            Pos2::new(caret_x + theme::CARET / 2.0, rect.center().y),
-            now,
-        );
-        let x = caret_x + theme::TREE_STEP;
-        let mut words = LayoutJob::default();
-        words.append(
-            &group.title,
-            0.0,
-            TextFormat::simple(theme::semibold(theme::GROUP_TEXT), t.muted),
-        );
-        if !group.note.is_empty() {
-            words.append(
-                &format!(" {}", group.note),
-                0.0,
-                TextFormat::simple(theme::regular(theme::GROUP_TEXT), t.faint),
-            );
-        }
-        words.wrap.max_width = (rect.right() - theme::PAD - x).max(0.0);
-        words.wrap.max_rows = 1;
-        words.wrap.break_anywhere = true;
-        let galley = ui.painter().layout_job(words);
-        ui.painter().galley(
-            Pos2::new(x, rect.center().y - galley.size().y / 2.0),
-            galley,
-            t.muted,
-        );
-        rect
     }
 
     fn row(

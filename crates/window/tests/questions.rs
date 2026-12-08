@@ -77,7 +77,7 @@ fn open_api_301(harness: &mut Harness<'static, App>) {
 #[test]
 fn the_press_on_a_question_row_opens_one_tab_with_the_question_as_its_context() {
     let (mut harness, calls) = asks();
-    assert!(harness.query_by_label("Questions 1").is_some());
+    assert!(harness.query_by_label("Questions").is_some());
     press_last(&mut harness, ASKED);
     assert_eq!(
         picked(&harness),

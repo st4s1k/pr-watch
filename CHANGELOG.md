@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets' sections are folds
+- **Changed** Every section of **My tickets** is now a fold with one header and caret, **Questions** too.
+  Each sprint holds its status groups inside it, and there is no gap between sections.
+- **Changed** A status group, and each sprint inside **Older sprints**, is a smaller fold one step in.
+- **Changed** `prw tickets` prints each heading as its name, count and date, in that order.
+
 ### A refused `cd` now shows as info in Errors
 
 - **Fixed** Errors shows a background session's refused `cd` as info, not as a warning.

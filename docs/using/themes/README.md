@@ -3,7 +3,7 @@
 The dashboard's colours. Pick one that is easy on your eyes. Back to [Using the dashboard](../README.md) · the
 [README](../../../README.md).
 
-![The dashboard in each theme: Light, GitHub Light, Ocean Breeze, Spring, Spring Night, Steampunk, GitHub Dark, Dark and Cosmic](themes.png)
+![The window in each of its themes, dark and light](themes.png)
 
 The window has 8 dark and 6 light themes, picked in Settings › **Appearance**. **Mode** is **Dark**, **Light** or
 **System** (follows your system look). **Dark theme** and **Light theme** each pick a palette for their side, and the

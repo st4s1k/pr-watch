@@ -1,6 +1,6 @@
-use crate::github::Unread;
+use crate::githost::Unread;
 use crate::process::Failed;
-use crate::GithubError;
+use crate::HostError;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reposlug::RepoSlug;
 use serde_json::Value;
@@ -13,12 +13,12 @@ pub trait Account: Send + Sync {
     fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed>;
     fn signed_in(&self, host: &str) -> bool;
     fn unreachable(&self, host: &str) -> bool;
-    fn visible(&self, host: &str) -> Result<String, GithubError>;
+    fn visible(&self, host: &str) -> Result<String, HostError>;
     fn searched(
         &self,
         host: &str,
         query: &str,
         fields: &[&'static str],
-    ) -> Result<String, GithubError>;
-    fn searched_prs(&self, host: &str, query: &str) -> Result<Vec<Value>, GithubError>;
+    ) -> Result<String, HostError>;
+    fn searched_prs(&self, host: &str, query: &str) -> Result<Vec<Value>, HostError>;
 }

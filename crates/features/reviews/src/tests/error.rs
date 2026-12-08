@@ -14,7 +14,7 @@ fn the_reviews_errors_keep_their_words() {
         "no review runs that can be paused"
     );
     assert_eq!(
-        Error::from(prw_core::GithubError::NoGh).to_string(),
+        Error::from(prw_core::HostError::NoProgram).to_string(),
         "gh is not installed: PR Watch reads GitHub through it"
     );
     let jira = prw_core::jira::Fail::Refused("no login".into());

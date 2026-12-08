@@ -26,7 +26,7 @@ fn the_tickets_errors_keep_their_words() {
         )
     );
     assert_eq!(
-        said(Error::from(prw_core::GithubError::NoGh)),
+        said(Error::from(prw_core::HostError::NoProgram)),
         "gh is not installed: PR Watch reads GitHub through it"
     );
     assert_eq!(
@@ -45,7 +45,7 @@ fn the_tickets_errors_keep_their_words() {
     );
     assert_eq!(
         said(Error::from(FirstPrError::TryAgain(
-            prw_core::GithubError::NoGh
+            prw_core::HostError::NoProgram
         ))),
         "gh is not installed: PR Watch reads GitHub through it: say the word again"
     );
@@ -56,7 +56,7 @@ fn the_tickets_errors_keep_their_words() {
         "nope is not a PR (repo#number)"
     );
     assert_eq!(
-        said(Error::Github(prw_core::GithubError::Gh(
+        said(Error::Github(prw_core::HostError::Said(
             "the core said".into()
         ))),
         "the core said"

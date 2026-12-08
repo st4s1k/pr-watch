@@ -11,7 +11,7 @@ pub enum Error {
     #[error("no sign-in is running for {0}")]
     NotRunning(String),
     #[error(transparent)]
-    Github(#[from] prw_core::GithubError),
+    Github(#[from] prw_core::HostError),
     #[error("{0}")]
     Settings(#[from] prw_settings::Error),
     #[error("{0}")]

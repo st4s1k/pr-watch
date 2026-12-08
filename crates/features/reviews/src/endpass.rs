@@ -8,7 +8,7 @@ use prw_types::statedir::StateDir;
 use std::process::Child;
 use std::time::Duration;
 
-use prw_core::github::{ReviewEvent, Thread, Wrote};
+use prw_core::githost::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -394,7 +394,7 @@ impl<'a> EndPass<'a> {
         ctx: &mut Ctx,
         repo: &Repo,
         pr: &PrKey,
-        facts: &prw_core::github::Facts,
+        facts: &prw_core::githost::Facts,
         claim: &Claim,
         ask: &EndAsk,
     ) -> Result<bool, Error> {

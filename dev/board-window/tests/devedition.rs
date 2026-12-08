@@ -1,9 +1,9 @@
 use crate::common;
 use common::World;
 use prw_core::branches::Branches;
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::process::Failed;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_dev::cmds::devedition::{DevEdition, DevEditionWorld, Mode};
 use prw_dev::cmds::devhome::DevHome;
 use prw_dev::Error;
@@ -38,22 +38,22 @@ impl FakeBranches {
 }
 
 impl Branches for FakeBranches {
-    fn branches_named(&self, _: &Repo, _: &TicketKey) -> Result<Vec<String>, GithubError> {
+    fn branches_named(&self, _: &Repo, _: &TicketKey) -> Result<Vec<String>, HostError> {
         Ok(Vec::new())
     }
-    fn branches(&self, _: &Repo) -> Result<Vec<String>, GithubError> {
+    fn branches(&self, _: &Repo) -> Result<Vec<String>, HostError> {
         Ok(Vec::new())
     }
-    fn open_prs_on(&self, _: &Repo, _: &str) -> Result<Vec<String>, GithubError> {
+    fn open_prs_on(&self, _: &Repo, _: &str) -> Result<Vec<String>, HostError> {
         Ok(Vec::new())
     }
-    fn open_prs(&self, _: &Repo) -> Result<Vec<Value>, GithubError> {
+    fn open_prs(&self, _: &Repo) -> Result<Vec<Value>, HostError> {
         Ok(Vec::new())
     }
-    fn open_pr_on(&self, _: &Repo, _: &str) -> Result<Option<String>, GithubError> {
+    fn open_pr_on(&self, _: &Repo, _: &str) -> Result<Option<String>, HostError> {
         Ok(None)
     }
-    fn base_merged(&self, _: &Repo, _: &str) -> Result<bool, GithubError> {
+    fn base_merged(&self, _: &Repo, _: &str) -> Result<bool, HostError> {
         Ok(false)
     }
     fn delete_branch(&self, _: &Repo, _: &str) -> Wrote {
@@ -67,34 +67,34 @@ impl Branches for FakeBranches {
         _: &Repo,
         _: &str,
         _: &str,
-    ) -> Result<Option<(PrNumber, prw_types::CommitSha)>, GithubError> {
+    ) -> Result<Option<(PrNumber, prw_types::CommitSha)>, HostError> {
         Ok(None)
     }
     fn merged_into(
         &self,
         _: &Repo,
         _: &str,
-    ) -> Result<Vec<(PrNumber, prw_types::CommitSha)>, GithubError> {
+    ) -> Result<Vec<(PrNumber, prw_types::CommitSha)>, HostError> {
         Ok(Vec::new())
     }
-    fn code_holds(&self, _: &Repo, _: &str) -> Result<bool, GithubError> {
+    fn code_holds(&self, _: &Repo, _: &str) -> Result<bool, HostError> {
         Ok(false)
     }
     fn clone_repo(&self, _: &Repo, _: &str) -> Result<(), Failed> {
         Ok(())
     }
-    fn release_list(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, GithubError> {
+    fn release_list(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, HostError> {
         Ok(self.releases.clone())
     }
-    fn latest_release(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, GithubError> {
-        Err(GithubError::NoGh)
+    fn latest_release(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, HostError> {
+        Err(HostError::NoProgram)
     }
     fn release_list_since(
         &self,
         _: &str,
         _: &prw_types::RepoSlug,
         _: Option<String>,
-    ) -> Result<(Option<String>, String), GithubError> {
+    ) -> Result<(Option<String>, String), HostError> {
         Ok((None, self.releases.clone()))
     }
     fn file_since(
@@ -103,7 +103,7 @@ impl Branches for FakeBranches {
         _: &prw_types::RepoSlug,
         _: &str,
         _: Option<String>,
-    ) -> Result<(Option<String>, String), GithubError> {
+    ) -> Result<(Option<String>, String), HostError> {
         Ok((None, String::new()))
     }
     fn download(
@@ -113,11 +113,11 @@ impl Branches for FakeBranches {
         _: &str,
         name: &str,
         folder: &Path,
-    ) -> Result<(), GithubError> {
+    ) -> Result<(), HostError> {
         let Some(src) = self.assets.get(name) else {
-            return Err(GithubError::NoGh);
+            return Err(HostError::NoProgram);
         };
-        fs::copy(src, folder.join(name)).map_err(|_| GithubError::NoGh)?;
+        fs::copy(src, folder.join(name)).map_err(|_| HostError::NoProgram)?;
         Ok(())
     }
 }

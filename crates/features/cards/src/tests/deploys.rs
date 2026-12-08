@@ -2,7 +2,7 @@ use prw_core::branches::MockBranches;
 use prw_core::environment::Environment;
 use prw_core::process::Failed;
 use prw_core::prreads::MockPrReads;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_types::reponame::RepoName;
 use prw_types::settings::Repo;
 use serde_json::Value;
@@ -51,7 +51,7 @@ fn files(branches: &mut MockBranches, tags: &'static [(&'static str, &'static st
             let found = tags.iter().find(|(name, _)| path.contains(name));
             match found {
                 Some((_, tag)) => Ok((Some("e1".into()), format!("image:\n  tag: {tag}\n"))),
-                None => Err(GithubError::Gh("HTTP 404".into())),
+                None => Err(HostError::Said("HTTP 404".into())),
             }
         });
 }
@@ -199,7 +199,7 @@ fn an_unchanged_file_reuses_the_verdict() {
     branches
         .expect_file_since()
         .withf(|_, _, _, etag| etag.as_deref() == Some("e1"))
-        .returning(|_, _, _, _| Err(GithubError::NotModified("HTTP 304".into())));
+        .returning(|_, _, _, _| Err(HostError::NotModified("HTTP 304".into())));
     let reads = MockPrReads::new();
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
     assert_eq!(states(&deploys, "shop#7"), pairs(&[("dev", "yes")]));

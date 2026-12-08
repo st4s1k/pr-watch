@@ -1,6 +1,6 @@
 use prw_core::account::MockAccount;
 use prw_core::prreads::MockPrReads;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -94,7 +94,7 @@ fn a_pr_github_did_not_read_says_why() {
     let mut reads = MockPrReads::new();
     reads
         .expect_view()
-        .returning(|_, _, _| Err(GithubError::Gh("HTTP 502".into())));
+        .returning(|_, _, _| Err(HostError::Said("HTTP 502".into())));
     assert_eq!(
         refused(&state_dir, &reads),
         "orders #167 not read: HTTP 502"
@@ -105,7 +105,7 @@ fn a_pr_github_did_not_read_says_why() {
 fn with_no_gh_the_pr_is_not_read_and_says_so() {
     let state_dir = world("nogh");
     let pr = PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167));
-    let missing = GithubError::NoGh.to_string();
+    let missing = HostError::NoProgram.to_string();
     let refused = PrSwitches::of(&state_dir, &pr, Err(&missing)).read();
     assert!(matches!(
         refused,

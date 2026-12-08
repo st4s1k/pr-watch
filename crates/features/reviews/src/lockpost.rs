@@ -1,4 +1,4 @@
-use prw_core::github::{ReviewEvent, Standing, Wrote};
+use prw_core::githost::{ReviewEvent, Standing, Wrote};
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_store::store::Connection;

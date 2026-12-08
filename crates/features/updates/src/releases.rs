@@ -1,5 +1,5 @@
 use prw_core::branches::Branches;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_types::reposlug::RepoSlug;
 use prw_types::version::Version;
 use serde_json::Value;
@@ -47,7 +47,7 @@ pub struct Release {
 }
 
 impl Release {
-    fn parsed(out: Result<String, GithubError>) -> Result<Value, Error> {
+    fn parsed(out: Result<String, HostError>) -> Result<Value, Error> {
         serde_json::from_str(&out?).map_err(Error::NotJson)
     }
 

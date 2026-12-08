@@ -1,8 +1,8 @@
 use crate::process::Failed;
 use crate::session::{ClientError, EnvError, StartError};
 use crate::{
-    ClaudeError, ConfigError, GitError, GithubError, HereError, OpenError, PlanError,
-    ProgramsError, TableError, TurnError,
+    ClaudeError, ConfigError, GitError, HereError, HostError, OpenError, PlanError, ProgramsError,
+    TableError, TurnError,
 };
 use prw_types::statedir::NoHome;
 use prw_types::SettingsError;
@@ -10,22 +10,19 @@ use prw_types::SettingsError;
 #[test]
 fn errors_keep_their_words() {
     assert_eq!(
-        GithubError::NoGh.to_string(),
+        HostError::NoProgram.to_string(),
         "gh is not installed: PR Watch reads GitHub through it"
     );
-    assert_eq!(
-        GithubError::GhTimedOut.to_string(),
-        "gh did not answer in time"
-    );
+    assert_eq!(HostError::TimedOut.to_string(), "gh did not answer in time");
     let json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     let words = json.to_string();
-    let garbled = GithubError::Garbled {
+    let garbled = HostError::Garbled {
         what: "GitHub's reviews".into(),
         why: json,
     };
     assert_eq!(garbled.to_string(), format!("GitHub's reviews: {words}"));
     assert_eq!(
-        GithubError::NotJson.to_string(),
+        HostError::NotJson.to_string(),
         "GitHub's answer is not JSON"
     );
     let gone = || std::io::Error::other("it is gone");
@@ -284,22 +281,16 @@ fn the_other_errors_keep_their_words() {
 
 #[test]
 fn gh_answers_are_sorted() {
-    let sorted = |line: &str| GithubError::from_gh(Failed::Said(line.into()));
+    let sorted = |line: &str| HostError::from_failed(Failed::Said(line.into()));
     assert!(matches!(
-        GithubError::from_gh(Failed::TimedOut),
-        GithubError::GhTimedOut
+        HostError::from_failed(Failed::TimedOut),
+        HostError::TimedOut
     ));
-    assert!(matches!(
-        sorted("HTTP 404: Not Found"),
-        GithubError::Gone(_)
-    ));
+    assert!(matches!(sorted("HTTP 404: Not Found"), HostError::Gone(_)));
     let line = "GraphQL: Could not resolve to a node with the global id of 'x'";
-    assert!(matches!(sorted(line), GithubError::NoNode(_)));
+    assert!(matches!(sorted(line), HostError::NoNode(_)));
     assert_eq!(sorted(line).to_string(), line);
-    assert!(matches!(
-        sorted("gh: HTTP 304"),
-        GithubError::NotModified(_)
-    ));
-    assert!(matches!(sorted("HTTP 500"), GithubError::Gh(_)));
+    assert!(matches!(sorted("gh: HTTP 304"), HostError::NotModified(_)));
+    assert!(matches!(sorted("HTTP 500"), HostError::Said(_)));
     assert_eq!(sorted("HTTP 500").to_string(), "HTTP 500");
 }

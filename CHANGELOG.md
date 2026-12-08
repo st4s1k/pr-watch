@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch reads and writes GitHub through one git host port
+
+- **Changed** Nothing changes for you. The core has one git host port, `GitHost`, with 58 calls, and `ReleaseFeed`
+  for the app's releases. Their files name no host, and a new test keeps it so. The error is `HostError`.
+
 ### History shows every PR in its sprint after the first search
 
 - **Fixed** On My PRs, History places every PR in its sprint once its first search answers. Before, PRs moved from

@@ -1,7 +1,7 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
-    Github(#[from] prw_core::GithubError),
+    Github(#[from] prw_core::HostError),
     #[error(transparent)]
     Checkouts(#[from] prw_store::CheckoutsError),
     #[error(transparent)]

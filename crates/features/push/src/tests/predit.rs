@@ -1,5 +1,5 @@
 use prw_core::branches::MockBranches;
-use prw_core::github::{Edit, Wrote};
+use prw_core::githost::{Edit, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;

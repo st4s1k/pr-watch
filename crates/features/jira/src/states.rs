@@ -1,4 +1,4 @@
-use prw_core::github::PrState;
+use prw_core::githost::PrState;
 use prw_core::prreads::PrReads;
 use prw_types::settings::Repo;
 

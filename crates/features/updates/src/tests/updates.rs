@@ -85,7 +85,7 @@ fn releases_lists_full_shipped_tags_newest_first_and_reports_errors() {
         .branches
         .expect_release_list()
         .times(1)
-        .returning(|_, _| Err(prw_core::GithubError::NoGh));
+        .returning(|_, _| Err(prw_core::HostError::NoProgram));
     let gh_err = Updates::of(
         &world.state_dir,
         None,

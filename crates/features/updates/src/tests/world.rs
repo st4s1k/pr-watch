@@ -7,7 +7,7 @@ use prw_core::git::{Files, MockGit};
 use prw_core::here::Here;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_types::statedir::StateDir;
 
 use crate::appswap::AppSwap;
@@ -80,7 +80,7 @@ impl World {
         self.tracks_main();
         self.branches
             .expect_release_list()
-            .returning(|_, _| Err(GithubError::NoGh));
+            .returning(|_, _| Err(HostError::NoProgram));
         self.git.expect_fetch_from().returning(|_, _, _| Ok(()));
         self.git
             .expect_newest_tag()

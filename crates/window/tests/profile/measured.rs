@@ -1,8 +1,10 @@
-use crate::screen::{layout, median, Screen, FRAMES};
+use crate::screen::{layout, median, Screen};
 use prw_window::profile::Profiler;
 use prw_window::profilecost::Cost;
 use std::collections::BTreeSet;
 use std::time::Duration;
+
+const MEASURED_FRAMES: usize = 3;
 
 pub struct Measured {
     pub name: &'static str,
@@ -16,7 +18,7 @@ impl Measured {
         let mut shown = screen.warmed();
         let mut times = Vec::new();
         let mut frames = Vec::new();
-        for _ in 0..=FRAMES {
+        for _ in 0..=MEASURED_FRAMES {
             if shown.is_panel() {
                 profiler.new_frame();
             }

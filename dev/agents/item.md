@@ -18,11 +18,12 @@ The brief holds six things.
 - The lane, which is app, bugs, tests, tools, refactor or later.
 - The size, which is S, M, L or XL. No size means M.
 - The maintainer's yes, word for word. In away mode it is "dev chat pick, maintainer away" with the date and topic, and no time, and it counts as a yes.
+  A bug with one fix that the dev chat found needs no yes in any mode. Its line is "dev chat pick, a bug with one fix" with the date and topic, and it counts as a yes.
 - The mockup's path, if there is one.
 - The topic's name, if the item comes from a topic.
 - The words of the item.
 
-With no yes and no away pick, end with `FAILED no yes`. `queue-add` sets the id from the title: its lowercase letters and digits joined with dashes, cut at 40 characters without a trailing dash.
+With no yes, no away pick and no bug pick, end with `FAILED no yes`. `queue-add` sets the id from the title. The id is the title's lowercase letters and digits joined with dashes, cut at 40 characters without a trailing dash.
 
 Below, `run` means `dev/board-window/target/release/prw-dev run`.
 

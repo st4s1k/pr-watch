@@ -2,6 +2,7 @@ use super::clock::Clock;
 use super::git::Git;
 use super::held::Held;
 use super::lane::Lane;
+use super::push::Push;
 use super::release::ShipRelease;
 use super::world::Real;
 use super::{short, MAIN};
@@ -59,14 +60,14 @@ pub struct HandPush;
 
 impl HandPush {
     pub fn run(
-        _clock: &dyn Clock,
+        clock: &dyn Clock,
         git: &dyn Git,
         release: &dyn ShipRelease,
         here: &dyn Checkout,
     ) -> i32 {
         let _held = Held::take(release, "push to main", "pushes to main");
         git.fetch();
-        let _old = here.head();
+        let old = here.head();
         if let Err(files) = here.rebase() {
             release.say(&format!(
                 "  the rebase on main clashes in {}: rebase undone, nothing pushed",
@@ -75,6 +76,18 @@ impl HandPush {
             return 1;
         }
         let new = here.head();
+        if new != old {
+            if !git.ship_at(&new) {
+                release.say(&format!(
+                    "  the ship folder cannot check out {}: nothing pushed",
+                    short(&new)
+                ));
+                return 1;
+            }
+            if Push::replay_checked(clock, git, release, &old, &new).is_err() {
+                return 1;
+            }
+        }
         if !here.push() {
             release.say("  the push to main failed: nothing pushed");
             return 1;

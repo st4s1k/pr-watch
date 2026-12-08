@@ -710,3 +710,47 @@ fn a_hand_push_that_clashes_pushes_nothing_and_names_the_files() {
         ["  the rebase on main clashes in a.rs, b.md: rebase undone, nothing pushed"]
     );
 }
+
+fn hand_push_moved(files: &[&str]) -> Kit {
+    let mut w = moved(files);
+    w.here_heads = vec!["item".into(), "item'".into()];
+    w
+}
+
+#[test]
+fn a_hand_push_whose_rebased_commit_fails_cargo_pushes_nothing() {
+    let mut w = hand_push_moved(&["crates/prw/src/help.rs"]);
+    w.cargos = vec![vec!["clippy".into()]];
+    assert_eq!(shipkit::hand_push(&mut w), 1);
+    assert_eq!(
+        w.steps,
+        [
+            "hold",
+            "fetch",
+            "head",
+            "rebase",
+            "head",
+            "ship at item'",
+            "cargo free item'",
+            "let go"
+        ]
+    );
+    assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
+}
+
+#[test]
+fn a_hand_push_whose_rebase_moved_only_docs_pushes_with_no_cargo() {
+    let mut w = hand_push_moved(&["docs/a.md"]);
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+    assert_eq!(w.steps_of("push HEAD").len(), 1);
+}
+
+#[test]
+fn a_hand_push_whose_rebase_moved_nothing_pushes_with_no_check() {
+    let mut w = kit();
+    w.changed = vec!["crates/prw/src/help.rs".into()];
+    assert_eq!(shipkit::hand_push(&mut w), 0);
+    assert!(w.steps_of("ship at").is_empty(), "{:?}", w.steps);
+    assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}

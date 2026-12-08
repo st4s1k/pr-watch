@@ -397,6 +397,10 @@ impl Git for Roles {
     fn fetch(&self) {
         self.borrow_mut().step("fetch".into());
     }
+    fn ship_at(&self, sha: &str) -> bool {
+        self.borrow_mut().step(format!("ship at {sha}"));
+        true
+    }
     fn main_head(&self) -> String {
         let mut w = self.borrow_mut();
         if w.heads.is_empty() {

@@ -508,7 +508,7 @@ A topic that blocks work carries a priority in its State line, ", high (<the blo
 lists sort by it. An old ", VIP (" reads as high.
 
 The shipping is in `board-window/src/ship/`: the ship of a built commit with its checks (`ship`), a park and a release
-by hand, the doctor's push and the push by hand (`park`, `release`, `push` and `hand-push` in `handpush.rs`). A check that fails
+by hand, the doctor's push and the push by hand (`park`, `release`, `push` and `hand-push` in `handpush.rs`). The hand push checks its rebased commit in the ship folder, as the runner's replay does. A check that fails
 starts `prw-dev run session` for the fix session, a process of its own. A replay that clashes with main is settled in `rebase.rs`, with `clash.rs` as its real world.
 Docs pictures are settled by rule. Any other clash gets one short session in the fix folder, in the caller's own process.
 

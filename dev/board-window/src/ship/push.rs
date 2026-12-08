@@ -57,7 +57,7 @@ impl Push {
         Checks::of(&files)
     }
 
-    fn replay_checked(
+    pub(super) fn replay_checked(
         clock: &dyn Clock,
         git: &dyn Git,
         release: &dyn ShipRelease,

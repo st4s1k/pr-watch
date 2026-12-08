@@ -509,6 +509,11 @@ impl Git for Real {
         self.quiet(&["fetch", "-q", "origin"]);
     }
 
+    fn ship_at(&self, sha: &str) -> bool {
+        let ship = self.ship_tree();
+        self.tree_at(&ship, sha)
+    }
+
     fn main_head(&self) -> String {
         self.out(&["rev-parse", MAIN])
     }

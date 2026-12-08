@@ -11,5 +11,6 @@ pub trait Git {
     fn replay(&self, sha: &str) -> Replayed;
     fn changed_in(&self, range: &str) -> Vec<String>;
     fn push(&self, sha: &str) -> bool;
+    fn ship_at(&self, sha: &str) -> bool;
     fn cut(&self, version: &str, sha: &str, behind: bool) -> bool;
 }

@@ -20,6 +20,7 @@ pub const GUARD_TESTS: &str = "test(/^code::/)";
 pub const RULES_TESTS: &str = "test(/^rules::/)";
 pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
+const LOST: &str = "[double-spawn] failed to exec";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 const BOARD_CRATE: &str = "dev/board-window";
 const BOARD_CRATES: [&str; 13] = [
@@ -427,7 +428,7 @@ impl Cargo<'_> {
     }
 
     fn stopped(part: &str) -> bool {
-        part.contains(STOPPED)
+        part.contains(STOPPED) || part.contains(LOST)
     }
 
     pub fn run(

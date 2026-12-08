@@ -1,3 +1,4 @@
+use crate::common::traced;
 use prw_dev::cmds::livestream::{self, follow, To};
 use prw_dev::cmds::switches::Switches;
 use serde_json::{json, Value};
@@ -322,4 +323,43 @@ fn agy_edit_file_and_write_file_show_as_edits() {
             "00:31 end    no answer",
         ]
     );
+}
+
+#[test]
+fn a_claude_stream_writes_a_stream_span_with_turns_tokens_and_cost() {
+    let d = folder("span");
+    let init = json!({"type": "system", "subtype": "init", "session_id": "s1", "model": "claude-opus-5-5"}).to_string();
+    let result = json!({"type": "result", "result": "x", "session_id": "s1", "num_turns": 7, "total_cost_usd": 1.5,
+        "modelUsage": {
+            "claude-opus-5-5": {"inputTokens": 10, "outputTokens": 20, "cacheReadInputTokens": 300, "cacheCreationInputTokens": 40},
+            "claude-haiku-5-5": {"inputTokens": 1, "outputTokens": 2, "cacheReadInputTokens": 3, "cacheCreationInputTokens": 4}},
+        "usage": {"input_tokens": 999}})
+    .to_string();
+    let (_, lines) = traced("claude-stream", || {
+        run(&d, vec![init, result], "/w", "build")
+    });
+    let [line] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(line.name, "stream");
+    assert_eq!(
+        Value::Object(line.fields.clone()),
+        json!({"session": "answer", "sid": "s1", "model": "claude-opus-5-5", "turns": 7, "tokens_in": 11,
+            "tokens_out": 22, "cache_read": 303, "cache_write": 44, "tokens": 380, "usd": 1.5})
+    );
+}
+
+#[test]
+fn an_antigravity_stream_writes_its_tokens_and_turns() {
+    let d = folder("agy-span");
+    let (_, lines) = traced("agy-stream", || {
+        run(&d, fixture("agy-stream.jsonl"), "/w", "build")
+    });
+    let [line] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(line.fields["tokens"], 28638);
+    assert_eq!(line.fields["turns"], 1);
+    assert_eq!(line.fields["tokens_in"], 28505);
+    assert_eq!(line.fields["tokens_out"], 133);
 }

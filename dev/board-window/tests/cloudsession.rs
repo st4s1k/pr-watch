@@ -235,21 +235,14 @@ fn a_cloud_build_line_names_the_mac_ram_peak_seen_while_it_waited() {
         rams: [11 * GB, 14 * GB, 12 * GB].into(),
         ..mac_only()
     };
-    let end = run(&mut w);
+    run(&mut w);
     assert!(said(&w, "RAM peak 14.0 GB"), "{:?}", w.said);
-    assert_eq!(
-        w.files[&format!("{}.ram", end.answer)].trim(),
-        (14 * GB).to_string()
-    );
 }
 
 #[test]
-fn a_local_build_line_names_the_ram_peak_its_answer_file_holds() {
+fn a_local_build_line_names_the_ram_peak_its_session_gives() {
     let mut w = mac_only();
-    w.files.insert(
-        format!("{}.ram", sessionkit::ANSWER),
-        "22980000000\n".into(),
-    );
+    w.runs[0].ram = 22_980_000_000;
     let end = run_session(&mut w, "Do it.", "build", Opts::default());
     assert_eq!(end.result, "READY abc1234 build");
     assert!(said(&w, "· RAM peak 21.4 GB"), "{:?}", w.said);

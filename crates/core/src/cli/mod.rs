@@ -32,6 +32,7 @@ pub mod runcommand;
 pub mod runson;
 pub mod sourcewords;
 pub mod stream;
+pub mod streamusage;
 pub mod tools;
 pub mod usagebucket;
 pub mod usagegroup;

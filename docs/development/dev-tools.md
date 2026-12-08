@@ -367,7 +367,8 @@ The full sweep (`docsfull`) reads every page once a day (the maintainer, 2026-11
 (`Daily::docs_due`, `board-window/src/watchdog/daily.rs`). No cut waits for either: a drift in an app page becomes a docs
 item for the next release. Each has its own model, effort, source and Pause, and the top Pause holds both. A sweep with
 no source that has room is not run. Run now in the Jobs table runs `docsweep start` or `docsweep start --full`. Each
-sweep changes nothing itself, and each drift becomes one docs item. Only four dev pages are swept: this page,
+sweep changes nothing itself, and each drift becomes one docs item. A sweep reads words only: the release cut
+redraws the pictures. Only four dev pages are swept: this page,
 `specs/devboard.md`, `specs/model-effort-tree.md` and `runner/charter.md`. Their item goes to the tools lane. The list is
 `DEV_PAGES`, in `board-window/src/cmds/docsweep/item.rs`. The sweep runs in Rust (`docsweep run [--full]`,
 `board-window/src/cmds/docsweep/sweep.rs`).

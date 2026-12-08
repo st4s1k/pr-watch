@@ -313,7 +313,7 @@ fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
     let _ = std::fs::remove_file(&layout);
     let mut h = Harness::builder()
         .with_size(egui::vec2(1060.0, 1250.0))
-        .with_context_setup(prw_window::window::Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     h.run_steps(3);
@@ -584,7 +584,7 @@ fn save_picture(dir: &PathBuf, name: &str, dark: bool) {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1000.0, 1210.0))
         .with_pixels_per_point(2.0)
-        .with_context_setup(prw_window::window::Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     h.run_steps(3);

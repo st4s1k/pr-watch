@@ -3,7 +3,6 @@ use crate::panelled;
 use egui_kittest::{kittest::Queryable, Harness};
 use panelled::Panelled;
 use prw_window::updatecheck::UpdateCheck;
-use prw_window::window::Window;
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -13,7 +12,7 @@ fn the_link_looks_once_and_says_what_prw_found() {
     let check = Rc::new(RefCell::new(UpdateCheck::default()));
     let shared = Rc::clone(&check);
     let mut harness = Harness::builder()
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui(move |ui| {
             let pressed = shared.borrow().ui(ui);
             if pressed {

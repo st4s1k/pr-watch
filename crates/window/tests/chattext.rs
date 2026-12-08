@@ -9,7 +9,6 @@ use prw_window::chat::{Attached, Message, Thread};
 use prw_window::chatinput::{AddText, ChatInput, Row, BIGGEST, LONG};
 use prw_window::chatmessage::{MessageGo, MessageView};
 use prw_window::chattext::{Block, ChatText, ChatView, Span};
-use prw_window::window::Window;
 use serde_json::json;
 
 fn plain(text: &str) -> Span {
@@ -324,7 +323,7 @@ fn a_run_of_text_is_named_by_its_plain_words() {
         ChatText::blocks("See [the ticket](https://example.test/SHOP-1), **now**\nand `later`");
     let mut harness = Harness::builder()
         .with_size(egui::vec2(640.0, 200.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_ui(move |ui| {
             let _ = ChatView { blocks: &blocks }.show(ui);
         });
@@ -358,7 +357,7 @@ fn sized_bubble_harness(
     let mut harness = Harness::builder()
         .with_size(egui::vec2(width, 260.0))
         .with_context_setup(move |ctx| {
-            Window::setup(ctx);
+            crate::common::setup(ctx);
             theme::install(ctx, palette);
         })
         .build_ui_state(

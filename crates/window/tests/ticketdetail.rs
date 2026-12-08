@@ -12,7 +12,6 @@ use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::ticketdetail::NONE_PICKED;
 use prw_window::tickets::StepState;
-use prw_window::window::Window;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -58,7 +57,7 @@ fn prs_window(name: &str, pane: Pane) -> Harness<'static, App> {
     prs.jira_signed_in = true;
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| {
             App::new(
                 layout,

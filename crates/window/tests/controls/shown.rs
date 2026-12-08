@@ -7,7 +7,6 @@ use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::panelstate::{Outside, PanelState};
 use prw_window::panelview::PanelView;
-use prw_window::window::Window;
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -66,7 +65,7 @@ impl Shown {
         let _ = std::fs::remove_file(&layout);
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1400.0, 900.0))
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .build_eframe(|_cc| App::new(layout, Box::new(prw)));
         harness.run_steps(3);
         if !matches!(pane, Pane::List | Pane::Detail | Pane::Tickets) {
@@ -85,7 +84,7 @@ impl Shown {
         let calls = Arc::clone(&prw.calls);
         let mut harness = Harness::builder()
             .with_size(egui::vec2(300.0, 760.0))
-            .with_context_setup(Window::setup)
+            .with_context_setup(crate::common::setup)
             .build_ui(move |ui| {
                 let go = PanelView::show(ui, &shared.borrow(), false);
                 if let Some(go) = go {

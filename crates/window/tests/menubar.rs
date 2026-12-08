@@ -7,7 +7,6 @@ use prw_window::app::App;
 use prw_window::pane::Pane;
 use prw_window::panelstate::Outside;
 use prw_window::presence::{Knock, Presence};
-use prw_window::window::Window;
 use std::path::PathBuf;
 
 const WORLD: &str = include_str!("worlds/panel.json");
@@ -21,7 +20,7 @@ fn open(name: &str) -> Harness<'static, App> {
     let _ = std::fs::remove_file(&layout);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
     harness.run_steps(3);
     harness

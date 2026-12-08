@@ -4,7 +4,6 @@ use egui_kittest::Harness;
 use image::RgbaImage;
 use prw_ui::theme;
 use prw_ui::themes::Scheme;
-use prw_window::window::Window;
 
 const CELL_WIDE: f32 = 420.0;
 const CELL_HIGH: f32 = 2000.0;
@@ -75,7 +74,7 @@ impl Painted {
             .with_size(egui::vec2(CELL_WIDE + pad * 2.0, CELL_HIGH))
             .with_theme(shade)
             .with_context_setup(move |ctx| {
-                Window::setup(ctx);
+                crate::common::setup(ctx);
                 theme::install(ctx, palette);
             })
             .with_render_cursor(false)

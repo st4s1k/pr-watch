@@ -7,7 +7,6 @@ use prw_window::app::App;
 use prw_window::folds::Folds;
 use prw_window::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
 use prw_window::myprs::MyPrs;
-use prw_window::window::Window;
 
 fn sample_history() -> HistoryAnswer {
     HistoryAnswer {
@@ -188,7 +187,7 @@ fn my_prs_history_picture() {
     let prw = prw.history_answers(vec![Ok(sample_history())]);
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1400.0, 760.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(layout, Box::new(prw));

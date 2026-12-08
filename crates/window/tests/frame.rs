@@ -25,7 +25,6 @@ use prw_window::tool::Tool;
 use prw_window::tray::{Bar, Item, Listen, Tray};
 use prw_window::traymenu::{Choice, Entry};
 use prw_window::whatsnew::WhatsNew;
-use prw_window::window::Window;
 use serde_json::Value;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -263,7 +262,7 @@ fn app_at(file: &Path) -> (App, Arc<AtomicUsize>) {
 fn harness(app: App) -> Harness<'static, App> {
     Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| app)
 }
 
@@ -1110,7 +1109,7 @@ fn the_modal_has_its_fixed_size_and_does_not_move() {
     small_app.focus_pane(Pane::Settings);
     let mut small = Harness::builder()
         .with_size(eframe::egui::vec2(700.0, 500.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(|_cc| small_app);
     settle(&mut small);
     let rect = small.state().pane_rect(Pane::Settings).unwrap();

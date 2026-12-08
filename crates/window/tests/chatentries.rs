@@ -10,7 +10,6 @@ use prw_window::chatstate::ChatUse;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::Told;
-use prw_window::window::Window;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -26,7 +25,7 @@ fn entries(name: &str, prs: &str, tickets: &'static str) -> (Harness<'static, Ap
     let layout = common::watching::fresh(name);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .build_eframe(move |_cc| App::new(layout, Box::new(fixed)));
     harness.run_steps(3);
     (harness, calls)

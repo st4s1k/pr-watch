@@ -1287,7 +1287,7 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
             let mut harness = Harness::builder()
                 .with_size(eframe::egui::vec2(wide, 120.0))
                 .with_context_setup(move |ctx| {
-                    prw_window::window::Window::setup(ctx);
+                    crate::common::setup(ctx);
                     prw_ui::theme::install(ctx, palette);
                     ctx.all_styles_mut(|style| {
                         if let Some(font) =

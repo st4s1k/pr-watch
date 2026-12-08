@@ -6,7 +6,6 @@ use prw_window::app::App;
 use prw_window::did::DidPanel;
 use prw_window::folds::Folds;
 use prw_window::myprs::{FoldRow, MyPrs, Tell, TellMove, TicketStop};
-use prw_window::window::Window;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -108,7 +107,7 @@ fn picture(file: &str, height: f32, press: impl FnOnce(&mut Harness<'static, App
     let key = data.band.cards[0].key.clone();
     let mut harness = Harness::builder()
         .with_size(eframe::egui::vec2(1600.0, height))
-        .with_context_setup(Window::setup)
+        .with_context_setup(crate::common::setup)
         .with_render_cursor(false)
         .build_eframe(move |_cc| {
             let mut app = App::new(

@@ -44,3 +44,8 @@ Then (2026-11-12 12:25) a chat's session is no longer one of these sessions. It 
 has its own session", its Then of the same time). The guard stays on the plan, build, fix, review, conflict, check
 and watch sessions. For a chat the same program only asks. It answers "ask" for three hard actions and refuses
 nothing.
+Then (2026-12-08) the subtask sorting turn is held too. It is no session, so it gets no guard hook. Claude Code's own
+setting `permissions.blockReadsOutsideWorkingDirectories` refuses its reads outside the state folder, the ticket folder
+and the skill folders. On 2026-12-08 the turn searched the whole home folder for a ticket folder. macOS then asked to
+let PR Watch (Dev) reach Apple Music, Desktop, Documents, Downloads and Photos. A test holds that each Claude start of
+PR Watch carries the guard hook or this block, or is a chat.

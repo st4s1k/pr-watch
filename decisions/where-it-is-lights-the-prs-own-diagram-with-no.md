@@ -44,3 +44,6 @@ The frame "After a review" holds Ready, Author's turn, Approved and the box "Rev
 Why: the maintainer, 2026-11-11 00:45: "stages for other's reviews should be more detailed don't you think?", 00:47
 "yes" to the three-line plan, 01:07 "an in review block like in my prs is enough", 01:43 "Yes, build it" to
 `~/.pr-watch-dev/mockups/review-map-ten/review-map-ten.png`. Also "Keep both" to the frame and the box.
+Then (2026-12-08): the box "Reviewed, nothing open" says the PR's own word, "Reviewed, all handled" or "Reviewed,
+nothing found". Why: the tag and the box name one state with one word. The maintainer chose "All handled" on
+2026-12-08, topic second-ux-sweep.

@@ -273,6 +273,26 @@ fn the_away_notes_file_is_not_listed_as_an_open_topic() {
 }
 
 #[test]
+fn the_agy_handover_note_is_not_listed_as_an_open_topic() {
+    let w = World::new("handover");
+    fs::write(
+        w.tools().join("topics/handover-agy.md"),
+        "# Hand-over to agy\n\nUse this when the Claude week ends.\n",
+    )
+    .unwrap();
+    fs::write(
+        w.tools().join("topics/away.md"),
+        "# away\n\nNotes.\n\nState: open. Opened: 2026-11-06\n",
+    )
+    .unwrap();
+    assert_eq!(
+        list(&open(&w.tools())),
+        "- a: First thing. (open)\n- b: Second thing. (waiting)"
+    );
+    assert!(prw_dev::topics::read(&w.tools(), "handover-agy").is_some());
+}
+
+#[test]
 fn the_list_does_not_say_the_chat_takes_a_name() {
     let w = World::new("noname");
     let text = w.start(r#"{"source":"startup","session_id":"s1"}"#);

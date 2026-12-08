@@ -29,6 +29,7 @@ fn the_sorting_turn_starts_claude_with_telemetry_off() {
             name: "PR Watch · sorting subtasks",
             prompt: "sort PRJ-11",
             folder: &folder,
+            reads: &[],
             flags: &flags,
             limit: Duration::from_secs(30),
         })
@@ -42,6 +43,200 @@ fn the_sorting_turn_starts_claude_with_telemetry_off() {
         .collect();
     assert_eq!(starts.len(), 1, "{starts:?}");
     testkit::assert_quiet_start(&starts[0]);
+}
+
+#[test]
+fn the_sorting_turn_reads_only_its_state_its_tickets_and_its_two_skill_folders() {
+    let s = testkit::Sandbox::answering(&serde_json::json!([]));
+    s.install("fake-tty", "claude");
+    let args = s.root().join("args.jsonl");
+    std::env::set_var("FAKE_TTY_ARGS", &args);
+    let folder = s.root().join("state");
+    let tickets = s.root().join("acme-tickets");
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::create_dir_all(&tickets).unwrap();
+    let flags = ModelFlags::default();
+
+    HostProvider
+        .turn(&Turn {
+            cli: Cli::Claude,
+            name: "PR Watch · sorting subtasks",
+            prompt: "sort PRJ-11",
+            folder: &folder,
+            reads: std::slice::from_ref(&tickets),
+            flags: &flags,
+            limit: Duration::from_secs(30),
+        })
+        .expect("a turn");
+
+    let start: serde_json::Value =
+        serde_json::from_str(std::fs::read_to_string(&args).unwrap().trim()).unwrap();
+    let given: Vec<String> = serde_json::from_value(start["args"].clone()).unwrap();
+    let after = |flag: &str| -> Vec<&str> {
+        given
+            .windows(2)
+            .filter(|pair| pair[0] == flag)
+            .map(|pair| pair[1].as_str())
+            .collect()
+    };
+    let settings: serde_json::Value =
+        serde_json::from_str(after("--settings").first().expect("a --settings")).unwrap();
+    assert_eq!(
+        settings["permissions"]["blockReadsOutsideWorkingDirectories"],
+        true
+    );
+    let skills = s.home().join(".claude").join("skills");
+    let folders: Vec<String> = [
+        folder.clone(),
+        tickets,
+        skills.join("ticket-workflow"),
+        skills.join("prw-ticket-workflow"),
+    ]
+    .iter()
+    .map(|dir| dir.display().to_string())
+    .collect();
+    assert_eq!(after("--add-dir"), folders);
+    let allowed: Vec<&str> = settings["permissions"]["allow"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(serde_json::Value::as_str)
+        .chain(
+            given
+                .iter()
+                .skip_while(|word| *word != "--allowedTools")
+                .skip(1)
+                .take_while(|word| !word.starts_with("--"))
+                .map(String::as_str),
+        )
+        .collect();
+    assert!(allowed.contains(&"Skill"), "{allowed:?}");
+    for bare in ["Read", "Glob", "Grep"] {
+        assert!(!allowed.contains(&bare), "{bare} in {allowed:?}");
+    }
+}
+
+fn body<'a>(text: &'a str, function: &str) -> &'a str {
+    let from = text
+        .find(&format!("fn {function}("))
+        .unwrap_or_else(|| panic!("no fn {function}"));
+    let rest = &text[from..];
+    let to = rest[1..]
+        .find("\n    fn ")
+        .or_else(|| rest[1..].find("\nfn "))
+        .map_or(rest.len(), |at| at + 1);
+    &rest[..to]
+}
+
+fn sources(root: &std::path::Path) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    let mut walk = vec![root.join("crates")];
+    while let Some(dir) = walk.pop() {
+        for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if path.is_dir() && name != "tests" && name != "target" {
+                walk.push(path);
+            } else if path.extension().is_some_and(|end| end == "rs") {
+                let file = path
+                    .strip_prefix(root)
+                    .unwrap_or(&path)
+                    .display()
+                    .to_string();
+                found.push((file, std::fs::read_to_string(&path).unwrap_or_default()));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn every_start_of_claude_carries_the_guard_hook_or_the_read_block_or_is_a_chat() {
+    enum Held {
+        ReadBlock,
+        GuardOrChat {
+            holder: &'static str,
+            function: &'static str,
+        },
+        DevBoardOnly,
+    }
+    let starts = [
+        (
+            "crates/adapters/src/provider.rs",
+            "message",
+            Held::ReadBlock,
+        ),
+        (
+            "crates/adapters/src/provider.rs",
+            "claude_turn",
+            Held::ReadBlock,
+        ),
+        (
+            "crates/core/src/cli/launch.rs",
+            "claude_command",
+            Held::GuardOrChat {
+                holder: "crates/features/sessions/src/launch.rs",
+                function: "settings_json",
+            },
+        ),
+        (
+            "crates/core/src/cli/headless.rs",
+            "claude_args",
+            Held::DevBoardOnly,
+        ),
+    ];
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let all = sources(&root);
+    let text = |file: &str| {
+        &all.iter()
+            .find(|(name, _)| name == file)
+            .unwrap_or_else(|| panic!("no {file}"))
+            .1
+    };
+    let mut found: Vec<&str> = all
+        .iter()
+        .flat_map(|(file, text)| text.matches("\"--permission-mode\"").map(|_| file.as_str()))
+        .collect();
+    found.sort_unstable();
+    let mut listed: Vec<&str> = starts.iter().map(|(file, _, _)| *file).collect();
+    listed.sort_unstable();
+    assert_eq!(found, listed, "a start of Claude is missing from this list");
+    for (file, function, held) in &starts {
+        let start = body(text(file), function);
+        assert!(
+            start.contains("\"--permission-mode\""),
+            "{file}: {function}"
+        );
+        match held {
+            Held::ReadBlock => assert!(
+                start.contains("\"blockReadsOutsideWorkingDirectories\": true"),
+                "{file}: {function} has no read block"
+            ),
+            Held::GuardOrChat { holder, function } => {
+                let settings = body(text(holder), function);
+                for mark in [
+                    "(options.words != Kind::Chat).then(|| self.guard_command(",
+                    "Hooks::claude_events(prw, id.as_str(), guard.as_deref())",
+                ] {
+                    assert!(
+                        settings.contains(mark),
+                        "{holder}: {function} has no {mark}"
+                    );
+                }
+            }
+            Held::DevBoardOnly => {
+                let shipped: Vec<&str> = all
+                    .iter()
+                    .filter(|(name, text)| {
+                        !name.starts_with("crates/core/src/cli/")
+                            && text.contains("RunCommand::Headless(")
+                    })
+                    .map(|(name, _)| name.as_str())
+                    .collect();
+                assert!(shipped.is_empty(), "{shipped:?} start a headless Claude");
+            }
+        }
+    }
 }
 
 #[test]
@@ -80,6 +275,8 @@ fn a_message_runs_the_claude_on_the_path_in_its_folder_with_its_prompt_name_and_
             "dontAsk",
             "--strict-mcp-config",
             "--safe-mode",
+            "--settings",
+            r#"{"permissions":{"blockReadsOutsideWorkingDirectories":true}}"#,
         ]
     );
 }

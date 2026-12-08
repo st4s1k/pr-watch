@@ -824,6 +824,22 @@ mod release_cut {
     }
 
     #[test]
+    fn a_release_commits_what_its_tests_staged() {
+        let w = World::new(CHANGES);
+        let draw = "echo '# drawn' >> bin/build-app.sh && git add bin/build-app.sh";
+        let out = w.release_with(&["v1.1.0", "--no-dmg"], &[("RELEASE_TESTS", draw)]);
+        assert!(out.status.success(), "{}", printed(&out));
+        let files = said(&git(
+            &w.remote,
+            &["show", "--name-only", "--format=%s", "v1.1.0^{commit}"],
+        ));
+        assert!(
+            files.starts_with("Release v1.1.0") && files.contains("bin/build-app.sh"),
+            "{files}"
+        );
+    }
+
+    #[test]
     fn a_release_turns_unreleased_into_the_version_and_is_pushed_tagged_and_published() {
         let w = World::new(CHANGES);
         let out = w.release(&["v1.1.0", "--no-dmg"]);

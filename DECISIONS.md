@@ -294,7 +294,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The usage gate has three modes, one per control: `whole`, `workdays` and `calendar` (2026-11-30).](decisions/the-usage-gate-has-three-modes-whole-workdays-and.md)** — 2026-11-30
 - **[One folder per doc: `docs/<doc>/README.md`, with its pictures beside it; `docs/README.md` lists them.](decisions/one-folder-per-doc-docs-doc-readme-md-with-its.md)** — 2026-10-01
 - **[The README fits on one screen, under 400 words; a task goes on How do I… (`docs/using/how-do-i/`).](decisions/the-readme-fits-on-one-screen-under-400-words-a.md)** — 2026-10-12
-- **[README pictures are retaken at every release, by `bin/release.sh`](decisions/readme-pictures-are-retaken-at-every-release-by.md)** — 2026-09-28
+- **[Docs pictures are redrawn at every release from the window test scenes](decisions/readme-pictures-are-retaken-at-every-release-by.md)** — 2026-09-28
 - **[Every failure goes through one error model: `prwatch.report()`.](decisions/every-failure-goes-through-one-error-model-prwatch.md)** — 2026-09-26
 - **[Error records can be listed and acknowledged from pr-watch-ctl.sh.](decisions/error-records-can-be-listed-and-acknowledged-from.md)** — 2026-10-06
 - **[A session reports a PR Watch problem with one command, and asks nobody.](decisions/a-session-reports-a-pr-watch-problem-with-one.md)** — 2026-10-07

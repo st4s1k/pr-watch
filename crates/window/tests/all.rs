@@ -40,6 +40,7 @@ mod devchatbutton;
 mod devpanes;
 #[cfg(target_os = "macos")]
 mod dock;
+mod docs;
 mod draftbody;
 mod drawlag;
 mod errors;

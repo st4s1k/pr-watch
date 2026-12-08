@@ -1,6 +1,7 @@
 use crate::common;
 
 use common::fixed::*;
+use common::windowed::{render_window, save_window, served, window_served};
 use eframe::egui::os::OperatingSystem;
 use eframe::egui::{Key, Modifiers};
 use egui_kittest::{kittest::Queryable, Harness};
@@ -31,33 +32,11 @@ fn world() -> MyPrs {
     MyPrs::parse(WORLD).expect("valid my-prs world fixture")
 }
 
-fn served(prs: MyPrs, tickets: &'static str, reviews: &'static str) -> Fixed {
-    let mut feed = Fixed::new(prs, tickets, reviews);
-    let panel = prw_window::panel::PanelAnswer::parse(include_str!("worlds/panel.json"));
-    feed.panel = Some(panel.expect("valid panel world fixture"));
-    feed
-}
-
-fn render_window(name: &str, data: MyPrs, select_first: bool, folder: &Path, file: &str) {
-    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
-    let _ = std::fs::remove_file(&layout);
+fn render_world(data: MyPrs, select_first: bool, folder: &Path, file: &str) {
     let first = select_first
         .then(|| data.band.cards.first().map(|c| c.key.clone()))
         .flatten();
-    let feed = served(data, TICKETS_WORLD, REVIEWS_WORLD);
-    let mut harness = Harness::builder()
-        .with_size(eframe::egui::vec2(1600.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .with_render_cursor(false)
-        .build_eframe(move |_cc| {
-            let mut app = App::new(layout, Box::new(feed));
-            app.state.selected = first;
-            app
-        });
-    harness.run_steps(3);
-    let image = harness.render().expect("draw the window");
-    std::fs::create_dir_all(folder).unwrap();
-    image.save(folder.join(file)).unwrap();
+    render_window(window_served(data), first, &folder.join(file));
 }
 
 #[test]
@@ -65,13 +44,7 @@ fn frame_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    render_window(
-        "look-frame.json",
-        world(),
-        true,
-        Path::new(&folder),
-        "frame.png",
-    );
+    render_world(world(), true, Path::new(&folder), "frame.png");
 }
 
 #[test]
@@ -79,13 +52,7 @@ fn my_prs_picture() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
     };
-    render_window(
-        "look-my-prs.json",
-        world(),
-        true,
-        Path::new(&folder),
-        "my-prs.png",
-    );
+    render_world(world(), true, Path::new(&folder), "my-prs.png");
 }
 
 #[test]
@@ -100,13 +67,7 @@ fn my_prs_offline_picture() {
         retry: true,
         spin: false,
     });
-    render_window(
-        "look-my-prs-offline.json",
-        offline,
-        false,
-        Path::new(&folder),
-        "my-prs-offline.png",
-    );
+    render_world(offline, false, Path::new(&folder), "my-prs-offline.png");
 }
 
 #[test]
@@ -116,8 +77,7 @@ fn my_prs_review_running_picture() {
     };
     let running = MyPrs::parse(include_str!("worlds/my-prs-review-running.json"))
         .expect("valid running-review world fixture");
-    render_window(
-        "look-my-prs-review-running.json",
+    render_world(
         running,
         true,
         Path::new(&folder),
@@ -132,13 +92,7 @@ fn my_prs_story_folded_picture() {
     };
     let grouped = MyPrs::parse(include_str!("worlds/my-prs-story-folded.json"))
         .expect("valid grouped world fixture");
-    render_window(
-        "look-my-prs-story-folded.json",
-        grouped,
-        true,
-        Path::new(&folder),
-        "my-prs-story-folded.png",
-    );
+    render_world(grouped, true, Path::new(&folder), "my-prs-story-folded.png");
 }
 
 #[test]
@@ -148,13 +102,7 @@ fn claimed_card_picture() {
     };
     let claimed = MyPrs::parse(include_str!("worlds/my-prs-claimed.json"))
         .expect("valid claimed my-prs fixture");
-    render_window(
-        "look-claimed-card.json",
-        claimed,
-        true,
-        Path::new(&folder),
-        "claimed-card.png",
-    );
+    render_world(claimed, true, Path::new(&folder), "claimed-card.png");
 }
 
 #[test]
@@ -720,9 +668,7 @@ fn keys_window(name: &str) -> Harness<'static, App> {
 }
 
 fn save_picture(harness: &mut Harness<'static, App>, folder: &Path, file: &str) {
-    let image = harness.render().expect("draw the window");
-    std::fs::create_dir_all(folder).unwrap();
-    image.save(folder.join(file)).unwrap();
+    save_window(harness, &folder.join(file));
 }
 
 #[test]
@@ -1467,13 +1413,7 @@ fn myprs_stopped_picture() {
         prs
     };
     let selected = stopped_world().band.cards[0].key.clone();
-    render_window(
-        "myprs-stopped",
-        stopped_world(),
-        true,
-        folder,
-        "myprs-stopped.png",
-    );
+    render_world(stopped_world(), true, folder, "myprs-stopped.png");
 
     let key_narrow = selected.clone();
     let feed_narrow = served(stopped_world(), TICKETS_WORLD, REVIEWS_WORLD);

@@ -3,7 +3,7 @@
 What you see when you open PR Watch, and where each part is explained, with its picture.
 Back to the [README](../../README.md). One task in a line or two: [How do I…](how-do-i/README.md). One optional extra: [the ticket-workflow skill](ticket-workflow/README.md).
 
-![Dashboard: your turn first, then reviews running, then the author's turn](dashboard-all.png)
+![PR Watch's window in the Spring Night theme: the My PRs cards on the left, the selected PR's details on the right](dashboard-all.png)
 
 ## What you see first
 

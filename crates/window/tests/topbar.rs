@@ -296,6 +296,11 @@ fn the_bell_is_crossed_while_notifications_are_off_and_plain_while_on() {
     assert!(!bell_drawn(&mut off, "Bell"), "off: not the plain one");
 }
 
+pub(crate) fn top_of(full: &image::RgbaImage) -> image::RgbaImage {
+    let high = (full.height() * 2 / 5).max(1);
+    image::imageops::crop_imm(full, 0, 0, full.width(), high).to_image()
+}
+
 #[test]
 fn topbar_pictures() {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
@@ -304,11 +309,7 @@ fn topbar_pictures() {
     let folder = std::path::Path::new(&folder);
     let top = |harness: &mut Harness<'static, App>, name: &str| {
         let full = harness.render().expect("draw the window");
-        let high = (full.height() * 2 / 5).max(1);
-        image::imageops::crop_imm(&full, 0, 0, full.width(), high)
-            .to_image()
-            .save(folder.join(name))
-            .unwrap();
+        top_of(&full).save(folder.join(name)).unwrap();
     };
     let (mut harness, _) = open("pictures-every.json", WORLD);
     harness

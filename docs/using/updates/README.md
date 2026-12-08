@@ -54,7 +54,7 @@ reuses a dashboard on older code: it stops that one and starts the new one on th
 
 ## What's new
 
-![What's new after an update: the releases since your version, and Don't show this after updates](updates-whats-new.png)
+![What's new: the version, its date and its changes](updates-whats-new.png)
 
 Click the version button in the top bar to open **What's new** with the current version's notes.
 

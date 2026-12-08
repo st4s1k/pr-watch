@@ -39,6 +39,20 @@ fn note_name(kind: &str, key: &str) -> String {
     format!("note:{kind}:{key}")
 }
 
+fn put_serve(tx: &Transaction, name: &str, value: &str) -> Result<(), Failure> {
+    tx.execute(
+        "INSERT INTO serve (name, value) VALUES (?1, ?2)
+         ON CONFLICT (name) DO UPDATE SET value = excluded.value",
+        params![name, value],
+    )
+    .map(|_| ())
+    .map_err(broken)
+}
+
+pub fn put_note(tx: &Transaction, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
+    put_serve(tx, &note_name(kind, key), value)
+}
+
 pub const READ_FAILING: &str = "read-failing";
 pub const READ_TRIED: &str = "read-tried";
 
@@ -266,12 +280,7 @@ impl<'a> Keep<'a> {
     pub fn serve_put_all(&self, pairs: &[(&str, &str)]) -> Result<(), Failure> {
         self.write(|tx| {
             for (name, value) in pairs {
-                tx.execute(
-                    "INSERT INTO serve (name, value) VALUES (?1, ?2)
-                     ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-                    params![name, value],
-                )
-                .map_err(broken)?;
+                put_serve(tx, name, value)?;
             }
             Ok(())
         })
@@ -427,12 +436,7 @@ impl<'a> Keep<'a> {
             if before.as_deref() == Some(value) {
                 return Ok(None);
             }
-            tx.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)
-                 ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-                params![name, value],
-            )
-            .map_err(broken)?;
+            put_serve(tx, &name, value)?;
             Ok(Some(before))
         })
     }
@@ -447,12 +451,7 @@ impl<'a> Keep<'a> {
             if held {
                 return Ok(false);
             }
-            tx.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)
-                 ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-                params![name, now.to_string()],
-            )
-            .map_err(broken)?;
+            put_serve(tx, &name, &now.to_string())?;
             Ok(true)
         })
     }

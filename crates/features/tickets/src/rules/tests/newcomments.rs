@@ -1,0 +1,118 @@
+use prw_types::clock;
+
+use super::*;
+
+const KEY: &str = "PRJ-2";
+const T0: i64 = 1_762_074_000;
+
+fn comment(id: &str, (account, name): (&str, &str), at: i64, body: &Value) -> Comment {
+    let created = clock::stamp(at).replace('Z', ".000+0000");
+    Comment::from_rest(&json!({"id": id, "created": created,
+        "author": {"accountId": account, "displayName": name}, "body": body}))
+}
+
+fn said(text: &str) -> Value {
+    json!({"type": "doc", "version": 1, "content": [{"type": "paragraph",
+        "content": [{"type": "text", "text": text}]}]})
+}
+
+fn ana(at: i64) -> Comment {
+    comment(
+        "11",
+        ("ana-id", "Ana Lopes"),
+        at,
+        &said("Please look at the null case"),
+    )
+}
+
+fn decide(comments: &[Comment], state: Option<NewComment>) -> Decision {
+    let found: Vec<&Comment> = comments.iter().collect();
+    let me: AccountId = "me-id".parse().unwrap();
+    Seen {
+        key: KEY,
+        updated: "u2",
+        print: &json!({"updated": "u1", "since": T0}),
+        state,
+        version: 3,
+        comments: &found,
+        me: Some(&me),
+        site: "https://j.test",
+        now: T0 + 600,
+    }
+    .decide()
+}
+
+fn moved(event: &'static str) -> Change {
+    Change::Move(Move {
+        tbl: "comment",
+        key: KEY.into(),
+        event,
+        by: Who::Check,
+        why: "a comment on its ticket".into(),
+        job_kind: None,
+        read: 3,
+    })
+}
+
+fn print(since: i64) -> Change {
+    Change::Note {
+        kind: PRINT,
+        key: KEY.into(),
+        value: json!({"updated": "u2", "since": since}),
+    }
+}
+
+#[test]
+fn someone_elses_comment_is_kept_and_turns_the_row_amber() {
+    let decision = decide(&[ana(T0 + 300)], None);
+    let kept = Change::Note {
+        kind: KEPT,
+        key: KEY.into(),
+        value: json!({"id": "11", "who": "Ana Lopes",
+            "url": "https://j.test/browse/PRJ-2?focusedCommentId=11",
+            "at": T0 + 300, "asks": false, "text": "Please look at the null case"}),
+    };
+    assert_eq!(decision.changes, vec![kept, moved("comment"), print(T0)]);
+    assert_eq!(
+        decision.actions,
+        vec![Action::Say("PRJ-2: a new comment of Ana Lopes".into())]
+    );
+}
+
+#[test]
+fn a_mention_says_asks_you() {
+    let ask = comment(
+        "12",
+        ("ana-id", "Ana Lopes"),
+        T0 + 300,
+        &json!({"type": "doc", "version": 1, "content": [{"type": "paragraph", "content": [
+            {"type": "mention", "attrs": {"id": "me-id", "text": "@Me"}},
+            {"type": "text", "text": " can you take this?"}]}]}),
+    );
+    let decision = decide(&[ask], Some(NewComment::New));
+    let Some(Change::Note { value, .. }) = decision.changes.first() else {
+        panic!("{decision:?}");
+    };
+    assert_eq!(value["asks"], json!(true));
+    assert_eq!(decision.actions, Vec::new(), "it is new already");
+}
+
+#[test]
+fn your_newer_comment_clears_it() {
+    let mine = comment("12", ("me-id", "Me"), T0 + 1800, &said("Fixed, thanks"));
+    let decision = decide(&[ana(T0 + 300), mine], Some(NewComment::New));
+    assert_eq!(decision.changes, vec![moved("answer"), print(T0 + 1800)]);
+    assert_eq!(
+        decision.actions,
+        vec![Action::Say(
+            "PRJ-2: your answer cleared the new comment".into()
+        )]
+    );
+}
+
+#[test]
+fn a_comment_before_first_sight_never_counts() {
+    let decision = decide(&[ana(T0 - 3600)], None);
+    assert_eq!(decision.changes, vec![print(T0)]);
+    assert_eq!(decision.actions, Vec::new());
+}

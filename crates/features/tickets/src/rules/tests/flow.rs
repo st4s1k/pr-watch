@@ -1,0 +1,290 @@
+use super::*;
+
+fn pr(merged: bool, closed: bool) -> Pr {
+    Pr {
+        repo: "orders".into(),
+        number: prw_types::PrNumber::new(1),
+        merged,
+        closed,
+    }
+}
+
+fn facts(prs: &[Pr], done: bool) -> Facts<'_> {
+    Facts {
+        mine: true,
+        done,
+        prs,
+        blocker: None,
+        claimed: false,
+        on_it: None,
+        reopened: None,
+        work: WorkFlags {
+            fixing: false,
+            finishes: true,
+            hand: false,
+        },
+        flags: TicketFlags {
+            strayed: false,
+            parts: false,
+        },
+    }
+}
+
+#[test]
+fn a_ticket_at_finishing_with_finish_in_jira_off_goes_on_to_moving_in_jira() {
+    let merged = [pr(true, true)];
+    let mut off = facts(&merged, false);
+    off.work.finishes = false;
+    assert_eq!(
+        off.event(Step::Finishing).map(|(event, _)| event),
+        Some(StepEvent::Delivered)
+    );
+    assert_eq!(off.event(Step::MovingJira), None, "it waits there for Jira");
+}
+
+#[test]
+fn the_prs_decide_the_step_after_pr() {
+    let (open, merged, closed) = (pr(false, false), pr(true, true), pr(false, true));
+    assert_eq!(
+        facts(std::slice::from_ref(&merged), false)
+            .event(Step::Pr)
+            .unwrap()
+            .0,
+        StepEvent::Merged
+    );
+    assert_eq!(
+        facts(std::slice::from_ref(&closed), false)
+            .event(Step::Pr)
+            .unwrap()
+            .0,
+        StepEvent::PrClosed
+    );
+    assert_eq!(
+        facts(&[merged.clone(), open.clone()], false).event(Step::Pr),
+        None
+    );
+    assert_eq!(
+        facts(&[closed], true).event(Step::Pr).unwrap().0,
+        StepEvent::AllMerged
+    );
+    assert_eq!(
+        facts(&[open], true).event(Step::Pr),
+        None,
+        "an open PR is not over"
+    );
+    assert_eq!(
+        facts(&[merged], false).event(Step::Finishing),
+        None,
+        "the session finishes it"
+    );
+    assert_eq!(facts(&[], true).event(Step::Pr), None, "no PR to read");
+    assert_eq!(
+        facts(&[], true).event(Step::Plan).unwrap().0,
+        StepEvent::AllMerged
+    );
+    assert_eq!(facts(&[], true).event(Step::Done), None, "done stays");
+}
+
+#[test]
+fn a_done_ticket_reopened_in_jira_goes_back_to_plan() {
+    let mut reopened = facts(&[], false);
+    assert_eq!(reopened.event(Step::Done), None);
+    reopened.reopened = Some("Jira says Reopened: back to Plan".into());
+    assert_eq!(
+        reopened.event(Step::Done),
+        Some((
+            StepEvent::Reopened,
+            "Jira says Reopened: back to Plan".into()
+        ))
+    );
+    reopened.mine = false;
+    assert_eq!(reopened.event(Step::Done), None, "not yours: it stays done");
+}
+
+#[test]
+fn a_waiting_subtask_goes_on_when_nothing_blocks_it() {
+    let mut waiting = facts(&[], false);
+    assert_eq!(
+        waiting.event(Step::Waits).unwrap().0,
+        StepEvent::SiblingDone
+    );
+    waiting.blocker = Some("ABC-2");
+    assert_eq!(waiting.event(Step::Waits), None);
+}
+
+#[test]
+fn a_waiting_subtask_with_someone_on_it_is_not_yours() {
+    let mut waiting = facts(&[], false);
+    waiting.on_it = Some("ABC-1: on it by hand: orders #138".into());
+    assert_eq!(
+        waiting.event(Step::Waits),
+        Some((StepEvent::OnIt, "ABC-1: on it by hand: orders #138".into()))
+    );
+    assert_eq!(waiting.event(Step::NotYours), None, "and stays there");
+}
+
+#[test]
+fn a_claim_holds_a_ticket_and_its_waiting_subtasks_where_they_are() {
+    let mut claimed = facts(&[], false);
+    claimed.claimed = true;
+    assert_eq!(claimed.event(Step::NotYours), None);
+    assert_eq!(claimed.event(Step::Waits), None);
+}
+
+#[test]
+fn a_ticket_that_is_not_yours_is_left_and_taken_back() {
+    let mut theirs = facts(&[], false);
+    theirs.mine = false;
+    theirs.flags.strayed = true;
+    assert_eq!(theirs.event(Step::Build).unwrap().0, StepEvent::Reassigned);
+    assert_eq!(theirs.event(Step::Done), None);
+    assert_eq!(
+        facts(&[], false).event(Step::NotYours).unwrap().0,
+        StepEvent::BackOnIt
+    );
+}
+
+#[test]
+fn finishing_with_finish_in_jira_off_goes_to_local_work_when_a_part_is_by_hand() {
+    let merged = [pr(true, true)];
+    let mut off = facts(&merged, false);
+    off.work.finishes = false;
+    off.work.hand = true;
+    assert_eq!(
+        off.event(Step::Finishing).map(|(event, _)| event),
+        Some(StepEvent::ByHand)
+    );
+    off.work.hand = false;
+    assert_eq!(
+        off.event(Step::Finishing).map(|(event, _)| event),
+        Some(StepEvent::Delivered)
+    );
+    assert_eq!(
+        off.event(Step::Local),
+        None,
+        "it waits there for its session"
+    );
+}
+
+#[test]
+fn one_not_yours_read_moves_nothing_and_two_move_to_not_yours() {
+    let mut theirs = facts(&[], false);
+    theirs.mine = false;
+    for step in [Step::Build, Step::Test] {
+        assert_eq!(theirs.event(step), None, "{step:?}");
+    }
+    theirs.flags.strayed = true;
+    for step in [Step::Build, Step::Test] {
+        assert_eq!(theirs.event(step).unwrap().0, StepEvent::Reassigned);
+    }
+}
+
+#[test]
+fn back_from_not_yours_with_an_open_pr_of_yours_goes_to_pr() {
+    let mut open = pr(false, false);
+    open.number = prw_types::PrNumber::new(287);
+    assert_eq!(
+        facts(std::slice::from_ref(&open), false).event(Step::NotYours),
+        Some((StepEvent::PrOpened, "a PR of yours is open: #287".into()))
+    );
+    assert_eq!(
+        facts(&[], false).event(Step::NotYours).unwrap().0,
+        StepEvent::BackOnIt
+    );
+    for ended in [pr(true, true), pr(false, true)] {
+        assert_eq!(
+            facts(&[ended], false).event(Step::NotYours).unwrap().0,
+            StepEvent::BackOnIt
+        );
+    }
+}
+
+#[test]
+fn an_open_pr_of_yours_moves_a_working_ticket_to_pr() {
+    let open = [pr(false, false)];
+    for step in [Step::Plan, Step::PlanReady, Step::Build, Step::Test] {
+        assert_eq!(
+            facts(&open, false).event(step).unwrap().0,
+            StepEvent::PrOpened,
+            "{step:?}"
+        );
+        let mut claimed = facts(&open, false);
+        claimed.claimed = true;
+        assert_eq!(claimed.event(step), None, "{step:?} claimed");
+        let mut parts = facts(&open, false);
+        parts.flags.parts = true;
+        assert_eq!(parts.event(step), None, "{step:?} parts");
+    }
+    for step in [Step::Read, Step::Waits] {
+        let event = facts(&open, false).event(step).map(|(event, _)| event);
+        assert_ne!(event, Some(StepEvent::PrOpened), "{step:?}");
+    }
+}
+
+fn stood(step: Step) -> At<'static> {
+    At {
+        key: "PRJ-1",
+        step,
+        version: 7,
+    }
+}
+
+#[test]
+fn a_merged_pr_moves_to_finishing_from_its_read_and_tells_the_session_to_finish() {
+    let merged = [pr(true, true)];
+    let decision = facts(&merged, false).decide(&stood(Step::Pr), &crate::step::table(), false);
+    assert_eq!(
+        decision.changes,
+        vec![Change::Move(Move {
+            tbl: "step",
+            key: "PRJ-1".into(),
+            event: "merged",
+            by: Who::Check,
+            why: "its last PR merged".into(),
+            job_kind: Some(prw_core::session::Kind::Build.word()),
+            read: 7,
+        })]
+    );
+    assert_eq!(
+        decision.actions,
+        vec![
+            Action::Log("PRJ-1: pr → finishing: its last PR merged".into()),
+            Action::TellToFinish
+        ]
+    );
+}
+
+#[test]
+fn a_reopened_ticket_restarts_its_fix_and_a_freed_subtask_begins_its_plan() {
+    let table = crate::step::table();
+    let mut reopened = facts(&[], false);
+    reopened.reopened = Some("Jira says Reopened: back to Plan".into());
+    assert_eq!(
+        reopened
+            .decide(&stood(Step::Done), &table, false)
+            .actions
+            .last(),
+        Some(&Action::RestartFix)
+    );
+    assert_eq!(
+        facts(&[], false)
+            .decide(&stood(Step::Waits), &table, true)
+            .actions
+            .last(),
+        Some(&Action::BeginPlan)
+    );
+}
+
+#[test]
+fn a_sibling_move_waits_for_the_siblings_pass_and_the_rest_for_the_first() {
+    let table = crate::step::table();
+    let merged = [pr(true, true)];
+    assert_eq!(
+        facts(&[], false).decide(&stood(Step::Waits), &table, false),
+        Decision::default()
+    );
+    assert_eq!(
+        facts(&merged, false).decide(&stood(Step::Pr), &table, true),
+        Decision::default()
+    );
+}

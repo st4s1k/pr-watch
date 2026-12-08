@@ -51,6 +51,7 @@ fn row(id: &'static str, kind: &'static str, state: &'static str) -> Row {
 
 fn kept(name: &str, rows: &[Row]) -> (std::path::PathBuf, Connection) {
     let dir = std::env::temp_dir().join(format!("prw-members-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     for (n, one) in rows.iter().enumerate() {
         let at = 100 + i64::try_from(n).unwrap_or(i64::MAX);

@@ -16,6 +16,7 @@ fn a_chat_is_idle_after_thirty_minutes_and_not_before() {
 #[test]
 fn chat_keeps_pasted_tokens_as_typed() {
     let dir = std::env::temp_dir().join(format!("prw-chat-token-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     let state_dir = StateDir::new(&dir);
     let token = "ATATT3xFfGF0abcDEF-secret";
     let request = json!({
@@ -41,6 +42,7 @@ fn chat_keeps_pasted_tokens_as_typed() {
 #[test]
 fn a_chat_with_a_name_arg_names_its_session_so() {
     let dir = std::env::temp_dir().join(format!("prw-chat-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
     let state_dir = StateDir::new(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let conn = store::open(&state_dir.db()).unwrap();

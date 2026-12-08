@@ -4,6 +4,7 @@ use prw_core::cli::provider::MockProvider;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
+use prw_store::pushoutcome::PushOutcome;
 use std::sync::{Arc, Mutex};
 
 #[test]
@@ -307,13 +308,17 @@ fn choose(w: &mut World, sessions: &MockSessions, programs: &MockPrograms, model
     w.chat = Chat::get(&w.conn, &w.chat.id).unwrap();
 }
 
-fn restarting(w: &World, started: &Arc<Mutex<Vec<Vec<String>>>>) -> MockSessions {
+fn claude_installed(w: &World) {
     std::fs::create_dir_all(w.dir.join("home/.local/bin")).unwrap();
     std::fs::write(w.dir.join("home/.local/bin/claude"), "").unwrap();
     std::fs::create_dir_all(w.dir.join("release/skills")).unwrap();
     std::env::set_var("HOME", w.dir.join("home"));
     std::env::set_var("PRW_RELEASE_DIR", w.dir.join("release"));
     std::env::remove_var("CLAUDE_CONFIG_DIR");
+}
+
+fn restarting(w: &World, started: &Arc<Mutex<Vec<Vec<String>>>>) -> MockSessions {
+    claude_installed(w);
     let mut sessions = MockSessions::new();
     sessions.expect_end().returning(|_| Ok(()));
     sessions
@@ -592,4 +597,176 @@ fn a_pick_during_an_approval_wait_leaves_the_reply_and_its_prompt_alone() {
     assert!(w.chat.restart);
     assert_eq!(w.record(MINE).state, "waits_for_approval");
     assert_eq!(w.thread(), [] as [Value; 0]);
+}
+
+const STEP: &str = "I update the PR description after the push.";
+
+fn left_for_after_a_push(w: &mut World) {
+    let fields = json!({"after_push": {"pr": "o/r#1", "since": NOW}});
+    Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "say",
+        STEP,
+        &fields,
+        NOW,
+    )
+    .unwrap();
+}
+
+fn push_ended(w: &World, word: &str, why: &str, at: i64) {
+    let outcome = PushOutcome {
+        at,
+        word: word.into(),
+        why: why.into(),
+        head: if word == "pushed" {
+            "bbbb222cccc".into()
+        } else {
+            String::new()
+        },
+    };
+    outcome.put(&w.conn, "o/r#1").unwrap();
+}
+
+fn swept(w: &mut World, sessions: &MockSessions, now: i64) {
+    ChatSession::sweep(
+        &w.state_dir,
+        sessions,
+        &pruning(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        now,
+    );
+}
+
+fn ended_with_a_step(name: &str) -> World {
+    let mut w = World::new(name);
+    w.live("chat", "ended");
+    Chat::set(&mut w.conn, &w.chat.id, None, "stopped", "").unwrap();
+    left_for_after_a_push(&mut w);
+    talked(&mut w);
+    w
+}
+
+fn first_input_after_two_sweeps(w: &mut World) -> String {
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(w, &started);
+    swept(w, &sessions, NOW + 120);
+    swept(w, &sessions, NOW + 180);
+    let command = started.lock().unwrap().first().cloned();
+    command
+        .and_then(|words| words.last().cloned())
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_step_left_for_after_a_push_starts_the_ended_chat_with_it_when_the_push_lands() {
+    let mut w = ended_with_a_step("afterpush-lands");
+    push_ended(&w, "pushed", "", NOW + 60);
+
+    let input = first_input_after_two_sweeps(&mut w);
+
+    let line = format!(
+        "PR Watch pushed o/r#1 at bbbb222. Do now the step you left for after this push: {STEP}"
+    );
+    assert!(input.ends_with(&line), "{input}");
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+    assert_eq!(
+        w.said("status"),
+        ["PR Watch pushed o/r#1 at bbbb222. Its session does the step left for after the push."]
+    );
+    assert_eq!(w.thread()[0]["fields"]["after_push"], Value::Null);
+}
+
+#[test]
+fn a_step_left_for_after_a_push_tells_the_chat_the_push_was_refused_and_why() {
+    let mut w = ended_with_a_step("afterpush-refused");
+    push_ended(&w, "push_refused", "no fix job runs on o/r#1", NOW + 60);
+
+    let input = first_input_after_two_sweeps(&mut w);
+
+    assert!(
+        input.contains("PR Watch did not push o/r#1: no fix job runs on o/r#1. The step you left"),
+        "{input}"
+    );
+    assert!(input.contains(STEP), "{input}");
+    assert_eq!(
+        w.said("status"),
+        ["PR Watch did not push o/r#1: no fix job runs on o/r#1. The step left for after the push is not done."]
+    );
+}
+
+#[test]
+fn a_push_before_the_step_was_left_wakes_nothing() {
+    let mut w = ended_with_a_step("afterpush-before");
+    push_ended(&w, "pushed", "", NOW - 1);
+
+    swept(&mut w, &MockSessions::new(), NOW + 120);
+
+    assert_eq!(w.said("status"), [] as [String; 0]);
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
+}
+
+#[test]
+fn a_live_chat_hears_the_push_outcome_typed_once() {
+    let mut w = World::new("afterpush-live");
+    w.live("chat", "idle");
+    left_for_after_a_push(&mut w);
+    push_ended(&w, "pushed", "", NOW + 60);
+    let sessions = hears(MINE, "Do now the step you left for after this push", 1);
+
+    swept(&mut w, &sessions, NOW + 120);
+    swept(&mut w, &sessions, NOW + 180);
+
+    assert_eq!(w.thread()[0]["fields"]["after_push"], Value::Null);
+}
+
+#[test]
+fn a_step_whose_session_does_not_start_is_said_once_and_kept() {
+    let mut w = ended_with_a_step("afterpush-nostart");
+    push_ended(&w, "pushed", "", NOW + 60);
+    claude_installed(&w);
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    sessions
+        .expect_start()
+        .times(2)
+        .returning(|_, _, _, _| Err(prw_core::session::StartError::EndedAtOnce("no host".into())));
+
+    swept(&mut w, &sessions, NOW + 120);
+    swept(&mut w, &sessions, NOW + 180);
+
+    let said = w.said("status");
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[1].starts_with("Its session did not start"), "{said:?}");
+    assert_eq!(w.thread()[0]["fields"]["after_push"]["pr"], "o/r#1");
+}
+
+#[test]
+fn a_step_a_live_session_did_not_take_reaches_the_next_session() {
+    let mut w = World::new("afterpush-untaken");
+    w.live("chat", "idle");
+    left_for_after_a_push(&mut w);
+    push_ended(&w, "pushed", "", NOW + 60);
+    let mut deaf = MockSessions::new();
+    deaf.expect_send()
+        .times(2)
+        .returning(|id, _| Err(ClientError::NotRunning(id.to_string())));
+    swept(&mut w, &deaf, NOW + 120);
+    swept(&mut w, &deaf, NOW + 180);
+    let said = w.said("status");
+    assert_eq!(said.len(), 2, "{said:?}");
+    w.conn
+        .execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [MINE])
+        .unwrap();
+
+    let input = first_input_after_two_sweeps(&mut w);
+
+    assert!(input.ends_with(STEP), "{input}");
+    assert_eq!(w.thread()[0]["fields"]["after_push"], Value::Null);
 }

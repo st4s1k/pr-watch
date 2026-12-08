@@ -2,8 +2,10 @@ use prw_action::action::{ChatPost, ChatTool, Parsed};
 use prw_store::chat::{Chat, ENDED};
 use prw_store::store::Connection;
 use prw_types::failure::{usage, Failure};
+use prw_types::prkey::PrKey;
 use serde_json::{json, Map, Value};
 
+use crate::after_push::AFTER_PUSH;
 use crate::ask::Ask;
 use crate::widget::Widget;
 
@@ -14,6 +16,7 @@ pub struct Flags<'a> {
     pub old: Option<&'a str>,
     pub new: Option<&'a str>,
     pub undo: Option<&'a str>,
+    pub after_push: Option<&'a str>,
     pub sources: Vec<&'a str>,
     pub catalog: bool,
 }
@@ -102,6 +105,19 @@ impl<'a> ChatWord<'a> {
         Widget::new(conn, chat, self.now).keep(&lines)
     }
 
+    fn after_push(&self, kind: ChatTool) -> Result<Option<Value>, Failure> {
+        let Some(said) = self.flags.after_push else {
+            return Ok(None);
+        };
+        if kind != ChatTool::Say {
+            return Err(usage("--after-push goes only with say"));
+        }
+        let wrong = || usage(format!("--after-push takes a PR as repo#n, not {said}"));
+        let pr: PrKey = said.parse().map_err(|_| wrong())?;
+        let key = PrKey::new(pr.repo_name().ok_or_else(wrong)?, pr.number());
+        Ok(Some(json!({"pr": key.to_string(), "since": self.now})))
+    }
+
     pub fn run(&self, conn: &mut Connection, said: Parsed<ChatPost>) -> Result<String, Failure> {
         let (me, now) = (self.me, self.now);
         let ChatPost {
@@ -120,6 +136,7 @@ impl<'a> ChatWord<'a> {
             ));
         }
         let kind = kind?;
+        let after_push = self.after_push(kind)?;
         if kind == ChatTool::Widget {
             return self.widget(conn, &chat, text);
         }
@@ -131,6 +148,9 @@ impl<'a> ChatWord<'a> {
             )));
         }
         let mut fields = self.flags.fields();
+        if let Some(left) = after_push {
+            fields.insert(AFTER_PUSH.into(), left);
+        }
         if let Some(path) = fields
             .remove("file")
             .and_then(|path| path.as_str().map(String::from))

@@ -10,6 +10,7 @@ use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PRIVATE, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
+use prw_store::pushoutcome::PushOutcome;
 use prw_types::footer::Footer;
 
 use crate::note::MARKER;
@@ -381,4 +382,49 @@ fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
     assert_eq!(outcome, Outcome::Pushed);
     assert_eq!(world.state(KEY), Pr::InReview);
     assert!(world.written(KEY).is_empty());
+}
+
+#[test]
+fn a_refused_push_keeps_its_outcome_with_the_why() {
+    const REFUSAL: &str = "remote: error: refusing to update a workflow";
+    let mut world = pushing("outcome-refused");
+    quietly(&mut world, &failing(REFUSAL, Ok("aaaa111"))).unwrap();
+    let kept = PushOutcome::of(world.ctx(NOW).conn, KEY);
+    let expected = PushOutcome {
+        at: NOW,
+        word: "push_refused".into(),
+        why: REFUSAL.into(),
+        head: String::new(),
+    };
+    assert_eq!(kept, Some(expected));
+}
+
+#[test]
+fn a_push_that_lands_keeps_its_outcome_with_the_head() {
+    let mut world = pushing("outcome-lands");
+    let git = lands(world.worktree());
+    quietly(&mut world, &git).unwrap();
+    let kept = PushOutcome::of(world.ctx(NOW).conn, KEY);
+    let expected = PushOutcome {
+        at: NOW,
+        word: "pushed".into(),
+        why: String::new(),
+        head: "bbbb222".into(),
+    };
+    assert_eq!(kept, Some(expected));
+}
+
+#[test]
+fn a_push_whose_outcome_is_not_kept_still_ends() {
+    let mut world = pushing("outcome-unwritten");
+    world
+        .conn
+        .execute_batch(
+            "CREATE TRIGGER no_outcome BEFORE INSERT ON serve WHEN NEW.name LIKE '%push-outcome%'
+             BEGIN SELECT RAISE(FAIL, 'disk full'); END;",
+        )
+        .unwrap();
+    let git = lands(world.worktree());
+    quietly(&mut world, &git).unwrap();
+    assert_eq!(world.state(KEY), Pr::InReview);
 }

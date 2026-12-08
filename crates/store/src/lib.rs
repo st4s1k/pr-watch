@@ -15,6 +15,7 @@ mod keepreply;
 pub mod memory;
 pub mod pass;
 pub mod power;
+pub mod pushoutcome;
 pub mod store;
 mod storeerror;
 pub mod story;

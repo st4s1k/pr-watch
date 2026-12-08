@@ -58,6 +58,7 @@ impl ChatWords<'_> {
             old: args.flag("--old"),
             new: args.flag("--new"),
             undo: args.flag("--undo"),
+            after_push: args.flag("--after-push"),
             sources: args.all("--source"),
             catalog: args.has("--catalog"),
         };

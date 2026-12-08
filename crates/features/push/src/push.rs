@@ -30,6 +30,7 @@ use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
+use prw_store::pushoutcome::PushOutcome;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
 
@@ -172,6 +173,16 @@ impl<'a> Push<'a> {
                 let pushed = (outcome == Outcome::Pushed)
                     .then(|| git.head(Path::new(&staged.folder)))
                     .and_then(Result::ok);
+                let why = match &outcome {
+                    Outcome::LeaseLost => {
+                        "someone pushed to the branch meanwhile; the fixes are unstaged"
+                    }
+                    Outcome::Pushed | Outcome::Refused(_) => outcome.reason().unwrap_or_default(),
+                };
+                let head = pushed
+                    .as_ref()
+                    .map_or_else(String::new, ToString::to_string);
+                Self::keep_outcome(ctx, key, outcome.word(), why, head);
                 if let Some(head) = &pushed {
                     let staged_head = staged
                         .head
@@ -256,6 +267,21 @@ impl<'a> Push<'a> {
             }
         };
         Ok((outcome, answer))
+    }
+
+    pub(crate) fn keep_outcome(ctx: &Ctx, key: &str, word: &str, why: &str, head: String) {
+        let outcome = PushOutcome {
+            at: ctx.now,
+            word: word.into(),
+            why: why.into(),
+            head,
+        };
+        if let Err(failed) = outcome.put(ctx.conn, key) {
+            log::action(&format!(
+                "{key}: the push outcome is not kept: {}",
+                failed.line
+            ));
+        }
     }
 
     fn staged_ids(ctx: &Ctx, key: &str) -> Result<Vec<String>, Failure> {

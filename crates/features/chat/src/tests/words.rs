@@ -10,6 +10,7 @@ fn flags() -> Flags<'static> {
         old: None,
         new: None,
         undo: None,
+        after_push: None,
         sources: Vec::new(),
         catalog: false,
     }
@@ -130,4 +131,35 @@ fn a_say_or_ask_with_a_file_and_no_text_is_refused_and_posts_nothing() {
 
     assert_eq!(w.thread(), before);
     assert!(Ask::open(&w.conn, &id, STORY).is_some());
+}
+
+#[test]
+fn after_push_goes_only_with_say_and_a_pr_key() {
+    let mut w = World::new("words-afterpush");
+    let id = w.chat.id.clone();
+    let mut left = |kind: ChatTool, pr: &str| {
+        let flags = Flags {
+            after_push: Some(pr),
+            ..flags()
+        };
+        let said = Ok(ChatPost {
+            chat: &id,
+            kind: Ok(kind),
+            text: Some("Update the description."),
+        });
+        ChatWord::new(flags, "", NOW).run(&mut w.conn, said)
+    };
+
+    let asked = left(ChatTool::Ask, "orders#167").unwrap_err();
+    let unknown = left(ChatTool::Say, "nope").unwrap_err();
+    left(ChatTool::Say, "acme/orders#167").unwrap();
+
+    assert_eq!(asked.line, "--after-push goes only with say");
+    assert_eq!(unknown.line, "--after-push takes a PR as repo#n, not nope");
+    let thread = w.thread();
+    assert_eq!(thread.len(), 1);
+    assert_eq!(
+        thread[0]["fields"]["after_push"],
+        json!({"pr": "orders#167", "since": NOW})
+    );
 }

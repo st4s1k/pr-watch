@@ -119,6 +119,23 @@ impl<'a> Stage<'a> {
         note: Option<&str>,
         review: bool,
     ) -> Result<Staged, Failure> {
+        let staged = self.stage(ctx, state_dir, pr, folder, note, review);
+        if let Some(why) = staged.as_ref().err().filter(|why| why.code == 1) {
+            let key = pr.to_string();
+            Push::keep_outcome(ctx, &key, "push_refused", &why.line, String::new());
+        }
+        staged
+    }
+
+    fn stage(
+        &self,
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        pr: &PrKey,
+        folder: Option<&str>,
+        note: Option<&str>,
+        review: bool,
+    ) -> Result<Staged, Failure> {
         let key = pr.to_string();
         FixSession(&key).takes(ctx, &[Pr::WaitsForGitHub])?;
         let kept = PullRequest::load(ctx, &key)?.into_kept();

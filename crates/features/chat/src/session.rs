@@ -22,6 +22,7 @@ use prw_store::store::{self, Connection};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::after_push::{AfterPush, Due, AFTER_PUSH};
 use crate::ask::Ask;
 use crate::attach::Offered;
 use crate::context::Context;
@@ -122,6 +123,39 @@ impl<'a> ChatSession<'a> {
         }
     }
 
+    fn wake(&self, conn: &mut Connection, due: &Due, now: i64) -> Result<(), Error> {
+        let id = &self.chat.id;
+        if let Some(said) = &due.unsaid {
+            Chat::status(conn, id, &due.thread_line, now);
+            Chat::mark(conn, id, due.n, AFTER_PUSH, said.clone());
+        }
+        let first = due.unsaid.is_some();
+        if Self::live(conn, self.chat).is_some() {
+            self.deliver(conn, &due.session_line).inspect_err(|why| {
+                if first {
+                    let line = format!(
+                        "Its session did not take the step: {why}. PR Watch sends it again."
+                    );
+                    Chat::status(conn, id, &line, now);
+                }
+            })?;
+        } else {
+            self.launch(conn, false, &due.session_line)
+                .inspect_err(|why| {
+                    if first {
+                        self.did_not_start(conn, why, now);
+                    }
+                })?;
+        }
+        Chat::mark(conn, id, due.n, AFTER_PUSH, Value::Null);
+        Ok(())
+    }
+
+    fn did_not_start(&self, conn: &mut Connection, why: &Error, now: i64) {
+        let line = format!("Its session did not start: {why}");
+        Chat::status(conn, &self.chat.id, &line, now);
+    }
+
     fn held(messages: &[Value]) -> impl Iterator<Item = i64> + '_ {
         messages
             .iter()
@@ -129,31 +163,34 @@ impl<'a> ChatSession<'a> {
             .filter_map(|message| message["n"].as_i64())
     }
 
-    fn first_words(&self, conn: &Connection, origin: &Origin, quiet: bool) -> String {
+    fn first_words(&self, conn: &Connection, origin: &Origin, quiet: bool, then: &str) -> String {
         let resumable = self
             .own_ended(conn)
             .is_some_and(|record| record.has_conversation(&origin.folder));
         if quiet && resumable {
-            return String::new();
+            return then.to_string();
         }
         let messages = Chat::messages(conn, &self.chat.id, 0);
         let context =
             Context::of(self.state_dir, self.chat).text(&origin.first, self.card, &messages);
         if quiet {
             format!("{context}{NO_REPLY}")
-        } else {
+        } else if then.is_empty() {
             context
+        } else {
+            format!("{context}\n{then}")
         }
     }
 
     pub fn start(&self, conn: &mut Connection, now: i64) -> Result<bool, Error> {
-        self.launch(conn, false, now)
+        self.launch(conn, false, "")
+            .inspect_err(|why| self.did_not_start(conn, why, now))
     }
 
-    fn launch(&self, conn: &mut Connection, quiet: bool, now: i64) -> Result<bool, Error> {
+    fn launch(&self, conn: &mut Connection, quiet: bool, then: &str) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let origin = Origin::of(state_dir, conn, chat);
-        let input = self.first_words(conn, &origin, quiet);
+        let input = self.first_words(conn, &origin, quiet, then);
         let own = if chat.model.is_empty() && chat.effort.is_empty() {
             Self::model(state_dir, conn, chat).1
         } else {
@@ -187,15 +224,7 @@ impl<'a> ChatSession<'a> {
                 }
                 Ok(matches!(started, Started::Started(_)))
             }
-            Err(why) => {
-                Chat::status(
-                    conn,
-                    &chat.id,
-                    &format!("Its session did not start: {why}"),
-                    now,
-                );
-                Err(why.into())
-            }
+            Err(why) => Err(why.into()),
         }
     }
 
@@ -298,10 +327,14 @@ impl<'a> ChatSession<'a> {
         let quiet = Self::held(&Chat::messages(conn, &chat.id, 0))
             .next()
             .is_none();
-        again.launch(conn, quiet, now).map(|_| ()).or_else(|why| {
-            Chat::set(conn, &chat.id, None, "stopped", "")?;
-            Err(why)
-        })
+        again
+            .launch(conn, quiet, "")
+            .inspect_err(|why| again.did_not_start(conn, why, now))
+            .map(|_| ())
+            .or_else(|why| {
+                Chat::set(conn, &chat.id, None, "stopped", "")?;
+                Err(why)
+            })
     }
 
     pub fn name(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> String {
@@ -542,6 +575,21 @@ impl<'a> ChatSession<'a> {
             };
             if let Err(why) = outcome {
                 log::action(&format!("chat {}: {why}", chat.id));
+            }
+        }
+        for open in Chat::all(conn) {
+            if open.state == ENDED {
+                continue;
+            }
+            for due in AfterPush::due(conn, &open) {
+                let Some(chat) = Chat::get(conn, &open.id) else {
+                    break;
+                };
+                let session =
+                    ChatSession::of(state_dir, sessions, programs, claude, notifier, &chat);
+                if let Err(why) = session.wake(conn, &due, now) {
+                    log::action(&format!("chat {}: {why}", chat.id));
+                }
             }
         }
         Ask::deliver_queued(sessions, conn, now);

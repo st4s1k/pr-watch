@@ -62,19 +62,28 @@ const NEEDS_FIRST: [(LinkSide, &str); 2] = [
     (LinkSide::Outward, "depends on"),
 ];
 
-fn blocked_by(ticket: &Ticket) -> Vec<&str> {
+fn blocked_by(site: &str, ticket: &Ticket) -> Vec<Value> {
     ticket
         .links
         .iter()
+        .filter(|link| link.status_category != DONE)
         .filter_map(|link| {
             NEEDS_FIRST.iter().find_map(|(side, words)| {
-                (link.side == *side
-                    && link.relation.eq_ignore_ascii_case(words)
-                    && link.status_category != DONE)
-                    .then_some(link.key.as_str())
+                (link.side == *side && link.relation.eq_ignore_ascii_case(words)).then(|| {
+                    json!({"key": link.key, "word": words.strip_prefix("is ").unwrap_or(words),
+                        "status": link.status, "url": format!("{site}/browse/{}", link.key)})
+                })
             })
         })
         .collect()
+}
+
+pub fn blockers(row: &Value) -> impl Iterator<Item = &str> {
+    row["blockedBy"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|one| one.as_str().or_else(|| one["key"].as_str()))
 }
 
 fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value {
@@ -100,7 +109,7 @@ fn row(site: &str, ticket: &Ticket, me: Option<&prw_types::AccountId>) -> Value 
         "assignee": assignee.map_or("", |one| one.display_name.as_str()),
         "updated": ticket.updated,
         "mine": assignee.is_some_and(|one| me.is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))),
-        "blockedBy": blocked_by(ticket),
+        "blockedBy": blocked_by(site, ticket),
         "descriptionDoc": ticket.description,
         "components": ticket.components,
     })

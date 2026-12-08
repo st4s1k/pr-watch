@@ -129,6 +129,7 @@ pub struct TicketLink {
     pub side: LinkSide,
     pub relation: String,
     pub key: TicketKey,
+    pub status: String,
     pub status_category: String,
 }
 
@@ -140,14 +141,14 @@ impl TicketLink {
             (LinkSide::Outward, "outward", &link["outwardIssue"])
         };
         let key: TicketKey = other["key"].as_str()?.parse().ok()?;
+        let status = &other["fields"]["status"];
+        let text = |value: &Value| value.as_str().unwrap_or("").to_string();
         Some(Self {
             side,
-            relation: link["type"][kind].as_str().unwrap_or("").to_string(),
+            relation: text(&link["type"][kind]),
             key,
-            status_category: other["fields"]["status"]["statusCategory"]["key"]
-                .as_str()
-                .unwrap_or("")
-                .to_string(),
+            status: text(&status["name"]),
+            status_category: text(&status["statusCategory"]["key"]),
         })
     }
 }

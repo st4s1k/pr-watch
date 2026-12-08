@@ -94,6 +94,10 @@ impl Pr {
         found
     }
 
+    pub(crate) fn short(&self) -> &str {
+        self.repo.rsplit('/').next().unwrap_or_default()
+    }
+
     pub fn open(&self) -> bool {
         !self.merged && !self.closed
     }

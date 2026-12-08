@@ -23,8 +23,12 @@ or title names.
 - A ticket's PRs in two repos (its plan's `Also in:`, each built by a session of PR Watch's) are one group. When the
   plan says one merges first (`Merges first:`), the other's card says *"Waits for web #45 to merge"*, and the wait
   goes by itself once #45 merges ([Merge](#merge)).
-- A ticket with one PR has a story head like any other ticket, with its one PR under it. The PR keeps the ticket key
-  on its second line. There is no **Open in Jira**, because the key's link opens Jira.
+- A ticket with one PR has a story head like any other ticket, with its one PR under it. There is no **Open in Jira**,
+  because the key's link opens Jira.
+- Each PR's number link names its repo (*"ledger #203 ↗"*). Under a ticket's title, the second line leaves the ticket
+  key to that title.
+- In a list narrower than 560 px, a row's state and number link move to its second line, so its title has the first.
+  A link with no room there is left out. **Merged today**'s two links move under its title.
 - A story groups its PRs and subtasks in a tree joined by faint lines with round corners at the last child. Each
   subtask folds to its own PRs.
 - A ticket has its group once it has a PR. After the last merge it stays at *"Moving in Jira"* and says what it waits

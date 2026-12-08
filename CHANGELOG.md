@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every PR row names its repo
+
+- **Changed** On **My PRs**, the number link names the repo (`ledger #203 ↗`). The second line no longer repeats
+  it. Under a ticket title, it leaves out the ticket key too.
+- **Changed** On **My tickets**, a PR row names its repo, such as `ledger #203 · reviewing`.
+- **Changed** In a list under 560 px, a **My PRs** row moves its state and link to line 2. A link with no room is
+  left out. **Merged today** puts its two links under its title.
+
 ### Dialogs end the same way and close from the same X
 - **Changed** Every dialog ends the same way. Cancel comes first, then the main or red button at the right.
 - **Changed** Shut down and Uninstall are red, like the Power button.

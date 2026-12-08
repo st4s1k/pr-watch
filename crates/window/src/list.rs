@@ -8,12 +8,12 @@ use crate::myprs::{Band, Card, Group, MyPrs, Sub};
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::rowactions::Show;
-use crate::rowroom::RowRoom;
+use crate::rowlines::{RowLines, RowStand};
 use crate::state::State;
 use crate::ticketbranch::{Branch, Kid};
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Color32, Frame, Galley, Margin, Pos2, Rect, RichText,
-    ScrollArea, Sense, Stroke, TextFormat, Ui, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
+    Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::controls;
@@ -22,7 +22,6 @@ use prw_ui::parts;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, FoldNote};
-use std::sync::Arc;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum ListAction {
@@ -359,19 +358,9 @@ impl List<'_> {
     }
 
     fn number_width(ui: &Ui, band: &Band) -> f32 {
-        let t = theme::tokens(ui.ctx());
         band.cards
             .iter()
-            .map(|card| {
-                ui.painter()
-                    .layout_no_wrap(
-                        format!("#{} ↗", card.number),
-                        theme::regular(theme::BODY),
-                        t.blue,
-                    )
-                    .size()
-                    .x
-            })
+            .map(|card| RowLines::number_width(ui, card))
             .fold(0.0, f32::max)
     }
 
@@ -545,87 +534,38 @@ impl List<'_> {
         picks.chat(ui, cell, &card.key, || {
             ChatUse::pr(&card.key, card.ticket.as_deref())
         });
-        let right = cell.left() - theme::WIDE_GAP;
-        let left = rect.left() + Self::text_left() + f32::from(level) * theme::TREE_STEP;
-        let link_hovered = Self::number(ui, card, left, cy);
-        let text_left = left + num_w + theme::SMALL_GAP;
-
-        let calls_words = card.calls_words();
-        let calls_full = calls_words.map(|calls| {
-            ui.painter()
-                .layout_no_wrap(calls, theme::semibold(theme::BODY), t.amber)
-        });
-        let calls_w = calls_full.as_ref().map_or(0.0, |full| full.size().x);
-
         let rebase = InPlace::at(pending, Control::Rebase, card.key.as_str());
-        let (state_words, state_colour) = match rebase.words() {
+        let (words, colour) = match rebase.words() {
             Some(words) if rebase.waits() => (words, t.blue.gamma_multiply(theme::BUSY_OPACITY)),
             Some(words) => (words, t.blue),
             None => (card.word.as_str(), card.tone().colour(t)),
         };
-        let has_spinner = card.icon.as_deref() == Some("spinner");
-        let spin_w = if has_spinner {
-            theme::SPINNER_SMALL + theme::SMALL_GAP
-        } else {
-            0.0
+        let lines = RowLines {
+            card,
+            stand: RowStand {
+                words,
+                colour,
+                spins: card.icon.as_deref() == Some("spinner"),
+            },
+            left: rect.left() + Self::text_left() + f32::from(level) * theme::TREE_STEP,
+            right: cell.left() - theme::WIDE_GAP,
+            cy,
+            in_group: level > 0,
         };
-        let state_full = ui.painter().layout_no_wrap(
-            state_words.to_string(),
-            theme::semibold(theme::BODY),
-            state_colour,
-        );
-        let state_w = state_full.size().x;
-        let split = RowRoom {
-            left: text_left,
-            right,
-            calls: calls_w,
-            state: state_w,
-            spin: spin_w,
-        }
-        .split();
-
-        if let Some(full) = calls_full.filter(|_| split.calls.span() > 0.0) {
-            let galley = Self::cut_to(ui, full, t.amber, split.calls.span());
-            let x = split.calls.max - galley.size().x;
-            ui.painter()
-                .galley(Pos2::new(x, cy - galley.size().y / 2.0), galley, t.amber);
-        }
-
-        if split.state.span() > 0.0 {
-            let state_galley = Self::cut_to(ui, state_full, state_colour, split.state.span());
-            let state_x = split.state.max - state_galley.size().x;
-            ui.painter().galley(
-                Pos2::new(state_x, cy - state_galley.size().y / 2.0),
-                state_galley,
-                state_colour,
-            );
-            if has_spinner {
-                let spin_center =
-                    Pos2::new(state_x - theme::SMALL_GAP - theme::SPINNER_SMALL / 2.0, cy);
-                let spin_rect =
-                    Rect::from_center_size(spin_center, egui::Vec2::splat(theme::SPINNER_SMALL));
-                Spin::paint(ui, spin_rect, state_colour);
-            }
-        }
-
-        let room = split.title.span();
-        let half = theme::ROW / 2.0;
-        let title_cut = if room > 0.0 {
-            let cut = Self::title_line(ui, card, text_left, cy - half, room);
-            Self::meta_line(ui, card, text_left, cy + half, room);
-            cut
+        let drawn = if rect.width() < theme::ROW_BREAK {
+            lines.narrow(ui)
         } else {
-            true
+            lines.wide(ui, num_w)
         };
         if is_selected {
             ui.painter()
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.selected));
-        } else if response.hovered() || link_hovered {
+        } else if response.hovered() || drawn.link_hovered {
             ui.painter()
                 .set(bg_slot, egui::Shape::rect_filled(rect, 0.0, t.hover));
         }
 
-        if title_cut {
+        if drawn.title_cut {
             response.on_hover_text(card.title.as_str());
         }
         rect
@@ -638,58 +578,5 @@ impl List<'_> {
             let edge = Rect::from_min_size(rect.min, egui::vec2(theme::CARD_EDGE, rect.height()));
             ui.painter().rect_filled(edge, 0.0, tone.colour(t));
         }
-    }
-
-    fn cut_to(ui: &Ui, full: Arc<Galley>, colour: Color32, room: f32) -> Arc<Galley> {
-        if full.size().x <= room + theme::KIT_STROKE {
-            return full;
-        }
-        let font = theme::semibold(theme::BODY);
-        widgets::truncated(ui, full.text(), font, colour, room)
-    }
-
-    fn number(ui: &mut Ui, card: &Card, left: f32, cy: f32) -> bool {
-        let t = theme::tokens(ui.ctx());
-        let num_galley = ui.painter().layout_no_wrap(
-            format!("#{} ↗", card.number),
-            theme::regular(theme::BODY),
-            t.blue,
-        );
-        let num_pos = Pos2::new(left, cy - num_galley.size().y / 2.0);
-        if card.url.is_empty() {
-            ui.painter().galley(num_pos, num_galley, t.blue);
-            return false;
-        }
-        let num_rect = Rect::from_min_size(num_pos, num_galley.size());
-        let mut child = ui.new_child(
-            egui::UiBuilder::new()
-                .max_rect(num_rect)
-                .id_salt(("pr-link", &card.key)),
-        );
-        child.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
-        controls::web_link(&mut child, num_galley.text(), &card.url);
-        child.ui_contains_pointer()
-    }
-
-    fn title_line(ui: &Ui, card: &Card, left: f32, cy: f32, room: f32) -> bool {
-        let t = theme::tokens(ui.ctx());
-        let title = widgets::truncated(ui, &card.title, theme::semibold(theme::BODY), t.text, room);
-        let cut = title.elided;
-        ui.painter()
-            .galley(Pos2::new(left, cy - title.size().y / 2.0), title, t.text);
-        cut
-    }
-
-    fn meta_line(ui: &Ui, card: &Card, left: f32, cy: f32, room: f32) {
-        let t = theme::tokens(ui.ctx());
-        let words = widgets::truncated(
-            ui,
-            card.second_line(),
-            theme::regular(theme::BODY),
-            t.muted,
-            room,
-        );
-        ui.painter()
-            .galley(Pos2::new(left, cy - words.size().y / 2.0), words, t.muted);
     }
 }

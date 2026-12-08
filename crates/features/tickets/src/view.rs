@@ -131,10 +131,11 @@ impl PrRows<'_> {
         } else {
             ("run", pr.word(self.conn))
         };
+        let named = format!("{} #{}", pr.short(), pr.number);
         let text = if word.is_empty() {
-            format!("PR #{}", pr.number)
+            named
         } else {
-            format!("PR #{} · {word}", pr.number)
+            format!("{named} · {word}")
         };
         json!({"tone": tone, "text": text})
     }

@@ -21,7 +21,29 @@ impl MineScenes {
         all.extend(Self::session());
         all.extend(Self::rows());
         all.extend(Self::history());
+        all.extend(Self::reviewers());
         all
+    }
+
+    fn reviewers() -> Vec<Scene> {
+        vec![
+            Scene::of(
+                "My PRs › Take mira-k off",
+                Pane::List,
+                Worlds::reviewers_asked,
+            )
+            .after(&[ROW])
+            .sends("POST /api/action pr-reviewers"),
+            Scene::of("My PRs › Undo", Pane::List, Worlds::reviewers_asked)
+                .after(&[ROW])
+                .sends("POST /api/action pr-reviewers"),
+            Scene::of("My PRs › + Add", Pane::List, Worlds::reviewers_asked)
+                .after(&[ROW])
+                .shows("Type a login or a group"),
+            Scene::of("My PRs › Ask team-api", Pane::List, Worlds::nobody_asked)
+                .after(&[ROW])
+                .sends("POST /api/action pr-reviewers"),
+        ]
     }
 
     fn bar() -> Vec<Scene> {

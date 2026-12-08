@@ -50,6 +50,25 @@ impl Worlds {
         })
     }
 
+    pub fn reviewers_asked() -> Fixed {
+        Self::mine(|card| {
+            card.reviewers = serde_json::from_value(json!({
+                "people": [{"login": "mira-k", "approved": false}],
+                "off": [{"login": "dan", "at": "13:20"}],
+            }))
+            .ok();
+        })
+    }
+
+    pub fn nobody_asked() -> Fixed {
+        Self::mine(|card| {
+            card.reviewers = serde_json::from_value(json!({
+                "default": {"group": "team-api", "count": 3},
+            }))
+            .ok();
+        })
+    }
+
     pub fn finding_marked() -> Fixed {
         Self::mine(|card| {
             let opens = &mut card.fold.as_mut().expect("a fold").rows[0].opens;

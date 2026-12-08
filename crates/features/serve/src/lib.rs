@@ -28,6 +28,7 @@ mod quit;
 mod reports;
 mod repospress;
 mod restart;
+mod reviewerspress;
 mod reviewpress;
 mod routes;
 mod running;

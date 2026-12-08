@@ -34,6 +34,7 @@ prw_types::worded! {
         PrReady = "pr-ready",
         PrStop = "pr-stop",
         PrResume = "pr-resume",
+        PrReviewers = "pr-reviewers",
         ReviewNow = "review-now",
         PrAutoReview = "pr-auto-review",
         ReviewMine = "review-mine",
@@ -167,9 +168,15 @@ pub enum Button<'a> {
     RevealLog(&'a str),
     RevealLogs,
     SupportBundle,
-    RebaseNow { keys: Vec<&'a str>, ask: bool },
+    RebaseNow {
+        keys: Vec<&'a str>,
+        ask: bool,
+    },
     ConflictSolve(PrKey),
-    CheckRerun { pr: PrKey, check: &'a str },
+    CheckRerun {
+        pr: PrKey,
+        check: &'a str,
+    },
     CheckAgain(PrKey),
     MergeAgain(PrKey),
     TakeWatcher,
@@ -179,6 +186,11 @@ pub enum Button<'a> {
     SessionEnd(&'a str),
     PrStop(PrKey),
     PrResume(PrKey),
+    PrReviewers {
+        pr: PrKey,
+        add: Vec<&'a str>,
+        remove: Vec<&'a str>,
+    },
     Fix(FixButton<'a>),
     Review(ReviewButton<'a>),
     Settings(SettingsButton<'a>),
@@ -242,6 +254,11 @@ impl<'a> Button<'a> {
             ButtonWord::PrReady => Button::Fix(FixButton::MarkReady(pr())),
             ButtonWord::PrStop => Button::PrStop(pr()),
             ButtonWord::PrResume => Button::PrResume(pr()),
+            ButtonWord::PrReviewers => Button::PrReviewers {
+                pr: pr(),
+                add: texts(request, "add").collect(),
+                remove: texts(request, "remove").collect(),
+            },
             ButtonWord::ReviewNow | ButtonWord::ReviewMine => {
                 Button::Review(ReviewButton::Now(pr()))
             }
@@ -401,7 +418,8 @@ impl<'a> Button<'a> {
             | ButtonWord::AtOnce
             | ButtonWord::Interval
             | ButtonWord::Hours
-            | ButtonWord::WhatsNew => Err(wrong()),
+            | ButtonWord::WhatsNew
+            | ButtonWord::PrReviewers => Err(wrong()),
         }
     }
 

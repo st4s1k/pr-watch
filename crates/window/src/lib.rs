@@ -145,6 +145,7 @@ pub mod reposection;
 pub mod repostool;
 pub mod reviewask;
 pub mod reviewdetail;
+pub mod reviewersrow;
 pub mod reviewnow;
 pub mod reviewrow;
 pub mod reviews;

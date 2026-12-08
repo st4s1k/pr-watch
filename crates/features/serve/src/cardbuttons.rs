@@ -8,11 +8,13 @@ use prw_pr::engine::Ctx;
 use prw_reviews::{Close, Found, Press as ReviewPress};
 use prw_settings::switches::Switch;
 use prw_store::caller::Caller;
+use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::app::App;
 use crate::parts::ServeParts;
+use crate::reviewerspress::ReviewersPress;
 
 pub struct CardButtons;
 
@@ -91,6 +93,9 @@ impl CardButtons {
             Button::PrResume(pr) => Some(said(crate::prhold::PrHold::resume(
                 ctx, state_dir, parts, &pr,
             ))),
+            Button::PrReviewers { pr, add, remove } => Some(said(Self::reviewers(
+                ctx, state_dir, parts, &pr, &add, &remove,
+            ))),
             Button::Fix(button) => Some(said(Self::fix(ctx, state_dir, parts, button))),
             Button::Review(button) => Some(Self::review(ctx, state_dir, parts, button)),
             Button::Loop(_)
@@ -118,6 +123,26 @@ impl CardButtons {
             );
             Self::run(&mut ctx, &shared.state_dir, &*shared.parts, button)
         })
+    }
+
+    fn reviewers(
+        ctx: &mut Ctx,
+        state_dir: &StateDir,
+        parts: &dyn ServeParts,
+        pr: &PrKey,
+        add: &[&str],
+        remove: &[&str],
+    ) -> (bool, String) {
+        match (parts.reads_or(), parts.writes_or()) {
+            (Ok(reads), Ok(writes)) => ReviewersPress {
+                settings: &Settings::of(state_dir),
+                account: parts.account(),
+                reads,
+                writes,
+            }
+            .run(ctx, pr, add, remove),
+            (Err(why), _) | (_, Err(why)) => (false, why.to_string()),
+        }
     }
 
     fn fix(

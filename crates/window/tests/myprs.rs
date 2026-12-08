@@ -3647,3 +3647,41 @@ fn detail_fold_shows_asked_words() {
         .iter()
         .any(|text| text.galley.text().contains(said)));
 }
+
+fn reviewers_card() -> Card {
+    let mut card = calm_card("Retry upload on timeout");
+    card.reviewers = serde_json::from_value(serde_json::json!({
+        "people": [{"login": "rex", "approved": true}, {"login": "dee", "approved": false},
+            {"login": "ivy", "approved": false}],
+        "askedLine": "team-api asked 13:12",
+        "off": [{"login": "mira-k", "at": "13:20"}],
+        "groups": [{"name": "team-api", "count": 4, "new": ["mira-k"]},
+            {"name": "team-web", "count": 2, "new": []}],
+    }))
+    .ok();
+    card
+}
+
+fn reviewers_picture(file: &str, add: bool) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = detail_of(reviewers_card(), 720.0);
+    if add {
+        harness.get_by_label("+ Add").click();
+        harness.run();
+    }
+    std::fs::create_dir_all(&folder).unwrap();
+    let image = harness.render().expect("draw the pane");
+    image.save(PathBuf::from(folder).join(file)).unwrap();
+}
+
+#[test]
+fn reviewers_row_picture() {
+    reviewers_picture("reviewers-row.png", false);
+}
+
+#[test]
+fn reviewers_add_picture() {
+    reviewers_picture("reviewers-add.png", true);
+}

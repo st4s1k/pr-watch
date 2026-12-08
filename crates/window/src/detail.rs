@@ -13,6 +13,7 @@ use crate::myprs::{
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
+use crate::reviewersrow::ReviewersRow;
 use crate::rowactions::Show;
 use crate::running::{PrOf, Running};
 use crate::state::State;
@@ -112,6 +113,11 @@ impl Detail<'_> {
                             if let Some(pressed) = Self::fold(ui, card, fold, &mut outs) {
                                 action = Some(pressed);
                             }
+                        }
+                        if let Some(reviewers) = &card.reviewers {
+                            ui.add_space(theme::SECTION_GAP);
+                            let row = ReviewersRow { card, reviewers };
+                            action = row.show(ui, &mut outs).or(action.take());
                         }
                         if !card.plan.is_empty() {
                             ui.add_space(theme::SECTION_GAP);

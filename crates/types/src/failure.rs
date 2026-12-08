@@ -31,6 +31,21 @@ pub fn usage(line: impl std::fmt::Display) -> Failure {
     }
 }
 
+pub const STALE: u8 = 4;
+
+pub fn stale(line: impl std::fmt::Display) -> Failure {
+    Failure {
+        code: STALE,
+        line: line.to_string(),
+    }
+}
+
+impl Failure {
+    pub fn is_stale(&self) -> bool {
+        self.code == STALE
+    }
+}
+
 impl From<NotAKey> for Failure {
     fn from(bad: NotAKey) -> Failure {
         refused(bad.to_string())

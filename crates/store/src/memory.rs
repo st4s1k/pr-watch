@@ -1,6 +1,6 @@
-use rusqlite::{params, Connection, OptionalExtension, Transaction, TransactionBehavior};
+use rusqlite::{params, Connection, OptionalExtension};
 
-use crate::store::broken;
+use crate::store::{broken, Store};
 use prw_core::keymap::KeyMap;
 use prw_types::failure::Failure;
 
@@ -37,15 +37,15 @@ impl<'a> Memory<'a> {
     }
 
     pub fn set(&self, key: &str, value: &str, now: i64) -> Result<(), Failure> {
-        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)
+        Store::shared(self.conn, |tx| {
+            tx.execute(
+                "INSERT INTO memory (key, value, at) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at",
+                params![key, value, now],
+            )
             .map_err(broken)?;
-        tx.execute(
-            "INSERT INTO memory (key, value, at) VALUES (?1, ?2, ?3)
-             ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at",
-            params![key, value, now],
-        )
-        .map_err(broken)?;
-        tx.commit().map_err(broken)
+            Ok(())
+        })
     }
 }
 

@@ -80,30 +80,30 @@ impl<'a> Draft<'a> {
     }
 
     pub fn remove(&mut self) {
-        if let Ok(tx) = store::Store::write(self.conn) {
-            let _ = tx.execute("DELETE FROM drafts WHERE chat = ?1", [self.chat]);
-            let _ = tx.commit();
-        }
+        let chat = self.chat;
+        let _ = store::Store::write(self.conn, |tx| {
+            tx.execute("DELETE FROM drafts WHERE chat = ?1", [chat])
+        });
     }
 
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
         let chat = self.chat;
-        let tx = store::Store::write(self.conn)?;
-        let kept: Option<String> = tx
-            .query_row("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
-                row.get(0)
-            })
-            .optional()?;
-        let mut draft = kept
-            .and_then(|data| serde_json::from_str(&data).ok())
-            .unwrap_or_else(Self::fresh);
-        let answer = change(&mut draft);
-        tx.execute(
-        "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
-        params![chat, draft.to_string()],
-    )?;
-        tx.commit()?;
-        Ok((draft, answer))
+        store::Store::write(self.conn, |tx| {
+            let kept: Option<String> = tx
+                .query_row("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
+                    row.get(0)
+                })
+                .optional()?;
+            let mut draft = kept
+                .and_then(|data| serde_json::from_str(&data).ok())
+                .unwrap_or_else(Self::fresh);
+            let answer = change(&mut draft);
+            tx.execute(
+            "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
+            params![chat, draft.to_string()],
+        )?;
+            Ok((draft, answer))
+        })
     }
 
     pub fn shown(draft: &Value, name: &str) -> String {

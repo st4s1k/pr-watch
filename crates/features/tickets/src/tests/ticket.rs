@@ -278,3 +278,40 @@ fn agy_ticket_prompts_omit_the_prw_skill_prefix() {
         }
     }
 }
+
+#[test]
+fn a_ticket_moved_by_another_writer_is_not_moved_from_an_old_read() {
+    let dir = std::env::temp_dir().join(format!("prw-ticket-stale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    crate::step::register(&mut reg);
+    let call = |event| door::Call {
+        tbl: TABLE,
+        key: "PRJ-1",
+        event,
+        by: "session:PRJ-1-plan",
+        version: None,
+        why: None,
+        job_kind: None,
+    };
+    call("plan").send(&mut conn, &reg, 100).unwrap();
+    let ticket = Ticket::of(&conn, "PRJ-1");
+    call("written").send(&mut conn, &reg, 101).unwrap();
+
+    let moved = ticket.advance(
+        (&mut conn, &reg),
+        (StepEvent::Written, "late"),
+        Who::Session("PRJ-1-plan"),
+        102,
+    );
+
+    assert!(matches!(moved, Err(Error::Stale)), "{moved:?}");
+    let kept = door::Kept::read(&conn, TABLE, "PRJ-1").unwrap().unwrap();
+    assert_eq!(
+        (kept.state.as_str(), kept.version, kept.since),
+        ("plan_ready", 2, 101)
+    );
+    drop(conn);
+    let _ = std::fs::remove_dir_all(dir);
+}

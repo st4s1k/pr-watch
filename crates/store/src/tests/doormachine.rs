@@ -4,6 +4,7 @@ use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
 use prw_core::table::{Limit, Owner, Registry, StateDef, Who};
+use prw_types::failure::Failure;
 
 states!(Light { Off, On, Broken });
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,6 +132,47 @@ fn a_machine_advances_through_the_door_as_the_typed_sender() {
         )
         .unwrap();
     assert_eq!(by, "session:fix-7", "the refused move keeps who sent it");
+    drop(conn);
+    drop(std::fs::remove_dir_all(folder));
+}
+
+#[test]
+fn an_automated_move_with_an_old_version_writes_nothing() {
+    let folder = std::env::temp_dir().join(format!("prw-stale-{}", std::process::id()));
+    let mut conn = store::open(&folder.join("pr-watch.db")).unwrap();
+    let mut reg = Registry::default();
+    reg.add(table_of::<Light>());
+    let read = |conn: &Connection| Machine::<Light>::read(conn, "porch").unwrap();
+    read(&conn)
+        .advance(Flip::Plug, Who::App)
+        .send(&mut conn, &reg, 100)
+        .unwrap();
+    let first = read(&conn);
+    let second = read(&conn);
+    first
+        .advance(Flip::Smash, Who::You)
+        .send(&mut conn, &reg, 101)
+        .unwrap();
+    let moves = |conn: &Connection| -> i64 {
+        conn.query_row("SELECT COUNT(*) FROM moves", [], |row| row.get(0))
+            .unwrap()
+    };
+    let before = moves(&conn);
+
+    let late = second
+        .advance(Flip::Press, Who::You)
+        .send(&mut conn, &reg, 102);
+
+    assert!(
+        late.as_ref().is_err_and(Failure::is_stale),
+        "a stale move is an error its caller sees: {late:?}"
+    );
+    let kept = read(&conn).into_row().unwrap();
+    assert_eq!(
+        (kept.state.as_str(), kept.version, kept.since),
+        ("broken", 2, 101)
+    );
+    assert_eq!(moves(&conn), before, "no move row, not even a refused one");
     drop(conn);
     drop(std::fs::remove_dir_all(folder));
 }

@@ -50,6 +50,7 @@ impl<S: State> Machine<S> {
             event,
             who,
             version: None,
+            read: self.version(),
             why: None,
             job_kind: None,
         }
@@ -62,6 +63,7 @@ pub struct Advance<'a, S: State> {
     event: S::Event,
     who: Who<'a>,
     version: Option<i64>,
+    read: i64,
     why: Option<&'a str>,
     job_kind: Option<&'a str>,
 }
@@ -100,7 +102,10 @@ impl<'a, S: State> Advance<'a, S> {
             why: self.why,
             job_kind: self.job_kind,
         };
-        call.send(conn, reg, now)
+        match self.version {
+            Some(_) => call.send(conn, reg, now),
+            None => call.send_at(conn, reg, now, self.read),
+        }
     }
 }
 

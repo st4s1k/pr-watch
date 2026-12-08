@@ -7,42 +7,38 @@ use prw_core::log;
 use prw_types::failure::Failure;
 
 pub struct Fold<'t> {
-    tx: Transaction<'t>,
+    tx: &'t Transaction<'t>,
 }
 
 impl Fold<'_> {
     pub fn run(conn: &mut Connection, from: &str, to: &str) -> Result<bool, Failure> {
-        let fold = Fold {
-            tx: Store::write(conn).map_err(broken)?,
-        };
-        let kept: i64 = fold
-            .tx
-            .query_row(
-                "SELECT COUNT(*) FROM states WHERE tbl = 'pr' AND key = ?1",
-                [from],
-                |row| row.get(0),
-            )
-            .map_err(broken)?;
+        let folded = Store::write(conn, |tx| Fold { tx }.fold(from, to)).map_err(broken)?;
+        if folded {
+            tracing::info!(target: log::STATE_MACHINE, "pr {from}: folded into {to}");
+        }
+        Ok(folded)
+    }
+
+    fn fold(&self, from: &str, to: &str) -> rusqlite::Result<bool> {
+        let kept: i64 = self.tx.query_row(
+            "SELECT COUNT(*) FROM states WHERE tbl = 'pr' AND key = ?1",
+            [from],
+            |row| row.get(0),
+        )?;
         if kept == 0 {
             return Ok(false);
         }
-        fold.forget_pass(from).map_err(broken)?;
-        let has_row = fold
-            .exists("states WHERE tbl = 'pr' AND key = ?1", to)
-            .map_err(broken)?;
-        if has_row {
-            fold.copy_marks(from, to).map_err(broken)?;
+        self.forget_pass(from)?;
+        if self.exists("states WHERE tbl = 'pr' AND key = ?1", to)? {
+            self.copy_marks(from, to)?;
         } else {
-            fold.rename(from, to).map_err(broken)?;
+            self.rename(from, to)?;
         }
         for table in ["switches", "staged"] {
-            fold.tx
-                .execute(&format!("DELETE FROM {table} WHERE key = ?1"), [from])
-                .map_err(broken)?;
+            self.tx
+                .execute(&format!("DELETE FROM {table} WHERE key = ?1"), [from])?;
         }
-        door::delete_key(&fold.tx, "pr", from).map_err(broken)?;
-        fold.tx.commit().map_err(broken)?;
-        tracing::info!(target: log::STATE_MACHINE, "pr {from}: folded into {to}");
+        door::delete_key(self.tx, "pr", from)?;
         Ok(true)
     }
 

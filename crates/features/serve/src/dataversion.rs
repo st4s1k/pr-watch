@@ -5,7 +5,7 @@ pub struct DataVersion(Connection);
 
 impl DataVersion {
     pub fn open(path: &Path) -> Option<Self> {
-        store::open(path).ok().map(Self)
+        store::read(path).ok().map(Self)
     }
 
     pub fn now(&self) -> i64 {

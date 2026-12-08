@@ -1,12 +1,12 @@
 use crate::common;
 
 use common::watching::{fresh, window, window_on, Watching};
-use eframe::egui::{epaint::Shape, pos2, vec2, Pos2};
+use eframe::egui::{epaint::Shape, pos2, vec2, Pos2, Rect};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
-use prw_ui::theme::Tone;
+use prw_ui::theme::{self, Tone};
 use prw_window::app::App;
 use prw_window::bars::Bars;
 use prw_window::chatstate::ChatUse;
@@ -288,6 +288,134 @@ fn a_dragged_tool_button_names_its_place_and_lands_there() {
     }
 }
 
+fn one_button() -> f32 {
+    theme::TOOL_BUTTON + theme::ICON_BAR_GAP
+}
+
+fn dashes_in(harness: &Harness<'static, App>, spot: Rect) -> usize {
+    let blue = theme::tokens(&harness.ctx).blue;
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter(|clipped| match &clipped.shape {
+            Shape::LineSegment { points, stroke } => {
+                stroke.color == blue && points.iter().all(|p| spot.expand(1.0).contains(*p))
+            }
+            _ => false,
+        })
+        .count()
+}
+
+fn between(harness: &Harness<'static, App>, above: &str, below: &str) -> Pos2 {
+    let above = button_rect(harness, above);
+    let below = button_rect(harness, below);
+    pos2(above.center().x, f32::midpoint(above.bottom(), below.top()))
+}
+
+#[test]
+fn a_dragged_button_opens_a_dashed_gap_where_it_lands() {
+    let mut harness = open();
+    let kept = ["Repos", "Detail", "Review queue", "Chat"];
+    let before = kept.map(|name| button_rect(&harness, name));
+    let from = button_rect(&harness, "Sessions").center();
+    let to = between(&harness, "Detail", "Review queue");
+    drag(&mut harness, from, to);
+    harness.run_steps(4);
+
+    let after = kept.map(|name| button_rect(&harness, name));
+    assert_eq!(after[..2], before[..2], "the buttons before the spot stay");
+    for at in 2..4 {
+        assert_eq!(after[at].top(), before[at].top() + one_button());
+    }
+    assert!(
+        harness
+            .query_all_by_label_contains("Sessions")
+            .all(|node| node.accesskit_node().toggled().is_none()),
+        "the held button left its old place"
+    );
+    assert!(dashes_in(&harness, before[2]) > 8, "a dashed outline");
+
+    harness.drop_at(to);
+    harness.run_steps(4);
+    let tools = &harness.state().frame.right_top.tools;
+    let app_tools: Vec<Tool> = tools.iter().copied().filter(|t| !t.is_dev()).collect();
+    assert_eq!(
+        app_tools[..4],
+        [Tool::Repos, Tool::Detail, Tool::Sessions, Tool::ReviewQueue]
+    );
+    assert_eq!(button_rect(&harness, "Sessions"), before[2]);
+    assert_eq!(dashes_in(&harness, before[2]), 0);
+}
+
+#[test]
+fn a_bottom_group_opens_its_gap_and_the_drop_keeps_that_order() {
+    let mut harness = open();
+    let sessions = button_rect(&harness, "Sessions");
+    let from = button_rect(&harness, "Recent").center();
+    let to = between(&harness, "Sessions", "Logs");
+    drag(&mut harness, from, to);
+    harness.run_steps(4);
+    assert_eq!(
+        button_rect(&harness, "Sessions").top(),
+        sessions.top(),
+        "the gap takes the room the held button left"
+    );
+    let logs = button_rect(&harness, "Logs");
+    let spot = Rect::from_min_max(
+        pos2(logs.left(), logs.top() - one_button()),
+        pos2(logs.right(), logs.top() - theme::ICON_BAR_GAP),
+    );
+    assert!(dashes_in(&harness, spot) > 8, "the gap is above Logs");
+    harness.drop_at(to);
+    harness.run_steps(4);
+    assert_eq!(
+        harness.state().frame.left_bottom.tools[..3],
+        [Tool::Sessions, Tool::Recent, Tool::Logs]
+    );
+}
+
+#[test]
+fn the_gap_follows_the_pointer_and_closes_when_it_leaves_the_bars() {
+    let mut harness = open();
+    let chat = button_rect(&harness, "Chat").top();
+    let queue = button_rect(&harness, "Review queue").top();
+    let from = button_rect(&harness, "Sessions").center();
+    let to = between(&harness, "Detail", "Review queue");
+    drag(&mut harness, from, to);
+    harness.run_steps(4);
+    let lower = pos2(to.x, button_rect(&harness, "Review queue").center().y + 2.0);
+    harness.hover_at(lower);
+    harness.run_steps(4);
+    assert_eq!(button_rect(&harness, "Review queue").top(), queue);
+    assert_eq!(button_rect(&harness, "Chat").top(), chat + one_button());
+
+    harness.hover_at(pos2(700.0, 450.0));
+    harness.run_steps(4);
+    assert_eq!(button_rect(&harness, "Chat").top(), chat);
+}
+
+#[test]
+fn the_buttons_glide_to_the_gap() {
+    let mut harness = open();
+    let chat = button_rect(&harness, "Chat").top();
+    let from = button_rect(&harness, "Sessions").center();
+    let to = between(&harness, "Detail", "Review queue");
+    drag(&mut harness, from, to);
+    harness.run_steps(4);
+    harness.hover_at(pos2(700.0, 450.0));
+    let now = harness.ctx.input(|i| i.time);
+    for frame in 1..=3 {
+        harness.input_mut().time = Some(now + f64::from(frame) * 0.02);
+        harness.step();
+    }
+    let midway = button_rect(&harness, "Chat").top();
+    assert!(
+        midway > chat && midway < chat + one_button(),
+        "Chat is on its way, at {midway}"
+    );
+}
+
 #[test]
 fn a_moved_tool_opens_its_panel_on_its_new_side() {
     let mut harness = open();
@@ -342,6 +470,7 @@ fn drag_picture() {
     let mut harness = open();
     let from = button_rect(&harness, "Sessions").center();
     drag(&mut harness, from, pos2(1380.0, 100.0));
+    harness.run_steps(4);
     harness
         .render()
         .expect("draw the window")

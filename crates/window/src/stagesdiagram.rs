@@ -21,7 +21,6 @@ const KEY_LINE: f32 = 13.0;
 const LABEL_LINE: f32 = 13.0;
 const TAG_X: f32 = 8.0;
 const TAG_Y: f32 = 15.0;
-const ARC: u8 = 5;
 
 #[derive(Clone, Copy)]
 struct Place {
@@ -167,7 +166,7 @@ impl Diagram<'_> {
         painter.rect_filled(rect, radius, t.muted.gamma_multiply(0.05));
         let edge = Stroke::new(place.len(1.2).max(1.0), t.hair);
         painter.extend(Shape::dashed_line(
-            &Self::rounded(rect, radius),
+            &widgets::rounded_path(rect, radius),
             edge,
             place.len(3.0),
             place.len(4.0),
@@ -176,25 +175,6 @@ impl Diagram<'_> {
         let galley = painter.layout_no_wrap(frame.name.clone(), font, t.muted);
         let at = place.at(frame.x, frame.y - 8.0) - Vec2::new(0.0, galley.size().y * BASELINE);
         painter.galley(at, galley, t.muted);
-    }
-
-    fn rounded(rect: Rect, radius: f32) -> Vec<Pos2> {
-        let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
-        let corners = [
-            (rect.right_top() + Vec2::new(-r, r), -FRAC_PI_2),
-            (rect.right_bottom() + Vec2::new(-r, -r), 0.0),
-            (rect.left_bottom() + Vec2::new(r, -r), FRAC_PI_2),
-            (rect.left_top() + Vec2::new(r, r), 2.0 * FRAC_PI_2),
-        ];
-        let mut points = Vec::new();
-        for (centre, from) in corners {
-            for step in 0..=ARC {
-                let angle = from + FRAC_PI_2 * f32::from(step) / f32::from(ARC);
-                points.push(centre + Vec2::new(angle.cos(), angle.sin()) * r);
-            }
-        }
-        points.push(points[0]);
-        points
     }
 
     fn arrow(painter: &egui::Painter, place: &Place, t: &Palette, arrow: &MapArrow) {
@@ -291,7 +271,7 @@ impl Diagram<'_> {
         painter.rect_filled(rect, radius, lit.fill.gamma_multiply(fade));
         if lit.dashed {
             painter.extend(Shape::dashed_line(
-                &Self::rounded(rect, radius),
+                &widgets::rounded_path(rect, radius),
                 stroke,
                 place.len(theme::MAP_DASH),
                 place.len(theme::MAP_GAP),

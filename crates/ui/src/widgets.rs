@@ -4,6 +4,9 @@ use crate::theme::{self, Palette, Tone};
 use egui::{
     self, Align2, Color32, Pos2, Rect, Response, Role, Sense, Shape, Stroke, Ui, WidgetInfo,
 };
+use std::f32::consts::FRAC_PI_2;
+
+const ARC: u8 = 5;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Mark {
@@ -57,6 +60,25 @@ pub fn mark(ui: &Ui, c: Pos2, mark: Mark) {
             p.circle_stroke(c, 3.8, Stroke::new(1.3, t.muted));
         }
     }
+}
+
+pub fn rounded_path(rect: Rect, radius: f32) -> Vec<Pos2> {
+    let r = radius.min(rect.width() / 2.0).min(rect.height() / 2.0);
+    let corners = [
+        (rect.right_top() + egui::vec2(-r, r), -FRAC_PI_2),
+        (rect.right_bottom() + egui::vec2(-r, -r), 0.0),
+        (rect.left_bottom() + egui::vec2(r, -r), FRAC_PI_2),
+        (rect.left_top() + egui::vec2(r, r), 2.0 * FRAC_PI_2),
+    ];
+    let mut points = Vec::new();
+    for (centre, from) in corners {
+        for step in 0..=ARC {
+            let angle = from + FRAC_PI_2 * f32::from(step) / f32::from(ARC);
+            points.push(centre + egui::vec2(angle.cos(), angle.sin()) * r);
+        }
+    }
+    points.push(points[0]);
+    points
 }
 
 pub fn dot(ui: &Ui, c: Pos2, colour: Color32) {

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A dragged tool button shows the spot where it lands
+
+- **Changed** While you drag a tool button over an icon bar, the other buttons move aside.
+  A dashed outline marks the spot where the button lands.
+- **Changed** The gap follows the pointer and closes when the pointer leaves the bars.
+
 ### PR Watch uses much less CPU while nothing changes
 - **Fixed** `prw serve` no longer reads every saved note again for each card, so a refresh costs far less CPU.
 - **Fixed** One refresh reads your open sessions once, and asks `git` once about each session folder.

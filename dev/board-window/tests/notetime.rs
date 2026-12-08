@@ -268,3 +268,54 @@ fn an_echo_a_printf_and_a_sed_insert_with_a_typed_time_are_refused() {
     typed(&format!("sed -i '' '3i\\\n- 22:41 Found\n' {AWAY}"));
     typed(&format!("sed -i '/Found/a - 22:41 Found' {AWAY}"));
 }
+
+const HEADER_TOPIC: &str = "/Users/x/.pr-watch-dev/topics/usage-day-header.md";
+
+fn edit(new: &str) -> Value {
+    json!({"tool_name": "Edit", "tool_input": {"file_path": HEADER_TOPIC, "old_string": "x", "new_string": new}})
+}
+
+fn ahead_of_the_clock(hook: &Value) {
+    assert_eq!(
+        Guard::refusal_at(hook, at(2026, 12, 8, 8, 35)),
+        Some(format!(
+            "topic-time: 2026-12-08 08:45 is later than now (08:35): run `date` first, then {ADVICE}"
+        )),
+        "{hook}"
+    );
+}
+
+#[test]
+fn an_edit_or_a_write_into_a_topic_with_a_time_later_than_the_clock_is_refused() {
+    ahead_of_the_clock(&edit("2026-12-08 08:45."));
+    ahead_of_the_clock(
+        &json!({"tool_name": "Write", "tool_input": {"file_path": HEADER_TOPIC, "content": "# Header\n\nPicked 2026-12-08 08:45."}}),
+    );
+    ahead_of_the_clock(
+        &json!({"toolCall": {"name": "write_file", "args": {"Path": HEADER_TOPIC, "Content": "2026-12-08 08:45."}}}),
+    );
+}
+
+#[test]
+fn an_edit_into_a_topic_with_a_time_at_or_before_the_clock_passes() {
+    let now = at(2026, 12, 8, 8, 35);
+    for text in [
+        "2026-12-08 08:34.",
+        "2026-12-08 08:35.",
+        "2026-12-07 23:59.",
+        "> 2026-12-08 08:45, quoted",
+    ] {
+        assert_eq!(Guard::refusal_at(&edit(text), now), None, "{text}");
+    }
+    let elsewhere = json!({"tool_name": "Write", "tool_input": {"file_path": "/x/notes/a.md", "content": "2026-12-08 08:45."}});
+    assert_eq!(Guard::refusal_at(&elsewhere, now), None);
+}
+
+#[test]
+fn a_printf_append_with_a_time_typed_a_minute_early_is_refused() {
+    let cmd = format!("printf -- '- 08:40 Away: the watch looked\\n' >> {AWAY}");
+    assert_eq!(
+        Guard::refusal_at(&bash(&cmd), datetime(2026, 12, 8, 8, 39, 8, 0)),
+        Some(format!("topic-time: 08:40 is typed by hand: {ADVICE}"))
+    );
+}

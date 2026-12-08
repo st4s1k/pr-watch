@@ -16,7 +16,7 @@ pub const RULES: &[(&str, &str)] = &[
     ("rm-glob", "an rm with a glob and no nullglob: in zsh a glob with no match stops the whole command, and the rest is not removed"),
     ("pipe-exit", "a check piped into tail or head gives tail's exit, so the next step runs even when the check failed: run the check on its own and read its exit, or read $pipestatus[1]"),
     ("note-time", "a note written into dev/topics/ or dev/memory/ with a time more than 5 minutes later than the clock: take the time from `date` in the same command (notetime.rs)"),
-    ("topic-time", "a line added to a file under ~/.pr-watch-dev/topics/ that starts with a time typed by hand: take it from `date` in the same command (notetime.rs)"),
+    ("topic-time", "a line added to a file under ~/.pr-watch-dev/topics/ that starts with a time typed by hand, or an Edit or Write there with a time today later than the clock: take it from `date` (notetime.rs)"),
     ("session-message", "a message to a PR Watch session is held once when the session's own guard refuses a command or path in it (held.rs)"),
 ];
 

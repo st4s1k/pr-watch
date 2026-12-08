@@ -172,13 +172,13 @@ fn kick_spawns_detached_tray_again_child_process() {
     fs::set_permissions(&bin, fs::Permissions::from_mode(0o755)).unwrap();
 
     LaunchAgent::kick(&tools);
-    for _ in 0..80 {
-        if marker.exists() {
-            break;
-        }
+    let want = "tray --again";
+    let read = || fs::read_to_string(&marker).unwrap_or_default();
+    let start = std::time::Instant::now();
+    while read() != want && start.elapsed() < std::time::Duration::from_secs(60) {
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
-    let said = fs::read_to_string(&marker).unwrap_or_default();
+    let said = read();
     let _ = fs::remove_dir_all(&root);
-    assert_eq!(said, "tray --again");
+    assert_eq!(said, want);
 }

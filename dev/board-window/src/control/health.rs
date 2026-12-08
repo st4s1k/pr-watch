@@ -1,5 +1,6 @@
 use super::holds::{Holds, ALL, OFF_WHY, WATCHDOG_KEY};
 use super::runners::{LoopSessions, HEALTH, WATCHDOG};
+use super::serving::Serving;
 use super::worker::{LaneWorker, BUILD_LANES};
 use super::World;
 use crate::buildsdisk::{BuildsDisk, COMPACTED_MARK, WASTE_GB};
@@ -12,6 +13,7 @@ use crate::reader::lanes::{self, stamp_at, text as said};
 use crate::reader::{holds::iso, Kept};
 use jiff::{Timestamp, Zoned};
 use num_traits::ToPrimitive;
+use prw_types::statedir::StateDir;
 use regex::Regex;
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -75,6 +77,7 @@ pub struct Facts {
     pub clone_behind: bool,
     pub agy_telemetry: AgyTelemetry,
     pub sources_out: Option<Timestamp>,
+    pub serve: Serving,
 }
 
 #[derive(Serialize, Clone)]
@@ -617,6 +620,54 @@ impl Facts {
         )]
     }
 
+    pub fn serve_answers(&self) -> Vec<Problem> {
+        let what = match self.serve {
+            Serving::Answers(_) => return vec![],
+            Serving::Silent => "prw serve: does not answer",
+            Serving::Unread => "prw serve: its error list is unreadable",
+        };
+        vec![Problem::new(
+            "serve",
+            what.into(),
+            "dev session",
+            String::new(),
+        )]
+    }
+
+    pub fn app_errors(&self) -> Vec<Problem> {
+        let Serving::Answers(errors) = &self.serve else {
+            return vec![];
+        };
+        let minutes = |e: &Value, name: &str| {
+            e[name]
+                .as_str()
+                .and_then(iso)
+                .map(|at| self.minutes_since(at))
+        };
+        errors
+            .iter()
+            .filter(|e| {
+                e["recoveredAt"].is_null()
+                    && minutes(e, "lastSeen").is_some_and(|m| m < 30.0)
+                    && minutes(e, "failingSince").is_some_and(|m| m > 60.0)
+            })
+            .map(|e| {
+                let said = ["detail", "message"]
+                    .iter()
+                    .filter_map(|name| e[*name].as_str())
+                    .find(|text| !text.is_empty())
+                    .unwrap_or("unknown");
+                let said: String = said.replace('\n', " ").chars().take(120).collect();
+                Problem::new(
+                    "app error",
+                    format!("app error still failing: {said}"),
+                    "dev session",
+                    String::new(),
+                )
+            })
+            .collect()
+    }
+
     pub fn problems(&self) -> Vec<Problem> {
         let rules = [
             Facts::watchdog_looks,
@@ -629,6 +680,8 @@ impl Facts {
             Facts::disk_room,
             Facts::agy_telemetry,
             Facts::sources_run,
+            Facts::serve_answers,
+            Facts::app_errors,
         ];
         rules.iter().flat_map(|rule| rule(self)).collect()
     }
@@ -799,6 +852,9 @@ impl Facts {
                     .unwrap_or_default(),
             ),
             sources_out: Self::read_sources_out(&w.dir(), w.now.timestamp()),
+            serve: StateDir::find(None).map_or(Serving::Silent, |state| {
+                Serving::read(crate::reader::procs::ps().ok().as_deref(), &state)
+            }),
         }
     }
 

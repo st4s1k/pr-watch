@@ -125,34 +125,13 @@ fn claude_recipe_reads_link_and_sends_pasted_code() {
         });
 
     let login = CliLogin::start(&programs, Target::Claude).expect("claude login starts");
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        let state = login.state();
-        if state["link"] == "https://claude.ai/oauth/authorize?code=1" && state["asksCode"] == true
-        {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "timed out waiting for prompt: {state}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_for(&login, "prompt", |state| {
+        state["link"] == "https://claude.ai/oauth/authorize?code=1" && state["asksCode"] == true
+    });
 
     login.send_code("test-code-123").expect("code sent");
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        let state = login.state();
-        if state["done"] == true {
-            assert_eq!(state["ok"], true, "{state}");
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "timed out waiting for exit: {state}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let state = wait_for(&login, "exit", |state| state["done"] == true);
+    assert_eq!(state["ok"], true, "{state}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

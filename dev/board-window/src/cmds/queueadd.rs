@@ -153,7 +153,9 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         if !follows
             .as_ref()
             .is_some_and(|f| match f.split_whitespace().next() {
-                Some(sha) if Checks::is_sha(sha) => q.branch.touched_decisions(sha),
+                Some(sha) if Checks::is_sha(sha.trim_end_matches([',', '.', ';', ':'])) => q
+                    .branch
+                    .touched_decisions(sha.trim_end_matches([',', '.', ';', ':'])),
                 _ => Checks::decisions_has_title(&decisions, f),
             })
         {

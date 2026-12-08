@@ -756,3 +756,50 @@ fn a_dev_tools_bug_goes_to_the_tools_lane_and_app_bugs_refuses_it() {
         assert!(out.starts_with("bugs place"), "{out}{err}");
     }
 }
+
+#[test]
+fn a_note_after_the_follows_title_or_commit_is_allowed() {
+    let w = ready("add-follows-note");
+    let sha = decided(&w);
+    let yes = "Confirmed: the maintainer, 2026-11-09: \"yes\".\n";
+    let try_with = |n: &str, follows: &str| {
+        add(
+            &w,
+            &item(
+                &format!("Item {n}."),
+                "S",
+                "behaviour",
+                &format!("{yes}{follows}\n"),
+            ),
+            &[],
+        )
+    };
+    for (n, follows) in [
+        (
+            "a",
+            "Follows: DECISIONS \"Rule one (2026-11-09).\" Its Then holds this rule.".to_string(),
+        ),
+        (
+            "b",
+            "Follows: DECISIONS \"Rule one (2026-11-09)\". Its Then holds this rule.".to_string(),
+        ),
+        (
+            "c",
+            format!("Follows: DECISIONS {sha}, the Then of today under \"Rule one\"."),
+        ),
+        ("d", format!("Follows: DECISIONS {sha}; a note.")),
+    ] {
+        let got = try_with(n, &follows);
+        assert_eq!(got.0, 0, "{follows}: {}", got.2);
+    }
+    for (n, follows) in [
+        (
+            "e",
+            "Follows: DECISIONS \"Rule two\". Its Then holds this rule.".to_string(),
+        ),
+        ("f", "Follows: DECISIONS 1234567abcdef, a note.".to_string()),
+    ] {
+        let got = try_with(n, &follows);
+        assert_eq!(got.0, 1, "{follows}: {}", got.2);
+    }
+}

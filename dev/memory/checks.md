@@ -192,3 +192,7 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A plain shell calls prw-dev by its path in the repo. | dev/memory/machine-and-tools.md | On 2026-12-08 a call of prw-dev answered "command not found", and the memory note named an app path that is gone. |
 | Before a lesson goes into the save, grep checks.md for its rule. A rule that has a row gets the new case in that row. | dev/memory/checks.md | On 2026-12-08 the settle of dev-tracing saved a second pipe-exit row, though the rule had a row. The next chat merged the two rows by hand. |
 | After dig-add, a Monitor waits for the dig's done line in queue.log, so its pick reaches the maintainer when it lands. | memory only | On 2026-12-08 the dig of dev-speed was done at 19:10. The dev chat saw it at 21:34, only when another agent's report woke it. |
+| A dig's time estimate is a count too, so measure it before a pick rests on it | dev/memory/talking-to-the-maintainer.md | A pick for the interval rested on the dig's 70 s check, and afternoon checks stay near 75 s |
+| A DECISIONS Then with no title change needs no prw-dev run check | dev/memory/checks.md | prw-dev run check ran in the foreground after a Then and was stopped after 2 minutes |
+| Every pick says why it beats the other option and its downside | dev/board-window/src/cmds/mod.rs | Two picks lacked their because and their downside |
+| A topic line takes its time from date | dev/board-window/src/notetime.rs | Times in a topic file were typed by hand |

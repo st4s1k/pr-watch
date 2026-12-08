@@ -61,6 +61,8 @@ struct Fake {
     attach: Attach,
     attached: std::cell::Cell<u32>,
     builds_free: Option<f64>,
+    starts_later: Option<PathBuf>,
+    cwd_reads: std::cell::Cell<u32>,
 }
 
 impl World for Fake {
@@ -137,7 +139,11 @@ impl World for Fake {
         self.procs.clone().map_err(Error::Failed)
     }
     fn cwds(&self) -> Result<Vec<(String, PathBuf)>, Error> {
-        self.cwds.clone().map_err(Error::Failed)
+        let mut cwds = self.cwds.clone().map_err(Error::Failed)?;
+        if self.cwd_reads.replace(self.cwd_reads.get() + 1) > 0 {
+            cwds.extend(self.starts_later.clone().map(|cwd| ("7".into(), cwd)));
+        }
+        Ok(cwds)
     }
     fn free_gb(&self, _at: &Path) -> f64 {
         self.free
@@ -168,6 +174,8 @@ fn idle(hours: u64) -> Fake {
         attach: Attach::Missing,
         attached: std::cell::Cell::default(),
         builds_free: Some(50.0),
+        starts_later: None,
+        cwd_reads: std::cell::Cell::default(),
     }
 }
 
@@ -348,6 +356,24 @@ fn an_ended_worktree_keeps_no_target() {
         "one line per target/, the leftover in its own: {:?}",
         log(&tools)
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_build_that_starts_while_the_net_deletes_keeps_its_folder() {
+    let dir = temp("starts-later");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let first = folder(&work.join("first"));
+    let second = folder(&work.join("second"));
+    let w = Fake {
+        starts_later: Some(fs::canonicalize(&second).unwrap()),
+        ..idle(25)
+    };
+    TargetSweep::net_at(&w, &tools, &[work]);
+    assert!(!first.join("target").exists());
+    assert!(second.join("target").exists());
+    assert!(second.join("dev/board-window/target").exists());
     let _ = fs::remove_dir_all(&dir);
 }
 

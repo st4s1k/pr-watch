@@ -53,6 +53,8 @@ pub mod targetsweep;
 pub mod testsweep;
 pub mod told;
 pub mod toolsflight;
+pub mod trace;
+pub mod tracetally;
 pub mod unpark;
 pub mod usage;
 
@@ -115,6 +117,7 @@ const HELP: &[(&str, &str, &str)] = &[
     ("set-order", "<plan|build> add <source word> | remove|up|down <n>", "the Sources card's Plan order or Build order changed in state/sources.json (the devboard's presses run it); n counts from 1. The source words are api, subscription, antigravity-claude-subscription, antigravity-gemini-subscription, antigravity-claude-api and antigravity-gemini-api."),
     ("source", "<runner|bugs|testfix|tools|refactor> <order|subscription|api|antigravity>", "what a runner's sessions run on, as the board's Settings radio sets it (the maintainer, 2026-10-25); \"runner\" is the feature runner."),
     ("session-size-reminder", "", "the dev session's UserPromptSubmit hook: past 5 MB of transcript it asks the session to save progress and run /handover, again after 5 MB more. Never blocks."),
+    ("trace", "<item|session|sums|slow|tokens> [words] [--day YYYY-MM-DD]", "the dev tools' trace, today's or a kept day's. item <title or id>: that item's spans in start order, with its streams and hooks. session <name|sid>: one session's. sums: count, minutes and fails by lane and step. slow [n]: the n longest spans, 10 by default. tokens: count, M tokens and $ by kind."),
     ("agent-span", "", "the dev chat's SubagentStop hook: one agent span in state/trace.log, with the agent's turns, tokens, cost and time, read from its transcript."),
     ("reply-check", "", "the dev chat's Stop hook: a pick (\"my pick is\") in the last reply needs \"because\" and \"downside\" in its paragraph or the next, else it exits 2 and says what is missing. Never loops: it nudges once."),
     ("chat-room", "", "the dev chat's UserPromptSubmit hook: the week used, the week's line and the room it climbs to the next 07:00, as context on each prompt. While the dev mode is not normal, each prompt also carries the mode line; the first prompt after it returns to normal carries a recap line for the away notes. Never blocks."),
@@ -197,6 +200,7 @@ pub fn run(tools: &Path, args: &[String], board: bool) -> Option<Result<String, 
     let (name, rest) = args.split_first()?;
     let done = match name.as_str() {
         "usage" => usage::World::run(tools, rest),
+        "trace" => trace::TraceViews::run(tools, rest),
         "set-setting" => SetSetting::run(tools, rest, board),
         "side-by-side" => sidebyside::run(tools, rest),
         "set-order" => SetOrder::run(tools, rest, board),

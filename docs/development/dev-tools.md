@@ -159,6 +159,13 @@ from the nearest parent that has them. It rotates with the other logs.
 - `reply` and `agent`: one reply or one agent of the dev chat, with turns, tokens, cost and time from its transcript. The
   `agent` span comes from the SubagentStop hook `prw-dev run agent-span`.
 
+`prw-dev run trace` reads it (`--day YYYY-MM-DD` for a kept day):
+- `item <title or id>`: one item's spans in start order, with its streams and hooks.
+- `session <name or sid>`: one session's spans.
+- `sums`: count, minutes and fails by lane and step.
+- `slow [n]`: the n longest spans, 10 by default.
+- `tokens`: count, tokens and cost by kind.
+
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).

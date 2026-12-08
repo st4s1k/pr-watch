@@ -184,6 +184,7 @@ mod toolsloopreal;
 mod top;
 mod topics;
 mod topicscard;
+mod trace;
 mod tray;
 mod usage;
 mod usagecalendar;

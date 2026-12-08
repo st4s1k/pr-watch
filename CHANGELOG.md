@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Buttons for handover and settle under the prompt
+- **Added** The `ticket-settle` mod shows two buttons under the prompt, `handover` and `settle`, before the usage line.
+  A press does what typing `/handover` or `/settle` does.
+- **Added** The buttons show only where the mod adds both commands. A session PR Watch started shows none.
+
 ### A sent chat message shows at once
 - **Fixed** A chat message shows as "Sending…" the moment you press **Send**, and the box empties. A send that
   fails puts your words back and says why.

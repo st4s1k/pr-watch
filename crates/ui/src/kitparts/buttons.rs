@@ -17,7 +17,8 @@ pub(crate) fn all() -> Vec<Box<dyn Part>> {
         Box::new(MainButtonPart),
         Box::new(LinkPart),
         Box::new(WebLinkPart),
-        Box::new(SmallButtonPart),
+        Box::new(BoxButtonPart),
+        Box::new(DangerButtonPart),
         Box::new(CloseMarkPart),
         Box::new(RowButtonPart),
         Box::new(QuietButtonPart),
@@ -265,15 +266,15 @@ impl Part for ChipPart {
     }
 }
 
-pub struct SmallButtonPart;
+pub struct BoxButtonPart;
 
-impl Part for SmallButtonPart {
+impl Part for BoxButtonPart {
     fn id(&self) -> &'static str {
-        "small-button"
+        "box-button"
     }
 
     fn title(&self) -> &'static str {
-        "Small button"
+        "Box button"
     }
 
     fn kind(&self) -> PartKind {
@@ -281,14 +282,11 @@ impl Part for SmallButtonPart {
     }
 
     fn note(&self) -> &'static str {
-        "The framed egui button and its small form, as dialogs and settings rows draw them."
+        "The framed neutral box, such as Cancel in a dialog's foot."
     }
 
     fn settings(&self) -> Vec<Setting> {
-        vec![
-            Setting::text("words", "Save", "Label of the framed button."),
-            Setting::text("small", "Copy", "Label of the small button."),
-        ]
+        vec![Setting::text("words", "Cancel", "Label of the box.")]
     }
 
     fn states(&self) -> PartStates {
@@ -303,11 +301,51 @@ impl Part for SmallButtonPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let words = fixture.text("words").to_string();
-        let small = fixture.text("small").to_string();
-        ui.horizontal(|ui| {
-            let _ = ui.button(words);
-            let _ = ui.small_button(small);
-        });
+        let _ = controls::box_button(ui, &words);
+    }
+}
+
+pub struct DangerButtonPart;
+
+impl Part for DangerButtonPart {
+    fn id(&self) -> &'static str {
+        "danger-button"
+    }
+
+    fn title(&self) -> &'static str {
+        "Danger button"
+    }
+
+    fn kind(&self) -> PartKind {
+        PartKind::Button
+    }
+
+    fn note(&self) -> &'static str {
+        "The Power look: red words on the soft red fill with a red border."
+    }
+
+    fn made_of(&self) -> &'static [&'static str] {
+        &["icon"]
+    }
+
+    fn settings(&self) -> Vec<Setting> {
+        vec![Setting::text("words", "Shut down", "Label of the press.")]
+    }
+
+    fn states(&self) -> PartStates {
+        PartStates {
+            normal: StateEntry::Shown,
+            hover: StateEntry::Shown,
+            disabled: StateEntry::Shown,
+            busy: StateEntry::Lacks("None. A busy press is disabled and says so in its words."),
+            error: StateEntry::Lacks("None. It is red already."),
+        }
+    }
+
+    fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
+        let words = fixture.text("words").to_string();
+        let icon = Icon::Power.image(theme::ICON);
+        let _ = controls::danger_button(ui, Some(icon), &words);
     }
 }
 
@@ -327,11 +365,11 @@ impl Part for CloseMarkPart {
     }
 
     fn note(&self) -> &'static str {
-        "The one X that closes a tab, a note or a refused word, drawn as an icon button."
+        "The one X that closes a tab, a note, a modal or a refused word."
     }
 
     fn made_of(&self) -> &'static [&'static str] {
-        &["icon-button"]
+        &["icon"]
     }
 
     fn settings(&self) -> Vec<Setting> {
@@ -354,7 +392,7 @@ impl Part for CloseMarkPart {
 
     fn draw(&self, ui: &mut Ui, _state: PartState, fixture: &mut Fixture) {
         let name = fixture.text("name").to_string();
-        let _ = widgets::icon_button(ui, Icon::Cross, &name, false);
+        let _ = controls::close_mark(ui, &name);
     }
 }
 

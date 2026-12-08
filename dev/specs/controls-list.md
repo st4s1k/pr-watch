@@ -24,11 +24,11 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - page only: Coffee, Needs you, the repo tabs, the side column grip, the tour.
 
 ### Notices
-- Pause note, OK (button) · `POST /api/action pause-note-seen` · rust-switch · test: controls · window: Top bar › OK
+- Pause note, Got it (button) · `POST /api/action pause-note-seen` · rust-switch · test: controls · window: Top bar › Got it
 - Pause note, Back to 5m (button) · `POST /api/action interval` `POST /api/action pause-note-seen` · rust-switch · test: controls · window: Top bar › Back to 5 min
 - Banner, Run it from here (button) · `POST /api/action take-watcher` · rust-switch · test: controls · window: Top bar › Run it from here
 - Banner, Open Settings (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Open Settings
-- Provider note, OK (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › OK, provider note · sends POST /api/action provider-note-seen
+- Provider note, Got it (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › Got it, provider note · sends POST /api/action provider-note-seen
 - Provider note, AI provider settings (button) · `POST /api/action provider-note-seen` · rust-switch · test: controls · window: Top bar › AI provider settings · sends POST /api/action provider-note-seen
 
 ### PRs of others (All and the repo tabs)
@@ -290,7 +290,7 @@ Built by part 5 (`prw/tests/status_threads.rs`):
 Built by the switch item:
 - conflict-solve: Solve on a conflict's row (My PRs)
 - hours: the working hours in the interval picker (header)
-- pause-note-seen: OK and Back to on the pause note (header)
+- pause-note-seen: Got it and Back to on the pause note (header)
 - take-watcher: Run it from here on the banner (header)
 - thread-autopush: a PR's own Auto-push switch (My PRs)
 - check-rerun: Re-run on a failing check's row (My PRs, PRs), with ci.failing as rows {name, required, url, at, run}

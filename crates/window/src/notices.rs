@@ -24,11 +24,11 @@ impl Notices<'_> {
             Self::strip(ui, t.raised, |ui| {
                 ui.label(RichText::new(&note.text).color(t.text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("OK").clicked() {
+                    if widgets::link(ui, "Got it", false).clicked() {
                         go = Some(PanelGo::NoteSeen);
                     }
                     if let Some(back) = &note.back {
-                        if ui.button(&back.text).clicked() {
+                        if widgets::link(ui, &back.text, false).clicked() {
                             go = Some(PanelGo::Back(back.seconds));
                         }
                     }
@@ -39,7 +39,7 @@ impl Notices<'_> {
             Self::strip(ui, t.raised, |ui| {
                 ui.label(RichText::new(&note.text).color(t.text));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui.button("OK").clicked() {
+                    if widgets::link(ui, "Got it", false).clicked() {
                         go = Some(PanelGo::ProviderNoteSeen);
                     }
                     if widgets::link(ui, "AI provider settings", false).clicked() {

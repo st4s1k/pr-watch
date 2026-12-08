@@ -94,7 +94,7 @@ impl RulesSection<'_> {
             }
             Self::everyone_table(ui, &view);
             ui.add_space(theme::KIT_SECTION_GAP);
-            if self.state.new_rule.is_none() && ui.button("+ Add rule").clicked() {
+            if self.state.new_rule.is_none() && widgets::link(ui, "+ Add rule", false).clicked() {
                 self.state.new_rule = Some(RuleDraft::default());
             }
         });

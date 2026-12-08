@@ -76,7 +76,7 @@ Their source is "The app's look has one page of rules".
 - **What opens.** A card that waits for you opens by itself, a stopped PR's card too, and a fold you press holds.
 - **A button's look follows its weight**, on every screen. A view has one main action, and it is a filled box.
   Lesser actions are plain blue words. Danger is red. A dialog's foot uses boxes, the main one at the right.
-  See the sheets `main-button`, `link`, `plain-button` and `small-button`.
+  See the sheets `main-button`, `link`, `plain-button`, `box-button`, `danger-button` and `dialog-foot`.
   My tickets keeps Start as its green box. In the window a row's one green box is Start, Resume, Move or Write the
   note; its lesser buttons are blue words, and Stop is the red word that asks first.
 - **Chip, status and switch rules.** `Stages` and action chips use neutral raised outlines with `text` words, separate from blue links. A Jira status paints its kind-coloured dot (`STATUS_DOT_BOX`) beside `text` (or `muted` when done), never bare link blue. Switches draw a 1 px 3:1 outline on all tracks and a `muted` off knob. Tooltips avoid any recorded pane header via `widgets::tooltip` and close on Escape.
@@ -109,10 +109,12 @@ Buttons and links
 - `plain-button`: an icon and words, red for danger.
 - `row-button`: a borderless icon and words button for table rows and menus.
 - `quiet-button`: a compact 22 by 22 icon button with a hover frame.
-- `small-button`: the framed button and its small form.
+- `box-button`: the framed neutral box.
+- `danger-button`: the Power look, red words on the soft red fill with a red border.
+- `dialog-foot`: boxes at the right, Cancel first, the main or red press at the far right. Cancel holds the focus on a danger ask, a question and the update dialog.
 - `walk-button`: a borderless page step.
 - `icon-button`: an icon alone, lit when on or hovered.
-- `close-mark`: the one X.
+- `close-mark`: the one X, `controls::close_mark`.
 - `chat-button`: the button that opens a chat.
 - `stripe-button`: a side bar's tool button, plain and the violet Dev chat.
 - `chip`: the small boxed press, such as Stages.

@@ -144,13 +144,8 @@ impl Look<'_> {
                     |ui| {
                         let width = ui
                             .scope(|ui| {
-                                close = prw_ui::widgets::icon_button(
-                                    ui,
-                                    prw_ui::icons::Icon::Cross,
-                                    &format!("Close {title}"),
-                                    false,
-                                )
-                                .clicked();
+                                close = prw_ui::controls::close_mark(ui, &format!("Close {title}"))
+                                    .clicked();
                                 controls(ui);
                             })
                             .response

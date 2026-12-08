@@ -4,9 +4,8 @@ use crate::tickets::{TicketRow, Tickets};
 use eframe::egui::{
     containers::Sides, Context, Frame, Id, Margin, Modal, RichText, ScrollArea, Ui, Vec2,
 };
-use prw_ui::icons::Icon;
+use prw_ui::controls;
 use prw_ui::theme;
-use prw_ui::widgets;
 
 pub struct ExpandDialog;
 
@@ -50,7 +49,7 @@ impl ExpandDialog {
             ui,
             |ui| TicketBody::key_link(ui, row),
             |ui| {
-                closed = widgets::icon_button(ui, Icon::Cross, "Close the ticket", false).clicked();
+                closed = controls::close_mark(ui, "Close the ticket").clicked();
             },
         );
         ui.separator();

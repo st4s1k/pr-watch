@@ -221,9 +221,7 @@ impl KeysSection<'_> {
                 (false, Some(key)) => (ui.ctx().format_shortcut(&key), t.text),
                 (false, None) => ("No key".to_string(), t.muted),
             };
-            let button = controls::button(RichText::new(face).color(colour))
-                .min_size(vec2(theme::KEY_FACE_WIDTH, theme::ROW))
-                .selected(recording);
+            let button = controls::key_face(face, colour, recording);
             let pressed = ui.add_enabled(!busy, button);
             pressed.widget_info(|| {
                 WidgetInfo::labeled(Role::Button, !busy, format!("Key of {}", act.label()))

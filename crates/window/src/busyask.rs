@@ -1,10 +1,9 @@
 use crate::myprs::null_default;
 use crate::prw::CardAction;
 use eframe::egui::{
-    self, Align, Context, Id, Layout, Modal, RichText, Role, Sense, Stroke, StrokeKind, Ui,
-    WidgetInfo,
+    self, Context, Id, Modal, RichText, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo,
 };
-use prw_ui::question;
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
 use serde::Deserialize;
 
@@ -121,12 +120,14 @@ impl BusyAsk {
         ui.add_space(theme::SMALL_GAP);
         ui.checkbox(&mut self.always, "Do this every time");
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            question::framed(ui);
-            if ui.button("Cancel").clicked() {
-                answer = Answer::Cancel;
-            }
-        });
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel")),
+            presses: &[],
+            first: false,
+        };
+        if foot.show(ui) == Pressed::Cancel {
+            answer = Answer::Cancel;
+        }
         answer
     }
 

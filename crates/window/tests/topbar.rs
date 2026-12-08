@@ -20,7 +20,7 @@ fn running() -> String {
     world.to_string()
 }
 
-fn open(name: &str, world: &str) -> (Harness<'static, App>, Arc<Mutex<Asked>>) {
+pub(crate) fn open(name: &str, world: &str) -> (Harness<'static, App>, Arc<Mutex<Asked>>) {
     prw_types::clock::fix("2026-11-23T12:00:00Z");
     open_over(name, &[world])
 }
@@ -168,10 +168,10 @@ fn the_chip_opens_the_checks_steps_with_their_times_and_the_next_check() {
 }
 
 #[test]
-fn a_pause_note_says_so_and_ok_sends_it_away() {
-    let (mut harness, asked) = open_over("note-ok.json", &[&paused(), WORLD]);
+fn a_pause_note_says_so_and_got_it_sends_it_away() {
+    let (mut harness, asked) = open_over("note-got-it.json", &[&paused(), WORLD]);
     harness.get_by_label_contains("Pause is now Manual");
-    harness.get_by_role_and_label(Role::Button, "OK").click();
+    harness.get_by_role_and_label(Role::Link, "Got it").click();
     harness.run_steps(3);
     assert_eq!(presses(&asked), [PanelPress::PauseNoteSeen]);
     assert!(
@@ -186,7 +186,7 @@ fn a_pause_note_says_so_and_ok_sends_it_away() {
 fn back_to_the_old_interval_sets_it_and_then_the_note_goes() {
     let (mut harness, asked) = open("note-back.json", &paused());
     harness
-        .get_by_role_and_label(Role::Button, "Back to 5 min")
+        .get_by_role_and_label(Role::Link, "Back to 5 min")
         .click();
     harness.run_steps(3);
     assert_eq!(
@@ -199,14 +199,14 @@ fn back_to_the_old_interval_sets_it_and_then_the_note_goes() {
 }
 
 #[test]
-fn a_note_with_no_old_interval_to_go_back_to_has_only_ok() {
+fn a_note_with_no_old_interval_to_go_back_to_has_only_got_it() {
     let world = changed(|world| {
         world["pauseNote"] = serde_json::json!({"text": "Pause is now Manual.", "back": null});
     });
-    let (harness, _) = open("note-only-ok.json", &world);
-    harness.get_by_role_and_label(Role::Button, "OK");
+    let (harness, _) = open("note-only-got-it.json", &world);
+    harness.get_by_role_and_label(Role::Link, "Got it");
     assert!(harness
-        .query_by_role_and_label(Role::Button, "Back to 5 min")
+        .query_by_role_and_label(Role::Link, "Back to 5 min")
         .is_none());
 }
 

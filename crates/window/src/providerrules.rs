@@ -4,6 +4,7 @@ use prw_core::cli::models::Models;
 use prw_core::cli::providerrule::ProviderRule;
 use prw_core::cli::Cli;
 use prw_core::session::Kind;
+use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -165,7 +166,8 @@ impl ProviderRulesSection<'_> {
             } else if is_lit && rule.kind().is_some() {
                 ui.label(RichText::new("already here").color(t.blue));
             }
-            if widgets::link(ui, "×", false).clicked() {
+            let name = format!("Remove provider rule {idx}");
+            if widgets::icon_button(ui, Icon::Cross, &name, false).clicked() {
                 outcome.remove = true;
             }
         });

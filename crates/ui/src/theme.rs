@@ -508,6 +508,7 @@ pub const LANE: f32 = BODY;
 pub const TITLE: f32 = 15.0;
 pub const HEADING: f32 = 15.0;
 pub const ICON: f32 = 15.0;
+pub const CLOSE_MARK: f32 = 14.0;
 pub const CARET: f32 = 16.0;
 pub const PAD: f32 = 8.0;
 pub const SIDEBAR_INDENT: f32 = 30.0;

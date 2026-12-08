@@ -6,6 +6,7 @@ use eframe::egui::{
     vec2, Align, Context, Event, Frame, Id, Image, Layout, Margin, RichText, ScrollArea, Sense,
     Stroke, TextEdit, TextStyle, Ui,
 };
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -171,16 +172,14 @@ impl ChatBox<'_> {
         }
         let (mut closed, mut pick) = (false, false);
         Frame::menu(ui.style()).show(ui, |ui| {
-            if ui
-                .button("Picture or file\u{2026}")
+            if controls::menu_item(ui, "Picture or file\u{2026}")
                 .on_hover_text("a screenshot, a log file")
                 .clicked()
             {
                 pick = true;
                 closed = true;
             }
-            if ui
-                .button("Text\u{2026}")
+            if controls::menu_item(ui, "Text\u{2026}")
                 .on_hover_text("pasted text: a thread, notes, a log")
                 .clicked()
             {
@@ -335,7 +334,7 @@ impl ChatBox<'_> {
                             .inner
                             .clicked();
                         attach = pressed;
-                        if ui.button("Cancel").clicked() {
+                        if widgets::link(ui, "Cancel", false).clicked() {
                             cancel = true;
                         }
                     });

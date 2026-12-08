@@ -1,8 +1,7 @@
 use crate::panelstate::{PanelAsk, PanelGo, PanelState};
 use eframe::egui::{Context, Id, Modal, RichText};
-use prw_ui::controls::{self, Kind};
+use prw_ui::dialogfoot::{self, Foot, Press, Pressed};
 use prw_ui::icons::Icon;
-use prw_ui::question;
 use prw_ui::theme::{self, semibold};
 
 pub struct ShutdownAsk;
@@ -21,26 +20,22 @@ impl ShutdownAsk {
             ui.add_space(theme::ROW_GAP);
             ui.label(RichText::new(sub).color(t.muted));
             ui.add_space(theme::SECTION_GAP);
-            let mut go = None;
-            ui.horizontal_wrapped(|ui| {
-                question::framed(ui);
-                for (words, press, danger) in ask.choices(answer) {
-                    let pressed = if danger {
-                        controls::plain_button(
-                            ui,
-                            Icon::Power.image(theme::ICON),
-                            &words,
-                            Kind::Danger,
-                        )
-                    } else {
-                        ui.button(&words)
-                    };
-                    if pressed.clicked() {
-                        go = Some(press);
-                    }
-                }
-            });
-            go
+            let mut choices = ask.choices(answer);
+            choices.retain(|(_, _, danger)| *danger);
+            let presses: Vec<Press> = choices
+                .iter()
+                .map(|(words, _, _)| Press::danger(words).icon(Icon::Power.image(theme::ICON)))
+                .collect();
+            let foot = Foot {
+                cancel: Some(Press::boxed("Cancel")),
+                presses: &presses,
+                first: dialogfoot::newly_shown(ui, "shutdown"),
+            };
+            match foot.show(ui) {
+                Pressed::Waiting => None,
+                Pressed::Cancel => Some(PanelGo::Cancel),
+                Pressed::Press(at) => choices.get(at).map(|(_, go, _)| go.clone()),
+            }
         });
         match modal.inner {
             None if modal.should_close() => Some(PanelGo::Cancel),

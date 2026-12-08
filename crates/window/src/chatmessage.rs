@@ -230,20 +230,22 @@ impl MessageView<'_> {
                 let picked = ChatSelection::text(ui.ctx());
                 target.context_menu(|ui| {
                     if !picked.is_empty() {
-                        if ui.button("Copy").clicked() {
+                        if controls::menu_item(ui, "Copy").clicked() {
                             ui.ctx().copy_text(picked.clone());
                             ui.close();
                         }
-                        if message.is_the_sessions() && ui.button("Quote").clicked() {
+                        if message.is_the_sessions() && controls::menu_item(ui, "Quote").clicked() {
                             go = Some(MessageGo::Quote(picked.clone()));
                             ui.close();
                         }
                     }
-                    if ui.button("Copy message").clicked() {
+                    if controls::menu_item(ui, "Copy message").clicked() {
                         ui.ctx().copy_text(message.text.clone());
                         ui.close();
                     }
-                    if message.is_the_sessions() && ui.button("Quote message").clicked() {
+                    if message.is_the_sessions()
+                        && controls::menu_item(ui, "Quote message").clicked()
+                    {
                         go = Some(MessageGo::Quote(message.text.clone()));
                         ui.close();
                     }
@@ -289,7 +291,7 @@ impl MessageView<'_> {
                     let pressed = if at == 0 {
                         widgets::main_button(ui, label).clicked()
                     } else {
-                        ui.button(label).clicked()
+                        widgets::link(ui, label, false).clicked()
                     };
                     if pressed {
                         *go = Some(MessageGo::Card(label.clone()));

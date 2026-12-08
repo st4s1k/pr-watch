@@ -8,7 +8,6 @@ use crate::draftrow::DraftRow;
 use crate::picturedialog::PictureDialog;
 use eframe::egui::{Align, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
 use prw_types::clock;
-use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -70,7 +69,9 @@ impl ChatTabView<'_> {
         let clearing = self.state.is_clearing();
         widgets::pending(ui, clearing, |ui| {
             if clearing {
-                return ui.add_enabled(false, controls::button("Clearing\u{2026}"));
+                return ui
+                    .add_enabled_ui(false, |ui| widgets::link(ui, "Clearing\u{2026}", false))
+                    .inner;
             }
             ui.add_enabled_ui(self.state.id.is_some(), |ui| {
                 widgets::icon_button(ui, Icon::CleanUp, "Clear", false)
@@ -88,7 +89,7 @@ impl ChatTabView<'_> {
             Frame::new()
                 .inner_margin(theme::PANE_TIGHT_PAD)
                 .show(ui, |ui| {
-                    if self.state.away && ui.button("\u{2193} new").clicked() {
+                    if self.state.away && widgets::link(ui, "\u{2193} new", false).clicked() {
                         self.state.scroll.down = true;
                     }
                     if self.state.drafts() && self.state.draft.is_shown() {

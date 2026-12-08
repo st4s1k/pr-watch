@@ -299,12 +299,7 @@ impl StatusButton {
                     .color(text_colour),
             );
         }
-        let mut button = prw_ui::controls::button(atoms).frame_when_inactive(open);
-        if open {
-            button = button
-                .fill(t.chrome_active)
-                .stroke(Stroke::new(theme::KIT_STROKE, t.edge));
-        }
+        let button = prw_ui::controls::toggle_face(atoms, open, t);
         let r = ui.add(button);
         r.widget_info(|| WidgetInfo::labeled(Role::Button, true, Self::button_label(count)));
         if !open && !r.clicked() {

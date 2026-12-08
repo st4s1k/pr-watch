@@ -4,6 +4,7 @@ use eframe::egui::{
     Modal, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke, TextFormat, Ui, Vec2, WidgetInfo,
 };
 use egui_extras::{Size, StripBuilder};
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::spin::Spin;
 use prw_ui::theme::{self, Palette, Tone};
@@ -97,8 +98,7 @@ impl DidDialog {
                     );
                 },
                 |ui| {
-                    close =
-                        widgets::icon_button(ui, Icon::Cross, "Close What it did", false).clicked();
+                    close = controls::close_mark(ui, "Close What it did").clicked();
                 },
             );
         close.then_some(Go::Close)

@@ -2,6 +2,7 @@ use crate::panel::{PanelCheck, PanelSpan, PanelStep};
 use eframe::egui::{self, Align, Layout, Rect, RichText, Sense, Ui};
 use prw_ui::controls;
 use prw_ui::theme::{self, Tone};
+use prw_ui::widgets;
 
 pub struct CheckSteps<'a> {
     pub check: &'a PanelCheck,
@@ -39,7 +40,8 @@ impl CheckSteps<'_> {
             ui.label(RichText::new(&self.check.foot).color(t.muted));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 now = ui
-                    .add_enabled(!self.checking, controls::button("Check now"))
+                    .add_enabled_ui(!self.checking, |ui| widgets::main_button(ui, "Check now"))
+                    .inner
                     .clicked();
             });
         });

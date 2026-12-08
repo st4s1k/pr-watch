@@ -5,6 +5,7 @@ use eframe::egui::{RichText, TextEdit, Ui};
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette};
+use prw_ui::widgets;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -273,7 +274,8 @@ impl JiraSection<'_> {
                 });
             }
             if ui
-                .add_enabled(!busy, controls::button(RichText::new("Save").color(t.text)))
+                .add_enabled_ui(!busy, |ui| widgets::main_button(ui, "Save"))
+                .inner
                 .clicked()
             {
                 asks.push(SettingsAsk::SaveJiraLogin {

@@ -1,7 +1,6 @@
 use crate::myprs::null_default;
-use eframe::egui::{vec2, Popup, RichText, Ui};
+use eframe::egui::{Popup, RichText, Ui};
 use prw_ui::controls;
-use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
 use serde::Deserialize;
@@ -81,13 +80,8 @@ impl ChatModelPicker<'_> {
             return None;
         }
         let t = theme::tokens(ui.ctx());
-        let words = RichText::new(face).color(t.muted);
-        let chevron = Icon::Down.image(theme::ICON);
-        let button = controls::button((words, chevron))
-            .image_tint_follows_text_color(true)
-            .truncate()
-            .frame_when_inactive(theme::forced_hover(ui.ctx()))
-            .min_size(vec2(theme::NO_GAP, theme::COMPOSER_BUTTON.y));
+        let button =
+            controls::chevron_face(face, t).frame_when_inactive(theme::forced_hover(ui.ctx()));
         let mut response = widgets::pending(ui, self.waits, |ui| ui.add(button));
         response = response.accessible_name(face);
         if self.busy || self.model.restart {

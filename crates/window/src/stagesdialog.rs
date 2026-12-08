@@ -7,6 +7,7 @@ use eframe::egui::{
     Modal, Panel, RichText, ScrollArea, Sense, TextFormat, Ui, Vec2,
 };
 use egui_extras::{Size, StripBuilder};
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone};
 use prw_ui::widgets::{self, Mark};
@@ -102,7 +103,7 @@ impl StagesDialog {
                         .color(t.text),
                 );
             },
-            |ui| close = widgets::icon_button(ui, Icon::Cross, "Close Stages", false).clicked(),
+            |ui| close = controls::close_mark(ui, "Close Stages").clicked(),
         );
         match (close, back) {
             (true, _) => Some(Go::Close),

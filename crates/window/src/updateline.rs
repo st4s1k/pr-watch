@@ -2,12 +2,12 @@ use crate::chattext::{ChatText, ChatView};
 use crate::myprs::null_default;
 use crate::prw::Prw;
 use eframe::egui::{
-    self, text::LayoutJob, Align, Context, Frame, Id, Layout, Margin, Modal, RichText, Role,
-    ScrollArea, Sense, Ui, WidgetInfo,
+    self, text::LayoutJob, Context, Frame, Id, Margin, Modal, RichText, Role, ScrollArea, Sense,
+    Ui, WidgetInfo,
 };
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
 use serde::Deserialize;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -347,29 +347,21 @@ impl UpdateDialog {
     }
 
     fn foot(ui: &mut Ui, install: &Install, first: bool) -> Answer {
-        let mut answer = Answer::Waiting;
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| match install {
-            Install::Idle => {
-                if widgets::main_button(ui, "Update now").clicked() {
-                    answer = Answer::UpdateNow;
-                }
-                prw_ui::question::framed(ui);
-                let cancel = ui.button("Cancel");
-                if first {
-                    cancel.request_focus();
-                }
-                if cancel.clicked() {
-                    answer = Answer::Close;
-                }
-            }
-            Install::Running(_) => {}
-            Install::Done(_) => {
-                prw_ui::question::framed(ui);
-                if ui.button("Done").clicked() {
-                    answer = Answer::Close;
-                }
-            }
-        });
-        answer
+        let update = [Press::main("Update now")];
+        let (cancel, presses, answer): (_, &[Press], _) = match install {
+            Install::Idle => ("Cancel", &update, Answer::UpdateNow),
+            Install::Running(_) => return Answer::Waiting,
+            Install::Done(_) => ("Done", &[], Answer::Close),
+        };
+        let foot = Foot {
+            cancel: Some(Press::boxed(cancel)),
+            presses,
+            first: first && matches!(install, Install::Idle),
+        };
+        match foot.show_holding_cancel(ui) {
+            Pressed::Press(_) => answer,
+            Pressed::Cancel => Answer::Close,
+            Pressed::Waiting => Answer::Waiting,
+        }
     }
 }

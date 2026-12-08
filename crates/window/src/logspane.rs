@@ -217,7 +217,11 @@ impl LogsPane<'_> {
         let follow = self.state.follow();
         if follow.older {
             ui.add_space(theme::ROW_GAP);
-            let button = ui.add_enabled(!follow.is_reading(), controls::button("Show older"));
+            let button = ui
+                .add_enabled_ui(!follow.is_reading(), |ui| {
+                    widgets::link(ui, "Show older", false)
+                })
+                .inner;
             if button.clicked() {
                 *go = Some(LogsGo::Older);
             }

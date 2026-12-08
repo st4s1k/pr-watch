@@ -38,6 +38,7 @@ mod devchat;
 mod devchatbutton;
 #[cfg(feature = "dev")]
 mod devpanes;
+mod dialogfoot;
 #[cfg(target_os = "macos")]
 mod dock;
 mod docs;

@@ -364,6 +364,18 @@ of a process's short name, so `top` shows `pr-watch-sessio`; `ps -f` shows it wh
 
 Each adapter has its stand-in, and every item's tests run on all three systems after each release.
 
+A message to a Claude session has no adapter. Claude Code carries it over a Unix socket on macOS and Linux, WSL 2
+included, and over a named pipe on native Windows. PR Watch's messenger only uses Claude Code's `SendMessage`
+(`crates/features/sessions/src/messenger.rs`). A session inside WSL 2 cannot reach a native Windows session, so PR
+Watch runs on the same side as its sessions. The Windows work starts with two steps on the Windows PC:
+
+- Check that the messenger reaches a session's named pipe. It sends to `uds:` and the path in `messagingSocketPath`.
+  The session's `/status` shows its own address in the Peer address row.
+- Move `Computer::alive` (`crates/types/src/computer.rs`) to the sysinfo row above. Today it answers true for every
+  pid on Windows.
+
+Source: Claude Code's page on cross-session messaging, read 2026-12-08.
+
 ## Logs
 
 - One line per event, `<YYYY-MM-DDTHH:MM:SSZ> <one line, at most 1000 characters>`, through tracing. Spans carry the

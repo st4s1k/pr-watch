@@ -11,7 +11,7 @@ A small native Mac app: the dashboard in its own window, and the number of PRs w
    `shasum -a 256 PR-Watch-*.dmg`.
 2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications (not from the disk image).
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
-4. The first launch opens the setup; later ones the dashboard.
+4. While something is missing, the app opens on **Welcome**; else on the dashboard.
 
 The Welcome screen checks what a DMG cannot hold, each with an action button (**Install GitHub CLI**, **Sign in…**, **Install Claude Code**):
 
@@ -63,33 +63,21 @@ To change the code, or to run PR watch from its source:
 git clone <this repo> ~/pr-watch
 ```
 
-Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` (it needs Rust) and open it. A setup page opens in the app.
+Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app` (it needs Rust) and open it.
 
-### The setup, step by step
+### Setting it up
 
-1. **Before you start** (only when something blocks): what your Mac needs, with buttons (**Install git**, **Install GitHub CLI**, **Sign in…**). **Sign in…** opens Settings, starts the sign-in, and shows the terminal command below.
-2. **Your repos**: tick the repos to watch (`repos[].host` names another host when not `github.com`).
-   - **Your team (optional)** is there only with [team presets](../configuration/repos-and-rules/README.md#team-presets). Pick
-     your team and **Use it**: it ticks its repos with their switches and fills its hours and interval.
-3. **Start watching**: one button.
-   - It ends with **Watching N repos, first check passed**, then the dashboard.
-   - The skills, the ticket-workflow skill and Jira are set in ⚙ Settings. Reviews run in copies pr-watch
-     keeps of your repos. A repo's own local folder and the
-     [permission rules](../reviews/README.md#permission-rules) are in ⚙ Settings too.
+**Welcome** lists what is missing, and each row says what to do.
 
-![The setup: before you start, your repos, start watching](setup-wizard.png)
+- A row's button opens the right page of Settings, starts a sign-in or adds a repo.
+- The skills, Jira and the [permission rules](../reviews/README.md#permission-rules) are in Settings too.
 
 In a terminal instead: `prw install`. `prw install --check` lists what is missing and the command
 that fixes it.
 
 ### Changing it later
 
-You can change every setting on the dashboard (⚙ Settings), or run the setup again from there.
-
-- A setup run again has **✕ Cancel** at the top: back to the dashboard, nothing saved.
-- After a change it asks first (**Keep editing** / **Leave**). Escape, closing the app's window, quitting the app,
-  **Settings…** (in both its menus) and the menu-bar menu's **Update to …** ask the same.
-- The browser asks before its tab closes.
+You can change every setting on the dashboard, in Settings.
 
 ### A checkout's Desktop app
 
@@ -114,7 +102,7 @@ runs at a time.
 
 ## Before you install
 
-The setup page checks all of this for you. For reference:
+**Welcome** names what is missing. The full list, for reference.
 
 | Dependency | Needed for | How to set it up |
 |---|---|---|
@@ -208,10 +196,10 @@ How releases are made: [Development → Releases](../development/README.md#relea
 
 ## Uninstall
 
-The red **Uninstall PR Watch** button is at the foot of ⚙ Settings' sections; **Uninstall PR Watch…** is in the app's menu-bar menu and on
-the setup page. Nothing of PR Watch keeps running after it: the watcher, the review sessions (a running pass is
-stopped and its lock comes off), every dashboard and the app stop; the watcher, the skill links, the session hook
-and the login item are removed. One dialog says so first:
+The red **Uninstall PR Watch** button is at the foot of the Settings sections. **Uninstall PR Watch…** is in the app's
+menu-bar menu. Nothing of PR Watch keeps running after it. The watcher, every dashboard and the app stop. The review
+sessions stop too, and a running pass gives up its lock. The skill links, the session hook and the login item are
+removed. One dialog says so first.
 
 - **Keep my settings** (ticked): your settings, your own team presets and review marks stay, so a reinstall picks up
   where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder and the app's logs.

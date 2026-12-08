@@ -1234,6 +1234,13 @@ fn settings_tools_pictures() {
     }
 }
 
+pub(crate) fn asks_open(app: &mut App) {
+    open_tickets(app, &["API-301", "API-303"]);
+    app.state
+        .folds
+        .keep(&Folds::draft("API-301", "jira-comment-API-301.md"), true);
+}
+
 fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 'static) {
     let Some(folder) = std::env::var_os("PRW_PICTURES") else {
         return;
@@ -1251,12 +1258,7 @@ fn asks_picture(picture: &str, press: impl FnOnce(&mut Harness<'static, App>) + 
             prw.needed = Some(NEEDED_WORLD);
             let mut app = App::new(layout, Box::new(prw));
             app.focus_pane(Pane::Tickets);
-            for key in ["API-301", "API-303"] {
-                app.state.folds.keep(&Folds::ticket(key), true);
-            }
-            app.state
-                .folds
-                .keep(&Folds::draft("API-301", "jira-comment-API-301.md"), true);
+            asks_open(&mut app);
             app
         });
     harness.run_steps(8);

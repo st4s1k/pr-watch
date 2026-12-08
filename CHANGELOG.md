@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The README shows today's main window
+- **Fixed** README and docs pictures follow the window again. Each release redraws the ones whose look changed.
+- **Changed** Three pictures of screens that are gone left the docs, with their words.
+- **Changed** The ticket states drawing shows **Working**, **Idle** and **Local work**, as its page does.
+
 ### A chat offers fixed answers as buttons
 - **Added** A chat session can show a question's fixed answers as buttons. For example, "Shall I close both in
   Jira?" comes with **Close both** and **Not now**. You can still type your answer.

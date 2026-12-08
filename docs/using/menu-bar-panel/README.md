@@ -57,19 +57,16 @@ Only Open the dashboard, Sessions, Settings and Logs open a window.
 
 ## Every state
 
-![Every state of the panel: empty, each tile picked, Errors inside it, the Shut down question, Manual, shut down](menu-bar-panel-states.png)
+![Every state of the panel, from empty, each tile picked, the Shut down question, Manual, shut down](menu-bar-panel-states.png)
 
 1. **Empty**: nothing waits for you.
 2. **Your turn** picked: the PRs waiting for you.
 3. **Reviewing** picked: the pass running now, with its step.
 4. **Queued** picked: what reviews next, in order.
 5. **My PRs** picked: yours and their private review.
-6. **Errors**, inside the panel.
-7. **Power**: the question first, as menu rows.
-8. **Manual**: only Check now checks.
-9. **Shut down**: nothing runs until Power on.
-
-Taken from the page the panel shows; in the app the menu ends with the red **Quit**.
+6. **Power**: the question first, as menu rows.
+7. **Manual**: only Check now checks.
+8. **Shut down**: nothing runs until Power on.
 
 ## The plain menu
 

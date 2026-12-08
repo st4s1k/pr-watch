@@ -214,4 +214,9 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 - A running review shows its actions and nine steps with a progress bar, **Pause**, **Stop**, and **Open terminal**.
 - When a pass stops early on its own, PR Watch tries it once more automatically. When the second try stops too, the row gets a **Stopped** tag. **Detail** gets **Resume** and lines saying why each try stopped (`Try 1 stopped · ...`, `Try 2 stopped · ...`).
 - **Move to Not reviewed** stands in the **Detail** of PRs in **Review requested** and **In review**. The PR stays in **Not reviewed** until GitHub asks you again or you press **Review now**. The link says *Moving…* until PR Watch answers.
-- Also in the window: **What it did**, **Stages**, repo tabs, and **Merged today**. **Review now** and **Go first** on My PRs cards are not in the window yet.
+- Each PR has its own **Auto review** switch in **Detail**, on a teammate's PR above the action links. On your own PR it is a row under **Auto-fix** and **Auto-push**.
+- A line under the switch names where its value comes from: *From the repo rule*, *From the team rule*, *From the author rule*, *From the Everyone rule* or *Set by you*.
+- The switch follows the [rules](../../configuration/repos-and-rules/README.md#rules) until you set it. Then your setting stays. Off takes a waiting review out of the queue; a running one finishes.
+- While the switch is off, **Review now** asks first. **Review once** runs one full review. **Review and turn Auto review on** also turns the switch on. **Cancel** starts nothing.
+- While the switch is on, **Review now** starts a full review at once.
+- Also in the window: **What it did**, **Stages**, repo tabs, and **Merged today**.

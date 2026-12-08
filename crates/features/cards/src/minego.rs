@@ -50,7 +50,9 @@ impl MineGo {
             return if truthy(&pr["startsByItself"]) {
                 Value::Null
             } else {
-                Self::press("Review now", NOW_TIP, false)
+                let mut now = Self::press("Review now", NOW_TIP, false);
+                now["asks"] = json!(!truthy(&pr["autoReview"]["on"]));
+                now
             };
         }
         let why = match text(&background["why"]) {
@@ -65,7 +67,7 @@ impl MineGo {
     }
 
     fn press(words: &str, tip: &str, off: bool) -> Value {
-        json!({"do": "review-mine", "words": words, "tip": tip, "off": off})
+        json!({"do": "review-mine", "words": words, "tip": tip, "off": off, "asks": false})
     }
 }
 

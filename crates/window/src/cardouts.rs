@@ -5,6 +5,7 @@ use crate::folds::Folds;
 use crate::myprs::Card;
 use crate::pending::Pending;
 use crate::rebaseask::RebaseState;
+use crate::reviewask::ReviewAsk;
 use crate::rowactions::Show;
 use crate::sessions::Watch;
 use crate::state::State;
@@ -19,6 +20,7 @@ pub struct Outs<'a> {
     pub rebase: &'a mut Option<Vec<String>>,
     pub claim_wanted: &'a mut Option<ClaimTarget>,
     pub wait: &'a mut Option<WaitForm>,
+    pub review_ask: &'a mut Option<ReviewAsk>,
     pub pending: &'a Pending,
     pub rebase_reading: &'a RebaseState,
 }
@@ -36,6 +38,7 @@ impl<'a> Outs<'a> {
             rebase_wanted,
             claim_wanted,
             wait_form,
+            review_ask,
             pending,
             rebase,
             ..
@@ -52,6 +55,7 @@ impl<'a> Outs<'a> {
             rebase: rebase_wanted,
             claim_wanted,
             wait: wait_form,
+            review_ask,
             pending,
             rebase_reading: rebase,
         };

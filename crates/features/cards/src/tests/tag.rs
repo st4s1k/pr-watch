@@ -64,7 +64,9 @@ fn starts_with(name: &str, auto: &serde_json::Value, repo_on: bool) -> bool {
         size: 500,
         ..Picture::default()
     };
-    let starts = Card::starts_by_itself(&state_dir, &Settings::of(&state_dir), "orders", &pic);
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let auto = prw_settings::prauto::PrAuto::of(&conn, &state_dir, "orders#1", &pic.author, false);
+    let starts = Card::starts_by_itself(&Settings::of(&state_dir), auto, &pic);
     std::fs::remove_dir_all(dir).unwrap();
     starts
 }

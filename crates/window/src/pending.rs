@@ -12,6 +12,7 @@ pub enum Control {
     AutoPush,
     RepoAutoReview,
     AutoReview,
+    PrAutoReview(Listed),
     TicketAuto,
     Ticket(String),
     Review(String),
@@ -27,7 +28,7 @@ pub enum Intent {
     Picked(String),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Listed {
     MyPrs,
     Tickets,
@@ -43,6 +44,7 @@ impl Control {
             Control::Review(_) => Listed::Reviews,
             Control::Session(_) => Listed::Sessions,
             Control::Queue(_) => Listed::Queue,
+            Control::PrAutoReview(list) => *list,
             Control::Rebase
             | Control::AutoFix
             | Control::AutoPush

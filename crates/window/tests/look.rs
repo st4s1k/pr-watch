@@ -10,6 +10,7 @@ use num_traits::ToPrimitive;
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::AddRepo;
 use prw_window::app::App;
+use prw_window::autoreview::AutoReviewLine;
 use prw_window::busyask::{BusyAsk, BusyQuestion, BusyWay};
 use prw_window::draftbody::DraftBody;
 use prw_window::folds::Folds;
@@ -17,6 +18,8 @@ use prw_window::icon::AppIcon;
 use prw_window::myprs::{CardColour, Count, Cover, Fact, MyPrs, StoppedInfo};
 use prw_window::pane::Pane;
 use prw_window::panelsizes::PanelSizes;
+use prw_window::prw::CardAction;
+use prw_window::reviewask::ReviewAsk;
 
 use prw_window::rowactions::Show;
 use prw_window::search::{Scope, Search};
@@ -477,6 +480,62 @@ fn reviews_card_light_picture() {
         |harness| {
             prw_ui::theme::install(&harness.ctx, Scheme::default_for(false).palette);
         },
+    );
+}
+
+fn asking_shot(picture: &str, press: impl FnOnce(&mut Harness<'static, App>)) {
+    let mut world: serde_json::Value =
+        serde_json::from_str(REVIEWS_GO_WORLD).expect("a valid reviews go world");
+    world["band"]["bands"][0]["rows"][0]["card"]["autoReview"] =
+        serde_json::json!({"on": false, "words": "From the repo rule"});
+    reviews_shot(
+        picture,
+        Pane::Reviews,
+        eframe::egui::vec2(1100.0, 540.0),
+        Box::leak(world.to_string().into_boxed_str()),
+        |app| {
+            picked_in_detail(app, "api#212");
+            let number = prw_types::PrNumber::new(212);
+            let go = CardAction::ReviewNow {
+                key: "api#212".into(),
+                repo: "api".into(),
+                number,
+            };
+            let title = "Void a market once its bets settle";
+            app.state.review_ask = Some(ReviewAsk::new("api#212", "api", number, title, go));
+        },
+        press,
+    );
+}
+
+#[test]
+fn review_ask_picture() {
+    asking_shot("review-ask.png", |_| {});
+}
+
+#[test]
+fn review_ask_light_picture() {
+    use prw_ui::themes::Scheme;
+    asking_shot("review-ask-light.png", |harness| {
+        prw_ui::theme::install(&harness.ctx, Scheme::default_for(false).palette);
+    });
+}
+
+#[test]
+fn my_prs_detail_auto_review_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut switched = world();
+    switched.band.cards[0].auto_review = Some(AutoReviewLine {
+        on: true,
+        words: "From the repo rule".into(),
+    });
+    render_world(
+        switched,
+        true,
+        Path::new(&folder),
+        "my-prs-detail-auto-review.png",
     );
 }
 

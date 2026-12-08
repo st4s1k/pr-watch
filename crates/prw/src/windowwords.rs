@@ -208,6 +208,12 @@ impl Served {
                 "/api/action",
                 json!({"action": "review-resume", "repo": repo, "pr": number, "force": force}),
             ),
+            CardAction::PrAutoReview {
+                repo, number, on, ..
+            } => (
+                "/api/action",
+                json!({"action": "pr-auto-review", "repo": repo, "pr": number, "on": on}),
+            ),
             CardAction::Session {
                 id,
                 repo,

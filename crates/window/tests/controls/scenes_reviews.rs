@@ -28,10 +28,24 @@ impl ReviewScenes {
             .after(&[AUTHOR_ROW])
             .sends("POST /api/approve"),
             Scene::of("Detail › Review now", Pane::Reviews, || {
-                Worlds::reviews(REVIEWS_GO_WORLD)
+                Worlds::switched_reviews(false)
             })
             .after(&[FIRST_ROW])
-            .sends("POST /api/action review-now"),
+            .sends("POST /api/action review-now")
+            .asks(Target::label("Review once")),
+            Scene::of("Detail › Auto review", Pane::Reviews, || {
+                Worlds::switched_reviews(false)
+            })
+            .after(&[FIRST_ROW])
+            .pressing(Target::role(Role::CheckBox, "Auto review"))
+            .sends("POST /api/action pr-auto-review"),
+            Scene::of(
+                "Detail › Review and turn Auto review on",
+                Pane::Reviews,
+                || Worlds::switched_reviews(false),
+            )
+            .after(&[FIRST_ROW, Target::label("Review now")])
+            .sends("POST /api/action pr-auto-review"),
             Scene::of("Detail › Go first", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_GO_WORLD)
             })

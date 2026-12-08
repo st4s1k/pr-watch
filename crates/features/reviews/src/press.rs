@@ -29,6 +29,7 @@ use crate::hung::Hung;
 use crate::lockbody::StopCause;
 use crate::mine::PrivateReview;
 use crate::pass::ReviewPass;
+use crate::prautoset::PrAutoSet;
 use crate::queue::Entry;
 use crate::rules::Rules;
 use crate::rules::{self, QUEUES};
@@ -155,6 +156,31 @@ impl<'a> Press<'a> {
         let mut said = Said::no(format!("{toast}: {why}"));
         said.extra = json!({"line": why});
         said
+    }
+
+    pub fn auto(&self, ctx: &mut Ctx, pr: &PrKey, on: bool) -> Said {
+        let state_dir = self.start.state_dir;
+        let at = match Self::target(ctx, state_dir, pr) {
+            Ok(at) => at,
+            Err(said) => return said,
+        };
+        let one = PrAutoSet {
+            key: &at.key,
+            author: &at.picture.author,
+            mine: at.picture.mine,
+        };
+        if let Err(why) = one
+            .set(ctx, state_dir, on)
+            .and_then(|()| View::write(ctx, state_dir, &self.start.close()))
+        {
+            return Self::failed(&at.toast, why.line);
+        }
+        let words = if on {
+            "Auto review on: a push or a reply starts its next review by itself"
+        } else {
+            "Auto review off: a new push waits for you"
+        };
+        Said::new(true, format!("{}: {words}", at.toast))
     }
 
     pub fn now(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {

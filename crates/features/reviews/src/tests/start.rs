@@ -251,6 +251,52 @@ mod parts {
         assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
     }
 
+    fn switched(w: &World, on: bool) {
+        prw_store::keep::Keep::on(&w.conn)
+            .put_switch(KEY, prw_settings::prauto::PrAuto::SWITCH, on)
+            .unwrap();
+    }
+
+    fn pushed(w: &mut World) -> Option<String> {
+        w.ctx(|state_dir, _, _, ctx| {
+            crate::act::Act::queue_if_needed(ctx, state_dir, &Rules::read(state_dir), KEY).unwrap();
+            ReviewPass::of(KEY).state(ctx).unwrap()
+        })
+    }
+
+    #[test]
+    fn a_pass_on_a_pr_switched_off_starts_nothing_and_one_switched_on_starts() {
+        let mut w = World::new("pr-switch");
+        w.watched();
+        w.opened();
+        switched(&w, false);
+        assert_ne!(pushed(&mut w).as_deref(), Some("queued"));
+        switched(&w, true);
+        assert_eq!(pushed(&mut w).as_deref(), Some("queued"));
+    }
+
+    #[test]
+    fn a_switch_turned_off_after_queuing_drops_the_pass_at_the_start() {
+        let mut w = World::new("pr-switch-late");
+        w.watched();
+        w.queued();
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        switched(&w, false);
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let began = w.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .begin(ctx, KEY)
+                .unwrap()
+        });
+        assert_eq!(began, None);
+        assert!(Entry::get(&w.conn, KEY).unwrap().is_none());
+    }
+
     #[test]
     fn holds_for_checks_plan_limit_for_only_signed_in_provider() {
         use std::os::unix::fs::PermissionsExt;

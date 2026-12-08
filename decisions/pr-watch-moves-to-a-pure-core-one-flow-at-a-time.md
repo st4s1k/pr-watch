@@ -44,3 +44,8 @@ programs themselves, and two send notices directly, so they take ports first.
 Then (2026-12-08, the plan's): `prw-host` names `prw-adapters` too, because the session host and its client share one
 wire format. A notice of an error goes through the notifier that `prw` sets at start. A feature test sets none, so it
 sends nothing.
+
+Then (2026-12-08, the plan's): the model provider port is `Provider`, with the three calls that go out: a message, a
+one-shot turn and the plan read. `HostProvider` in `prw-adapters` builds it. `CliProvider` stays in the core, because
+the guard, session and settings tests give it real hook payloads and fake programs. Its sign-in check, its usage read
+and agy's message delivery still run programs from the core.

@@ -15,7 +15,9 @@ path = "tests/all.rs"
 workspace = true
 
 [dependencies]
+chrono.workspace = true
 crossterm.workspace = true
+keyring.workspace = true
 portable-pty.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true

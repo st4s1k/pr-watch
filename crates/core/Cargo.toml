@@ -13,10 +13,8 @@ mocks = ["dep:mockall", "prw-types/mocks"]
 workspace = true
 
 [dependencies]
-chrono.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
-keyring.workspace = true
 mockall = { workspace = true, optional = true }
 prw-types.workspace = true
 regex.workspace = true

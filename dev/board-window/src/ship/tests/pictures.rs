@@ -55,6 +55,12 @@ impl Folders {
     }
 }
 
+impl Drop for Folders {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.root);
+    }
+}
+
 struct Draws(u8);
 
 impl Scenes for Draws {

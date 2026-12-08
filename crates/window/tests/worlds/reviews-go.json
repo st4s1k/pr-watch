@@ -2,13 +2,14 @@
   "band": {
     "bands": [
       {
-        "name": "me",
-        "title": "Your turn",
+        "name": "review_requested",
+        "title": "Review requested",
         "count": 1,
+        "needs": 0,
         "said": "",
         "empty": "Nothing needs you right now",
         "folded": false,
-        "closed": false,
+        "closed": true,
         "rows": [
           {
             "key": "api#212",
@@ -25,6 +26,9 @@
             "at": "2026-11-23T14:10:00Z",
             "old": false,
             "checks": "green",
+            "tag": null,
+            "opens": true,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -43,20 +47,21 @@
               "queued": null,
               "quiet": {
                 "do": "quiet-move",
-                "words": "Move to Quiet",
-                "tip": "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed."
+                "words": "Move to Not reviewed",
+                "tip": "Move this PR to Not reviewed. It stays there until GitHub asks you again."
               },
-              "stamp": "me 5baf4e2 Lena asked you for a review false "
-            },
-            "back": null
+              "stops": [],
+              "stamp": "review_requested  5baf4e2 Lena asked you for a review false "
+            }
           }
         ]
       },
       {
-        "name": "queued",
-        "title": "Queued",
+        "name": "in_review",
+        "title": "In review",
         "count": 3,
-        "said": "nothing needs you",
+        "needs": 0,
+        "said": "",
         "empty": "",
         "folded": false,
         "closed": true,
@@ -76,6 +81,9 @@
             "at": "2026-11-23T14:10:00Z",
             "old": false,
             "checks": "green",
+            "tag": {"words": "Queued", "tone": "muted"},
+            "opens": false,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -97,9 +105,9 @@
                 "held": null
               },
               "quiet": null,
-              "stamp": "queued 1a2b3c4 Review queued true "
-            },
-            "back": null
+              "stops": [],
+              "stamp": "in_review Queued 1a2b3c4 Review queued true "
+            }
           },
           {
             "key": "api#217",
@@ -116,6 +124,9 @@
             "at": "2026-11-23T14:10:00Z",
             "old": false,
             "checks": "green",
+            "tag": {"words": "Queued", "tone": "muted"},
+            "opens": false,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -133,9 +144,9 @@
               },
               "queued": null,
               "quiet": null,
-              "stamp": "queued 2b3c4d5 Review queued true next in the background"
-            },
-            "back": null
+              "stops": [],
+              "stamp": "in_review Queued 2b3c4d5 Review queued true next in the background"
+            }
           },
           {
             "key": "api#218",
@@ -152,6 +163,9 @@
             "at": "2026-11-23T14:10:00Z",
             "old": false,
             "checks": "green",
+            "tag": {"words": "Queued", "tone": "muted"},
+            "opens": false,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -184,19 +198,20 @@
                 }
               },
               "quiet": null,
-              "stamp": "queued 3c4d5e6 Review queued true "
-            },
-            "back": null
+              "stops": [],
+              "stamp": "in_review Queued 3c4d5e6 Review queued true "
+            }
           }
         ]
       },
       {
-        "name": "done",
-        "title": "Quiet",
+        "name": "not_reviewed",
+        "title": "Not reviewed",
         "count": 1,
-        "said": "nothing needs you",
+        "needs": 0,
+        "said": "no review yet",
         "empty": "",
-        "folded": false,
+        "folded": true,
         "closed": true,
         "rows": [
           {
@@ -209,17 +224,15 @@
             "authorName": "Lena Kim",
             "lines": 60,
             "mark": "idle",
-            "words": "Held by you",
+            "words": "You moved it here · until GitHub asks you again",
             "tone": "",
             "at": "2026-11-23T14:10:00Z",
             "old": false,
             "checks": "green",
-            "card": null,
-            "back": {
-              "do": "quiet-back",
-              "words": "Back to Your turn",
-              "tip": "Bring this PR back. Its news decide the band."
-            }
+            "tag": null,
+            "opens": false,
+            "canMove": false,
+            "card": null
           }
         ]
       }

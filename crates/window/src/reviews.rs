@@ -81,6 +81,7 @@ pub enum Checks {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CardTone {
+    Blue,
     Green,
     Amber,
     Red,
@@ -93,6 +94,7 @@ pub enum CardTone {
 impl CardTone {
     pub fn tone(self) -> Tone {
         match self {
+            CardTone::Blue => Tone::Blue,
             CardTone::Green => Tone::Green,
             CardTone::Amber => Tone::Amber,
             CardTone::Red => Tone::Red,
@@ -103,6 +105,7 @@ impl CardTone {
 
     pub fn pill(self) -> Tone {
         match self {
+            CardTone::Blue => Tone::Blue,
             CardTone::Green => Tone::Green,
             CardTone::Amber => Tone::Amber,
             CardTone::Red => Tone::Red,
@@ -271,6 +274,8 @@ pub struct ReviewCard {
     pub queued: Option<QueuedLine>,
     pub quiet: Option<CardPress>,
     #[serde(deserialize_with = "null_default")]
+    pub stops: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
     pub stamp: String,
 }
 
@@ -288,6 +293,7 @@ impl ReviewCard {
             && self.resume.is_none()
             && self.queued.is_none()
             && self.quiet.is_none()
+            && self.stops.is_empty()
     }
 
     pub fn pill_line(&self, all: bool) -> Vec<PillItem<'_>> {
@@ -349,8 +355,12 @@ pub struct ReviewRow {
     #[serde(deserialize_with = "null_default")]
     pub checks: Checks,
     pub pass: Option<PassState>,
+    pub tag: Option<Said>,
+    #[serde(rename = "opens", deserialize_with = "null_default")]
+    pub opens_by_itself: bool,
+    #[serde(rename = "canMove", deserialize_with = "null_default")]
+    pub can_move: bool,
     pub card: Option<ReviewCard>,
-    pub back: Option<CardPress>,
 }
 
 impl ReviewRow {
@@ -367,15 +377,6 @@ impl ReviewRow {
         [self.author_name.as_str(), self.author.as_str()]
             .into_iter()
             .find(|name| !name.is_empty())
-    }
-
-    pub fn back_press(&self) -> Option<CardAction> {
-        self.back.as_ref().map(|back| CardAction::Press {
-            key: self.key.clone(),
-            repo: self.repo.clone(),
-            number: self.number,
-            word: back.does.clone(),
-        })
     }
 
     pub fn words_tone(&self) -> Tone {
@@ -400,6 +401,8 @@ pub struct ReviewBand {
     pub title: String,
     #[serde(deserialize_with = "null_default")]
     pub count: usize,
+    #[serde(deserialize_with = "null_default")]
+    pub needs: usize,
     #[serde(deserialize_with = "null_default")]
     pub said: String,
     #[serde(deserialize_with = "null_default")]
@@ -461,6 +464,7 @@ pub struct ReviewsState {
     pub failed: Option<String>,
     reading: Option<Reading>,
     opened: HashSet<String>,
+    closed_by_hand: HashSet<String>,
     all_checks: HashSet<String>,
     shown_bands: RefCell<HashSet<String>>,
     reveal: Option<String>,
@@ -534,12 +538,35 @@ impl ReviewsState {
         self.refresh(prw);
     }
 
+    fn default_open(&self, key: &str) -> bool {
+        self.answer.as_ref().is_some_and(|answer| {
+            answer.band.bands.iter().any(|band| {
+                band.rows
+                    .iter()
+                    .any(|row| row.key == key && (!band.closed || row.opens_by_itself))
+            })
+        })
+    }
+
+    pub fn is_open_row(&self, band: &ReviewBand, row: &ReviewRow) -> bool {
+        if !band.closed || row.opens_by_itself {
+            !self.closed_by_hand.contains(&row.key)
+        } else {
+            self.opened.contains(&row.key)
+        }
+    }
+
     pub fn is_open(&self, key: &str) -> bool {
-        self.opened.contains(key)
+        if self.default_open(key) {
+            !self.closed_by_hand.contains(key)
+        } else {
+            self.opened.contains(key)
+        }
     }
 
     pub fn show(&mut self, key: &str) {
         self.opened.insert(key.to_string());
+        self.closed_by_hand.remove(key);
         self.reveal = Some(key.to_string());
         self.scroll_to.set(None);
         self.again = true;
@@ -575,7 +602,11 @@ impl ReviewsState {
     }
 
     pub fn flip_open(&mut self, key: &str) {
-        Self::flip(&mut self.opened, key);
+        if self.default_open(key) {
+            Self::flip(&mut self.closed_by_hand, key);
+        } else {
+            Self::flip(&mut self.opened, key);
+        }
     }
 
     pub fn shows_all_checks(&self, key: &str) -> bool {

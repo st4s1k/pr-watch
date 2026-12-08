@@ -105,7 +105,9 @@ fn busy_press(how: &str, always: bool) -> CardAction {
 #[test]
 fn the_world_has_each_button_on_its_card() {
     let answer = go_world();
-    let card = answer.card_of("api#212").expect("Your turn has its card");
+    let card = answer
+        .card_of("api#212")
+        .expect("Review requested has its card");
     assert_eq!(
         card.go.as_ref().map(|go| go.words.as_str()),
         Some("Review now")
@@ -465,26 +467,21 @@ fn a_held_pass_draws_the_words_prw_gives_it() {
 }
 
 #[test]
-fn the_quiet_links_say_moving_at_once() {
+fn the_quiet_link_says_moving_at_once() {
     let (prw, _) = Watching::new();
     let mut harness = go_window("reviewgo-quiet-held.json", prw.holding_presses());
-    link(&harness, "Move to Quiet").click();
+    link(&harness, "Move to Not reviewed").click();
     harness.run_steps(2);
     harness.get_by_label("Moving\u{2026}");
-    assert!(harness.query_by_label("Move to Quiet").is_none());
-
-    link(&harness, "Back to Your turn").click();
-    harness.run_steps(2);
-    harness.get_by_label("Moving back\u{2026}");
-    assert!(harness.query_by_label("Back to Your turn").is_none());
+    assert!(harness.query_by_label("Move to Not reviewed").is_none());
 }
 
 #[test]
-fn move_to_quiet_and_back_send_their_press_and_read_again() {
+fn move_to_not_reviewed_sends_quiet_move() {
     let (prw, seen) = Watching::new();
     let mut harness = go_window("reviewgo-quiet.json", prw);
     let before = reads(&seen);
-    link(&harness, "Move to Quiet").click();
+    link(&harness, "Move to Not reviewed").click();
     harness.run_steps(8);
     assert_eq!(
         presses(&seen),
@@ -499,21 +496,8 @@ fn move_to_quiet_and_back_send_their_press_and_read_again() {
         reads(&seen) > before,
         "the finished press reads PR reviews again"
     );
-
-    link(&harness, "Back to Your turn").click();
-    harness.run_steps(8);
-    assert_eq!(
-        presses(&seen)[1],
-        CardAction::Press {
-            key: "api#201".into(),
-            repo: "api".into(),
-            number: prw_types::PrNumber::new(201),
-            word: "quiet-back".into(),
-        },
-        "Back to Your turn is the press of its own row"
-    );
     assert!(
         !harness.state().state.reviews.is_open("api#201"),
-        "the press on the row is no click on it"
+        "the held row does not open"
     );
 }

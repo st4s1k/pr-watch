@@ -467,3 +467,20 @@ fn a_refused_file_shellcheck_hash_object_or_repo_clone_is_info_and_names_what_to
     }
     assert_eq!(refusal_records(&s), 4);
 }
+
+#[test]
+fn a_refused_git_option_before_the_command_is_info_with_nothing_to_add() {
+    let (s, folder) = world();
+    let fix = limits("fix", &folder, &[]);
+
+    for command in [
+        "git -c core.quotepath=off status --porcelain --branch",
+        "git --git-dir=.git status",
+    ] {
+        let run = bash(&s, &fix, &folder, command);
+        assert!(refused(&run), "{command}: {}", run.err);
+        assert!(run.err.contains("git's own options"), "{}", run.err);
+        let hint = nothing_to_add(&s, command);
+        assert!(hint.contains("kept off on purpose"), "{hint}");
+    }
+}

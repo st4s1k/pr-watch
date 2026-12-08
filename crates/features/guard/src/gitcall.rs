@@ -92,9 +92,9 @@ impl<'a> GitCall<'a> {
             return Err("git needs a command".into());
         };
         if sub.starts_with('-') {
-            return Err(
+            return Err(Error::KeptOff(
                 "git's own options (-c, --git-dir) can run commands; leave them out".into(),
-            );
+            ));
         }
         if sub == "push" {
             return Err(Error::Refused(self.push_line()));

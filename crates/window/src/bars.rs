@@ -695,21 +695,32 @@ impl Bars<'_> {
         if top == Slot::RightTop && self.app.frame.dev_tools_on() {
             self.dev_chat_button(ui, labels, button_width);
         }
-        let top_tools = self.visible_tools(top);
+        let top_tools = self.resting_tools(top);
         let mut prev_dev = false;
-        for tool in top_tools {
+        for (at, &tool) in top_tools.iter().enumerate() {
             if top == Slot::RightTop && prev_dev && !tool.is_dev() {
                 ui.separator();
             }
             prev_dev = tool.is_dev();
+            self.app.tool_drag.gap(ui, top, at, false);
             self.tool_button(ui, top, tool, labels, button_width);
         }
-        let bottom_tools = self.visible_tools(bottom);
+        self.app.tool_drag.gap(ui, top, top_tools.len(), false);
+        let bottom_tools = self.resting_tools(bottom);
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-            for tool in bottom_tools.into_iter().rev() {
+            self.app.tool_drag.gap(ui, bottom, bottom_tools.len(), true);
+            for (at, &tool) in bottom_tools.iter().enumerate().rev() {
                 self.tool_button(ui, bottom, tool, labels, button_width);
+                self.app.tool_drag.gap(ui, bottom, at, true);
             }
         });
+    }
+
+    fn resting_tools(&self, slot: Slot) -> Vec<Tool> {
+        let held = self.app.tool_drag.held();
+        let mut tools = self.visible_tools(slot);
+        tools.retain(|tool| Some(*tool) != held);
+        tools
     }
 
     #[cfg(feature = "dev")]

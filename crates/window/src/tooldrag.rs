@@ -2,21 +2,26 @@ use crate::slot::Slot;
 use crate::tool::Tool;
 use eframe::egui::{
     Context, CursorIcon, Id, LayerId, Order, PointerButton, PopupAnchor, Pos2, Rect, Response,
-    Tooltip,
+    Shape, Stroke, Tooltip, Ui, Vec2,
 };
-use prw_ui::theme;
+use prw_ui::{theme, widgets};
 
 #[derive(Default)]
 pub struct ToolDrag {
     tool: Option<Tool>,
     bars: Vec<(Slot, Slot, Rect)>,
     buttons: Vec<(Slot, Tool, Rect)>,
+    spot: Option<(Slot, usize)>,
+    drawn: bool,
+    glides: bool,
 }
 
 impl ToolDrag {
     pub fn begin_frame(&mut self) {
         self.bars.clear();
         self.buttons.clear();
+        self.glides = self.drawn;
+        self.drawn = self.tool.is_some();
     }
 
     pub fn held(&self) -> Option<Tool> {
@@ -33,6 +38,46 @@ impl ToolDrag {
             self.tool = Some(tool);
         }
     }
+    pub fn gap(&self, ui: &mut Ui, slot: Slot, at: usize, upwards: bool) {
+        if self.tool.is_none() {
+            return;
+        }
+        let open = self.spot == Some((slot, at));
+        let step = theme::TOOL_BUTTON + theme::ICON_BAR_GAP;
+        let glide = if self.glides { theme::TOOL_GLIDE } else { 0.0 };
+        let room = ui.ctx().animate_value_with_time(
+            Id::unique(("tool_gap", slot.place(), at)),
+            if open { step } else { 0.0 },
+            glide,
+        );
+        if open {
+            Self::outline(ui, room - theme::ICON_BAR_GAP, upwards);
+        }
+        ui.add_space(room);
+    }
+
+    fn outline(ui: &Ui, height: f32, upwards: bool) {
+        if height <= 0.0 {
+            return;
+        }
+        let cursor = ui.cursor();
+        let top = if upwards {
+            cursor.bottom() - height
+        } else {
+            cursor.top()
+        };
+        let area = ui.max_rect();
+        let spot =
+            Rect::from_min_size(Pos2::new(area.left(), top), Vec2::new(area.width(), height));
+        let stroke = Stroke::new(theme::KIT_STROKE, theme::tokens(ui.ctx()).blue);
+        ui.painter().extend(Shape::dashed_line(
+            &widgets::rounded_path(spot.shrink(theme::KIT_STROKE / 2.0), theme::RADIUS.into()),
+            stroke,
+            theme::TOOL_GAP_DASH,
+            theme::TOOL_GAP_SPACE,
+        ));
+    }
+
     pub fn target(&self, pointer: Pos2) -> Option<(Slot, usize)> {
         let &(top, bottom, bar) = self.bars.iter().find(|(_, _, bar)| bar.contains(pointer))?;
         let of = |slot: Slot| self.buttons.iter().filter(move |(own, _, _)| *own == slot);
@@ -62,6 +107,10 @@ impl ToolDrag {
         let target = ctx
             .input(|i| i.pointer.latest_pos())
             .and_then(|pointer| self.target(pointer));
+        if self.spot != target {
+            self.spot = target;
+            ctx.request_repaint();
+        }
         if let Some((slot, _)) = target {
             let layer = LayerId::new(Order::Foreground, Id::unique("tool_drag"));
             let tint = theme::tokens(ctx).blue.gamma_multiply(theme::DROP_ZONE);
@@ -79,6 +128,8 @@ impl ToolDrag {
             return None;
         }
         self.tool = None;
+        self.spot = None;
+        ctx.request_repaint();
         target.map(|(slot, at)| (tool, slot, at))
     }
 }

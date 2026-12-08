@@ -6,9 +6,15 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use prw_ui::theme::Tone;
 use prw_window::app::App;
+use prw_window::bars::Bars;
+use prw_window::chatstate::ChatUse;
+use prw_window::mainview::MainView;
 use prw_window::menuaction::MenuAction;
+use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+use prw_window::panel::PanelAnswer;
 use prw_window::slot::Slot;
 use prw_window::tool::Tool;
 
@@ -431,9 +437,6 @@ fn standard_build_has_no_dev_tools_switch_lanes_or_dev_separators() {
 #[cfg(not(feature = "dev"))]
 #[test]
 fn standard_edition_has_no_dev_badges() {
-    use prw_window::bars::Bars;
-    use prw_window::mainview::MainView;
-
     assert!(Tool::ALL.iter().all(|tool| !tool.is_dev()));
     assert_eq!(
         MainView::shown(true, true),
@@ -519,8 +522,6 @@ fn stripe_labels_show_by_default_fold_independently_and_persist() {
 
 #[test]
 fn standard_tabs_keep_plain_stripe_labels_when_badged() {
-    use prw_window::bars::Bars;
-    use prw_window::mainview::MainView;
     use prw_window::tickets::Tickets;
 
     let mut harness = open();
@@ -639,4 +640,59 @@ fn every_tool_has_its_own_icon() {
 #[test]
 fn build_notifications_uses_bell_icon() {
     assert_eq!(Tool::BuildNotifications.icon(), prw_ui::icons::Icon::Bell);
+}
+
+fn badge_of(app: &mut App, view: MainView) -> Option<(String, Tone)> {
+    Bars { app }.view_label_and_badge(view).1
+}
+
+#[test]
+fn the_pr_reviews_button_counts_the_prs_that_wait_on_you() {
+    let mut harness = open();
+    harness.state_mut().state.panel.answer = Some(PanelAnswer {
+        your_turn: 3,
+        ..PanelAnswer::default()
+    });
+    harness.run_steps(4);
+    harness.get_by_label("PR reviews: 3 waiting");
+    assert_eq!(
+        badge_of(harness.state_mut(), MainView::Reviews),
+        Some(("3".to_string(), Tone::Amber))
+    );
+
+    harness.state_mut().state.panel.answer = Some(PanelAnswer::default());
+    harness.run_steps(4);
+    assert_eq!(badge_of(harness.state_mut(), MainView::Reviews), None);
+}
+
+#[test]
+fn the_my_prs_button_counts_what_its_head_says_needs_you() {
+    let mut harness = open();
+    let world = MyPrs::parse(include_str!("worlds/my-prs.json")).expect("a valid world");
+    harness.state_mut().state.my_prs = Some(world);
+    harness.run_steps(4);
+    harness.get_by_label("My PRs: 2 waiting");
+    assert_eq!(
+        badge_of(harness.state_mut(), MainView::MyPrs),
+        Some(("2".to_string(), Tone::Amber))
+    );
+
+    let calm = r#"{"band": {"counts": [{"count": 1, "word": "stopped", "strong": false}]}}"#;
+    harness.state_mut().state.my_prs = Some(MyPrs::parse(calm).expect("parses"));
+    harness.run_steps(4);
+    assert_eq!(badge_of(harness.state_mut(), MainView::MyPrs), None);
+}
+
+#[test]
+fn the_top_bar_has_no_ask_and_a_clean_chat_still_opens_from_the_side_bar() {
+    let mut harness = open();
+    assert!(harness.query_by_label("Ask").is_none());
+    press(&mut harness, "Chat");
+    harness.get_by_label("New chat").click();
+    harness.run_steps(4);
+    let chats = &harness.state().state.chats;
+    assert!(chats
+        .current()
+        .and_then(|chat| chat.using.as_ref())
+        .is_some_and(ChatUse::is_clean));
 }

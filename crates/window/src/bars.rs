@@ -315,10 +315,6 @@ impl Bars<'_> {
             self.app.panel_go(PanelGo::Power, ui.ctx(), now);
         }
         ui.separator();
-        if widgets::icon_button_tip(ui, Icon::Comment, "Ask", "Ask: a clean chat", false).clicked()
-        {
-            self.app.ask();
-        }
         if widgets::icon_button(ui, Icon::Gear, "Settings", false).clicked() {
             self.app.focus_pane(Pane::Settings);
         }
@@ -423,7 +419,7 @@ impl Bars<'_> {
             })
             + btn_pad
             + gap;
-        let icons_w = 5.0 * theme::ICON_BUTTON.x + 6.0 * gap + theme::BAR_GAP;
+        let icons_w = 4.0 * theme::ICON_BUTTON.x + 5.0 * gap + theme::BAR_GAP;
         #[cfg(feature = "dev")]
         let dev_switch_w = {
             let dev_id = egui::Id::unique("top-bar-dev-w");
@@ -880,18 +876,7 @@ impl Bars<'_> {
         if view == MainView::Lanes {
             return self.dev_badge(view.pane().dev_card(), plain);
         }
-        let waiting = match view {
-            MainView::MyTickets => self
-                .app
-                .state
-                .tickets
-                .answer
-                .as_ref()
-                .map_or(0, |answer| answer.waiting),
-            MainView::Reviews | MainView::MyPrs => 0,
-            #[cfg(feature = "dev")]
-            MainView::Lanes | MainView::UiKit => 0,
-        };
+        let waiting = self.waiting_on_you(view);
         if waiting > 0 {
             (
                 Cow::Owned(format!("{}: {waiting} waiting", view.pane().title())),
@@ -899,6 +884,17 @@ impl Bars<'_> {
             )
         } else {
             (plain, None)
+        }
+    }
+
+    fn waiting_on_you(&self, view: MainView) -> usize {
+        let state = &self.app.state;
+        match view {
+            MainView::Reviews => state.panel.answer.as_ref().map_or(0, |a| a.your_turn),
+            MainView::MyPrs => state.my_prs.as_ref().map_or(0, |read| read.band.needing()),
+            MainView::MyTickets => state.tickets.answer.as_ref().map_or(0, |a| a.waiting),
+            #[cfg(feature = "dev")]
+            MainView::Lanes | MainView::UiKit => 0,
         }
     }
 

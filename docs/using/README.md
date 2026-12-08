@@ -110,7 +110,8 @@ says you are on a ticket, for any tool. PR Watch's own session on it then stops 
 step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
 subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-034-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has a red **Claim** button unless `prw yield` made the claim. **Claim** asks first, naming the session, its state, and its open PRs. When you confirm, PR Watch ends that session's hold at once. If a session runs, it gets one message, keeps running, and sees `"is taken"` on PR commands. With an open PR, PR Watch looks after it again; with none, PR Watch plans the ticket again. A teammate's PR or a branch on origin still refuses. On **My PRs**, a PR on a claimed ticket shows `"claimed by <session>"` on its row. Opening that card shows who holds it above the bar. Its switches and **Review now** stay grey, its fold hides acts, and red **Claim** sits at the right. Private reviews on new pushes still run and tell that session. A claim on a PR alone keeps the normal card.
 
-**Ask**, the chat icon in the top bar or the Ask action of the search, opens a clean chat with its box ready. A
+**Ask**, an action of the search, opens a clean chat with its box ready. **Chat** in the side bar opens the chat pane,
+where **New chat** or **+** opens one too. A
 clean chat with nothing said yet, also a tab after **Clear**, shows five questions that send themselves: **Stand-up**,
 **What waits on whom**, **Overnight**, **Sprint end** and **Jira vs reality**. Typing anything else works too.
 
@@ -313,7 +314,9 @@ for a second one without the app's menu-bar icon, login item and Quit. The dashb
 - **+** on the sidebar's Repos line opens **Add repo**: your GitHub repos, a filter, and a click watches one with the defaults.
   A repo you watch already is greyed. Cancel, Escape or a click outside closes it. The Repos list shows the repos you
   watch, a repo you add at once. Its dot is green when it reads well, amber before its first read and red when the read
-  failed (hover says why).
+  failed (hover says why). With **Auto review** off on that line, each repo's switch is grey, and its hover says "Auto
+  review is off for every repo".
+- The **PR reviews** and **My PRs** buttons show in amber how many PRs wait on you. With none, they show no number.
 - The gear in the top bar opens **Settings**, with **GitHub**, **Jira**, **AI provider** and **Shortcuts** on the left. A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
 - **Settings › Shortcuts** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to

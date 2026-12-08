@@ -20,8 +20,8 @@ use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
 use prw_ui::stripebutton::{StripeButton, StripeColours};
-use prw_ui::theme::{self, Tone};
-use prw_ui::widgets;
+use prw_ui::theme::{self, Palette, Tone};
+use prw_ui::widgets::{self, ChromeLook};
 use std::borrow::Cow;
 use std::fmt::Write;
 
@@ -258,12 +258,26 @@ impl Bars<'_> {
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let words = RichText::new("Check now")
-            .color(t.green)
-            .font(theme::semibold(theme::CHECK_NOW_TEXT));
-        let button =
-            controls::green_face(words, t).min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
-        let response = ui.add_enabled(!self.app.is_checking(), button);
+        let button = controls::button(
+            RichText::new("Check now").font(theme::semibold(theme::CHECK_NOW_TEXT)),
+        )
+        .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
+        let free = !self.app.is_checking();
+        let response = ui
+            .scope(|ui| {
+                let v = ui.visuals_mut();
+                v.override_text_color = None;
+                v.widgets.inactive.weak_bg_fill = t.green_wash;
+                v.widgets.inactive.fg_stroke.color = t.green;
+                v.widgets.noninteractive.fg_stroke.color = t.green;
+                v.widgets.hovered.fg_stroke.color = t.on_chrome_tone(Tone::Green);
+                v.widgets.active.fg_stroke.color = t.on_chrome_tone(Tone::Green);
+                let edge = Stroke::new(theme::KIT_STROKE, t.green_edge);
+                v.widgets.inactive.bg_stroke = edge;
+                v.widgets.hovered.bg_stroke = edge;
+                ui.add_enabled(free, button)
+            })
+            .inner;
         if response.clicked() {
             self.app.act(Act::CheckNow);
         }
@@ -282,6 +296,25 @@ impl Bars<'_> {
         }
     }
 
+    fn power_look(t: &Palette, off: bool) -> ChromeLook {
+        if off {
+            let green = t.on_chrome_tone(Tone::Green);
+            ChromeLook {
+                ink: green,
+                fill: Color32::TRANSPARENT,
+                edge: green,
+                hover_ink: green,
+            }
+        } else {
+            ChromeLook {
+                ink: t.red,
+                fill: t.red_wash,
+                edge: t.red_edge,
+                hover_ink: t.on_chrome_tone(Tone::Red),
+            }
+        }
+    }
+
     fn top_icons(
         &mut self,
         ui: &mut Ui,
@@ -292,24 +325,8 @@ impl Bars<'_> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let off = self.app.state.panel.answer.as_ref().is_some_and(|a| a.off);
-        let power = widgets::icon_button(
-            ui,
-            Icon::Power,
-            if off { "Power on" } else { "Shut down" },
-            false,
-        );
-        ui.painter().rect(
-            power.rect,
-            theme::corner(),
-            t.red_wash,
-            Stroke::new(theme::KIT_STROKE, t.red_edge),
-            egui::StrokeKind::Inside,
-        );
-        Icon::Power.paint(
-            ui,
-            Rect::from_center_size(power.rect.center(), Vec2::splat(theme::POWER_ICON)),
-            t.red,
-        );
+        let name = if off { "Power on" } else { "Shut down" };
+        let power = widgets::chrome_icon_button(ui, Icon::Power, name, &Self::power_look(t, off));
         if power.clicked() {
             let now = ui.ctx().input(|i| i.time);
             self.app.panel_go(PanelGo::Power, ui.ctx(), now);

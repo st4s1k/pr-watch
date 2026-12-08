@@ -470,6 +470,24 @@ fn icon_ink(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui:
         .next_back()
 }
 
+fn words_ink(harness: &Harness<'static, App>, words: &str) -> Option<egui::Color32> {
+    harness.output().shapes.iter().find_map(|clipped| {
+        let egui::Shape::Text(text) = &clipped.shape else {
+            return None;
+        };
+        let section = text.galley.job.sections.first()?;
+        (text.galley.text() == words).then(|| {
+            text.override_text_color.unwrap_or_else(|| {
+                if section.format.color == egui::Color32::PLACEHOLDER {
+                    text.fallback_color
+                } else {
+                    section.format.color
+                }
+            })
+        })
+    })
+}
+
 #[test]
 fn hovering_the_chip_lights_it_and_shows_the_hand() {
     let (mut harness, _) = open("chip-hover.json", WORLD);
@@ -483,4 +501,73 @@ fn hovering_the_chip_lights_it_and_shows_the_hand() {
         harness.output().platform_output.cursor_icon,
         egui::CursorIcon::PointingHand
     );
+}
+
+fn open_in(scheme: &Scheme, world: &str) -> Harness<'static, App> {
+    prw_types::clock::fix("2026-11-23T12:00:00Z");
+    let (mut prw, _) = Panelled::new(&[world]);
+    prw.look = Some(Appearance {
+        mode: if scheme.dark { Mode::Dark } else { Mode::Light },
+        dark: scheme.id.into(),
+        light: scheme.id.into(),
+    });
+    let layout = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("topbar")
+        .join(format!("chrome-{}.json", scheme.id));
+    std::fs::create_dir_all(layout.parent().unwrap()).unwrap();
+    let _ = std::fs::remove_file(&layout);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .with_context_setup(crate::common::setup)
+        .build_eframe(move |_cc| App::new(layout, Box::new(prw)));
+    harness.run_steps(6);
+    harness
+}
+
+#[test]
+fn top_bar_buttons_hover_for_the_chrome_and_power_is_green_off_red_on() {
+    for name in ["Ocean Breeze Light", "Spring Night"] {
+        let scheme = Scheme::ALL.iter().find(|one| one.name == name).unwrap();
+        for (world, power, tone) in [
+            (WORLD, "Shut down", Tone::Red),
+            (OFF, "Power on", Tone::Green),
+        ] {
+            let mut harness = open_in(scheme, world);
+            let t = theme::tokens(&harness.ctx);
+            assert_eq!(t.chrome, scheme.palette.chrome, "{name} is the look");
+            let (ink, ground) = if tone == Tone::Red {
+                (t.red, t.red_wash)
+            } else {
+                (t.on_chrome_tone(tone), t.chrome)
+            };
+            assert!(theme::contrast(ink, ground) >= 3.0, "{name} {power}");
+            assert!(
+                theme::contrast(ink, t.chrome).max(theme::contrast(ground, t.chrome)) >= 3.0,
+                "{name} {power} stands out on the top bar"
+            );
+            let rect = button(&harness, power, false).rect();
+            assert_eq!(icon_ink(&harness, rect), Some(ink), "{name} {power}");
+            let mut hovered = vec![power];
+            if tone == Tone::Red {
+                hovered.push("Check now");
+            }
+            for label in hovered {
+                let rect = button(&harness, label, false).rect();
+                let before = top_fill(&harness, rect);
+                button(&harness, label, false).hover();
+                harness.run_steps(4);
+                assert_ne!(top_fill(&harness, rect), before, "{name} {label}");
+                let shown = if label == "Check now" {
+                    words_ink(&harness, label)
+                } else {
+                    icon_ink(&harness, rect)
+                };
+                let (shown, under) = (shown.unwrap(), top_fill(&harness, rect).unwrap());
+                assert!(
+                    theme::contrast(shown, under) >= 3.0,
+                    "{name} {label} reads while hovered"
+                );
+            }
+        }
+    }
 }

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A refused `git -c` of a background session is info
+
+- **Fixed** Errors now shows a background session's refused `git -c` or `git --git-dir` as info.
+  Before, it was a warning that asked you to send details. The options stay refused.
+
 ### My tickets' sections are folds
 - **Changed** Every section of **My tickets** is now a fold with one header and caret, **Questions** too.
   Each sprint holds its status groups inside it, and there is no gap between sections.

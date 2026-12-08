@@ -8,7 +8,7 @@ use crate::prw::CardAction;
 use crate::replies::Replies;
 use crate::sessions::Watch;
 use crate::toolparts;
-use eframe::egui::{Response, RichText, Role, Ui, WidgetInfo};
+use eframe::egui::{IdSalt, Response, RichText, Role, Ui, WidgetInfo};
 use prw_ui::controls;
 use prw_ui::inline::{InlineText, Piece as UiPiece};
 use prw_ui::theme;
@@ -164,12 +164,10 @@ impl FoldBody {
         let labels: Vec<&str> = choices.iter().map(|one| one.label.as_str()).collect();
         let mut picked = None;
         widgets::pending(ui, place.waits(), |ui| {
-            ui.push_id(("mark", id), |ui| {
-                let (choice, response) = toolparts::pick_response(ui, name, shown, &labels);
-                picked = choice;
-                response
-            })
-            .inner
+            let (choice, response) =
+                toolparts::pick_response(ui, IdSalt::new(("mark", id)), name, shown, &labels);
+            picked = choice;
+            response
         });
         place.reason(ui);
         let picked = picked?;

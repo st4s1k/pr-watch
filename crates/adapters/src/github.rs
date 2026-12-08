@@ -334,10 +334,6 @@ impl GitHost for GhCli {
         self.pr(repo, number).comment(body)
     }
 
-    fn comment_open(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
-        self.pr(repo, number).comment_open(body)
-    }
-
     fn comment_once(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
         self.pr(repo, number).comment_once(body)
     }
@@ -814,10 +810,6 @@ impl PrWrites for GhCli {
 
     fn comment(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
         GitHost::comment(self, repo, number, body)
-    }
-
-    fn comment_open(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
-        GitHost::comment_open(self, repo, number, body)
     }
 
     fn comment_once(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {

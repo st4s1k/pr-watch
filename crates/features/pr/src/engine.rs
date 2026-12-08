@@ -87,7 +87,6 @@ impl PassEnded {
 
 pub const PASS_MARK: &str = "pass-mark";
 pub const PUSH_NOTE: &str = "push_note";
-pub const PUSH_NOTE_DUE: &str = "push_note_due";
 pub const STAGED_MESSAGE: &str = "staged_message";
 pub const QUESTIONS: &str = "ticket-questions";
 pub const RERUN: &str = "rerun";

@@ -4,7 +4,7 @@ use rusqlite::{params, Connection};
 
 use crate::door::Sent;
 use crate::keep::items_like;
-use crate::say::{Say, SayEvent, SayMove};
+use crate::say::{Say, SayEvent, SayMove, NOTE_SUFFIX};
 use crate::store::{broken, Store};
 use prw_core::config::Settings;
 use prw_core::state::State;
@@ -227,6 +227,18 @@ impl<'a> Replies<'a> {
             .map_err(broken)?;
         let rows = query.query_map([], |row| row.get(0)).map_err(broken)?;
         rows.collect::<Result<_, _>>().map_err(broken)
+    }
+
+    pub fn notes_due(&self) -> Result<Vec<String>, Failure> {
+        let keys = self.keys_where(
+            "state IN ('due', 'unsure') AND key LIKE '%' || ?1",
+            NOTE_SUFFIX,
+        )?;
+        Ok(keys
+            .iter()
+            .filter_map(|key| key.strip_suffix(NOTE_SUFFIX))
+            .map(String::from)
+            .collect())
     }
 
     pub fn ended(&self, reg: &Registry, pr: &str, now: i64) -> Result<(), Failure> {

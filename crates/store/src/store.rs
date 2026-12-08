@@ -123,6 +123,13 @@ SELECT 'say', r.key || '/reply/' || r.id,
 FROM replies r;
 DELETE FROM serve WHERE name LIKE 'note:reply-unsure:%' OR name LIKE 'note:reply-posted-at:%';
 ALTER TABLE replies DROP COLUMN status;
+INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+SELECT 'say', substr(name, 16) || '/note',
+    CASE WHEN EXISTS (SELECT 1 FROM serve AS due WHERE due.name = 'note:push_note_due:' || substr(note.name, 16))
+        THEN 'due' ELSE 'written' END,
+    1, unixepoch(), 'app', 'from the push note rows'
+FROM serve AS note WHERE name GLOB 'note:push_note:*';
+DELETE FROM serve WHERE name GLOB 'note:push_note_due:*';
 "];
 
 pub const SCHEMA: usize = STEPS.len();

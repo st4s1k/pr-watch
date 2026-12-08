@@ -1,4 +1,6 @@
-use prw_pr::engine::{Ctx, PUSH_NOTE, PUSH_NOTE_DUE};
+use prw_core::state::State;
+use prw_pr::engine::{Ctx, PUSH_NOTE};
+use prw_store::door;
 use prw_store::keep::{self, Say};
 use prw_types::clock;
 use prw_types::failure::Failure;
@@ -42,38 +44,38 @@ impl Tally {
         let mut lines = Vec::new();
         for one in keep::Replies::on(ctx.conn).of(key)? {
             let thread = &one.reply.thread;
-            let says = match one.state {
-                Say::Posted => format!("posted {}", Self::clock_time(one.since)),
-                Say::Unsure => "unsure, read before it goes again".into(),
-                Say::Written => {
-                    if ReplyDraft::posts_at_next_check(ctx, state_dir, key, thread)? {
-                        "written, posts at the next check".into()
-                    } else {
-                        "written, posts with the next push".into()
-                    }
+            let posts = match one.state {
+                Say::Written if ReplyDraft::posts_at_next_check(ctx, state_dir, key, thread)? => {
+                    "at the next check"
                 }
-                Say::Due => "due, posts at the next check".into(),
-                Say::Sending | Say::Dropped => one.state.id().into(),
+                _ => "with the next push",
             };
+            let says = Self::says(one.state, one.since, posts);
             lines.push(format!("reply in {thread}: {says}"));
         }
         if keep::Keep::on(ctx.conn).staged(key)?.is_some() {
             lines.push("push: staged, pushes when the lease is clear".into());
         }
         if keep::Keep::on(ctx.conn).note_get(PUSH_NOTE, key)?.is_some() {
-            lines.push(
-                if keep::Keep::on(ctx.conn)
-                    .note_get(PUSH_NOTE_DUE, key)?
-                    .is_some()
-                {
-                    "push note: pushed, the comment did not go, posts at the next check"
-                } else {
-                    "push note: kept, posts with the next push"
+            let note = Say::note_key(key);
+            if let Some(kept) = door::Kept::read(ctx.conn, Say::TABLE, &note)? {
+                if let Some(state) = Say::parse(&kept.state) {
+                    let says = Self::says(state, kept.since, "with the next push");
+                    lines.push(format!("push note: {says}"));
                 }
-                .into(),
-            );
+            }
         }
         Ok(lines)
+    }
+
+    fn says(state: Say, since: i64, written_posts: &str) -> String {
+        match state {
+            Say::Written => format!("written, posts {written_posts}"),
+            Say::Due => "due, posts at the next check".into(),
+            Say::Unsure => "unsure, read before it goes again".into(),
+            Say::Posted => format!("posted {}", Self::clock_time(since)),
+            Say::Sending | Say::Dropped => state.id().into(),
+        }
     }
 
     fn clock_time(at: i64) -> String {

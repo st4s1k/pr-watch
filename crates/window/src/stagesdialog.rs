@@ -2,9 +2,10 @@ use crate::prw::Prw;
 use crate::stages::{Kind, LegendMark, Piece, StagesAnswer, StagesView, Zoom};
 use crate::stagesdiagram::Diagram;
 use crate::stageslist::{List, ListGo};
+use crate::toolparts;
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, CentralPanel, ComboBox, Context, Frame, Id, Margin,
-    Modal, Panel, RichText, ScrollArea, Sense, TextFormat, Ui, Vec2,
+    self, containers::Sides, text::LayoutJob, CentralPanel, Context, Frame, Id, Margin, Modal,
+    Panel, RichText, ScrollArea, Sense, TextFormat, Ui, Vec2,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
@@ -120,18 +121,18 @@ impl StagesDialog {
             if answer.kind == Kind::Pr && answer.prs.len() > 1 {
                 let shown = answer.prs.iter().find(|one| one.pr == answer.key);
                 let face = shown.map_or("PR".to_string(), |one| Self::pr_name(&one.pr));
-                ComboBox::from_id_salt("stages-pick")
-                    .selected_text(face)
-                    .width(theme::KIT_FIELD_WIDTH / 2.0)
-                    .wrap_mode(egui::TextWrapMode::Extend)
-                    .show_ui(ui, |ui| {
-                        for one in &answer.prs {
-                            let on = one.pr == answer.key;
-                            if ui.selectable_label(on, Self::pr_name(&one.pr)).clicked() && !on {
-                                go = Some(Go::Pick(one.pr.clone()));
-                            }
-                        }
-                    });
+                let names: Vec<String> = answer
+                    .prs
+                    .iter()
+                    .map(|one| Self::pr_name(&one.pr))
+                    .collect();
+                if let Some(picked) = toolparts::pick(ui, "Pick a PR", &face, &names) {
+                    go = answer
+                        .prs
+                        .iter()
+                        .find(|one| one.pr != answer.key && Self::pr_name(&one.pr) == picked)
+                        .map(|one| Go::Pick(one.pr.clone()));
+                }
             }
         });
         go

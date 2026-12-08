@@ -14,7 +14,7 @@ pub fn processes() -> Option<Vec<Process>> {
         return None;
     }
     let output = Command::new("ps")
-        .args(["-axwwo", "pid=,ppid=,command="])
+        .args(["-axwwo", "pid=,ppid=,stat=,command="])
         .output()
         .ok()?;
     if !output.status.success() {
@@ -29,6 +29,9 @@ pub fn processes() -> Option<Vec<Process>> {
 fn process(line: &str) -> Option<Process> {
     let mut words = line.split_whitespace();
     let (pid, ppid) = (words.next()?.parse().ok()?, words.next()?.parse().ok()?);
+    if words.next()?.starts_with('Z') {
+        return None;
+    }
     let command = words.collect::<Vec<_>>().join(" ");
     Some(Process { pid, ppid, command })
 }

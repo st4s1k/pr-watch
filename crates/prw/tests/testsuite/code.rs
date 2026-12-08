@@ -2473,7 +2473,8 @@ mod run_leftovers {
     fn a_killed_test_process_leaves_no_session() {
         let s = Sandbox::new(PRW);
         let file = s.root().join("waiting.txt");
-        let temp = env::temp_dir();
+        let own = OwnTemp::new();
+        let temp = own.0.clone();
         let mut child = Command::new(env::current_exe().unwrap())
             .args([
                 "code::run_leftovers::a_world_that_waits",
@@ -2482,6 +2483,7 @@ mod run_leftovers {
                 "--nocapture",
             ])
             .env(FILE, &file)
+            .env("TMPDIR", &temp)
             .spawn()
             .unwrap();
         let ends = std::time::Instant::now() + Duration::from_secs(180);
@@ -2507,6 +2509,23 @@ mod run_leftovers {
         assert!(!root.exists(), "the dead owner's sandbox is gone");
         let ended = wait_30s(|| !listed(host) && programs.iter().all(|one| !listed(one.pid)));
         assert!(ended, "the host and its program have ended");
+    }
+
+    struct OwnTemp(PathBuf);
+
+    impl OwnTemp {
+        fn new() -> OwnTemp {
+            let folder = Path::new("/tmp").join(format!("prw-leftovers-{}", std::process::id()));
+            fs::create_dir_all(&folder).unwrap();
+            OwnTemp(folder)
+        }
+    }
+
+    impl Drop for OwnTemp {
+        fn drop(&mut self) {
+            sweep(&self.0, processes);
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     fn wait_30s(mut done: impl FnMut() -> bool) -> bool {

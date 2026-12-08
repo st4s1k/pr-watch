@@ -541,7 +541,7 @@ impl Picture {
             (self
                 .reviews
                 .iter()
-                .any(|review| review.mine && review.head == self.head)
+                .any(|review| review.mine && review.lock.is_none() && review.head == self.head)
                 || (self.head.is_some()
                     && (self.private_head == self.head || self.ended_head == self.head)))
                 && self.news().is_empty()
@@ -557,7 +557,7 @@ impl Picture {
             at: self
                 .reviews
                 .iter()
-                .filter(|review| review.mine && review.head == self.head)
+                .filter(|review| review.mine && review.lock.is_none() && review.head == self.head)
                 .map(|review| review.at.as_str())
                 .max()
                 .unwrap_or("")
@@ -608,10 +608,16 @@ impl Picture {
         self.told().names()
     }
 
-    pub fn my_verdict(&self) -> Option<&Review> {
+    pub fn my_last_review(&self) -> Option<&Review> {
         self.reviews
             .iter()
-            .rfind(|review| review.mine && VERDICTS.contains(&review.state.as_str()))
+            .rfind(|review| review.mine && review.lock.is_none())
+    }
+
+    pub fn my_verdict(&self) -> Option<&Review> {
+        self.reviews.iter().rfind(|review| {
+            review.mine && review.lock.is_none() && VERDICTS.contains(&review.state.as_str())
+        })
     }
 
     pub fn approved_by_me(&self) -> bool {

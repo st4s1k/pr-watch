@@ -72,7 +72,7 @@ impl<'a> Hung<'a> {
                     Lock::record_stop(ctx.conn, &key, StopCause::TimeLimitRetry)?;
                     continue;
                 }
-                ReviewPass::of(&key).ended_on(ctx, &head)?;
+                ReviewPass::of(&key).stopped_on(ctx)?;
                 Entry::del(ctx.conn, &key)?;
                 Hold::clear(ctx.conn, &key)?;
             }

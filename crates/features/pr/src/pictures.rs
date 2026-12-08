@@ -14,14 +14,21 @@ use crate::request::PullRequest;
 enum CheckMove {
     Merged,
     Closed,
+    Drafted,
 }
 
 impl CheckMove {
-    fn of(picture: &Picture) -> Option<CheckMove> {
+    fn of(picture: &Picture, state: Pr) -> Option<CheckMove> {
         if picture.merged {
             Some(CheckMove::Merged)
         } else if picture.closed {
             Some(CheckMove::Closed)
+        } else if picture.flags.draft
+            && !picture.mine
+            && !matches!(state, Pr::Draft | Pr::Held)
+            && !state.has_ended()
+        {
+            Some(CheckMove::Drafted)
         } else {
             None
         }
@@ -31,6 +38,7 @@ impl CheckMove {
         match self {
             CheckMove::Merged => Pr::Merged,
             CheckMove::Closed => Pr::Closed,
+            CheckMove::Drafted => Pr::Draft,
         }
     }
 }
@@ -110,7 +118,7 @@ impl<'a> Pictures<'a> {
                     .as_ref()
                     .map_or("", prw_types::TicketKey::as_str),
             )?;
-        let step = match CheckMove::of(&derived) {
+        let step = match CheckMove::of(&derived, state) {
             Some(end)
                 if !ctx
                     .table()?

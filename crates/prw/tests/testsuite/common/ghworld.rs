@@ -34,7 +34,7 @@ pub fn whole_node(mut node: Value) -> Value {
         json!({"number": 0, "title": "", "body": "", "createdAt": "", "updatedAt": "", "headRefName": "",
             "baseRefName": "", "headRefOid": "", "isDraft": false, "merged": false, "mergedAt": null,
             "mergeCommit": null, "mergedBy": null, "isCrossRepository": false, "headRef": null, "closed": false,
-            "mergeable": "", "mergeStateStatus": "", "additions": 0, "deletions": 0, "author": null}),
+            "mergeable": "", "mergeStateStatus": "", "additions": 0, "deletions": 0, "author": null, "timelineItems": {"nodes": []}}),
     );
     whole_author(&mut node);
     each(&mut node, "comments", |comment| {

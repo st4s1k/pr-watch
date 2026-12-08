@@ -23,13 +23,14 @@ struct Fact {
     left: Value,
     checks: bool,
     quiet: Value,
+    say: Value,
 }
 
 impl Fact {
     fn json(self) -> Value {
         json!({
             "text": self.text, "link": self.link, "linkName": self.link_name, "ready": self.ready,
-            "left": self.left, "checks": self.checks, "quiet": self.quiet,
+            "left": self.left, "checks": self.checks, "quiet": self.quiet, "say": self.say,
         })
     }
 }
@@ -132,6 +133,7 @@ impl<'a> Row<'a> {
                 ready: json!(how.unwrap_or("ready")),
                 left: said["left"].clone(),
                 checks: truthy(&said["checks"]),
+                say: said["say"].clone(),
                 ..Fact::default()
             });
         }

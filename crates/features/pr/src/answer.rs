@@ -81,11 +81,43 @@ pub enum Reviewer {
     Other,
 }
 
+impl Reviewer {
+    pub fn person_or_team(&self) -> Option<&str> {
+        match self {
+            Reviewer::User { login } => {
+                (!login.is_empty() && !login.ends_with("[bot]")).then_some(login)
+            }
+            Reviewer::Team { slug } => (!slug.is_empty()).then_some(slug),
+            Reviewer::Other => None,
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Request {
     #[serde(deserialize_with = "Option::deserialize")]
     pub requested_reviewer: Option<Reviewer>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "__typename", rename_all_fields = "camelCase")]
+pub enum TimelineEvent {
+    ReviewRequestedEvent {
+        created_at: String,
+        #[serde(deserialize_with = "Option::deserialize")]
+        requested_reviewer: Option<Reviewer>,
+    },
+    ReviewRequestRemovedEvent {
+        created_at: String,
+        #[serde(deserialize_with = "Option::deserialize")]
+        requested_reviewer: Option<Reviewer>,
+    },
+}
+
+#[derive(Debug, Deserialize)]
+pub struct Timeline {
+    pub nodes: Vec<TimelineEvent>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -359,6 +391,7 @@ pub struct Pull {
     #[serde(flatten)]
     pub talk: Talk,
     pub review_requests: Page<Request>,
+    pub timeline_items: Timeline,
     pub review_threads: Page<ThreadNode>,
     pub commits: Page<HeadCommit>,
 }

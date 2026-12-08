@@ -7,7 +7,9 @@ use crate::folds::Folds;
 use crate::handsteps::HandView;
 use crate::inplace::InPlace;
 use crate::mainview::MainView;
-use crate::myprs::{parts, Card, CardFold, CardReview, CardStep, FoldRow, Piece, PlanCriterion};
+use crate::myprs::{
+    parts, Card, CardFold, CardReview, CardStep, FoldLine, FoldRow, Piece, PlanCriterion,
+};
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
@@ -266,11 +268,7 @@ impl Detail<'_> {
         let (title, count) = match fold.line.state.as_str() {
             "review" => (
                 "Ready for review",
-                if fold.line.checks {
-                    "waits for checks and a teammate's approval".to_string()
-                } else {
-                    "waits for a teammate's approval".to_string()
-                },
+                FoldLine::waiting(&fold.line.say, fold.line.checks).to_string(),
             ),
             _ => (
                 "Not ready",
@@ -281,7 +279,14 @@ impl Detail<'_> {
             ),
         };
         let key = Folds::part(&card.key, parts::READY);
-        if !Self::fold_header(ui, outs.folds, &key, true, title, &count, "") {
+        let top = ui.cursor().top();
+        let open = Self::fold_header(ui, outs.folds, &key, true, title, &count, "");
+        if !fold.line.asked.is_empty() {
+            let head = Rect::from_x_y_ranges(ui.max_rect().x_range(), top..=ui.min_rect().bottom());
+            ui.interact(head, ui.scope_id().with("asked"), Sense::hover())
+                .on_hover_text(fold.line.asked.join("\n"));
+        }
+        if !open {
             return None;
         }
 

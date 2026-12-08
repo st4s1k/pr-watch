@@ -62,5 +62,8 @@ longer sections. Move to Quiet becomes Move to Not reviewed. Why: the maintainer
 deterministic set of conditions for each section". Then came "if a PR has already entered a review state flow, all
 the states belong in one section". On 2026-12-08 the dev chat wrote that idea as this table. The maintainer answered
 its one open question with "review-bands-7 your pick".
+Then (2026-12-08): the tag Nothing open becomes All handled when the review's findings are all handled, and Nothing
+found when the review found none. These are the words of My PRs. Why: one state has one word on every pane. The
+maintainer chose "All handled" on 2026-12-08, topic second-ux-sweep.
 Was: A teammate's PR is in one band by who moves it on. Queued is the app's, Your turn is yours, and you can move one
 to Quiet by hand.

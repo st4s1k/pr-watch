@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
 use prw_core::git::{Failed, MockGit};
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;

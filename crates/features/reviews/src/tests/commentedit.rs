@@ -1,4 +1,4 @@
-use prw_core::github::{Why, Wrote};
+use prw_core::githost::{Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::commentbefore::CommentBefore;

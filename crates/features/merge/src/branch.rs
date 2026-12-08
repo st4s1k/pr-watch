@@ -1,6 +1,6 @@
 use prw_core::branches::Branches;
 use prw_core::config::Settings;
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
 use prw_pr::pr::Pr;

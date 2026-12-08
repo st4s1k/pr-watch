@@ -1,14 +1,18 @@
-use super::{classify, Wrote};
-use crate::process::Failed;
-use crate::process::STOPPED;
+use super::WriteAnswer;
+use prw_core::githost::Wrote;
+use prw_core::process::Failed;
+use prw_core::process::STOPPED;
 
 fn said(words: &str) -> Wrote {
-    classify(&Failed::Said(words.into()))
+    WriteAnswer::classify(&Failed::Said(words.into()))
 }
 
 #[test]
 fn a_killed_call_may_have_landed() {
-    assert!(matches!(classify(&Failed::TimedOut), Wrote::Unsure(_)));
+    assert!(matches!(
+        WriteAnswer::classify(&Failed::TimedOut),
+        Wrote::Unsure(_)
+    ));
     assert!(matches!(said(&format!("gh {STOPPED}")), Wrote::Unsure(_)));
     assert!(matches!(said("read tcp: i/o timeout"), Wrote::Unsure(_)));
 }
@@ -46,16 +50,16 @@ fn only_done_and_already_are_landed() {
 #[test]
 fn a_time_out_has_one_set_of_words() {
     assert_eq!(
-        super::said(&Failed::TimedOut),
-        crate::GithubError::GhTimedOut.to_string()
+        WriteAnswer::said(&Failed::TimedOut),
+        prw_core::HostError::TimedOut.to_string()
     );
 }
 
 #[test]
 fn a_failed_write_is_sorted_as_a_failed_read_is() {
-    use crate::GithubError as Error;
-    let landed = |failed| classify(&failed).landed().unwrap_err();
-    assert!(matches!(landed(Failed::TimedOut), Error::GhTimedOut));
+    use prw_core::HostError as Error;
+    let landed = |failed| WriteAnswer::classify(&failed).landed().unwrap_err();
+    assert!(matches!(landed(Failed::TimedOut), Error::TimedOut));
     assert!(matches!(
         landed(Failed::Said("HTTP 404: Not Found".into())),
         Error::Gone(_)
@@ -66,6 +70,6 @@ fn a_failed_write_is_sorted_as_a_failed_read_is() {
     ));
     assert!(matches!(
         landed(Failed::Said("HTTP 422".into())),
-        Error::Gh(_)
+        Error::Said(_)
     ));
 }

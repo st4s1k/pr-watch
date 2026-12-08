@@ -1,6 +1,6 @@
 use prw_action::action::Told;
 use prw_core::git::Failed;
-use prw_core::github::{Why, Wrote};
+use prw_core::githost::{Why, Wrote};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_push::fixes::Stage;

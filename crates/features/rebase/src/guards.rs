@@ -74,7 +74,7 @@ impl Skip {
 }
 
 fn foreign(
-    people: &[prw_core::github::CommitAuthor],
+    people: &[prw_core::githost::CommitAuthor],
     me: Option<&prw_types::GitLogin>,
 ) -> Vec<String> {
     let mine: Vec<&str> = people

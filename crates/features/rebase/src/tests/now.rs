@@ -1,5 +1,5 @@
 use prw_core::git::Files;
-use prw_core::GithubError;
+use prw_core::HostError;
 use serde_json::json;
 
 use crate::world::{picture, Mocks, World, BRANCH, KEY, NOW, PARENT_BRANCH, UPSTREAM};
@@ -187,7 +187,7 @@ fn a_failed_list_of_merged_prs_is_named_not_called_not_behind_main() {
     mocks
         .branches
         .expect_merged_into()
-        .returning(|_, _| Err(GithubError::NotJson));
+        .returning(|_, _| Err(HostError::NotJson));
     let (ok, got) = press(&mut world, &mocks, &[KEY], true);
     assert!(!ok, "{got}");
     assert!(
@@ -264,7 +264,7 @@ fn a_rebase_stopped_in_the_folder_is_run_again_by_the_press_never_read_as_unsave
     });
     mocks.signed_in("me");
     mocks.reads.expect_commits().returning(|_, _| {
-        Ok(vec![prw_core::github::CommitAuthor {
+        Ok(vec![prw_core::githost::CommitAuthor {
             login: "me".parse().ok(),
             email: "me@example.test".into(),
         }])

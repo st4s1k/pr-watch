@@ -4,7 +4,7 @@ use prw_core::config::Settings;
 use std::path::Path;
 
 use prw_core::git::{Files, Git};
-use prw_core::{log, GitError, GithubError};
+use prw_core::{log, GitError, HostError};
 use prw_sessions::record::Record;
 use prw_store::checkouts;
 use prw_store::store::Connection;
@@ -82,7 +82,7 @@ impl Cleanup<'_> {
             .ok()
             .and_then(|name| Settings::of(self.state_dir).repo(&name))
             .ok_or_else(|| InstructionsError::NotYourRepo(work.repo.clone()))?;
-        let branches = self.branches.ok_or(GithubError::NoGh)?;
+        let branches = self.branches.ok_or(HostError::NoProgram)?;
         let (ticket, _) =
             TicketKey::parse_unit(key).map_err(|err| WorkError::Stored(err.to_string()))?;
         checkouts::Checkouts::new(self.state_dir, git, branches)

@@ -1,6 +1,6 @@
 use super::*;
 use crate::lockbody::StopCause;
-use prw_core::github::{ReviewEvent, Standing, Why, Wrote};
+use prw_core::githost::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_store::store;

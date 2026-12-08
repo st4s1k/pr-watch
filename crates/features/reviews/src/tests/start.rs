@@ -481,7 +481,7 @@ mod parts {
 
     fn fake_facts(reads: &mut prw_core::prreads::MockPrReads) {
         reads.expect_facts().returning(|_, _| {
-            Ok(prw_core::github::Facts {
+            Ok(prw_core::githost::Facts {
                 open: true,
                 head: "a000301".parse().unwrap(),
                 author: "ann".parse().unwrap(),
@@ -507,7 +507,7 @@ mod parts {
             .expect_review()
             .withf(|_, number, event, head, body, inline| {
                 *number == prw_types::PrNumber::new(301)
-                    && *event == prw_core::github::ReviewEvent::RequestChanges
+                    && *event == prw_core::githost::ReviewEvent::RequestChanges
                     && head.as_str() == "a000301"
                     && body.contains("**Reviewing** · step 2 of 6")
                     && inline.is_empty()
@@ -515,7 +515,7 @@ mod parts {
             .times(1)
             .returning(move |_, _, _, _, _, _| {
                 ev_lock.lock().unwrap().push("lock");
-                prw_core::github::Wrote::Done("9001".into())
+                prw_core::githost::Wrote::Done("9001".into())
             });
         writes
             .expect_fold_old_reviews()
@@ -576,7 +576,7 @@ mod parts {
         writes
             .expect_review()
             .times(1)
-            .returning(|_, _, _, _, _, _| prw_core::github::Wrote::Done("9001".into()));
+            .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
         writes
             .expect_fold_old_reviews()
             .times(1)
@@ -584,12 +584,12 @@ mod parts {
         writes
             .expect_edit_review()
             .times(1)
-            .returning(|_, _, _, _| prw_core::github::Wrote::Done("9001".into()));
+            .returning(|_, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
         writes
             .expect_dismiss()
             .withf(|_, _, id, _| id == "9001")
             .times(1)
-            .returning(|_, _, _, _| prw_core::github::Wrote::Done(String::new()));
+            .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
         let branches = prw_core::branches::MockBranches::new();
 
         w.sessions
@@ -675,7 +675,7 @@ mod parts {
         writes
             .expect_review()
             .times(1)
-            .returning(|_, _, _, _, _, _| prw_core::github::Wrote::Done("9001".into()));
+            .returning(|_, _, _, _, _, _| prw_core::githost::Wrote::Done("9001".into()));
         writes
             .expect_fold_old_reviews()
             .times(1)
@@ -730,7 +730,7 @@ mod parts {
                 };
                 Record::claim(&mut conn, &concurrent, false).unwrap();
                 Record::set_state(&mut conn, &sid, prw_sessions::Session::Ended).unwrap();
-                prw_core::github::Wrote::Done("9001".into())
+                prw_core::githost::Wrote::Done("9001".into())
             });
         writes
             .expect_fold_old_reviews()

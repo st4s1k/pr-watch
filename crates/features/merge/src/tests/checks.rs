@@ -1,4 +1,4 @@
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::engine::MAIN_RED;

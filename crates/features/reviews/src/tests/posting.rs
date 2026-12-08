@@ -1,4 +1,4 @@
-use prw_core::github::{Facts, Why, Wrote};
+use prw_core::githost::{Facts, Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 

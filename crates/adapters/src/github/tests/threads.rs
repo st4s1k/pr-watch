@@ -2,7 +2,7 @@ use proptest::prelude::*;
 use serde_json::{json, Value};
 use testkit::Whole;
 
-use super::Thread;
+use super::ThreadAnswer;
 
 fn threads() -> Value {
     json!({"data": {"repository": {"pullRequest": {"reviewThreads": {"totalCount": 2, "nodes": [
@@ -25,15 +25,15 @@ fn whole() -> Whole {
 proptest! {
     #[test]
     fn broken_threads_are_an_error_or_the_whole_threads(text in whole().broken()) {
-        let truth = Thread::list(whole().text()).ok();
-        let read = Thread::list(&text).ok();
+        let truth = ThreadAnswer::list(whole().text()).ok();
+        let read = ThreadAnswer::list(&text).ok();
         prop_assert!(read.is_none() || read == truth, "{read:?} from {text:?}");
     }
 }
 
 #[test]
 fn the_whole_threads_name_the_resolver_the_place_and_the_first_link() {
-    let read = Thread::list(whole().text()).expect("the threads");
+    let read = ThreadAnswer::list(whole().text()).expect("the threads");
     assert_eq!(
         read[0]
             .resolved_by
@@ -48,14 +48,14 @@ fn the_whole_threads_name_the_resolver_the_place_and_the_first_link() {
 
 #[test]
 fn an_empty_object_is_an_error_not_no_threads() {
-    assert!(Thread::list("{}").is_err());
+    assert!(ThreadAnswer::list("{}").is_err());
 }
 
 #[test]
 fn an_emptied_thread_list_is_an_error_not_all_resolved() {
     let mut answer = threads();
     answer["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"] = json!([]);
-    assert!(Thread::list(&answer.to_string()).is_err());
+    assert!(ThreadAnswer::list(&answer.to_string()).is_err());
 }
 
 #[test]
@@ -66,5 +66,5 @@ fn a_thread_with_no_url_is_an_error() {
     .as_object_mut()
     .expect("a comment")
     .remove("url");
-    assert!(Thread::list(&answer.to_string()).is_err());
+    assert!(ThreadAnswer::list(&answer.to_string()).is_err());
 }

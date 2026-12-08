@@ -1,5 +1,5 @@
 use prw_core::account::MockAccount;
-use prw_core::github::{MergedReview, Wrote};
+use prw_core::githost::{MergedReview, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Picture, Review, Thread};

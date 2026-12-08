@@ -8,7 +8,7 @@ use crate::account::Account;
 
 use crate::cli::Cli;
 use crate::environment::Environment;
-use crate::github::MergeMethod;
+use crate::githost::MergeMethod;
 use crate::ConfigError;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reponame::RepoName;

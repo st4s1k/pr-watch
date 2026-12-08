@@ -97,7 +97,7 @@ fn a_null_pr_is_skipped() {
 mod read {
     use std::time::Duration;
 
-    use prw_core::github::Wrote;
+    use prw_core::githost::Wrote;
     use prw_core::process::Failed;
     use prw_core::prreads::MockPrReads;
     use prw_core::prwrites::MockPrWrites;

@@ -1,5 +1,5 @@
 use super::Settings;
-use crate::github::MergeMethod;
+use crate::githost::MergeMethod;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reponame::RepoName;
 use serde_json::json;

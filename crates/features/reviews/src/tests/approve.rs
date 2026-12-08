@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
-use prw_core::github::{Why, Wrote};
+use prw_core::githost::{Why, Wrote};
 use prw_core::prwrites::MockPrWrites;
-use prw_core::GithubError;
+use prw_core::HostError;
 use serde_json::{json, Value};
 
 use super::*;
@@ -91,7 +91,7 @@ fn an_approval_github_refuses_keeps_the_offer_and_says_why() {
 fn with_no_gh_the_press_says_its_line_and_keeps_the_offer() {
     let mut w = World::new("approve-no-gh");
     offered(&mut w, "a000301");
-    let why = GithubError::NoGh.to_string();
+    let why = HostError::NoProgram.to_string();
     let (code, said) = press(&mut w, Err(&why), "a000301");
     assert_eq!(code, 502);
     assert_eq!(

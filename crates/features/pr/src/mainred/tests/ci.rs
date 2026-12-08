@@ -34,7 +34,7 @@ fn ci_of_keeps_going_jobs_earliest_first() {
 
 mod read {
     use prw_core::prreads::MockPrReads;
-    use prw_core::GithubError;
+    use prw_core::HostError;
     use serde_json::json;
 
     use super::super::Ci;
@@ -51,7 +51,7 @@ mod read {
         }
     }
 
-    fn answering(answer: impl Fn() -> Result<String, GithubError> + Send + 'static) -> MockPrReads {
+    fn answering(answer: impl Fn() -> Result<String, HostError> + Send + 'static) -> MockPrReads {
         let mut reads = MockPrReads::new();
         reads
             .expect_check_runs()
@@ -73,7 +73,7 @@ mod read {
 
     #[test]
     fn a_read_github_refuses_keeps_its_words_as_the_error() {
-        let reads = answering(|| Err(GithubError::Gh("HTTP 502\n  bad   gateway".into())));
+        let reads = answering(|| Err(HostError::Said("HTTP 502\n  bad   gateway".into())));
         let out = Ci::at(None, AT).read(&reads, &orders(), "main");
         assert_eq!(out["state"], "unknown");
         assert_eq!(out["error"], "HTTP 502 bad gateway");

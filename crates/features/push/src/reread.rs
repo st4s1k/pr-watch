@@ -1,5 +1,5 @@
 use prw_core::prreads::PrReads;
-use prw_core::GithubError as Failed;
+use prw_core::HostError as Failed;
 use prw_pr::answer::Talk;
 use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
@@ -20,11 +20,11 @@ fn ask(answer: Result<Value, Failed>) -> Result<Value, Error> {
         Ok(found) => Ok(found),
         Err(Failed::NoNode(_)) => Ok(Value::Null),
         Err(
-            why @ (Failed::NoGh
-            | Failed::GhTimedOut
+            why @ (Failed::NoProgram
+            | Failed::TimedOut
             | Failed::Gone(_)
             | Failed::NotModified(_)
-            | Failed::Gh(_)
+            | Failed::Said(_)
             | Failed::Garbled { .. }
             | Failed::NotJson
             | Failed::Json { .. }),

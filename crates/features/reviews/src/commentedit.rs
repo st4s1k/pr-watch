@@ -1,7 +1,7 @@
-use prw_core::github::Wrote;
+use prw_core::githost::Wrote;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_core::GithubError;
+use prw_core::HostError;
 use prw_pr::commentbefore::{Before, CommentBefore};
 use prw_store::caller::Caller;
 use prw_store::changed::Changed;
@@ -56,7 +56,7 @@ impl CommentDone {
 impl CommentEdit<'_> {
     fn found(&self) -> Result<Found, Failure> {
         let number = self.pr.number();
-        let unread = |why: GithubError| refused(format!("no answer about {}: {why}", self.pr));
+        let unread = |why: HostError| refused(format!("no answer about {}: {why}", self.pr));
         let one_of = |all: Vec<Value>, review: bool| {
             all.into_iter()
                 .find(|one| {

@@ -1,11 +1,11 @@
 use crate::process::Failed;
 
 #[derive(Debug, thiserror::Error)]
-pub enum GithubError {
+pub enum HostError {
     #[error("gh is not installed: PR Watch reads GitHub through it")]
-    NoGh,
+    NoProgram,
     #[error("gh did not answer in time")]
-    GhTimedOut,
+    TimedOut,
     #[error("{0}")]
     NoNode(String),
     #[error("{0}")]
@@ -13,7 +13,7 @@ pub enum GithubError {
     #[error("{0}")]
     NotModified(String),
     #[error("{0}")]
-    Gh(String),
+    Said(String),
     #[error("{what}: {why}")]
     Garbled {
         what: String,
@@ -29,25 +29,25 @@ pub enum GithubError {
     },
 }
 
-impl GithubError {
-    pub fn from_gh(failed: Failed) -> GithubError {
+impl HostError {
+    pub fn from_failed(failed: Failed) -> HostError {
         match failed {
-            Failed::TimedOut => GithubError::GhTimedOut,
-            Failed::Said(line) => GithubError::from_line(line),
+            Failed::TimedOut => HostError::TimedOut,
+            Failed::Said(line) => HostError::from_line(line),
         }
     }
 
-    pub fn from_line(line: String) -> GithubError {
-        if line == GithubError::GhTimedOut.to_string() {
-            GithubError::GhTimedOut
+    pub fn from_line(line: String) -> HostError {
+        if line == HostError::TimedOut.to_string() {
+            HostError::TimedOut
         } else if line.contains("Could not resolve to a node") {
-            GithubError::NoNode(line)
+            HostError::NoNode(line)
         } else if says_gone(&line) {
-            GithubError::Gone(line)
+            HostError::Gone(line)
         } else if line.contains("304") {
-            GithubError::NotModified(line)
+            HostError::NotModified(line)
         } else {
-            GithubError::Gh(line)
+            HostError::Said(line)
         }
     }
 }

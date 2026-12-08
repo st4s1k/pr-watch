@@ -113,6 +113,10 @@ with it on, "In platform, PRs by anyone are Not reviewed" stops them. A locked l
 amber: "the rule above wins for every platform PR". While Automatic review is off, the repos' switches are greyed
 and every PR no rule answers is reviewed only when you ask. To stop every review, use Shut down or Manual.
 
+**A PR's own setting beats every rule.** Each PR has an **Auto review** switch in **Detail** ([Cards](../../using/cards/README.md#in-the-new-window)).
+Until you set it, it follows the rules above. Once set, it stays, also with Automatic review off. Shut down and Manual
+still stop every review. On your own PR the value before you set it is that of private review.
+
 **A check reads the rules as you edit them**, and says what it finds under each, in amber; it never blocks Save:
 
 - **Never applies**: more specific or higher rules decide every PR it matches, or it matches no PR (its repo is not

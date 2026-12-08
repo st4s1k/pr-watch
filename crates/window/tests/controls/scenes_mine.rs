@@ -1,5 +1,6 @@
 use super::scene::{Scene, Target};
 use super::worlds::Worlds;
+use eframe::egui::Role;
 use prw_window::pane::Pane;
 
 const ROW: Target = Target::row("Retry upload on timeout");
@@ -25,11 +26,14 @@ impl MineScenes {
 
     fn bar() -> Vec<Scene> {
         vec![
-            Scene::of("My PRs › Review now", Pane::List, || {
-                Worlds::going("review-mine", "Review now")
-            })
-            .after(&[ROW])
-            .sends("POST /api/action review-mine"),
+            Scene::of("My PRs › Review now", Pane::List, Worlds::asking_mine)
+                .after(&[ROW])
+                .sends("POST /api/action review-mine")
+                .asks(Target::label("Review once")),
+            Scene::of("My PRs › Auto review", Pane::List, Worlds::asking_mine)
+                .after(&[ROW])
+                .pressing(Target::role(Role::CheckBox, "Auto review"))
+                .sends("POST /api/action pr-auto-review"),
             Scene::of("My PRs › Go first", Pane::List, || {
                 Worlds::going("review-mine", "Go first")
             })

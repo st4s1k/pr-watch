@@ -75,6 +75,7 @@
             "opens": true,
             "canMove": true,
             "card": {
+              "autoReview": { "on": true, "words": "From the team rule" },
               "pills": [],
               "more": null,
               "notes": "",
@@ -120,6 +121,7 @@
             "opens": false,
             "canMove": true,
             "card": {
+              "autoReview": { "on": true, "words": "Set by you" },
               "pills": [
                 {"words": "Checks running", "tone": "plain", "url": "https://github.com/acme/web/pull/81/checks", "tip": "The PR's checks, on GitHub", "busy": true, "folded": false}
               ],
@@ -224,6 +226,7 @@
             "opens": false,
             "canMove": true,
             "card": {
+              "autoReview": { "on": true, "words": "From the repo rule" },
               "pills": [
                 {"words": "Changes requested", "tone": "plain", "url": "https://github.com/acme/api/pull/209#pullrequestreview-9", "tip": "The change request, on GitHub", "busy": false, "folded": false},
                 {"words": "Conflicts", "tone": "red", "url": null, "tip": "", "busy": false, "folded": false},

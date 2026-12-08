@@ -1,5 +1,6 @@
 use super::worlds::Worlds;
 use crate::common::fixed::*;
+use prw_window::autoreview::AutoReviewLine;
 use prw_window::did::DidPanel;
 use prw_window::history::{HistoryAnswer, HistoryPr, HistorySprint, HistoryStory, HistoryTicket};
 use prw_window::myprs::{
@@ -28,6 +29,23 @@ impl Worlds {
                 words: words.into(),
                 tip: "A full private review of this PR now".into(),
                 off: false,
+                asks: false,
+            });
+        })
+    }
+
+    pub fn asking_mine() -> Fixed {
+        Self::mine(|card| {
+            card.auto_review = Some(AutoReviewLine {
+                on: false,
+                words: "From the repo rule".into(),
+            });
+            card.go = Some(Go {
+                word: "review-mine".into(),
+                words: "Review now".into(),
+                tip: "A full private review of this PR now".into(),
+                off: false,
+                asks: true,
             });
         })
     }
@@ -173,6 +191,7 @@ impl Worlds {
                 words: "Review now".into(),
                 tip: "Claimed by ORD-034-orders. Claim hands it to PR Watch.".into(),
                 off: true,
+                asks: false,
             });
         })
     }

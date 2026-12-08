@@ -54,6 +54,7 @@ pub fn put_note(tx: &Transaction, kind: &str, key: &str, value: &str) -> Result<
 }
 
 pub const READ_FAILING: &str = "read-failing";
+pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
 
 pub struct Keep<'a> {

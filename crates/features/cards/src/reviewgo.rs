@@ -67,7 +67,9 @@ impl<'a> ReviewGo<'a> {
             || truthy(&queued["quietUntil"])
             || (!in_line && !Self::sent_ahead(queued));
         if waits_less {
-            return Self::press("Review now", &self.now_tip(), false);
+            let mut now = Self::press("Review now", &self.now_tip(), false);
+            now["asks"] = json!(!truthy(&self.pr["autoReview"]["on"]));
+            return now;
         }
         if in_line && !self.soon() {
             return Self::press("Go first", FIRST_TIP, false);
@@ -76,7 +78,7 @@ impl<'a> ReviewGo<'a> {
     }
 
     fn press(words: &str, tip: &str, off: bool) -> Value {
-        json!({"do": "review-now", "words": words, "tip": tip, "off": off})
+        json!({"do": "review-now", "words": words, "tip": tip, "off": off, "asks": false})
     }
 
     pub(crate) fn resume(&self) -> Value {

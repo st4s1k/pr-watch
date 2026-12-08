@@ -299,7 +299,8 @@ impl<'a> Action<'a> {
                 Some(Action::Fix(Ok(Fix::Gone(word))))
             }
             Word::ReviewNow | Word::ReviewMine => Some(queue(word, rest, |pr, rest| {
-                bare(rest, pr.map(ReviewQueue::Now))
+                let auto = args.has("--auto");
+                bare(rest, pr.map(|pr| ReviewQueue::Now { pr, auto }))
             })),
             Word::ReviewStop => Some(queue(word, rest, |pr, rest| {
                 bare(rest, pr.map(ReviewQueue::Stop))

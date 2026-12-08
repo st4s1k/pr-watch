@@ -117,6 +117,15 @@ impl Worlds {
         Fixed::new(Self::my_prs(), TICKETS_WORLD, reviews)
     }
 
+    pub fn switched_reviews(on: bool) -> Fixed {
+        let mut world: serde_json::Value =
+            serde_json::from_str(REVIEWS_GO_WORLD).expect("a valid reviews go world");
+        let card = &mut world["band"]["bands"][0]["rows"][0]["card"];
+        card["autoReview"] = serde_json::json!({"on": on, "words": "From the repo rule"});
+        card["go"]["asks"] = serde_json::json!(!on);
+        Self::reviews(Box::leak(world.to_string().into_boxed_str()))
+    }
+
     pub fn busy_reviews() -> Fixed {
         let way = |title: &str, text: &str| {
             Some(BusyWay {

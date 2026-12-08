@@ -1,3 +1,4 @@
+use crate::autoreview::AutoReviewLine;
 use crate::copylink::CopyLink;
 use crate::did::DidPanel;
 use crate::inplace::InPlace;
@@ -178,6 +179,8 @@ pub struct CardGo {
     pub tip: String,
     #[serde(deserialize_with = "null_default")]
     pub off: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub asks: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -277,6 +280,8 @@ pub struct ReviewCard {
     pub stops: Vec<String>,
     #[serde(deserialize_with = "null_default")]
     pub stamp: String,
+    #[serde(rename = "autoReview")]
+    pub auto_review: Option<AutoReviewLine>,
 }
 
 impl ReviewCard {

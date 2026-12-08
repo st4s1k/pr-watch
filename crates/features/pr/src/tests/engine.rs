@@ -142,62 +142,67 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
     ));
 }
 
-#[test]
-fn picture_sets_pass_coming_from_repo_auto_review() {
+fn picture_of_mine(tag: &str, cfg: &serde_json::Value, own: Option<bool>) -> Picture {
     let now = 1_000_000;
     let key = "infra#12";
-    let read_pic = |tag: &str, cfg: serde_json::Value| {
-        let path =
-            std::env::temp_dir().join(format!("prw-engine-review-{tag}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).unwrap();
-        let state_dir = StateDir::new(path.clone());
-        std::fs::write(state_dir.config(), cfg.to_string()).unwrap();
-        let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
-        let mut reg = Registry::default();
-        crate::register(&mut reg);
-        let stored = Picture {
-            key: key.into(),
-            ticket: Some("T-1".parse().unwrap()),
-            head: "aaaa001".parse().ok(),
-            base: "main".into(),
-            main: "main".into(),
-            mine: true,
-            main_diff: crate::picture::MainDiff {
-                behind_main: true,
-                ..Default::default()
-            },
-            ..Picture::default()
-        };
-        keep::Keep::on(&conn)
-            .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
-            .unwrap();
-        let ctx = Ctx {
-            conn: &mut conn,
-            state_dir: &state_dir,
-            reg: &reg,
-            now,
-            auto_work: prw_core::check::AutoWork {
-                fix: false,
-                push: false,
-            },
-            auto_branch: prw_core::check::AutoBranch {
-                merge: false,
-                rebase: true,
-            },
-        };
-        let pic = ctx.picture(key).unwrap();
-        drop(conn);
-        let _ = std::fs::remove_dir_all(path);
-        pic
+    let path = std::env::temp_dir().join(format!("prw-engine-review-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(state_dir.config(), cfg.to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let stored = Picture {
+        key: key.into(),
+        ticket: Some("T-1".parse().unwrap()),
+        head: "aaaa001".parse().ok(),
+        base: "main".into(),
+        main: "main".into(),
+        mine: true,
+        main_diff: crate::picture::MainDiff {
+            behind_main: true,
+            ..Default::default()
+        },
+        ..Picture::default()
     };
+    keep::Keep::on(&conn)
+        .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
+        .unwrap();
+    if let Some(on) = own {
+        keep::Keep::on(&conn)
+            .put_switch(key, keep::AUTO_REVIEW, on)
+            .unwrap();
+    }
+    let ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: true,
+        },
+    };
+    let pic = ctx.picture(key).unwrap();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    pic
+}
 
-    let off = read_pic(
+#[test]
+fn picture_sets_pass_coming_from_repo_auto_review() {
+    let off = picture_of_mine(
         "off",
-        json!({
+        &json!({
             "me": "me",
             "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": false}],
         }),
+        None,
     );
     assert!(!off.pass.coming);
     assert_eq!(
@@ -205,13 +210,14 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         Some(Pr::WaitsForGitHub)
     );
 
-    let level_none = read_pic(
+    let level_none = picture_of_mine(
         "level-none",
-        json!({
+        &json!({
             "me": "me",
             "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": true}],
             "rules": [{"repo": "infra", "review_level": "none"}],
         }),
+        None,
     );
     assert!(!level_none.pass.coming);
     assert_eq!(
@@ -219,16 +225,41 @@ fn picture_sets_pass_coming_from_repo_auto_review() {
         Some(Pr::WaitsForGitHub)
     );
 
-    let on = read_pic(
+    let on = picture_of_mine(
         "on",
-        json!({
+        &json!({
             "me": "me",
             "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": true}],
         }),
+        None,
     );
     assert!(on.pass.coming);
     assert_eq!(
         Pr::BehindMain.next(Outcome::Rebased, &on),
+        Some(Pr::InReview)
+    );
+}
+
+#[test]
+fn picture_sets_pass_coming_from_the_prs_own_auto_review() {
+    let repo = |on: bool| {
+        json!({
+            "me": "me",
+            "repos": [{"repo": "acme/infra", "name": "infra", "auto_review": on}],
+        })
+    };
+
+    let set_off = picture_of_mine("own-off", &repo(true), Some(false));
+    assert!(!set_off.pass.coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &set_off),
+        Some(Pr::WaitsForGitHub)
+    );
+
+    let set_on = picture_of_mine("own-on", &repo(false), Some(true));
+    assert!(set_on.pass.coming);
+    assert_eq!(
+        Pr::BehindMain.next(Outcome::Rebased, &set_on),
         Some(Pr::InReview)
     );
 }

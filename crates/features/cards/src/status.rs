@@ -41,18 +41,6 @@ fn behind_main(pic: &Picture) -> Value {
     })
 }
 
-fn starts_by_itself(setup: &Value, repo: &str, card: &Card) -> bool {
-    let review = &setup["auto_review"];
-    let on = |switch: &Value| switch.as_bool().unwrap_or(true);
-    on(&review["on"])
-        && on(&review["mine"]["on"])
-        && automatic_review(setup, repo)
-        && !card.pic.reviewed()
-        && ["queued", "background", "notStarted"]
-            .iter()
-            .all(|part| card.review.note[*part].is_null())
-}
-
 struct Timeline;
 
 impl Timeline {
@@ -170,6 +158,7 @@ impl<'a> Shown<'a> {
             "staleMain": pic.stale_main,
             "stopped": card.stopped_left.map(|left| json!({"left": left.id(), "leftWord": def(left).word})),
             "pass": card.review.pass_state.as_ref().map(|(state, since)| json!({"state": state, "since": since})),
+            "autoReview": card.auto_review.json(),
         })
     }
 
@@ -307,7 +296,7 @@ impl<'a> Status<'a> {
                     Shown::new(card, host, repo.repo.as_str()).mine(
                         &steps,
                         auto_merge,
-                        starts_by_itself(&setup, repo.repo.as_str(), card),
+                        card.private_review_coming(),
                     ),
                 ));
             }
@@ -401,7 +390,6 @@ impl<'a> Status<'a> {
     pub fn public(&self) -> Result<Value, Failure> {
         let settings = Settings::of(self.state_dir);
         let (watched, auto_merge) = (settings.watched(), settings.auto_merge());
-        let setup = ConfigFile::of(self.state_dir).read_or_empty();
         let cards = Card::all_in(self.conn, self.reg, self.state_dir)?
             .iter()
             .map(|card| -> Result<Value, Failure> {
@@ -413,7 +401,7 @@ impl<'a> Status<'a> {
                     Shown::new(card, host, name).mine(
                         &Shown::steps(self.conn, self.reg, card.pic.ticket.as_ref())?,
                         auto_merge,
-                        starts_by_itself(&setup, name, card),
+                        card.private_review_coming(),
                     )
                 } else {
                     Shown::new(card, host, name).theirs()

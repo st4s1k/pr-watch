@@ -16,6 +16,7 @@ pub mod labels;
 pub mod level;
 pub mod pattern;
 pub mod permissions;
+pub mod prauto;
 pub mod preset;
 pub mod presetform;
 pub mod presets;

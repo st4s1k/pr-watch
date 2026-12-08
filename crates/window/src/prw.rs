@@ -13,7 +13,7 @@ use crate::merged::{MergedAnswer, MergedPress};
 use crate::minepress::MinePress;
 use crate::myprs::MyPrs;
 use crate::panel::{PanelAnswer, PanelPress};
-use crate::pending::{Control, Flight, Intent};
+use crate::pending::{Control, Flight, Intent, Listed};
 use crate::queue::QueueAnswer;
 use crate::queuepress::QueuePress;
 use crate::rebaseask::RebaseFacts;
@@ -89,6 +89,12 @@ pub enum CardAction {
         repo: String,
         number: PrNumber,
         force: bool,
+    },
+    PrAutoReview {
+        key: String,
+        repo: String,
+        number: PrNumber,
+        on: bool,
     },
     Ticket {
         key: String,
@@ -201,6 +207,11 @@ impl CardAction {
             CardAction::AutoPush { key, .. } => (Control::AutoPush, key.clone()),
             CardAction::RepoAutoReview { repo, .. } => (Control::RepoAutoReview, repo.clone()),
             CardAction::AutoReview { .. } => (Control::AutoReview, String::new()),
+            CardAction::PrAutoReview { key, .. } => {
+                return [Listed::MyPrs, Listed::Reviews]
+                    .map(|list| (Control::PrAutoReview(list), key.clone()))
+                    .to_vec()
+            }
             CardAction::Press { key, word: w, .. } => return in_each_list(w, key),
             CardAction::Session { id, word: w, .. } => (Control::Session(w.clone()), id.clone()),
             CardAction::Busy { key, .. } => (Control::Review("busy".into()), key.clone()),
@@ -242,7 +253,8 @@ impl CardAction {
             CardAction::AutoFix { on, .. }
             | CardAction::AutoPush { on, .. }
             | CardAction::RepoAutoReview { on, .. }
-            | CardAction::AutoReview { on } => Some(Intent::On(*on)),
+            | CardAction::AutoReview { on }
+            | CardAction::PrAutoReview { on, .. } => Some(Intent::On(*on)),
             CardAction::Ticket { press, .. } => Some(press.intent()),
             CardAction::Mine { press, .. } => press.intent(),
             CardAction::Press { word, .. } | CardAction::Session { word, .. } => {

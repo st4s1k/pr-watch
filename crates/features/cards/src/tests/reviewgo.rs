@@ -54,6 +54,15 @@ fn asked(place: i64) -> Value {
     one
 }
 
+#[test]
+fn review_now_asks_only_while_the_pr_switch_is_off() {
+    for (on, asks) in [(false, true), (true, false)] {
+        let mut one = pr();
+        one["autoReview"] = json!({"on": on});
+        assert_eq!(go(&one)["asks"], asks, "switch on: {on}");
+    }
+}
+
 fn words(shown: &Value) -> &str {
     shown["words"].as_str().unwrap_or("")
 }

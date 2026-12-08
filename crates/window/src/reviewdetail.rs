@@ -1,7 +1,9 @@
+use crate::autoreview::AutoReviewRow;
 use crate::detail::pick_text;
 use crate::inplace::InPlace;
 use crate::pending::{Control, Listed, Pending};
 use crate::prw::CardAction;
+use crate::reviewask::ReviewAsk;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::HeldGo;
 use crate::reviews::{
@@ -102,6 +104,7 @@ impl ReviewDetail<'_> {
         }
         Self::said_line(ui, &card.line);
         Self::stops(ui, &card.stops);
+        self.auto_review(ui, card, go);
         self.bar(ui, card, go);
         if let Some(run) = &card.run {
             let (mut asking, mut watch) = (None, None);
@@ -121,6 +124,23 @@ impl ReviewDetail<'_> {
             if let Some(shown) = watch {
                 *go = Some(ReviewsGo::Watch(shown));
             }
+        }
+    }
+
+    fn auto_review(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
+        let Some(line) = &card.auto_review else {
+            return;
+        };
+        let row = AutoReviewRow {
+            key: &self.row.key,
+            repo: &self.row.repo,
+            number: self.row.number,
+            line,
+            pending: self.pending,
+            list: Listed::Reviews,
+        };
+        if let Some(action) = row.show(ui) {
+            *go = Some(ReviewsGo::Card(action));
         }
     }
 
@@ -257,10 +277,16 @@ impl ReviewDetail<'_> {
             .on_hover_text(&press.tip)
             .clicked()
         {
-            *go = Some(ReviewsGo::ReviewNow {
-                key: self.row.key.clone(),
-                repo: self.row.repo.clone(),
-                number: self.row.number,
+            *go = Some(if press.asks {
+                ReviewsGo::AskNow(ReviewAsk::new(
+                    &self.row.key,
+                    &self.row.repo,
+                    self.row.number,
+                    &self.row.title,
+                    self.now(),
+                ))
+            } else {
+                ReviewsGo::Card(self.now())
             });
         }
     }

@@ -2,13 +2,22 @@ use crate::common;
 
 use common::watching::{go_world, window, Seen, Watching};
 use eframe::egui;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_window::app::App;
+use prw_window::autoreview::AutoReviewLine;
 use prw_window::busyask::{BusyQuestion, BusyWay};
+use prw_window::detail::Detail;
+use prw_window::mainview::MainView;
+use prw_window::myprs::{Card, MyPrs};
 use prw_window::pane::Pane;
 use prw_window::prw::CardAction;
+use prw_window::reviewask::ReviewAsk;
 use prw_window::reviewnow::Pressed;
 use prw_window::reviews::Reviews;
+use prw_window::state::State;
 use std::sync::{Arc, Mutex};
 
 const FIRST_ROW: &str = "Void a market once its bets settle, #212, Lena asked you for a review";
@@ -542,5 +551,163 @@ fn move_to_not_reviewed_sends_quiet_move() {
         harness.state().state.reviews.picked(),
         Some("api#212"),
         "a press in Detail keeps the pick"
+    );
+}
+
+fn switched(on: bool) -> Reviews {
+    let mut world = go_world();
+    let card = world.band.bands[0].rows[0].card.as_mut().unwrap();
+    card.auto_review = Some(AutoReviewLine {
+        on,
+        words: "From the repo rule".into(),
+    });
+    card.go.as_mut().unwrap().asks = !on;
+    world
+}
+
+fn switch_press() -> CardAction {
+    CardAction::PrAutoReview {
+        key: "api#212".into(),
+        repo: "api".into(),
+        number: prw_types::PrNumber::new(212),
+        on: true,
+    }
+}
+
+fn asked_window(name: &str, prw: Watching) -> Harness<'static, App> {
+    let mut harness = go_window_reading(name, prw, vec![Ok(switched(false))]);
+    link(&harness, "Review now").click();
+    harness.run_steps(4);
+    harness
+}
+
+fn answered(harness: &mut Harness<'static, App>, words: &str) {
+    button(harness, words).click();
+    harness.run_steps(4);
+}
+
+fn on_212() -> [(String, prw_types::PrNumber); 1] {
+    [("api".to_string(), prw_types::PrNumber::new(212))]
+}
+
+#[test]
+fn review_now_with_the_switch_off_asks_and_sends_nothing_before_a_click() {
+    let (prw, seen) = Watching::new();
+    let harness = asked_window("reviewask-asks.json", prw);
+    button(&harness, "Review once");
+    button(&harness, "Review and turn Auto review on");
+    button(&harness, "Cancel");
+    assert_eq!(pressed_now(&seen), []);
+    assert_eq!(presses(&seen), []);
+}
+
+#[test]
+fn review_once_sends_review_now_only() {
+    let (prw, seen) = Watching::new();
+    let mut harness = asked_window("reviewask-once.json", prw);
+    answered(&mut harness, "Review once");
+    assert_eq!(pressed_now(&seen), on_212());
+    assert_eq!(presses(&seen), []);
+    assert!(harness.query_by_label("Review once").is_none());
+}
+
+#[test]
+fn review_and_turn_on_sends_the_switch_and_review_now() {
+    let (prw, seen) = Watching::new();
+    let mut harness = asked_window("reviewask-on.json", prw);
+    answered(&mut harness, "Review and turn Auto review on");
+    assert_eq!(presses(&seen), [switch_press()]);
+    assert_eq!(pressed_now(&seen), on_212());
+}
+
+#[test]
+fn cancel_sends_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = asked_window("reviewask-cancel.json", prw);
+    answered(&mut harness, "Cancel");
+    assert_eq!(pressed_now(&seen), []);
+    assert_eq!(presses(&seen), []);
+    assert!(harness.query_by_label("Review once").is_none());
+}
+
+#[test]
+fn review_now_with_the_switch_on_sends_at_once() {
+    let (prw, seen) = Watching::new();
+    let mut harness = go_window_reading("reviewask-none.json", prw, vec![Ok(switched(true))]);
+    link(&harness, "Review now").click();
+    harness.run_steps(4);
+    assert!(harness.query_by_label("Review once").is_none());
+    assert_eq!(pressed_now(&seen), on_212());
+}
+
+#[test]
+fn the_pr_switch_sends_its_press_and_shows_pending() {
+    let (prw, seen) = Watching::new();
+    let mut harness = go_window_reading(
+        "reviewask-switch.json",
+        prw.holding_presses(),
+        vec![Ok(switched(false))],
+    );
+    harness
+        .get_by_role_and_label(egui::Role::CheckBox, "Auto review")
+        .click();
+    harness.run_steps(4);
+    assert_eq!(presses(&seen), [switch_press()]);
+    let switch = harness.get_by_role_and_label(egui::Role::CheckBox, "Auto review");
+    assert!(switch.accesskit_node().is_busy());
+}
+
+#[test]
+fn my_prs_review_now_asks_the_same() {
+    let card: Card = serde_json::from_value(serde_json::json!({
+        "key": "api#221", "repo": "api", "number": 221, "title": "Retry upload on timeout",
+        "go": {"do": "review-mine", "words": "Review now", "tip": "", "asks": true},
+        "autoReview": {"on": false, "words": "From the repo rule"},
+    }))
+    .expect("a card");
+    let mut state = State::new();
+    let mut data = MyPrs::default();
+    data.band.count = 1;
+    state.selected = Some(card.key.clone());
+    data.band.cards.push(card);
+    state.my_prs = Some(data);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(800.0, 600.0))
+        .with_context_setup(crate::common::setup)
+        .build_ui_state(
+            |ui, (state, sent): &mut (State, Vec<CardAction>)| {
+                let view = MainView::MyPrs;
+                sent.extend(Detail { state, view }.ui(ui));
+                sent.extend(ReviewAsk::show(ui.ctx(), &mut state.review_ask));
+            },
+            (state, Vec::new()),
+        );
+    harness.run();
+    harness
+        .get_by_role_and_label(egui::Role::Link, "Review now")
+        .click();
+    harness.run();
+    assert_eq!(harness.state().1, [], "nothing before a choice");
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Review and turn Auto review on")
+        .click();
+    harness.run();
+    let number = prw_types::PrNumber::new(221);
+    assert_eq!(
+        harness.state().1,
+        [
+            CardAction::PrAutoReview {
+                key: "api#221".into(),
+                repo: "api".into(),
+                number,
+                on: true,
+            },
+            CardAction::Press {
+                key: "api#221".into(),
+                repo: "api".into(),
+                number,
+                word: "review-mine".into(),
+            },
+        ]
     );
 }

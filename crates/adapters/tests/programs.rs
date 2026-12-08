@@ -2,8 +2,9 @@
 
 use std::time::Duration;
 
+use prw_adapters::programs::HostPrograms;
 use prw_core::process::Failed;
-use prw_core::programs::{HostPrograms, Programs, SignatureFault};
+use prw_core::programs::{Programs, SignatureFault};
 
 #[test]
 fn a_check_command_runs_in_its_folder_and_gives_its_exit_and_output() {

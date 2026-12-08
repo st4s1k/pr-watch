@@ -6,10 +6,9 @@ use prw_core::git::Git;
 use prw_core::jira::Fail;
 use prw_core::log;
 use prw_core::notifier::Notifier;
-use prw_core::programs::{HostPrograms, Programs};
+use prw_core::programs::Programs;
 use prw_core::prreads::PrReads;
 use prw_core::reach::says_network;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::table::Registry;
@@ -162,14 +161,8 @@ impl Check<'_> {
         lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
         lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
-        lines.extend(Self::handover_limited(
-            state_dir,
-            conn,
-            self.claude,
-            self.notifier,
-            Some(board),
-            now,
-        ));
+        let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier, Some(board));
+        lines.extend(Self::handover_limited(conn, &launcher, now));
         lines.extend(
             Parts {
                 state_dir,
@@ -226,7 +219,13 @@ impl Check<'_> {
             }
             .follow(reg, conn),
         );
-        lines.extend(Remind { state_dir }.run(reg, conn, now));
+        lines.extend(
+            Remind {
+                state_dir,
+                notifier,
+            }
+            .run(reg, conn, now),
+        );
         let count = data["rows"].as_array().map_or(0, Vec::len);
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
@@ -240,27 +239,18 @@ impl Check<'_> {
         }
     }
 
-    fn handover_limited(
-        state_dir: &StateDir,
-        conn: &mut Connection,
-        claude: &dyn Provider,
-        notifier: &dyn Notifier,
-        board: Option<&dyn TicketBoard>,
-        now: i64,
-    ) -> Vec<String> {
+    fn handover_limited(conn: &mut Connection, launcher: &Launcher, now: i64) -> Vec<String> {
         let mut lines = Vec::new();
         let live: Vec<Record> = Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .filter(|one| matches!(one.kind, Kind::Plan | Kind::Build | Kind::Local))
             .collect();
-        let host = SessionHost::new(state_dir);
-        let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, board);
         for session in live {
             let Some(said) = Handover::log_hit_limit(&session) else {
                 continue;
             };
-            if let Ok(Some(next_id)) = Handover::continue_on_other(&launcher, conn, &session, now) {
+            if let Ok(Some(next_id)) = Handover::continue_on_other(launcher, conn, &session, now) {
                 let reset = now + 3600;
                 let _ = keep::Keep::on(conn).note_put(
                     "plan-until",

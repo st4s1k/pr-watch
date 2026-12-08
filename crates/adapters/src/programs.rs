@@ -3,10 +3,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
-use crate::process::{self, Failed};
-use crate::programs::{Programs, SignatureFault};
-use crate::ProgramsError;
-use prw_types::computer::Computer;
+use prw_core::process::{self, Failed};
+use prw_core::programs::{find, Fix, Programs, SignatureFault};
+use prw_core::ProgramsError;
 
 const LOOK: Duration = Duration::from_secs(15);
 const INSTALL: Duration = Duration::from_mins(15);
@@ -15,28 +14,6 @@ const TMUX_SERVER: &str = "pr-watch";
 const TMUX_LIMIT: Duration = Duration::from_secs(30);
 const LAUNCHCTL_LIMIT: Duration = Duration::from_secs(90);
 const DOCKER_LIMIT: Duration = Duration::from_secs(20);
-
-const PLACES: [&str; 6] = [
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
-    "/home/linuxbrew/.linuxbrew/bin",
-    "C:\\Program Files\\GitHub CLI",
-    "C:\\Program Files\\Git\\cmd",
-    "C:\\Program Files\\Docker\\Docker\\resources\\bin",
-];
-
-pub struct Fix {
-    pub command: Option<Vec<String>>,
-    pub link: &'static str,
-}
-
-impl Fix {
-    pub fn text(&self) -> String {
-        self.command
-            .as_ref()
-            .map_or_else(|| self.link.to_string(), |command| command.join(" "))
-    }
-}
 
 pub struct HostPrograms;
 
@@ -147,7 +124,7 @@ impl Programs for HostPrograms {
         let bin = find(program).ok_or(io::ErrorKind::NotFound)?;
         let mut command = Command::new(bin);
         if program == "claude" {
-            crate::session::env::quiet(&mut command);
+            prw_core::session::env::quiet(&mut command);
         }
         command
             .args(args)
@@ -213,23 +190,6 @@ impl HostPrograms {
         }
         command.spawn()
     }
-}
-
-pub fn find(name: &str) -> Option<PathBuf> {
-    which::which(name).ok().or_else(|| {
-        places()
-            .into_iter()
-            .map(|folder| folder.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
-            .find(|place| place.is_file())
-    })
-}
-
-fn places() -> Vec<PathBuf> {
-    if let Some(given) = std::env::var_os("PRW_PLACES") {
-        return std::env::split_paths(&given).collect();
-    }
-    let user = Computer::user_dir().map(|home| home.join(".local").join("bin"));
-    PLACES.iter().map(PathBuf::from).chain(user).collect()
 }
 
 pub fn version(program: &Path) -> String {

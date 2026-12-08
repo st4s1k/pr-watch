@@ -387,7 +387,7 @@ mod switch_app {
         ] {
             assert!(app.contains(arguments), "the app does not run {arguments}");
         }
-        let host = read("crates/core/src/programs/host.rs");
+        let host = read("crates/adapters/src/programs.rs");
         assert!(
             host.contains(r#"["serve", "--app"]"#),
             r#"HostPrograms::spawn_serve does not run ["serve", "--app"]"#

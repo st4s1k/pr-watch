@@ -22,7 +22,6 @@ impl World {
         let dir = std::env::temp_dir().join(format!("prw-hold-{name}-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
-        std::env::set_var("PRW_NOTIFY_LOG", dir.join("notified"));
         std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
         let state_dir = StateDir::new(&dir);
         Settings::put(&state_dir, &["usage", "read"], json!(read)).unwrap();

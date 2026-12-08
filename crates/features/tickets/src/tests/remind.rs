@@ -25,6 +25,7 @@ mod tables {
     use prw_core::session::Kind;
     use prw_sessions::Session;
     use prw_store::store;
+    use std::sync::{Arc, Mutex};
 
     const SINCE: i64 = 1_700_000_000;
 
@@ -32,7 +33,8 @@ mod tables {
         state_dir: StateDir,
         conn: Connection,
         reg: Registry,
-        notices: std::path::PathBuf,
+        notifier: prw_core::notifier::MockNotifier,
+        notices: Arc<Mutex<Vec<Notice>>>,
     }
 
     impl World {
@@ -46,12 +48,17 @@ mod tables {
             prw_pr::register(&mut reg);
             crate::register(&mut reg);
             prw_sessions::register(&mut reg);
-            let notices = dir.join("notices.log");
-            std::env::set_var("PRW_NOTIFY_LOG", &notices);
+            let notices = Arc::new(Mutex::new(Vec::new()));
+            let kept = Arc::clone(&notices);
+            let mut notifier = prw_core::notifier::MockNotifier::new();
+            notifier
+                .expect_send()
+                .returning(move |_, notice| kept.lock().unwrap().push(notice.clone()));
             World {
                 state_dir,
                 conn,
                 reg,
+                notifier,
                 notices,
             }
         }
@@ -68,21 +75,17 @@ mod tables {
         fn run(&mut self, now: i64) -> Vec<String> {
             Remind {
                 state_dir: &self.state_dir,
+                notifier: &self.notifier,
             }
             .run(&self.reg, &mut self.conn, now)
         }
 
         fn told(&self) -> usize {
-            std::fs::read_to_string(&self.notices)
-                .unwrap_or_default()
-                .lines()
-                .count()
+            self.notices.lock().unwrap().len()
         }
 
         fn card(&self) -> String {
-            let text = std::fs::read_to_string(&self.notices).unwrap();
-            let line: Value = serde_json::from_str(text.lines().next().unwrap()).unwrap();
-            line["card"].as_str().unwrap().to_string()
+            self.notices.lock().unwrap()[0].card.clone()
         }
 
         fn reminds_at_four_hours_and_not_before(&mut self) {

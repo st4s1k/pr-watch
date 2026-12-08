@@ -42,12 +42,12 @@ impl InstallWords<'_> {
 
     pub fn install(&self) -> Reply {
         let (state_dir, args) = (self.app.state_dir(), self.args);
+        let adapters = self.app.adapters();
         if let Some(tool) = args.flag("--fix") {
-            return Install::fix(tool)
+            return Install::fix(adapters.programs(), tool)
                 .map(|line| format!("{line}\n"))
                 .map_err(|why| refused(why.to_string()));
         }
-        let adapters = self.app.adapters();
         if args.has("--check") {
             let (lines, missing) =
                 Check::new(state_dir, adapters.programs(), adapters.account()).report();
@@ -72,7 +72,12 @@ impl InstallWords<'_> {
             repos: &repos,
         };
         let lines = ask
-            .run(state_dir, adapters.git(), adapters.account_or())
+            .run(
+                state_dir,
+                adapters.programs(),
+                adapters.git(),
+                adapters.account_or(),
+            )
             .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, ask.dry))
     }

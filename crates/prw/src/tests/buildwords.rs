@@ -54,7 +54,7 @@ fn under_another_host(all: Vec<Running>, pid: u32) -> Vec<Running> {
 }
 
 fn only(pid: u32) -> Result<Vec<Running>, Failure> {
-    Processes::list(&prw_core::programs::HostPrograms).map(|all| under_another_host(all.0, pid))
+    Processes::list(&prw_adapters::programs::HostPrograms).map(|all| under_another_host(all.0, pid))
 }
 
 impl Drop for Foreign {
@@ -122,7 +122,7 @@ fn build_wait_skips_its_own_tree() {
         .spawn()
         .unwrap();
     let own = Own(own);
-    let mut seen: Vec<Running> = Processes::list(&prw_core::programs::HostPrograms)
+    let mut seen: Vec<Running> = Processes::list(&prw_adapters::programs::HostPrograms)
         .unwrap()
         .0
         .into_iter()

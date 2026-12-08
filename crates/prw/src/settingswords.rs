@@ -1,6 +1,8 @@
 use prw_action::action::{Hours, Parsed, Refs};
 use prw_action::wire::Args;
-use prw_core::notify;
+use prw_adapters::notify::HostNotifier;
+use prw_core::notifier::Notifier;
+use prw_core::notify::Notice;
 use prw_settings::actions::Press;
 use prw_settings::file::ConfigFile;
 use prw_settings::permissions::Permissions;
@@ -49,10 +51,12 @@ impl SettingsWords<'_> {
     }
 
     pub fn notify_test() -> String {
-        notify::send(
+        HostNotifier.send(
             "PR Watch",
-            "Notifications work: one for each new PR event.",
-            "",
+            &Notice {
+                message: "Notifications work: one for each new PR event.".into(),
+                ..Default::default()
+            },
         );
         "test notification sent\n".into()
     }

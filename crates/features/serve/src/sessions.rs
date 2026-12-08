@@ -1,5 +1,4 @@
 use prw_core::log;
-use prw_core::session::client::Client;
 use prw_core::session::ClientError;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -81,7 +80,7 @@ impl SessionRoutes {
     }
 
     async fn size(State(app): State<App>, Json(ask): Json<serde_json::Value>) -> Response {
-        let state_dir = app.shared.state_dir.clone();
+        let parts = Arc::clone(&app.shared.parts);
         let id = ask["id"].as_str().unwrap_or_default().to_string();
         let part = |name: &str| ask[name].as_u64().and_then(|n| u16::try_from(n).ok());
         let (Some(cols), Some(rows)) = (part("cols"), part("rows")) else {
@@ -92,7 +91,7 @@ impl SessionRoutes {
             Watched::fits(&asked)
                 .then(|| asked.parse().ok())
                 .flatten()
-                .map(|sid| Client::new(&state_dir).resize(&sid, cols, rows))
+                .map(|sid| parts.sessions().resize(&sid, cols, rows))
         })
         .await
         .ok()

@@ -31,7 +31,6 @@ impl World {
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(folder.join("state")).expect("a state folder");
         std::env::set_var("HOME", folder.join("home"));
-        std::env::set_var("PRW_NOTIFY_LOG", folder.join("notices.log"));
         World {
             state_dir: StateDir::new(folder.join("state")),
             folder,

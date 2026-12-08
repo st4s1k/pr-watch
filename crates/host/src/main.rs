@@ -1,8 +1,8 @@
 use std::process::ExitCode;
 
 use prw_action::wire::{split_command, Args};
-use prw_core::session::host::Host;
-use prw_core::session::hoststart::HostStart;
+use prw_adapters::session::host::Host;
+use prw_adapters::session::hoststart::HostStart;
 use prw_types::statedir::StateDir;
 
 fn main() -> ExitCode {

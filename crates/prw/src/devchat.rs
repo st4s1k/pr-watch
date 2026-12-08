@@ -1,4 +1,7 @@
 use crate::adapters::Adapters;
+use prw_adapters::notify::HostNotifier;
+use prw_adapters::programs::HostPrograms;
+use prw_adapters::session::sessionhost::SessionHost;
 use prw_chat::api::Api;
 use prw_chat::undo::Undo;
 use prw_chat::view::View;
@@ -7,9 +10,6 @@ use prw_core::cli::pick::Pick;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::here::Here;
-use prw_core::notify::HostNotifier;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::session::start::use_program;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;

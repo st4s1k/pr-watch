@@ -9,7 +9,8 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
-use super::{AttachError, ClientError};
+use super::AttachError;
+use prw_core::session::ClientError;
 
 const DETACH_KEY: u8 = 0x1d;
 

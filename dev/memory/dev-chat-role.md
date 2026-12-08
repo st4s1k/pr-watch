@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 5f59be50-1bc7-4ebe-ab4a-846bc8c0abdb
-  modified: 2026-11-17T22:29:35.394Z
+  modified: 2026-12-08T09:29:55.078Z
 ---
 
 ## One job per session
@@ -14,7 +14,7 @@ This chat does no work itself. Investigations, builds, fixes, mockups and one-of
 
 **Why:** 2026-10-15 "delegate, try not to have multiple responsibilities in one session". 2026-10-20 "don't use this chat to do work ... also mockups".
 
-**How:** when a question needs reading code or logs beyond one quick status read, queue it on the devboard with `prw-dev run dig-add <topic> "<brief>"` (a waiting topic; a new question on a dug topic gets its own topic), and say so in one line (2026-12-01). A quick read of this chat's own tools stays an agent. A question about what this chat's own tools just did is a dig too. Answer in one line, then send an agent (2026-11-05 ten minutes of transcripts for "why resume twice"). A job ask's dig and build start at once as their plain type. Stop a finished agent once its report is checked (TaskStop). Do it only after its release is published, see `gh release list` (2026-11-02 four resends, 2026-11-06 v1.301.2 and v1.301.3 never published).
+**How:** when a question needs reading code or logs beyond one quick status read, queue it on the devboard with `prw-dev run dig-add <topic> "<brief>"` (a waiting topic; a new question on a dug topic gets its own topic), and say so in one line (2026-12-01). A quick read of this chat's own tools stays an agent. A question about what this chat's own tools just did is a dig too. Answer in one line, then send an agent (2026-11-05 ten minutes of transcripts for "why resume twice"). A job ask's dig and build start at once as their plain type. Stop a finished agent once its report is checked (TaskStop). Until then its background shells run on: on 2026-12-08 a build agent's 30 wait loops ran 14 hours after its report, and the maintainer saw "waiting on 30 shells". Do it only after its release is published, see `gh release list` (2026-11-02 four resends, 2026-11-06 v1.301.2 and v1.301.3 never published).
 
 Start every job as an agent with the Agent tool, never as a background shell that starts a session. The maintainer can open an agent and read its work, never a shell's (2026-11-18, after three item writers ran unseen in tmux for 35 minutes). A shell only waits and does no work, such as the dev watch or a host check.
 

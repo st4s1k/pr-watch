@@ -253,28 +253,28 @@ fn a_click_on_a_row_of_others_opens_its_card_in_pr_reviews() {
 #[test]
 fn a_click_on_a_row_of_others_opens_its_band_and_scrolls_to_its_card() {
     let (prw, _) = Watching::new();
-    let prw = prw.review_answers(vec![Ok(with_row_in("queued", true))]);
+    let prw = prw.review_answers(vec![Ok(with_row_in("in_review", true))]);
     let mut harness = queue_window("queue-open-theirs-folded.json", prw);
     harness.get_by_label(WAITS).click();
     harness.run_steps(8);
     assert!(shown(&harness, Pane::Reviews));
     let row = harness
-        .query_by_label_contains("#78, Review queued")
-        .expect("the Queued band opened for its card");
+        .query_by_label_contains("#78, Nothing outstanding")
+        .expect("the In review band opened for its card");
     let rect = row.rect();
     assert!(
         rect.min.y > 0.0 && rect.max.y < 880.0,
         "the card is in view, not below the pane: {rect:?}"
     );
-    harness.get_by_label("Queued");
+    harness.get_by_label("In review");
 }
 
 #[test]
 fn a_click_on_a_row_that_moved_since_pr_reviews_was_read_opens_the_band_it_stands_in_now() {
     let (prw, seen) = Watching::new();
     let prw = prw.review_answers(vec![
-        Ok(with_row_in("author", false)),
-        Ok(with_row_in("queued", true)),
+        Ok(with_row_in("review_requested", false)),
+        Ok(with_row_in("in_review", true)),
     ]);
     let mut harness = queue_window("queue-open-theirs-moved.json", prw);
     harness.state_mut().focus_pane(Pane::Reviews);
@@ -290,8 +290,8 @@ fn a_click_on_a_row_that_moved_since_pr_reviews_was_read_opens_the_band_it_stand
         "the link reads PR reviews again"
     );
     let row = harness
-        .query_by_label_contains("#78, Review queued")
-        .expect("the Queued band, where the PR stands now, opened for its card");
+        .query_by_label_contains("#78, Nothing outstanding")
+        .expect("the In review band, where the PR stands now, opened for its card");
     let rect = row.rect();
     assert!(
         rect.min.y > 0.0 && rect.max.y < 880.0,
@@ -302,15 +302,15 @@ fn a_click_on_a_row_that_moved_since_pr_reviews_was_read_opens_the_band_it_stand
 #[test]
 fn a_press_on_the_heading_of_a_band_a_click_opened_folds_it_again() {
     let (prw, seen) = Watching::new();
-    let prw = prw.review_answers(vec![Ok(with_row_in("queued", true))]);
+    let prw = prw.review_answers(vec![Ok(with_row_in("in_review", true))]);
     let mut harness = queue_window("queue-open-theirs-fold.json", prw);
     harness.get_by_label(WAITS).click();
     harness.run_steps(8);
-    harness.get_by_label("Queued").click();
+    harness.get_by_label("In review").click();
     harness.run_steps(4);
     assert!(
         harness
-            .query_by_label_contains("#78, Review queued")
+            .query_by_label_contains("#78, Nothing outstanding")
             .is_none(),
         "the band is closed again"
     );

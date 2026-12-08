@@ -47,16 +47,23 @@ fn the_world_parses_into_bands_with_their_rows_and_words() {
     let names: Vec<&str> = answer.band.bands.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(
         names,
-        ["me", "reviewing", "queued", "author", "done", "skipped"]
+        [
+            "review_requested",
+            "in_review",
+            "approved",
+            "draft",
+            "not_reviewed"
+        ]
     );
     assert_eq!(answer.count(), 13, "every PR of the bands");
     let me = &answer.band.bands[0];
     assert_eq!(
         (me.title.as_str(), me.count_words().as_str()),
-        ("Your turn", "2")
+        ("Review requested", "2")
     );
     assert!(!me.folded);
-    assert!(answer.band.bands[4].folded, "Quiet starts folded");
+    assert_eq!(answer.band.bands[1].needs, 1);
+    assert!(answer.band.bands[2].folded, "Approved starts folded");
 
     let first = &me.rows[0];
     assert_eq!(first.key, "api#212");
@@ -70,7 +77,7 @@ fn the_world_parses_into_bands_with_their_rows_and_words() {
 
     let stuck = &answer.band.bands[1].rows[1];
     assert_eq!((stuck.tone, stuck.mark), (RunTone::Stuck, RowKind::Run));
-    let failing = &answer.band.bands[3].rows[0];
+    let failing = &answer.band.bands[1].rows[5];
     assert_eq!(
         (failing.mark, failing.checks, failing.old),
         (RowKind::Fix, Checks::Red, true)
@@ -80,7 +87,7 @@ fn the_world_parses_into_bands_with_their_rows_and_words() {
 
 #[test]
 fn an_empty_answer_parses_and_a_band_with_no_pr_has_no_count() {
-    let answer = Reviews::parse(r#"{"band":{"bands":[{"name":"me","title":"Your turn","count":0}],"loading":null,"none":null},"cover":null}"#)
+    let answer = Reviews::parse(r#"{"band":{"bands":[{"name":"review_requested","title":"Review requested","count":0}],"loading":null,"none":null},"cover":null}"#)
         .expect("an answer with only what it must hold");
     assert_eq!(answer.band.bands[0].count_words(), "");
     assert_eq!(answer.count(), 0);
@@ -96,9 +103,9 @@ fn a_row_says_how_long_it_waited_and_who_wrote_it() {
     let first = &answer.band.bands[0].rows[0];
     assert_eq!(first.age(now).as_deref(), Some("26 min"));
     assert_eq!(first.by(), Some("Lena Kim"));
-    let unknown = &answer.band.bands[4].rows[2];
+    let unknown = &answer.band.bands[2].rows[0];
     assert_eq!(unknown.age(now), None, "no time that is known says nothing");
-    let bot = &answer.band.bands[5].rows[0];
+    let bot = &answer.band.bands[4].rows[0];
     assert_eq!(
         bot.by(),
         Some("dependabot"),
@@ -118,7 +125,8 @@ fn a_mark_says_whose_move_it_is_and_a_slow_lock_takes_the_colour() {
     assert!(RowKind::Fix.mark() == Mark::Diamond);
     assert!(RowKind::Idle.mark() == Mark::Hollow);
 
-    let mut row = reviews_world().band.bands[1].rows[0].clone();
+    let mut row = reviews_world().band.bands[1].rows[2].clone();
+    row.tone = RunTone::Calm;
     assert_eq!(row.words_tone(), Tone::Blue, "a calm review runs in blue");
     row.tone = RunTone::Stuck;
     assert_eq!(row.words_tone(), Tone::Red);
@@ -186,7 +194,7 @@ fn no_watched_repo_and_no_card_yet_say_why_and_draw_no_band() {
     assert!(harness
         .query_by_label("No repos watched yet. Add one with + on the Repos line.")
         .is_some());
-    assert!(harness.query_by_label("Your turn").is_none());
+    assert!(harness.query_by_label("Review requested").is_none());
 
     let loading = Bands {
         loading: Some("Checking GitHub for the first time…".into()),
@@ -249,8 +257,8 @@ fn band_open(state: &ReviewsState, name: &str) -> bool {
 fn a_link_to_a_card_waits_for_an_answer_read_after_it() {
     let (prw, seen) = Watching::new();
     let prw = prw.review_answers(vec![
-        Ok(with_row_in("author", false)),
-        Ok(with_row_in("queued", true)),
+        Ok(with_row_in("in_review", false)),
+        Ok(with_row_in("approved", true)),
     ]);
     let mut state = ReviewsState::default();
     state.poll(&prw, 1.0, true);
@@ -258,7 +266,7 @@ fn a_link_to_a_card_waits_for_an_answer_read_after_it() {
     assert_eq!(
         reads(&seen),
         1,
-        "the old answer is in, with the PR in Author's turn"
+        "the old answer is in, with the PR in In review"
     );
 
     state.show("web#78");
@@ -274,7 +282,7 @@ fn a_link_to_a_card_waits_for_an_answer_read_after_it() {
     );
     state.poll(&prw, 2.1, true);
     assert!(
-        band_open(&state, "queued"),
+        band_open(&state, "approved"),
         "the band the PR stands in now opens"
     );
     assert!(state.takes_scroll("web#78"), "and the pane scrolls to it");
@@ -289,24 +297,24 @@ fn a_read_in_flight_when_a_link_is_pressed_is_not_the_answer_it_waits_for() {
     state.poll(&prw, 1.0, true);
     state.show("web#78");
     let held = seen.lock().unwrap().held_reviews.remove(0);
-    held.send(Ok(with_row_in("author", false))).unwrap();
+    held.send(Ok(with_row_in("in_review", false))).unwrap();
     state.poll(&prw, 1.1, true);
     assert!(!state.takes_scroll("web#78"), "it left before the link");
     assert_eq!(reads(&seen), 2, "the link has its own read");
 
     let held = seen.lock().unwrap().held_reviews.remove(0);
-    held.send(Ok(with_row_in("queued", true))).unwrap();
+    held.send(Ok(with_row_in("approved", true))).unwrap();
     state.poll(&prw, 1.2, true);
-    assert!(band_open(&state, "queued"));
+    assert!(band_open(&state, "approved"));
     assert!(state.takes_scroll("web#78"));
 }
 
 #[test]
 fn a_link_to_a_card_that_no_band_holds_in_the_fresh_answer_is_let_go() {
     let (prw, _) = Watching::new();
-    let mut gone = with_row_in("author", false);
+    let mut gone = with_row_in("in_review", false);
     gone.band.bands.iter_mut().for_each(|b| b.rows.clear());
-    let prw = prw.review_answers(vec![Ok(with_row_in("author", false)), Ok(gone)]);
+    let prw = prw.review_answers(vec![Ok(with_row_in("in_review", false)), Ok(gone)]);
     let mut state = ReviewsState::default();
     state.poll(&prw, 1.0, true);
     state.poll(&prw, 1.1, true);
@@ -362,20 +370,20 @@ fn a_failed_read_keeps_the_rows_and_says_why() {
 fn a_band_press_stays_when_an_older_read_lands() {
     let (prw, seen) = Watching::new();
     let mut harness = reviews_window("reviews-press-late.json", prw.holding_presses());
-    let quiet = reviews_world().band.bands[4].rows[0].label();
+    let approved = reviews_world().band.bands[2].rows[0].label();
 
     seen.lock().unwrap().holding_reviews = true;
     harness.get_by_label("Refresh PR reviews").click();
     harness.run_steps(4);
-    harness.get_by_label("Quiet").click();
+    harness.get_by_label("Approved").click();
     harness.run_steps(4);
-    assert!(harness.query_by_label(&quiet).is_some(), "open at once");
+    assert!(harness.query_by_label(&approved).is_some(), "open at once");
 
     let late = seen.lock().unwrap().held_reviews.remove(0);
     late.send(Ok(reviews_world())).unwrap();
     harness.run_steps(4);
     assert!(
-        harness.query_by_label(&quiet).is_some(),
+        harness.query_by_label(&approved).is_some(),
         "the older answer does not fold it again"
     );
 }
@@ -385,9 +393,9 @@ fn a_band_press_sends_nothing_to_prw() {
     let (prw, seen) = Watching::new();
     let mut harness = reviews_window("reviews-press.json", prw.holding_presses());
     let reads_before = reads(&seen);
-    harness.get_by_label("Quiet").click();
+    harness.get_by_label("Approved").click();
     harness.run_steps(4);
-    harness.get_by_label("Your turn").click();
+    harness.get_by_label("Review requested").click();
     harness.run_steps(4);
     assert!(presses(&seen).is_empty(), "no call for a band");
     assert_eq!(reads(&seen), reads_before, "and no read after it");
@@ -397,26 +405,26 @@ fn a_band_press_sends_nothing_to_prw() {
 fn a_press_on_one_band_changes_no_other_band() {
     let (prw, _seen) = Watching::new();
     let mut harness = reviews_window("reviews-bands.json", prw.holding_presses());
-    let quiet = reviews_world().band.bands[4].rows[0].label();
-    let me = reviews_world().band.bands[0].rows[0].label();
-    assert!(harness.query_by_label(&me).is_some());
-    harness.get_by_label("Quiet").click();
+    let approved = reviews_world().band.bands[2].rows[0].label();
+    let requested = reviews_world().band.bands[0].rows[0].label();
+    assert!(harness.query_by_label(&requested).is_some());
+    harness.get_by_label("Approved").click();
     harness.run_steps(4);
-    assert!(harness.query_by_label(&quiet).is_some());
+    assert!(harness.query_by_label(&approved).is_some());
     assert!(
-        harness.query_by_label(&me).is_some(),
-        "Your turn is as it was"
+        harness.query_by_label(&requested).is_some(),
+        "Review requested is as it was"
     );
 
-    harness.get_by_label("Your turn").click();
+    harness.get_by_label("Review requested").click();
     harness.run_steps(4);
     assert!(
-        harness.query_by_label(&me).is_none(),
-        "Your turn is folded now"
+        harness.query_by_label(&requested).is_none(),
+        "Review requested is folded now"
     );
     assert!(
-        harness.query_by_label(&quiet).is_some(),
-        "Quiet is as it was"
+        harness.query_by_label(&approved).is_some(),
+        "Approved is as it was"
     );
 }
 
@@ -424,18 +432,18 @@ fn a_press_on_one_band_changes_no_other_band() {
 fn a_band_starts_as_prw_folds_it_and_a_press_wins() {
     let (prw, _seen) = Watching::new();
     let mut harness = reviews_window("reviews-band-start.json", prw.holding_presses());
-    let quiet = reviews_world().band.bands[4].rows[0].label();
+    let approved = reviews_world().band.bands[2].rows[0].label();
     assert!(
-        harness.query_by_label(&quiet).is_none(),
-        "Quiet starts folded"
+        harness.query_by_label(&approved).is_none(),
+        "Approved starts folded"
     );
 
-    harness.get_by_label("Quiet").click();
+    harness.get_by_label("Approved").click();
     harness.run_steps(4);
     harness.get_by_label("Refresh PR reviews").click();
     harness.run_steps(4);
     assert!(
-        harness.query_by_label(&quiet).is_some(),
+        harness.query_by_label(&approved).is_some(),
         "the press wins over the start"
     );
 }
@@ -520,17 +528,14 @@ fn each_card_parses() {
     assert_eq!(
         closed,
         [
-            ("me", false),
-            ("ready", false),
-            ("reviewing", true),
-            ("queued", true),
-            ("author", true),
-            ("done", true)
-        ],
-        "only Your turn and Ready show their cards at once"
+            ("review_requested", true),
+            ("in_review", true),
+            ("approved", true),
+            ("draft", true),
+        ]
     );
 
-    let author = answer.band.bands[4].rows[0].card.as_ref().unwrap();
+    let author = answer.band.bands[1].rows[3].card.as_ref().unwrap();
     assert_eq!(author.pills.len(), 7);
     assert_eq!(
         author.pills[0].tone,
@@ -569,7 +574,7 @@ fn each_card_parses() {
     assert_eq!(author.approve.as_ref().unwrap().words, "Approve again");
     assert!(author.gone.starts_with("Your approval of 9f8e7d6"));
 
-    let running = answer.band.bands[2].rows[0].card.as_ref().unwrap();
+    let running = answer.band.bands[1].rows[1].card.as_ref().unwrap();
     let run = running.run.as_ref().unwrap();
     assert_eq!(run.meta.len(), 2);
     assert_eq!(run.run.steps.len(), 9);
@@ -580,8 +585,8 @@ fn each_card_parses() {
     let ready = answer.band.bands[1].rows[0].card.as_ref().unwrap();
     assert_eq!(ready.approve.as_ref().unwrap().head, HEAD);
     assert!(
-        answer.band.bands[5].rows[0].card.is_none(),
-        "a Quiet row has no card"
+        answer.band.bands[2].rows[0].card.is_none(),
+        "an Approved row has no card"
     );
 }
 
@@ -657,10 +662,10 @@ fn a_card_with_nothing_to_show_does_not_open() {
         !bare.band.bands[0].rows[0].opens(),
         "an empty card has nothing to open"
     );
-    assert!(cards_world().band.bands[4].rows[0].opens());
+    assert!(cards_world().band.bands[1].rows[3].opens());
     assert!(
-        !cards_world().band.bands[5].rows[0].opens(),
-        "a Quiet row has none"
+        !cards_world().band.bands[2].rows[0].opens(),
+        "an Approved row has none"
     );
 }
 
@@ -728,9 +733,9 @@ fn your_turn_and_ready_show_their_cards_without_a_click() {
     harness.run_steps(3);
     assert!(
         !harness.state().state.reviews.is_open("api#212"),
-        "a click on a row whose card always shows opens nothing"
+        "a click folds a card that opened by itself"
     );
-    harness.get_by_label("Opus");
+    assert!(harness.query_by_label("Opus").is_none());
 }
 
 #[test]
@@ -958,17 +963,17 @@ fn open_terminal_on_a_running_card_shows_its_screen() {
 }
 
 #[test]
-fn a_quiet_row_has_no_card_to_open() {
+fn an_approved_row_has_no_card_to_open() {
     let (prw, _) = Watching::new();
-    let mut harness = cards_window("reviews-quiet.json", prw.holding_presses());
-    harness.get_by_label("Quiet").click();
+    let mut harness = cards_window("reviews-approved.json", prw.holding_presses());
+    harness.get_by_label("Approved").click();
     harness.run_steps(4);
-    let quiet = "Settle bets in one pass, #201, Approved by you";
-    harness.get_by_label(quiet).click();
+    let approved = "Settle bets in one pass, #201, Approved";
+    harness.get_by_label(approved).click();
     harness.run_steps(4);
     assert!(
         !harness.state().state.reviews.is_open("api#201"),
-        "a Quiet row has no card to open"
+        "an Approved row has no card to open"
     );
 }
 
@@ -1172,4 +1177,67 @@ fn a_review_row_hover_does_not_repeat_the_row() {
     };
     assert_eq!(hover(1600.0), (0, 0), "words that fit have no tooltip");
     assert_eq!(hover(300.0), (1, 1), "the cut title and words show in full");
+}
+
+#[test]
+fn in_review_counts_need_you_when_folded() {
+    let render_folded = |needs: usize, suffix: &str| {
+        let mut world = cards_world();
+        world.band.bands[1].needs = needs;
+        let (prw, _) = Watching::new();
+        let mut harness = reviews_window(
+            &format!("reviews-needs-{suffix}.json"),
+            prw.review_answers(vec![Ok(world)]),
+        );
+        harness.get_by_label("In review").click();
+        harness.run_steps(4);
+        assert!(harness.query_by_label("Approve").is_none());
+        harness.render().expect("render reviews pane")
+    };
+    let with_needs = render_folded(1, "with");
+    let without_needs = render_folded(0, "without");
+    assert_ne!(
+        with_needs.as_raw(),
+        without_needs.as_raw(),
+        "folded In review renders the '1 need you' header note"
+    );
+}
+
+#[test]
+fn a_needs_you_card_opens_by_itself() {
+    let (prw, _) = Watching::new();
+    let harness = cards_window("reviews-opens-self.json", prw);
+    harness.get_by_label("Approve");
+    assert!(harness.query_by_label("Stop").is_none());
+}
+
+#[test]
+fn panels_two_and_three_draw_in_dark_and_light() {
+    use prw_ui::themes::Scheme;
+    for dark in [true, false] {
+        let palette = Scheme::default_for(dark).palette;
+        let stopped = Reviews::parse(common::fixed::REVIEWS_STOPPED_WORLD).unwrap();
+        let (prw, _) = Watching::new();
+        let mut harness = reviews_window(
+            &format!("reviews-themes-{dark}.json"),
+            prw.review_answers(vec![Ok(cards_world()), Ok(stopped)]),
+        );
+        theme::install(&harness.ctx, palette);
+        harness.run_steps(4);
+        harness.get_by_label("Review requested");
+        harness.get_by_label("In review");
+        harness.get_by_label("Ready to approve");
+        harness.get_by_label("Reviewing");
+        harness.get_by_label("Queued");
+        harness.get_by_label("Changes asked");
+        harness.get_by_label("Move to Not reviewed");
+        let _ = harness.render().expect("render panel 2");
+        harness.get_by_label("Refresh PR reviews").click();
+        harness.run_steps(4);
+        harness.get_by_label("Stopped");
+        harness.get_by_label("Try 1 stopped");
+        harness.get_by_label("Try 2 stopped");
+        harness.get_by_label("Resume");
+        let _ = harness.render().expect("render panel 3");
+    }
 }

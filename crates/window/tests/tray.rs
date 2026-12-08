@@ -254,10 +254,10 @@ mod panel {
         let mut panel = shown(|_| {});
         panel.harness.run();
         let answer = panel.state.borrow().answer.clone().unwrap();
-        assert_eq!(answer.count, 5, "your turn 3 and 2 that need your call");
+        assert_eq!(answer.count, 6, "needs you 4 and 2 that need your call");
         assert_eq!(
             panel.state.borrow().shown(Ink::Dark).count,
-            5,
+            6,
             "the number after the icon"
         );
         for tile in &answer.tiles {
@@ -268,9 +268,9 @@ mod panel {
         assert!(
             panel
                 .harness
-                .query_by_label("2 need your call · 3 PRs: your turn")
+                .query_by_label("2 need your call · 4 PRs need you")
                 .is_none(),
-            "the your turn tile says the rest"
+            "the needs you tile says the rest"
         );
         panel.harness.get_by_label("2 min ago");
     }
@@ -418,7 +418,7 @@ mod panel {
             "no check while it is off"
         );
         assert!(
-            panel.harness.query_by_label("your turn, 4").is_none(),
+            panel.harness.query_by_label("needs you, 4").is_none(),
             "no tiles while it is off"
         );
         panel.harness.get_by_label("Power on").click();

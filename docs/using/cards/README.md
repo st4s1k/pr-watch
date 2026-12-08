@@ -7,54 +7,22 @@ to do next without opening GitHub. Back to [Using the dashboard](../README.md) �
 
 ## The bands
 
-From the top. Each band lists its PRs newest first (Queued keeps the queue's order), the repos mixed, on **All** and on a repo's tab: the PR that
-last moved is on top (a push, a comment or review, a resolve, a title or description edit, a check that turned red,
-its opening).
+From the top, each section lists its PRs newest first (and **In review** puts cards that need you first). Repos mix on **All**. On a repo tab, only that repo shows.
 
-Each band folds at its heading: a click on it, or on **Fold** at the right, leaves only the heading. A folded band
-says how many PRs it has, *"· nothing needs you"* where that is true, and **Show 9** to open it again. Each band stays
-as you left it, also after a reload. A link or a notification to a card in a folded band opens it, until the next
-reload.
+Each section folds at its heading. Click the heading or **Fold** at the right to close it. A folded section says how many PRs it holds. **In review** shows **N need you** in amber while any card inside needs you. Other sections show *"· nothing needs you"* or *"· no review yet"* while empty of needs. Each band stays as you left it across restarts.
 
-Your turn and Ready for your approval show each PR open. The other bands show each PR as two lines: the title with
-the checks mark (a green tick or a red cross) and the ⋯ menu, then, in grey, the repo, the number, the author, the age
-and the state. A row lights up a little under the mouse. A click on it opens its card in place; a click on that card's
-row makes it a row again. There is no switch for this.
+A teammate's PR sits in the first section it matches:
 
-- **Your turn**: the PRs that wait for you. An amber dot before the title; the grey line under it says why it is here and how long ago
-  the PR last moved (amber after 3 h). Another reviewer's approval with no text and no comments does
-  not put a PR here; one with text or comments does. A review that found nothing new takes the card out again.
-- **Ready for your approval**: its review found nothing outstanding and Approve by itself is off. The card has
-  **Approve**. A red Stale main keeps it in Author's turn, with *"Author must update the branch"*, until the check
-  is green; then it comes back by itself.
-- **Reviewing now**: a review pass runs. The byline says **Reviewing**; under it one line of facts (the actions so far,
-  the model, the session, when it was seen, how long it waited, the head, a check that runs), then **What it did** and
-  **Stop**. What it does now is written large (*"Looking for problems in 12 files"*) over one bar of four sections:
-  **Get ready**, **Read**, **Find** and **Finish**. A section fills as its steps are done (green), the running step is
-  blue, the rest grey; the running section's name is blue; what it waits for is on the last line. A PR whose
-  branch, title and description name no ticket says **no ticket**: its review skips the Ticket step. Under that line
-  a pass run on this Mac lists the six steps, live, as its status on GitHub does: each one ✓ done, working (a
-  spinner), · waiting or – skipped (with why: *"no ticket named in the branch, title or description"*), what it does
-  and, once done, its action count (*"done · 3 actions"*; the running one says *"working"*). **What it did** opens the same panel as a finished
-  review's, titled **What the review is doing**: the running step lit blue, the steps to come grey, and the rows
-  so far, which grow while it is open. In the bar a skipped step is grey. When the review ends the card keeps one
-  result line (see below) until the PR's next pass. A pass of this Mac that has ended leaves Reviewing now at once,
-  before the next check. A pass that is ending (posting its verdict) shows **Finish** running, with the verdict written large. **What it did ›**, in the card's row of links, opens the panel
-  (**What the review did**) over the page: every step on the left, the picked step's
-  every action on the right, in the order they ran, with why under each. PR Watch's own bookkeeping is faint, never
-  hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel. The header's dropdown
-  lists every run of the PR (time, head, outcome; amber when it found something) and shows the one you pick; it opens
-  on the newest run with findings, or on **now · running** while a review runs. On a phone it is a plain select.
-- **Queued**: the PRs the app reviews next, in queue order: Auto review took them (outside the working hours too:
-  *starts at 09:00*), or a Review now waits for a worker. Each says its place (*Queued · 2nd*); **Go first** puts
-  one at the front. Your turn keeps only what you move on.
-- **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
-  look.
-- **Quiet**, folded at first: approved on GitHub with nothing owed by the author, drafts, and a Comments-only review that left nothing open
-  (*Reviewed · comments only · nothing open*).
-  A teammate's PR you moved there by hand says "Quiet by you" and stays until you bring it back, or it is merged or closed. "Move to Quiet" is a link beside Review now; "Back to Your turn" is in the ⋯ menu of the Quiet row.
-- **Not reviewed**, folded at first: a rule in ⚙ Settings leaves them out of automatic review. Review now on one runs Comments only. Never hidden.
-- **Merged today**, last: the PRs merged within the last day, one line each (below).
+- **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. Cards without it open by themselves.
+- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you and open by themselves. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, and **Nothing open**.
+- **Approved**, folded at first: your last own review on GitHub (`DISMISSED` ignored) is an approval.
+- **Draft**, folded at first: the PR is a draft on GitHub.
+- **Not reviewed**, folded at first: you moved the PR there with **Move to Not reviewed**, or no rule and no review ask takes it.
+- **Merged today**, last: PRs merged within the kept day.
+
+A review pass that stops at a time limit or because its session closed is tried once more by itself. If the second try stops too, the card shows **Stopped** in red, **Resume**, and why each try stopped.
+
+Each row has one state tag at most on the right of its title line. **Reviewing** shows live steps, **What it did**, and **Stop**. **Ready to approve** shows **Approve**. **Stopped** shows **Resume** and both stop reasons. **Move to Not reviewed** sits beside **Review now** on open cards in **Review requested** and **In review**. The PR stays in **Not reviewed** until GitHub asks you again or you press **Review now**.
 
 ## The review's stages
 
@@ -64,15 +32,11 @@ Verdict, Result), and on a row of your own PRs while its review runs ([My PRs](.
 fills in proportion to its done steps, green; the running step is blue, the rest grey. Each section has one label, the
 running one blue. The words of the stages below are on the card's line of facts, not under the bar.
 
-An opened card in **Reviewing now**, **Queued**, **Author's turn** and **Not reviewed** is calm: one rounded
-surface, the title in full, then one faint line and the body under the title text. It opens
-on the same spot, its chevron and title where the row's were. The body has one result line and one row of links:
+An opened card in **Review requested** or **In review** is calm: one surface, its tags and pills, its result line, and one row of links.
 
-- The result line says how the last review ended, in its tone: *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4
-  steps, 26 actions"*. Findings are amber (*"2 findings"*), *"Nothing found"* and *"Approved"* green, and a review
-  that stopped before its end is red, *"Stopped early"*. A Comments only PR says *"comments only"* here, once; its
-  why is on hover. With no review yet it reads *"Not reviewed yet · comments only"*, or there is no line.
-- The row of links has **Review now**, **What it did ›** and ⋯ at the right, in normal weight.
+- The result line says how the last review ended: *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. Findings are amber, *"Nothing found"* and *"Approved"* green, and a stopped review is red, *"Stopped early"*.
+- A Comments-only PR says *"comments only"* here once with its rule on hover. With no review yet it reads *"Not reviewed yet · comments only"*.
+- The row of links holds **Review now**, **Approve**, **Resume**, **Move to Not reviewed**, and **What it did ›**.
 
 | Stage | Current | Done |
 |---|---|---|
@@ -97,8 +61,7 @@ on the same spot, its chevron and title where the row's were. The body has one r
 
 ![A teammate's PR you review: Stages, a PR at Approved, with what is done, where it waits now and what is left](cards-map.png)
 
-- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band, under the back link of line 1. It is the same small button everywhere, blue on a soft blue fill with a blue edge, and never wraps. A row with nothing else in its card (a PR in Quiet) has no chevron and does not open. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address
-  `#api/209/map` opens it too.
+- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. A row with nothing else in its card (such as **Draft** or **Approved**) has no chevron and does not open. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages). The address `#api/209/map` opens it too.
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
@@ -166,7 +129,7 @@ Each fact is a few plain words under the row's sentence. One with ↗ opens what
   is; its hover is the check's words (*"main moved to 4343fdb: update this branch so the checks run on it"*). Never
   the check's own link: the workflow on main posts it, so it opens a run of main, nothing about this PR. It is the
   repo's workflow, not pr-watch's: pr-watch holds no PR, and reviews never wait for it, but a
-  teammate's PR waits in Author's turn while it is red.
+  teammate's PR stays in **In review** with a **Changes asked** tag while it is red.
 - **Changes requested**: a change request on GitHub; a click opens it.
 - **Conflicts**, red: the branch conflicts with main.
 - **Checks running**: its checks still run; a click opens them.
@@ -182,12 +145,7 @@ terminal**, **Reopen terminal**, **Export** and **End session**. The menu floats
 the window's bottom. Escape or a click outside closes it, and the arrow keys move in it. On a phone the buttons go
 under the switches.
 
-- **Review now**, on every card no review runs on or waits for (Your turn, Ready for your approval, Author's turn): a full review in the background now, the whole PR and its ticket as a first review, also at a head reviewed
-  before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes
-  ahead of the PRs that only came in (several: in the order you press them), starts at once when no other review
-  runs, and runs at any hour. The daily limit counts it; over the size or the daily limit it does not start, and the
-  card says why at once. On a Comments only PR the card's result line says *"comments only"*; the button stays **Review now**. The passes that start by
-  themselves stay rechecks of what came since.
+- **Review now**, on every card no review runs on or waits for: a full review in the background now, also at a head reviewed before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes ahead of PRs that only came in, starts at once when a worker is free, and runs at any hour. Over the size or daily limit it does not start and says why on the card. On a held **Not reviewed** PR, **Review now** brings it back into **In review**.
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
   2nd · starts after api #209", or "Review starting…").
 - **Go first**, on a card already queued while every worker of its queue is busy: sends it to the front of the
@@ -197,9 +155,7 @@ under the switches.
 - **Paused · goes on next**, on a card whose review you paused (or one paused for another): its session waits with
   its work, its lock stays on GitHub. **Go first** puts it first again (it asks how while every worker is busy);
   **Stop** ends it.
-- **Approve**, on a card in Ready for your approval: posts your approval, only at the head its review checked. A new
-  push takes it away. The link says *Approving…* at once, dim, until the answer comes. A failure puts the link back
-  and says why beside it.
+- **Approve**, on a card tagged **Ready to approve**: posts your approval at the head its review checked. A new push takes it away. The link says *Approving…* at once, dim, until the answer comes. A failure puts the link back and says why beside it.
 - **Approve again**, on a card whose review left findings that stand and dropped your approval of that commit. An
   amber line says so: "Your approval of 2150000 was dropped by this review: its findings stand". It posts your
   approval at that commit, only when you press it. A new push takes it away, and so does an approval of yours there.
@@ -243,49 +199,18 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 `prw serve` (`/api/reviews`) when it comes on screen, every 10 seconds, and again after **Check now**.
 
 - The header shows how many PRs of others are open. **Refresh PR reviews**, the round arrow at the right, reads again.
-- The bands stand in the order above: Your turn, Ready for your approval, Reviewing now, Queued, Author's turn, Quiet and Not
-  reviewed. A band with no PR is left out. Your turn stays and says *"Nothing needs you right now"*. Each band lists its PRs
-  newest first, and Queued keeps the queue's order.
-- A band folds at its heading. The window keeps it as you left it, with its layout, so it stays so after a restart. A folded band says how many PRs it
-  has, and *"· nothing needs you"* where that is true. Quiet and Not reviewed start folded.
-- Each PR is two lines. The first has the mark, the title and the checks mark (a green tick or a red cross). The second, in
-  grey, has the repo, `#N ↗`, the size in lines, who wrote it (the login on hover), how long ago the PR last moved (amber
-  after 3 h) and the state's words in the mark's colour. A Quiet row shows no time, as a PR may sit there for days. A title or
-  words that do not fit end in "…", and only those show whole on hover.
-- The mark says whose move it is. An amber ring is yours. A blue ring is a review that runs. A red diamond is the author's, who
-  has something to fix. A hollow ring is nobody's now.
-- A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says
-  *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
+- The sections stand in the order above: **Review requested**, **In review**, **Approved**, **Draft**, **Not reviewed**, and **Merged today**. Empty sections are left out, except **Review requested**, which says *"Nothing needs you right now"*. Each section sorts newest first, and **In review** puts cards that need you first.
+- A section folds at its heading. The window keeps it as you left it across restarts. **In review** shows **N need you** while any card needs you. **Approved**, **Draft**, and **Not reviewed** start folded.
+- Each PR is two lines. Line 1 holds the mark, the title, the checks mark, and any state tag pill at the right. Line 2 in grey holds the repo, `#N ↗`, line count, author, age (amber after 3 h), and status reason. Titles or reasons that do not fit end in `"…"` and show in full on hover.
+- The mark says whose move it is. An amber ring needs you. A blue ring runs a review. A red diamond waits on a fix or a stopped review. A hollow ring waits.
+- A running review says *"Reviewing"*. After 5 quiet minutes it says *"Reviewing · no update 6 min"* in amber. After 10 it says *"Lock stuck: no update for 12 min"* in red. A paused one says *"Paused · goes on next"* in amber.
 - When PR Watch cannot reach GitHub, a red cover with **Retry** sits over the list, as on My PRs. The last rows stay underneath.
-- A click on a row opens its card under it, and a second click folds it. A caret before the mark shows that a row opens. Your
-  turn and Ready for your approval show their cards always. A Quiet row has no card.
-- The card lists what the background does next, the pills, the facts of its review session, how the last review ended and
-  **Approve**. A note reads, for example, *"waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest"*.
-- The pills are **Stale main**, **Changes requested**, **Conflicts**, each failing check, **Checks running**, the base branch
-  and the level. A failing check is red where GitHub requires it and amber where it does not. Past the third, **+2 more** shows
-  them all and **Show less** folds them back. A pill with a page opens it on GitHub.
-- The review line reads *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. These are the result, the head
-  the review read, when it ended and its numbers. *"comments only"* shows its why on hover. A pass with no step says
-  *"Stopped early"* in red.
-- **Approve** stands on a card that is ready for your approval. **Approve again** stands on one whose approval a review's lock
-  dropped, with a line in amber that says so. Both post your approval at the head the review read.
-- A running review shows its actions and the nine steps with a bar over them. It has **Pause** (**Resume** once paused),
-  **Stop**, which asks first, and **Open terminal**, as a My PRs card does. Pause and Stop work with no network.
-  A lock that only GitHub shows has its actions and who claimed it, and no steps.
-  When you **Stop** a teammate's review, its card shows **Resume**. **Resume** continues in the same conversation while the head matches, or starts fresh if it moved. If someone claimed the PR meanwhile, **Resume** asks first.
-- The card's bar is one line of blue words: **Approve**, **Review now** and **Move to Quiet**. **Review now** starts a full
-  review at the front of the queue. It says *"Queuing…"* while `prw` answers, then **Queued** (grey, it only says what is so).
-  While no free worker takes the PR, the word is **Go first**, which sends it to the front. A press that did not start a
-  review says why in red on the card. The line stays until a push, a pass or a new limit changes the card.
-- A PR that was put in line has a line under its pills. It says when the pass starts, for example *"Review queued · 2nd ·
-  starts after api #90 · 2 workers, both busy"*. It also says a limit (*"Waits: week budget · Tue 23:30"*), a folder that
-  one review at a time holds, or why a start fails. With nothing to wait for it says *"Review starting…"*. A pass that a limit
-  holds has **Copy as prompt** and **Open in my session**.
-- When every worker is busy, **Review now** asks how, as the dashboard does. **Pause** the review that started last and start
-  this one, **Add another worker**, or **Wait at the front**. **Do this every time** keeps the answer in Settings. Cancel and
-  Escape leave the PR at the front and change nothing else.
-- **Move to Quiet** stands on a PR of others in Your turn, Ready for your approval or Author's turn. The PR stays in Quiet
-  until you bring it back, or it is merged or closed. On its Quiet row, **Back to Your turn** brings it back.
-  The link says *Moving…* at once, dim, until the answer comes.
-- Not here yet: the ⋯ menu, **What it did**, the *"Reviewed in 6 min"* line of Your turn and Ready for your approval,
-  **Stages**, the repo filter and the Merged list. **Review now** and **Go first** on a My PRs card are not in the window yet.
+- A click on a row opens its card under it, and a second click folds it. Cards that need you (and untagged **Review requested** rows) open by themselves. A row with nothing to show (such as **Draft** or **Approved**) has no caret and does not open.
+- The card lists what the background does next, the pills, the facts of its review session, how the last review ended, stop reasons, and action links.
+- The pills are **Stale main**, **Changes requested**, **Conflicts**, each failing check, **Checks running**, the base branch, and the level. Past three checks, **+N more** shows all and **Show less** folds them back.
+- The review line reads *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. A pass that stopped with no steps says *"Stopped early"* in red.
+- **Approve** stands on a **Ready to approve** card. **Approve again** stands when a review dropped your prior approval. Both post your approval at that commit.
+- A running review shows its actions and nine steps with a progress bar, **Pause**, **Stop**, and **Open terminal**.
+- When a pass stops early on its own, PR Watch tries it once more automatically. When the second try stops too, the card gets a **Stopped** tag, **Resume**, and lines saying why each try stopped (`Try 1 stopped · ...`, `Try 2 stopped · ...`).
+- **Move to Not reviewed** stands on open cards in **Review requested** and **In review**. The PR stays in **Not reviewed** until GitHub asks you again or you press **Review now**. The link says *Moving…* until PR Watch answers.
+- Also in the window: **What it did**, **Stages**, repo tabs, and **Merged today**. **Review now** and **Go first** on My PRs cards are not in the window yet.

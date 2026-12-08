@@ -2,13 +2,14 @@
   "band": {
     "bands": [
       {
-        "name": "me",
-        "title": "Your turn",
+        "name": "in_review",
+        "title": "In review",
         "count": 1,
+        "needs": 1,
         "said": "",
-        "empty": "Nothing needs you right now",
+        "empty": "",
         "folded": false,
-        "closed": false,
+        "closed": true,
         "rows": [
           {
             "key": "api#212",
@@ -19,12 +20,15 @@
             "author": "lena",
             "authorName": "Lena Kim",
             "lines": 142,
-            "mark": "you",
-            "words": "Stopped",
+            "mark": "fix",
+            "words": "2 tries · no verdict",
             "tone": "",
             "at": "2026-11-23T14:20:00Z",
             "old": false,
             "checks": "green",
+            "tag": {"words": "Stopped", "tone": "red"},
+            "opens": true,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -34,6 +38,10 @@
               "gone": "",
               "approve": null,
               "run": null,
+              "stops": [
+                "the time limit ran out in Code",
+                "its session closed before the Verdict step"
+              ],
               "resume": {"do": "review-resume", "words": "Resume", "tip": "Resume in the same conversation while this head is unchanged"}
             }
           }

@@ -16,6 +16,7 @@ const OFFERED_AT: &str = "review-offered-at";
 const LOCK: &str = "review-lock";
 const DROPPED: &str = "review-dropped";
 const REVIEW_STOPPED: &str = "review-stopped";
+const REVIEW_RUNS: &str = "review-runs";
 
 #[derive(Default)]
 pub struct ReviewNotes {
@@ -26,6 +27,8 @@ pub struct ReviewNotes {
     pub lock_live: bool,
     pub dropped: Option<String>,
     pub stopped: Option<String>,
+    pub stops: Vec<String>,
+    pub has_runs: bool,
     pub reviewed_at: String,
     pub pass_head: String,
     pub pass_state: Option<(String, i64)>,
@@ -37,7 +40,30 @@ impl ReviewNotes {
         conn: &Connection,
         key: &str,
         ticket: Option<&prw_types::TicketKey>,
+        head: &str,
     ) -> Result<Self, Failure> {
+        let runs: Vec<Value> = keep::Keep::on(conn)
+            .note_get(REVIEW_RUNS, key)?
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let has_runs = !runs.is_empty();
+        let short_head: String = head.chars().take(7).collect();
+        let mut stops: Vec<String> = if short_head.is_empty() {
+            Vec::new()
+        } else {
+            runs.iter()
+                .take_while(|run| run["outcome"] == "stopped" && run["head"] == short_head)
+                .take(2)
+                .map(|run| {
+                    run["why"]
+                        .as_str()
+                        .filter(|why| !why.is_empty())
+                        .unwrap_or("stopped early")
+                        .to_string()
+                })
+                .collect()
+        };
+        stops.reverse();
         Ok(Self {
             note: keep::Keep::on(conn)
                 .note_get(REVIEW, key)?
@@ -64,6 +90,8 @@ impl ReviewNotes {
                         .filter(|head| !head.is_empty())
                         .map(str::to_string)
                 }),
+            stops,
+            has_runs,
             reviewed_at: keep::Keep::on(conn)
                 .note_get(PASS_ENDED_AT, key)?
                 .unwrap_or_default(),

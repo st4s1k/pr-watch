@@ -275,7 +275,7 @@ impl PlanLimit {
         let review = ReviewPass::of(key);
         let by_hand = review.by_hand(ctx)?;
         let news = review.news(ctx)?;
-        hung.end_running(ctx, key, PassEvent::Hung, Who::App, StopCause::UsageLimit)?;
+        let _ = hung.end_running(ctx, key, PassEvent::Hung, Who::App, StopCause::UsageLimit)?;
         keep::Keep::on(ctx.conn).note_put(STOPPED, key, &reset.to_string())?;
         review.queue(ctx)?;
         if let Some(since) = &news {

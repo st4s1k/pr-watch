@@ -49,6 +49,20 @@ fn a_pass_is_chosen_from_what_was_seen() {
 }
 
 #[test]
+fn a_stop_after_a_finished_pass_still_rechecks() {
+    use crate::sessionworld::{World, KEY};
+    let mut w = World::new("stop-then-recheck");
+    w.watched();
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::engine::PassEnded::keep(ctx.conn, KEY, "aaaa001", ctx.now).unwrap();
+        ReviewPass::of(KEY).stopped_on(ctx).unwrap();
+        let picture = ctx.picture(KEY).unwrap();
+        let seen = Start::seen(ctx, KEY, &picture, false, false).unwrap();
+        assert_eq!(seen.pass(), Pass::Recheck);
+    });
+}
+
+#[test]
 fn only_a_new_text_at_the_head_read_is_text_only() {
     let dir = std::env::temp_dir().join(format!("prw-rv-text-only-{}", std::process::id()));
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();

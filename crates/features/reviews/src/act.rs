@@ -44,6 +44,7 @@ use crate::short::Kind;
 use crate::shortclear::Clear;
 use crate::start;
 use crate::start::Start;
+use crate::stops::Stops;
 use crate::textpass::TextPass;
 use crate::ticketprint::TicketPrint;
 use crate::view::View;
@@ -200,14 +201,17 @@ impl Act {
                         Claim::release(ctx.conn, &held, &id)?;
                     }
                     if state == "running" && never_began {
-                        hung.end_running(
+                        let retried = hung.end_running(
                             ctx,
                             &key,
                             PassEvent::Hung,
                             Who::App,
                             StopCause::AppError,
                         )?;
-                        Entry::del(ctx.conn, &key)?;
+                        if !retried {
+                            Entry::del(ctx.conn, &key)?;
+                            Hold::clear(ctx.conn, &key)?;
+                        }
                     } else {
                         let (event, who) = if state == "running" {
                             (PassEvent::Done, Who::Session(&id))
@@ -215,13 +219,13 @@ impl Act {
                             (PassEvent::Drop, Who::App)
                         };
                         pass.advance(ctx, event, who)?;
+                        Hold::clear(ctx.conn, &key)?;
+                        let head = match pass.head_read(ctx)? {
+                            Some(head) => head,
+                            None => ctx.picture(&key)?.head_str().to_string(),
+                        };
+                        pass.ended_on(ctx, &head)?;
                     }
-                    Hold::clear(ctx.conn, &key)?;
-                    let head = match pass.head_read(ctx)? {
-                        Some(head) => head,
-                        None => ctx.picture(&key)?.head_str().to_string(),
-                    };
-                    pass.ended_on(ctx, &head)?;
                 }
             }
         }
@@ -326,6 +330,9 @@ impl Act {
             return Ok(());
         }
         let picture = ctx.picture(key)?;
+        if Stops::waits(ctx.conn, key, picture.head_str())? {
+            return Ok(());
+        }
         let out_of_date = Self::text_or_sources_changed(ctx, key)
             || picture.staged.unread
             || picture.talk.debate_unread;

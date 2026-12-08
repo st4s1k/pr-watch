@@ -21,7 +21,7 @@ pub const PRIVATE_FIRST: usize = 3;
 
 pub enum How {
     Finished { findings: usize },
-    Stopped,
+    Stopped { why: String },
 }
 
 pub struct Ended<'a> {
@@ -91,7 +91,7 @@ impl Runs {
         let moves = Self::moves(ctx.conn, key)?;
         let began = match moves.first() {
             Some(&(_, began)) => began,
-            None if matches!(ended.how, How::Stopped) => ended
+            None if matches!(ended.how, How::Stopped { .. }) => ended
                 .session
                 .parse()
                 .ok()
@@ -109,8 +109,12 @@ impl Runs {
             moves: &moves,
             skips,
         };
-        let (ending, findings) = match ended.how {
-            How::Stopped => (Ending::Stopped, 0),
+        let why = match &ended.how {
+            How::Stopped { why } => Some(why.clone()),
+            How::Finished { .. } => None,
+        };
+        let (ending, findings) = match &ended.how {
+            How::Stopped { .. } => (Ending::Stopped, 0),
             How::Finished { findings } => {
                 let last = if ended.private {
                     PRIVATE_FIRST + 1
@@ -120,9 +124,9 @@ impl Runs {
                 (
                     Ending::Finished {
                         last,
-                        comments: findings,
+                        comments: *findings,
                     },
-                    findings,
+                    *findings,
                 )
             }
         };
@@ -132,19 +136,27 @@ impl Runs {
             (_, count) => (Self::plural(count), "amber"),
         };
         let steps = pass.steps(&rows, &ending);
-        Ok(Some(json!({
+        let mut built = json!({
             "kind": if ended.private { "private" } else { "full" }, "head": ended.head.chars().take(7).collect::<String>(),
             "startedAt": clock::stamp(began), "endedAt": clock::stamp(ctx.now),
             "outcome": outcome, "tone": tone, "findings": findings,
             "title": ending.title(&steps), "steps": steps, "did": pass.did(&rows),
-        })))
+        });
+        if let Some(why) = why {
+            built["why"] = json!(why);
+        }
+        Ok(Some(built))
     }
 
     fn summary(run: &Value) -> Value {
-        json!({
+        let mut summary = json!({
             "at": run["endedAt"], "head": run["head"], "outcome": run["outcome"], "tone": run["tone"],
             "findings": run["findings"], "kind": run["kind"],
-        })
+        });
+        if !run["why"].is_null() {
+            summary["why"] = run["why"].clone();
+        }
+        summary
     }
 
     pub fn end(ctx: &mut Ctx, key: &str, ended: &Ended) -> Result<(), Failure> {
@@ -168,7 +180,13 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_del(COMMENTS, key)
     }
 
-    pub fn stopped(ctx: &mut Ctx, key: &str, private: bool) {
+    pub(crate) fn last_step(conn: &Connection, key: &str) -> Option<&'static str> {
+        let moves = Self::moves(conn, key).ok()?;
+        let &(step, _) = moves.last()?;
+        STEPS.get(step.checked_sub(1)?).copied()
+    }
+
+    pub fn stopped(ctx: &mut Ctx, key: &str, private: bool, why: &str) {
         let pass = ReviewPass::of(key);
         let session = pass.session(ctx).ok().flatten().unwrap_or_default();
         let head = pass.head_read(ctx).ok().flatten().unwrap_or_default();
@@ -176,7 +194,9 @@ impl Runs {
             session: &session,
             head: &head,
             private,
-            how: How::Stopped,
+            how: How::Stopped {
+                why: why.to_string(),
+            },
         };
         let _ = Self::end(ctx, key, &ended);
     }

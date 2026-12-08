@@ -41,7 +41,12 @@ pub fn its_own(path: &Path) -> bool {
         || path.extension().is_some_and(|e| e == "tmp");
     own || matches!(
         name,
-        "prw-dev.front" | "prw-dev.lock" | "prw-dev-tray.lock" | "prw-dev.ask" | "live.log"
+        "prw-dev.front"
+            | "prw-dev.lock"
+            | "prw-dev-tray.lock"
+            | "prw-dev.ask"
+            | "live.log"
+            | "trace.log"
     ) || path.extension().is_some_and(|e| e == "live")
         || name.starts_with("suite-")
 }

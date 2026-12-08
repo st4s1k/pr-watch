@@ -262,6 +262,10 @@ pub fn tools_folder() -> Option<PathBuf> {
         .or_else(|| devhome::DevHome::mac().saved_tools())
 }
 
+pub fn trace_to(tools: &Path) {
+    prw_core::trace::start(&devhome::DevHome::of(tools).join("state/trace.log"));
+}
+
 pub fn own_folder(word: &str) -> Option<PathBuf> {
     let tools = tools_folder()?;
     let (a, b) = (
@@ -293,6 +297,7 @@ pub fn main(args: &[String]) -> i32 {
         eprintln!("prw-dev run: no tools folder (set PR_WATCH_TOOLS)");
         return 1;
     };
+    trace_to(&tools);
     let board = std::env::var("PRW_BY").is_ok_and(|v| v == "board");
     crate::pictures::chrome::Chrome::export();
     match name.as_str() {

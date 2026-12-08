@@ -144,6 +144,12 @@ Logs (the maintainer, 2026-10-29: "yes, same rule for dev logs"): `state/*.log` 
 loop (`board-window/src/control/logs.rs`) moves each log into `state/archive/` and gzips it a day later; archives past the keep days go (7 by default,
 `prw-dev run set-setting keep-logs-days`). The table of the logs is `STATE_LOGS` in `board-window/src/control/logs.rs`.
 
+The trace (the maintainer, 2026-12-08: "please add tracing for the dev tools, with relevant data like execution time,
+result, etc."): `state/trace.log` holds one line for each step that ended, a UTC start and one JSON object:
+`2026-12-08T19:02:11.042Z {"name":"cargo","ms":2016000,"id":"4242.7","parent":"4242.3","item":"…","lane":"tools"}`.
+A step is a `tracing` span of the program, written by `crates/core/src/trace.rs`. `item`, `lane`, `session` and `sid` come
+from the nearest parent that has them. It rotates with the other logs.
+
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a
 script here (or a pr-watch command, when it runs inside a review pass).

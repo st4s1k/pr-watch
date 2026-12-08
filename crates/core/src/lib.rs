@@ -51,6 +51,7 @@ pub mod systemclock;
 pub mod table;
 mod tableerror;
 pub mod ticketboard;
+pub mod trace;
 pub mod turn;
 mod turnerror;
 

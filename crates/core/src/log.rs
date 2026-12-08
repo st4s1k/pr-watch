@@ -126,13 +126,16 @@ impl Logs<'_> {
             .take(LONGEST)
             .collect();
         let line = format!("{} {one_line}\n", clock::stamp(clock::now()));
-        let path = self.state.log(name);
-        if let Some(folder) = path.parent() {
-            let _ = fs::create_dir_all(folder);
-        }
-        if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
-            let _ = file.write_all(line.as_bytes());
-        }
+        append(&self.state.log(name), &line);
+    }
+}
+
+pub(crate) fn append(path: &Path, line: &str) {
+    if let Some(folder) = path.parent() {
+        let _ = fs::create_dir_all(folder);
+    }
+    if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(path) {
+        let _ = file.write_all(line.as_bytes());
     }
 }
 

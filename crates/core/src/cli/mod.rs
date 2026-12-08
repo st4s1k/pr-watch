@@ -1,6 +1,7 @@
 pub mod agy;
 pub mod call;
 pub mod claude;
+pub mod cliprovider;
 pub mod guardreply;
 pub mod guardverdict;
 pub mod headless;
@@ -54,7 +55,7 @@ impl Cli {
     pub const CHOICES: &'static [(&'static str, &'static str)] =
         &[("claude", "Claude Code"), ("agy", "Antigravity")];
 
-    pub fn provider(self) -> &'static dyn provider::Provider {
+    pub fn provider(self) -> &'static dyn cliprovider::CliProvider {
         match self {
             Cli::Claude => &claude::Claude,
             Cli::Agy => &agy::Agy,

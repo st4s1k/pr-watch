@@ -28,7 +28,8 @@ Below, `run` means `dev/board-window/target/release/prw-dev run`.
 
 1. Read the last lines of `~/.pr-watch-dev/state/queue.log` for the lane. Grep `~/.pr-watch-dev/queue/{app,bugs,tests,tools,refactor,parked,later}/`
    for items with the same words. Name the item yours folds into, or say that none covers it. Fold a new yes into the item it
-   changes, even one building, ready or in its check: `run queuedir join <lane> <id> <file>`. Only an item on main gets
+   changes, even one building, ready or in its check: `run queuedir join <lane> <id> <file>`. A joined file starts with
+   the part's title, because `queuedir join` writes the `New part (<time>):` head itself. Only an item on main gets
    a follow-up item, with no `needs`.
 2. Write the item in queue-add's form in `~/.pr-watch-dev/sessions/item-<id>.item`. List the titles in DECISIONS.md first (its
    lines starting `- **`), then read the files in `decisions/` that your item touches. The first line is

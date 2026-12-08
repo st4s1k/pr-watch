@@ -24,7 +24,12 @@ pub const RISKY: [&str; 7] = [
     "auto_update",
     "session_list",
 ];
-const TOP: [&str; 3] = ["groups", "rules", "reference_repos"];
+const TOP: [&str; 4] = [
+    "groups",
+    "default_reviewer_group",
+    "rules",
+    "reference_repos",
+];
 
 const REPO: [&str; 10] = [
     "name",

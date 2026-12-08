@@ -46,6 +46,10 @@ pub struct Group {
     pub name: String,
     #[serde(deserialize_with = "null_default")]
     pub logins: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub repos: Vec<String>,
+    #[serde(deserialize_with = "null_default")]
+    pub default: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -372,11 +376,22 @@ pub struct GroupEditor {
     pub name: String,
     pub logins: Vec<String>,
     pub typing: String,
+    pub repos: Vec<String>,
+    pub default: bool,
 }
 
 impl GroupEditor {
+    pub fn take_typed(&mut self) {
+        let login = self.typing.trim().trim_start_matches('@').to_string();
+        if !login.is_empty() && !self.logins.contains(&login) {
+            self.logins.push(login);
+        }
+        self.typing.clear();
+    }
+
     pub fn press(&self) -> Value {
-        json!({"do": "group.save", "was": self.was, "name": self.name, "logins": self.logins})
+        json!({"do": "group.save", "was": self.was, "name": self.name, "logins": self.logins,
+            "repos": self.repos, "default": self.default})
     }
 }
 

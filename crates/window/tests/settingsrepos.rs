@@ -361,13 +361,40 @@ fn groups_list_their_logins_and_an_edited_one_is_pressed_with_its_old_and_new_na
     );
     harness.key_press(Key::Enter);
     harness.run_steps(3);
+    press(&mut harness, "Remove repo acme/api");
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Add a repo to this group")
+        .click();
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(Role::Button, "acme/web")
+        .click();
+    harness.run_steps(3);
+    press(&mut harness, "Default group");
     press(&mut harness, "Save group");
     assert_eq!(
         posts(&seen),
-        [
-            json!({"do": "group.save", "was": "core", "name": "core", "logins": ["ann", "bob", "cy"]})
-        ]
+        [json!({"do": "group.save", "was": "core", "name": "core",
+                "logins": ["ann", "bob", "cy"], "repos": ["acme/web"], "default": false})]
     );
+}
+
+#[test]
+fn settings_groups_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let (prw, _) = Watching::new();
+    let mut harness = repos_window("groups-picture.json", prw);
+    press_nth(&mut harness, "Edit", 1);
+    harness.get_by_label("Save group").scroll_to_me();
+    harness.run_steps(8);
+    std::fs::create_dir_all(&folder).unwrap();
+    harness
+        .render()
+        .unwrap()
+        .save(std::path::Path::new(&folder).join("settings-groups.png"))
+        .unwrap();
 }
 
 #[test]
@@ -408,7 +435,10 @@ fn a_new_group_is_named_given_logins_and_saved() {
     press(&mut harness, "Save group");
     assert_eq!(
         posts(&seen),
-        [json!({"do": "group.save", "was": "", "name": "web", "logins": ["eve"]})]
+        [
+            json!({"do": "group.save", "was": "", "name": "web", "logins": ["eve"],
+            "repos": [], "default": false})
+        ]
     );
 }
 

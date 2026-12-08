@@ -154,7 +154,11 @@
         "ann",
         "bob"
       ],
-      "name": "core"
+      "name": "core",
+      "repos": [
+        "acme/api"
+      ],
+      "default": true
     }
   ],
   "host": "github.com",

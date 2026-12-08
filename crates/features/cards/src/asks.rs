@@ -3,8 +3,6 @@ use prw_types::clock;
 
 use crate::card::Card;
 
-const GIVEN: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "COMMENTED"];
-
 pub(crate) struct Asks<'a> {
     card: &'a Card,
 }
@@ -40,7 +38,7 @@ impl<'a> Asks<'a> {
             && pic.reviews.iter().any(|review| {
                 !review.mine
                     && review.by.eq_ignore_ascii_case(login)
-                    && GIVEN.contains(&review.state.as_str())
+                    && review.is_given()
                     && review
                         .head
                         .as_ref()

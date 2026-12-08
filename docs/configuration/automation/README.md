@@ -34,17 +34,6 @@ The PRs of the tickets PR Watch starts get **Auto-fix** and **Auto-push** from t
 
 Key `tickets.auto_full`, default `false`.
 
-### Ask for reviewers
-
-At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
-nobody reviewed the PR yet, PR Watch asks reviewers. When the repo has a reviewer group (`reviewer_group`) or a default
-group (`default_reviewer_group`) is set, PR Watch asks the whole group at once. With no group set, it asks one person
-who reviewed the repo's PRs merged in the last 30 days, taking turns by login. Never a bot, never you. One line in
-Activity says whom it asked. When GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody
-is asked.
-
-Key `tickets.ask_reviewers`, default `true`.
-
 ### Finish in Jira
 
 After PR Watch's session opens its PR, it keeps one status comment on the story in Jira and edits it as the work goes.
@@ -59,6 +48,20 @@ after the merge, no status comment included.
 Key `tickets.finish_in_jira`, default `true`.
 
 ## Your PRs
+
+### Ask for reviewers
+
+At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
+nobody reviewed the PR yet, PR Watch asks reviewers. When the repo has a reviewer group (`reviewer_group`) or a default
+group (`default_reviewer_group`) is set, PR Watch asks the whole group at once. With no group set, it asks one person
+who reviewed the repo's PRs merged in the last 30 days, taking turns by login. Never a bot, never you. One line in
+Activity says whom it asked. When GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody
+is asked.
+
+The switch is under **Advanced**, with **Groups ›** to
+[the groups](../repos-and-rules/README.md#groups).
+
+Key `tickets.ask_reviewers`, default `true`.
 
 ### Private review
 

@@ -1736,7 +1736,7 @@ mod my_prs_band {
             found.unwrap().clone()
         };
         let none = json!({"text": "", "link": null, "linkName": null, "ready": null, "left": null, "checks": false,
-        "quiet": null});
+        "quiet": null, "say": null});
         let fact = |more: Value| {
             let mut fact = none.clone();
             for (key, value) in more.as_object().unwrap() {

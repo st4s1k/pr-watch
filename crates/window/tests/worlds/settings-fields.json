@@ -192,8 +192,8 @@
       },
       {
         "advanced": true,
-        "group": "Your tickets",
-        "help": "When GitHub asked nobody, a new PR of your ticket asks the repo's reviewer group, or one recent reviewer when no group is set.",
+        "group": "Your PRs",
+        "help": "A new PR whose ticket has a session asks its repo's group once, else the default group.",
         "name": "Ask for reviewers",
         "parts": [
           {
@@ -209,7 +209,7 @@
       },
       {
         "advanced": true,
-        "group": "Your PRs",
+        "group": "",
         "help": "Each reply to a teammate's comment is posted, not held for you.",
         "name": "Post every reply",
         "parts": [

@@ -9,7 +9,7 @@ use prw_window::fields::Fields;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw, Told};
-use prw_window::settings::SIGN_IN_EVERY;
+use prw_window::settings::{Section, SIGN_IN_EVERY};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -442,6 +442,34 @@ fn the_gear_opens_settings_and_reads_once() {
         "opening Settings reads accounts once"
     );
     h.get_by_label("Signed in as me on github.com");
+}
+
+#[test]
+fn ask_reviewers_under_your_prs() {
+    let mut h = harness("ask-reviewers.json", Fake::new(world()));
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+    h.get_by_role_and_label(egui::Role::Button, "Automation")
+        .click();
+    h.run_steps(3);
+    h.get_all_by_label("Advanced")
+        .last()
+        .expect("the fold")
+        .scroll_to_me();
+    h.run_steps(3);
+    h.get_all_by_label("Advanced")
+        .last()
+        .expect("the fold")
+        .click();
+    h.run_steps(4);
+    h.get_by_label("Ask for reviewers");
+
+    h.get_by_label("Groups \u{203a}").scroll_to_me();
+    h.run_steps(3);
+    h.get_by_label("Groups \u{203a}").click();
+    h.run_steps(4);
+
+    assert_eq!(h.state().state.settings.section, Section::ReposRules);
 }
 
 #[test]

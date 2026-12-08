@@ -11,8 +11,6 @@ use crate::outcome::Outcome;
 use crate::pr::Pr;
 use crate::replaced::Replaced;
 
-const VERDICTS: [&str; 3] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"];
-
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Checks {
@@ -51,6 +49,22 @@ pub struct Review {
     pub url: String,
     pub at: String,
     pub lock: Option<crate::lockline::Lock>,
+}
+
+impl Review {
+    pub fn is_verdict(&self) -> bool {
+        matches!(
+            self.state.as_str(),
+            "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED"
+        )
+    }
+
+    pub fn is_given(&self) -> bool {
+        matches!(
+            self.state.as_str(),
+            "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED"
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -665,9 +679,7 @@ impl Picture {
     pub fn approved_by(&self, login: &str) -> bool {
         self.reviews
             .iter()
-            .rfind(|review| {
-                review.by.eq_ignore_ascii_case(login) && VERDICTS.contains(&review.state.as_str())
-            })
+            .rfind(|review| review.by.eq_ignore_ascii_case(login) && review.is_verdict())
             .is_some_and(|review| review.state == "APPROVED" && review.head == self.head)
     }
 
@@ -678,9 +690,9 @@ impl Picture {
     }
 
     pub fn my_verdict(&self) -> Option<&Review> {
-        self.reviews.iter().rfind(|review| {
-            review.mine && review.lock.is_none() && VERDICTS.contains(&review.state.as_str())
-        })
+        self.reviews
+            .iter()
+            .rfind(|review| review.mine && review.lock.is_none() && review.is_verdict())
     }
 
     pub fn approved_by_me(&self) -> bool {

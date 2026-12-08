@@ -5,7 +5,7 @@ use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::session::Kind;
 use prw_pr::engine::Beats;
-use prw_sessions::owner::Owner;
+use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
 use prw_store::checkouts::Checkouts;
 use prw_store::keep;
@@ -28,6 +28,11 @@ const ANSWER: i64 = 20 * 60;
 const IDLE: i64 = 10 * 60;
 
 pub struct Lines;
+
+struct Pass {
+    live: Vec<Record>,
+    looked: Looked,
+}
 
 struct Open {
     id: String,
@@ -224,7 +229,7 @@ impl Lines {
         git: Option<&dyn Git>,
         checkouts: Option<&Checkouts>,
         now: i64,
-        live: &[Record],
+        pass: &Pass,
         card: &Value,
     ) -> Result<Value, Error> {
         let repo = card["repo"].as_str().unwrap_or_default();
@@ -244,7 +249,7 @@ impl Lines {
             (Some(_), true) => "telling",
         };
         let work = Self::open_work(card);
-        let leftovers = Self::leftovers(state_dir, checkouts, live, &key, card);
+        let leftovers = Self::leftovers(state_dir, checkouts, &pass.live, &key, card);
         let ticket: Option<prw_types::TicketKey> =
             card["ticket"].as_str().and_then(|t| t.parse().ok());
         let silent = Held {
@@ -265,7 +270,11 @@ impl Lines {
             })
             .and_then(|()| {
                 let branch = card["branch"].as_str().unwrap_or_default();
-                Owner::of(&key, ticket.as_ref(), branch, git).session(conn, state_dir)
+                Owner::of(&key, ticket.as_ref(), branch, git).session_in(
+                    &pass.looked,
+                    conn,
+                    state_dir,
+                )
             });
         let mut owners: BTreeMap<String, Value> = work
             .iter()
@@ -314,13 +323,16 @@ impl Lines {
         now: i64,
         status: &mut Value,
     ) -> Result<(), Error> {
-        let live = Record::live(conn)?;
+        let pass = Pass {
+            live: Record::live(conn)?,
+            looked: Looked::default(),
+        };
         let checkouts = git
             .zip(branches)
             .map(|(git, branches)| Checkouts::new(state_dir, git, branches));
         for card in status["myPrs"].as_array_mut().into_iter().flatten() {
             card["thread"] =
-                Self::thread(conn, state_dir, git, checkouts.as_ref(), now, &live, card)?;
+                Self::thread(conn, state_dir, git, checkouts.as_ref(), now, &pass, card)?;
         }
         Ok(())
     }

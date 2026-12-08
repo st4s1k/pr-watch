@@ -119,7 +119,10 @@ fn hooks_replace_ours_in_place_keep_yours_and_change_nothing_again() {
     );
     assert_eq!(
         settings["hooks"]["SubagentStop"],
-        json!([{"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]}])
+        json!([
+            {"hooks": [{"type": "command", "command": format!("{t}/board-window/target/release/prw-dev run target-sweep drop --hook"), "timeout": 60}]},
+            stop("prw-dev run agent-span")
+        ])
     );
     assert_eq!(
         settings["enabledPlugins"],

@@ -1,4 +1,5 @@
 use crate::cmds::devhome::DevHome;
+use crate::hookspan::HookSpan;
 use num_traits::ToPrimitive;
 use serde_json::{json, Map, Value};
 use std::fs;
@@ -29,15 +30,18 @@ impl SizeReminder {
         crate::devchat::DevChat::context_output(agy, "UserPromptSubmit", note).to_string()
     }
 
-    fn remind(tools: &Path) -> Option<String> {
+    fn payload() -> Option<Value> {
         let mut text = String::new();
         std::io::stdin().read_to_string(&mut text).ok()?;
-        let hook: Value = serde_json::from_str(&text).ok()?;
-        if !crate::devchat::DevChat::is(&hook) {
+        serde_json::from_str(&text).ok()
+    }
+
+    fn remind(tools: &Path, hook: &Value) -> Option<String> {
+        if !crate::devchat::DevChat::is(hook) {
             return None;
         }
-        let path = crate::devchat::DevChat::transcript_path(&hook).unwrap_or_default();
-        let session_id = crate::devchat::DevChat::session_id(&hook);
+        let path = crate::devchat::DevChat::transcript_path(hook).unwrap_or_default();
+        let session_id = crate::devchat::DevChat::session_id(hook);
         let session = session_id
             .as_ref()
             .map_or("", prw_types::ConversationId::as_str);
@@ -61,11 +65,15 @@ impl SizeReminder {
         )?;
         state.insert(session.to_string(), json!(size_mb));
         fs::write(&file, Value::Object(state).to_string()).ok()?;
-        Some(Self::output(&note, crate::devchat::DevChat::is_agy(&hook)))
+        Some(Self::output(&note, crate::devchat::DevChat::is_agy(hook)))
     }
 
     pub fn main(tools: &Path) -> i32 {
-        if let Some(said) = Self::remind(tools) {
+        let hook = Self::payload();
+        let span = HookSpan::open("size-reminder", hook.as_ref());
+        let said = hook.and_then(|hook| Self::remind(tools, &hook));
+        span.verdict(if said.is_some() { "remind" } else { "pass" });
+        if let Some(said) = said {
             println!("{said}");
         }
         0

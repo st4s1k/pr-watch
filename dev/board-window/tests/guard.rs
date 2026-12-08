@@ -1,3 +1,4 @@
+use crate::common::traced;
 use prw_dev::guard::{Guard, RULES};
 use serde_json::{json, Value};
 use std::io::Write;
@@ -132,6 +133,7 @@ fn an_agent_at_max_runs_only_on_fable() {
 fn the_binary_exits_2_with_the_reason_and_lists_its_rules() {
     let exe = env!("CARGO_BIN_EXE_dev-guard");
     let mut child = Command::new(exe)
+        .env("PR_WATCH_TOOLS", env!("CARGO_TARGET_TMPDIR"))
         .stdin(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -298,6 +300,7 @@ fn dev_guard_prints_json_and_exits_zero_for_agy() {
     let bin = env!("CARGO_BIN_EXE_dev-guard");
     let run = |payload: Value| {
         let mut child = Command::new(bin)
+            .env("PR_WATCH_TOOLS", env!("CARGO_TARGET_TMPDIR"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -321,4 +324,47 @@ fn dev_guard_prints_json_and_exits_zero_for_agy() {
     assert_eq!(allow.status.code(), Some(0));
     let out: Value = serde_json::from_slice(&allow.stdout).unwrap();
     assert_eq!(out["decision"], "allow");
+}
+
+#[test]
+fn a_guard_verdict_writes_a_hook_span_with_its_rule() {
+    let mut denied = bash("git stash pop");
+    denied["session_id"] = json!("s1");
+    let ((), lines) = traced("guard-verdict", || {
+        Guard::checked(&denied);
+        Guard::checked(&bash("git status"));
+    });
+    let fields: Vec<Value> = lines
+        .iter()
+        .map(|line| {
+            assert_eq!(line.name, "hook");
+            Value::Object(line.fields.clone())
+        })
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            json!({"hook": "guard", "tool": "Bash", "sid": "s1", "verdict": "deny", "rule": "stash"}),
+            json!({"hook": "guard", "tool": "Bash", "verdict": "allow"}),
+        ]
+    );
+}
+
+#[test]
+fn a_hook_span_adds_under_2_ms_to_the_guard() {
+    let hook = bash("git status");
+    let runs = || {
+        let start = std::time::Instant::now();
+        for _ in 0..200 {
+            assert_eq!(Guard::checked(&hook), None);
+        }
+        start.elapsed() / 200
+    };
+    runs();
+    let bare = runs();
+    let (with_span, lines) = traced("guard-cost", runs);
+    assert_eq!(lines.len(), 200);
+    let added = with_span.saturating_sub(bare);
+    println!("a hook span adds {added:?}");
+    assert!(added.as_micros() < 2000, "{added:?}");
 }

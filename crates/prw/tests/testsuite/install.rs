@@ -39,6 +39,7 @@ impl World {
         s.world(world);
         let release = s.root().join("release");
         for (name, extra) in [
+            ("prw-chat-widgets", None),
             ("prw-pr-fix", None),
             ("prw-pr-review", Some(THIN)),
             ("prw-tests", None),
@@ -214,6 +215,10 @@ fn install_writes_the_config_and_the_skills_once() {
     assert_eq!(
         fs::read_link(plugin.join("skills/prw-pr-fix")).unwrap(),
         w.s.state().join("skills").join("prw-pr-fix")
+    );
+    assert_eq!(
+        fs::read_link(plugin.join("skills/prw-chat-widgets")).unwrap(),
+        w.s.state().join("skills").join("prw-chat-widgets")
     );
     assert!(
         fs::read_to_string(plugin.join(".claude-plugin/plugin.json"))

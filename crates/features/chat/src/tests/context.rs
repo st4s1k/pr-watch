@@ -114,6 +114,7 @@ fn the_first_prompt_names_the_widget_word_and_its_catalog() {
         "prw chat 0a1b2c3d widget --catalog",
         "\"Chat about this\" or \"Dismiss\"",
         "one `action` line",
+        "prw-chat-widgets",
     ] {
         assert!(first.contains(words), "{words}: {first}");
     }

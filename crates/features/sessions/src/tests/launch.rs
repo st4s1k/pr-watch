@@ -119,6 +119,28 @@ fn a_session_reads_the_plugin_folder_of_the_session_only_skills_it_lists() {
 }
 
 #[test]
+fn a_chat_session_gets_the_plugin_folder_and_starts_without_the_widget_skill() {
+    let dir = std::env::temp_dir().join(format!("prw-launch-chat-{}", std::process::id()));
+    let state = StateDir::new(&dir);
+    std::fs::create_dir_all(state.session_skills()).unwrap();
+
+    let plugin = Launcher::of(
+        &state,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        None,
+    )
+    .session_skills(Kind::Chat);
+
+    assert_eq!(plugin, Some(state.session_skills()));
+    assert_eq!(skillcheck::first_of(Kind::Chat), None);
+    assert_eq!(prw_guard::spec(Kind::Mine).skills, [""; 0]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_resumed_window_hears_only_the_job_s_words() {
     let job = Job {
         kind: Kind::Review,

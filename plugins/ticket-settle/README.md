@@ -13,6 +13,8 @@ The mod gives:
   `/handover` saves the state, clears and resumes. `/settle` with no ticket first marks the work done and saves its
   lessons to memory. Each is added only in an interactive session whose folder has no project skill of that name, so
   the pr-watch clone keeps the dev chat's own two.
+- two buttons under the prompt, `handover` and `settle`, before the usage line when there is one. A press does what
+  typing the command does. They show only where the mod added both commands, and no command turns them on or off.
 
 It is separate from the dev chat's /settle on purpose (DECISIONS.md, 2026-11-08): no shared code, file or flag.
 It adds nothing in a session PR Watch started (`PR_WATCH_BACKGROUND` set) nor in `claude -p`.

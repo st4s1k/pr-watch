@@ -106,7 +106,6 @@ impl ChatScenes {
                 || Worlds::tickets(TICKETS_WORLD),
             )
             .sends("POST /api/chat/open"),
-            Scene::of("Top bar › Ask", Pane::List, Worlds::prs).sends("POST /api/chat/open"),
             Scene::of(
                 "My tickets › Chat about A booking cancelled after check-in: refund the price, or keep the fee?",
                 Pane::Tickets,

@@ -124,10 +124,14 @@ impl Sidebar<'_> {
             let flipped = ui
                 .scope_builder(UiBuilder::new().max_rect(switch_rect), |ui| {
                     ui.add_enabled_ui(master_on, |ui| {
-                        widgets::pending(ui, waits, |ui| {
+                        let switch = widgets::pending(ui, waits, |ui| {
                             widgets::switch(ui, &mut on, &format!("Auto review, {}", repo.name))
-                        })
-                        .changed()
+                        });
+                        let flipped = switch.changed();
+                        if !master_on {
+                            switch.on_disabled_hover_text("Auto review is off for every repo");
+                        }
+                        flipped
                     })
                     .inner
                 })

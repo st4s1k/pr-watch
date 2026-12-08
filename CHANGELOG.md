@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The side bar counts the PRs that wait on you
+
+- **Added** The **PR reviews** and **My PRs** buttons show an amber number of the PRs that wait on you.
+- **Changed** With Auto review off for all repos, a grey repo switch says why on hover.
+- **Changed** The top bar has no **Ask** button. The search's **Ask** action and the chat pane still open a clean chat.
+
 ### The status bar hover names the real model and effort
 
 - **Fixed** The hover on the CLI label now shows the model and effort each kind of session starts with.

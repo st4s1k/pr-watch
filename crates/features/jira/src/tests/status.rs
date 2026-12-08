@@ -1,5 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Comment;
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::keep;
 use prw_types::TicketKey;
@@ -29,7 +30,11 @@ fn the_status_comment_is_edited_once_and_kept_as_pr_watchs_own() {
     let mut board = board("PRJ-1");
     board
         .expect_edit_comment()
-        .with(eq(tk("PRJ-1")), eq("91"), eq(doc(&[paragraph("new")])))
+        .with(
+            eq(tk("PRJ-1")),
+            eq("91"),
+            eq(RichText::from(doc(&[paragraph("new")]))),
+        )
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     let conn = memory();

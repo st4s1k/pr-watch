@@ -1,3 +1,4 @@
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::claimed;
 use prw_store::keep;
@@ -17,7 +18,9 @@ pub(crate) struct Writer<'a> {
 
 impl Writer<'_> {
     pub(crate) fn put(&self, story: &TicketKey, id: &str, body: &Value) -> Result<(), Failure> {
-        self.board.edit_comment(story, id, body).map_err(failure)?;
+        self.board
+            .edit_comment(story, id, &RichText::from(body.clone()))
+            .map_err(failure)?;
         keep::Keep::on(self.conn).note_put(OWN, &format!("{story} {id}"), "1")
     }
 }

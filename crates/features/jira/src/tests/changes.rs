@@ -25,7 +25,7 @@ fn board(updated: &'static str) -> MockTicketBoard {
             vec![
                 BatchItem {
                     key: tk("PRJ-1"),
-                    result: Ok(Ticket {
+                    result: Ok(Some(Ticket {
                         updated: updated.into(),
                         summary: "A story".into(),
                         status: TicketStatus {
@@ -33,7 +33,7 @@ fn board(updated: &'static str) -> MockTicketBoard {
                             ..TicketStatus::default()
                         },
                         ..Ticket::stub(tk("PRJ-1"))
-                    }),
+                    })),
                 },
                 BatchItem {
                     key: tk("PRJ-2"),

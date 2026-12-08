@@ -4,6 +4,7 @@ use prw_core::jira::{adf, Fail};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
+use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_errors::Report;
 use prw_store::chat::Chat;
@@ -55,7 +56,7 @@ impl Press<'_> {
                 ),
                 &json!({}),
             ),
-            Fail::Refused(_) | Fail::NoLogin(_) | Fail::Failed { .. } => {
+            Fail::Refused(_) | Fail::NoLogin(_) | Fail::Failed { .. } | Fail::Unsupported(_) => {
                 let status = fail
                     .status()
                     .map_or("none".to_string(), |code| code.to_string());
@@ -69,6 +70,7 @@ impl Press<'_> {
                 let message = match fail {
                 Fail::Refused(_) | Fail::NoLogin(_) => "Jira refused: your login or its rights do not let you do this. Check your email and token on the setup page, then try again.".to_string(),
                 Fail::Failed { line, .. } => format!("Jira did not answer well ({line}). The draft is kept: try again in a minute."),
+                Fail::Unsupported(_) => fail.to_string(),
             };
                 Self::answer(409, &message, &json!({}))
             }
@@ -344,7 +346,7 @@ impl Press<'_> {
         }
         let yours = draft["fields"]["assignee"] == "me";
         self.board
-            .create_ticket(&fields)
+            .create_ticket(&TicketFields::from(fields))
             .map(|key| (key, yours))
             .map_err(|fail| {
                 Self::refused_assignee(found, &fail)
@@ -395,7 +397,8 @@ impl Press<'_> {
                 fields["description"] =
                     prw_jira::markdown_to_adf(found["body"].as_str().unwrap_or(""));
             }
-            self.board.edit_ticket(&ticket_key, &fields)?;
+            self.board
+                .edit_ticket(&ticket_key, &TicketFields::from(fields))?;
             Ok::<_, Fail>(None)
         })();
         match sent {

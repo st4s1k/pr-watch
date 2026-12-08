@@ -31,6 +31,7 @@ pub fn failure(fail: Fail) -> Failure {
     match fail {
         Fail::NoLogin(line) | Fail::Refused(line) => refused(line),
         Fail::Failed { line, .. } => usage(line),
+        unsupported @ Fail::Unsupported(_) => usage(unsupported),
     }
 }
 

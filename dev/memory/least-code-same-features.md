@@ -15,3 +15,4 @@ Judge a design by the code and moving parts it needs for the features it keeps. 
 - A screen that replaces another lists the old controls first and tries each in the running app (egui board round 3 lost four, 2026-10-29). When they want the old look, port how it was made, not a frozen copy (2026-11-04 SVG).
 - Name a thing by what it is. When a name cannot stay true, change the design so it can, never a catch-all word (2026-11-04, one session for build).
 - A feature for ticket sessions is built apart, see [[dev-chat-role]].
+- A change that takes away an actor, such as the chat, lists each mark that only this actor moved. Each mark gets a new owner. On 2026-12-08 Health showed two watchdog lines from Sunday as true. Only `/progress` moved `.progress-seen`, and after "The devboard needs no chat" no chat ran it. A port keeps a limit only with its reason. The Rust port copied a cut at 120 characters, which hid "left for the maintainer".

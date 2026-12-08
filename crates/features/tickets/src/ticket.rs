@@ -171,7 +171,13 @@ impl Ticket {
         now: i64,
     ) -> Result<Moved, Error> {
         let (event, who) = (advance.event(), advance.who());
-        let moved = advance.send(conn, reg, now)?;
+        let moved = advance.send(conn, reg, now).map_err(|failure| {
+            if failure.is_stale() {
+                Error::Stale
+            } else {
+                Error::from(failure)
+            }
+        })?;
         if event == StepEvent::BuildIt {
             crate::mirror::Mirror {
                 key: self.key(),

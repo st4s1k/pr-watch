@@ -444,7 +444,8 @@ impl TicketRun<'_> {
             None => self.fresh_plan(conn, key),
         };
         if resumed.is_err() {
-            let _ = ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
+            let _ =
+                Ticket::of(conn, key).move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
         } else {
             let mut ctx = Self::pr_ctx(self.state_dir, reg, conn, now);
             if let Some(prs) = Pr::by_ticket(ctx.conn).get(key) {

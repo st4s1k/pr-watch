@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use rusqlite::Connection;
-use rusqlite::TransactionBehavior;
+use rusqlite::{OpenFlags, Transaction, TransactionBehavior};
 
 pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
@@ -131,8 +131,21 @@ impl Store {
         open(&self.path)
     }
 
-    pub fn write(conn: &mut Connection) -> rusqlite::Result<rusqlite::Transaction<'_>> {
-        conn.transaction_with_behavior(TransactionBehavior::Immediate)
+    pub fn write<T, E: From<rusqlite::Error>>(
+        conn: &mut Connection,
+        work: impl FnOnce(&Transaction) -> Result<T, E>,
+    ) -> Result<T, E> {
+        Self::shared(conn, work)
+    }
+
+    pub(crate) fn shared<T, E: From<rusqlite::Error>>(
+        conn: &Connection,
+        work: impl FnOnce(&Transaction) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        let done = work(&tx)?;
+        tx.commit()?;
+        Ok(done)
     }
 
     fn schema(conn: &Connection) -> rusqlite::Result<u32> {
@@ -143,33 +156,58 @@ impl Store {
         if Self::schema(conn)? as usize >= STEPS.len() {
             return Ok(());
         }
-        let tx = Self::write(conn)?;
-        let done = Self::schema(&tx)? as usize;
-        for (number, step) in STEPS.iter().enumerate().skip(done) {
-            tx.execute_batch(step)?;
-            tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
-        }
-        tx.commit()
+        Self::write(conn, |tx| {
+            let done = Self::schema(tx)? as usize;
+            for (number, step) in STEPS.iter().enumerate().skip(done) {
+                tx.execute_batch(step)?;
+                tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
+            }
+            Ok(())
+        })
     }
 }
 
 pub fn open(path: &Path) -> Result<Connection, StoreError> {
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder).map_err(|why| StoreError::NotMade {
-            folder: folder.to_path_buf(),
-            why,
-        })?;
-    }
     let broken = |why| StoreError::NotOpened {
         path: path.to_path_buf(),
         why,
     };
-    let mut conn = Connection::open(path).map_err(broken)?;
+    let flags = OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW;
+    let mut conn = Connection::open_with_flags(real_path(path)?, flags).map_err(broken)?;
     conn.busy_timeout(Duration::from_secs(5)).map_err(broken)?;
     conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
         .map_err(broken)?;
+    conn.execute_batch(
+        "PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF;",
+    )
+    .map_err(broken)?;
     Store::migrate(&mut conn).map_err(broken)?;
     Ok(conn)
+}
+
+pub fn read(path: &Path) -> Result<Connection, StoreError> {
+    let conn = open(path)?;
+    conn.execute_batch("PRAGMA query_only = ON;")
+        .map_err(|why| StoreError::NotOpened {
+            path: path.to_path_buf(),
+            why,
+        })?;
+    Ok(conn)
+}
+
+fn real_path(path: &Path) -> Result<PathBuf, StoreError> {
+    let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+        return Ok(path.to_path_buf());
+    };
+    if folder.as_os_str().is_empty() {
+        return Ok(path.to_path_buf());
+    }
+    let not_made = |why| StoreError::NotMade {
+        folder: folder.to_path_buf(),
+        why,
+    };
+    fs::create_dir_all(folder).map_err(not_made)?;
+    Ok(fs::canonicalize(folder).map_err(not_made)?.join(name))
 }
 
 impl Info {
@@ -187,3 +225,7 @@ impl Info {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/store.rs"]
+mod tests;

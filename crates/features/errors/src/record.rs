@@ -119,59 +119,53 @@ impl Record {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
         };
-        let Ok(tx) = store::Store::write(&mut conn) else {
-            return;
-        };
-        let marked = tx.execute(
-            "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
-            AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
-            params![clock::now(), source, mode, repo],
-        );
-        if marked.is_ok() {
-            let _ = tx.commit();
-        }
+        let _ = store::Store::write(&mut conn, |tx| {
+            tx.execute(
+                "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
+                AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
+                params![clock::now(), source, mode, repo],
+            )
+        });
     }
 
     pub fn superseded(state_dir: &StateDir, source: &str, message: Option<&str>) {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
         };
-        let Ok(tx) = store::Store::write(&mut conn) else {
-            return;
-        };
         let kept = message.map(|message| Message(message).key(source, None));
-        let marked = tx.execute(
-            "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
-             AND key IS NOT ?3 AND recovered_at IS NULL",
-            params![clock::now(), source, kept],
-        );
-        if marked.is_ok() {
-            let _ = tx.commit();
-        }
+        let _ = store::Store::write(&mut conn, |tx| {
+            tx.execute(
+                "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
+                 AND key IS NOT ?3 AND recovered_at IS NULL",
+                params![clock::now(), source, kept],
+            )
+        });
     }
     pub fn announce_recovered(state_dir: &StateDir) {
         let Ok(mut conn) = store::open(&state_dir.db()) else {
             return;
         };
         let now = clock::now();
-        let Ok(tx) = store::Store::write(&mut conn) else {
-            return;
-        };
-        let mut told = Vec::new();
-        let all = Self::list_in(&tx, true).unwrap_or_default();
-        for mut record in all {
-            if matches!(record.notice.as_deref(), Some("failing" | "still"))
-                && record.recovered_at.is_some()
-                && !rules::fixing(&record.facts(), now)
-            {
-                record.notice = Some("recovered".into());
-                record.notice_at = Some(now);
-                if record.save(&tx).is_ok() {
-                    told.push(record);
+        let Ok(told) = store::Store::write(&mut conn, |tx| {
+            let mut told = Vec::new();
+            let all = Self::list_in(tx, true).unwrap_or_default();
+            for mut record in all {
+                if matches!(record.notice.as_deref(), Some("failing" | "still"))
+                    && record.recovered_at.is_some()
+                    && !rules::fixing(&record.facts(), now)
+                {
+                    record.notice = Some("recovered".into());
+                    record.notice_at = Some(now);
+                    if record.save(tx).is_ok() {
+                        told.push(record);
+                    }
                 }
             }
-        }
-        if tx.commit().is_ok() && !Power::of(state_dir).is_off() {
+            Ok::<_, rusqlite::Error>(told)
+        }) else {
+            return;
+        };
+        if !Power::of(state_dir).is_off() {
             for record in &told {
                 record.announce(state_dir);
             }
@@ -182,18 +176,18 @@ impl Record {
         ids: Option<&[String]>,
         now: i64,
     ) -> rusqlite::Result<usize> {
-        let tx = store::Store::write(conn)?;
-        let mut done = 0;
-        for record in Self::list_in(&tx, true)? {
-            if !record.acknowledged() && ids.is_none_or(|ids| ids.contains(&record.id)) {
-                done += tx.execute(
-                    "UPDATE errors SET acknowledged_at = ?1, back = 0 WHERE id = ?2",
-                    params![now, record.id],
-                )?;
+        store::Store::write(conn, |tx| {
+            let mut done = 0;
+            for record in Self::list_in(tx, true)? {
+                if !record.acknowledged() && ids.is_none_or(|ids| ids.contains(&record.id)) {
+                    done += tx.execute(
+                        "UPDATE errors SET acknowledged_at = ?1, back = 0 WHERE id = ?2",
+                        params![now, record.id],
+                    )?;
+                }
             }
-        }
-        tx.commit()?;
-        Ok(done)
+            Ok(done)
+        })
     }
     fn list_in(conn: &Connection, all: bool) -> rusqlite::Result<Vec<Record>> {
         let mut statement = conn.prepare(&format!(

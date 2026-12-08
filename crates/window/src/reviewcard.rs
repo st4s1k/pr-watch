@@ -63,6 +63,7 @@ impl ReviewCardView<'_> {
             ui.label(RichText::new(&card.gone).color(t.amber));
         }
         Self::said_line(ui, &card.line);
+        Self::stops(ui, &card.stops);
         self.bar(ui, go);
         if let Some(run) = &card.run {
             let (mut asking, mut watch) = (None, None);
@@ -290,6 +291,25 @@ impl ReviewCardView<'_> {
             .clicked()
     }
 
+    fn stops(ui: &mut Ui, stops: &[String]) {
+        if stops.is_empty() {
+            return;
+        }
+        let t = theme::tokens(ui.ctx());
+        for (at, why) in stops.iter().enumerate() {
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                ui.label(
+                    RichText::new(format!("Try {} stopped", at + 1))
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.red),
+                );
+                ui.label(RichText::new(" · ").color(t.faint));
+                ui.label(RichText::new(why).color(t.muted));
+            });
+        }
+    }
+
     fn said_line(ui: &mut Ui, said: &[Said]) {
         if said.is_empty() {
             return;
@@ -303,9 +323,11 @@ impl ReviewCardView<'_> {
                 }
                 let font = match run.tone {
                     CardTone::Muted => theme::regular(theme::BODY),
-                    CardTone::Green | CardTone::Amber | CardTone::Red | CardTone::Plain => {
-                        theme::semibold(theme::BODY)
-                    }
+                    CardTone::Blue
+                    | CardTone::Green
+                    | CardTone::Amber
+                    | CardTone::Red
+                    | CardTone::Plain => theme::semibold(theme::BODY),
                 };
                 let words = RichText::new(&run.words)
                     .font(font)

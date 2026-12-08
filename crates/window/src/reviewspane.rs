@@ -145,11 +145,12 @@ impl ReviewsPane<'_> {
         }
         let before = self.folds.open(&key, !band.folded);
         let mut open = before;
+        let needs = (band.needs > 0).then(|| format!("{} need you", band.needs));
         let said = format!("· {}", band.said);
         let note = FoldNote {
-            lead: "",
-            warm: false,
-            rest: if !before && !band.said.is_empty() {
+            lead: needs.as_deref().unwrap_or(""),
+            warm: needs.is_some(),
+            rest: if !before && needs.is_none() && !band.said.is_empty() {
                 &said
             } else {
                 ""
@@ -179,14 +180,13 @@ impl ReviewsPane<'_> {
         let opens = row.opens();
         let card = row.card.as_ref().filter(|_| opens);
         let can_open = band.closed && opens;
-        let open = state.is_open(&row.key);
-        let shown = card.filter(|_| !band.closed || open);
+        let open = state.is_open_row(band, row);
+        let shown = card.filter(|_| open);
         let view = ReviewRowView {
             row,
             now,
             caret: can_open.then_some(open),
             joined: shown.is_some(),
-            pending: self.pending,
         };
         let mut go = None;
         let painted = view.show(ui);
@@ -197,8 +197,6 @@ impl ReviewsPane<'_> {
             go = Some(ReviewsGo::Stages {
                 key: row.key.clone(),
             });
-        } else if let Some(press) = row.back_press().filter(|_| painted.back) {
-            go = Some(ReviewsGo::Card(press));
         } else if painted.response.clicked() && can_open {
             go = Some(ReviewsGo::Open {
                 key: row.key.clone(),

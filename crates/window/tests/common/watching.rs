@@ -91,7 +91,10 @@ pub fn cards_world() -> Reviews {
 pub fn with_row_in(band: &str, folded: bool) -> Reviews {
     let mut world = cards_world();
     let bands = &mut world.band.bands;
-    let me = bands.iter_mut().find(|b| b.name == "me").unwrap();
+    let me = bands
+        .iter_mut()
+        .find(|b| b.name == "review_requested")
+        .unwrap();
     let first = me.rows[0].clone();
     for at in 0..12 {
         let mut row = first.clone();

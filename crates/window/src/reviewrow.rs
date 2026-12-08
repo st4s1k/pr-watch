@@ -1,21 +1,17 @@
-use crate::inplace::InPlace;
-use crate::pending::{Listed, Pending};
-use crate::reviews::{CardPress, Checks, ReviewRow};
+use crate::reviews::{Checks, ReviewRow};
 use crate::rowactions::RowAction;
 use eframe::egui::{
     self, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role, Sense, Stroke,
     TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::icons::Icon;
-use prw_ui::theme;
-use prw_ui::{controls, widgets};
+use prw_ui::{controls, parts, theme, widgets};
 use std::sync::Arc;
 
 const LINES: f32 = 2.0;
 
 pub struct Painted {
     pub response: Response,
-    pub back: bool,
     pub stages: bool,
 }
 
@@ -24,7 +20,6 @@ pub struct ReviewRowView<'a> {
     pub now: i64,
     pub caret: Option<bool>,
     pub joined: bool,
-    pub pending: &'a Pending,
 }
 
 impl ReviewRowView<'_> {
@@ -67,7 +62,7 @@ impl ReviewRowView<'_> {
         widgets::mark(ui, Pos2::new(mark_at, first), row.mark.mark());
         let left = rect.left() + Self::text_left();
         let right = rect.right() - theme::PAD;
-        let (back, title_right) = self.back_strip(ui, left, right, first);
+        let title_right = self.tag_strip(ui, left, right, first);
         let (stages, details_right) = self.stages_strip(ui, left, right, second);
         let title_cut = self.title(ui, left, title_right, first);
         let words_cut = self.details(ui, left, details_right, second);
@@ -80,18 +75,12 @@ impl ReviewRowView<'_> {
         } else {
             response.on_hover_ui(|ui| cut.iter().for_each(|text| _ = ui.label(*text)))
         };
-        Painted {
-            response,
-            back,
-            stages,
-        }
+        Painted { response, stages }
     }
 
-    fn back_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {
-        let (Some(CardPress { words, tip, .. }), Some(press)) =
-            (&self.row.back, self.row.back_press())
-        else {
-            return (false, right);
+    fn tag_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> f32 {
+        let Some(tag) = self.row.tag.as_ref().filter(|tag| !tag.words.is_empty()) else {
+            return right;
         };
         let half = theme::ROW / 2.0;
         let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
@@ -99,16 +88,14 @@ impl ReviewRowView<'_> {
             UiBuilder::new()
                 .max_rect(strip)
                 .layout(Layout::right_to_left(Align::Center))
-                .id_salt(("review-back", &self.row.key)),
+                .id_salt(("review-tag", &self.row.key)),
         );
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        let place = InPlace::listed(self.pending, &press, Listed::Reviews);
-        place.reason(&mut child);
-        let back = !place.draw(&mut child)
-            && widgets::link(&mut child, words, false)
-                .on_hover_text(tip)
-                .clicked();
-        (back, child.min_rect().left() - theme::WIDE_GAP)
+        let drawn = parts::pill(&mut child, &tag.words, tag.tone.pill(), false);
+        if !tag.tip.is_empty() {
+            drawn.on_hover_text(&tag.tip);
+        }
+        child.min_rect().left() - theme::WIDE_GAP
     }
 
     fn stages_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {

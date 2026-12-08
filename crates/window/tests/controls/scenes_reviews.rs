@@ -33,6 +33,10 @@ impl ReviewScenes {
                 "Retry the settle job, #217, Review queued · next in the background",
             )])
             .sends("POST /api/action review-now"),
+            Scene::of("PR reviews › Move to Not reviewed", Pane::Reviews, || {
+                Worlds::reviews(REVIEWS_GO_WORLD)
+            })
+            .sends("POST /api/action quiet-move"),
             Scene::of(
                 "PR reviews › Wait at the front",
                 Pane::Reviews,

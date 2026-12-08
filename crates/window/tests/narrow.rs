@@ -18,7 +18,7 @@ use prw_window::merged::Which;
 use prw_window::mergedstate::MergedState;
 use prw_window::myprs::MyPrs;
 use prw_window::pending::Pending;
-use prw_window::reviews::{CardPress, ReviewsState};
+use prw_window::reviews::{CardTone, ReviewsState, Said};
 use prw_window::reviewspane::ReviewsPane;
 use prw_window::rowroom::RowRoom;
 use prw_window::state::State;
@@ -41,14 +41,14 @@ struct ReviewsFixture {
 }
 
 impl ReviewsFixture {
-    fn new(open_card: Option<&str>, back_on_first: bool) -> Self {
+    fn new(open_card: Option<&str>, tag_on_first: bool) -> Self {
         fix_clock();
         let mut world = cards_world();
-        if back_on_first {
-            world.band.bands[0].rows[0].back = Some(CardPress {
-                does: "quiet-back".into(),
-                words: "Move back".into(),
-                tip: "Move back".into(),
+        if tag_on_first {
+            world.band.bands[0].rows[0].tag = Some(Said {
+                words: "Auto review".into(),
+                tone: CardTone::Blue,
+                tip: String::new(),
             });
         }
         let mut reviews = ReviewsState::default();
@@ -247,7 +247,7 @@ fn stages_sits_at_the_right_end_of_line_two() {
         .next()
         .expect("first Stages chip")
         .rect();
-    let back_rect = harness.get_by_label("Move back").rect();
+    let back_rect = harness.get_by_label("Auto review").rect();
 
     assert!(
         stages_rect.top() >= row_rect.top() + theme::ROW - 1.0,
@@ -384,7 +384,7 @@ fn a_card_bar_wraps_inside_the_card() {
     for label in [
         "Approve again",
         "Review now",
-        "Move to Quiet",
+        "Move to Not reviewed",
         "What it did",
     ] {
         let mut count = 0;

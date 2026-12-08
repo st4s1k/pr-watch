@@ -2,13 +2,14 @@
   "band": {
     "bands": [
       {
-        "name": "me",
-        "title": "Your turn",
+        "name": "review_requested",
+        "title": "Review requested",
         "count": 1,
+        "needs": 0,
         "said": "",
         "empty": "Nothing needs you right now",
         "folded": false,
-        "closed": false,
+        "closed": true,
         "rows": [
           {
             "key": "api#212",
@@ -25,6 +26,9 @@
             "at": "2026-11-23T14:20:00Z",
             "old": false,
             "checks": "green",
+            "tag": null,
+            "opens": true,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -36,19 +40,21 @@
               ],
               "gone": "",
               "approve": null,
-              "run": null
+              "run": null,
+              "stops": []
             }
           }
         ]
       },
       {
-        "name": "ready",
-        "title": "Ready for your approval",
-        "count": 1,
+        "name": "in_review",
+        "title": "In review",
+        "count": 4,
+        "needs": 1,
         "said": "",
         "empty": "",
         "folded": false,
-        "closed": false,
+        "closed": true,
         "rows": [
           {
             "key": "api#220",
@@ -60,11 +66,14 @@
             "authorName": "Inês Duarte",
             "lines": 12,
             "mark": "you",
-            "words": "Nothing outstanding · yours to approve",
+            "words": "Nothing outstanding at 5baf4e2",
             "tone": "",
             "at": "2026-11-23T14:30:00Z",
             "old": false,
             "checks": "green",
+            "tag": {"words": "Ready to approve", "tone": "green"},
+            "opens": true,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -86,22 +95,12 @@
               },
               "quiet": {
                 "do": "quiet-move",
-                "words": "Move to Quiet",
-                "tip": "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed."
-              }
+                "words": "Move to Not reviewed",
+                "tip": "Move this PR to Not reviewed. It stays there until GitHub asks you again."
+              },
+              "stops": []
             }
-          }
-        ]
-      },
-      {
-        "name": "reviewing",
-        "title": "Reviewing now",
-        "count": 1,
-        "said": "",
-        "empty": "",
-        "folded": false,
-        "closed": true,
-        "rows": [
+          },
           {
             "key": "web#81",
             "repo": "web",
@@ -117,6 +116,9 @@
             "at": "2026-11-23T14:44:00Z",
             "old": false,
             "checks": "",
+            "tag": {"words": "Reviewing", "tone": "blue"},
+            "opens": false,
+            "canMove": true,
             "card": {
               "pills": [
                 {"words": "Checks running", "tone": "plain", "url": "https://github.com/acme/web/pull/81/checks", "tip": "The PR's checks, on GitHub", "busy": true, "folded": false}
@@ -169,20 +171,10 @@
                   {"name": "Find", "state": "waiting", "says": "looks for problems", "count": "", "rows": [], "empty": "Nothing recorded in this step."}
                 ],
                 "first": 2, "none": ""
-              }
+              },
+              "stops": []
             }
-          }
-        ]
-      },
-      {
-        "name": "queued",
-        "title": "Queued",
-        "count": 1,
-        "said": "nothing needs you",
-        "empty": "",
-        "folded": false,
-        "closed": true,
-        "rows": [
+          },
           {
             "key": "api#216",
             "repo": "api",
@@ -198,6 +190,9 @@
             "at": "2026-11-23T14:10:00Z",
             "old": false,
             "checks": "green",
+            "tag": {"words": "Queued", "tone": "muted"},
+            "opens": false,
+            "canMove": true,
             "card": {
               "pills": [],
               "more": null,
@@ -206,20 +201,10 @@
               "session": [],
               "gone": "",
               "approve": null,
-              "run": null
+              "run": null,
+              "stops": []
             }
-          }
-        ]
-      },
-      {
-        "name": "author",
-        "title": "Author's turn",
-        "count": 1,
-        "said": "nothing needs you",
-        "empty": "",
-        "folded": false,
-        "closed": true,
-        "rows": [
+          },
           {
             "key": "api#209",
             "repo": "api",
@@ -235,6 +220,9 @@
             "at": "2026-11-23T09:50:00Z",
             "old": true,
             "checks": "red",
+            "tag": {"words": "Changes asked", "tone": "muted"},
+            "opens": false,
+            "canMove": true,
             "card": {
               "pills": [
                 {"words": "Changes requested", "tone": "plain", "url": "https://github.com/acme/api/pull/209#pullrequestreview-9", "tip": "The change request, on GitHub", "busy": false, "folded": false},
@@ -294,17 +282,19 @@
               },
               "quiet": {
                 "do": "quiet-move",
-                "words": "Move to Quiet",
-                "tip": "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed."
-              }
+                "words": "Move to Not reviewed",
+                "tip": "Move this PR to Not reviewed. It stays there until GitHub asks you again."
+              },
+              "stops": []
             }
           }
         ]
       },
       {
-        "name": "done",
-        "title": "Quiet",
+        "name": "approved",
+        "title": "Approved",
         "count": 1,
+        "needs": 0,
         "said": "nothing needs you",
         "empty": "",
         "folded": true,
@@ -320,11 +310,46 @@
             "authorName": "Lena Kim",
             "lines": 31,
             "mark": "idle",
-            "words": "Approved by you",
+            "words": "Approved",
             "tone": "",
             "at": null,
             "old": false,
             "checks": "green",
+            "tag": null,
+            "opens": false,
+            "canMove": false,
+            "card": null
+          }
+        ]
+      },
+      {
+        "name": "draft",
+        "title": "Draft",
+        "count": 1,
+        "needs": 0,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": true,
+        "closed": true,
+        "rows": [
+          {
+            "key": "web#70",
+            "repo": "web",
+            "number": 70,
+            "title": "Draft: a new header",
+            "url": "https://github.com/acme/web/pull/70",
+            "author": "omar",
+            "authorName": "Omar Haddad",
+            "lines": 300,
+            "mark": "idle",
+            "words": "Draft",
+            "tone": "",
+            "at": null,
+            "old": false,
+            "checks": "",
+            "tag": null,
+            "opens": false,
+            "canMove": false,
             "card": null
           }
         ]

@@ -2,12 +2,14 @@
   "band": {
     "bands": [
       {
-        "name": "me",
-        "title": "Your turn",
+        "name": "review_requested",
+        "title": "Review requested",
         "count": 2,
+        "needs": 0,
         "said": "",
         "empty": "Nothing needs you right now",
         "folded": false,
+        "closed": true,
         "rows": [
           {
             "key": "api#212",
@@ -23,7 +25,10 @@
             "tone": "",
             "at": "2026-11-23T14:20:00Z",
             "old": false,
-            "checks": "green"
+            "checks": "green",
+            "tag": null,
+            "opens": true,
+            "canMove": true
           },
           {
             "key": "web#80",
@@ -35,21 +40,26 @@
             "authorName": "Omar Haddad",
             "lines": 38,
             "mark": "you",
-            "words": "Omar pushed the changes you asked for",
+            "words": "Omar asked your team",
             "tone": "",
             "at": "2026-11-23T13:40:00Z",
             "old": false,
-            "checks": ""
+            "checks": "",
+            "tag": {"words": "Auto review", "tone": "blue"},
+            "opens": false,
+            "canMove": true
           }
         ]
       },
       {
-        "name": "reviewing",
-        "title": "Reviewing now",
-        "count": 3,
+        "name": "in_review",
+        "title": "In review",
+        "count": 7,
+        "needs": 1,
         "said": "",
         "empty": "",
         "folded": false,
+        "closed": true,
         "rows": [
           {
             "key": "api#214",
@@ -60,12 +70,15 @@
             "author": "lena",
             "authorName": "Lena Kim",
             "lines": 64,
-            "mark": "run",
-            "words": "Reviewing",
+            "mark": "you",
+            "words": "Step 3 of 6 · Code",
             "tone": "",
             "at": "2026-11-23T14:45:00Z",
             "old": false,
-            "checks": "green"
+            "checks": "green",
+            "tag": {"words": "Asks you", "tone": "amber"},
+            "opens": true,
+            "canMove": true
           },
           {
             "key": "web#81",
@@ -81,7 +94,10 @@
             "tone": "stuck",
             "at": "2026-11-23T14:34:00Z",
             "old": false,
-            "checks": ""
+            "checks": "",
+            "tag": {"words": "Reviewing", "tone": "blue"},
+            "opens": false,
+            "canMove": true
           },
           {
             "key": "api#215",
@@ -97,18 +113,11 @@
             "tone": "paused",
             "at": "2026-11-23T14:30:00Z",
             "old": false,
-            "checks": "green"
-          }
-        ]
-      },
-      {
-        "name": "queued",
-        "title": "Queued",
-        "count": 2,
-        "said": "nothing needs you",
-        "empty": "",
-        "folded": false,
-        "rows": [
+            "checks": "green",
+            "tag": {"words": "Reviewing", "tone": "blue"},
+            "opens": false,
+            "canMove": true
+          },
           {
             "key": "api#216",
             "repo": "api",
@@ -123,7 +132,10 @@
             "tone": "",
             "at": "2026-11-23T14:10:00Z",
             "old": false,
-            "checks": "green"
+            "checks": "green",
+            "tag": {"words": "Queued", "tone": "muted"},
+            "opens": false,
+            "canMove": true
           },
           {
             "key": "web#82",
@@ -139,18 +151,11 @@
             "tone": "",
             "at": "2026-11-23T13:05:00Z",
             "old": false,
-            "checks": ""
-          }
-        ]
-      },
-      {
-        "name": "author",
-        "title": "Author's turn",
-        "count": 2,
-        "said": "nothing needs you",
-        "empty": "",
-        "folded": false,
-        "rows": [
+            "checks": "",
+            "tag": {"words": "Queued", "tone": "muted"},
+            "opens": false,
+            "canMove": true
+          },
           {
             "key": "api#209",
             "repo": "api",
@@ -165,7 +170,10 @@
             "tone": "",
             "at": "2026-11-23T10:15:00Z",
             "old": true,
-            "checks": "red"
+            "checks": "red",
+            "tag": {"words": "Changes asked", "tone": "muted"},
+            "opens": false,
+            "canMove": true
           },
           {
             "key": "web#77",
@@ -181,17 +189,22 @@
             "tone": "",
             "at": "2026-11-23T14:02:00Z",
             "old": false,
-            "checks": "green"
+            "checks": "green",
+            "tag": {"words": "Changes asked", "tone": "muted"},
+            "opens": false,
+            "canMove": true
           }
         ]
       },
       {
-        "name": "done",
-        "title": "Quiet",
-        "count": 3,
+        "name": "approved",
+        "title": "Approved",
+        "count": 2,
+        "needs": 0,
         "said": "nothing needs you",
         "empty": "",
         "folded": true,
+        "closed": true,
         "rows": [
           {
             "key": "api#201",
@@ -203,12 +216,46 @@
             "authorName": "Lena Kim",
             "lines": 120,
             "mark": "idle",
-            "words": "Approved by you",
+            "words": "Approved",
             "tone": "",
             "at": null,
             "old": false,
-            "checks": "green"
+            "checks": "green",
+            "tag": null,
+            "opens": false,
+            "canMove": false
           },
+          {
+            "key": "api#199",
+            "repo": "api",
+            "number": 199,
+            "title": "Bump the logging library",
+            "url": "https://github.com/acme/api/pull/199",
+            "author": "ines",
+            "authorName": "Inês Duarte",
+            "lines": 4,
+            "mark": "idle",
+            "words": "Approved",
+            "tone": "",
+            "at": null,
+            "old": false,
+            "checks": "green",
+            "tag": null,
+            "opens": false,
+            "canMove": false
+          }
+        ]
+      },
+      {
+        "name": "draft",
+        "title": "Draft",
+        "count": 1,
+        "needs": 0,
+        "said": "nothing needs you",
+        "empty": "",
+        "folded": true,
+        "closed": true,
+        "rows": [
           {
             "key": "web#70",
             "repo": "web",
@@ -223,33 +270,22 @@
             "tone": "",
             "at": null,
             "old": false,
-            "checks": ""
-          },
-          {
-            "key": "api#199",
-            "repo": "api",
-            "number": 199,
-            "title": "Bump the logging library",
-            "url": "https://github.com/acme/api/pull/199",
-            "author": "ines",
-            "authorName": "Inês Duarte",
-            "lines": 4,
-            "mark": "idle",
-            "words": "Approved by you",
-            "tone": "",
-            "at": null,
-            "old": false,
-            "checks": "green"
+            "checks": "",
+            "tag": null,
+            "opens": false,
+            "canMove": false
           }
         ]
       },
       {
-        "name": "skipped",
+        "name": "not_reviewed",
         "title": "Not reviewed",
         "count": 1,
-        "said": "a rule in Settings leaves them out",
+        "needs": 0,
+        "said": "no review yet",
         "empty": "",
         "folded": true,
+        "closed": true,
         "rows": [
           {
             "key": "web#69",
@@ -261,11 +297,14 @@
             "authorName": "",
             "lines": 900,
             "mark": "idle",
-            "words": "Left out by a rule: too many lines",
+            "words": "Auto review is off for dependabot",
             "tone": "",
             "at": "2026-11-22T11:00:00Z",
             "old": true,
-            "checks": ""
+            "checks": "",
+            "tag": null,
+            "opens": false,
+            "canMove": false
           }
         ]
       }

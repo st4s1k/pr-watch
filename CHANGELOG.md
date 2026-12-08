@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR reviews puts a teammate's PR in the first section it matches, and a tag names its state
+
+- **Changed** PR reviews now puts each teammate's PR in the first matching section: `Review requested`, `In review`, `Approved`, `Draft`, `Not reviewed`, or `Merged today`.
+- **Changed** One state tag pill on each row now names the card state (`Auto review`, `Asks you`, `Reviewing`, `Queued`, `Stopped`, `Ready to approve`, `Asked again`, `New commits`, `Changes asked`, or `Nothing open`).
+- **Changed** `In review` lists cards that need you first, opens them by themselves, and counts them (`N need you`) in its header.
+- **Changed** **Move to Not reviewed** replaces `Move to Quiet` and `Back to Your turn`, holding a PR until GitHub asks you again or you press **Review now**.
+- **Changed** A review pass that stops early is tried once more automatically, then marks **Stopped** and shows why each try stopped.
+- **Fixed** A dismissed review lock no longer looks like a review, draft conversions move cleanly to `Draft`, and non-default base clean passes offer approval.
+
 ### The session host, the programs and the notices leave the core
 
 - **Changed** Nothing changes for you. The code that runs a session's terminal, the outside programs and the

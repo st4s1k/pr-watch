@@ -295,8 +295,8 @@ fn my_prs() -> Fixed {
 }
 
 fn reviews() -> Fixed {
-    let rows = [0, 1, 2, 3].map(|band| format!("/band/bands/{band}/rows"));
-    let sizes: Vec<(&str, usize)> = rows.iter().map(|rows| (rows.as_str(), ROWS / 4)).collect();
+    let rows = [0, 1].map(|band| format!("/band/bands/{band}/rows"));
+    let sizes: Vec<(&str, usize)> = rows.iter().map(|rows| (rows.as_str(), ROWS / 2)).collect();
     Fixed::new(
         prs(WORLD),
         TICKETS_WORLD,

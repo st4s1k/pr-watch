@@ -125,7 +125,7 @@ impl<'a> MineFold<'a> {
             self.green(&lines, soft.len())
         };
         json!({
-            "line": {"state": state, "left": line["left"], "checks": truthy(&line["checks"])},
+            "line": {"state": state, "left": line["left"], "checks": truthy(&line["checks"]), "say": line["say"], "asked": line["asked"]},
             "rows": rows, "green": green, "heads": heads, "told": told.iter().any(|group| group.told),
             "soft": self.soft(&soft, &groups),
         })

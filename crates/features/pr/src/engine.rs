@@ -29,6 +29,7 @@ pub const PR: &str = "pr";
 pub const PRIVATE: &str = "privreviewed";
 pub const STAGED_UNREAD: &str = "staged-unread";
 pub const REBASED_SAME: &str = "rebased-same";
+pub const ASKED: &str = "asked";
 pub const CARRIED: &str = "review-carried";
 pub const REVIEW_MOVES: &str = "review-moves";
 pub const REVIEW_END: &str = "review-end";

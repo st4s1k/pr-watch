@@ -1034,6 +1034,7 @@ fn opened_card() -> Card {
                 state: "not".into(),
                 left: Some(1),
                 checks: false,
+                ..Default::default()
             },
             rows: vec![
                 pressable_row("local", "Fixes not pushed", "pr-push", "Push"),
@@ -1932,6 +1933,7 @@ fn ready_fold_still_renders_heads_and_optional_checks() {
             state: "ready".into(),
             left: Some(0),
             checks: false,
+            ..Default::default()
         },
         rows: vec![],
         green: String::new(),
@@ -1998,6 +2000,7 @@ fn fold_body_renders_check_conflict_behind_wait_and_change() {
             state: "not".into(),
             left: Some(5),
             checks: true,
+            ..Default::default()
         },
         rows: vec![
             FoldRow {
@@ -2132,6 +2135,7 @@ fn card_with_rows(rows: Vec<FoldRow>) -> Card {
             state: "not".into(),
             left: Some(1),
             checks: false,
+            ..Default::default()
         },
         rows,
         green: String::new(),
@@ -3389,6 +3393,7 @@ fn a_not_ready_row_with_a_long_owner_stays_inside_the_panel() {
                 state: "not".into(),
                 left: Some(1),
                 checks: false,
+                ..Default::default()
             },
             rows: vec![FoldRow {
                 id: "behind".into(),
@@ -3622,4 +3627,23 @@ fn only_a_review_row_already_there_draws_the_tag() {
             .count();
         assert_eq!(tags, expected, "owner said {said:?}");
     }
+}
+
+#[test]
+fn detail_fold_shows_asked_words() {
+    let said = "waits for approval · 2 asked since Dec 3 10:11 · nobody has reviewed yet";
+    let mut card = calm_card("Asked");
+    card.fold = Some(CardFold {
+        line: FoldLine {
+            state: "review".into(),
+            say: said.into(),
+            asked: vec!["mira-k".into(), "dan".into()],
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let harness = detail_of(card, 900.0);
+    assert!(painted_texts(&harness)
+        .iter()
+        .any(|text| text.galley.text().contains(said)));
 }

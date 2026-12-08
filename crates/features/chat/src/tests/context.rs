@@ -430,3 +430,45 @@ fn the_chat_prompt_follows_a_chat_provider_rule() {
         "{claude_text}"
     );
 }
+
+#[test]
+fn the_first_prompt_hands_a_change_with_prw_change_and_names_no_sessions_start() {
+    let first = first_of(serde_json::json!({"pr": "accounts#210"}), &[]);
+    assert!(
+        first.contains("`prw change <repo> <n> \"<what>\" [--why <link>] [--finding <id>]`"),
+        "{first}"
+    );
+    assert!(!first.contains("prw sessions start"), "{first}");
+    assert!(!first.contains("prw sessions restart"), "{first}");
+}
+
+#[test]
+fn every_prw_word_the_first_prompt_names_is_a_word_of_prw() {
+    let word_of = |said: &str| -> String {
+        said.chars()
+            .take_while(|one| one.is_ascii_alphanumeric() || *one == '-')
+            .collect()
+    };
+    for args in [
+        serde_json::json!({"pr": "orders#186", "key": "API-5380"}),
+        serde_json::json!({"key": "API-5110"}),
+        serde_json::json!({}),
+    ] {
+        let first = first_of(args.clone(), &[]);
+        for said in first.split("prw ").skip(1) {
+            let word = word_of(said);
+            assert!(
+                prw_action::action::Word::parse(&word).is_some(),
+                "{args}: prw {word} is not a word of prw"
+            );
+            let mut rest = said.split(' ').skip(1);
+            if word == "sessions" && rest.next() == Some("0a1b2c3d") {
+                let sub = word_of(rest.next().unwrap_or(""));
+                assert!(
+                    ["list", "read", "tell"].contains(&sub.as_str()),
+                    "{args}: prw sessions 0a1b2c3d {sub} is not a sessions word"
+                );
+            }
+        }
+    }
+}

@@ -185,6 +185,7 @@ mod top;
 mod topics;
 mod topicscard;
 mod trace;
+mod tracefind;
 mod tray;
 mod usage;
 mod usagecalendar;

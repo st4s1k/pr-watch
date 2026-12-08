@@ -219,6 +219,24 @@ fn escape_closes_the_dialog_and_installs_nothing() {
 }
 
 #[test]
+fn the_dialog_opens_on_cancel_so_enter_installs_nothing() {
+    let (prw, seen) = Watching::new();
+    let mut harness = open(
+        "updateline-focus.json",
+        prw.update_answers(vec![Ok(update_world())]),
+    );
+    harness
+        .get_by_role_and_label(egui::Role::Button, LINE)
+        .click();
+    harness.run_steps(8);
+    assert!(harness.get_by_label("Cancel").accesskit_node().is_focused());
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(6);
+    assert!(harness.query_by_label("Update available").is_none());
+    assert_eq!(updates(&seen), 0);
+}
+
+#[test]
 fn update_now_installs_once_and_the_dialog_says_how_it_went() {
     let (prw, seen) = Watching::new();
     let prw = prw

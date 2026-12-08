@@ -1,7 +1,7 @@
 use crate::look::Look;
 use crate::pane::Pane;
-use eframe::egui::{Context, Id, Key, Modal, Modifiers, Vec2};
-use prw_ui::theme;
+use eframe::egui::{pos2, Context, Id, Key, Modal, Modifiers, Rect, UiBuilder, Vec2};
+use prw_ui::{controls, theme};
 
 pub struct ModalHost;
 
@@ -16,10 +16,17 @@ impl ModalHost {
         let modal = Modal::new(Id::unique(("prw-modal", pane))).show(ctx, |ui| {
             ui.set_width(size.x);
             ui.set_height(size.y);
+            let head = ui.max_rect();
             look.draw(ui, pane);
+            let spot = Rect::from_min_size(
+                pos2(head.right() - theme::ICON_BUTTON.x, head.top()),
+                theme::ICON_BUTTON,
+            );
+            let mut mark = ui.new_child(UiBuilder::new().max_rect(spot));
+            controls::close_mark(&mut mark, "Close").clicked()
         });
         let cmd_w =
             modal.is_top_modal && ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::W));
-        modal.should_close() || cmd_w
+        modal.inner || modal.should_close() || cmd_w
     }
 }

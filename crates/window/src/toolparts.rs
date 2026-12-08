@@ -142,7 +142,7 @@ pub fn add_line(
     let mut typed = drafts.get(line.key).cloned().unwrap_or_default();
     let mut added = Added::Nothing;
     ui.horizontal_wrapped(|ui| {
-        if ui.button(line.button).clicked() {
+        if widgets::link(ui, line.button, false).clicked() {
             added = Added::Open;
         }
         let res = ui.add(

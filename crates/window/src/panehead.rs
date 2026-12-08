@@ -22,6 +22,14 @@ impl PaneHead<'_> {
     }
 
     pub fn show(self, ui: &mut Ui) -> bool {
+        self.leaving(ui, theme::NO_GAP)
+    }
+
+    pub fn show_beside_close_mark(self, ui: &mut Ui) -> bool {
+        self.leaving(ui, theme::ICON_BUTTON.x)
+    }
+
+    fn leaving(self, ui: &mut Ui, end: f32) -> bool {
         let t = theme::tokens(ui.ctx());
         let mut pressed = false;
         let bar = Frame::new()
@@ -36,7 +44,10 @@ impl PaneHead<'_> {
                             ui.label(self.title);
                         });
                     },
-                    |ui| pressed = Self::controls(ui, self.refresh, self.reading),
+                    |ui| {
+                        ui.add_space(end);
+                        pressed = Self::controls(ui, self.refresh, self.reading);
+                    },
                 );
             });
         let rect = bar.response.rect;

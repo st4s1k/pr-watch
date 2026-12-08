@@ -254,3 +254,34 @@ fn devboard_builds_no_egui_button_itself() {
         hits.join("\n")
     );
 }
+
+#[test]
+fn window_builds_no_raw_button() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = vec![];
+    board_sources(&root.join("crates/window/src"), &mut files);
+    let mut hits = vec![];
+    for file in files {
+        let text = fs::read_to_string(&file).unwrap();
+        for needle in [
+            ".button(",
+            ".small_button(",
+            "controls::button(",
+            "egui::Button::new",
+            "\"\\u{d7}\"",
+            "\"\u{d7}\"",
+            "button(\"OK\"",
+            "button(ui, \"OK\"",
+            "link(ui, \"OK\"",
+        ] {
+            if text.contains(needle) {
+                hits.push(format!("{}: {needle}", rel_path(&root, &file)));
+            }
+        }
+    }
+    assert!(
+        hits.is_empty(),
+        "crates/window/src must use prw-ui buttons:\n{}",
+        hits.join("\n")
+    );
+}

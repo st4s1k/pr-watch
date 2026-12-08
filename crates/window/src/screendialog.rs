@@ -9,6 +9,7 @@ use eframe::egui::{
     RichText, Role, ScrollArea, Sense, Stroke, TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
 };
 use num_traits::ToPrimitive;
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::question::{self, Answer, Question};
 use prw_ui::theme::{self, Palette};
@@ -106,7 +107,7 @@ impl ScreenDialog {
                 Self::state(ui, view);
             },
             |ui| {
-                closed = widgets::icon_button(ui, Icon::Cross, "Close the screen", false).clicked();
+                closed = controls::close_mark(ui, "Close the screen").clicked();
             },
         );
         ui.separator();

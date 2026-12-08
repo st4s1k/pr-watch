@@ -1,10 +1,9 @@
 use crate::minepress::MinePress;
 use crate::myprs::Card;
 use crate::prw::CardAction;
-use eframe::egui::{Align, Context, Id, Layout, Modal, RichText, TextEdit, Ui};
-use prw_ui::question;
+use eframe::egui::{Context, Id, Modal, RichText, TextEdit, Ui};
+use prw_ui::dialogfoot::{Foot, Press, Pressed};
 use prw_ui::theme::{self, semibold};
-use prw_ui::widgets;
 
 const WHO_MAX: usize = 60;
 const WHAT_MAX: usize = 300;
@@ -118,19 +117,16 @@ impl WaitForm {
             RichText::new(format!("The whole story {}", self.ticket)),
         );
         ui.add_space(theme::SECTION_GAP);
-        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let set = ui
-                .add_enabled_ui(self.filled(), |ui| widgets::main_button(ui, "Set"))
-                .inner;
-            question::framed(ui);
-            let cancel = ui.button("Cancel");
-            match (set.clicked(), cancel.clicked()) {
-                (true, _) => Answer::Set,
-                (_, true) => Answer::Cancel,
-                _ => Answer::Waiting,
-            }
-        })
-        .inner
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel")),
+            presses: &[Press::main("Set").enabled(self.filled())],
+            first: false,
+        };
+        match foot.show(ui) {
+            Pressed::Press(_) => Answer::Set,
+            Pressed::Cancel => Answer::Cancel,
+            Pressed::Waiting => Answer::Waiting,
+        }
     }
 
     fn field(ui: &mut Ui, name: &str, hint: &str, value: &mut String, max: usize, focus: bool) {

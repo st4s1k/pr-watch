@@ -2,6 +2,7 @@ pub mod area;
 pub mod chatbutton;
 pub mod codeblock;
 pub mod controls;
+pub mod dialogfoot;
 pub mod draftrow;
 pub mod fonts;
 pub mod icons;

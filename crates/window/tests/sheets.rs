@@ -347,7 +347,7 @@ mod style_sheets {
             "chip",
             "main-button",
             "plain-button",
-            "small-button",
+            "box-button",
             "question",
             "widget-buttons",
             "widget-dialog",

@@ -88,14 +88,11 @@ impl PanelView {
                     return;
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let check = controls::button(
-                        RichText::new("Check now")
-                            .color(t.green)
-                            .font(theme::semibold(theme::BODY)),
-                    )
-                    .fill(t.green_wash)
-                    .stroke(Stroke::new(1.0, t.green_edge))
-                    .min_size(egui::vec2(theme::NO_GAP, theme::HEAD_ROW));
+                    let words = RichText::new("Check now")
+                        .color(t.green)
+                        .font(theme::semibold(theme::BODY));
+                    let check = controls::green_face(words, t)
+                        .min_size(egui::vec2(theme::NO_GAP, theme::HEAD_ROW));
                     if ui.add_enabled(!checking, check).clicked() {
                         go = Some(PanelGo::CheckNow);
                     }

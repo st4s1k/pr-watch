@@ -4,8 +4,8 @@ use eframe::egui::{
     UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::controls::{self, Kind};
+use prw_ui::dialogfoot::{self, Foot, Press};
 use prw_ui::icons::Icon;
-use prw_ui::question;
 use prw_ui::spin::Spin;
 use prw_ui::theme;
 use serde::Deserialize;
@@ -291,13 +291,14 @@ impl AddRepo {
             ui.label(RichText::new(why.as_str()).color(t.red));
         }
         ui.add_space(theme::SECTION_GAP);
-        ui.horizontal(|ui| {
-            question::framed(ui);
-            let cancel = ui.add_enabled(self.adding.is_none(), controls::button("Cancel"));
-            if cancel.clicked() {
-                pressed = Pressed::Cancel;
-            }
-        });
+        let foot = Foot {
+            cancel: Some(Press::boxed("Cancel").enabled(self.adding.is_none())),
+            presses: &[],
+            first: false,
+        };
+        if foot.show(ui) == dialogfoot::Pressed::Cancel {
+            pressed = Pressed::Cancel;
+        }
         pressed
     }
 

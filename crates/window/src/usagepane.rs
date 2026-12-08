@@ -3,7 +3,8 @@ use crate::panehead::PaneHead;
 use crate::usage::{ChartView, UsageAnswer, UsageKey, UsageLimits, UsageState};
 use crate::usagechart::UsageChartView;
 use eframe::egui::{
-    text::LayoutJob, Frame, Margin, RichText, ScrollArea, TextEdit, TextFormat, Ui,
+    scroll_area::ScrollBarVisibility, style::ScrollStyle, text::LayoutJob, Frame, Margin, RichText,
+    ScrollArea, TextEdit, TextFormat, Ui,
 };
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
@@ -44,14 +45,16 @@ impl UsagePane<'_> {
             refresh: "Refresh Usage",
             reading: self.state.is_reading(),
         };
-        if head.show(ui) {
+        if head.show_beside_close_mark(ui) {
             go = Some(UsageGo::Refresh);
         }
         if let Some(why) = &self.state.failed {
             PaneHead::line(ui, &format!("Usage did not answer: {why}"), t.amber);
         }
+        ui.spacing_mut().scroll = ScrollStyle::solid();
         ScrollArea::vertical()
             .id_salt("usage_scroll")
+            .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 Frame::new()

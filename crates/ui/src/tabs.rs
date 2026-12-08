@@ -1,3 +1,4 @@
+use crate::controls;
 use crate::icons::Icon;
 use crate::theme;
 use crate::widgets;
@@ -98,8 +99,7 @@ impl TabStrip<'_> {
                 {
                     go = Some(TabGo::Pick(at));
                 }
-                if widgets::icon_button(ui, Icon::Cross, &format!("Hide {title}"), false).clicked()
-                {
+                if controls::close_mark(ui, &format!("Hide {title}")).clicked() {
                     go = Some(TabGo::Hide(at));
                 }
                 ui.add_space(theme::SMALL_GAP);

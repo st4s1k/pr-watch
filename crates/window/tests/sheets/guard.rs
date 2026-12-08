@@ -62,18 +62,26 @@ struct Allowance {
     reason: &'static str,
 }
 
-const ALLOWED_LOW: &[Allowance] = &[Allowance {
-    component: "*",
-    state: "Disabled",
-    kind: "*",
-    reason: "Disabled controls and labels render dimmed intentionally",
-}];
+const ALLOWED_LOW: &[Allowance] = &[
+    Allowance {
+        component: "*",
+        state: "Disabled",
+        kind: "*",
+        reason: "Disabled controls and labels render dimmed intentionally",
+    },
+    Allowance {
+        component: "*",
+        state: "*",
+        kind: "danger edge",
+        reason: "The danger press wears Power's soft red edge; its red words mark it",
+    },
+];
 
 const BOX_BUTTON_COMPONENTS: &[&str] = &[
     "chip",
     "main-button",
     "plain-button",
-    "small-button",
+    "box-button",
     "question",
     "widget-buttons",
     "widget-dialog",
@@ -116,6 +124,7 @@ struct CheckContext<'a> {
     theme: &'static str,
     component: &'static str,
     state: &'static str,
+    danger_edge: Color32,
     scope: Rect,
     grounds: Vec<Ground>,
     boxes: Vec<PaintedBox>,
@@ -366,9 +375,14 @@ impl CheckContext<'_> {
                 }
             }
             if best < 3.0 {
+                let kind = if best_fg == theme::over(self.danger_edge, best_bg) {
+                    "danger edge"
+                } else {
+                    "control"
+                };
                 self.record(
                     Some(node.rect.center()),
-                    "control",
+                    kind,
                     best_fg,
                     best_bg,
                     3.0,
@@ -401,6 +415,7 @@ fn evaluate(
         .collect();
     let mut check = CheckContext {
         theme: scheme.name,
+        danger_edge: scheme.palette.red_edge,
         component,
         state,
         scope,

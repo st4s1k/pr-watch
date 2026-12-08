@@ -33,6 +33,7 @@ pub enum Icon {
     Check,
     Copy,
     Cross,
+    Close,
     Refresh,
     Pause,
     Expand,
@@ -121,6 +122,10 @@ impl Icon {
                 r#"<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>"#
             ),
             Icon::Cross => svg!(r#"<path d="M4 4l8 8M12 4l-8 8"/>"#),
+            Icon::Close => concat!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14" fill="none" stroke="white" "#,
+                r#"stroke-width="2" stroke-linecap="round"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7"/></svg>"#
+            ),
             Icon::Refresh => svg!(
                 r#"<path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9L13.5 5.7"/><path d="M13.5 2.5v3.2h-3.2"/>"#
             ),

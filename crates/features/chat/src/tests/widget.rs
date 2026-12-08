@@ -342,3 +342,55 @@ fn each_row_of_a_list_of_buttons_is_pressed_once_on_its_own() {
     assert_eq!(acts, [json!("orders"), json!("billing")]);
     assert_eq!(room.thread()[0]["fields"]["acted"], json!(keys));
 }
+
+const SKILL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../../skills-prw/prw-chat-widgets/SKILL.md"
+);
+
+fn ready_lines() -> Vec<String> {
+    let text = std::fs::read_to_string(SKILL).unwrap();
+    text.split("```json\n")
+        .skip(1)
+        .map(|block| block.split("\n```").next().unwrap().trim().to_string())
+        .collect()
+}
+
+fn button_labels(surface: &Value) -> Vec<Value> {
+    let components = surface["fields"]["messages"][0]["createSurface"]["components"]
+        .as_array()
+        .unwrap();
+    components
+        .iter()
+        .filter(|one| one["component"] == "Button")
+        .map(|button| {
+            let face = components
+                .iter()
+                .find(|one| one["id"] == button["child"])
+                .unwrap();
+            face["text"].clone()
+        })
+        .collect()
+}
+
+#[test]
+fn the_widget_skill_lines_pass_the_check_and_keep_their_buttons() {
+    let lines = ready_lines();
+    assert_eq!(lines.len(), 3, "one ready line for each case: {lines:?}");
+
+    let cases = [
+        ("answer", json!(["Close both", "Not now"])),
+        ("draft", json!(["Post it"])),
+        ("items", json!([{"@path": "name"}])),
+    ];
+    for (line, (surface, labels)) in lines.iter().zip(cases) {
+        let checked = Check::ours().unwrap().message(line);
+        assert!(checked.is_ok(), "{surface}: {:?}", checked.err());
+        let mut room = Room::new(&format!("skill-{surface}"));
+
+        let kept = room.keep(&[line]);
+
+        assert_eq!(kept, Ok(format!("kept surface {surface} #1\n")));
+        assert_eq!(json!(button_labels(&room.thread()[0])), labels, "{surface}");
+    }
+}

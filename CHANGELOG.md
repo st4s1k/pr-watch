@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat offers fixed answers as buttons
+- **Added** A chat session can show a question's fixed answers as buttons. For example, "Shall I close both in
+  Jira?" comes with **Close both** and **Not now**. You can still type your answer.
+- **Added** The new `prw-chat-widgets` skill also teaches a draft with **Post it** and a short list to press
+  through. It loads in PR Watch's chat sessions.
+
 ### A click on a teammate's PR in PR reviews opens it in Detail
 - **Changed** A click on a teammate's PR in PR reviews shows it in Detail. No card opens under the row.
 - **Changed** No card opens by itself any more. The row's tag and "need you" still say which PRs wait for you.

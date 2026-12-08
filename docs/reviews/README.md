@@ -60,7 +60,7 @@ prw rules                                      # the permission rules, with this
 `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`.
 
 - A folder of yours at a plain name (`pr-review`, `write-ticket`, `ticket-workflow`) is never touched, not even with `--force`. `--force` moves only a real folder at a `prw-` name to `~/.claude/skill-backups/` first.
-- `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement` and `prw-session-watch` (the look at a stuck session) are linked in `<state>/session-skills/skills/`, for PR Watch's own sessions only. They have no small skill.
+- `prw-chat-widgets` (for chat sessions), `prw-local-work`, `prw-pr-check`, `prw-pr-conflict`, `prw-pr-fix`, `prw-pr-implement` and `prw-session-watch` (the look at a stuck session) are linked in `<state>/session-skills/skills/`, for PR Watch's own sessions only. They have no small skill.
 - The first update after the rename moves each earlier copy to its `prw-` name with your edits, and writes the small skill at the plain name when nothing is there.
 - The skills edit themselves as they learn, and any Claude session may edit them: those edits stay.
 - Each update merges them with the new release, file by file (against the release's copy in

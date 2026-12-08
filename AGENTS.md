@@ -67,8 +67,8 @@ How to build, commit, push and release: BUILDING.md's Rules for building.
   release waits for, by hand:
   - `prw-dev run docsweep begin` prints `{"from", "upto"}`. Equal: nothing to read, go to the last step.
   - Read `sweep_prompt` in `dev/board-window/src/cmds/docsweep/sweep.rs` and do what it asks: read the pages the
-    changes `from..upto` touched, on origin/main, and record each finding with `docsweep drift` or
-    `docsweep picture`. Edit nothing.
+    changes `from..upto` touched, on origin/main, and record each finding with `docsweep drift`.
+    Edit nothing.
   - `prw-dev run docsweep queue` marks the sweep finished and queues the fix items.
   - Then `prw-dev run release again`, only when the maintainer allowed the release.
   These commands are the only other writes to `~/.pr-watch-dev/state/` you make.

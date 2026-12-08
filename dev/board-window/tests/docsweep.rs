@@ -13,17 +13,8 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 
-const CARDS: &str = "# Cards\n\nPress **Check** to look again.\n\n![The cards](cards.png)\n\n<img src=\"cards-open.png\" width=\"400\">\n\n![Gone](gone.png) and `![a ticket's file](attachment/content/123)`\n";
+const CARDS: &str = "# Cards\n\nPress **Check** to look again.\n\n![The cards](cards.png)\n";
 const CARDS_PAGE: &str = "docs/using/cards/README.md";
-const WAITS: &str = "is not retaken: no picture tool runs since the Python app went (ee1e77342), and none is drawn by hand. It waits for a Rust-app picture shooter.";
-
-fn png(width: u32, height: u32) -> Vec<u8> {
-    let mut out = vec![0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13];
-    out.extend(b"IHDR");
-    out.extend(width.to_be_bytes());
-    out.extend(height.to_be_bytes());
-    out
-}
 
 fn file(clone: &Path, name: &str, data: &[u8]) {
     let path = clone.join(name);
@@ -46,15 +37,6 @@ fn sweeping(name: &str) -> World {
         b"# PR Watch\n\n![The dashboard](docs/using/dashboard.png)\n",
     );
     file(&w.clone, CARDS_PAGE, CARDS.as_bytes());
-    file(&w.clone, "docs/using/cards/cards.png", &png(40, 20));
-    file(&w.clone, "docs/using/cards/cards-open.png", &png(30, 12));
-    file(&w.clone, "docs/using/dashboard.png", &png(64, 32));
-    file(
-        &w.clone,
-        "dev/devboard/README.md",
-        b"# The dev board\n\n![The board](board.png)\n",
-    );
-    file(&w.clone, "dev/devboard/board.png", &png(20, 10));
     release(&w, "v1.3.1");
     w
 }
@@ -181,43 +163,15 @@ fn a_drift_queues_one_item_for_its_page() {
 }
 
 #[test]
-fn pictures_of_a_drifted_page_are_listed_at_their_size() {
-    let w = sweeping("pictures");
+fn a_sweep_item_has_no_picture_line() {
+    let w = sweeping("no-picture");
     sweep(&w, &["begin"]);
     drift(&w, CARDS_PAGE, "Press Check", "Check now");
     sweep(&w, &["queue"]);
     let text = only(&w, "app");
-    assert!(
-        text.contains(&format!(
-            "- The picture docs/using/cards/cards.png (40 × 20 px) {WAITS}\n"
-        )),
-        "{text}"
-    );
-    assert!(
-        text.contains(&format!(
-            "- The picture docs/using/cards/cards-open.png (30 × 12 px) {WAITS}\n"
-        )),
-        "{text}"
-    );
-    for not in ["dashboard.png", "gone.png", "attachment"] {
+    for not in ["The picture", ".png", "picture shooter"] {
         assert!(!text.contains(not), "{not}: {text}");
     }
-    let alone = sweeping("picture-alone");
-    sweep(&alone, &["begin"]);
-    assert_eq!(
-        sweep(
-            &alone,
-            &["picture", "README.md", "docs/using/dashboard.png", "v1.3.1"]
-        ),
-        "picture to re-shoot on README.md: docs/using/dashboard.png"
-    );
-    sweep(&alone, &["queue"]);
-    let text = only(&alone, "app");
-    assert!(
-        text.starts_with("**Docs sweep: README.md.** *(S · docs)*\n"),
-        "{text}"
-    );
-    assert!(text.contains(&format!("  - The picture docs/using/dashboard.png (64 × 32 px, its look changed in v1.3.1) {WAITS}")), "{text}");
 }
 
 #[test]
@@ -241,7 +195,7 @@ fn five_pages_make_one_m_item() {
         )),
         "{text}"
     );
-    assert!(text.contains("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n  - It still says five tabs; it is six tabs since v1.3.0.\n  - The picture docs/using/dashboard.png (64 × 32 px) is not retaken: no picture tool"), "{text}");
+    assert!(text.contains("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n  - It still says five tabs; it is six tabs since v1.3.0.\n"), "{text}");
     assert!(
         text.contains("these pages no longer matching the app."),
         "{text}"
@@ -269,15 +223,6 @@ fn a_dev_page_goes_to_tools_only_when_named() {
         "./dev/devboard/README.md",
         "the Gate box",
         "the Gate room",
-    );
-    sweep(
-        &w,
-        &[
-            "picture",
-            "dev/devboard/README.md",
-            "dev/devboard/board.png",
-            "v1.3.1",
-        ],
     );
     assert_eq!(sweep(&w, &["queue"]), "nothing drifted");
     assert!(ids(&w, "app").is_empty() && ids(&w, "tools").is_empty());
@@ -399,22 +344,12 @@ fn paths_are_tidied_and_nothing_drifted_says_so() {
     );
     let whole = format!("{}/README.md", w.clone.display());
     assert_eq!(
-        sweep(
-            &w,
-            &["picture", &whole, "./docs/using/dashboard.png", "v1.3.1"]
-        ),
-        "picture to re-shoot on README.md: docs/using/dashboard.png"
+        drift(&w, &whole, "Check", "Check now"),
+        "drift on README.md"
     );
-    drift(&w, "README.md", "Check", "Check now");
     assert_eq!(
         sweep(&w, &["queue"]),
         format!("2 queued: {CARDS_PAGE}, README.md")
-    );
-    assert_eq!(
-        only(&w, "app")
-            .matches("The picture docs/using/dashboard.png")
-            .count(),
-        1
     );
     let Told { code, err, .. } =
         docsweep::run_on(&w.q, &["drift".to_string(), "README.md".to_string()]);
@@ -563,7 +498,6 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
         "dev/specs/devboard.md",
         "dev/runner/charter.md",
         "/t/board-window/target/release/prw-dev run docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now",
-        "/t/board-window/target/release/prw-dev run docsweep picture <page> ",
         "never edit a file, commit, push or queue",
     ] {
         assert!(task.contains(words), "{words}");

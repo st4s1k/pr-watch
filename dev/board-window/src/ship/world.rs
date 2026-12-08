@@ -198,6 +198,7 @@ impl Real {
     }
 
     fn take_any(&self, locks: &[PathBuf], what: &str, next: &str, log: Option<&Path>) -> PathBuf {
+        let _wait = tracing::info_span!("wait", "for" = "lock", what).entered();
         let _ = locks[0].parent().map(fs::create_dir_all);
         let stopped = self.state(crate::control::start::STOPPED);
         let (tools, tag, loud) = (&self.q.tools, &self.lane.tag, self.loud);

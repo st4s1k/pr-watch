@@ -248,7 +248,7 @@ impl<'a> Session<'a> {
         }
         let mut at = 0;
         let mut tried = vec![false; steps.len()];
-        let mut told = false;
+        let mut told = None;
         let mut quota = QuotaPick {
             last: None,
             checked: false,
@@ -315,7 +315,7 @@ impl<'a> Session<'a> {
                     }
                     return End::waits_for_source();
                 }
-                if !told {
+                if told.is_none() {
                     if walk.held_pick() {
                         let line = self.held_wait_line(label, pick, masters, &steps);
                         self.state.say(&line);
@@ -328,7 +328,7 @@ impl<'a> Session<'a> {
                         let full = self.sources.week_full();
                         self.sources.waits_for_room(label, back, full);
                     }
-                    told = true;
+                    told = Some(SessionSpan::room_wait(label));
                 }
                 self.clock.sleep(ROOM_LOOK);
                 if walk.held_pick() {
@@ -358,10 +358,9 @@ impl<'a> Session<'a> {
                     ..End::default()
                 };
             }
-            if told {
+            if told.take().is_some() {
                 self.state.say(&format!("  {label} session: {ROOM_AGAIN}"));
             }
-            told = false;
             step = steps[at];
             step_s = Chain::step_level(&step, &base_set, stage, &src);
             on_agy = matches!(step, Step::Agy(..));

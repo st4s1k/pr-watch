@@ -12,7 +12,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-const STEPS: [&str; 21] = ["
+const STEPS: [&str; 22] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -108,6 +108,21 @@ ALTER TABLE chats ADD COLUMN effort TEXT NOT NULL DEFAULT '';
 ALTER TABLE chats ADD COLUMN restart INTEGER NOT NULL DEFAULT 0;
 ", "
 DELETE FROM serve WHERE name IN ('history-unread', 'history-found');
+", "
+INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+SELECT 'say', r.key || '/reply/' || r.id,
+    CASE WHEN r.status = 2 THEN 'posted'
+        WHEN EXISTS (SELECT 1 FROM serve WHERE name = 'note:reply-unsure:' || r.key || '/' || r.thread) THEN 'unsure'
+        WHEN r.status = 1 THEN 'due'
+        ELSE 'written' END,
+    1,
+    CASE WHEN r.status = 2 THEN COALESCE((SELECT unixepoch(value) FROM serve
+            WHERE name = 'note:reply-posted-at:' || r.key || '/' || r.thread), r.at)
+        ELSE r.at END,
+    'app', 'from the replies status'
+FROM replies r;
+DELETE FROM serve WHERE name LIKE 'note:reply-unsure:%' OR name LIKE 'note:reply-posted-at:%';
+ALTER TABLE replies DROP COLUMN status;
 "];
 
 pub const SCHEMA: usize = STEPS.len();

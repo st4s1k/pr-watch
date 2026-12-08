@@ -711,6 +711,7 @@ pub fn table() -> TableDef {
 pub fn register(registry: &mut Registry) {
     registry.add(table());
     registry.add(crate::item::table());
+    registry.add(prw_store::keep::say_table());
 }
 
 #[cfg(test)]

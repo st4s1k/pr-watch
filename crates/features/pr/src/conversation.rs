@@ -1,3 +1,4 @@
+use prw_store::keep;
 use prw_types::footer::Footer;
 
 use crate::answer::{Author, ReviewNode, Talk, ThreadNode, AUTHOR};
@@ -18,6 +19,10 @@ fn login(author: Option<&Author>) -> &str {
 
 fn marked(body: &str) -> bool {
     body.contains("<!-- pr-watch:")
+}
+
+fn answering(body: &str) -> bool {
+    !marked(body) || keep::Say::is_reply_marked(body)
 }
 
 fn own(body: &str) -> bool {
@@ -174,7 +179,7 @@ impl<'a> Conversation<'a> {
             .comments
             .nodes
             .iter()
-            .filter(|c| mine(c.author.as_ref(), me) && !marked(&c.body))
+            .filter(|c| mine(c.author.as_ref(), me) && answering(&c.body))
         {
             let comment = Comment::of(&reply.created_at, &reply.body);
             for id in comment.answers(&found) {

@@ -264,7 +264,7 @@ impl Thread {
             && keep::Replies::on(conn)
                 .last(key, &self.id)
                 .is_ok_and(|reply| match reply {
-                    Some((_, posted)) => posted,
+                    Some(last) => last.state == keep::Say::Posted,
                     None => self.kind == "review",
                 })
     }

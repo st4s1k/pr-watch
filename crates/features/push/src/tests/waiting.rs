@@ -24,9 +24,7 @@ fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
             "not changed: outside the ticket",
         )
         .unwrap();
-    keep::Replies::on(&world.conn)
-        .put(KEY, "t-1", "Not in this PR.", NOW)
-        .unwrap();
+    world.reply(KEY, "t-1", "Not in this PR.");
     let state_dir = world.state_dir.clone();
 
     let lines = Tally::lines(&world.ctx(NOW), &state_dir, KEY).unwrap();

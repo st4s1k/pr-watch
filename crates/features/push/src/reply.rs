@@ -1,11 +1,12 @@
 use prw_core::config::Settings;
+use prw_core::table::Who;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_store::keep;
+use prw_store::keep::{self, Say, SayEvent, SayMove};
 use prw_types::failure::{refused, Failure};
 
 pub struct ReplyDraft;
@@ -21,7 +22,7 @@ impl ReplyDraft {
         if !open.is_read(ctx.conn, &key) {
             return Err(refused(open.unread()));
         }
-        keep::Replies::on(ctx.conn).put(&key, thread, text, ctx.now)?;
+        keep::Replies::on(ctx.conn).put(ctx.reg, &key, thread, text, ctx.now)?;
         Ok(format!(
             "{key}: reply to {thread} kept, posted after the push\n"
         ))
@@ -30,17 +31,17 @@ impl ReplyDraft {
     pub fn discard(ctx: &mut Ctx, pr: &PrKey, thread: &str) -> Result<String, Failure> {
         let key = pr.to_string();
         PullRequest::load(ctx, &key)?;
-        if keep::Replies::on(ctx.conn).drop_draft(&key, thread)? {
+        if keep::Replies::on(ctx.conn).drop_draft(ctx.reg, &key, thread, ctx.now)? {
             return Ok(format!("{key}: the drafted reply to {thread} is dropped\n"));
         }
-        Err(refused(
-            match keep::Replies::on(ctx.conn).last(&key, thread)? {
-                Some((_, true)) => {
-                    format!("{key}: the reply to {thread} is posted: it cannot be dropped")
-                }
-                _ => format!("no drafted reply on {thread}"),
-            },
-        ))
+        let last = keep::Replies::on(ctx.conn).last(&key, thread)?;
+        Err(refused(match last.map(|last| last.state) {
+            Some(state @ (Say::Posted | Say::Sending)) => format!(
+                "{key}: the reply to {thread} is {}: it cannot be dropped",
+                state.id()
+            ),
+            _ => format!("no drafted reply on {thread}"),
+        }))
     }
 
     fn push_due(ctx: &Ctx, key: &str, picture: &Picture) -> Result<bool, Failure> {
@@ -95,9 +96,14 @@ impl ReplyDraft {
             if Self::push_due(ctx, &key, &picture)? {
                 continue;
             }
+            let unchanged = SayMove {
+                event: SayEvent::Due,
+                who: Who::App,
+                why: "not changed, so no push is due",
+            };
             for reply in written {
                 if Self::not_changed_open(ctx, &key, &picture, &reply.thread)? {
-                    keep::Replies::on(ctx.conn).due_now(reply.id)?;
+                    keep::Replies::on(ctx.conn).move_to(ctx.reg, reply.id, &unchanged, ctx.now)?;
                 }
             }
         }

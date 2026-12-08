@@ -1,9 +1,14 @@
 use std::collections::HashMap;
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, Connection};
 
-use crate::keep::Keep;
+use crate::door::Sent;
+use crate::keep::items_like;
+use crate::say::{Say, SayEvent, SayMove};
 use crate::store::{broken, Store};
+use prw_core::config::Settings;
+use prw_core::state::State;
+use prw_core::table::{Registry, Who};
 use prw_types::failure::Failure;
 
 pub struct Reply {
@@ -13,19 +18,15 @@ pub struct Reply {
     pub at: i64,
 }
 
-const WRITTEN: i64 = 0;
-const DUE: i64 = 1;
-pub(crate) const POSTED: i64 = 2;
-
-const CLAIM: &str = "reply-claim";
-const CLAIM_LASTS: i64 = 600;
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Standing {
-    Written,
-    Due,
-    Posted,
+pub struct Standing {
+    pub reply: Reply,
+    pub state: Say,
+    pub since: i64,
 }
+
+const STANDING: &str = "SELECT r.id, r.thread, r.body, r.at, s.state, s.since FROM replies r
+     JOIN states s ON s.tbl = 'say' AND s.key = r.key || '/reply/' || r.id
+     WHERE r.key = ?1 ORDER BY r.id";
 
 pub struct Replies<'a> {
     conn: &'a Connection,
@@ -36,194 +37,235 @@ impl<'a> Replies<'a> {
         Replies { conn }
     }
 
-    pub fn put(&self, key: &str, thread: &str, body: &str, now: i64) -> Result<(), Failure> {
-        Store::shared(self.conn, |tx| {
-            tx.execute(
-                "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
-                params![key, thread, POSTED],
-            )
-            .map_err(broken)?;
+    pub fn put(
+        &self,
+        reg: &Registry,
+        key: &str,
+        thread: &str,
+        body: &str,
+        now: i64,
+    ) -> Result<(), Failure> {
+        let older = self.open_of(key, thread)?;
+        let sent = Store::shared(self.conn, |tx| {
             tx.execute(
                 "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
                 params![key, thread, body, now],
             )
             .map_err(broken)?;
-            Ok(())
-        })
+            let new = Say::reply_key(key, tx.last_insert_rowid());
+            let replaced = SayMove {
+                event: SayEvent::Drop,
+                who: Who::ANY_SESSION,
+                why: "a newer reply replaced it",
+            };
+            let written = SayMove {
+                event: SayEvent::Write,
+                who: Who::ANY_SESSION,
+                why: "its session wrote it",
+            };
+            let mut sent = Vec::new();
+            for reply in &older {
+                let old = Say::reply_key(key, reply.id);
+                sent.extend(replaced.apply(tx, reg, &old, now)?);
+            }
+            sent.extend(written.apply(tx, reg, &new, now)?);
+            Ok::<_, Failure>(sent)
+        })?;
+        sent.into_iter().try_for_each(Self::told)
     }
 
-    pub fn drop_draft(&self, key: &str, thread: &str) -> Result<bool, Failure> {
-        self.conn
-            .execute(
-                "DELETE FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3",
-                params![key, thread, POSTED],
-            )
-            .map(|gone| gone > 0)
-            .map_err(broken)
+    fn told(sent: Sent) -> Result<(), Failure> {
+        sent.told().map(drop)
     }
 
-    pub fn draft(&self, key: &str, thread: &str) -> Result<Option<Reply>, Failure> {
-        self.conn
-            .query_row(
-                "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND thread = ?2 AND status != ?3 ORDER BY id DESC",
-                params![key, thread, POSTED],
-                |row| {
-                    Ok(Reply {
-                        id: row.get(0)?,
-                        thread: row.get(1)?,
-                        body: row.get(2)?,
-                        at: row.get(3)?,
-                    })
-                },
-            )
-            .optional()
-            .map_err(broken)
+    pub fn drop_draft(
+        &self,
+        reg: &Registry,
+        key: &str,
+        thread: &str,
+        now: i64,
+    ) -> Result<bool, Failure> {
+        let dropped = SayMove {
+            event: SayEvent::Drop,
+            who: Who::ANY_SESSION,
+            why: "its session dropped it",
+        };
+        let mut any = false;
+        for reply in self.open_of(key, thread)? {
+            any |= self.move_to(reg, reply.id, &dropped, now)?;
+        }
+        Ok(any)
     }
 
-    pub fn last(&self, key: &str, thread: &str) -> Result<Option<(String, bool)>, Failure> {
-        self.conn
-            .query_row(
-                "SELECT body, status FROM replies WHERE key = ?1 AND thread = ?2 ORDER BY id DESC",
-                params![key, thread],
-                |row| Ok((row.get(0)?, row.get::<_, i64>(1)? == POSTED)),
-            )
-            .optional()
-            .map_err(broken)
+    pub fn move_to(
+        &self,
+        reg: &Registry,
+        id: i64,
+        say: &SayMove,
+        now: i64,
+    ) -> Result<bool, Failure> {
+        say.send(self.conn, reg, &self.key_of(id)?, now)
     }
 
-    pub fn all_due(&self, key: &str) -> Result<(), Failure> {
-        self.conn
-            .execute(
-                "UPDATE replies SET status = ?2 WHERE key = ?1 AND status = ?3",
-                params![key, DUE, WRITTEN],
-            )
-            .map(|_| ())
-            .map_err(broken)
+    pub fn move_written(
+        &self,
+        reg: &Registry,
+        key: &str,
+        say: &SayMove,
+        now: i64,
+    ) -> Result<(), Failure> {
+        for reply in self.written(key)? {
+            self.move_to(reg, reply.id, say, now)?;
+        }
+        Ok(())
     }
 
-    pub fn due_now(&self, id: i64) -> Result<(), Failure> {
-        self.conn
-            .execute(
-                "UPDATE replies SET status = ?2 WHERE id = ?1 AND status = ?3",
-                params![id, DUE, WRITTEN],
-            )
-            .map(|_| ())
-            .map_err(broken)
+    pub fn claim(&self, reg: &Registry, id: i64, now: i64) -> Result<bool, Failure> {
+        let claimed = SayMove {
+            event: SayEvent::Claim,
+            who: Who::App,
+            why: "one run posts it",
+        };
+        self.move_to(reg, id, &claimed, now)
     }
 
-    pub fn of(&self, key: &str) -> Result<Vec<(Reply, Standing)>, Failure> {
-        let mut query = self
+    pub fn state(&self, id: i64) -> Result<Option<Say>, Failure> {
+        Say::kept(self.conn, &self.key_of(id)?)
+    }
+
+    fn key_of(&self, id: i64) -> Result<String, Failure> {
+        let pr: String = self
             .conn
-            .prepare("SELECT id, thread, body, at, status FROM replies WHERE key = ?1 ORDER BY id")
+            .query_row("SELECT key FROM replies WHERE id = ?1", [id], |row| {
+                row.get(0)
+            })
             .map_err(broken)?;
+        Ok(Say::reply_key(&pr, id))
+    }
+
+    fn all(&self, key: &str) -> Result<Vec<Standing>, Failure> {
+        let mut query = self.conn.prepare(STANDING).map_err(broken)?;
         let rows = query
             .query_map([key], |row| {
-                let standing = match row.get::<_, i64>(4)? {
-                    WRITTEN => Standing::Written,
-                    DUE => Standing::Due,
-                    _ => Standing::Posted,
-                };
                 let reply = Reply {
                     id: row.get(0)?,
                     thread: row.get(1)?,
                     body: row.get(2)?,
                     at: row.get(3)?,
                 };
-                Ok((reply, standing))
+                let state: String = row.get(4)?;
+                let since: i64 = row.get(5)?;
+                Ok(Say::parse(&state).map(|state| Standing {
+                    reply,
+                    state,
+                    since,
+                }))
             })
             .map_err(broken)?;
-        let mut all: Vec<(Reply, Standing)> = rows.collect::<Result<_, _>>().map_err(broken)?;
-        let last_posted: HashMap<String, i64> = all
+        rows.filter_map(Result::transpose)
+            .collect::<Result<_, _>>()
+            .map_err(broken)
+    }
+
+    pub fn of(&self, key: &str) -> Result<Vec<Standing>, Failure> {
+        let mut all = self.all(key)?;
+        let last_ended: HashMap<String, i64> = all
             .iter()
-            .filter(|(_, standing)| *standing == Standing::Posted)
-            .map(|(reply, _)| (reply.thread.clone(), reply.id))
+            .filter(|one| !one.state.is_open())
+            .map(|one| (one.reply.thread.clone(), one.reply.id))
             .collect();
-        all.retain(|(reply, standing)| {
-            *standing != Standing::Posted || last_posted.get(&reply.thread) == Some(&reply.id)
+        all.retain(|one| {
+            one.state.is_open() || last_ended.get(&one.reply.thread) == Some(&one.reply.id)
         });
         Ok(all)
     }
 
+    fn open_of(&self, key: &str, thread: &str) -> Result<Vec<Reply>, Failure> {
+        self.where_state(key, |one| one.reply.thread == thread && one.state.is_open())
+    }
+
+    pub fn draft(&self, key: &str, thread: &str) -> Result<Option<Reply>, Failure> {
+        Ok(self.open_of(key, thread)?.pop())
+    }
+
+    pub fn last(&self, key: &str, thread: &str) -> Result<Option<Standing>, Failure> {
+        Ok(self
+            .all(key)?
+            .into_iter()
+            .rfind(|one| one.reply.thread == thread && one.state != Say::Dropped))
+    }
+
     pub fn written(&self, key: &str) -> Result<Vec<Reply>, Failure> {
-        self.in_status(key, WRITTEN)
-    }
-
-    pub fn drop_written(&self, key: &str) -> Result<(), Failure> {
-        self.conn
-            .execute(
-                "DELETE FROM replies WHERE key = ?1 AND status = ?2",
-                params![key, WRITTEN],
-            )
-            .map(|_| ())
-            .map_err(broken)
-    }
-
-    pub fn drop_unposted(&self, key: &str) -> Result<(), Failure> {
-        self.conn
-            .execute(
-                "DELETE FROM replies WHERE key = ?1 AND status != ?2",
-                params![key, POSTED],
-            )
-            .map(|_| ())
-            .map_err(broken)
+        self.where_state(key, |one| one.state == Say::Written)
     }
 
     pub fn due(&self, key: &str) -> Result<Vec<Reply>, Failure> {
-        self.in_status(key, DUE)
+        self.where_state(key, |one| matches!(one.state, Say::Due | Say::Unsure))
     }
 
-    fn in_status(&self, key: &str, status: i64) -> Result<Vec<Reply>, Failure> {
-        let mut query = self
-            .conn
-            .prepare(
-                "SELECT id, thread, body, at FROM replies WHERE key = ?1 AND status = ?2 ORDER BY id",
-            )
-            .map_err(broken)?;
-        let rows = query
-            .query_map(params![key, status], |row| {
-                Ok(Reply {
-                    id: row.get(0)?,
-                    thread: row.get(1)?,
-                    body: row.get(2)?,
-                    at: row.get(3)?,
-                })
-            })
-            .map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
-    }
-
-    pub fn claim(&self, key: &str, thread: &str, id: i64, now: i64) -> Result<bool, Failure> {
-        let at = format!("{key}/{thread}");
-        if !Keep::on(self.conn).note_lease(CLAIM, &at, now, CLAIM_LASTS)? {
-            return Ok(false);
-        }
-        let unposted = self.draft(key, thread)?.is_some_and(|draft| draft.id == id);
-        if !unposted {
-            self.release(key, thread)?;
-        }
-        Ok(unposted)
-    }
-
-    pub fn release(&self, key: &str, thread: &str) -> Result<(), Failure> {
-        Keep::on(self.conn).note_del(CLAIM, &format!("{key}/{thread}"))
-    }
-
-    pub fn posted(&self, id: i64) -> Result<(), Failure> {
-        self.conn
-            .execute(
-                "UPDATE replies SET status = ?2 WHERE id = ?1",
-                params![id, POSTED],
-            )
-            .map(|_| ())
-            .map_err(broken)
+    fn where_state(
+        &self,
+        key: &str,
+        wanted: impl Fn(&Standing) -> bool,
+    ) -> Result<Vec<Reply>, Failure> {
+        Ok(self
+            .all(key)?
+            .into_iter()
+            .filter(|one| wanted(one))
+            .map(|one| one.reply)
+            .collect())
     }
 
     pub fn keys_due(&self) -> Result<Vec<String>, Failure> {
         let mut query = self
             .conn
-            .prepare("SELECT DISTINCT key FROM replies WHERE status = ?1 ORDER BY key")
+            .prepare(
+                "SELECT DISTINCT r.key FROM replies r
+                 JOIN states s ON s.tbl = 'say' AND s.key = r.key || '/reply/' || r.id
+                 WHERE s.state IN ('due', 'unsure') ORDER BY r.key",
+            )
             .map_err(broken)?;
-        let rows = query.query_map([DUE], |row| row.get(0)).map_err(broken)?;
+        let rows = query.query_map([], |row| row.get(0)).map_err(broken)?;
+        rows.collect::<Result<_, _>>().map_err(broken)
+    }
+
+    pub fn ended(&self, reg: &Registry, pr: &str, now: i64) -> Result<(), Failure> {
+        let ended = SayMove {
+            event: SayEvent::PrEnded,
+            who: Who::App,
+            why: "its PR ended",
+        };
+        let keys = self.keys_where("key LIKE ?1 ESCAPE '\\'", &items_like(pr))?;
+        for key in keys {
+            ended.send(self.conn, reg, &key, now)?;
+        }
+        Ok(())
+    }
+
+    pub fn stuck(&self, reg: &Registry, now: i64, settings: &Settings) -> Result<(), Failure> {
+        let stuck = SayMove {
+            event: SayEvent::Stuck,
+            who: Who::App,
+            why: "it was sending for over 10 minutes",
+        };
+        for key in self.keys_where("state = ?1", Say::Sending.id())? {
+            let late = crate::door::Kept::read(self.conn, Say::TABLE, &key)?
+                .is_some_and(|kept| Say::Sending.def().overdue(kept.since, now, settings));
+            if late {
+                stuck.send(self.conn, reg, &key, now)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn keys_where(&self, which: &str, value: &str) -> Result<Vec<String>, Failure> {
+        let mut query = self
+            .conn
+            .prepare(&format!(
+                "SELECT key FROM states WHERE tbl = 'say' AND {which} ORDER BY key"
+            ))
+            .map_err(broken)?;
+        let rows = query.query_map([value], |row| row.get(0)).map_err(broken)?;
         rows.collect::<Result<_, _>>().map_err(broken)
     }
 }

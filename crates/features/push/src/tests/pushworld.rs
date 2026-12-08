@@ -13,7 +13,7 @@ use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
-use prw_store::keep::{self, Reply};
+use prw_store::keep::{self, Reply, SayEvent, SayMove};
 use prw_store::store::{self, Connection};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -168,8 +168,18 @@ impl World {
 
     pub fn reply(&self, key: &str, thread: &str, text: &str) {
         keep::Replies::on(&self.conn)
-            .put(key, thread, text, NOW)
+            .put(&self.reg, key, thread, text, NOW)
             .unwrap();
+    }
+
+    pub fn move_reply(&self, id: i64, event: SayEvent) {
+        let say = SayMove {
+            event,
+            who: Who::App,
+            why: "set up",
+        };
+        let replies = keep::Replies::on(&self.conn);
+        assert!(replies.move_to(&self.reg, id, &say, NOW).unwrap());
     }
 
     pub fn written(&self, key: &str) -> Vec<Reply> {

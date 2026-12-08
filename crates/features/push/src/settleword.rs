@@ -10,7 +10,7 @@ use prw_core::session::Kind;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::tell::Tell;
-use prw_store::keep::{self, Standing};
+use prw_store::keep;
 use prw_store::store::Connection;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -129,13 +129,13 @@ impl SettleWord<'_> {
             .of(key)
             .unwrap_or_default()
             .into_iter()
-            .filter(|(reply, standing)| {
-                *standing == Standing::Posted
+            .filter(|said| {
+                said.state == keep::Say::Posted
                     && open
                         .iter()
-                        .any(|one| one.id == reply.thread && one.kind.is_empty())
+                        .any(|one| one.id == said.reply.thread && one.kind.is_empty())
             })
-            .map(|(reply, _)| (reply.thread, reply.id))
+            .map(|said| (said.reply.thread, said.reply.id))
             .collect()
     }
 

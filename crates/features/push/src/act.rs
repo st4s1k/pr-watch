@@ -137,6 +137,7 @@ impl Act<'_> {
         post: Post,
     ) -> Result<(), prw_types::failure::Failure> {
         let settings = Settings::of(state_dir);
+        keep::Replies::on(ctx.conn).stuck(ctx.reg, ctx.now, &settings)?;
         for key in keep::Replies::on(ctx.conn).keys_due()? {
             if let Some(repo) = key
                 .parse::<PrKey>()

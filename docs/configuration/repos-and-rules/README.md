@@ -142,13 +142,22 @@ under its own row, with the word to fix in red; a rule left blank is dropped at 
 
 ### Groups
 
-A name for a list of authors, used in any rule, e.g. the members of another team. One line per group: its name, its
-members, **Edit** and a red **Remove** (it drops the whole group). Edit opens its list: type a login under it and press Enter (a paste with commas or spaces
-adds several), × takes one out; **Save group** keeps it and **Cancel** drops the change. **Remove** asks first. **+ Add group**
-adds one. A group with no login, or a name with a
-comma or starting with @, says so under its own line.
+A name for a list of GitHub logins. A rule takes it as its author, and
+[Ask for reviewers](../automation/README.md#ask-for-reviewers) asks its logins. One line per group: its name, its
+members, the repos it is asked for, **Default** on the default group, **Edit** and a red **Remove** (it drops the whole
+group). **Remove** asks first. **+ Add group** adds one. A group with no login, or a name with a comma or starting with
+@, says so under its own line.
 
-Key `groups`, default `{}`. Each group is `{name: [logins]}`.
+**Edit** opens the group:
+
+- Type a login in **+ add a GitHub login** and press Enter. **×** takes one out.
+- **+ add a repo** names a repo this group is asked for. Each repo is in one group only. **×** takes it out.
+- **Default group** makes it the group for every repo that names none.
+
+**Save group** saves it and **Cancel** drops the change.
+
+Key `groups`, default `{}`. Each group is `{name: [logins]}`. A repo names its group in `reviewer_group`, and
+`default_reviewer_group` names the default.
 
 ## How team presets work
 

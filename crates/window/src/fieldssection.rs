@@ -7,7 +7,7 @@ use crate::presetsection::PresetsSection;
 use crate::providerrules::ProviderRulesSection;
 use crate::reposection::ReposSection;
 use crate::rulesection::RulesSection;
-use crate::settings::{SettingsAsk, SettingsState};
+use crate::settings::{Section, SettingsAsk, SettingsState};
 use crate::signinbox::SignInBox;
 use crate::statusessection::StatusesSection;
 use crate::tools::{ToolAsk, ToolKey};
@@ -18,6 +18,12 @@ use prw_ui::tables::TableParts;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 use std::borrow::Cow;
+
+const SECTION_LINKS: [(&str, &str, Section); 1] = [(
+    "tickets.ask_reviewers",
+    "Groups \u{203a}",
+    Section::ReposRules,
+)];
 
 pub struct FieldsSection<'a> {
     pub settings: &'a mut SettingsState,
@@ -241,6 +247,7 @@ impl FieldsSection<'_> {
             ui.horizontal(|ui| {
                 let label = name(ui);
                 self.part(ui, setting, &setting.parts[0], label.id, asks);
+                self.section_link(ui, &setting.parts[0].key);
             });
         } else {
             let label = name(ui);
@@ -255,6 +262,14 @@ impl FieldsSection<'_> {
             self.settings.status(ui, &part.key);
         }
         Self::help(ui, &setting.help);
+    }
+
+    fn section_link(&mut self, ui: &mut Ui, key: &str) {
+        for (_, words, section) in SECTION_LINKS.iter().filter(|(own, _, _)| *own == key) {
+            if widgets::link(ui, words, false).clicked() {
+                self.settings.section = *section;
+            }
+        }
     }
 
     fn help(ui: &mut Ui, help: &str) {

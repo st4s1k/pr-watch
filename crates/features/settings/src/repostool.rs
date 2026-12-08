@@ -77,8 +77,43 @@ impl<'a> ReposTool<'a> {
             .as_object()
             .into_iter()
             .flatten()
-            .map(|(name, logins)| json!({"name": name, "logins": logins}))
+            .map(|(name, logins)| {
+                let repos: Vec<&Value> = raw["repos"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|entry| entry["reviewer_group"].as_str() == Some(name))
+                    .map(|entry| &entry["repo"])
+                    .collect();
+                let default = raw["default_reviewer_group"].as_str() == Some(name);
+                json!({"name": name, "logins": logins, "repos": repos, "default": default})
+            })
             .collect::<Vec<_>>())
+    }
+
+    fn assign_repos(form: &mut Value, was: &str, name: &str, wanted: Option<&Value>) {
+        let wanted = wanted.and_then(Value::as_array);
+        for entry in form["repos"].as_array_mut().into_iter().flatten() {
+            let own = text(&entry["reviewer_group"]);
+            let was_in = !own.is_empty() && (own == was || own == name);
+            let now_in = wanted.map_or(was_in, |repos| repos.contains(&entry["repo"]));
+            if now_in {
+                entry["reviewer_group"] = json!(name);
+            } else if was_in {
+                entry["reviewer_group"] = json!("");
+            }
+        }
+    }
+
+    fn assign_default(form: &mut Value, was: &str, name: &str, wanted: Option<bool>) {
+        let own = text(&form["default_reviewer_group"]);
+        let was_default = !own.is_empty() && (own == was || own == name);
+        let now_default = wanted.unwrap_or(was_default);
+        if now_default {
+            form["default_reviewer_group"] = json!(name);
+        } else if was_default {
+            form["default_reviewer_group"] = json!("");
+        }
     }
 
     fn rules(mut rules: Value, rows: &[RuleRow]) -> Value {
@@ -398,6 +433,8 @@ impl<'a> ReposTool<'a> {
         }
         groups.insert(name.clone(), json!(logins));
         form["groups"] = Value::Object(groups);
+        Self::assign_repos(&mut form, &was, &name, request.get("repos"));
+        Self::assign_default(&mut form, &was, &name, request["default"].as_bool());
         self.save(&form, false, &|_| None)
     }
 
@@ -407,6 +444,8 @@ impl<'a> ReposTool<'a> {
         if let Some(groups) = form["groups"].as_object_mut() {
             groups.remove(&name);
         }
+        Self::assign_repos(&mut form, &name, &name, Some(&json!([])));
+        Self::assign_default(&mut form, &name, &name, Some(false));
         self.save(&form, false, &|_| None)
             .map(|_| format!("{name} is removed."))
     }

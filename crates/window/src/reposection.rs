@@ -3,8 +3,10 @@ use crate::repostool::{GroupEditor, ReposAnswer, ReposState};
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
 use eframe::egui::{self, RichText, Ui};
+use prw_ui::controls;
 use prw_ui::icons::Icon;
-use prw_ui::theme;
+use prw_ui::parts;
+use prw_ui::theme::{self, Tone};
 use prw_ui::widgets;
 use serde_json::json;
 use std::sync::Arc;
@@ -12,6 +14,7 @@ use std::sync::Arc;
 const ENVIRONMENTS_LABEL: &str =
     "Environments, one a line: name | GitOps repo | file | pattern with one capture for the deployed tag or commit";
 const ENVIRONMENTS_HINT: &str = "dev | acme/deploys | shop/dev.yaml | tag: (\\S+)";
+const ADD_REPO: &str = "+ add a repo";
 
 pub struct ReposSection<'a> {
     pub state: &'a mut ReposState,
@@ -207,7 +210,7 @@ impl ReposSection<'_> {
                 .as_ref()
                 .is_some_and(|g| g.was == group.name);
             if editing {
-                self.editor(ui, asks);
+                self.editor(ui, &view, asks);
                 continue;
             }
             ui.horizontal_wrapped(|ui| {
@@ -217,12 +220,20 @@ impl ReposSection<'_> {
                         .color(t.text),
                 );
                 toolparts::muted(ui, group.logins.join(", "));
+                if !group.repos.is_empty() {
+                    toolparts::muted(ui, format!("asked for {}", group.repos.join(", ")));
+                }
+                if group.default {
+                    parts::pill(ui, "Default", Tone::Blue, false);
+                }
                 if widgets::link(ui, "Edit", false).clicked() {
                     self.state.group = Some(GroupEditor {
                         was: group.name.clone(),
                         name: group.name.clone(),
                         logins: group.logins.clone(),
                         typing: String::new(),
+                        repos: group.repos.clone(),
+                        default: group.default,
                     });
                 }
                 if self.state.dropping.as_deref() != Some(group.name.as_str())
@@ -251,7 +262,7 @@ impl ReposSection<'_> {
             );
         }
         if self.state.group.as_ref().is_some_and(|g| g.was.is_empty()) {
-            self.editor(ui, asks);
+            self.editor(ui, &view, asks);
         }
         if view.groups.is_empty() && self.state.group.is_none() {
             toolparts::muted(ui, "No groups yet.");
@@ -262,7 +273,33 @@ impl ReposSection<'_> {
         }
     }
 
-    fn editor(&mut self, ui: &mut Ui, asks: &mut Vec<ToolAsk>) {
+    fn editor_repos(ui: &mut Ui, view: &ReposAnswer, editor: &mut GroupEditor) {
+        let mut gone = None;
+        ui.horizontal_wrapped(|ui| {
+            for (at, repo) in editor.repos.iter().enumerate() {
+                ui.label(repo);
+                let words = format!("Remove repo {repo}");
+                if widgets::icon_button(ui, Icon::Cross, &words, false).clicked() {
+                    gone = Some(at);
+                }
+            }
+            let free: Vec<&str> = view
+                .repos
+                .iter()
+                .map(|row| row.repo.as_str())
+                .filter(|repo| !editor.repos.iter().any(|own| own == repo))
+                .collect();
+            if let Some(repo) = toolparts::pick(ui, "Add a repo to this group", ADD_REPO, &free) {
+                editor.repos.push(repo);
+            }
+        });
+        if let Some(at) = gone {
+            editor.repos.remove(at);
+        }
+        controls::checkbox(ui, &mut editor.default, "Default group");
+    }
+
+    fn editor(&mut self, ui: &mut Ui, view: &ReposAnswer, asks: &mut Vec<ToolAsk>) {
         let Some(mut editor) = self.state.group.clone() else {
             return;
         };
@@ -277,6 +314,29 @@ impl ReposSection<'_> {
                 egui::WidgetInfo::labeled(egui::accesskit::Role::TextInput, true, "Group name")
             });
         });
+        Self::editor_people(ui, &mut editor);
+        Self::editor_repos(ui, view, &mut editor);
+        let mut save = false;
+        ui.horizontal_wrapped(|ui| {
+            save = widgets::main_button(ui, "Save group").clicked();
+            if widgets::link(ui, "Cancel", false).clicked() {
+                self.state.group = None;
+            }
+        });
+        if save {
+            editor.take_typed();
+            asks.push(ToolAsk::Repos {
+                key: key.clone(),
+                body: editor.press(),
+            });
+        }
+        if self.state.group.is_some() {
+            self.state.group = Some(editor);
+        }
+        toolparts::said(ui, self.state.presses.said(&key).filter(|said| !said.ok));
+    }
+
+    fn editor_people(ui: &mut Ui, editor: &mut GroupEditor) {
         let mut gone = None;
         ui.horizontal_wrapped(|ui| {
             for (at, login) in editor.logins.iter().enumerate() {
@@ -287,12 +347,6 @@ impl ReposSection<'_> {
                     gone = Some(at);
                 }
             }
-        });
-        if let Some(at) = gone {
-            editor.logins.remove(at);
-        }
-        let mut save = false;
-        ui.horizontal_wrapped(|ui| {
             let res = ui.add(
                 egui::TextEdit::singleline(&mut editor.typing)
                     .hint_text("+ add a GitHub login")
@@ -306,32 +360,12 @@ impl ReposSection<'_> {
                 )
             });
             if res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let login = editor.typing.trim().trim_start_matches('@').to_string();
-                if !login.is_empty() && !editor.logins.contains(&login) {
-                    editor.logins.push(login);
-                }
-                editor.typing.clear();
+                editor.take_typed();
                 res.request_focus();
             }
-            save = widgets::main_button(ui, "Save group").clicked();
-            if widgets::link(ui, "Cancel", false).clicked() {
-                self.state.group = None;
-            }
         });
-        if save {
-            let login = editor.typing.trim().trim_start_matches('@').to_string();
-            if !login.is_empty() && !editor.logins.contains(&login) {
-                editor.logins.push(login);
-            }
-            editor.typing.clear();
-            asks.push(ToolAsk::Repos {
-                key: key.clone(),
-                body: editor.press(),
-            });
+        if let Some(at) = gone {
+            editor.logins.remove(at);
         }
-        if self.state.group.is_some() {
-            self.state.group = Some(editor);
-        }
-        toolparts::said(ui, self.state.presses.said(&key).filter(|said| !said.ok));
     }
 }

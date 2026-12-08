@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::notify;
+use prw_core::notify::Notice;
 use prw_store::power::Power;
 use prw_store::store::{self, Connection};
 use prw_types::clock;
@@ -8,6 +8,7 @@ use rusqlite::{params, Row};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
+use crate::report::NOTIFIER;
 use crate::rules::{self, Facts, SEVERITIES};
 use crate::text::Message;
 use crate::Error;
@@ -241,6 +242,9 @@ impl Record {
         .map(|_| ())
     }
     pub(crate) fn announce(&self, state_dir: &StateDir) {
+        let Some(notifier) = NOTIFIER.get() else {
+            return;
+        };
         let record = self;
         let settings = Settings::of(state_dir);
         let working = settings.notifications_on() && settings.working_at(clock::now());
@@ -257,7 +261,14 @@ impl Record {
             (Some(repo), Some(pr)) => format!("{repo}/{pr}"),
             _ => String::new(),
         };
-        notify::send(title, &message, &card);
+        notifier.send(
+            title,
+            &Notice {
+                message,
+                card,
+                ..Default::default()
+            },
+        );
     }
     pub(crate) fn shared_notice(&self, conn: &Connection) -> bool {
         let record = self;

@@ -1,4 +1,4 @@
-mod host;
+mod fix;
 mod signaturefault;
 
 use std::io;
@@ -9,7 +9,7 @@ use std::time::Duration;
 use crate::process::Failed;
 use crate::ProgramsError;
 
-pub use host::*;
+pub use fix::*;
 pub use signaturefault::*;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]

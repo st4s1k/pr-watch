@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use std::fs;
 
-use prw_core::programs;
+use prw_core::programs::Programs;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -29,8 +29,8 @@ pub struct Install<'a> {
 }
 
 impl Install<'_> {
-    pub fn fix(tool: &str) -> Result<String, Error> {
-        Ok(programs::install(tool)?)
+    pub fn fix(programs: &dyn Programs, tool: &str) -> Result<String, Error> {
+        Ok(programs.install(tool)?)
     }
 
     fn need(found: Option<std::path::PathBuf>, what: &str, fix: &str) -> Result<(), Error> {
@@ -43,13 +43,14 @@ impl Install<'_> {
     pub fn run(
         &self,
         state_dir: &StateDir,
+        programs: &dyn Programs,
         git: Option<&dyn Git>,
         account: Result<&dyn Account, &str>,
     ) -> Result<Vec<String>, Error> {
         Install::need(
-            programs::find("gh"),
+            programs.find("gh"),
             "GitHub CLI",
-            &programs::fix("gh").text(),
+            &programs.fix("gh").text(),
         )?;
         let mut lines = Vec::new();
         if !self.dry {

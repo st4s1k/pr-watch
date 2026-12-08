@@ -14,13 +14,10 @@ workspace = true
 
 [dependencies]
 chrono.workspace = true
-crossterm.workspace = true
-dirs.workspace = true
 flate2.workspace = true
 getrandom.workspace = true
 keyring.workspace = true
 mockall = { workspace = true, optional = true }
-portable-pty.workspace = true
 prw-types.workspace = true
 regex.workspace = true
 reqwest.workspace = true
@@ -33,12 +30,6 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 vt100.workspace = true
 which.workspace = true
-
-[target.'cfg(unix)'.dependencies]
-libc.workspace = true
-
-[target.'cfg(windows)'.dependencies]
-windows-sys.workspace = true
 
 [dev-dependencies]
 mockall.workspace = true

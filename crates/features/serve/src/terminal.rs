@@ -9,7 +9,7 @@ use axum::http::{header, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::post;
 use axum::{Json, Router};
-use prw_core::session::relay::Relay;
+use prw_core::session::Attached;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
@@ -20,24 +20,24 @@ const MOST_KEYS: usize = 65_536;
 
 #[derive(Default)]
 pub struct Terminals {
-    open: Mutex<HashMap<String, Relay>>,
+    open: Mutex<HashMap<String, Box<dyn Attached>>>,
     count: AtomicU64,
 }
 
 impl Terminals {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Relay>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Box<dyn Attached>>> {
         self.open
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
-    fn with<T>(&self, id: &str, act: impl FnOnce(&Relay) -> T) -> Option<T> {
-        self.lock().get(id).map(act)
+    fn with<T>(&self, id: &str, act: impl FnOnce(&dyn Attached) -> T) -> Option<T> {
+        self.lock().get(id).map(|open| act(open.as_ref()))
     }
 
     fn close(&self, id: &str) -> bool {
         let gone = self.lock().remove(id);
-        gone.inspect(Relay::close).is_some()
+        gone.inspect(|open| open.close()).is_some()
     }
 }
 
@@ -109,7 +109,8 @@ async fn open(State(app): State<App>, Json(request): Json<Value>) -> Response {
             "The terminal did not open: no session host",
         );
     };
-    let (relay, out) = match Relay::open(&shared.state_dir, host.as_str(), cols, rows).await {
+    let attaching = shared.parts.sessions().attach(host.as_str(), cols, rows);
+    let (relay, out) = match attaching.await {
         Ok(opened) => opened,
         Err(why) => {
             return said(

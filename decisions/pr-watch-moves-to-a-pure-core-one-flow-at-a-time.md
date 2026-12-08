@@ -40,3 +40,7 @@ and never the window.
 Then (2026-12-08, the build's): the adapters crate comes in two parts. The first moves the GitHub, git and Jira adapters.
 The second moves the programs, the session host and the notices. Two feature crates build the session host and the
 programs themselves, and two send notices directly, so they take ports first.
+
+Then (2026-12-08, the plan's): `prw-host` names `prw-adapters` too, because the session host and its client share one
+wire format. A notice of an error goes through the notifier that `prw` sets at start. A feature test sets none, so it
+sends nothing.

@@ -2110,7 +2110,7 @@ mod layers {
     }
 
     #[test]
-    fn only_prw_names_the_adapters_crate() {
+    fn only_prw_and_the_host_program_name_the_adapters_crate() {
         let meta = metadata();
         assert!(
             dependencies_of(&meta, "prw-adapters").is_some(),
@@ -2128,9 +2128,19 @@ mod layers {
                     .any(|dep| dep["name"] == "prw-adapters")
             })
             .filter_map(|package| package["name"].as_str())
-            .filter(|name| *name != "prw")
+            .filter(|name| !["prw", "prw-host"].contains(name))
             .collect();
         assert!(naming.is_empty(), "{naming:?} name prw-adapters");
+    }
+
+    #[test]
+    fn the_core_names_no_terminal_crate() {
+        let deps = dependencies_of(&metadata(), "prw-core").expect("prw-core is in the workspace");
+        let wrong: Vec<&String> = deps
+            .iter()
+            .filter(|dep| ["portable-pty", "crossterm"].contains(&dep.as_str()))
+            .collect();
+        assert!(wrong.is_empty(), "prw-core names {wrong:?}");
     }
 }
 

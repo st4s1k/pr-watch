@@ -1,9 +1,12 @@
 use serde_json::Value;
 
 use super::client::Client;
-use super::start::{Job, Launch, Setup};
-use super::{ClientError, StartError};
-use crate::sessions::Sessions;
+use super::launch::Launch;
+use super::relay::Relay;
+use prw_core::session::start::{Job, Setup};
+use prw_core::session::Attached;
+use prw_core::session::{ClientError, StartError};
+use prw_core::sessions::{Attaching, Sessions};
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
 
@@ -56,6 +59,18 @@ impl Sessions for SessionHost {
 
     fn list(&self) -> Vec<Value> {
         Client::new(&self.state).list()
+    }
+
+    fn resize(&self, id: &SessionId, cols: u16, rows: u16) -> Result<(u16, u16), ClientError> {
+        Client::new(&self.state).resize(id, cols, rows)
+    }
+
+    fn attach(&self, id: &str, cols: u16, rows: u16) -> Attaching {
+        let (state, id) = (self.state.clone(), id.to_string());
+        Box::pin(async move {
+            let (relay, out) = Relay::open(&state, &id, cols, rows).await?;
+            Ok((Box::new(relay) as Box<dyn Attached>, out))
+        })
     }
 }
 

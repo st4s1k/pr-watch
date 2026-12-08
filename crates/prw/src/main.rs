@@ -34,6 +34,7 @@ use std::process::ExitCode;
 
 use prw_action::action::Word;
 use prw_action::wire::{finish, split_command, Args};
+use prw_adapters::notify::HostNotifier;
 use prw_core::log::Logs;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
@@ -42,6 +43,7 @@ use crate::app::App;
 use crate::places::Places;
 
 fn main() -> ExitCode {
+    prw_errors::Report::notices_through(std::sync::Arc::new(HostNotifier));
     let mut args = std::env::args_os();
     let program = args.next();
     let raw = windowwords::WindowWords::as_the_app(

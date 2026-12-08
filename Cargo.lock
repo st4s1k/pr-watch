@@ -4885,12 +4885,17 @@ dependencies = [
 name = "prw-adapters"
 version = "0.1.0"
 dependencies = [
+ "crossterm",
+ "portable-pty",
  "prw-core",
  "prw-types",
  "reqwest",
  "serde_json",
  "testkit",
+ "thiserror 2.0.21",
+ "tokio",
  "which",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4933,14 +4938,10 @@ name = "prw-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "crossterm",
- "dirs 7.0.0",
  "flate2",
  "getrandom 0.3.4",
  "keyring",
- "libc",
  "mockall",
- "portable-pty",
  "proptest",
  "prw-types",
  "regex",
@@ -4955,7 +4956,6 @@ dependencies = [
  "tracing-subscriber",
  "vt100",
  "which",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5074,7 +5074,7 @@ name = "prw-host"
 version = "0.1.0"
 dependencies = [
  "prw-action",
- "prw-core",
+ "prw-adapters",
  "prw-types",
  "winresource",
 ]

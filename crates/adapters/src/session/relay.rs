@@ -5,7 +5,7 @@ use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
 
 use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
-use super::ClientError;
+use prw_core::session::{Attached, ClientError};
 
 pub struct Relay {
     up: UnboundedSender<Frame>,
@@ -69,5 +69,19 @@ impl Relay {
 
     pub fn close(&self) {
         let _ = self.up.send(Frame::new(Kind::Detach, Vec::new()));
+    }
+}
+
+impl Attached for Relay {
+    fn keys(&self, bytes: Vec<u8>) -> bool {
+        Relay::keys(self, bytes)
+    }
+
+    fn resize(&self, cols: u16, rows: u16) {
+        Relay::resize(self, cols, rows);
+    }
+
+    fn close(&self) {
+        Relay::close(self);
     }
 }

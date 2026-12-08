@@ -1,4 +1,4 @@
-use super::ClientError;
+use prw_core::session::ClientError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum AttachError {

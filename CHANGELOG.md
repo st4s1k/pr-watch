@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The session host, the programs and the notices leave the core
+
+- **Changed** Nothing changes for you. The code that runs a session's terminal, the outside programs and the
+  notices moved to `prw-adapters`. An edit to the session host now rebuilds 2 crates in 10 s, not 31.
+
 ### A fix session you start can stage its fixes
 
 - **Fixed** A fix session you start on a PR in `Waits for GitHub` or `Your call` now moves it to `Fixing`. Before,

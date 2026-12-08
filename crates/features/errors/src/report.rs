@@ -1,6 +1,7 @@
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use prw_core::config::Settings;
+use prw_core::notifier::Notifier;
 use prw_store::power::Power;
 use prw_store::store::{self, Connection};
 use prw_types::clock;
@@ -15,6 +16,7 @@ const DETAIL_MAX: usize = 4000;
 const STILL_FAILING_MINUTES: i64 = 30;
 
 static RELEASE: OnceLock<fn() -> String> = OnceLock::new();
+pub(crate) static NOTIFIER: OnceLock<Arc<dyn Notifier>> = OnceLock::new();
 
 pub struct Report {
     pub source: String,
@@ -49,6 +51,10 @@ impl Report {
 
     pub fn release_from(release: fn() -> String) {
         let _ = RELEASE.set(release);
+    }
+
+    pub fn notices_through(notifier: Arc<dyn Notifier>) {
+        let _ = NOTIFIER.set(notifier);
     }
 
     pub fn session() -> Option<String> {

@@ -1,5 +1,5 @@
 use crate::process::Failed;
-use crate::session::{AttachError, ClientError, EnvError, HostError, StartError};
+use crate::session::{ClientError, EnvError, StartError};
 use crate::{
     ClaudeError, ConfigError, GitError, GithubError, HereError, OpenError, PlanError,
     ProgramsError, TableError, TurnError,
@@ -29,14 +29,6 @@ fn errors_keep_their_words() {
         "GitHub's answer is not JSON"
     );
     let gone = || std::io::Error::other("it is gone");
-    assert_eq!(
-        AttachError::Io {
-            step: "the screen watcher did not start",
-            why: gone()
-        }
-        .to_string(),
-        "the screen watcher did not start: it is gone"
-    );
     assert!(EnvError::from(getrandom::Error::UNSUPPORTED)
         .to_string()
         .starts_with("no random bytes: "));
@@ -269,10 +261,6 @@ fn the_other_errors_keep_their_words() {
             "prw-host is not next to prw".into(),
         ),
         (
-            AttachError::NoTerminal.into(),
-            "prw attach needs a terminal".into(),
-        ),
-        (
             ClientError::BadAnswer {
                 id: "s1".into(),
                 why: json(),
@@ -288,17 +276,6 @@ fn the_other_errors_keep_their_words() {
             ClientError::NoAnswer("s1".into()).into(),
             "session s1 closed without an answer".into(),
         ),
-        (HostError::NoPty("why".into()).into(), "no terminal: why".into()),
-        (
-            HostError::CannotRun {
-                command: "claude".into(),
-                why: "why".into(),
-            }
-            .into(),
-            "cannot run claude: why".into(),
-        ),
-        (HostError::NoReader("why".into()).into(), "no reader: why".into()),
-        (HostError::NoWriter("why".into()).into(), "no writer: why".into()),
     ];
     for (error, words) in said {
         assert_eq!(error.to_string(), words);

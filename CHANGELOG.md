@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reference repos is a picker right after Repos
+
+- **Changed** Reference repos sits right after Repos in Settings › Repos & rules, outside the Advanced fold.
+- **Changed** Each reference is a row with its fetch line and `×`. The text box is gone.
+- **Added** `Add reference…` picks from your GitHub repos, and a folder field with `Add` takes any path.
+
 ### A refused `git -c` of a background session is info
 
 - **Fixed** Errors now shows a background session's refused `git -c` or `git --git-dir` as info.

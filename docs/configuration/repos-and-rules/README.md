@@ -39,10 +39,18 @@ guard pr-watch had before) is ignored and dropped on the next Save. At least one
 
 ### Reference repos
 
-Last on the page, in the Advanced fold after Groups: local git folders the review skills read for decisions and contracts, e.g. an architecture repo or a shared
-library, one per line. They are read at their latest main, fetched just before each pass, never from the files in
-the folder: your files and branches there are never changed. Each one shows its last fetch ("fetched 5 min ago ·
-main at abc1234") with **Fetch now**. A failed fetch does not stop a review; it says "as of" the last good one.
+Right after Repos: the repos and folders the review skills read for decisions and contracts, e.g. an architecture
+repo or a shared library. Each reference is one row with its name, its last fetch ("fetched 5 min ago · main at
+abc1234") and **×**. **×** removes it and saves at once; **Undo last save** puts it back.
+
+**Add reference…** lists your GitHub repos, with a Filter. A pick saves that repo's clone folder on this Mac. A repo
+that is already a reference shows "listed". A repo with no clone shows "no clone at ~/Workspace/<name>". You cannot
+pick either. The field under the list takes any folder path, such as a docs folder or a repo cloned elsewhere; press
+**Add**.
+
+Git folders are read at their latest main, fetched just before each pass, never from the files in the folder: your
+files and branches there are never changed. **Fetch now** fetches them all. A failed fetch does not stop a review; it
+says "as of" the last good one.
 
 A folder with no git is read as it is on disk, so your own edits count, and shows "docs 3fa91c2": the short hash of
 its files (hidden files and folders left out). Settings refuses a folder inside a git repo, and one it cannot read,

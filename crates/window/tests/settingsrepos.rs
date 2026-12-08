@@ -86,21 +86,6 @@ fn type_in(harness: &mut Harness<'static, App>, role: Role, name: &str, text: &s
     harness.run_steps(2);
 }
 
-fn open_advanced(harness: &mut Harness<'static, App>) {
-    harness
-        .get_all_by_label("Advanced")
-        .last()
-        .expect("the fold")
-        .scroll_to_me();
-    harness.run_steps(3);
-    harness
-        .get_all_by_label("Advanced")
-        .last()
-        .expect("the fold")
-        .click();
-    harness.run_steps(4);
-}
-
 #[test]
 fn the_repos_are_listed_with_their_auto_review_switch_and_the_count_and_read_once() {
     let (prw, seen) = Watching::new();
@@ -486,29 +471,95 @@ fn a_preset_editor_opens_with_the_fields_prw_gave_and_save_sends_them_back_with_
     assert!(harness.query_by_label("give it a title").is_none());
 }
 
+fn three_references() -> Told {
+    let mut view = world();
+    let row = |name: &str, sha: &str| {
+        json!({"name": name, "path": format!("/Users/me/Workspace/{name}"),
+            "line": format!("fetched 26 min ago · main at {sha}"), "bad": false})
+    };
+    view["refs"]["rows"] = json!([
+        row("acme-architecture", "546cae6"),
+        row("acme-platform", "8aae100"),
+        row("acme-ops", "3f91c2d"),
+    ]);
+    Told {
+        ok: true,
+        body: view,
+    }
+}
+
 #[test]
-fn reference_repos_are_kept_when_you_leave_the_box_and_fetch_now_asks_prw_to_fetch() {
+fn a_reference_rows_cross_sends_refs_drop_for_that_folder_only() {
     let (prw, seen) = Watching::new();
-    let mut harness = repos_window("refs.json", prw);
-    open_advanced(&mut harness);
+    let prw = prw.tool_read_answers(ADDRESS, vec![three_references()]);
+    let mut harness = repos_window("refs-drop.json", prw);
+    press(&mut harness, "Remove acme-platform");
+    assert_eq!(
+        posts(&seen),
+        [json!({"do": "refs.drop", "folder": "/Users/me/Workspace/acme-platform"})]
+    );
+}
+
+#[test]
+fn a_typed_folder_and_add_sends_refs_add_and_fetch_now_fetches() {
+    let (prw, seen) = Watching::new();
+    let mut harness = repos_window("refs-typed.json", prw);
     assert!(has(&harness, "decisions"));
     assert!(has(&harness, "read at its latest main, fetched 14:02"));
     type_in(
         &mut harness,
-        Role::MultilineTextInput,
-        "Reference repos",
-        "\n~/work/contracts",
+        Role::TextInput,
+        "Add a reference: folder",
+        "~/work/contracts",
     );
-    harness.key_press(Key::Tab);
-    harness.run_steps(4);
+    press_nth(&mut harness, "Add", 1);
     press(&mut harness, "Fetch now");
-    let sent = posts(&seen);
-    assert_eq!(sent[0]["do"], "refs.save");
-    assert!(sent[0]["text"]
-        .as_str()
-        .unwrap()
-        .contains("~/work/contracts"));
-    assert_eq!(sent[1], json!({"do": "refs.fetch"}));
+    assert_eq!(
+        posts(&seen),
+        [
+            json!({"do": "refs.add", "folder": "~/work/contracts"}),
+            json!({"do": "refs.fetch"})
+        ]
+    );
+}
+
+fn picture(harness: &mut Harness<'static, App>, file: &str) {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    harness.run_steps(6);
+    let image = harness.render().expect("draw the window");
+    std::fs::create_dir_all(&folder).unwrap();
+    image
+        .save(std::path::Path::new(&folder).join(file))
+        .unwrap();
+}
+
+#[test]
+fn reference_pictures() {
+    if std::env::var_os("PRW_PICTURES").is_none() {
+        return;
+    }
+    let (prw, _) = Watching::new();
+    let seen = |name: &str, folder: &str| prw_window::addrepo::SeenRepo {
+        repo: name.into(),
+        folder: folder.into(),
+        private: name == "acme/billing",
+        watched: false,
+    };
+    let prw = prw
+        .tool_read_answers(ADDRESS, vec![three_references()])
+        .seeing(vec![
+            seen("acme/billing", "/Users/me/Workspace/billing"),
+            seen("acme/ledger", ""),
+            seen("acme/ops", "/Users/me/Workspace/acme-ops"),
+            seen("acme/web", "/Users/me/Workspace/web"),
+        ]);
+    let mut harness = repos_window("refs-picture.json", prw);
+    harness.get_by_label("Add reference…").scroll_to_me();
+    picture(&mut harness, "built-rows.png");
+    press(&mut harness, "Add reference…");
+    picture(&mut harness, "built-dialog.png");
 }
 
 #[test]

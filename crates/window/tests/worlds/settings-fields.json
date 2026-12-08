@@ -2052,6 +2052,23 @@
       {
         "advanced": false,
         "group": "",
+        "help": "Repos or folders the review skills read for decisions and contracts. A git repo is read at its latest main and never changed. A folder with no git is read as it is on disk.",
+        "name": "Reference repos",
+        "parts": [
+          {
+            "choices": [],
+            "default": "",
+            "key": "tools.refs",
+            "kind": "tool",
+            "label": "",
+            "live": true,
+            "value": ""
+          }
+        ]
+      },
+      {
+        "advanced": false,
+        "group": "",
         "help": "A team's repos with their switches, and its hours, check interval, Jira team, groups and rules when it has them. Use saves at once and never removes a repo. Undo last save puts it back.",
         "name": "Team presets",
         "parts": [
@@ -2111,32 +2128,6 @@
             "default": "{}",
             "key": "groups",
             "kind": "groups",
-            "label": "",
-            "live": true,
-            "value": ""
-          }
-        ]
-      },
-      {
-        "advanced": true,
-        "group": "",
-        "help": "Local folders the review skills read for decisions and contracts, one per line. A git folder is read at its latest main and never changed. A folder with no git is read as it is on disk.",
-        "name": "Reference repos",
-        "parts": [
-          {
-            "choices": [],
-            "default": "[]",
-            "key": "reference_repos",
-            "kind": "lines",
-            "label": "",
-            "live": true,
-            "value": "~/work/decisions"
-          },
-          {
-            "choices": [],
-            "default": "",
-            "key": "tools.refs",
-            "kind": "tool",
             "label": "",
             "live": true,
             "value": ""

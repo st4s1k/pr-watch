@@ -1,6 +1,6 @@
 use crate::folds::Folds;
 use crate::repostool::{GroupEditor, ReposAnswer, ReposState};
-use crate::toolparts;
+use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
 use eframe::egui::{self, RichText, Ui};
 use prw_ui::icons::Icon;
@@ -176,38 +176,17 @@ impl ReposSection<'_> {
     }
 
     fn add(&mut self, ui: &mut Ui, adding: &str, asks: &mut Vec<ToolAsk>) {
-        let mut typed = self
-            .state
-            .drafts
-            .get("add repo")
-            .cloned()
-            .unwrap_or_default();
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("Add repo…").clicked() {
-                asks.push(ToolAsk::OpenAddRepo);
-            }
-            let res = ui.add(
-                egui::TextEdit::singleline(&mut typed)
-                    .hint_text("owner/name")
-                    .desired_width(theme::KIT_FIELD_WIDTH),
-            );
-            res.widget_info(|| {
-                egui::WidgetInfo::labeled(
-                    egui::accesskit::Role::TextInput,
-                    true,
-                    "Add a repo: owner/name",
-                )
-            });
-            let enter = res.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let go = widgets::link(ui, "Add", false).clicked() || enter;
-            if go && !typed.trim().is_empty() {
-                asks.push(ToolAsk::AddRepo(typed.trim().to_string()));
-            }
-        });
-        if typed.is_empty() {
-            self.state.drafts.remove("add repo");
-        } else {
-            self.state.drafts.insert("add repo".into(), typed);
+        let line = AddLine {
+            key: "add repo",
+            button: "Add repo…",
+            hint: "owner/name",
+            name: "Add a repo: owner/name",
+            width: theme::KIT_FIELD_WIDTH,
+        };
+        match toolparts::add_line(ui, &mut self.state.drafts, &line) {
+            Added::Open => asks.push(ToolAsk::OpenAddRepo),
+            Added::Typed(repo) => asks.push(ToolAsk::AddRepo(repo)),
+            Added::Nothing => {}
         }
         if !adding.is_empty() {
             ui.add_space(theme::ROW_GAP);

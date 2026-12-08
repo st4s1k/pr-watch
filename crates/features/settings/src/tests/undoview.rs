@@ -26,3 +26,11 @@ fn each_line_names_the_setting_and_words_its_values_in_settings_units() {
         "Settings' order of sections"
     );
 }
+
+#[test]
+fn a_change_of_the_references_is_named_after_its_setting() {
+    let preview = json!({"changes": [{"key": "reference_repos", "now": ["~/a"], "back": []}]});
+    let row = UndoView::view(&preview)["rows"][0].clone();
+    assert_eq!(row["section"], "Repos & rules");
+    assert_eq!(row["label"], "Reference repos");
+}

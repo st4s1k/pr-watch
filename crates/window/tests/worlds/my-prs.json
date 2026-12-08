@@ -132,7 +132,7 @@
         ],
         "review": {
           "running": false,
-          "count": "AC 1 of 2 met",
+          "count": "1 of 2 met",
           "open": false,
           "summary": "Upload retry backoff is clean; cap enforcement and jitter bounds still need fixes.",
           "criteria": {

@@ -25,15 +25,9 @@ impl<'a> Criteria<'a> {
         }
         let count = |verdict: &str| rows.iter().filter(|row| row["verdict"] == verdict).count();
         let met = format!("{} of {} met", count("met"), rows.len());
-        let from = text(&self.review["acs_from"]);
-        let first = if from.is_empty() || names_ac(from) {
-            format!("AC {met}")
-        } else {
-            format!("{from}: {met}")
-        };
         match count(OUT_OF_SCOPE) {
-            0 => first,
-            out => format!("{first} · {out} out of scope"),
+            0 => met,
+            out => format!("{met} · {out} out of scope"),
         }
     }
 
@@ -121,27 +115,4 @@ fn row_json(row: &Value, numbered: bool, key: &str) -> Value {
         "says": says, "under": under, "verdict": verdict,
         "ask": {"id": format!("{key} ac-{ac}"), "head": head, "words": says},
     })
-}
-
-fn names_ac(from: &str) -> bool {
-    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
-    let lower = from
-        .trim_start_matches(|c: char| !word(c))
-        .to_ascii_lowercase();
-    if let Some(after) = lower.strip_prefix("acceptance") {
-        if after.trim_start().starts_with("criteri") {
-            return true;
-        }
-    }
-    let Some(after) = lower.strip_prefix('a') else {
-        return false;
-    };
-    let after = after.strip_prefix('.').unwrap_or(after);
-    let Some(after) = after.strip_prefix('c') else {
-        return false;
-    };
-    let bare = |rest: &str| !rest.starts_with(|c: char| c.is_ascii_lowercase());
-    let dotted = after.strip_prefix('.');
-    let fits = |rest: &str| bare(rest) || rest.strip_prefix('s').is_some_and(bare);
-    fits(after) || dotted.is_some_and(fits)
 }

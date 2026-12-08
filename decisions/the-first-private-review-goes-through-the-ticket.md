@@ -40,3 +40,5 @@ inside the opened review, in its source line. It is built with the htmx cards af
 (app item review-count-n-of-m, parked). The Python page's criteria.js stays as it is until the switch removes it.
 Why: the maintainer, quiz "5 of 5 met". The same words on every card, never "AC" for a list the ticket never called
 that.
+Then (2026-12-08): the htmx move stopped, so the count no longer waits for it. `prw` writes "N of M met" for the web
+card and the egui window.

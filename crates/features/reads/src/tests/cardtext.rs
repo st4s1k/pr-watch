@@ -17,7 +17,7 @@ fn card(key: &str, ticket: &str, word: &str) -> Value {
             "rows": [{"title": format!("Retry cap of {key}"), "owner": {"said": "your session · idle"}}]
         },
         "steps": [{"name": "Review", "word": "Waiting", "doing": "reads the diff"}],
-        "review": {"count": "AC 1 of 2 met"},
+        "review": {"count": "1 of 2 met"},
         "autoFix": true, "autoPush": false,
         "plan": [{"text": "Retry is capped", "status": "done", "opens": "a long body", "words": "w"}],
     })
@@ -104,7 +104,7 @@ fn a_ticket_with_two_prs_holds_the_ticket_each_prs_checks_the_state_word_the_fol
         "{text}"
     );
     assert!(text.contains("Review Waiting · reads the diff"), "{text}");
-    assert!(text.contains("review: AC 1 of 2 met"), "{text}");
+    assert!(text.contains("review: 1 of 2 met"), "{text}");
     assert!(text.contains("Auto-fix on · Auto-push off"), "{text}");
     assert!(
         text.contains("plan criteria:\n  Retry is capped · done"),

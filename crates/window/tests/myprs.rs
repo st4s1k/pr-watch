@@ -1071,7 +1071,7 @@ fn opened_card() -> Card {
         }),
         review: Some(CardReview {
             running: false,
-            count: "AC 1 of 2 met".into(),
+            count: "1 of 2 met".into(),
             summary: "Retry backoff looks clean except the upper bound.".into(),
             criteria: None,
             ..Default::default()
@@ -2883,7 +2883,7 @@ fn card_world(open: bool) -> MyPrs {
                 {"id": "check:lint", "kind": "check", "title": "lint is red", "part": "row check:lint"},
             ]},
         },
-        "review": {"count": "AC 1 of 2 met", "open": open, "summary": REVIEW_SUMMARY},
+        "review": {"count": "1 of 2 met", "open": open, "summary": REVIEW_SUMMARY},
         "plan": [{"text": "Retry is capped", "pieces": [text_piece("Retry is capped")], "status": "done"}],
         "plan_open": open,
     }]}});

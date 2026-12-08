@@ -217,7 +217,7 @@ never before.
   always one line, at any width: a green ✓, the title cut with "…", and what settled it at the end (*"fixed"*,
   *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
   fixed), **Where** and its replies behind **› 3 replies**.
-- The **Review** row: **Review**, then the criteria's count, *"AC 8 of 10 met · 1 out of scope"* (it names no partly or
+- The **Review** row: **Review**, then the criteria's count, *"8 of 10 met · 1 out of scope"* (it names no partly or
   missed one: each is a row of its own above), with a **⌄** that opens the review (**Summary** when no criteria were
   read), and **What it did ›** at the right, which opens the review's steps and actions in a panel, whose header picks
   any earlier run of the PR (it opens on the newest with findings). Opened: the review's
@@ -364,8 +364,8 @@ never before.
 - Each: what is wrong, where (a link to the line on GitHub), a small fix in its fold **› The fix**. A long fix
   folds.
 - The critical ones come first, each with the word **critical**.
-- Under them, folded, the ticket's criteria, named as the ticket names them: *"AC 6 of 7 met · 1 out of scope"*, or
-  *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
+- Under them, folded, the ticket's criteria, counted *"6 of 7 met · 1 out of scope"*, whatever the ticket calls its
+  list. Each row is in the ticket's own words, with its verdict
   on the right (amber when partly or missed), and under it the file's name and line in blue (the full path on hover)
   and the test's name, cut where its line ends. The ticket's numbers show only when it has
   them, else a bullet. Criteria out of scope are rows of their own at the end of the list, in full, with

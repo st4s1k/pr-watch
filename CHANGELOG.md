@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket card's question now has its Chat button
+
+- **Fixed** A ticket card with a question you could not answer there now has a `Chat` button. It opens the ticket's chat.
+- **Changed** This covers a question with several choices and a round of questions. The card no longer sends you to a window or session.
+
 ### A build session may search PRs
 
 - **Changed** A build session may now run `gh search prs`. `--web` and `-w` stay refused.

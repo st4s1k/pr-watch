@@ -1,0 +1,26 @@
+{
+ "ok": true,
+ "chat": {
+  "id": "cd34ef56",
+  "spec": "Ticket",
+  "state": "started",
+  "hold": "",
+  "view": "",
+  "buttons": {},
+  "settles": ["status"],
+  "borrowed": false
+ },
+ "messages": [
+  {
+   "n": 1,
+   "at": "2026-11-23T14:30:00Z",
+   "who": "session",
+   "kind": "ticket-needed",
+   "run": false,
+   "settled": false,
+   "buttons": ["Open a ticket…", "Chat about it", "Not needed"],
+   "text": "A ticket is needed for the retry flag.",
+   "fields": {"id": "ask1", "key": "PRJ-7"}
+  }
+ ]
+}

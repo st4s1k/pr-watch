@@ -43,6 +43,11 @@ impl NeededCard<'_> {
                         if ask.state == "created" && widgets::link(ui, "hide", false).clicked() {
                             asks.press(AskPress::Dismiss { id: ask.id.clone() });
                         }
+                        if ask.state == "chat"
+                            && widgets::link(ui, "open the chat", false).clicked()
+                        {
+                            asks.open_chat(ask.id.clone());
+                        }
                     });
                     return;
                 }

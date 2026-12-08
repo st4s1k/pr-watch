@@ -134,7 +134,9 @@ paste reaches the session as you typed it: nothing is cut. A ticket made here is
 repo PR Watch does not watch. The session only says so (`prw ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
 with its own work; it never drafts or opens a ticket. **Open a ticket…** opens the New ticket chat, which drafts at
 once. **Chat about it** opens the same chat, which talks first and drafts when you say. Either way the draft is a
-subtask of the story (a Task under an epic is its own story), assigned to you; change any of it in the chat. A second press reaches the chat that is open
+subtask of the story (a Task under an epic is its own story), assigned to you; change any of it in the chat. The same
+buttons on the card a ticket's chat shows do the same: the New ticket chat opens in its own tab and is shown. Once its
+chat has started, the ask's line says so and **open the chat** opens it again. A second press reaches the chat that is open
 already, and a session that asks twice shows *asked again* on one card. **Not needed** drops it. Once **Create it** makes
 the ticket, the asking session hears its key in one line (when it has ended, the story's running session hears it, at the next check if none runs) and puts it in the story's status comment. The card's last
 line stays until you press **hide**. A session that puts the work in a PR of its own ticket takes the ask back; it leaves the card.

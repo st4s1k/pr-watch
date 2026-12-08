@@ -964,13 +964,13 @@ impl App {
     }
 
     fn poll_chat(&mut self, now: f64) {
-        for ask in self.state.tickets.asks.take_opened() {
-            self.open_chat(ChatUse::needed(&ask));
-        }
         let (chat, draft) = (self.on_screen(Pane::Chat), self.on_screen(Pane::Draft));
         match self.state.chats.poll(&*self.prw, now, chat, draft) {
-            Some(ChatEvent::Tickets) => self.focus_pane(Pane::Tickets),
+            Some(ChatEvent::Needed(ask)) => self.state.tickets.asks.open_chat(ask),
             None => {}
+        }
+        for ask in self.state.tickets.asks.take_opened() {
+            self.open_chat(ChatUse::needed(&ask));
         }
         #[cfg(feature = "dev")]
         if let Some(tools) = crate::devpanes::DevPanes::tools_dir() {

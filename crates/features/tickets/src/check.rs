@@ -33,6 +33,7 @@ use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::finishlate::FinishLate;
 use crate::flow;
+use crate::mergeafters::MergeAfters;
 use crate::mergedlines::MergedLines;
 use crate::moves::Moves;
 use crate::newcomments::NewComments;
@@ -219,6 +220,7 @@ impl Check<'_> {
             }
             .follow(reg, conn),
         );
+        MergeAfters { board }.follow(conn);
         lines.extend(
             Remind {
                 state_dir,

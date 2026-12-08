@@ -102,6 +102,9 @@ impl ReviewDetail<'_> {
         if !card.gone.is_empty() {
             ui.label(RichText::new(&card.gone).color(t.amber));
         }
+        if let Some(line) = &card.merge_after {
+            line.show(ui, t.amber);
+        }
         Self::said_line(ui, &card.line);
         Self::stops(ui, &card.stops);
         self.auto_review(ui, card, go);

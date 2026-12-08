@@ -1,11 +1,13 @@
 use prw_pr::call::Call;
 use prw_pr::engine::HAND_TICKED;
+use prw_pr::mergeafter::MergeAfter;
 use prw_pr::picture::Picture;
 use prw_pr::refusal::Refusal;
 use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
 use prw_store::keep;
 use prw_store::store::Connection;
+use prw_tickets::Blockers;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
@@ -25,6 +27,7 @@ pub struct MergeNotes {
     pub call: Option<Call>,
     pub reruns: Vec<(String, Rerun)>,
     pub hand_ticked: Vec<String>,
+    pub merge_after: Vec<Value>,
 }
 
 impl MergeNotes {
@@ -49,6 +52,7 @@ impl MergeNotes {
             call: Call::of(conn, key)?,
             reruns: Rerun::of(conn, key)?,
             hand_ticked: Self::ticked(conn, key)?,
+            merge_after: MergeAfter::of(conn, key),
         })
     }
 
@@ -66,6 +70,28 @@ impl MergeNotes {
             "ticket": if on_pr { ticket } else { held.place.as_str() },
             "pr": on_pr.then_some(&held.place),
         })
+    }
+
+    pub fn merge_after_line(&self, pic: &Picture) -> Value {
+        if pic.merged || pic.closed {
+            return Value::Null;
+        }
+        let list: Vec<Value> = self
+            .merge_after
+            .iter()
+            .map(|one| {
+                let mut said = one.clone();
+                said["word"] = json!("Merge after");
+                said
+            })
+            .collect();
+        Blockers {
+            list: &list,
+            prefix: "",
+            status_with_more: true,
+        }
+        .line()
+        .unwrap_or(Value::Null)
     }
 
     pub fn wait(&self, ticket: Option<&prw_types::TicketKey>) -> Value {

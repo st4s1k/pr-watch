@@ -27,3 +27,15 @@ so the fix session takes it up.
 Why: on 2026-11-24 a pass approved a chart change with two questions not settled, and the PR merged 10 minutes later.
 Both open questions asked whether the service's logs still arrived. On 2026-11-25 the maintainer asked the review to
 judge the merge as a reviewer of the project would, in good conscience.
+
+Then (2026-12-08): a merge order is shown, never held. When a PR must merge only after another ticket is deployed,
+the review writes one line in the triage note, "Merge after ABC-12.", and calls `prw merge-after <repo> <pr> <KEY>`.
+The PR's card then shows "Merge after ABC-12 · <its Jira status>" in amber, until the ticket reaches a deployed or
+verified status, or Done. The line is no finding and no ask, and it holds neither the approval nor Merge. The merge
+question above decides the verdict. A merge before the deploy that fails loud, or that a revert undoes, does not stop
+the approval. One that fails silent and lasting does, and the review says what must happen first and who does it.
+`prw wait --after <pr>`, which holds Merge until another PR merges, stays apart.
+Why: on 2026-11-19 a review found a PR clean but ended with a comment, because the PR had to merge after another
+ticket was deployed, and that ticket was in Testing. No rule said so, and nothing on the card showed why. The
+maintainer said blockers should be visible (16:40, on [jira-comment-bug-9]), and said yes to showing them on the card
+(16:42, on [jira-comment-bug-10]).

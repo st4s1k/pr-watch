@@ -184,6 +184,10 @@ impl Detail<'_> {
                 }
             },
         );
+        if let Some(line) = &card.merge_after {
+            ui.add_space(theme::TIGHT_GAP);
+            line.show(ui, t.amber);
+        }
         if let Some(tip) = card.tip.as_deref().filter(|tip| !tip.is_empty()) {
             ui.add_space(theme::TIGHT_GAP);
             ui.add(selectable(RichText::new(tip).color(t.muted)));

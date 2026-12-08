@@ -87,9 +87,13 @@ impl Testing {
                 || self.0.iter().any(|one| one.to_lowercase() == text))
     }
 
-    pub fn delivered(&self, name: &str) -> bool {
+    pub fn deployed(name: &str, category: &str) -> bool {
         let text = name.trim().to_lowercase();
-        self.named(name) || text.contains("deployed") || text.contains("verified")
+        category == crate::read::DONE || text.contains("deployed") || text.contains("verified")
+    }
+
+    pub fn delivered(&self, name: &str) -> bool {
+        self.named(name) || Self::deployed(name, "")
     }
 }
 

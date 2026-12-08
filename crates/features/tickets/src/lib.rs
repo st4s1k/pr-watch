@@ -44,6 +44,7 @@ mod localwork;
 pub use localwork::LocalWork;
 mod localworkerror;
 pub use localworkerror::LocalWorkError;
+mod mergeafters;
 mod mergedlines;
 mod mirror;
 mod mover;

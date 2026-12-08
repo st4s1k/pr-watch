@@ -84,6 +84,7 @@ impl<'a> ReviewCard<'a> {
                 "session": [], "gone": "", "approve": Value::Null, "run": Value::Null,
                 "did": Value::Null, "go": go.go(), "resume": Value::Null, "queued": Value::Null,
                 "quiet": Value::Null, "stamp": go.stamp(), "stops": [], "autoReview": pr["autoReview"],
+                "mergeAfter": pr["mergeAfter"],
             });
         }
         let (pills, more) = card.pills();
@@ -92,7 +93,7 @@ impl<'a> ReviewCard<'a> {
             "session": card.session(), "gone": card.gone(), "approve": card.approve(), "run": card.run(),
             "did": card.did(),
             "go": go.go(), "resume": go.resume(), "queued": go.queued(), "quiet": go.quiet(), "stamp": go.stamp(),
-            "stops": pr["stops"], "autoReview": pr["autoReview"],
+            "stops": pr["stops"], "autoReview": pr["autoReview"], "mergeAfter": pr["mergeAfter"],
         })
     }
 

@@ -23,11 +23,7 @@ pub struct BlockedLine {
 
 impl BlockedLine {
     pub fn show(&self, ui: &mut Ui, colour: Color32) {
-        let words = |text: &str| {
-            RichText::new(text)
-                .font(theme::regular(theme::SUB_TEXT))
-                .color(colour)
-        };
+        let words = |text: &str| RichText::new(text).color(colour);
         let line = ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = theme::NO_GAP;
             ui.add(Label::new(words(&self.lead)).selectable(false));

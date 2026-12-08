@@ -151,3 +151,25 @@ fn without_a_testing_status_the_search_is_plain() {
     assert_eq!(asked.lock().unwrap()[0], Vec::<String>::new());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn testing_is_not_deployed() {
+    for yes in [
+        ("Deployed on DEV", "indeterminate"),
+        ("Verified on Stage", "indeterminate"),
+        ("Closed", "done"),
+    ] {
+        assert!(Testing::deployed(yes.0, yes.1), "{yes:?}");
+    }
+    for no in [
+        ("Testing", "indeterminate"),
+        ("In Progress", "indeterminate"),
+        ("To Do", "new"),
+    ] {
+        assert!(!Testing::deployed(no.0, no.1), "{no:?}");
+    }
+    assert!(
+        Testing(Vec::new()).delivered("Testing"),
+        "a row still counts a testing status as delivered"
+    );
+}

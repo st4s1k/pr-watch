@@ -407,6 +407,9 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   note or the record. What it should have warned about is raised as itself when it is a real merge risk: a thread on
   the code line that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize
   override stops working on deploy"). Your own PRs: their private review still reads it against the code.
+- **A merge order holds nothing.** When a PR must merge only after another ticket is deployed, the review writes
+  one line in the triage note, "Merge after ABC-12.", and runs `prw merge-after <repo> <pr> ABC-12`. The card shows
+  it in amber with the ticket's Jira status. It is no finding and no ask: the merge question decides the verdict.
 - **An ask on the title holds nothing.** On others' PRs it is said in the triage note (its first line "One ask on
   the title.") and the review record, never held with a change request: with nothing else open the pass approves
   (auto approve) or says "ready for approval" (manual approve). `end-pass` refuses `--verdict request` (exit 1,

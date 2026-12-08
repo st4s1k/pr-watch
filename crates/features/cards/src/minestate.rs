@@ -385,6 +385,17 @@ impl MineState {
             self.panel = format!("waits for {who}");
             self.say = format!("Waits for {who}: {what}");
         }
+        let (met, of) = (
+            mark["met"].as_u64().unwrap_or(0),
+            mark["of"].as_u64().unwrap_or(0),
+        );
+        if of > 0 {
+            let first = what.lines().next().unwrap_or_default();
+            self.word = format!("{} · {met} of {of} met", self.word);
+            self.line =
+                Some(json!({"text": first, "link": mark["link"], "linkName": mark["linkName"]}));
+            self.shut = false;
+        }
         self
     }
 

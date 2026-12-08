@@ -419,13 +419,13 @@ impl<'a> Under<'a> {
             Pos2::new(x + room.max(0.0), cy + theme::SUB_ROW / 2.0),
         );
         if let Some(line) = self.blocked {
-            let mut child = Self::line_ui(ui, spot, ("ticket-blocked", key));
+            let mut child = Self::line_ui(ui, spot, "ticket-blocked", key);
             child.style_mut().override_font_id = Some(theme::regular(theme::SUB_TEXT));
             line.show(&mut child, theme::tokens(ui.ctx()).muted);
             return;
         }
         if let Some(url) = self.link {
-            let mut child = Self::line_ui(ui, spot, ("ticket-line", key));
+            let mut child = Self::line_ui(ui, spot, "ticket-line", key);
             controls::web_link(&mut child, &self.words.text, url);
             return;
         }
@@ -439,8 +439,8 @@ impl<'a> Under<'a> {
         );
     }
 
-    fn line_ui(ui: &mut Ui, spot: Rect, salt: (&str, &str)) -> Ui {
-        let mut child = ui.new_child(UiBuilder::new().max_rect(spot).id_salt(salt));
+    fn line_ui(ui: &mut Ui, spot: Rect, kind: &str, key: &str) -> Ui {
+        let mut child = ui.new_child(UiBuilder::new().max_rect(spot).id_salt((kind, key)));
         child.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
         child
     }

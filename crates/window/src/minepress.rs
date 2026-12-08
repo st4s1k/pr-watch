@@ -47,6 +47,9 @@ pub enum MinePress {
         add: Vec<String>,
         remove: Vec<String>,
     },
+    ConditionMet {
+        n: usize,
+    },
 }
 
 impl MinePress {
@@ -98,6 +101,7 @@ impl MinePress {
             MinePress::Reviewers { add, remove } => {
                 act("pr-reviewers", json!({"add": add, "remove": remove}))
             }
+            MinePress::ConditionMet { n } => own("/api/waits/met", json!({"n": n})),
         }
     }
 
@@ -116,6 +120,7 @@ impl MinePress {
             MinePress::WaitClear { ticket } => word(format!("wait-clear:{ticket}")),
             MinePress::AfterClear => word("after-clear".to_string()),
             MinePress::Reviewers { .. } => word("reviewers".to_string()),
+            MinePress::ConditionMet { n } => word(format!("condition-met:{n}")),
         }
     }
 
@@ -128,7 +133,7 @@ impl MinePress {
             MinePress::Mark { mark, .. } | MinePress::TeamMark { mark, .. } => {
                 return Some(Intent::Picked(mark.clone()))
             }
-            MinePress::ChangeDone { .. } => "Marking\u{2026}",
+            MinePress::ChangeDone { .. } | MinePress::ConditionMet { .. } => "Marking\u{2026}",
             MinePress::Rebase { .. } => "Rebasing\u{2026}",
             MinePress::Send { .. } => "Sending\u{2026}",
             MinePress::Tell { how, .. } => match how.as_str() {

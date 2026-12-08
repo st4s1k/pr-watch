@@ -2,13 +2,13 @@ use prw_core::config::Settings;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use prw_core::ticketboard::TicketBoard;
+use prw_pr::blockers::Blockers;
 use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::auto::{queued, Auto};
-use crate::blockers::Blockers;
 use crate::button::Button;
 use crate::card::Card;
 use crate::ended::Ended;

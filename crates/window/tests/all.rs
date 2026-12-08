@@ -50,6 +50,7 @@ mod fields;
 mod folds;
 mod frame;
 mod history;
+mod holdconditions;
 mod icon;
 mod iconbar;
 mod keys;

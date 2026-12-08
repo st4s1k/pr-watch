@@ -1,5 +1,6 @@
 use crate::cardouts::Outs;
 use crate::folds::Folds;
+use crate::holdconditions::HoldConditions;
 use crate::inplace::InPlace;
 use crate::minepress::MinePress;
 use crate::myprs::{Card, FoldRow};
@@ -77,7 +78,7 @@ impl FoldBody {
             }
             "check" => Self::check(ui, card, opens, outs.pending),
             "conflict" | "behind" => Self::behind(ui, card, opens, outs),
-            "wait" => Self::wait(ui, card, opens, outs.pending),
+            "wait" => Self::wait(ui, card, opens, outs),
             "change" => Self::change(ui, card, opens, outs.pending),
             "merge" => {
                 if let Some(text) = opens["line"]["text"].as_str().filter(|s| !s.is_empty()) {
@@ -94,7 +95,7 @@ impl FoldBody {
         }
     }
 
-    fn press(card: &Card, press: MinePress) -> CardAction {
+    pub(crate) fn press(card: &Card, press: MinePress) -> CardAction {
         CardAction::Mine {
             key: card.key.clone(),
             repo: card.repo.clone(),
@@ -103,7 +104,7 @@ impl FoldBody {
         }
     }
 
-    fn button(ui: &mut Ui, words: &str, name: &str, tip: &str) -> Response {
+    pub(crate) fn button(ui: &mut Ui, words: &str, name: &str, tip: &str) -> Response {
         let response = widgets::link(ui, words, false);
         response.widget_info(|| WidgetInfo::labeled(Role::Button, true, name));
         if tip.is_empty() {
@@ -494,9 +495,10 @@ impl FoldBody {
         pressed
     }
 
-    fn wait(ui: &mut Ui, card: &Card, opens: &Value, pending: &Pending) -> Option<CardAction> {
+    fn wait(ui: &mut Ui, card: &Card, opens: &Value, outs: &mut Outs) -> Option<CardAction> {
         let t = theme::tokens(ui.ctx());
         let claimed = card.ticket_claim.is_some();
+        let pending = outs.pending;
         let mut pressed = None;
         if let Some(pr) = opens["after"]["pr"].as_str().filter(|s| !s.is_empty()) {
             ui.horizontal_wrapped(|ui| {
@@ -522,9 +524,21 @@ impl FoldBody {
             let by = mark["by"].as_str().unwrap_or("");
             let link_url = mark["link"]["url"].as_str().unwrap_or("");
             let link_name = mark["link"]["name"].as_str().unwrap_or("link");
+            let conditions = mark["conditions"]
+                .as_array()
+                .filter(|list| !list.is_empty());
+            let first = what.lines().next().unwrap_or_default();
+            let head = (!yours && (!who.is_empty() || !what.is_empty()))
+                .then(|| format!("{who}: {}", conditions.map_or(what, |_| first)));
+            if let (Some(list), head) = (conditions, &head) {
+                if let Some(head) = head {
+                    ui.label(RichText::new(head).color(t.text));
+                }
+                pressed = HoldConditions::show(ui, card, list, outs).or(pressed);
+            }
             ui.horizontal_wrapped(|ui| {
-                if !yours && (!who.is_empty() || !what.is_empty()) {
-                    ui.label(RichText::new(format!("{who}: {what}")).color(t.text));
+                if let (None, Some(head)) = (conditions, &head) {
+                    ui.label(RichText::new(head).color(t.text));
                 }
                 if !link_url.is_empty() {
                     controls::web_link(ui, &format!("{link_name} \u{2197}"), link_url);

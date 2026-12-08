@@ -4,12 +4,15 @@ use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
 
+use crate::condition::Condition;
 use crate::engine::PR;
 use crate::mergeafter::MergeAfter;
+use crate::met::Met;
 use crate::picture::Picture;
 
 const MARK: &str = "wait";
 const AFTER: &str = "after";
+const MET: &str = "met";
 const DEPTH: usize = 8;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -25,13 +28,37 @@ pub struct Mark {
 impl Mark {
     pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(why.to_string()))?;
+        keep::Keep::on(conn).note_del_under(MET, &format!("{key}/"))?;
         keep::Keep::on(conn).note_put(MARK, key, &text)
     }
 
     pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
         let had = keep::Keep::on(conn).note_get(MARK, key)?.is_some();
         keep::Keep::on(conn).note_del(MARK, key)?;
+        keep::Keep::on(conn).note_del_under(MET, &format!("{key}/"))?;
         Ok(had)
+    }
+
+    pub fn conditions(&self) -> Vec<Condition> {
+        Condition::all_in(&self.what)
+    }
+
+    pub fn put_met(conn: &mut Connection, place: &str, met: &Met) -> Result<(), Failure> {
+        let text = serde_json::to_string(met).map_err(|why| usage(why.to_string()))?;
+        keep::Keep::on(conn).note_put(MET, &format!("{place}/{}", met.text), &text)
+    }
+
+    pub fn met_of(conn: &Connection, place: &str) -> Result<Vec<Met>, Failure> {
+        let under = format!("{place}/");
+        Ok(keep::Keep::on(conn)
+            .notes_under(MET, &under)?
+            .into_iter()
+            .filter_map(|(key, text)| {
+                let mut met = serde_json::from_str::<Met>(&text).ok()?;
+                met.text = key.strip_prefix(&under)?.to_string();
+                Some(met)
+            })
+            .collect())
     }
 
     pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
@@ -110,6 +137,8 @@ pub struct Held {
     pub mark: Option<Mark>,
     pub place: String,
     pub after: Option<String>,
+    pub yours: bool,
+    pub met: Vec<Met>,
 }
 
 impl Held {
@@ -117,6 +146,8 @@ impl Held {
         if let Some((place, mark)) = Self::marked(conn, picture)? {
             return Ok(Some(Held {
                 text: mark.words(conn, picture),
+                yours: mark.is_you(conn, picture),
+                met: Mark::met_of(conn, &place)?,
                 mark: Some(mark),
                 place,
                 after: None,
@@ -136,6 +167,8 @@ impl Held {
             mark: None,
             place: String::new(),
             after: Some(other),
+            yours: false,
+            met: Vec::new(),
         }))
     }
 

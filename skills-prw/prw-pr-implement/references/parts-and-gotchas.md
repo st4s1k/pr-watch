@@ -37,6 +37,10 @@ Nothing else is written anywhere.
   words: `prw wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
   Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
   their own name: "what should I do I DON'T UNDERSTAND".
+  A hold with several things to check lists each on its own line after the first: `- <what> | <how to check> |
+  <repo#n>`. The check is a command or a link, and the last two parts are optional. A condition with a PR is met
+  once that PR merges. The card counts them and shows each one's state. Why: the maintainer, 2026-12-01, picked a
+  hold that lists its conditions under the row.
 - **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
   `prw now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
   go together; leave both out when nothing waits), and `prw now <KEY or repo pr> --clear` when it is over. Your

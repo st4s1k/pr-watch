@@ -827,6 +827,15 @@ Push go on.
   say **Your go**, with what you do under the row: *"In session api-ops-77, say push. When that ops PR merges, press
   Clear."*. Opened, the card says it once, *"Yours: …"*, and the **Waits** part keeps the link and **Clear**. Merge
   says *"held: your go"*. A session that waits on you writes what this way: where, what to do, then what happens.
+- **Conditions**: each line of what after the first that starts with `- ` is one condition, `<text> | <how to
+  check> | <repo#n>`. The last two parts are optional. The row counts them, *"Your go · 1 of 4 met"*, and the card
+  opens by itself. Under the mark each one shows **Met**, **Not met** or **You check**, its check as a command to
+  copy or a link, and each PR it names with that PR's state: open, review needed, approved, merged or closed. A
+  condition with a PR is met once that PR merges. The check may hold a pipe: only a last part that reads as
+  `repo#n` is the PR. One without a PR is yours: run the check, then press **Mark met**. So is one whose PR PR Watch
+  does not follow: that PR shows no state. PR Watch keeps who marked it and when, and never checks it again. A new
+  wait or **Clear** drops those marks. A PR of yours opens its card; any other opens on GitHub. A state read more
+  than ten minutes ago is faint, with its age.
 
 ### Merge after a ticket
 

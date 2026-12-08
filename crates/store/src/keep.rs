@@ -53,6 +53,10 @@ pub fn put_note(tx: &Transaction, kind: &str, key: &str, value: &str) -> Result<
     put_serve(tx, &note_name(kind, key), value)
 }
 
+pub fn clear_note(tx: &Transaction, kind: &str, key: &str) -> Result<(), Failure> {
+    Keep::on(tx).note_del(kind, key)
+}
+
 pub const READ_FAILING: &str = "read-failing";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";

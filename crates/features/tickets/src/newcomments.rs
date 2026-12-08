@@ -123,13 +123,7 @@ impl NewComments<'_> {
 }
 
 impl Act for NewComments<'_> {
-    fn act(&self, _: &mut Connection, action: &Action) -> Vec<String> {
-        match action {
-            Action::Say(_)
-            | Action::Log(_)
-            | Action::TellToFinish
-            | Action::RestartFix
-            | Action::BeginPlan => Vec::new(),
-        }
+    fn act(&self, _: &mut Connection, _: &Action) -> Vec<String> {
+        Vec::new()
     }
 }

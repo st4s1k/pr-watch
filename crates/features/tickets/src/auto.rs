@@ -12,8 +12,10 @@ use serde_json::{json, Value};
 use crate::branches::Branches;
 use crate::button::Button;
 use crate::claims::Claims;
+use crate::decision::Action;
 use crate::event::StepEvent;
 use crate::order::Needs;
+use crate::rules::auto::{NeedsIdle, Planned, Ready};
 use crate::steps::Steps;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
@@ -152,24 +154,43 @@ impl Auto<'_> {
         let mut lines = Vec::new();
         for row in rows.iter().filter(|row| plannable(row, &parents)) {
             let key = row["key"].as_str().unwrap_or("");
-            if !Self::fresh(conn, &steps, key) {
-                continue;
-            }
-            let started_by_hand = row["category"] == read::PROGRESS;
-            if needs.blocker(&rows, &steps, key).is_some() {
-                if !started_by_hand {
-                    lines.extend(Ticket::of(conn, key).wait(conn, reg, now));
-                }
-            } else if room > 0 && (!started_by_hand || self.idle(conn, run.branches, key)) {
-                match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
-                    Ok(said) => {
-                        room -= 1;
-                        lines.push(format!("{key}: Plan by itself: {said}"));
+            let mut planned = Planned {
+                key,
+                fresh: Self::fresh(conn, &steps, key),
+                blocked: needs.blocker(&rows, &steps, key).is_some(),
+                by_hand: row["category"] == read::PROGRESS,
+                room,
+                idle: None,
+            };
+            let decision = planned.decide().unwrap_or_else(|NeedsIdle| {
+                planned.idle = Some(self.idle(conn, run.branches, key));
+                planned.decide().unwrap_or_default()
+            });
+            for action in &decision.actions {
+                match action {
+                    Action::WaitForSibling(key) => {
+                        lines.extend(Ticket::of(conn, key).wait(conn, reg, now));
                     }
-                    Err(why) => {
-                        lines.push(format!("{key}: Plan by itself did not start it: {why}"));
-                        break;
+                    Action::StartSession { key, .. } => {
+                        match run.start_by(reg, conn, key, &Value::Null, Who::App, now) {
+                            Ok(said) => {
+                                room -= 1;
+                                lines.push(format!("{key}: Plan by itself: {said}"));
+                            }
+                            Err(why) => {
+                                lines
+                                    .push(format!("{key}: Plan by itself did not start it: {why}"));
+                                return lines;
+                            }
+                        }
                     }
+                    Action::Say(_)
+                    | Action::Log(_)
+                    | Action::TellToFinish
+                    | Action::RestartFix
+                    | Action::BeginPlan
+                    | Action::Recovered(_)
+                    | Action::Report { .. } => {}
                 }
             }
         }
@@ -191,7 +212,12 @@ impl Auto<'_> {
         ready.sort_by(|one, other| one.key().cmp(other.key()));
         for ticket in ready {
             let key = ticket.key();
-            if Claims::held(conn, key).is_some() {
+            let decision = Ready {
+                key,
+                held: Claims::held(conn, key).is_some(),
+            }
+            .decide();
+            if decision.actions.is_empty() {
                 continue;
             }
             let built = Steps::builds(run.state_dir, conn, key)

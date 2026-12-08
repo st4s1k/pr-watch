@@ -21,6 +21,7 @@ mod decision;
 mod dialog;
 mod drafts;
 mod ended;
+mod endedact;
 mod error;
 pub use error::Error;
 pub mod event;

@@ -160,7 +160,7 @@ impl Check<'_> {
         };
         lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
         lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
-        lines.extend(Ended { state_dir }.follow(conn, &run, &data, now));
+        lines.extend(Ended { state_dir }.follow(reg, conn, &run, &data, now));
         let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier, Some(board));
         lines.extend(Self::handover_limited(conn, &launcher, now));
         lines.extend(

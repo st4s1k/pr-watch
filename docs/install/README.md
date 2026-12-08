@@ -5,18 +5,20 @@ Back to the [README](../../README.md).
 
 ## The app
 
-A small native Mac app: the dashboard in its own window, and the number of PRs waiting for you in the menu bar.
+A small native Mac app: a window of its own, and the number of PRs waiting for you in the menu bar.
 
 1. Download **`PR-Watch-vX.Y.Z.dmg`** from the newest release. Its SHA-256 is next to it:
    `shasum -a 256 PR-Watch-*.dmg`.
 2. Open it, drag **PR Watch** onto **Applications**, and open it from Applications (not from the disk image).
 3. The first launch is blocked once, because the app is not signed: see [The app is not signed](#the-app-is-not-signed).
-4. While something is missing, the app opens on **Welcome**; else on the dashboard.
+4. While something is missing, the app opens on **Welcome**. **Help › Welcome** opens it again.
 
-The Welcome screen checks what a DMG cannot hold, each with an action button (**Install GitHub CLI**, **Sign in…**, **Install Claude Code**):
+Welcome has one row for each thing that is missing, with what to do:
 
-- `gh` and its login.
-- Claude Code or Antigravity (optional, for automatic reviews and sessions).
+- git, then the GitHub CLI `gh`, then the GitHub sign-in.
+- A provider: Claude Code or Antigravity, for automatic reviews and sessions.
+- A repo to watch.
+- The Jira login.
 
 ### Its menus and keys
 
@@ -77,7 +79,7 @@ that fixes it.
 
 ### Changing it later
 
-You can change every setting on the dashboard, in Settings.
+You can change every setting in the window, in Settings.
 
 ### A checkout's Desktop app
 
@@ -147,20 +149,16 @@ release yet is never installed.
 
 **When there is one:**
 
-1. You get **one** notification, and a green **Update** button appears in the dashboard (its tooltip names the
+1. You get **one** notification, and a green **Update** button appears in the top bar (its tooltip names the
    release).
 2. Click it to read what changed: each release's notes from `changelog/vX.Y.Z.md` ([CHANGELOG.md](../../CHANGELOG.md)
    lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
 3. A checkout fast-forwards to that release, then merges the skills only (`prw update skills`, merged with your edits); there is no background job or app
-   step. The page reloads on its own.
+   step.
 4. The app instead takes the release's `.zip` and `.zip.sha256`, checks the SHA-256, swaps itself in Applications and
-   restarts by itself within seconds, in the background (its window comes back only if it was open). Right before
-   the swap, the page says "Updating to vX.Y.Z · the app restarts by itself to finish"; never while it downloads or
-   waits for a running check. The watcher's next check runs the new version.
-5. After an update, **What's new** opens by itself, once, with every release since the version you last saw. It
-   waits while Settings or a dialog is open, and never brings the app to the front (a hidden window shows
-   it when it opens). Tick **Don't show this after updates** to get a short note "Updated to vX.Y.Z" instead;
-   ⚙ Settings → Updates → **Show What's new** (`update_show_whats_new`) turns it back on.
+   restarts by itself within seconds, in the background (its window comes back only if it was open). While it installs, the dialog says
+   "Installing the new version…". The watcher's next check runs the new version.
+5. **What's new** opens only when you click the version in the status bar.
 
 ![The update dialog: what changed, then Update now](dashboard-update.png)
 
@@ -175,11 +173,10 @@ release yet is never installed.
 - When it is not safe (see below), it leaves the **Update** button and tells you why, once.
 - A fetch or a download that fails, or an app's `.zip` that fails its checks, is tried again 30 minutes later, without a
   notification.
-- The version in the top bar then has a dot after it; its tooltip says **auto-update on**.
 
-**The version you run** is in the top bar: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of
-`main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, at
-the top of the side column, looks right away.
+**The version you run** is in the status bar at the bottom of the window: `v1.2.0` on a release, `v1.2.0+3` three commits past it (a checkout of
+`main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, in
+Settings › **Updates**, looks right away.
 
 **For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host `gh` must be signed in there to see releases. Click **Sign in…** on Welcome or Health to start it.
 
@@ -204,7 +201,7 @@ removed. One dialog says so first.
 - **Keep my settings** (ticked): your settings, your own team presets and review marks stay, so a reinstall picks up
   where it left off. Unticked, everything PR Watch wrote goes: its settings, the state folder and the app's logs.
 
-It ends with "Nothing of PR Watch is running any more", or with what still runs and why. The app then moves itself to
+It ends with "Nothing of PR Watch is left running.", or with what still runs and why. The app then moves itself to
 the Trash and quits (a checkout's Desktop app is removed instead). Your own files stay: ticket notes, review records.
 
 Or in a terminal:

@@ -68,7 +68,7 @@ have none, then never changes it. Off removes `prw-ticket-workflow`. More in
 
 In the **Advanced** fold. Your own rules on top of PR Watch's own skill, `prw-pr-implement`, which always runs when
 PR Watch's session plans and builds one of your tickets. A plain list: where it applies (**Every repo**, or one
-repo), its kind, what it is, **Edit** and **×**. Each change counts at once, so there is no **Save**. **×** asks
+repo), its kind, what it is, **Edit** and **Remove**. Each change counts at once, so there is no **Save**. **Remove** asks
 first. It cannot be undone, and a text instruction's file is deleted.
 
 - **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each

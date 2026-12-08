@@ -32,8 +32,8 @@ cargo test --doc                       # doctests (nextest runs none)
 
 The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architecture.md) is the map.
 
-- **`crates/core`** touches the outside world (the clock, files, git, `gh`, Claude, the state folder); each feature is a
-  crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
+- **`crates/adapters`** touches the outside world (files, git, `gh`, Claude, the state folder), and the database is in
+  `crates/store`; each feature is a crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
   calls; `crates/host` is the session host.
 - **The window** is drawn by `crates/window` (`prw window`) on the shared toolkit `crates/ui`: the theme, the parts, the
   tables and the UI kit pane that shows every part in each state. It reads state through `prw serve`'s `/api/...`
@@ -75,11 +75,12 @@ releases are in `changelog/<date>.md`.
 
 1. It runs the tests (`cargo nextest run` and `cargo test --doc` at the repo's root, or the command in `RELEASE_TESTS`).
 2. It checks that the upstream branch did not move meanwhile.
-3. It turns the heading into `## v1.2.0 · <date>`, commits it as "Release v1.2.0", and tags that commit `v1.2.0`.
-4. It builds the desktop app from it, and pushes both. The build checks the DMG opens (`hdiutil verify`); a broken
-   one stops it.
-5. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and
-   its `.sha256` are attached (`gh release upload`), then publishes it.
+3. It moves the `## Unreleased` section to `changelog/v1.2.0.md` as `## v1.2.0 · <date>`. It commits that as
+   "Release v1.2.0", and tags that commit `v1.2.0`.
+4. It builds the desktop app and the developer edition from it, each as a DMG and a zip, and `prw`. Then it pushes the
+   commit and the tag. The build checks each DMG opens (`hdiutil verify`); a broken one stops it.
+5. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMGs,
+   the zips, `prw` and their `.sha256` are attached (`gh release upload`), then publishes it.
 6. It runs this copy's own step after a release, if `git config prwatch.afterRelease` names one (a command, run from
    the repo's top folder). A step that fails only warns.
 

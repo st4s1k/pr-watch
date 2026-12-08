@@ -18,17 +18,16 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
    └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
                                  a quick look at the release list every 5 min
         ▲
- dashboard  (the app's window, or a browser → a local page on 127.0.0.1, token-protected; the setup page too;
-             the menu bar shows the "your turn" count)
+ window     (the app's own native window; `prw serve` answers only /api on 127.0.0.1, token-protected;
+             the menu bar shows what needs you)
 ```
 
 - **The watcher** is `prw serve`. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
   to GitHub through `gh` and `git fetch`, as you; nothing else is contacted. A plain REST read (a PR's reviews, the
   repo, main's head) asks with the ETag of its last answer: unchanged, GitHub answers a tiny 304, not counted against
   your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full.
-- **The dashboard** is a local page on 127.0.0.1, protected by a token: in the app's window, or in a browser. The
-  setup page is served the same way.
-- **The app** is a small native Mac app around the dashboard, with the menu-bar icon and its panel.
+- **The window** is native. It reads `prw serve`, which answers only `/api` on 127.0.0.1, protected by a token.
+- **The app** is a small native Mac app: the window, with the menu-bar icon and its panel.
 
 ## Where things live
 
@@ -37,8 +36,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 - Settings: `~/.pr-watch/config.json`.
 - State: `~/.pr-watch/`, next to the settings. It is no setting.
 - A second copy on one Mac: set `PR_WATCH_CONFIG` to its own `config.json`; its folder is then that copy's state.
-- The app's own log: `~/Library/Logs/PR Watch`. A dashboard that does not start: the app shows its error and **Open the
-  Log**.
+- The app's own log: `~/Library/Logs/PR Watch`.
 
 **In the state folder** (every path, its owner and its lifetime: `crates/types/src/paths.rs`):
 
@@ -61,15 +59,10 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 
 ## Why PR Watch is light
 
-A native Mac app on the system's own WebKit, not a web page with a browser packed in (Electron). Measured 2026-10-03:
+A native Mac app that draws its own window, not a web page with a browser packed in (Electron).
 
-| | PR Watch | Its budget (a test) |
-|---|---|---|
-| Download (the DMG) | 1.4 MB | 5 MB |
-| The app on disk | 3.5 MB | — |
-| Memory with the window open | about 140 MB: the app 77, its page 45, the dashboard server 18 | the server 60 MB, the page's code 20 MB |
-| First paint of the page | under 300 ms | 300 ms |
-| A hidden window | nothing runs: no timers, no stream, no reads of GitHub for it | nothing |
-| A check that finds nothing new | its REST reads come back as 304s: tiny, not counted against your API limit; the CI checks of up to 10 PRs in one GraphQL query | — |
+| | PR Watch |
+|---|---|
+| A check that finds nothing new | its REST reads come back as 304s: tiny, not counted against your API limit; the CI checks of up to 10 PRs in one GraphQL query |
 
 An Electron app downloads about 100 MB and carries its own Chromium.

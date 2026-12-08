@@ -151,6 +151,7 @@ pub mod reviewrow;
 pub mod reviews;
 pub mod reviewspane;
 pub mod rowactions;
+pub mod rowlines;
 pub mod rowroom;
 pub mod rulelists;
 pub mod rulenames;

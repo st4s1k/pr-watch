@@ -220,9 +220,37 @@ fn a_ticket_lists_each_pr_open_first() {
     }
     .of(&row);
     let texts: Vec<&str> = rows.iter().filter_map(|one| one["text"].as_str()).collect();
-    assert_eq!(texts, ["PR #194", "PR #197 · merged", "PR #198 · closed"]);
+    assert_eq!(
+        texts,
+        [
+            "trading #194",
+            "trading #197 · merged",
+            "trading #198 · closed"
+        ]
+    );
     assert_eq!(rows[0]["tone"], "run");
     assert_eq!(rows[1]["tone"], "");
+}
+
+#[test]
+fn a_ticket_pr_row_names_its_repo() {
+    let row = json!({"key": "API-1", "mine": true, "category": "indeterminate"});
+    let prs = [Pr {
+        repo: "acme/ledger".into(),
+        ..pr("203", false)
+    }];
+    let rows = PrRows {
+        conn: &memory(),
+        prs: &prs,
+    }
+    .of(&row);
+    let word = prs[0].word(&memory());
+    let said = if word.is_empty() {
+        "ledger #203".to_string()
+    } else {
+        format!("ledger #203 · {word}")
+    };
+    assert_eq!(rows[0]["text"], said);
 }
 
 #[test]

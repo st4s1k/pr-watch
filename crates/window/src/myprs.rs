@@ -653,48 +653,47 @@ impl Card {
 
     pub fn meta(&self) -> String {
         let mut meta = String::with_capacity(META_ROOM);
-        self.push_meta(&mut meta, "");
+        meta.push_str(&self.repo);
+        self.push_meta(&mut meta);
         meta
     }
 
-    pub fn second_line(&self) -> String {
-        let ticket = self
-            .ticket
-            .as_deref()
-            .filter(|key| !key.is_empty())
-            .unwrap_or("no subtask");
+    pub fn link_words(&self) -> String {
+        let short = self.repo.rsplit('/').next().unwrap_or_default();
+        let words = format!("{short} #{} \u{2197}", self.number);
+        words.trim_start().to_string()
+    }
+
+    pub fn second_line(&self, in_group: bool) -> String {
         let mut line = String::with_capacity(META_ROOM);
-        line.push_str(ticket);
-        self.push_meta(&mut line, " · ");
+        if !in_group {
+            let ticket = self.ticket.as_deref().filter(|key| !key.is_empty());
+            line.push_str(ticket.unwrap_or("no subtask"));
+        }
+        self.push_meta(&mut line);
         if let Some(claim) = self.ticket_claim.as_ref().filter(|c| !c.closed.is_empty()) {
-            line.push_str(" · ");
-            line.push_str(&claim.closed);
+            Self::push_part(&mut line, &claim.closed);
         }
         line
     }
 
-    fn push_meta(&self, line: &mut String, lead: &str) {
-        use std::fmt::Write as _;
-        let start = line.len();
-        let separate = |line: &mut String| {
-            line.push_str(if line.len() == start { lead } else { " · " });
-        };
-        if !self.repo.is_empty() {
-            separate(line);
-            line.push_str(&self.repo);
-        }
+    fn push_meta(&self, line: &mut String) {
         if let Some(lines) = self.lines {
-            separate(line);
-            let _ = write!(line, "{lines} lines");
+            Self::push_part(line, &format!("{lines} lines"));
         }
         if self.draft {
-            separate(line);
-            line.push_str("draft");
+            Self::push_part(line, "draft");
         }
         if let Some(age) = self.age.as_deref().filter(|age| !age.is_empty()) {
-            separate(line);
-            line.push_str(age);
+            Self::push_part(line, age);
         }
+    }
+
+    fn push_part(line: &mut String, part: &str) {
+        if !line.is_empty() {
+            line.push_str(" · ");
+        }
+        line.push_str(part);
     }
 
     pub fn calls_words(&self) -> Option<String> {

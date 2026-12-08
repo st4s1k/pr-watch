@@ -12,11 +12,12 @@ use prw_ui::theme;
 use prw_ui::themes::Scheme;
 use prw_window::detail::Detail;
 use prw_window::folds::Folds;
-use prw_window::list::List;
+use prw_window::list::{List, ListAction};
 use prw_window::mainview::MainView;
 use prw_window::merged::Which;
 use prw_window::mergedstate::MergedState;
-use prw_window::myprs::MyPrs;
+use prw_window::mergedview::MergedGo;
+use prw_window::myprs::{Card, MyPrs};
 use prw_window::pending::Pending;
 use prw_window::reviewdetail::ReviewDetail;
 use prw_window::reviews::{CardTone, ReviewsState, Said};
@@ -217,10 +218,7 @@ fn a_merged_row_starts_where_a_my_prs_row_does() {
         .rows[0]
         .title
         .clone();
-    let first_num = format!(
-        "#{} \u{2197}",
-        state.my_prs.as_ref().unwrap().band.cards[0].number
-    );
+    let first_num = state.my_prs.as_ref().unwrap().band.cards[0].link_words();
 
     let mut harness = Harness::builder()
         .with_size(egui::vec2(600.0, 600.0))
@@ -636,5 +634,107 @@ fn every_detail_row_ends_inside_the_panel() {
                 .any(|(text, _)| text == "a teammate"),
             "at {width} the owner column does not show 'a teammate'"
         );
+    }
+}
+
+#[test]
+fn a_narrow_my_prs_row_puts_state_and_link_on_line_two() {
+    let title = "Retry upload on timeout";
+    for width in [320.0_f32, 480.0, 600.0] {
+        let mut data = MyPrs::default();
+        data.band.count = 1;
+        data.band.cards.push(Card {
+            key: "org/api#221".into(),
+            repo: "api".into(),
+            number: prw_types::PrNumber::new(221),
+            title: title.into(),
+            url: "https://github.com/org/api/pull/221".into(),
+            word: "Ready to merge".into(),
+            lines: Some(142),
+            ..Card::default()
+        });
+        let mut state = State::new();
+        state.my_prs = Some(data);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(width, 300.0))
+            .with_context_setup(crate::common::setup)
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    List { state }.ui(ui);
+                },
+                state,
+            );
+        harness.run();
+
+        let row = harness.get_by_label(title).rect();
+        let link = harness.get_by_label("api #221 \u{2197}").rect();
+        if width < 560.0 {
+            assert!(
+                link.top() >= row.top() + theme::ROW - 1.0,
+                "{width}: link {link:?} is not on line 2 of row {row:?}"
+            );
+            harness.get_by_label(title).hover();
+            harness.run_steps(4);
+            assert_eq!(
+                harness.get_all_by_label(title).count(),
+                1,
+                "{width}: the title is cut, so a tooltip repeats it"
+            );
+        } else {
+            assert!(
+                (link.center().y - row.center().y).abs() < 1.0,
+                "{width}: link {link:?} left the middle of row {row:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn merged_today_head_keeps_its_title_under_the_break() {
+    for (words, go) in [
+        ("Clear all", MergedGo::Clear(Which::Mine)),
+        (
+            "Delete merged branches\u{2026}",
+            MergedGo::Branches(Which::Mine),
+        ),
+    ] {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(320.0, 600.0))
+            .with_context_setup(crate::common::setup)
+            .build_ui_state(
+                |ui, (state, got): &mut (State, Option<ListAction>)| {
+                    if let Some(action) = (List { state }).ui(ui) {
+                        *got = Some(action);
+                    }
+                },
+                (my_prs_state(), None),
+            );
+        harness.run();
+
+        let heading = harness
+            .query_all_by_role(Role::Heading)
+            .find(|n| {
+                n.accesskit_node()
+                    .label()
+                    .is_some_and(|l| l.starts_with("Merged today"))
+            })
+            .expect("Merged today heading")
+            .rect();
+        assert!(
+            heading.width() + 0.5
+                >= text_width(&harness.ctx, "Merged today", theme::semibold(theme::BODY)),
+            "heading {heading:?} cuts its title"
+        );
+        for link in ["Clear all", "Delete merged branches\u{2026}"] {
+            let rect = harness.get_by_label(link).rect();
+            assert!(
+                rect.top() >= heading.bottom() - 0.5,
+                "{link} {rect:?} is not under the heading {heading:?}"
+            );
+        }
+
+        harness.get_by_label(words).click();
+        harness.run_steps(2);
+        assert_eq!(harness.state().1, Some(ListAction::Merged(go)), "{words}");
     }
 }

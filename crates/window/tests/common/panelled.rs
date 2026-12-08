@@ -1,6 +1,7 @@
 use prw_window::accounts::{Access, Accounts};
 use prw_window::activity::{ActivityAnswer, ActivityAsk};
 use prw_window::addrepo::SeenRepo;
+use prw_window::appearance::Appearance;
 use prw_window::errors::{Acknowledge, ErrorsAnswer, Reveal};
 use prw_window::health::Health;
 use prw_window::logs::{LogsAnswer, LogsAsk};
@@ -29,6 +30,7 @@ pub struct Asked {
 pub struct Panelled {
     worlds: Mutex<VecDeque<String>>,
     pub asked: Arc<Mutex<Asked>>,
+    pub look: Option<Appearance>,
 }
 
 impl Panelled {
@@ -42,6 +44,7 @@ impl Panelled {
                     .collect(),
             ),
             asked: Arc::clone(&asked),
+            look: None,
         };
         (fake, asked)
     }
@@ -63,6 +66,15 @@ impl Prw for Panelled {
         let (send, receive) = channel();
         let _ = send
             .send(PanelAnswer::parse(&world.unwrap_or_default()).map_err(|why| why.to_string()));
+        receive
+    }
+
+    fn look(&self) -> Reply<Appearance> {
+        let Some(look) = &self.look else {
+            return silent();
+        };
+        let (send, receive) = channel();
+        let _ = send.send(Ok(look.clone()));
         receive
     }
 

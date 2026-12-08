@@ -631,7 +631,7 @@ impl SessionSources for Real {
 }
 
 impl Sessions for Real {
-    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) {
+    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) -> u64 {
         Self::end_with_parent();
         let (err, pid) = (format!("{answer}.err"), format!("{answer}.pid"));
         let credential = Some(bin)
@@ -652,7 +652,10 @@ impl Sessions for Real {
         }
         let mut live = match live.spawn() {
             Ok(live) => live,
-            Err(why) => return Self::append(&err, &format!("live: {why}\n")),
+            Err(why) => {
+                Self::append(&err, &format!("live: {why}\n"));
+                return 0;
+            }
         };
         let on_agy = bin.starts_with("agy");
         let mut run = Command::new(match bin {
@@ -701,6 +704,7 @@ impl Sessions for Real {
         }
         let started = run.spawn();
         drop(run);
+        let mut ram = 0;
         match started {
             Ok(mut claude) => {
                 let _ = fs::write(&pid, format!("{}\n", claude.id()));
@@ -710,9 +714,7 @@ impl Sessions for Real {
                     std::thread::spawn(move || Redact::copy(stderr, &to, &key))
                 });
                 let _ = claude.wait();
-                if let Some(peak) = peak {
-                    let _ = fs::write(format!("{answer}.ram"), format!("{}\n", peak.finish()));
-                }
+                ram = peak.map_or(0, RamPeak::finish);
                 if let Some(kept) = kept {
                     let _ = kept.join();
                 }
@@ -731,6 +733,7 @@ impl Sessions for Real {
             self.say(&left);
         }
         let _ = TestSweep::run(self.tools(), &[self.dir.display().to_string()]);
+        ram
     }
 
     fn agy_signed_in(&self, answer: &str) -> bool {

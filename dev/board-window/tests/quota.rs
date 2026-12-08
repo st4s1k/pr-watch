@@ -243,7 +243,7 @@ impl SessionSources for QuotaWorld {
 }
 
 impl Sessions for QuotaWorld {
-    fn claude(&self, answer: &str, _label: &str, _args: &[String], bin: &str) {
+    fn claude(&self, answer: &str, _label: &str, _args: &[String], bin: &str) -> u64 {
         self.bins.borrow_mut().push(bin.to_string());
         let mut turns = self.turns.borrow_mut();
         let (out, err, sid) = if turns.is_empty() {
@@ -254,6 +254,7 @@ impl Sessions for QuotaWorld {
         self.write(answer, &out);
         self.write(&format!("{answer}.err"), &err);
         self.write(&format!("{answer}.sid"), &sid);
+        0
     }
     fn usage(&self, _sids: &[String]) -> String {
         "0.1 M units".into()

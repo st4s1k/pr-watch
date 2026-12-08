@@ -149,6 +149,8 @@ result, etc."): `state/trace.log` holds one line for each step that ended, a UTC
 `2026-12-08T19:02:11.042Z {"name":"cargo","ms":2016000,"id":"4242.7","parent":"4242.3","item":"…","lane":"tools"}`.
 A step is a `tracing` span of the program, written by `crates/core/src/trace.rs`. `item`, `lane`, `session` and `sid` come
 from the nearest parent that has them. It rotates with the other logs.
+- `session`: one runner session, with its stage, lane, item, source, asked model, effort, RAM peak and result.
+- `stream`: what the model's stream said at its end. It has the real model, turns, tokens and cost.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with
 configurable variables, then it can be code instead of ai, saving the tokens"): a step done by hand twice becomes a

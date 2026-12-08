@@ -1,3 +1,4 @@
+use crate::common::traced;
 use crate::sessionkit;
 use jiff::Timestamp;
 use prw_dev::reader::agy::AgyCatalog;
@@ -3277,4 +3278,68 @@ fn other_labels_start_as_before() {
         assert_eq!(after(&call, "--tools"), None, "{label}");
         assert!(!call.args.iter().any(|a| a == "--disable-slash-commands"));
     }
+}
+
+#[test]
+fn a_session_writes_one_span_with_source_model_result_and_ram() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        ..world(&[Run {
+            ram: 22_980_000_000,
+            ..answered(READY)
+        }])
+    };
+    let (end, lines) = traced("session", || {
+        run_session(
+            &mut w,
+            "Do it.",
+            "build",
+            Opts {
+                item: "A thing".into(),
+                ..Opts::default()
+            },
+        )
+    });
+    let [line] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(line.name, "session");
+    assert_eq!(
+        Value::Object(line.fields.clone()),
+        json!({"label": "build", "item": "A thing", "stage": "build", "lane": "app",
+            "session": "20261007-104100-build", "source": "Claude subscription", "model": end.model,
+            "effort": "max", "ram_gb": 21.4, "result": "READY abc1234 build"})
+    );
+}
+
+#[test]
+fn a_session_with_no_source_writes_its_wait_result() {
+    let mut w = Fake {
+        pick: Some(Source::Antigravity),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        hold: HoldFlags {
+            resting: true,
+            ..HoldFlags::default()
+        },
+        ..world(&[])
+    };
+    let (end, lines) = traced("no-source", || {
+        run_session(
+            &mut w,
+            "Do it.",
+            "build",
+            Opts {
+                no_source_wait: true,
+                ..Opts::default()
+            },
+        )
+    });
+    assert!(end.waits(), "{}", end.result);
+    let [line] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(line.fields["result"], End::WAITS);
+    assert!(!line.fields.contains_key("source"));
 }

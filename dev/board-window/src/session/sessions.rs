@@ -2,7 +2,7 @@ use super::cloudstart::CloudStart;
 use crate::reader::agy::AgyCatalog;
 
 pub trait Sessions {
-    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str);
+    fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) -> u64;
     fn agy_signed_in(&self, _answer: &str) -> bool {
         false
     }

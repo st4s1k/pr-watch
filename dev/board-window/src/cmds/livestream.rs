@@ -1,3 +1,4 @@
+use super::streamspan::StreamSpan;
 use super::switches::Switches;
 use crate::cmds::devhome::DevHome;
 use crate::whole::Whole;
@@ -188,6 +189,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
         append(&beside(answer_file, ".live"), &line);
     };
     say("start", &format!("{label} session"));
+    let span = StreamSpan::over(answer_file);
     let mut answer = String::new();
     let mut sid = String::new();
     let mut tokens = 0.0;
@@ -200,6 +202,7 @@ pub fn follow(lines: impl Iterator<Item = String>, answer_file: &Path, label: &s
         }) else {
             continue;
         };
+        span.take(&event);
         if let Some(id) = event.session_id.as_deref().filter(|id| *id != sid.as_str()) {
             sid = id.to_string();
             let _ = fs::write(beside(answer_file, ".sid"), format!("{sid}\n"));

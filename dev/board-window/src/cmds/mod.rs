@@ -42,6 +42,7 @@ pub mod sonarcheck;
 pub mod sonarscan;
 pub mod splitchangelog;
 pub mod splitdecisions;
+pub mod streamspan;
 pub mod strings;
 pub mod survived;
 pub mod switches;

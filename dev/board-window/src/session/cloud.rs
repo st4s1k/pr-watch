@@ -36,14 +36,15 @@ impl Cloud {
         sessions: &dyn Sessions,
         t: &CloudTask,
         (answer, ends, item): (&str, &str, &str),
-    ) -> CloudEnd {
+    ) -> (CloudEnd, u64) {
         let start = sessions.cloud_start(&t.task);
         let Some(link) = Self::link_of(&start.said) else {
-            return if start.names_app() {
+            let end = if start.names_app() {
                 CloudEnd::NeedsApp
             } else {
                 CloudEnd::Blocked(start.words())
             };
+            return (end, 0);
         };
         state.write(&format!("{answer}.source"), &SourceFile::cloud(&link));
         let started = format!("{}\n", clock.seconds());
@@ -67,10 +68,7 @@ impl Cloud {
             waited += LOOK_SECONDS;
         };
         state.write(&format!("{answer}.cloud"), "");
-        if peak > 0 {
-            state.write(&format!("{answer}.ram"), &format!("{peak}\n"));
-        }
-        end
+        (end, peak)
     }
 
     pub fn names_macos(why: &str) -> bool {

@@ -2,6 +2,8 @@ use std::fmt::Write as _;
 
 use serde_json::{Map, Value};
 
+use super::streamusage::StreamUsage;
+
 const KIND: &[(&str, &str)] = &[
     ("Read", "read"),
     ("Edit", "edit"),
@@ -59,6 +61,8 @@ pub struct StreamEvent {
     pub tokens_total: Option<f64>,
     pub result: Option<String>,
     pub cost_usd: Option<f64>,
+    pub turns: Option<u64>,
+    pub usage: Option<StreamUsage>,
 }
 
 impl StreamEvent {
@@ -102,6 +106,8 @@ impl StreamEvent {
                     String::new()
                 });
                 out.cost_usd = event.get("total_cost_usd").and_then(Value::as_f64);
+                out.turns = event.get("num_turns").and_then(Value::as_u64);
+                out.usage = StreamUsage::claude(event.get("modelUsage"), event.get("usage"));
             }
             _ => {}
         }
@@ -140,6 +146,8 @@ impl StreamEvent {
                 .and_then(Value::as_f64);
         }
         if kind == "result" {
+            out.turns = got.get("num_turns").and_then(Value::as_u64);
+            out.usage = StreamUsage::agy(got.get("usage"));
             out.tokens_total = Some(
                 got.get("usage")
                     .and_then(|u| u.get("total_tokens"))

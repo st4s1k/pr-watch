@@ -5,8 +5,8 @@ mod chats {
     use std::fmt::Write as _;
 
     use common::chatworld::{
-        chat, get, jira_with_create, of_kind, open, open_started, serve_at, serve_with, story,
-        thread,
+        chat, get, jira_with_create, of_kind, open, open_started, serve_at, serve_with, starts,
+        story, thread,
     };
     use common::ghworld::answer;
     use common::ticketworld::{
@@ -120,6 +120,118 @@ mod chats {
         server.stop();
     }
 
+    #[cfg(unix)]
+    struct Frozen(String);
+
+    #[cfg(unix)]
+    impl Frozen {
+        fn host(w: &World, session: &str) -> Self {
+            let pid = w.session(session).expect("a host")["pid"].to_string();
+            assert!(Self::signal("-STOP", &pid), "the host stops: {pid}");
+            Self(pid)
+        }
+
+        fn signal(signal: &str, pid: &str) -> bool {
+            std::process::Command::new("kill")
+                .args([signal, pid])
+                .status()
+                .is_ok_and(|sent| sent.success())
+        }
+    }
+
+    #[cfg(unix)]
+    impl Drop for Frozen {
+        fn drop(&mut self) {
+            let _ = Self::signal("-CONT", &self.0);
+        }
+    }
+
+    #[cfg(unix)]
+    fn with_a_live_session(w: &World, tag: &str) -> (common::server::Server, String) {
+        let server = serve_at(w, tag, T0);
+        let id = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
+        w.launched(tag);
+        (server, id)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_send_answers_before_its_session_takes_it_and_a_read_meanwhile_has_it() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let (server, id) = with_a_live_session(&w, "held");
+        let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
+
+        let sent = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "held words"}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+        assert!(thread(&server, &id)
+            .iter()
+            .any(|one| one["text"] == "held words"));
+        assert_eq!(log_lines(&w, "held", "held words"), 0, "not taken yet");
+
+        drop(frozen);
+        assert!(wait(|| log_lines(&w, "held", "held words") == 1));
+        server.stop();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_host_silent_past_the_limit_says_so_and_the_next_chat_is_still_typed() {
+        let (w, _jira) = setup(&[
+            ticket("PRJ-2121", "Add the void flag to orders"),
+            ticket("PRJ-2122", "Show the void flag"),
+        ]);
+        let server = serve_with(&w, "silent", T0, &[("PRW_HOST_LIMIT_MS", "3000")]);
+        let silent = open_started(&server, "Chat", &json!({"key": "PRJ-2121"}));
+        let next = open_started(&server, "Chat", &json!({"key": "PRJ-2122"}));
+        w.launches("silent", 2);
+        let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
+
+        for (id, text) in [(&silent, "lost words"), (&next, "next words")] {
+            let sent = post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
+            assert_eq!(sent["ok"], true, "{sent}");
+        }
+
+        assert!(wait(|| log_lines(&w, "silent", "next words") == 1));
+        assert!(thread(&server, &silent).iter().any(|one| one["text"]
+            .as_str()
+            .is_some_and(|text| text.starts_with("Its session did not take your message: "))));
+        drop(frozen);
+        server.stop();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_message_stored_before_serve_stops_still_reaches_its_session() {
+        let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
+        let (parent_of_host, id) = with_a_live_session(&w, "stops");
+        parent_of_host.stop();
+        let mut server = serve_at(&w, "stops", T0);
+        let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
+        let sent = post(
+            &server,
+            "/api/chat/send",
+            &json!({"id": id, "text": "last words"}),
+        );
+        assert_eq!(sent["ok"], true, "{sent}");
+
+        let quit = w.s.prw(&["quit"]);
+        assert_eq!(quit.code, 0, "{}", quit.err);
+        let actions = w.s.state().join("logs").join("actions.log");
+        assert!(wait(|| {
+            let said = std::fs::read_to_string(&actions).unwrap_or_default();
+            said.contains("serve: stops once 1 chat message(s) are typed")
+                || server.child.try_wait().is_ok_and(|ended| ended.is_some())
+        }));
+        drop(frozen);
+
+        assert!(wait(|| log_lines(&w, "stops", "last words") == 1));
+        server.stop();
+    }
+
     #[test]
     fn a_message_starts_the_ticket_chats_session_and_opening_it_starts_none() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
@@ -135,8 +247,8 @@ mod chats {
             &json!({"id": id, "text": "hello"}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
-        assert!(w.session(session).is_some(), "your message starts it");
-        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        starts(&server, &id);
+        assert!(w.session(session).is_some(), "its own session");
         let first = common::ticketworld::prompt(&w, "tm", 0);
         assert!(first.contains("started on the ticket PRJ-2121"), "{first}");
 
@@ -152,7 +264,7 @@ mod chats {
             &json!({"id": id, "text": "again"}),
         );
         assert_eq!(again["ok"], true, "{again}");
-        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        starts(&server, &id);
         server.stop();
     }
 
@@ -163,6 +275,7 @@ mod chats {
         let send = |id: &str, text: &str| {
             let sent = post(&server, "/api/chat/send", &json!({"id": id, "text": text}));
             assert_eq!(sent["ok"], true, "{sent}");
+            starts(&server, id);
         };
         let first = open(&server, "Chat", &json!({"key": "PRJ-2121"}));
         send(&first, "alpha words");
@@ -225,6 +338,7 @@ mod chats {
             &json!({"id": id, "text": "first words"}),
         );
         assert_eq!(sent["ok"], true, "{sent}");
+        starts(&server, &id);
         let session = session_id(Kind::Chat, "PRJ-2121", "", "");
         assert!(w.session(session).is_some());
         w.launched("ended-resume");
@@ -240,7 +354,7 @@ mod chats {
             &json!({"id": id, "text": "continue after end"}),
         );
         assert_eq!(resumed["ok"], true, "{resumed}");
-        assert_eq!(chat(&server, &id)["chat"]["state"], "started");
+        starts(&server, &id);
         let launches = w.launches("ended-resume", 2);
         let args = |n: usize| launches[n]["args"].as_array().unwrap();
         assert_eq!(

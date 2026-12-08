@@ -6,19 +6,22 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_chat::api::Api;
-use prw_chat::session::ChatSession;
+use prw_chat::session::{ChatSession, Typing};
 use prw_chat::view::View;
+use prw_core::log;
 use prw_newticket::api::NewTicketApi;
 use prw_reads::cardtext::CardText;
 use prw_store::chat::Chat;
 use prw_store::store::Connection;
 use prw_tickets::{CommentSeen, Others};
 use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::app::{App, Shared};
 use crate::cardsources::CardSources;
 use crate::chatundo::ChatUndo;
+use crate::parts::ServeParts;
 
 type Ask = Query<HashMap<String, String>>;
 
@@ -163,11 +166,62 @@ impl ChatRoutes {
         let card = Self::card_of(&app, &request).await;
         app.0
             .on_db(move |shared, conn| {
-                Self::api(shared, conn, clock::now())
+                let (answer, typing) = Self::api(shared, conn, clock::now())
                     .with_card(&card)
-                    .send(&request)
+                    .send(&request);
+                if let Some(typing) = typing {
+                    Self::type_after(shared, conn, &request, card, typing);
+                }
+                answer
             })
             .await
+    }
+
+    fn type_after(
+        shared: &Shared,
+        conn: &mut Connection,
+        request: &Value,
+        card: String,
+        typing: Typing,
+    ) {
+        let id = request["id"].as_str().unwrap_or("").to_string();
+        let mut own = match shared.reader() {
+            Ok(own) => own,
+            Err(why) => return Self::not_typed(conn, &id, &why),
+        };
+        let state_dir = shared.state_dir.clone();
+        let parts = Arc::clone(&shared.parts);
+        shared.typer.push(move || {
+            let Some(chat) = Chat::get(&own, &id) else {
+                return Self::not_typed(&mut own, &id, &"the chat could not be read");
+            };
+            let typed = Self::session_of(&state_dir, &*parts, &chat)
+                .with_card(&card)
+                .type_after(&mut own, &typing, clock::now());
+            if let Err(why) = typed {
+                log::action(&format!("chat {id}: {why}"));
+            }
+        });
+    }
+
+    fn not_typed(conn: &mut Connection, id: &str, why: &dyn std::fmt::Display) {
+        log::action(&format!("chat {id}: {why}"));
+        ChatSession::not_taken(conn, id, why, clock::now());
+    }
+
+    fn session_of<'a>(
+        state_dir: &'a StateDir,
+        parts: &'a dyn ServeParts,
+        chat: &'a Chat,
+    ) -> ChatSession<'a> {
+        ChatSession::of(
+            state_dir,
+            parts.sessions(),
+            parts.programs(),
+            parts.claude(),
+            parts.notifier(),
+            chat,
+        )
     }
 
     async fn widget(app: State<App>, Json(request): Json<Value>) -> Response {
@@ -191,15 +245,9 @@ impl ChatRoutes {
         let Some(chat) = request["id"].as_str().and_then(|id| Chat::get(conn, id)) else {
             return;
         };
-        let Some(record) = ChatSession::of(
-            &shared.state_dir,
-            shared.parts.sessions(),
-            shared.parts.programs(),
-            shared.parts.claude(),
-            shared.parts.notifier(),
-            &chat,
-        )
-        .unfinished(conn) else {
+        let Some(record) =
+            Self::session_of(&shared.state_dir, &*shared.parts, &chat).unfinished(conn)
+        else {
             return;
         };
         let state_dir = shared.state_dir.clone();

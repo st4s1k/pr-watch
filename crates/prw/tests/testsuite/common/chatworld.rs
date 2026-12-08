@@ -36,6 +36,13 @@ pub fn open_started(server: &Server, spec: &str, args: &Value) -> String {
     id
 }
 
+pub fn starts(server: &Server, id: &str) {
+    assert!(
+        super::wait(|| chat(server, id)["chat"]["state"] == "started"),
+        "your message starts its session"
+    );
+}
+
 pub fn chat(server: &Server, id: &str) -> Value {
     server
         .api("GET", &format!("/api/chat?id={id}&since=0"), &json!({}))

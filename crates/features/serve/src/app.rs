@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::io::Write;
+use std::panic::Location;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -16,6 +18,7 @@ use prw_firstrun::login::CliLogin;
 use prw_loop::Watcher;
 use prw_pr::check::Check;
 use prw_store::store::{self, Connection};
+use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -27,10 +30,13 @@ use crate::once::Once;
 use crate::parts::ServeParts;
 use crate::phone::Phone;
 use crate::routes::Routes;
+use crate::slow::Slow;
 use crate::tasks::Tasks;
 use crate::terminal::Terminals;
+use crate::typer::Typer;
 
 const STOP: Duration = Duration::from_secs(5);
+const TYPED: Duration = Duration::from_secs(20);
 
 pub struct Shared {
     pub token: String,
@@ -47,6 +53,7 @@ pub struct Shared {
     pub app: Arc<crate::appwatch::AppWatch>,
     pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
     pub history_turn: tokio::sync::Mutex<()>,
+    pub typer: Typer,
 }
 
 #[derive(Clone)]
@@ -103,6 +110,7 @@ impl App {
             app,
             sign_in: Mutex::new(BTreeMap::new()),
             history_turn: tokio::sync::Mutex::default(),
+            typer: Typer::start(),
         });
         let local = App {
             shared: Arc::clone(&shared),
@@ -150,6 +158,7 @@ impl App {
             () = Self::interrupted() => { let _ = quit_again.send(true); }
         }
         tasks.stop(STOP).await;
+        shared.type_what_is_left();
         log::action("serve: stopped");
         Ok(())
     }
@@ -200,28 +209,55 @@ impl App {
             .into_response()
     }
 
-    pub async fn on_db(
+    #[track_caller]
+    pub fn on_db(
         self,
         act: impl FnOnce(&Shared, &mut Connection) -> (u16, Value) + Send + 'static,
-    ) -> Response {
-        self.work(move |shared| shared.with_db(|conn| act(shared, conn)))
-            .await
+    ) -> impl Future<Output = Response> {
+        let at = Location::caller();
+        self.work(move |shared| shared.with_db_at(at, |conn| act(shared, conn)))
     }
 }
 
 impl Shared {
+    fn type_what_is_left(&self) {
+        let left = self.typer.left();
+        if left > 0 {
+            log::action(&format!(
+                "serve: stops once {left} chat message(s) are typed"
+            ));
+        }
+        if !tokio::task::block_in_place(|| self.typer.finish(TYPED)) {
+            let left = self.typer.left();
+            log::action(&format!("serve: {left} chat message(s) were not typed"));
+        }
+    }
+
     pub fn reader(&self) -> Result<Connection, Read> {
         Ok(store::open(&self.state_dir.db())?)
     }
 
+    #[track_caller]
     pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {
+        self.with_db_at(Location::caller(), work)
+    }
+
+    fn with_db_at<T>(
+        &self,
+        at: &'static Location<'static>,
+        work: impl FnOnce(&mut Connection) -> T,
+    ) -> T {
         tokio::task::block_in_place(|| {
-            work(
-                &mut self
-                    .db
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-            )
+            let mut db = self
+                .db
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            let began = clock::begin();
+            let done = work(&mut db);
+            drop(db);
+            let job = format!("DB job at {}:{}", at.file(), at.line());
+            Slow::note(&job, Duration::from_secs_f64(clock::elapsed(began)));
+            done
         })
     }
 }

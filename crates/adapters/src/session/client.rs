@@ -1,25 +1,70 @@
 use prw_types::sessionid::SessionId;
 use prw_types::statedir::StateDir;
 use std::io;
+use std::time::Duration;
 
 use serde_json::Value;
+use tokio::io::AsyncWriteExt;
+use tokio::runtime::Builder;
+use tokio::time::timeout;
 
 use super::endpoint::{Connector, Endpoint};
 use super::frame::{Frame, Kind};
 use prw_core::session::ClientError;
 
+const LIMIT: Duration = Duration::from_secs(10);
+const LIMIT_STAND_IN: &str = "PRW_HOST_LIMIT_MS";
+
 pub struct Client<'a> {
     state: &'a StateDir,
+    limit: Duration,
 }
 
 impl<'a> Client<'a> {
     pub fn new(state: &'a StateDir) -> Self {
-        Self { state }
+        let limit = std::env::var(LIMIT_STAND_IN)
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .map_or(LIMIT, Duration::from_millis);
+        Self::within(state, limit)
+    }
+
+    fn within(state: &'a StateDir, limit: Duration) -> Self {
+        Self { state, limit }
     }
 
     fn ask(&self, id: &SessionId, request: &Frame) -> Result<Value, ClientError> {
+        std::thread::scope(|scope| {
+            scope
+                .spawn(|| self.ask_in_time(id, request))
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        })
+    }
+
+    fn ask_in_time(&self, id: &SessionId, request: &Frame) -> Result<Value, ClientError> {
+        let broken = |why| ClientError::Session {
+            id: id.to_string(),
+            why,
+        };
+        let runtime = Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .map_err(broken)?;
+        runtime.block_on(async {
+            timeout(self.limit, self.exchange(id, request))
+                .await
+                .unwrap_or_else(|_| {
+                    let silent = format!("no answer in {:?}", self.limit);
+                    Err(broken(io::Error::new(io::ErrorKind::TimedOut, silent)))
+                })
+        })
+    }
+
+    async fn exchange(&self, id: &SessionId, request: &Frame) -> Result<Value, ClientError> {
         let mut conn = Connector::new(self.state)
-            .connect(id.as_str())
+            .connect_async(id.as_str())
+            .await
             .map_err(|why| match why.kind() {
                 io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused => {
                     ClientError::NotRunning(id.to_string())
@@ -33,8 +78,10 @@ impl<'a> Client<'a> {
             id: id.to_string(),
             why,
         };
-        Frame::hello().write(&mut conn).map_err(broken)?;
-        match Frame::read(&mut conn).map_err(broken)? {
+        conn.write_all(&Frame::hello().bytes())
+            .await
+            .map_err(broken)?;
+        match Frame::read_async(&mut conn).await.map_err(broken)? {
             Some(hello) if hello.kind == Kind::Hello => {
                 if hello.protocol() < request.kind.asked_since() {
                     return Err(ClientError::Older(id.to_string()));
@@ -42,8 +89,9 @@ impl<'a> Client<'a> {
             }
             _ => return Err(ClientError::NotAHost(id.to_string())),
         }
-        request.write(&mut conn).map_err(broken)?;
-        let answer = Frame::read(&mut conn)
+        conn.write_all(&request.bytes()).await.map_err(broken)?;
+        let answer = Frame::read_async(&mut conn)
+            .await
             .map_err(broken)?
             .ok_or_else(|| ClientError::NoAnswer(id.to_string()))?;
         serde_json::from_slice(&answer.body).map_err(|why| ClientError::BadAnswer {
@@ -94,6 +142,7 @@ impl<'a> Client<'a> {
             };
             match self.info(&id) {
                 Ok(session) => live.push(session),
+                Err(ClientError::Session { why, .. }) if why.kind() == io::ErrorKind::TimedOut => {}
                 Err(_) => Endpoint::new(self.state).forget(&raw),
             }
         }

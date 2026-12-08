@@ -78,6 +78,7 @@ impl Routes {
             .fallback(|| async { Self::not_yet() })
             .with_state(app.clone())
             .layer(from_fn_with_state(app, Guard::check))
+            .layer(axum::middleware::from_fn(crate::slow::Slow::request))
     }
 
     pub fn look_on(conn: &prw_store::store::Connection) -> Value {

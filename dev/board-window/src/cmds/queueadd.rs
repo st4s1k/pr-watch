@@ -7,7 +7,7 @@ use crate::queue::checks::Checks;
 use crate::queue::devbug::DevBug;
 use crate::queue::priority::Priorities;
 use crate::queue::scrub::Scrub;
-use crate::queue::text::no_dots;
+use crate::queue::text::{no_dots, unread_needs};
 use crate::queue::Queue;
 use crate::reader::items::{lanes, Priority};
 use std::fmt::Write as _;
@@ -16,7 +16,7 @@ use std::path::Path;
 
 pub const ARGS: &str = "<item file> [--dry-run] [--force] [--lane app|bugs|tools|tests|refactor]";
 const BY: &str = "queue-add";
-pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. No --lane: a bug goes to bugs, the rest to app; a dev tools bug (every path under its Files line is the dev tools') goes to tools, and --lane bugs refuses it. Then the fold question: queue-propose asks a session whether it folds with queued items.";
+pub const HELP: &str = "a new queue item put in its queue folder at the place the queue rule gives it (committed and pushed on the queue branch). It needs the size tag, gets a Queued line; an item with its title already there is refused. An item that is no bug or refactor needs a line `Follows: DECISIONS <commit or quoted entry title>` that DECISIONS.md holds (--force passes it). It is stamped medium priority; a line `Topic: dev/topics/<name>.md` of a topic with a priority gives that one (urgent becomes high). A Confirmed time later than the clock is refused, --force too. A Needs line in any form other than `Needs: item <id> done` is refused, --force too. No --lane: a bug goes to bugs, the rest to app; a dev tools bug (every path under its Files line is the dev tools') goes to tools, and --lane bugs refuses it. Then the fold question: queue-propose asks a session whether it folds with queued items.";
 
 #[derive(Default)]
 pub struct Said {
@@ -161,6 +161,9 @@ pub fn add_with(q: &Queue, args: &[String], strings: &Strings) -> Said {
         {
             return told.fail(1, "not queued: name the decision this item carries out (its title in DECISIONS.md, then its decisions/<name>.md file); a new rule gets its file and line first. Add a line Follows: DECISIONS <commit or quoted entry title> (--force for a fix with no choice in it)");
         }
+    }
+    if let Some(line) = unread_needs(&text) {
+        return told.fail(1, &format!("not queued: a need is read only as Needs: item <id> done (Needs: item <id>#<N> done for a part); a free wait is Waits: <words>. Not read: {line}"));
     }
     let lane = match lane_of(flag, &text) {
         Ok(lane) => lane,

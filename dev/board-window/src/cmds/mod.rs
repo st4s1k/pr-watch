@@ -54,6 +54,7 @@ pub mod testsweep;
 pub mod told;
 pub mod toolsflight;
 pub mod trace;
+pub mod tracefind;
 pub mod tracetally;
 pub mod unpark;
 pub mod usage;

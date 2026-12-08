@@ -58,6 +58,12 @@ The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run ref
 under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (long and complex functions, the shape guard's strays,
 unused dependencies, the slowest tests, clippy pedantic lints, biggest files, the spans over budget at p95). The spans come from `prw logs spans --json`: the day the daily rotation kept, read once, never the archive. Each item has its gain as a number; no number, no item (specs/watchdog.md). Once a week a model session also reads the three worst crates and writes at most 3 items.
 
+The finder's tools pass came from the maintainer's words of 2026-12-08: "an attempt at automated self-improvement".
+At the daily rotation the health loop reads the day's trace just before it moves (`board-window/src/cmds/tracefind.rs`).
+It queues at most 3 tools items, each a bug with its number. It looks at the slowest steps and the costliest kinds.
+It also looks at a step that fails twice or more for one item, and a hook that refuses five times or more.
+A title already queued is not added again. A paused Refactor finder adds nothing.
+
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. After each release
 the watchdog starts `prw-dev run systems-day` (tmux `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the

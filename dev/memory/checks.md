@@ -196,3 +196,4 @@ Rules with a code enforcer (dev-guard, the git hooks, tests, queue-add, a skill 
 | A DECISIONS Then with no title change needs no prw-dev run check | dev/memory/checks.md | prw-dev run check ran in the foreground after a Then and was stopped after 2 minutes |
 | Every pick says why it beats the other option and its downside | dev/board-window/src/cmds/mod.rs | Two picks lacked their because and their downside |
 | A topic line takes its time from date | dev/board-window/src/notetime.rs | Times in a topic file were typed by hand |
+| Before an item moves a check to the Linux cloud, run that same check once on Linux. | dev/memory/checks.md | On 2026-12-08 the cloud full check item was queued with no run on Linux. Its build found that the devboard does not build there, and main had red Linux tests since 2026-11-01. |

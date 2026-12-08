@@ -524,3 +524,117 @@ fn narrow_panes_pictures() {
         );
     }
 }
+
+fn long_rows_state() -> State {
+    let mut state = my_prs_state();
+    let data = state.my_prs.as_mut().expect("my prs");
+    let card = &mut data.band.cards[0];
+    let path = format!("src/{}bets/uploads.rs:42", "payments/voided/".repeat(5));
+    assert_eq!(path.len(), 102);
+    let ended: prw_window::myprs::FoldRow = serde_json::from_value(serde_json::json!({
+        "id": "ended", "kind": "ended", "mark": "act", "title": "1 fix session ended, 1 comment still open",
+        "body": true, "call": true, "part": "row ended",
+        "owner": {"kind": "call", "name": "you", "said": "you"},
+        "opens": {"kind": "ended", "parts": [
+            {"kind": "session", "id": "API-12-api-fix", "endedAt": "09:50"},
+            {"kind": "comment", "id": "PRRT_1", "first": null, "thread": null,
+                "place": {"text": path, "url": "https://github.example/acme/api/pull/221#discussion_r1"},
+                "mark": {"choices": r#"[{"value":"","label":"Open"},{"value":"done","label":"Done"}]"#,
+                    "label": "Open", "value": ""}},
+        ]},
+    }))
+    .expect("a fold row");
+    let rows = &mut card.fold.as_mut().expect("a fold").rows;
+    let approval = rows.pop().expect("the approval row");
+    rows.push(ended);
+    rows.push(approval);
+    card.plan = (1..=3)
+        .map(|n| {
+            let text = format!(
+                "Step {n}: Lena checks that every refund for a voided bet in the API goes back to the same account it came from"
+            );
+            serde_json::from_value(serde_json::json!({
+                "text": text, "pieces": [{"kind": "text", "text": text}], "status": "done",
+            }))
+            .expect("a plan line")
+        })
+        .collect();
+    state
+}
+
+fn painted_text_rects(shapes: &[egui::epaint::ClippedShape]) -> Vec<(String, egui::Rect)> {
+    fn walk(shape: &egui::Shape, found: &mut Vec<(String, egui::Rect)>) {
+        match shape {
+            egui::Shape::Text(text) => {
+                if !text.galley.text().trim().is_empty() {
+                    found.push((text.galley.text().to_owned(), text.visual_bounding_rect()));
+                }
+            }
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|one| walk(one, found)),
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for one in shapes {
+        walk(&one.shape, &mut found);
+    }
+    found
+}
+
+#[test]
+fn every_detail_row_ends_inside_the_panel() {
+    for width in [320.0, 480.0, 640.0] {
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(width, 1600.0))
+            .with_context_setup(crate::common::setup)
+            .build_ui_state(
+                |ui, state: &mut State| {
+                    Detail {
+                        state,
+                        view: MainView::MyPrs,
+                    }
+                    .ui(ui);
+                },
+                long_rows_state(),
+            );
+        harness.run();
+
+        let limit = width - f32::from(theme::DETAIL_PAD_X) + 0.5;
+        let mark = harness.get_by_label("Mark this comment").rect();
+        assert!(
+            mark.max.x <= limit,
+            "at {width} the picker {mark:?} ends past {limit}"
+        );
+        let mut nodes = 0;
+        for node in harness.get_all(egui_kittest::kittest::by()) {
+            if node.accesskit_node().bounding_box().is_none() {
+                continue;
+            }
+            let rect = node.rect();
+            let role = node.accesskit_node().role();
+            if role == Role::Window {
+                continue;
+            }
+            nodes += 1;
+            assert!(
+                rect.max.x <= limit,
+                "at {width} the node {:?} '{}' {rect:?} ends past {limit}",
+                role,
+                node.accesskit_node().label().unwrap_or_default()
+            );
+        }
+        assert!(nodes > 0);
+        for (text, rect) in painted_text_rects(&harness.output().shapes) {
+            assert!(
+                rect.max.x <= limit,
+                "at {width} the text '{text}' {rect:?} ends past {limit}"
+            );
+        }
+        assert!(
+            painted_text_rects(&harness.output().shapes)
+                .iter()
+                .any(|(text, _)| text == "a teammate"),
+            "at {width} the owner column does not show 'a teammate'"
+        );
+    }
+}

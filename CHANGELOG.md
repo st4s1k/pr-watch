@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A comment with a long file path stays inside the Detail
+
+- **Fixed** On My PRs, a comment whose file path fills its row puts the `Mark this comment` picker on the next row.
+  Before, the picker ran past the panel's edge, and every row under it was cut.
+
 ### Docs match the app again
 
 - **Fixed** Updated the docs to match the PR Watch window. Settings opens with the gear and saves each change at once. Usage is its own window. The bars, panels and menu-bar panel are described as they are now.

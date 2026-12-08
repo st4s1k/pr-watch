@@ -86,7 +86,7 @@ impl Diagram<'_> {
         for arrow in &picture.arrows {
             if let Some(label) = &arrow.label {
                 let ink = if arrow.mark == ArrowMark::Off {
-                    t.text.gamma_multiply(theme::MAP_LABEL_OFF)
+                    t.faint
                 } else {
                     t.text
                 };
@@ -262,11 +262,8 @@ impl Diagram<'_> {
         let rect = place.rect(one.x, one.y, one.w, one.h);
         let radius = place.len(theme::MAP_CORNER);
         let lit = Self::lit(t, one, tone);
-        let fade = if one.mark == BoxMark::Off {
-            theme::MAP_OFF
-        } else {
-            1.0
-        };
+        let off = one.mark == BoxMark::Off;
+        let fade = if off { theme::MAP_OFF } else { 1.0 };
         let stroke = Stroke::new(place.len(lit.width).max(1.0), lit.edge.gamma_multiply(fade));
         painter.rect_filled(rect, radius, lit.fill.gamma_multiply(fade));
         if lit.dashed {
@@ -290,8 +287,8 @@ impl Diagram<'_> {
         }
         let text =
             |painter: &egui::Painter, font: FontId, words: &str, x: f32, y: f32, ink: Color32| {
-                let galley =
-                    painter.layout_no_wrap(words.to_string(), font, ink.gamma_multiply(fade));
+                let ink = if off { t.faint } else { ink };
+                let galley = painter.layout_no_wrap(words.to_string(), font, ink);
                 let top = place.at(one.x + x, one.y + y).y - galley.size().y * BASELINE;
                 painter.galley(Pos2::new(place.at(one.x + x, one.y).x, top), galley, ink);
             };

@@ -337,6 +337,43 @@ mod style_sheets {
     }
 
     #[test]
+    fn stages_map_off_path_text_holds_contrast_in_every_theme() {
+        let picture: prw_window::stages::Picture = serde_json::from_str(
+            r#"{"view": [0, 0, 320, 120],
+                "boxes": [{"id": "a", "x": 10, "y": 20, "w": 140, "h": 80,
+                           "title": "Skipped step", "notes": ["not taken"], "mark": "off"}],
+                "arrows": [{"points": [[150, 60], [300, 60]], "mark": "off",
+                            "label": {"x": 225, "y": 50, "anchor": "middle", "lines": ["never"]}}]}"#,
+        )
+        .expect("a valid picture");
+        for scheme in Scheme::ALL {
+            let picture = picture.clone();
+            let failures = guard::failures_in(
+                scheme,
+                "stages-map",
+                "Normal",
+                painted::Draw(Box::new(move |ui| {
+                    ui.allocate_ui(eframe::egui::vec2(400.0, 220.0), |ui| {
+                        let mut zoom = prw_window::stages::Zoom::default();
+                        prw_window::stagesdiagram::Diagram {
+                            picture: &picture,
+                            zoom: &mut zoom,
+                        }
+                        .ui(ui);
+                    });
+                })),
+            );
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
+            let t = &scheme.palette;
+            assert!(
+                prw_ui::theme::contrast(t.faint, t.bg) < prw_ui::theme::contrast(t.text, t.bg),
+                "{}: off-path text stays quieter than the active steps",
+                scheme.name
+            );
+        }
+    }
+
+    #[test]
     fn guard_checks_every_framed_button_sheet_and_lists_no_combobox() {
         assert!(
             !guard::box_button_components().contains(&"dropdown"),

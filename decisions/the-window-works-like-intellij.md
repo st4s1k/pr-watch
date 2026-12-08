@@ -34,3 +34,9 @@ Then (2026-11-26, popups): Settings, Welcome and Usage open as an egui::Modal in
 Then (2026-11-30, review-queue): the Review queue stays a right tool panel. It opens by default on PR reviews, and a
 queue item in the status bar opens it too. Why: every queue task works there and it drags like every tool. IntelliJ
 keeps such lists in tool windows, and a queue on each view would add a new look and code.
+
+Then (2026-12-08, details-view): PR reviews has Detail too. A click on a teammate's PR row, or on a Review queue
+row, shows that PR in Detail, as a click does on My PRs. The card under a PR reviews row goes, and its parts move
+into Detail. The Review queue still opens first on PR reviews. Detail and the queue share one place and swap, as
+Repos does. Why: on 2026-12-06 the maintainer asked for one Details view for any clicked item, on all three views.
+Dev chat pick, maintainer away, topic details-view.

@@ -1071,7 +1071,7 @@ mod pushes {
         use std::path::Path;
         use std::time::Duration;
 
-        use common::ghworld::{answer, mine, open_prs, open_prs_with};
+        use common::ghworld::{base_tip, mine, open_prs, open_prs_with};
         use common::gitworld::{git, kept, remote, Remote, BRANCH};
         use common::server::Server;
         use common::{wait, World, PRW};
@@ -1115,11 +1115,7 @@ mod pushes {
                     mine(167, (&remote.head, BRANCH, "main"), "behind"),
                     mine(169, (&other, OTHER, "main"), "behind"),
                 ],
-                vec![answer(
-                    &["api", "repos/acme/orders/branches/main"],
-                    &[],
-                    &json!({"sha": "mainsha1234"}).to_string(),
-                )],
+                vec![base_tip("mainsha1234")],
             );
             (remote, other)
         }

@@ -1,10 +1,9 @@
 use super::*;
-use crate::answer::Pull;
+use prw_core::githost::remotepr::RemotePr;
 use serde_json::{json, Value};
 
-fn pull(fields: &Value) -> Pull {
-    let mut node: Value =
-        serde_json::from_str(include_str!("../read/tests/node.json")).expect("the node");
+fn pull(fields: &Value) -> RemotePr {
+    let mut node = testkit::Whole::pr();
     for list in ["comments", "reviews", "reviewThreads"] {
         node[list] = json!({"totalCount": 0, "nodes": []});
     }
@@ -17,7 +16,7 @@ fn pull(fields: &Value) -> Pull {
             .collect();
         node[name] = counted(&nodes);
     }
-    Pull::read(&node).expect("a whole node")
+    RemotePr::read(&node).expect("a whole node")
 }
 
 fn counted(nodes: &[Value]) -> Value {
@@ -69,7 +68,7 @@ fn filled(list: &str, given: &Value) -> Value {
     }
 }
 
-fn conversation(pull: &Pull) -> Conversation<'_> {
+fn conversation(pull: &RemotePr) -> Conversation<'_> {
     Conversation::of(&pull.talk, &pull.review_threads.nodes, "me")
 }
 

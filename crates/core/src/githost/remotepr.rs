@@ -1,9 +1,7 @@
-use prw_core::github::Page;
+use crate::githost::Page;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
-
-pub const AUTHOR: &str = "author { login __typename ... on User { name } }";
 
 #[derive(Default)]
 enum MaybeName {
@@ -300,41 +298,6 @@ impl Talk {
     }
 }
 
-#[derive(Deserialize)]
-struct Answer {
-    data: Data,
-}
-
-#[derive(Deserialize)]
-struct Data {
-    repository: Batch,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Batch {
-    #[serde(deserialize_with = "Option::deserialize")]
-    default_branch_ref: Option<Branch>,
-    #[serde(flatten)]
-    pulls: serde_json::Map<String, Value>,
-}
-
-impl Batch {
-    pub fn read(answer: &str) -> Result<Batch, serde_json::Error> {
-        serde_json::from_str::<Answer>(answer).map(|answer| answer.data.repository)
-    }
-
-    pub fn main(&self) -> &str {
-        self.default_branch_ref
-            .as_ref()
-            .map_or("", |branch| &branch.name)
-    }
-
-    pub fn node(&self, number: prw_types::PrNumber) -> Option<&Value> {
-        self.pulls.get(&format!("pr{number}"))
-    }
-}
-
 #[derive(Debug, Deserialize)]
 pub struct Rollup {
     pub contexts: Page<Context>,
@@ -361,7 +324,7 @@ pub struct PullFlags {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Pull {
+pub struct RemotePr {
     pub number: prw_types::PrNumber,
     pub title: String,
     pub body: String,
@@ -396,9 +359,9 @@ pub struct Pull {
     pub commits: Page<HeadCommit>,
 }
 
-impl Pull {
-    pub fn read(node: &Value) -> Result<Pull, serde_json::Error> {
-        let pull = Pull::deserialize(node)?;
+impl RemotePr {
+    pub fn read(node: &Value) -> Result<RemotePr, serde_json::Error> {
+        let pull = RemotePr::deserialize(node)?;
         if pull.head_ref_oid.is_empty() {
             return Err(serde_json::Error::custom("no head"));
         }

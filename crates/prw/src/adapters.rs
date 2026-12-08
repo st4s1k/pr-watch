@@ -11,6 +11,7 @@ use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
@@ -92,6 +93,10 @@ impl Adapters {
 
     pub fn git_or(&self) -> Result<&dyn Git, &str> {
         self.git_cli().map(|git| git as &dyn Git)
+    }
+
+    pub fn host(&self) -> Option<&dyn GitHost> {
+        self.github().ok().map(|gh| &**gh as &dyn GitHost)
     }
 
     pub fn reads(&self) -> Option<&dyn PrReads> {

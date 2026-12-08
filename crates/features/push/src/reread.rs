@@ -1,6 +1,5 @@
 use prw_core::prreads::PrReads;
 use prw_core::HostError as Failed;
-use prw_pr::answer::Talk;
 use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
 use prw_store::keep::{Reply, Say};
@@ -79,14 +78,10 @@ fn conversation(
     thread: &Thread,
     reply: &Reply,
 ) -> Result<Result<Said, Unsaid>, Error> {
-    let again = match reads.pr_fields(repo, number, &Conversation::fields()) {
+    let talk = match reads.talk(repo, number) {
         Err(Failed::NoNode(_)) => return Ok(Err(Unsaid::Gone(GONE))),
-        found => ask(found)?,
+        found => found?,
     };
-    let talk = Talk::read(&again).map_err(|why| Failed::Json {
-        step: "the PR's comments are not read",
-        why,
-    })?;
     let bodies = talk.comments.nodes.iter().map(|c| c.body.as_str());
     if holds_marker(bodies, reply.id) {
         return Ok(Err(Unsaid::There));

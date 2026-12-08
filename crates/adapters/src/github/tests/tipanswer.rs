@@ -1,0 +1,31 @@
+use proptest::prelude::*;
+use prw_types::CommitSha;
+use serde_json::json;
+use testkit::Whole;
+
+use super::TipAnswer;
+use crate::github::compareanswer::CompareAnswer;
+
+fn names() -> Vec<String> {
+    vec!["main".into()]
+}
+
+fn tip() -> Whole {
+    Whole::of(json!({"data": {"repository": {"b0": {"target": {"oid": "aaaa1111234"}}}}}))
+}
+
+proptest! {
+    #[test]
+    fn broken_tips_are_an_error_or_the_whole_sha(text in tip().broken()) {
+        let read = TipAnswer::read(&text, &names())
+            .ok()
+            .and_then(|mut all| all.remove(0).result.ok().flatten());
+        prop_assert!(read.is_none() || read.as_ref().map(CommitSha::as_str) == Some("aaaa1111234"), "{read:?} from {text:?}");
+    }
+}
+
+#[test]
+fn an_empty_answer_is_neither_a_compare_nor_a_tip() {
+    assert!(CompareAnswer::read("").is_err());
+    assert!(TipAnswer::read("", &names()).is_err());
+}

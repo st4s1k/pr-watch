@@ -153,6 +153,14 @@ pub fn answer(args: &[&str], has: &[&str], stdout: &str) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
 
+pub fn base_tip(sha: &str) -> Value {
+    answer(
+        &["api", "graphql"],
+        &["ref(qualifiedName"],
+        &json!({"data": {"repository": {"b0": {"target": {"oid": sha}}}}}).to_string(),
+    )
+}
+
 pub fn main_checks(conclusion: &str) -> Value {
     commit_checks(
         "main",

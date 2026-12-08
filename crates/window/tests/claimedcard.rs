@@ -42,10 +42,10 @@ fn claimed_card_disables_switches_hides_acts_and_asks_on_claim() {
 
     let cards = &harness.state().state.my_prs.as_ref().unwrap().band.cards;
     assert_eq!(
-        cards[0].second_line(),
-        "API-12 · api · 142 lines · 1 h · claimed by ORD-034-orders"
+        cards[0].second_line(false),
+        "API-12 · 142 lines · 1 h · claimed by ORD-034-orders"
     );
-    assert_eq!(cards[1].second_line(), "API-15 · api · 52 lines · 4 h");
+    assert_eq!(cards[1].second_line(false), "API-15 · 52 lines · 4 h");
 
     harness
         .get_by_role_and_label(egui::Role::Button, "Retry upload on timeout")

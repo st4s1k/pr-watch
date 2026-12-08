@@ -923,7 +923,7 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
         );
     harness.run_steps(2);
 
-    harness.get_by_label("#42 ↗").click();
+    harness.get_by_label("repo #42 ↗").click();
     harness.step();
     let opened_urls: Vec<egui::OpenUrl> = harness
         .output()
@@ -938,11 +938,11 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
     assert_eq!(
         opened_urls,
         vec![egui::OpenUrl::new_tab(expected_url)],
-        "clicking #42 ↗ on a My PRs row must open card.url in a new tab"
+        "clicking repo #42 ↗ on a My PRs row must open card.url in a new tab"
     );
     assert!(
         harness.state().selected.is_none(),
-        "clicking #42 ↗ must not select the row"
+        "clicking repo #42 ↗ must not select the row"
     );
 
     harness.get_by_label("Retry upload on timeout").click();
@@ -955,7 +955,7 @@ fn clicking_the_pr_number_link_on_a_row_opens_its_url_without_selecting_the_row(
         .any(|cmd| matches!(cmd, egui::OutputCommand::OpenUrl(_)));
     assert!(
         !has_open_url,
-        "clicking the row outside #42 ↗ must not open a URL"
+        "clicking the row outside repo #42 ↗ must not open a URL"
     );
     assert_eq!(
         harness.state().selected.as_deref(),
@@ -2740,13 +2740,13 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
             state,
         );
     list_harness.run_steps(2);
-    let x_flat = list_harness.get_by_label("#219 ↗").rect().left();
-    let x_story = list_harness.get_by_label("#243 ↗").rect().left();
-    let x_sub = list_harness.get_by_label("#241 ↗").rect().left();
+    let x_flat = list_harness.get_by_label("api #219 ↗").rect().left();
+    let x_story = list_harness.get_by_label("api #243 ↗").rect().left();
+    let x_sub = list_harness.get_by_label("api #241 ↗").rect().left();
     assert!((x_story - x_flat - theme::TREE_STEP).abs() < f32::EPSILON);
     assert!((x_sub - x_story - theme::TREE_STEP).abs() < f32::EPSILON);
     assert!(
-        list_harness.query_by_label("#245 ↗").is_some(),
+        list_harness.query_by_label("api #245 ↗").is_some(),
         "a subtask starts open"
     );
     list_harness
@@ -2756,7 +2756,7 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
         .click();
     list_harness.run_steps(2);
     assert!(
-        list_harness.query_by_label("#245 ↗").is_none(),
+        list_harness.query_by_label("api #245 ↗").is_none(),
         "clicking an open subtask hides its PR"
     );
     list_harness
@@ -2766,7 +2766,7 @@ fn an_open_story_draws_a_tree_line_stubs_and_corner_with_subtask_prs_one_level_i
         .click();
     list_harness.run_steps(2);
     assert!(
-        list_harness.query_by_label("#245 ↗").is_some(),
+        list_harness.query_by_label("api #245 ↗").is_some(),
         "clicking it again shows its PR"
     );
 }
@@ -2815,10 +2815,10 @@ fn a_ticket_with_one_pr_is_a_plain_card_and_no_ticket_is_a_fold() {
     list_harness.run_steps(2);
     let texts = painted_texts(&list_harness);
     assert!(
-        texts
+        !texts
             .iter()
             .any(|text| text.galley.text().starts_with("API-3 · ")),
-        "line 2 keeps the ticket key on #230"
+        "line 2 of #230 leaves the ticket key to its group title"
     );
 }
 
@@ -3242,7 +3242,7 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
         );
     harness.run_steps(2);
 
-    let level1: Vec<f32> = ["#243 ↗", "#231 ↗", "#88 ↗", "#230 ↗"]
+    let level1: Vec<f32> = ["api #243 ↗", "api #231 ↗", "web #88 ↗", "api #230 ↗"]
         .iter()
         .map(|number| harness.get_by_label(number).rect().left())
         .collect();
@@ -3252,7 +3252,7 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
             .all(|pair| (pair[0] - pair[1]).abs() < f32::EPSILON),
         "level-1 PR numbers share one left edge: {level1:?}"
     );
-    let level2: Vec<f32> = ["#241 ↗", "#244 ↗", "#242 ↗"]
+    let level2: Vec<f32> = ["api #241 ↗", "api #244 ↗", "api #242 ↗"]
         .iter()
         .map(|number| harness.get_by_label(number).rect().left())
         .collect();
@@ -3263,7 +3263,7 @@ fn the_pr_numbers_stand_first_in_one_column_across_the_cards() {
         "subtask PR numbers share one left edge: {level2:?}"
     );
     assert!((level2[0] - level1[0] - theme::TREE_STEP).abs() < f32::EPSILON);
-    let flat = harness.get_by_label("#219 ↗").rect().left();
+    let flat = harness.get_by_label("api #219 ↗").rect().left();
     assert!((level1[0] - flat - theme::TREE_STEP).abs() < f32::EPSILON);
     assert!(
         flat < 60.0,
@@ -3542,7 +3542,7 @@ fn a_card_with_no_hint_adds_no_line_to_detail() {
 }
 
 #[test]
-fn a_card_with_no_ticket_says_no_subtask() {
+fn a_second_line_drops_the_repo_and_a_grouped_key() {
     let card = |ticket: Option<&str>| Card {
         repo: "accounts".into(),
         lines: Some(41),
@@ -3550,14 +3550,13 @@ fn a_card_with_no_ticket_says_no_subtask() {
         ticket: ticket.map(str::to_string),
         ..Card::default()
     };
+    assert_eq!(card(None).second_line(false), "no subtask · 41 lines · 2 d");
     assert_eq!(
-        card(None).second_line(),
-        "no subtask · accounts · 41 lines · 2 d"
+        card(Some("API-5850")).second_line(false),
+        "API-5850 · 41 lines · 2 d"
     );
-    assert_eq!(
-        card(Some("API-5850")).second_line(),
-        "API-5850 · accounts · 41 lines · 2 d"
-    );
+    assert_eq!(card(None).second_line(true), "41 lines · 2 d");
+    assert_eq!(card(Some("API-5850")).second_line(true), "41 lines · 2 d");
 }
 
 #[test]
@@ -3684,4 +3683,39 @@ fn reviewers_row_picture() {
 #[test]
 fn reviewers_add_picture() {
     reviewers_picture("reviewers-add.png", true);
+}
+
+#[test]
+fn a_row_number_link_names_its_repo() {
+    let card = Card {
+        repo: "ledger".into(),
+        number: prw_types::PrNumber::new(203),
+        url: "https://github.com/org/ledger/pull/203".into(),
+        ..calm_card("Set the pool timeouts")
+    };
+    let expected_url = card.url.clone();
+    let mut data = calm_world(&card.title);
+    data.band.cards = vec![card];
+    let mut state = State::new();
+    state.my_prs = Some(data);
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(720.0, 200.0))
+        .with_context_setup(crate::common::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                List { state }.ui(ui);
+            },
+            state,
+        );
+    harness.run_steps(2);
+
+    harness.get_by_label("ledger #203 ↗").click();
+    harness.step();
+    let opened = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .any(|cmd| *cmd == egui::OutputCommand::OpenUrl(egui::OpenUrl::new_tab(&expected_url)));
+    assert!(opened, "the link opens the PR's URL");
 }

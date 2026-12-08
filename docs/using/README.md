@@ -39,7 +39,7 @@ anywhere else on a row, Enter or Space too, opens its one **card** under it. A s
 is 26 px tall, indented one step under its group or section. Sub-lines sit under the ticket's key in 12 px text on 22 px
 rows. Tree guides join tickets to their status group, and sub-lines or subtasks to their ticket. The last child has a
 round corner. Sections draw no guide under their chevron, so tickets directly under a section have none. A subtask with PRs
-opens to a row per PR, open ones first, such as *"PR #194"* and *"PR #197 · merged"*. Status, points and priority stand
+opens to a row per PR, open ones first, such as *"trading #194"* and *"trading #197 · merged"*. Status, points and priority stand
 in columns at the right: the priority as its mark, its word on hover; the points as a number in a small tag; the status only
 when it differs from its fold. A line PR Watch's session holds
 also has a small line under the owner line: working or idle, what the session waits for, and its runs

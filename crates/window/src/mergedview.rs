@@ -97,7 +97,58 @@ impl MergedView<'_> {
 
     fn heading(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
         let t = theme::tokens(ui.ctx());
-        let mut go = None;
+        let narrow = ui.available_width() < theme::ROW_BREAK;
+        let shown = Frame::new()
+            .fill(t.head)
+            .inner_margin(Margin::symmetric(theme::PAD_MARGIN, theme::NO_MARGIN))
+            .show(ui, |ui| {
+                ui.set_min_width(ui.available_width());
+                ui.set_min_height(theme::HEAD_ROW);
+                if narrow {
+                    self.heading_over_links(ui, count)
+                } else {
+                    self.heading_beside_links(ui, count)
+                }
+            });
+        let rect = shown.response.rect;
+        ui.painter().hline(
+            rect.x_range(),
+            rect.top(),
+            egui::Stroke::new(theme::KIT_STROKE, t.edge),
+        );
+        shown.inner
+    }
+
+    fn heading_beside_links(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
+        Sides::new()
+            .shrink_left()
+            .show(
+                ui,
+                |ui| self.title_words(ui, count),
+                |ui| {
+                    let clear = self.clear_link(ui);
+                    self.branches_link(ui).or(clear)
+                },
+            )
+            .1
+    }
+
+    fn heading_over_links(&self, ui: &mut Ui, count: usize) -> Option<MergedGo> {
+        ui.horizontal(|ui| {
+            ui.set_min_height(theme::HEAD_ROW);
+            self.title_words(ui, count);
+        });
+        ui.horizontal(|ui| {
+            ui.set_min_height(theme::HEAD_ROW);
+            ui.add_space(theme::ICON + theme::SMALL_GAP);
+            let branches = self.branches_link(ui);
+            self.clear_link(ui).or(branches)
+        })
+        .inner
+    }
+
+    fn title_words(&self, ui: &mut Ui, count: usize) {
+        let t = theme::tokens(ui.ctx());
         let mut job = LayoutJob::default();
         job.append(
             &self.list.heading,
@@ -109,59 +160,37 @@ impl MergedView<'_> {
             0.0,
             TextFormat::simple(theme::regular(theme::BODY), t.muted),
         );
-        let shown = Frame::new()
-            .fill(t.head)
-            .inner_margin(Margin::symmetric(theme::PAD_MARGIN, theme::NO_MARGIN))
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                ui.set_min_height(theme::HEAD_ROW);
-                Sides::new().shrink_left().show(
-                    ui,
-                    |ui| {
-                        ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
-                        ui.add(Icon::Merge.image(theme::ICON).tint(t.violet));
-                        let heading = ui.add(Label::new(job).truncate());
-                        heading.widget_info(|| {
-                            WidgetInfo::labeled(
-                                Role::Heading,
-                                true,
-                                format!("{} {count}", self.list.heading),
-                            )
-                        });
-                    },
-                    |ui| {
-                        if widgets::link(ui, "Clear all", false)
-                            .on_hover_text(
-                                "Takes them all off this page; nothing changes on GitHub",
-                            )
-                            .clicked()
-                        {
-                            go = Some(MergedGo::Clear(self.which));
-                        }
-                        if self.list.bulk.is_some() {
-                            let running = self.state.is_deleting_all(self.which);
-                            let words = if running {
-                                "Deleting\u{2026}"
-                            } else {
-                                "Delete merged branches\u{2026}"
-                            };
-                            let bulk = ui
-                                .add_enabled_ui(!running, |ui| widgets::link(ui, words, false))
-                                .inner;
-                            if bulk.clicked() {
-                                go = Some(MergedGo::Branches(self.which));
-                            }
-                        }
-                    },
-                );
-            });
-        let rect = shown.response.rect;
-        ui.painter().hline(
-            rect.x_range(),
-            rect.top(),
-            egui::Stroke::new(theme::KIT_STROKE, t.edge),
-        );
-        go
+        ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+        ui.add(Icon::Merge.image(theme::ICON).tint(t.violet));
+        let heading = ui.add(Label::new(job).truncate());
+        heading.widget_info(|| {
+            WidgetInfo::labeled(
+                Role::Heading,
+                true,
+                format!("{} {count}", self.list.heading),
+            )
+        });
+    }
+
+    fn clear_link(&self, ui: &mut Ui) -> Option<MergedGo> {
+        widgets::link(ui, "Clear all", false)
+            .on_hover_text("Takes them all off this page; nothing changes on GitHub")
+            .clicked()
+            .then_some(MergedGo::Clear(self.which))
+    }
+
+    fn branches_link(&self, ui: &mut Ui) -> Option<MergedGo> {
+        self.list.bulk.as_ref()?;
+        let running = self.state.is_deleting_all(self.which);
+        let words = if running {
+            "Deleting\u{2026}"
+        } else {
+            "Delete merged branches\u{2026}"
+        };
+        let bulk = ui
+            .add_enabled_ui(!running, |ui| widgets::link(ui, words, false))
+            .inner;
+        bulk.clicked().then_some(MergedGo::Branches(self.which))
     }
 
     fn row(&self, ui: &mut Ui, row: &MergedRow) -> Option<MergedGo> {

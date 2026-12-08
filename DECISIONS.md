@@ -432,7 +432,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[My tickets' heading shows the read time in its own line; Add a decision lives in the side column (2026-10-24).](decisions/my-tickets-heading-shows-the-read-time-in-its-own.md)** — 2026-10-24
 - **[Releases ship with no SonarQube issues: clean as you code; the after-release scan is the net (2026-10-24).](decisions/releases-ship-with-no-sonarqube-issues-clean-as.md)** — 2026-10-24
 - **[Each release is scanned by SonarQube after it ships; new reliability and security issues become bug items (2026-10-24).](decisions/each-release-is-scanned-by-sonarqube-after-it.md)** — 2026-10-24
-- **[Each runner picks one source: subscription, API credit, cloud or Antigravity; a master switch each for API credit, cloud and Antigravity (2026-10-25).](decisions/each-runner-picks-one-source-subscription-api.md)** — 2026-10-25
+- **[Each runner and job runs on Order or one source, and every source has its own switch (2026-10-25, updated 2026-12-08).](decisions/each-runner-picks-one-source-subscription-api.md)** — 2026-10-25
 - **[A dev board card's status stays on its title line when it is open (2026-10-25).](decisions/a-dev-board-cards-status-stays-on-its-title-line.md)** — 2026-10-25
 - **[Each dev board lane is one box, its name and counts in the top border (2026-10-25).](decisions/each-dev-board-lane-is-one-box-its-name-and-counts.md)** — 2026-10-25
 - **[A band has no line under its chevron (2026-10-25).](decisions/a-band-has-no-line-under-its-chevron.md)** — 2026-10-25

@@ -5,7 +5,7 @@ section: how-we-build
 state: in force
 ---
 
-# Each runner picks one source: subscription, API credit, cloud or Antigravity; a master switch each for API credit, cloud and Antigravity (2026-10-25).
+# Each runner and job runs on Order or one source, and every source has its own switch (2026-10-25, updated 2026-12-08).
 
 On the dev board's SETTINGS card the switch is the first line in each runner's
 box, above plan and build. It sits there since it covers all that runner's sessions. A runner uses the API key only
@@ -170,3 +170,6 @@ Then (2026-12-05, 02:12): Antigravity is a provider equal to Claude, and every s
 Then (2026-12-05): a runner or job held to one source waits while that source is out or off. It runs on no other source in that time. Only "Order" falls back, down its steps to the subscription. This replaces the fallback of a held row from 2026-11-08, 02:14. Why: a hold then means what it says, and "Order" already gives the fallback the maintainer asked for, by quiz [source-pin-1] on 2026-12-05. The cost is that a held row stops while its source is out, up to 5 hours for Gemini.
 
 Then (2026-12-07): every place names an Antigravity source by its full name, the same words as the Source dropdown, such as "Antigravity Claude subscription refused, rate limit". Was: the Antigravity row and the header cut "Antigravity " off, so the Antigravity Claude pool read "Claude subscription", the label of the Claude Code subscription. Why: the dev chat misread it on 2026-12-07, and the maintainer picked the full name at 15:39 ([agy-names-1]). The cost is that each line is 12 characters longer and repeats the row's name.
+
+Then (2026-12-08). Every source has its own switch, six in all. They replace the master switches for API credit and Antigravity. A table at the top of the Sources card holds them, on the Plan table's grid. Each row has the switch, the source's name and its note, in the order of the Source dropdown. Billing stays on the row of Claude API credit. No session or job runs on a source that is off, and that source fades in the Plan and Build tables. Claude subscription gets a switch too. While it is on, an order still ends on it. While it is off, an Order runner waits like a held runner and reads the switches at each look. With every source off nothing runs, and the doctors of the watchdog wait too. Antigravity Claude API starts off, because `agy` takes no Claude key. A step in the Plan and Build tables shows its source as plain text. Add step lists only the sources that are not in its table, and it hides when none is left. Why: on 2026-12-08 the maintainer asked for a switch per source and a faded row for a source that is off. They also asked that Add step offer only the missing sources (topic source-toggles). The dev chat picked the table, the fallback, the doctors and the default of Antigravity Claude API while the maintainer was away.
+Was: Each runner picks one source: subscription, API credit, cloud or Antigravity; a master switch each for API credit, cloud and Antigravity (2026-10-25).

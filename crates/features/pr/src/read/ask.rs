@@ -1,26 +1,79 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use prw_core::process::Failed;
-use prw_core::prreads::PrReads;
-use prw_types::prkey::PrNumber;
+use crate::check::Call;
+use crate::Error;
+use prw_core::githost::GitHost;
+use prw_core::HostError;
+use prw_types::clock;
 use prw_types::settings::Repo;
 
-use super::query::Query;
-
-pub(super) enum Ask {
-    Open,
-    Batch(Vec<PrNumber>),
-    Tip(String),
-    Compare { tip: String, head: String },
+pub(super) struct Ask<'a> {
+    host: &'a dyn GitHost,
+    repo: &'a Repo,
+    limit: Duration,
+    began: Instant,
+    calls: Vec<Call>,
 }
 
-impl Ask {
-    pub fn of(&self, reads: &dyn PrReads, repo: &Repo, left: Duration) -> Result<String, Failed> {
-        match self {
-            Ask::Open => reads.open_numbers(repo, left),
-            Ask::Batch(numbers) => reads.pr_batch(repo, &Query::of(numbers).text(), left),
-            Ask::Tip(branch) => reads.branch_tip(repo, branch, left),
-            Ask::Compare { tip, head } => reads.compare_heads(repo, tip, head, left),
+impl<'a> Ask<'a> {
+    pub fn new(host: &'a dyn GitHost, repo: &'a Repo, limit: Duration) -> Ask<'a> {
+        Ask {
+            host,
+            repo,
+            limit,
+            began: clock::begin(),
+            calls: Vec::new(),
         }
+    }
+
+    pub fn timed<T>(
+        &mut self,
+        name: String,
+        read: impl FnOnce(&dyn GitHost, &Repo, Duration) -> Result<T, HostError>,
+    ) -> Result<T, Error> {
+        let left = self.limit.saturating_sub(self.began.elapsed());
+        let start = clock::wall_ms();
+        let answer = read(self.host, self.repo, left);
+        self.calls.push(Call {
+            name,
+            start,
+            end: clock::wall_ms(),
+            tries: 1,
+        });
+        answer.map_err(|error| self.failed(error))
+    }
+
+    fn failed(&self, error: HostError) -> Error {
+        let repo = self.repo.name.to_string();
+        match error {
+            HostError::TimedOut => Error::TimedOut {
+                repo,
+                limit: limit_text(self.limit),
+            },
+            HostError::Garbled { why, .. } => Error::NoJson { repo, why },
+            other @ (HostError::NoProgram
+            | HostError::NoNode(_)
+            | HostError::Gone(_)
+            | HostError::NotModified(_)
+            | HostError::Said(_)
+            | HostError::NotJson
+            | HostError::Json { .. }) => Error::Failed {
+                repo,
+                why: other.to_string(),
+            },
+        }
+    }
+
+    pub fn into_calls(self) -> Vec<Call> {
+        self.calls
+    }
+}
+
+fn limit_text(limit: Duration) -> String {
+    let secs = limit.as_secs();
+    if secs.is_multiple_of(60) {
+        format!("{} min", secs / 60)
+    } else {
+        format!("{secs} s")
     }
 }

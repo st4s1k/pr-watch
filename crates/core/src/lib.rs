@@ -14,7 +14,6 @@ mod filelockerror;
 pub mod git;
 pub mod giterror;
 pub mod githost;
-pub mod github;
 pub mod here;
 mod hereerror;
 pub mod hosterror;

@@ -5,10 +5,9 @@ use super::state::StateAnswer;
 use super::threads::{ThreadAnswer, THREADS};
 use super::{GhCli, REPLY};
 use prw_core::githost::{
-    CommitAuthor, Edit, Facts, GitHost, Inline, MergeMethod, PrState, ReviewEvent, Standing,
-    Thread, Why, Wrote,
+    CommitAuthor, Edit, Facts, GitHost, Inline, MergeMethod, Note, Outdated, PrState, ReviewEvent,
+    Standing, Thread, Why, Wrote,
 };
-use prw_core::github::Outdated;
 use prw_core::HostError as Error;
 use prw_types::commitsha::CommitSha;
 use prw_types::footer::Footer;
@@ -169,11 +168,17 @@ impl GithubPr<'_> {
             why,
         })?;
         let nodes = data["data"]["repository"]["pullRequest"]["comments"]["nodes"].as_array();
-        self.fold(Outdated::ids(
-            nodes.map_or(&[], Vec::as_slice),
-            me.as_str(),
-            true,
-        ))
+        let notes: Vec<Note<'_>> = nodes
+            .into_iter()
+            .flatten()
+            .map(|node| Note {
+                id: node["id"].as_str().unwrap_or_default(),
+                by: node["author"]["login"].as_str().unwrap_or_default(),
+                body: node["body"].as_str().unwrap_or_default(),
+                hidden: node["isMinimized"] == true,
+            })
+            .collect();
+        self.fold(Outdated::ids(&notes, me.as_str(), true))
     }
 
     pub(super) fn fold_old_reviews(&self, lock: &str) -> Result<(), Error> {

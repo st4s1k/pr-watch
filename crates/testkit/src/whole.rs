@@ -30,6 +30,11 @@ impl Whole {
         }
     }
 
+    pub fn pr() -> Value {
+        serde_json::from_str(include_str!("pr.json"))
+            .unwrap_or_else(|why| panic!("the PR fixture: {why}"))
+    }
+
     pub fn line(text: &str) -> Whole {
         Whole {
             text: text.into(),

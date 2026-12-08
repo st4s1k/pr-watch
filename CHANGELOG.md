@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The check reads its PRs, base tips and compares through the git host port
+
+- **Changed** Nothing changes for you, only fewer calls. The check reads the tips of all base branches in one call,
+  where it made one call for each PR of yours. Its list of calls shows that call as one row, such as `main base`.
+
 ### The conflict pass compares with main once a PR's parent merged
 
 - **Fixed** A conflict pass on a PR whose parent PR merged and whose base branch was deleted now compares the PR with

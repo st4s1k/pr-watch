@@ -1,6 +1,6 @@
 use prw_core::branches::MockBranches;
 use prw_core::environment::Environment;
-use prw_core::process::Failed;
+use prw_core::githost::Compared;
 use prw_core::prreads::MockPrReads;
 use prw_core::HostError;
 use prw_types::reponame::RepoName;
@@ -56,15 +56,16 @@ fn files(branches: &mut MockBranches, tags: &'static [(&'static str, &'static st
         });
 }
 
-fn compares(reads: &mut MockPrReads, behind: &'static [(&'static str, u64)]) {
-    reads
-        .expect_compare_heads()
-        .returning(
-            move |_, _, head, _| match behind.iter().find(|(tag, _)| *tag == head) {
-                Some((_, behind)) => Ok(format!(r#"{{"behind":{behind},"base":"b"}}"#)),
-                None => Err(Failed::Said("no such revision".into())),
-            },
-        );
+fn compares(reads: &mut MockPrReads, behind: &'static [(&'static str, u32)]) {
+    reads.expect_behind().returning(move |_, _, head, _| {
+        match behind.iter().find(|(tag, _)| *tag == head) {
+            Some((_, behind)) => Ok(Compared {
+                behind: *behind,
+                base: "abcdef1".parse().unwrap(),
+            }),
+            None => Err(HostError::Said("no such revision".into())),
+        }
+    });
 }
 
 fn states(deploys: &Deploys, key: &str) -> Vec<(String, String)> {

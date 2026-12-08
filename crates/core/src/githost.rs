@@ -1,10 +1,17 @@
 mod commitauthor;
+mod compared;
 mod edit;
 mod facts;
 mod inline;
+mod keyed;
 mod mergedreview;
 mod mergemethod;
+mod note;
+mod outdated;
+mod page;
+mod prbatch;
 mod prstate;
+pub mod remotepr;
 mod reviewevent;
 mod standing;
 mod thread;
@@ -12,11 +19,17 @@ mod unread;
 mod wrote;
 
 pub use commitauthor::CommitAuthor;
+pub use compared::Compared;
 pub use edit::Edit;
 pub use facts::Facts;
 pub use inline::Inline;
+pub use keyed::Keyed;
 pub use mergedreview::MergedReview;
 pub use mergemethod::MergeMethod;
+pub use note::Note;
+pub use outdated::Outdated;
+pub use page::Page;
+pub use prbatch::PrBatch;
 pub use prstate::PrState;
 pub use reviewevent::ReviewEvent;
 pub use standing::Standing;
@@ -25,6 +38,7 @@ pub use unread::Unread;
 pub use wrote::{Why, Wrote};
 
 use std::path::Path;
+use std::time::Duration;
 
 use crate::process::Failed;
 use crate::HostError;
@@ -34,6 +48,7 @@ use prw_types::prkey::PrNumber;
 use prw_types::reposlug::RepoSlug;
 use prw_types::settings::Repo;
 use prw_types::ticketkey::TicketKey;
+use remotepr::Talk;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait GitHost: Send + Sync {
@@ -59,6 +74,23 @@ pub trait GitHost: Send + Sync {
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, HostError>;
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, HostError>;
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
+    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, HostError>;
+    fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration)
+        -> Result<PrBatch, HostError>;
+    fn branch_tips(
+        &self,
+        repo: &Repo,
+        names: &[String],
+        limit: Duration,
+    ) -> Result<Vec<Keyed<String, CommitSha>>, HostError>;
+    fn behind(
+        &self,
+        repo: &Repo,
+        tip: &str,
+        head: &str,
+        limit: Duration,
+    ) -> Result<Compared, HostError>;
+    fn talk(&self, repo: &Repo, number: PrNumber) -> Result<Talk, HostError>;
 
     fn note(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
     fn comment(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;

@@ -1,45 +1,63 @@
-use proptest::prelude::*;
-use serde_json::json;
-use testkit::Whole;
+use std::time::Duration;
 
-use super::{compared, tip_of, Ask, Behind};
+use prw_core::githost::{Compared, Keyed, MockGitHost};
+use prw_core::HostError;
+use prw_types::settings::Repo;
+
+use super::{Ask, Behind};
 use crate::picture::Picture;
-use crate::Error;
 
-fn compare() -> Whole {
-    Whole::of(json!({"behind": 3, "base": "abcdef1234"}))
-}
-
-fn tip() -> Whole {
-    Whole::of(json!({"sha": "aaaa1111234"}))
-}
-
-proptest! {
-    #[test]
-    fn broken_compares_are_an_error_or_the_whole_one(text in compare().broken()) {
-        let truth = compared(compare().text()).ok();
-        let read = compared(&text).ok();
-        prop_assert!(read.is_none() || read == truth, "{read:?} from {text:?}");
-    }
-
-    #[test]
-    fn broken_tips_are_an_error_or_the_whole_sha(text in tip().broken()) {
-        let read = tip_of(&text).ok();
-        prop_assert!(read.is_none() || read.as_ref().map(prw_types::CommitSha::as_str) == Some("aaaa1111234"), "{read:?} from {text:?}");
+fn orders() -> Repo {
+    Repo {
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
+        host: String::new(),
+        me: "me".parse().ok(),
+        folder: String::new(),
     }
 }
 
-fn base_facts(mut ask: impl FnMut(String, Ask) -> Result<String, Error>) -> Picture {
-    let picture = Picture {
-        key: "orders#7".into(),
+fn yours(number: u64, base: &str) -> Picture {
+    Picture {
+        key: format!("orders#{number}"),
         mine: true,
-        base: "main".into(),
-        head: "0000007".parse().ok(),
+        base: base.into(),
+        head: format!("000000{number}").parse().ok(),
         ..Picture::default()
-    };
-    let mut behind = Behind::of(vec![picture]);
+    }
+}
+
+fn filled(host: &MockGitHost, pictures: Vec<Picture>) -> Vec<Picture> {
+    let repo = orders();
+    let mut ask = Ask::new(host, &repo, Duration::from_secs(30));
+    let mut behind = Behind::of(pictures);
     behind.fill_tips(&mut ask);
-    behind.into_pictures().remove(0)
+    behind.into_pictures()
+}
+
+fn tips(host: &mut MockGitHost, tip: Result<Option<&'static str>, ()>) {
+    host.expect_branch_tips().returning(move |_, names, _| {
+        Ok(names
+            .iter()
+            .map(|name| Keyed {
+                key: name.clone(),
+                result: tip
+                    .map(|sha| sha.map(|sha| sha.parse().unwrap()))
+                    .map_err(|()| cut()),
+            })
+            .collect())
+    });
+}
+
+fn cut() -> HostError {
+    HostError::Garbled {
+        what: String::new(),
+        why: serde_json::from_str::<u8>("").expect_err("a cut answer"),
+    }
+}
+
+fn base_facts(host: &MockGitHost) -> Picture {
+    filled(host, vec![yours(7, "main")]).remove(0)
 }
 
 fn facts(picture: Picture) -> (String, u32, String) {
@@ -59,37 +77,54 @@ fn only_the_tip(picture: Picture) {
 
 #[test]
 fn a_cut_compare_keeps_the_tip_and_leaves_the_counts_unread() {
-    only_the_tip(base_facts(|name, _| {
-        Ok(if name.ends_with("compare") {
-            r#"{"behind":3}"#.into()
-        } else {
-            r#"{"sha":"aaaa1111234"}"#.into()
-        })
-    }));
+    let mut host = MockGitHost::new();
+    tips(&mut host, Ok(Some("aaaa1111234")));
+    host.expect_behind().returning(|_, _, _, _| Err(cut()));
+    only_the_tip(base_facts(&host));
 }
 
 #[test]
 fn a_failed_compare_keeps_the_tip_and_leaves_the_counts_unread() {
-    only_the_tip(base_facts(|name, _| {
-        if name.ends_with("compare") {
-            Err(Error::TimedOut {
-                repo: "orders".into(),
-                limit: "1 s".into(),
-            })
-        } else {
-            Ok(r#"{"sha":"aaaa1111234"}"#.into())
-        }
-    }));
+    let mut host = MockGitHost::new();
+    tips(&mut host, Ok(Some("aaaa1111234")));
+    host.expect_behind()
+        .returning(|_, _, _, _| Err(HostError::TimedOut));
+    only_the_tip(base_facts(&host));
 }
 
 #[test]
 fn a_cut_tip_leaves_the_base_facts_unread() {
-    let picture = base_facts(|_, _| Ok(r#"{"sha":""}"#.into()));
-    assert_eq!(facts(picture), (String::new(), 0, String::new()));
+    let mut host = MockGitHost::new();
+    tips(&mut host, Err(()));
+    assert_eq!(facts(base_facts(&host)), (String::new(), 0, String::new()));
 }
 
 #[test]
-fn an_empty_answer_is_neither_a_compare_nor_a_tip() {
-    assert!(compared("").is_err());
-    assert!(tip_of("").is_err());
+fn the_tips_of_all_pictures_come_from_one_read() {
+    let mut host = MockGitHost::new();
+    host.expect_branch_tips()
+        .withf(|_, names, _| names == ["main", "develop"])
+        .times(1)
+        .returning(|_, names, _| {
+            Ok(names
+                .iter()
+                .map(|name| Keyed {
+                    key: name.clone(),
+                    result: Ok(Some("aaaa1111234".parse().unwrap())),
+                })
+                .collect())
+        });
+    host.expect_behind().times(3).returning(|_, _, _, _| {
+        Ok(Compared {
+            behind: 2,
+            base: "abcdef1234".parse().unwrap(),
+        })
+    });
+    let pictures = filled(
+        &host,
+        vec![yours(7, "main"), yours(8, "main"), yours(9, "develop")],
+    );
+    let read: Vec<(String, u32, String)> = pictures.into_iter().map(facts).collect();
+    let behind = ("aaaa111".to_string(), 2, "abcdef1".to_string());
+    assert_eq!(read, [behind.clone(), behind.clone(), behind]);
 }

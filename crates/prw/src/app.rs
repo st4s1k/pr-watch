@@ -422,10 +422,8 @@ impl App {
     fn read(&self, ctx: &mut Ctx, repos: &[Repo]) -> Result<Repos, Failure> {
         ctx.fold_old_rows(repos)?;
         Ticket::unpark_claimed(ctx.conn)?;
-        let parts = (!repos.is_empty())
-            .then(|| self.adapters.reads().zip(self.adapters.writes()))
-            .flatten();
-        Repos::read(ctx, &self.state_dir, repos, parts)
+        let host = (!repos.is_empty()).then(|| self.adapters.host()).flatten();
+        Repos::read(ctx, &self.state_dir, repos, host)
     }
 
     fn cards(

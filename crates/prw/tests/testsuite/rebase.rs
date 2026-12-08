@@ -735,7 +735,7 @@ mod act_rebase_first_check {
 mod act_rebase_guards {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with};
+    use common::ghworld::{answer, base_tip, mine, open_prs_with};
     use common::gitworld::{git, remote, BRANCH};
     use common::PRW;
     use serde_json::json;
@@ -748,11 +748,7 @@ mod act_rebase_guards {
         let remote = remote(s);
         remote.main_moves(s, "c.txt", "from main\n");
         let mut answers = more;
-        answers.push(answer(
-            &["api", "repos/acme/orders/branches/main"],
-            &[],
-            &json!({"sha": "mainsha1234"}).to_string(),
-        ));
+        answers.push(base_tip("mainsha1234"));
         open_prs_with(
             s,
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],

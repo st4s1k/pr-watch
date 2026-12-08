@@ -1,36 +1,22 @@
-mod page;
-
-pub use page::Page;
-
-use serde_json::Value;
+use super::Note;
 
 const KINDS: [&str; 3] = ["rebase", "progress", "lock"];
 
 pub struct Outdated;
 
 impl Outdated {
-    pub fn ids(comments: &[Value], me: &str, merged: bool) -> Vec<String> {
-        let notes: Vec<(&Value, &str)> = comments
+    pub fn ids(notes: &[Note<'_>], me: &str, merged: bool) -> Vec<String> {
+        let mine: Vec<(&Note<'_>, &str)> = notes
             .iter()
-            .filter(|one| {
-                one["author"]["login"]
-                    .as_str()
-                    .is_some_and(|login| login.eq_ignore_ascii_case(me))
-            })
-            .filter_map(|one| Some((one, Self::kind(one["body"].as_str()?)?)))
+            .filter(|one| one.by.eq_ignore_ascii_case(me))
+            .filter_map(|one| Some((one, Self::kind(one.body)?)))
             .collect();
-        let newest = |of: &str| {
-            notes
-                .iter()
-                .rev()
-                .find(|(_, kind)| *kind == of)
-                .map(|n| n.0)
-        };
-        notes
-            .iter()
+        let newest = |of: &str| mine.iter().rev().find(|(_, kind)| *kind == of).map(|n| n.0);
+        mine.iter()
             .filter(|(one, of)| merged || !newest(of).is_some_and(|last| std::ptr::eq(last, *one)))
-            .filter(|(one, _)| one["isMinimized"] != true)
-            .filter_map(|(one, _)| one["id"].as_str().map(String::from))
+            .filter(|(one, _)| !one.hidden)
+            .filter(|(one, _)| !one.id.is_empty())
+            .map(|(one, _)| one.id.to_string())
             .collect()
     }
 

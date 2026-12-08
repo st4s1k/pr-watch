@@ -1,20 +1,23 @@
 use serde_json::{json, Value};
+use testkit::Whole;
 
 use super::node::Node;
 use super::repo::Got;
 use super::{waits, Repos};
-use crate::answer::Pull;
 use crate::check::JiraStep;
 use crate::picture::Picture;
+use prw_core::githost::remotepr::RemotePr;
+use prw_core::githost::Keyed;
+use prw_core::HostError;
 
 fn node_with(mergeable: &str) -> Value {
-    let mut node: Value = serde_json::from_str(include_str!("node.json")).expect("the node");
+    let mut node = Whole::pr();
     node["mergeable"] = json!(mergeable);
     node
 }
 
 fn picture(mergeable: &str) -> Picture {
-    let pull = Pull::read(&node_with(mergeable)).expect("a whole node");
+    let pull = RemotePr::read(&node_with(mergeable)).expect("a whole node");
     Node::of("acme-orders", "me", &pull).picture().0
 }
 
@@ -34,11 +37,11 @@ fn a_node_with_no_mergeable_or_no_head_is_an_error() {
     for key in ["mergeable", "headRefOid"] {
         let mut node = node_with("MERGEABLE");
         node.as_object_mut().expect("a node").remove(key);
-        assert!(Pull::read(&node).is_err(), "{key}");
+        assert!(RemotePr::read(&node).is_err(), "{key}");
     }
     let mut headless = node_with("MERGEABLE");
     headless["headRefOid"] = json!("");
-    assert!(Pull::read(&headless).is_err());
+    assert!(RemotePr::read(&headless).is_err());
 }
 
 fn read_after(picture: Picture, earlier: Picture) -> Picture {
@@ -57,7 +60,7 @@ fn conflicts_after(answer: &str) -> bool {
 }
 
 fn team_ask_after(teams: Option<&[String]>) -> bool {
-    let pull = Pull::read(&node_with("MERGEABLE")).expect("a whole node");
+    let pull = RemotePr::read(&node_with("MERGEABLE")).expect("a whole node");
     let picture = Node::of("acme-orders", "me", &pull)
         .with_teams(teams)
         .picture()
@@ -91,8 +94,18 @@ fn mergeable_after_conflicting_ends_the_conflict() {
 fn a_cut_node_is_reported_as_not_read() {
     let mut cut = node_with("MERGEABLE");
     cut.as_object_mut().expect("a node").remove("merged");
+    let read = RemotePr::read(&cut)
+        .map(Some)
+        .map_err(|why| HostError::Garbled {
+            what: String::new(),
+            why,
+        });
     let mut got = Got::default();
-    assert!(got.pull(prw_types::PrNumber::new(7), Some(&cut)).is_none());
+    let seven = Keyed {
+        key: prw_types::PrNumber::new(7),
+        result: read,
+    };
+    assert!(got.pull(seven).is_none());
     let mut repos = Repos::default();
     repos.take("acme-orders", got);
     let report = repos.report(1, 0, Vec::new(), JiraStep::skipped(""));

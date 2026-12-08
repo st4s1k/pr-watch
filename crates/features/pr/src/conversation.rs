@@ -1,9 +1,9 @@
 use prw_store::keep;
 use prw_types::footer::Footer;
 
-use crate::answer::{Author, ReviewNode, Talk, ThreadNode, AUTHOR};
 use crate::named::Comment;
 use crate::picture::{Resolved, Said, Thread};
+use prw_core::githost::remotepr::{Author, ReviewNode, Talk, ThreadNode};
 
 fn few(state: &str) -> Option<usize> {
     match state {
@@ -102,13 +102,6 @@ impl<'a> Conversation<'a> {
             resolvable,
             me,
         }
-    }
-
-    pub fn fields() -> String {
-        format!(
-            "comments(last: 100) {{ totalCount nodes {{ id url createdAt body isMinimized {AUTHOR} }} }} \
-             reviews(last: 100) {{ totalCount nodes {{ id url state body submittedAt createdAt {AUTHOR} commit {{ oid }} }} }} "
-        )
     }
 
     pub fn marked(&self, markers: &[&str]) -> Vec<(String, String)> {

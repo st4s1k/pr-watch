@@ -1177,11 +1177,11 @@ mod pr_state {
         assert_eq!(find("auth#9")["state"], "waits_for_github");
         assert_eq!(find("auth#9")["ticket"], "AUTH-12");
         assert_eq!(graphql_calls(&s), 2);
-        assert_eq!(checked["calls"], 6);
+        assert_eq!(checked["calls"], 5);
         read_only(&s);
         let actions = std::fs::read_to_string(s.state().join("logs/actions.log")).unwrap();
         assert!(
-            actions.contains("check: 2 repos, 3 PRs, 6 calls"),
+            actions.contains("check: 2 repos, 3 PRs, 5 calls"),
             "{actions}"
         );
         assert_eq!(checked["names"], 2, "authors' names kept");

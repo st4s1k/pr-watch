@@ -606,7 +606,7 @@ mod cards_mine_state {
 mod cards_pills {
     use crate::common;
 
-    use common::ghworld::{answer, node, open_prs, open_prs_with};
+    use common::ghworld::{answer, base_tip, node, open_prs, open_prs_with};
     use common::server::Server;
     use common::ticketworld::T0;
     use common::PRW;
@@ -754,11 +754,7 @@ mod cards_pills {
                 ),
             ],
             vec![
-                answer(
-                    &["api", "repos/acme/orders/branches/main"],
-                    &[],
-                    &json!({"sha": "aaaa1111234"}).to_string(),
-                ),
+                base_tip("aaaa1111234"),
                 compare("a000301", 3),
                 compare("a000302", 0),
             ],

@@ -2,8 +2,8 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::githost::{CommitAuthor, Facts, MergedReview, PrState, Standing, Thread};
-use crate::process::Failed;
+use crate::githost::remotepr::Talk;
+use crate::githost::{CommitAuthor, Compared, Facts, MergedReview, PrState, Standing, Thread};
 use crate::HostError;
 use prw_types::commitsha::CommitSha;
 use prw_types::gitlogin::GitLogin;
@@ -41,15 +41,13 @@ pub trait PrReads: Send + Sync {
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, HostError>;
     fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, HostError>;
     fn check_runs(&self, repo: &Repo, commit: &str) -> Result<String, HostError>;
-    fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<String, Failed>;
-    fn pr_batch(&self, repo: &Repo, query: &str, limit: Duration) -> Result<String, Failed>;
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
-    fn branch_tip(&self, repo: &Repo, branch: &str, limit: Duration) -> Result<String, Failed>;
-    fn compare_heads(
+    fn talk(&self, repo: &Repo, number: PrNumber) -> Result<Talk, HostError>;
+    fn behind(
         &self,
         repo: &Repo,
         tip: &str,
         head: &str,
         limit: Duration,
-    ) -> Result<String, Failed>;
+    ) -> Result<Compared, HostError>;
 }

@@ -1,9 +1,11 @@
-use crate::answer::Pull;
 use crate::picture::Picture;
 use crate::Error;
+use prw_core::githost::remotepr::RemotePr;
+use prw_core::githost::{Compared, Keyed};
 use prw_core::log;
-use prw_types::prkey::PrKey;
-use serde::Deserialize;
+use prw_core::HostError;
+use prw_types::commitsha::CommitSha;
+use prw_types::prkey::{PrKey, PrNumber};
 
 use super::ask::Ask;
 
@@ -18,7 +20,7 @@ impl Behind {
         Behind { pictures }
     }
 
-    pub fn ran(pull: &Pull) -> Vec<String> {
+    pub fn ran(pull: &RemotePr) -> Vec<String> {
         pull.contexts()
             .iter()
             .map(|context| context.name().trim())
@@ -58,59 +60,75 @@ impl Behind {
         }
     }
 
-    fn sibling_tip(&self, base: &str) -> Option<(prw_types::CommitSha, prw_types::PrNumber)> {
+    fn sibling_tip(&self, base: &str) -> Option<(CommitSha, PrNumber)> {
         self.pictures
             .iter()
             .find(|pic| open(pic) && pic.branch == base)
             .and_then(|pic| pic.head.clone().map(|head| (head, number_of(&pic.key))))
     }
 
-    pub fn fill_tips(&mut self, ask: &mut impl FnMut(String, Ask) -> Result<String, Error>) {
-        for at in 0..self.pictures.len() {
-            let sibling = self.sibling_tip(&self.pictures[at].base);
-            self.pictures[at].base_pr = sibling
+    pub fn fill_tips(&mut self, ask: &mut Ask<'_>) {
+        let siblings: Vec<Option<(CommitSha, PrNumber)>> = self
+            .pictures
+            .iter()
+            .map(|pic| self.sibling_tip(&pic.base))
+            .collect();
+        for (pic, sibling) in self.pictures.iter_mut().zip(&siblings) {
+            pic.base_pr = sibling
                 .as_ref()
-                .map_or(prw_types::PrNumber::default(), |(_, number)| *number);
+                .map_or(PrNumber::default(), |(_, number)| *number);
+        }
+        let tips = self.base_tips(&siblings, ask);
+        for (at, sibling) in siblings.into_iter().enumerate() {
             if !wanted(&self.pictures[at]) {
                 continue;
             }
-            let theirs = sibling.map(|(sha, _)| sha);
-            let Some(tip) = Self::base_tip(&self.pictures[at], theirs, ask) else {
+            let tip = match sibling {
+                Some((sha, _)) => Some(sha),
+                None => tip_of(&tips, &self.pictures[at]),
+            };
+            let Some(tip) = tip else {
                 continue;
             };
             let compared = Self::compare(&self.pictures[at], &tip, ask);
             let pic = &mut self.pictures[at];
             pic.tip = Some(tip.short());
-            if let Some(counts) = compared {
-                pic.behind_by = counts.0;
-                pic.forked = Some(counts.1);
+            if let Some(compared) = compared {
+                pic.behind_by = compared.behind;
+                pic.forked = Some(compared.base.short());
             }
         }
     }
 
-    fn base_tip(
-        pic: &Picture,
-        sibling: Option<prw_types::CommitSha>,
-        ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
-    ) -> Option<prw_types::CommitSha> {
-        if sibling.is_some() {
-            return sibling;
+    fn base_tips(
+        &self,
+        siblings: &[Option<(CommitSha, PrNumber)>],
+        ask: &mut Ask<'_>,
+    ) -> Result<Vec<Keyed<String, CommitSha>>, Error> {
+        let mut names: Vec<String> = Vec::new();
+        for (pic, sibling) in self.pictures.iter().zip(siblings) {
+            if wanted(pic) && sibling.is_none() && !names.contains(&pic.base) {
+                names.push(pic.base.clone());
+            }
         }
-        let out = ask(format!("{} base", pic.base), Ask::Tip(pic.base.clone())).ok()?;
-        whole(&pic.key, "tip", tip_of(&out))
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let name = format!("{} base", names.join(", "));
+        ask.timed(name, |host, repo, left| {
+            host.branch_tips(repo, &names, left)
+        })
     }
 
-    fn compare(
-        pic: &Picture,
-        tip: &prw_types::CommitSha,
-        ask: &mut impl FnMut(String, Ask) -> Result<String, Error>,
-    ) -> Option<(u32, prw_types::CommitSha)> {
-        let args = Ask::Compare {
-            tip: tip.to_string(),
-            head: pic.head_str().to_string(),
-        };
-        let out = ask(format!("{} compare", pic.key), args).ok()?;
-        whole(&pic.key, "compare", compared(&out))
+    fn compare(pic: &Picture, tip: &CommitSha, ask: &mut Ask<'_>) -> Option<Compared> {
+        let name = format!("{} compare", pic.key);
+        let compared = ask.timed(name, |host, repo, left| {
+            host.behind(repo, tip.as_str(), pic.head_str(), left)
+        });
+        if let Err(Error::NoJson { why, .. }) = &compared {
+            cut(&pic.key, "compare", why);
+        }
+        compared.ok()
     }
 
     pub fn into_pictures(self) -> Vec<Picture> {
@@ -131,38 +149,34 @@ fn wanted(pic: &Picture) -> bool {
             .is_none_or(|stale| stale.state == "red")
 }
 
-fn number_of(key: &str) -> prw_types::PrNumber {
+fn number_of(key: &str) -> PrNumber {
     key.parse::<PrKey>()
-        .map_or(prw_types::PrNumber::default(), |pr| pr.number())
+        .map_or(PrNumber::default(), |pr| pr.number())
 }
 
-fn whole<T>(key: &str, what: &str, read: Result<T, serde_json::Error>) -> Option<T> {
-    read.inspect_err(|why| log::action(&format!("{key}: GitHub's {what} is cut ({why})")))
-        .ok()
+fn tip_of(tips: &Result<Vec<Keyed<String, CommitSha>>, Error>, pic: &Picture) -> Option<CommitSha> {
+    let found = match tips {
+        Ok(all) => all.iter().find(|one| one.key == pic.base)?,
+        Err(error) => {
+            if let Error::NoJson { why, .. } = error {
+                cut(&pic.key, "tip", why);
+            }
+            return None;
+        }
+    };
+    match &found.result {
+        Ok(sha) => sha.clone(),
+        Err(error) => {
+            if let HostError::Garbled { why, .. } = error {
+                cut(&pic.key, "tip", why);
+            }
+            None
+        }
+    }
 }
 
-fn some_sha(sha: &str) -> Result<prw_types::CommitSha, serde_json::Error> {
-    sha.parse().map_err(serde::de::Error::custom)
-}
-
-#[derive(Deserialize)]
-struct Tip {
-    sha: String,
-}
-
-fn tip_of(out: &str) -> Result<prw_types::CommitSha, serde_json::Error> {
-    some_sha(&serde_json::from_str::<Tip>(out)?.sha)
-}
-
-#[derive(Deserialize)]
-struct Compared {
-    behind: u32,
-    base: String,
-}
-
-fn compared(out: &str) -> Result<(u32, prw_types::CommitSha), serde_json::Error> {
-    let read: Compared = serde_json::from_str(out)?;
-    Ok((read.behind, some_sha(&read.base)?.short()))
+fn cut(key: &str, what: &str, why: &serde_json::Error) {
+    log::action(&format!("{key}: GitHub's {what} is cut ({why})"));
 }
 
 #[cfg(test)]

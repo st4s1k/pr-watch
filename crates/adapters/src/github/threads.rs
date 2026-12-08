@@ -1,8 +1,8 @@
 use serde::Deserialize;
 
 use super::reviews::Login;
+use prw_core::githost::Page;
 use prw_core::githost::Thread;
-use prw_core::github::Page;
 use prw_core::HostError as Error;
 use prw_types::gitlogin::GitLogin;
 

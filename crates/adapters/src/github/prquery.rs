@@ -1,16 +1,21 @@
-use crate::answer::AUTHOR;
-use crate::conversation::Conversation;
 use prw_types::PrNumber;
 
-pub const BATCH: usize = 10;
+const AUTHOR: &str = "author { login __typename ... on User { name } }";
 
-pub(super) struct Query<'a> {
+pub(super) struct PrQuery<'a> {
     numbers: &'a [PrNumber],
 }
 
-impl<'a> Query<'a> {
-    pub fn of(numbers: &'a [PrNumber]) -> Query<'a> {
-        Query { numbers }
+impl<'a> PrQuery<'a> {
+    pub fn of(numbers: &'a [PrNumber]) -> PrQuery<'a> {
+        PrQuery { numbers }
+    }
+
+    pub fn talk_fields() -> String {
+        format!(
+            "comments(last: 100) {{ totalCount nodes {{ id url createdAt body isMinimized {AUTHOR} }} }} \
+             reviews(last: 100) {{ totalCount nodes {{ id url state body submittedAt createdAt {AUTHOR} commit {{ oid }} }} }} "
+        )
     }
 
     pub fn text(&self) -> String {
@@ -23,7 +28,7 @@ impl<'a> Query<'a> {
     }
 
     fn part(number: PrNumber) -> String {
-        let conversation = Conversation::fields();
+        let conversation = Self::talk_fields();
         format!(
             "pr{number}: pullRequest(number: {number}) {{ number title body createdAt updatedAt headRefName baseRefName headRefOid isDraft merged mergedAt mergeCommit {{ oid }} \
              mergedBy {{ login }} isCrossRepository headRef {{ name }} closed mergeable mergeStateStatus additions deletions \
@@ -44,5 +49,5 @@ impl<'a> Query<'a> {
 }
 
 #[cfg(test)]
-#[path = "tests/query.rs"]
+#[path = "tests/prquery.rs"]
 mod tests;

@@ -859,12 +859,16 @@ mod github_owner_repo {
 }
 
 mod github_owner_reviews {
+    use std::time::Duration;
+
     use prw_adapters::github::GhCli;
     use prw_core::account::Account;
     use prw_core::branches::Branches;
     use prw_core::githost::{Inline, PrState, ReviewEvent, Standing, Wrote};
     use prw_core::prreads::PrReads;
     use prw_core::prwrites::PrWrites;
+    use prw_core::HostError;
+    use prw_types::prkey::PrNumber;
     use serde_json::{json, Value};
 
     use crate::github::github_owner::{facts, repo};
@@ -1210,29 +1214,144 @@ mod github_owner_reviews {
 
     #[test]
     fn the_open_prs_a_batch_a_base_tip_and_a_compare_are_one_read_each() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "7\n"}]));
+        let tip = json!({"data": {"repository": {"b0": {"target": {"oid": "aaaa1111234"}}}}});
+        let s = testkit::Sandbox::answering(&json!([
+            {"args": ["api", "graphql"], "has": ["ref(qualifiedName"], "stdout": tip.to_string()},
+            {"args": ["api", "graphql"], "stdout": prs(&[("pr7", pr(7))]).to_string()},
+            {"args": ["api"], "has": ["compare"], "stdout": r#"{"behind":3,"base":"abcdef1234"}"#},
+            {"args": ["api"], "stdout": "7\n"},
+        ]));
         let github = GhCli::find().expect("the fake gh");
-        let left = std::time::Duration::from_secs(30);
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let left = Duration::from_secs(30);
         assert_eq!(
-            github.open_numbers(&repo(), left).expect("the numbers"),
-            "7\n"
+            host.open_numbers(&repo(), left).expect("the numbers"),
+            [PrNumber::new(7)]
         );
-        github
-            .pr_batch(&repo(), "query { x }", left)
+        host.prs(&repo(), &[PrNumber::new(7)], left)
             .expect("the batch");
-        github.branch_tip(&repo(), "main", left).expect("the tip");
-        github
-            .compare_heads(&repo(), "t1", "h1", left)
-            .expect("the compare");
+        host.branch_tips(&repo(), &["main".into()], left)
+            .expect("the tip");
+        host.behind(&repo(), "t1", "h1", left).expect("the compare");
+        let seen = s.gh_seen();
+        assert_eq!(seen.len(), 4, "{seen:?}");
         assert_eq!(
-            s.gh_seen(),
-            [
-                "api repos/acme/orders/pulls?state=open&per_page=100 --paginate --jq .[].number",
-                "api graphql -f query=query { x } -f owner=acme -f name=orders",
-                "api repos/acme/orders/branches/main --jq {sha: .commit.sha}",
-                "api repos/acme/orders/compare/t1...h1?per_page=1 --jq {behind: .behind_by, base: .merge_base_commit.sha}",
-            ]
+            seen[0],
+            "api repos/acme/orders/pulls?state=open&per_page=100 --paginate --jq .[].number"
         );
+        assert!(
+            seen[1].starts_with("api graphql -f query=query($owner")
+                && seen[1].contains("pr7: pullRequest(number: 7)")
+                && seen[1].ends_with("-f owner=acme -f name=orders"),
+            "{}",
+            seen[1]
+        );
+        assert!(
+            seen[2].contains("b0: ref(qualifiedName: $b0)")
+                && seen[2].ends_with("-f owner=acme -f name=orders -f b0=refs/heads/main"),
+            "{}",
+            seen[2]
+        );
+        assert_eq!(
+            seen[3],
+            "api repos/acme/orders/compare/t1...h1?per_page=1 --jq {behind: .behind_by, base: .merge_base_commit.sha}"
+        );
+    }
+
+    fn pr(number: u64) -> Value {
+        let mut node = testkit::Whole::pr();
+        node["number"] = json!(number);
+        node
+    }
+
+    fn prs(nodes: &[(&str, Value)]) -> Value {
+        let mut repository = serde_json::Map::new();
+        repository.insert("defaultBranchRef".into(), json!({"name": "main"}));
+        for (alias, node) in nodes {
+            repository.insert((*alias).into(), node.clone());
+        }
+        json!({"data": {"repository": repository}})
+    }
+
+    #[test]
+    fn twenty_five_prs_take_three_calls() {
+        let s = testkit::Sandbox::answering(&json!([
+            {"args": ["api", "graphql"], "stdout": prs(&[]).to_string()},
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let numbers: Vec<PrNumber> = (1..=25).map(PrNumber::new).collect();
+        let batch = host
+            .prs(&repo(), &numbers, Duration::from_secs(30))
+            .expect("the batch");
+        assert_eq!(batch.prs.len(), 25);
+        let seen = s.gh_seen();
+        assert_eq!(seen.len(), 3, "{seen:?}");
+        assert!(
+            seen[0].contains("pr1:") && seen[0].contains("pr10:") && !seen[0].contains("pr11:"),
+            "{}",
+            seen[0]
+        );
+    }
+
+    #[test]
+    fn the_tips_of_twelve_branches_take_one_call() {
+        let names: Vec<String> = (0..12).map(|at| format!("release/{at}")).collect();
+        let shas: Vec<String> = (0..12).map(|at| format!("aaaa111{at:04}")).collect();
+        let refs: serde_json::Map<String, Value> = shas
+            .iter()
+            .enumerate()
+            .map(|(at, sha)| (format!("b{at}"), json!({"target": {"oid": sha}})))
+            .collect();
+        let answer = json!({"data": {"repository": refs}});
+        let s = testkit::Sandbox::answering(&json!([
+            {"args": ["api", "graphql"], "stdout": answer.to_string()},
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let tips = host
+            .branch_tips(&repo(), &names, Duration::from_secs(30))
+            .expect("the tips");
+        let read: Vec<(String, String)> = tips
+            .into_iter()
+            .map(|tip| {
+                let sha = tip.result.expect("a tip").expect("a sha");
+                (tip.key, sha.to_string())
+            })
+            .collect();
+        let wanted: Vec<(String, String)> = names.into_iter().zip(shas).collect();
+        assert_eq!(read, wanted);
+        assert_eq!(s.gh_seen().len(), 1);
+    }
+
+    #[test]
+    fn an_unknown_pr_is_none_and_one_failed_pr_keeps_the_others() {
+        let mut headless = pr(9);
+        headless
+            .as_object_mut()
+            .expect("a node")
+            .remove("headRefOid");
+        let answer = prs(&[("pr7", pr(7)), ("pr8", Value::Null), ("pr9", headless)]);
+        let _s = testkit::Sandbox::answering(&json!([
+            {"args": ["api", "graphql"], "stdout": answer.to_string()},
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let numbers = [PrNumber::new(7), PrNumber::new(8), PrNumber::new(9)];
+        let batch = host
+            .prs(&repo(), &numbers, Duration::from_secs(30))
+            .expect("the batch");
+        let read: Vec<&str> = batch
+            .prs
+            .iter()
+            .map(|pr| match &pr.result {
+                Ok(Some(_)) => "whole",
+                Ok(None) => "none",
+                Err(HostError::Garbled { .. }) => "cut",
+                Err(_) => "failed",
+            })
+            .collect();
+        assert_eq!(read, ["whole", "none", "cut"]);
     }
 
     #[test]

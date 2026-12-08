@@ -7,7 +7,9 @@ const ADVICE: &str = "write the line with Bash and take its time from `date` in 
 const TOPICS: &str = ".pr-watch-dev/topics/";
 
 pub(crate) fn refusal(tool: &str, input: &Value, now: DateTime) -> Option<String> {
-    later(tool, input, now).or_else(|| typed(tool, input))
+    ahead_in_topic(tool, input, now)
+        .or_else(|| later(tool, input, now))
+        .or_else(|| typed(tool, input))
 }
 
 fn typed(tool: &str, input: &Value) -> Option<String> {
@@ -128,17 +130,17 @@ fn heads() -> [&'static Regex; 4] {
     ]
 }
 
-fn later(tool: &str, input: &Value, now: DateTime) -> Option<String> {
+fn written<'a>(tool: &str, input: &'a Value) -> Option<(&'a str, Vec<&'a str>)> {
     let text = |k: &str| input.get(k).and_then(Value::as_str);
-    let (target, bodies): (&str, Vec<&str>) = match tool {
+    match tool {
         "Bash" | "run_command" => {
             let cmd = text("command").or_else(|| text("CommandLine"))?;
-            (cmd, vec![cmd])
+            Some((cmd, vec![cmd]))
         }
-        "Write" | "write_file" => (
+        "Write" | "write_file" => Some((
             text("file_path").or_else(|| text("Path"))?,
             vec![text("content").or_else(|| text("Content"))?],
-        ),
+        )),
         "Edit" | "edit_file" => {
             let path = text("file_path").or_else(|| text("Path"))?;
             let mut list: Vec<&str> = text("new_string")
@@ -155,21 +157,49 @@ fn later(tool: &str, input: &Value, now: DateTime) -> Option<String> {
             if list.is_empty() {
                 return None;
             }
-            (path, list)
+            Some((path, list))
         }
-        _ => return None,
-    };
+        _ => None,
+    }
+}
+
+fn unquoted(bodies: Vec<&str>) -> impl Iterator<Item = &str> {
+    bodies
+        .into_iter()
+        .flat_map(str::lines)
+        .filter(|l| !l.trim_start().starts_with('>'))
+}
+
+fn ahead_in_topic(tool: &str, input: &Value, now: DateTime) -> Option<String> {
+    if matches!(tool, "Bash" | "run_command") {
+        return None;
+    }
+    let (_, bodies) = written(tool, input).filter(|(path, _)| path.contains(TOPICS))?;
+    let stamp = lazy_regex::regex!(r"\b(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})\b");
+    let (today, clock) = (now.date(), (now.hour(), now.minute()));
+    unquoted(bodies)
+        .flat_map(|line| stamp.captures_iter(line))
+        .find_map(|c| {
+            let date: Date = c[1].parse().ok()?;
+            let (h, m): (i8, i8) = (c[2].parse().ok()?, c[3].parse().ok()?);
+            (date == today && (h, m) > clock).then(|| {
+                format!(
+                    "topic-time: {date} {h:02}:{m:02} is later than now ({:02}:{:02}): run `date` first, then {ADVICE}",
+                    clock.0, clock.1
+                )
+            })
+        })
+}
+
+fn later(tool: &str, input: &Value, now: DateTime) -> Option<String> {
+    let (target, bodies) = written(tool, input)?;
     if !["dev/topics/", "dev/memory/", TOPICS]
         .iter()
         .any(|d| target.contains(d))
     {
         return None;
     }
-    bodies
-        .into_iter()
-        .flat_map(str::lines)
-        .filter(|l| !l.trim_start().starts_with('>'))
-        .find_map(|line| later_than(line, now))
+    unquoted(bodies).find_map(|line| later_than(line, now))
 }
 
 fn later_than(line: &str, now: DateTime) -> Option<String> {

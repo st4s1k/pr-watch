@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 
@@ -17,7 +17,8 @@ use prw_types::clock;
 use prw_types::computer::Computer;
 
 const MESSAGE_TOOLS: &str = "SendMessage,ToolSearch";
-const TOOLS: [&str; 4] = ["Read", "Glob", "Grep", "Skill"];
+const TOOLS: &str = "Read,Glob,Grep,Skill";
+const SKILLS: [&str; 2] = ["ticket-workflow", "prw-ticket-workflow"];
 const ENTRY: &str = "Claude Code-credentials";
 const ADDRESS: &str = "https://api.anthropic.com/api/oauth/usage";
 const USER_AGENT: &str = "claude-code/2.1.0";
@@ -44,7 +45,9 @@ impl Provider for HostProvider {
                 "dontAsk",
                 "--strict-mcp-config",
                 "--safe-mode",
-            ]);
+                "--settings",
+            ])
+            .arg(json!({"permissions": {"blockReadsOutsideWorkingDirectories": true}}).to_string());
         process::run(run, "claude", Duration::from_secs(MESSAGE_LIMIT)).map(|reply| reply.out)
     }
 
@@ -63,13 +66,24 @@ impl Provider for HostProvider {
 impl HostProvider {
     fn claude_turn(turn: &Turn) -> Result<String, TurnError> {
         let claude = find("claude").ok_or(TurnError::NoClaudeCode)?;
-        let tools = TOOLS.join(",");
+        let folders = Self::folders(turn);
+        let allow: Vec<String> = std::iter::once("Skill".to_string())
+            .chain(
+                folders
+                    .iter()
+                    .map(|dir| format!("Read(/{}/**)", dir.display())),
+            )
+            .collect();
+        let settings =
+            json!({"permissions": {"blockReadsOutsideWorkingDirectories": true, "allow": allow}});
         let mut command = Command::new(claude);
         env::quiet(&mut command)
-            .args(["-p", turn.prompt, "--name", turn.name, "--tools", &tools])
-            .arg("--allowedTools")
-            .args(TOOLS)
-            .args(["--permission-mode", "dontAsk", "--strict-mcp-config"]);
+            .args(["-p", turn.prompt, "--name", turn.name, "--tools", TOOLS])
+            .args(["--permission-mode", "dontAsk", "--strict-mcp-config"])
+            .args(["--settings", &settings.to_string()]);
+        for dir in &folders {
+            command.arg("--add-dir").arg(dir);
+        }
         for (flag, value) in [
             ("--model", turn.flags.model.as_str()),
             ("--effort", turn.flags.effort.as_str()),
@@ -84,6 +98,17 @@ impl HostProvider {
             Err(Failed::TimedOut) => Err(TurnError::TurnTimedOut(turn.name.to_string())),
             Err(Failed::Said(why)) => Err(TurnError::Said(why)),
         }
+    }
+
+    fn folders(turn: &Turn) -> Vec<PathBuf> {
+        let skills = Computer::user_dir()
+            .unwrap_or_default()
+            .join(".claude")
+            .join("skills");
+        std::iter::once(turn.folder.to_path_buf())
+            .chain(turn.reads.iter().cloned())
+            .chain(SKILLS.map(|name| skills.join(name)))
+            .collect()
     }
 
     fn agy_turn(turn: &Turn) -> Result<String, TurnError> {

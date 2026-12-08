@@ -375,3 +375,38 @@ fn triage_applies_plan_rule_model_effort_and_falls_back_on_usage_hold() {
     prw_core::cli::providers::Providers::clear_cache();
     let _ = fs::remove_dir_all(&state_dir);
 }
+
+#[test]
+fn the_sorting_prompt_names_the_storys_ticket_folder_and_the_turn_may_read_the_tickets() {
+    let (state_dir, mut conn) = world("ticket-folder");
+    let tickets = state_dir.join("acme-tickets");
+    let folder = tickets.join("orders").join("PRJ-1");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("WORK.md"), "notes\n").unwrap();
+    fs::write(
+        state_dir.config(),
+        json!({"tickets_dir": tickets.display().to_string()}).to_string(),
+    )
+    .unwrap();
+    let read = data(&[sub("PRJ-11", "")]);
+    let mut claude = MockProvider::new();
+    let (named, given) = (folder.display().to_string(), tickets.clone());
+    claude
+        .expect_turn()
+        .times(1)
+        .withf(move |turn| turn.prompt.contains(&named) && turn.reads == [given.clone()])
+        .returning(|_| Ok(r#"{"PRJ-11": {"for": "other", "who": "devops"}}"#.into()));
+
+    Triage::follow(
+        &state_dir,
+        &mut conn,
+        &MockTicketBoard::new(),
+        &claude,
+        &MockNotifier::new(),
+        &read,
+        NOW,
+    );
+
+    assert_eq!(Triage::words(&conn, &read)["PRJ-11"], "For devops");
+    let _ = fs::remove_dir_all(&state_dir);
+}

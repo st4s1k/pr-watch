@@ -1,6 +1,7 @@
 use crate::Error;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use prw_core::cli::provider::Provider;
@@ -11,6 +12,7 @@ use prw_core::session::Kind;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_core::turn::Turn;
 use prw_errors::Report;
+use prw_jira::Filing;
 use prw_store::keep;
 use prw_store::store::Connection;
 use prw_types::statedir::StateDir;
@@ -32,11 +34,13 @@ const SORTING: &str = "Sorting · yours or someone else's";
 const UNSURE: &str = "Unsure if yours: assign it in Jira if it is";
 const ASK: &str = "You sort the subtasks of {story}, a story of the person you work for that nobody has worked on.\n\n\
 Story: {title}\n{description}\n\nSubtasks to sort:\n{due}\n\nAll its subtasks, for \"after\":\n{siblings}\n\n\
-For each subtask to sort say whose work it is: \"you\" (the person you work for), \"other\" (someone else: name who \
+{folder}For each subtask to sort say whose work it is: \"you\" (the person you work for), \"other\" (someone else: name who \
 in \"who\", such as devops or another team) or \"unsure\". Also say in \"after\" which of its subtasks it needs done \
 first (a tests subtask after the code it tests); an empty list for none. Your team's rules for this come from the \
 person's instructions below, never your own guess.\n\n{rules}\n\n\
 Answer with JSON only: {\"KEY\": {\"for\": \"you|other|unsure\", \"who\": \"devops\", \"after\": [\"KEY\"]}}";
+
+const FOLDER: &str = "Its ticket folder, the one place to read its notes: {dir}\n\n";
 
 struct Story<'a> {
     head: &'a Value,
@@ -69,7 +73,10 @@ fn describe(row: &Value) -> String {
     )
 }
 
-fn prompt(story: &Story, due: &[&Value], rules: &str) -> String {
+fn prompt(story: &Story, due: &[&Value], rules: &str, folder: Option<&Path>) -> String {
+    let folder = folder.map_or(String::new(), |dir| {
+        FOLDER.replace("{dir}", &dir.display().to_string())
+    });
     let siblings: Vec<String> = story
         .subs
         .iter()
@@ -82,6 +89,7 @@ fn prompt(story: &Story, due: &[&Value], rules: &str) -> String {
         .replace("{due}", &due.join("\n"))
         .replace("{siblings}", &siblings.join("\n"))
         .replace("{rules}", rules)
+        .replace("{folder}", &folder)
 }
 
 fn parsed(text: &str, keys: &[&str], siblings: &HashSet<&str>) -> Value {
@@ -201,7 +209,15 @@ impl Triage {
         let settings = Settings::of(state_dir);
         let cli = pick.cli;
         let rules = Instructions { state_dir }.for_triage(cli)?;
-        let text = prompt(story, due, &rules);
+        let filing = Filing::of(state_dir).ok();
+        let folder = filing
+            .as_ref()
+            .and_then(|tickets| tickets.existing(key(story.head)));
+        let reads: Vec<PathBuf> = filing
+            .iter()
+            .map(|tickets| tickets.dir().to_path_buf())
+            .collect();
+        let text = prompt(story, due, &rules, folder.as_deref());
         let (mut raw_model, mut raw_effort) = settings.model_of(cli, "planning");
         if !pick.model.is_empty() {
             raw_model.clone_from(&pick.model);
@@ -216,6 +232,7 @@ impl Triage {
             name: "PR Watch · sorting subtasks",
             prompt: &text,
             folder: state_dir,
+            reads: &reads,
             flags: &flags,
             limit: LIMIT,
         })?;

@@ -2,6 +2,7 @@ use crate::queueworld;
 use crate::shipkit;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::ship::handpush::{Checkout, Here};
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::push::Push;
 use prw_dev::ship::world::Real;
@@ -753,4 +754,45 @@ fn a_hand_push_whose_rebase_moved_nothing_pushes_with_no_check() {
     assert_eq!(shipkit::hand_push(&mut w), 0);
     assert!(w.steps_of("ship at").is_empty(), "{:?}", w.steps);
     assert!(w.steps_of("cargo").is_empty(), "{:?}", w.steps);
+}
+
+#[test]
+fn a_hand_push_rebases_over_an_uncommitted_edit() {
+    let queueworld::World {
+        tmp, origin, clone, ..
+    } = queueworld::ready("hand-push-edit");
+    let commit = |dir: &std::path::Path, file: &str, subject: &str| {
+        fs::write(dir.join(file), format!("{subject}\n")).unwrap();
+        queueworld::git(dir, &["add", "-A"]);
+        queueworld::git(dir, &["commit", "-q", "-m", subject]);
+    };
+    let other = tmp.join("other");
+    let path = other.to_str().unwrap();
+    queueworld::git(
+        &clone,
+        &["worktree", "add", "-q", "--detach", path, "origin/main"],
+    );
+    commit(&other, "other.txt", "Another runner's item");
+    queueworld::git(&other, &["push", "-q", "origin", "HEAD:main"]);
+    let moved = queueworld::git(&other, &["rev-parse", "HEAD"]);
+    commit(&clone, "item.txt", "The item by hand");
+    fs::write(clone.join("item.txt"), "not committed\n").unwrap();
+    queueworld::git(&clone, &["fetch", "-q"]);
+
+    let here = Here(clone.clone());
+    assert!(here.rebase().is_ok());
+    assert!(here.push());
+
+    assert_eq!(
+        queueworld::git(&origin, &["log", "-1", "--format=%P %s", "main"]),
+        format!("{moved} The item by hand")
+    );
+    assert_eq!(
+        queueworld::git(&origin, &["show", "main:item.txt"]),
+        "The item by hand"
+    );
+    assert_eq!(
+        queueworld::git(&clone, &["status", "--porcelain", "item.txt"]),
+        "M item.txt"
+    );
 }

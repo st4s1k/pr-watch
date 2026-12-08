@@ -6,7 +6,7 @@ use serde_json::Value;
 
 use super::endpoint::{Connector, Endpoint};
 use super::frame::{Frame, Kind};
-use super::ClientError;
+use prw_core::session::ClientError;
 
 pub struct Client<'a> {
     state: &'a StateDir,

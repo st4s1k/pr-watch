@@ -2,14 +2,9 @@ use std::path::Path;
 
 use prw_core::cli::limithit::LimitSource;
 use prw_core::cli::log::SessionLog;
-use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::HostPrograms;
-use prw_core::session::sessionhost::SessionHost;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_sessions::handover::Handover;
@@ -208,9 +203,7 @@ impl PlanLimit {
         state_dir: &StateDir,
         screen: &Screen,
         hung: &Hung,
-        claude: &dyn Provider,
-        notifier: &dyn Notifier,
-        board: Option<&dyn TicketBoard>,
+        launcher: &Launcher,
     ) -> Result<(), Failure> {
         for cli in Cli::ALL {
             let legacy = cli.provider().info().has_local_usage_hold()
@@ -236,10 +229,8 @@ impl PlanLimit {
             } else {
                 Self::hold(ctx, state_dir, session.cli, &said, reset)?;
             }
-            let host = SessionHost::new(state_dir);
-            let launcher = Launcher::of(state_dir, &host, &HostPrograms, claude, notifier, board);
             if let Ok(Some(next_id)) =
-                Handover::continue_on_other(&launcher, ctx.conn, &session, ctx.now)
+                Handover::continue_on_other(launcher, ctx.conn, &session, ctx.now)
             {
                 ReviewPass::of(&key).set_session(ctx, next_id.as_str())?;
                 log::action(&format!(

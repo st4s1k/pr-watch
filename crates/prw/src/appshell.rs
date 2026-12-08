@@ -8,8 +8,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use prw_action::action::LoopButton;
+use prw_adapters::programs::HostPrograms;
 use prw_core::here::Here;
-use prw_core::programs::HostPrograms;
 use prw_errors::Report;
 use prw_serve::Serve;
 use prw_types::clock;

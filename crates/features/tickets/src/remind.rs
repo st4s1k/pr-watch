@@ -1,8 +1,10 @@
 use crate::claims::Claims;
 use crate::steps::Steps;
 use prw_core::config::Settings;
+use prw_core::log;
+use prw_core::notifier::Notifier;
+use prw_core::notify::Notice;
 use prw_core::table::Registry;
-use prw_core::{log, notify};
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
 use prw_store::door;
@@ -19,6 +21,7 @@ const HOURS: (i64, i64) = (1, 168);
 const STALE: i64 = 7 * clock::DAY;
 pub struct Remind<'a> {
     pub state_dir: &'a StateDir,
+    pub notifier: &'a dyn Notifier,
 }
 
 struct Waiting {
@@ -142,10 +145,13 @@ impl Remind<'_> {
                 continue;
             }
             let card = one.pr.replacen('#', "/", 1);
-            notify::send(
+            self.notifier.send(
                 title,
-                &format!("{} waits for you · {} for {waited} h.", one.key, one.word),
-                &card,
+                &Notice {
+                    message: format!("{} waits for you · {} for {waited} h.", one.key, one.word),
+                    card,
+                    ..Default::default()
+                },
             );
             let record = json!({"since": since, "at": now});
             let _ =

@@ -15,11 +15,18 @@ path = "tests/all.rs"
 workspace = true
 
 [dependencies]
+crossterm.workspace = true
+portable-pty.workspace = true
 prw-core.workspace = true
 prw-types.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
 which.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
 
 [dev-dependencies]
 testkit = { path = "../testkit" }

@@ -15,7 +15,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_sessions::{end::End, record::Record};
+use prw_sessions::{end::End, launch::Launcher, record::Record};
 use prw_store::keep;
 use prw_store::pass::PassEvent;
 use prw_types::failure::Failure;
@@ -175,15 +175,8 @@ impl Act {
     ) -> Result<(), Failure> {
         let _ = End::of(state_dir, sessions, programs, board).reap(ctx.conn);
         let hung = Hung::of(state_dir, sessions, programs);
-        PlanLimit::run(
-            ctx,
-            state_dir,
-            &Screen::of(sessions),
-            &hung,
-            claude,
-            notifier,
-            board,
-        )?;
+        let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier, board);
+        PlanLimit::run(ctx, state_dir, &Screen::of(sessions), &hung, &launcher)?;
         hung.run(ctx)?;
         for state in ["running", "paused"] {
             for key in ReviewPass::keys_in(ctx, state)? {

@@ -76,7 +76,7 @@
     "prw-health -> prw-store",
     "prw-health -> prw-types",
     "prw-host -> prw-action",
-    "prw-host -> prw-core",
+    "prw-host -> prw-adapters",
     "prw-host -> prw-types",
     "prw-install -> prw-core",
     "prw-install -> prw-settings",
@@ -214,15 +214,15 @@
     "activity": {
       "contains_as_str": 1
     },
+    "adapters": {
+      "wildcard_own_enum": 4
+    },
     "cards": {
       "contains_as_str": 5,
       "match_as_str": 1
     },
     "chat": {
       "match_as_str": 1
-    },
-    "core": {
-      "wildcard_own_enum": 4
     },
     "errors": {
       "contains_as_str": 1

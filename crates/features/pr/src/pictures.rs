@@ -4,7 +4,7 @@ use prw_core::table::Who;
 use prw_store::{door, keep};
 use prw_types::failure::Failure;
 
-use crate::engine::{Answer, Ctx, PR};
+use crate::engine::{Answer, Ctx, HELD_ASKED, PR};
 use crate::event::PrEvent;
 use crate::fact::Fact;
 use crate::picture::Picture;
@@ -130,9 +130,13 @@ impl<'a> Pictures<'a> {
             Some(_) => None,
             None if state == Pr::Draft => ready(&derived).map(|to| (to, Who::Check)),
             None if state == Pr::Closed => Some((reopened(&derived), Who::Check)),
+            None if state == Pr::Held => Self::release_held(ctx, key, &derived)?,
             None => pr.moved_by(&derived).map(|to| (to, Who::App)),
         };
         if let Some((to, who)) = step {
+            if state == Pr::Held && to == Pr::InReview {
+                keep::Keep::on(ctx.conn).note_del(HELD_ASKED, key)?;
+            }
             let why = format!("{} read in the picture", PrEvent::entering(to).as_str());
             let moved = pr.enter(ctx, to, who, &why)?;
             answer.state = moved.state;
@@ -141,6 +145,23 @@ impl<'a> Pictures<'a> {
             PullRequest::take_waiting(ctx, key, &mut answer)?;
         }
         Ok(answer)
+    }
+
+    fn release_held(
+        ctx: &mut Ctx,
+        key: &str,
+        picture: &Picture,
+    ) -> Result<Option<(Pr, Who<'static>)>, Failure> {
+        let requested = picture.flags.review_requested || picture.team_ask.team_requested;
+        let kept = keep::Keep::on(ctx.conn).note_get(HELD_ASKED, key)?;
+        if requested && kept.as_deref() == Some("0") {
+            return Ok(Some((Pr::InReview, Who::Check)));
+        }
+        let asked = if requested { "1" } else { "0" };
+        if kept.as_deref() != Some(asked) {
+            keep::Keep::on(ctx.conn).note_put(HELD_ASKED, key, asked)?;
+        }
+        Ok(None)
     }
 
     fn first_sight(ctx: &mut Ctx, picture: &Picture) -> Result<Option<Answer>, Failure> {

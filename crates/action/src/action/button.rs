@@ -37,7 +37,6 @@ prw_types::worded! {
         ReviewNow = "review-now",
         ReviewMine = "review-mine",
         QuietMove = "quiet-move",
-        QuietBack = "quiet-back",
         MarkFinding = "mark-finding",
         ReviewStop = "review-stop",
         ReviewClose = "review-close",
@@ -110,7 +109,6 @@ pub enum Told<'a> {
 pub enum ReviewButton<'a> {
     Now(PrKey),
     QuietMove(PrKey),
-    QuietBack(PrKey),
     MarkFinding {
         pr: PrKey,
         id: &'a str,
@@ -243,7 +241,6 @@ impl<'a> Button<'a> {
                 Button::Review(ReviewButton::Now(pr()))
             }
             ButtonWord::QuietMove => Button::Review(ReviewButton::QuietMove(pr())),
-            ButtonWord::QuietBack => Button::Review(ReviewButton::QuietBack(pr())),
             ButtonWord::MarkFinding => Button::Review(ReviewButton::MarkFinding {
                 pr: pr(),
                 id: text(request, "id"),
@@ -346,7 +343,6 @@ impl<'a> Button<'a> {
             ButtonWord::PrStop => Ok(Button::PrStop(on_pr()?)),
             ButtonWord::PrResume => Ok(Button::PrResume(on_pr()?)),
             ButtonWord::QuietMove => Ok(Button::Review(ReviewButton::QuietMove(on_pr()?))),
-            ButtonWord::QuietBack => Ok(Button::Review(ReviewButton::QuietBack(on_pr()?))),
             ButtonWord::MarkFinding => match rest {
                 [repo, pr, id, mark] => Ok(Self::marked(PrKey::said(repo, pr)?, id, mark, "")),
                 [repo, pr, id, mark, why] => {

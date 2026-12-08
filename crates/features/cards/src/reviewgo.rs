@@ -9,9 +9,6 @@ const NONE_TIP: &str = "Comments only: no approval, no change request";
 const QUEUED_TIP: &str =
     "Queued for a background review: the line under the title says when it starts";
 const FIRST_TIP: &str = "Review this one next, ahead of the others in the queue";
-const MOVE_TIP: &str =
-    "Set this PR aside. It stays in Quiet until you bring it back, or it is merged or closed.";
-const BACK_TIP: &str = "Bring this PR back. Its news decide the band.";
 const COPY_WORDS: &str = "Copy as prompt";
 const COPY_TIP: &str = "The line that starts this review in a session of yours, to paste there";
 const MINE_WORDS: &str = "Open in my session";
@@ -54,9 +51,6 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn go(&self) -> Value {
-        if !self.resume().is_null() {
-            return Value::Null;
-        }
         if self.asked() {
             return Self::press("Queued", QUEUED_TIP, true);
         }
@@ -264,16 +258,12 @@ impl<'a> ReviewGo<'a> {
     }
 
     pub(crate) fn quiet(&self) -> Value {
-        if self.pr["quiet"] == "move" {
-            json!({"do": "quiet-move", "words": "Move to Quiet", "tip": MOVE_TIP})
-        } else {
-            Value::Null
-        }
-    }
-
-    pub(crate) fn back(&self) -> Value {
-        if self.pr["quiet"] == "back" {
-            json!({"do": "quiet-back", "words": "Back to Your turn", "tip": BACK_TIP})
+        if truthy(&self.pr["move"]) {
+            json!({
+                "do": "quiet-move",
+                "words": "Move to Not reviewed",
+                "tip": "Move this PR to Not reviewed. It stays there until GitHub asks you again."
+            })
         } else {
             Value::Null
         }
@@ -282,8 +272,9 @@ impl<'a> ReviewGo<'a> {
     pub(crate) fn stamp(&self) -> String {
         let pr = self.pr;
         format!(
-            "{} {} {} {} {}",
-            text(&pr["turn"]),
+            "{} {} {} {} {} {}",
+            text(&pr["section"]),
+            text(&pr["tag"]["words"]),
             text(&pr["head"]),
             text(&pr["reason"]),
             truthy(&pr["queued"]),

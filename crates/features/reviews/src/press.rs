@@ -108,21 +108,14 @@ impl<'a> Press<'a> {
         self
     }
 
-    pub fn quiet(&self, ctx: &mut Ctx, pr: &PrKey, back: bool) -> Said {
+    pub fn quiet(&self, ctx: &mut Ctx, pr: &PrKey) -> Said {
         let (key, toast) = match Self::named(self.start.state_dir, pr) {
             Ok(named) => named,
             Err(said) => return said,
         };
-        let moved = PullRequest::load(ctx, &key).and_then(|pr| {
-            if back {
-                pr.back_from_quiet(ctx)
-            } else {
-                pr.move_to_quiet(ctx)
-            }
-        });
+        let moved = PullRequest::load(ctx, &key).and_then(|pr| pr.move_to_quiet(ctx));
         match moved {
-            Ok(_) if back => Said::new(true, format!("{toast}: back from Quiet")),
-            Ok(_) => Said::new(true, format!("{toast}: moved to Quiet")),
+            Ok(_) => Said::new(true, format!("{toast}: moved to Not reviewed")),
             Err(why) => Self::failed(&toast, why.line),
         }
     }
@@ -200,6 +193,15 @@ impl<'a> Press<'a> {
             _ => {}
         }
         let _ = Stops::clear(ctx.conn, key);
+        if let Ok(pr) = PullRequest::load(ctx, key) {
+            if pr.is_held() {
+                if let Err(why) =
+                    pr.release_held(ctx, Who::You, "Review now on a PR in Not reviewed")
+                {
+                    return Self::failed(toast, why.line);
+                }
+            }
+        }
         let asked = (if on.picture.mine {
             PrivateReview::can_review(ctx, key)
         } else {

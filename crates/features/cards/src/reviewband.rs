@@ -2,78 +2,10 @@ use prw_types::clock;
 use serde_json::{json, Value};
 
 use crate::mineentry::{list, text, truthy};
-use crate::queueorder::QueueOrder;
 use crate::reviewrow::ReviewRow;
+use crate::section::Section;
 
 const CALM: &str = "nothing needs you";
-
-struct Band {
-    name: &'static str,
-    title: &'static str,
-    said: &'static str,
-    empty: &'static str,
-    folded: bool,
-    closed: bool,
-}
-
-const BANDS: [Band; 7] = [
-    Band {
-        name: "me",
-        title: "Your turn",
-        said: "",
-        empty: "Nothing needs you right now",
-        folded: false,
-        closed: false,
-    },
-    Band {
-        name: "ready",
-        title: "Ready for your approval",
-        said: "",
-        empty: "",
-        folded: false,
-        closed: false,
-    },
-    Band {
-        name: "reviewing",
-        title: "Reviewing now",
-        said: "",
-        empty: "",
-        folded: false,
-        closed: true,
-    },
-    Band {
-        name: "queued",
-        title: "Queued",
-        said: CALM,
-        empty: "",
-        folded: false,
-        closed: true,
-    },
-    Band {
-        name: "author",
-        title: "Author's turn",
-        said: CALM,
-        empty: "",
-        folded: false,
-        closed: true,
-    },
-    Band {
-        name: "done",
-        title: "Quiet",
-        said: CALM,
-        empty: "",
-        folded: true,
-        closed: true,
-    },
-    Band {
-        name: "skipped",
-        title: "Not reviewed",
-        said: "a rule in Settings leaves them out",
-        empty: "",
-        folded: true,
-        closed: true,
-    },
-];
 
 pub struct ReviewBand;
 
@@ -83,19 +15,19 @@ impl ReviewBand {
             .iter()
             .flat_map(|repo| list(&repo["prs"]))
             .collect();
-        let bands: Vec<Value> = BANDS
+        let bands: Vec<Value> = Section::ALL
             .iter()
-            .filter_map(|band| {
+            .filter_map(|&section| {
                 let own: Vec<&Value> = prs
                     .iter()
                     .copied()
-                    .filter(|pr| pr["turn"] == band.name)
+                    .filter(|pr| pr["section"] == section.id())
                     .collect();
-                if own.is_empty() && band.name != "me" {
+                if own.is_empty() && section != Section::ReviewRequested {
                     return None;
                 }
-                let own = Self::in_order(band, own);
-                Some(Self::json(band, &own, answer, now))
+                let own = Self::in_order(section, own);
+                Some(Self::json(section, &own, answer, now))
             })
             .collect();
         let watched = !list(&answer["repos"]).is_empty();
@@ -105,25 +37,28 @@ impl ReviewBand {
         })
     }
 
-    fn in_order<'a>(band: &Band, own: Vec<&'a Value>) -> Vec<&'a Value> {
-        if band.name == "queued" {
-            return QueueOrder::of(&own);
+    fn in_order(section: Section, mut own: Vec<&Value>) -> Vec<&Value> {
+        let active =
+            |pr: &&Value| std::cmp::Reverse(clock::parse(text(&pr["activeAt"])).unwrap_or(0));
+        if section == Section::InReview {
+            own.sort_by_key(|pr| (!truthy(&pr["needsYou"]), active(pr)));
+            return own;
         }
-        let mut sorted = own;
-        sorted
-            .sort_by_key(|pr| std::cmp::Reverse(clock::parse(text(&pr["activeAt"])).unwrap_or(0)));
-        sorted
+        own.sort_by_key(active);
+        own
     }
 
-    fn json(band: &Band, own: &[&Value], answer: &Value, now: i64) -> Value {
+    fn json(section: Section, own: &[&Value], answer: &Value, now: i64) -> Value {
+        let id = section.id();
+        let needs = own.iter().filter(|pr| truthy(&pr["needsYou"])).count();
         let rows: Vec<Value> = own
             .iter()
-            .map(|pr| ReviewRow::of(pr, band.name, answer, now))
+            .map(|pr| ReviewRow::of(pr, id, answer, now))
             .collect();
         json!({
-            "name": band.name, "title": band.title, "count": rows.len(),
-            "said": if rows.is_empty() { CALM } else { band.said }, "empty": band.empty,
-            "folded": band.folded, "closed": band.closed, "rows": rows,
+            "name": id, "title": section.title(), "count": rows.len(), "needs": needs,
+            "said": if rows.is_empty() { CALM } else { section.said() }, "empty": section.empty(),
+            "folded": section.folded(), "closed": true, "rows": rows,
         })
     }
 

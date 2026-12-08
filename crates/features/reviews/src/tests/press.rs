@@ -652,3 +652,36 @@ fn resume_after_stop_asks_only_for_active_teammate_github_lock() {
     let forced = pressed(&mut w, "resume-force");
     assert!(forced.ok, "{}", forced.message);
 }
+
+#[test]
+fn review_now_releases_a_held_pr() {
+    let mut w = World::new("now-releases-held");
+    w.watched();
+    w.ctx(|_, _, _, ctx| {
+        prw_pr::request::PullRequest::first_seen(
+            ctx,
+            KEY,
+            prw_pr::event::PrEvent::SeenOpen,
+            prw_pr::pr::Pr::WaitsForGitHub,
+        )
+        .unwrap();
+        prw_pr::request::PullRequest::load(ctx, KEY)
+            .unwrap()
+            .move_to_quiet(ctx)
+            .unwrap();
+        assert!(prw_pr::request::PullRequest::load(ctx, KEY)
+            .unwrap()
+            .is_held());
+    });
+    w.sessions
+        .expect_start()
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+    let said = pressed(&mut w, "now");
+    assert!(said.ok, "{}", said.message);
+    w.ctx(|_, _, _, ctx| {
+        assert!(prw_pr::request::PullRequest::load(ctx, KEY)
+            .unwrap()
+            .is_in_review());
+    });
+}

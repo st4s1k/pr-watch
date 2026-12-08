@@ -51,7 +51,10 @@ impl<'a> Panel<'a> {
     }
 
     fn your_turn(&self) -> usize {
-        self.prs().iter().filter(|pr| pr["turn"] == "me").count()
+        self.prs()
+            .iter()
+            .filter(|pr| truthy(&pr["needsYou"]))
+            .count()
     }
 
     fn needs_you(&self) -> usize {
@@ -81,8 +84,8 @@ impl<'a> Panel<'a> {
         let yours = match turn {
             _ if beside_tiles => None,
             0 => None,
-            1 => Some("1 PR: your turn".to_string()),
-            n => Some(format!("{n} PRs: your turn")),
+            1 => Some("1 PR needs you".to_string()),
+            n => Some(format!("{n} PRs need you")),
         };
         let said: Vec<String> = calls.into_iter().chain(yours).collect();
         match said.is_empty() {
@@ -147,42 +150,38 @@ impl<'a> Panel<'a> {
 
     fn tiles(&self) -> Vec<Value> {
         let bands = ReviewBand::window(self.answer, self.now);
-        let rows = |name: &str| -> Vec<Value> {
-            list(&bands["bands"])
-                .iter()
-                .find(|band| band["name"] == name)
-                .map_or(vec![], |band| list(&band["rows"]).to_vec())
-        };
-        let mut me = rows("me");
+        let all_rows: Vec<Value> = list(&bands["bands"])
+            .iter()
+            .flat_map(|band| list(&band["rows"]).to_vec())
+            .collect();
+        let tag_is = |row: &Value, words: &str| text(&row["tag"]["words"]) == words;
+        let mut me: Vec<Value> = all_rows
+            .iter()
+            .filter(|row| truthy(&row["needsYou"]))
+            .cloned()
+            .collect();
         me.sort_by_key(|row| {
             (
+                tag_is(row, "Ready to approve"),
                 row["lines"].as_i64().unwrap_or(0),
                 row["number"].as_i64().unwrap_or(0),
             )
         });
-        let ready = rows("ready");
         let me: Vec<Value> = me
             .iter()
-            .map(|row| Self::row(row, String::new(), ""))
-            .chain(
-                ready
-                    .iter()
-                    .map(|row| Self::row(row, "ready".into(), "green")),
-            )
+            .map(|row| {
+                if tag_is(row, "Ready to approve") {
+                    Self::row(row, "ready".into(), "green")
+                } else {
+                    Self::row(row, String::new(), "")
+                }
+            })
             .collect();
-        let words = |row: &Value| {
-            (
-                text(&row["words"]).to_string(),
-                text(&row["tone"]).to_string(),
-            )
-        };
-        let own = |name: &str| -> Vec<Value> {
-            rows(name)
+        let with_tag = |name: &str| -> Vec<Value> {
+            all_rows
                 .iter()
-                .map(|row| {
-                    let (said, tone) = words(row);
-                    Self::row(row, said, &tone)
-                })
+                .filter(|row| tag_is(row, name))
+                .map(|row| Self::row(row, text(&row["words"]).to_string(), text(&row["tone"])))
                 .collect()
         };
         let band = MineBand::band(self.answer, self.now);
@@ -194,9 +193,14 @@ impl<'a> Panel<'a> {
             })
             .collect();
         vec![
-            Self::tile("me", "your turn", "Your turn", me),
-            Self::tile("reviewing", "reviewing", "Reviewing now", own("reviewing")),
-            Self::tile("queued", "queued", "Queued", own("queued")),
+            Self::tile("me", "needs you", "Needs you", me),
+            Self::tile(
+                "reviewing",
+                "reviewing",
+                "Reviewing now",
+                with_tag("Reviewing"),
+            ),
+            Self::tile("queued", "queued", "Queued", with_tag("Queued")),
             Self::tile("mine", "my PRs", "My PRs", mine),
         ]
     }

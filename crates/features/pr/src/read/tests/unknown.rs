@@ -41,15 +41,40 @@ fn a_node_with_no_mergeable_or_no_head_is_an_error() {
     assert!(Pull::read(&headless).is_err());
 }
 
+fn read_after(picture: Picture, earlier: Picture) -> Picture {
+    let mut repos = Repos::default();
+    repos.before.insert(picture.key.clone(), earlier);
+    repos.found.push(picture);
+    repos.keep_unread();
+    repos.found.remove(0)
+}
+
 fn conflicts_after(answer: &str) -> bool {
     let picture = picture(answer);
     let mut earlier = picture.clone();
     earlier.main_diff.conflicts = true;
-    let mut repos = Repos::default();
-    repos.before.insert(picture.key.clone(), earlier);
-    repos.found.push(picture);
-    repos.keep_conflicts();
-    repos.found[0].main_diff.conflicts
+    read_after(picture, earlier).main_diff.conflicts
+}
+
+fn team_ask_after(teams: Option<&[String]>) -> bool {
+    let pull = Pull::read(&node_with("MERGEABLE")).expect("a whole node");
+    let picture = Node::of("acme-orders", "me", &pull)
+        .with_teams(teams)
+        .picture()
+        .0;
+    let mut earlier = picture.clone();
+    earlier.team_ask.team_requested = true;
+    read_after(picture, earlier).team_ask.team_requested
+}
+
+#[test]
+fn a_failed_team_read_keeps_the_last_team_ask() {
+    assert!(team_ask_after(None));
+}
+
+#[test]
+fn a_good_team_read_ends_a_team_ask_that_is_gone() {
+    assert!(!team_ask_after(Some(&[])));
 }
 
 #[test]

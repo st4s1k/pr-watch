@@ -8,8 +8,8 @@ use serde_json::{json, Value};
 
 use crate::card::Card;
 use crate::map::{kind, ticket_prs};
+use crate::place::Place;
 use crate::reviewed::{self, Reviewed};
-use crate::turn::Turn;
 
 struct Step {
     from: Option<Reviewed>,
@@ -103,7 +103,7 @@ impl<'a> ReviewMap<'a> {
 
     pub fn json(&self, conn: &Connection, cards: &[Card]) -> Result<Value, Failure> {
         let (card, key) = (self.card, self.card.key.as_str());
-        let now = Turn::new(card).stage();
+        let now = Place::new(card).stage();
         let pass: Vec<MoveRow> = door::MoveRow::since(conn, 0)?
             .into_iter()
             .filter(|row| row.tbl == "pass" && row.key == key && !row.refused)

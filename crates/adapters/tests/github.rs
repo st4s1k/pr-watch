@@ -815,6 +815,18 @@ mod github_owner_repo {
     }
 
     #[test]
+    fn your_teams_are_read_over_every_page() {
+        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "core\nops\n"}]));
+        let github = GhCli::find().expect("the fake gh");
+        let teams = github.my_teams(&repo()).expect("the teams");
+        assert_eq!(teams, ["core", "ops"]);
+        assert_eq!(
+            s.gh_seen(),
+            ["api user/teams?per_page=100 --paginate --jq .[].slug"]
+        );
+    }
+
+    #[test]
     fn the_reviews_and_comments_of_a_pr_are_one_graphql_read() {
         let nodes = json!({"data": {"repository": {"pullRequest": {
         "reviews": {"nodes": [{"id": "R1"}]}, "comments": {"nodes": []}}}}});

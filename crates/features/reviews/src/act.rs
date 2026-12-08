@@ -251,11 +251,7 @@ impl Act {
             .picture(key)
             .map(|picture| picture.author)
             .unwrap_or_default();
-        rules.on
-            && matches!(
-                Level::for_auto(state_dir, repo, &author),
-                "full" | "comments"
-            )
+        Level::auto_takes(state_dir, repo, &author)
     }
 
     fn discover(ctx: &mut Ctx, state_dir: &StateDir, close: &Close) -> Result<(), Failure> {

@@ -258,6 +258,14 @@ pub struct PrFlags {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
+pub struct TeamAsk {
+    pub team_requested: bool,
+    #[serde(skip)]
+    pub unread: bool,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default)]
 pub struct BranchState {
     pub fork: bool,
     pub branch_there: bool,
@@ -313,6 +321,8 @@ pub struct Picture {
     pub size: u32,
     #[serde(flatten)]
     pub flags: PrFlags,
+    #[serde(flatten)]
+    pub team_ask: TeamAsk,
     pub merged: bool,
     pub closed: bool,
     #[serde(default, with = "OptionId")]

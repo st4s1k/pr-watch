@@ -6,7 +6,8 @@ use prw_store::keep::{self, Done};
 use prw_types::failure::{refused, usage, Failure};
 
 use crate::engine::{
-    Answer, Ctx, Start, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE, STOPPED_FROM,
+    Answer, Ctx, Start, HELD_ASKED, PR, PUSH_NOTE, PUSH_NOTE_DUE, REPLY_UNSURE, STAGED_MESSAGE,
+    STOPPED_FROM,
 };
 use crate::event::PrEvent;
 use crate::fact::Fact;
@@ -236,20 +237,23 @@ impl PullRequest {
         if self.is_held() {
             return Ok(Answer::new(self.key(), "held"));
         }
-        self.enter(ctx, Pr::Held, Who::You, "moved to Quiet by hand")
+        let pic = self.picture(ctx)?;
+        let asked = pic.flags.review_requested || pic.team_ask.team_requested;
+        keep::Keep::on(ctx.conn).note_put(HELD_ASKED, self.key(), if asked { "1" } else { "0" })?;
+        self.enter(ctx, Pr::Held, Who::You, "moved to Not reviewed by hand")
     }
 
-    pub fn back_from_quiet(&self, ctx: &mut Ctx) -> Result<Answer, Failure> {
-        self.refuse_own(ctx)?;
+    pub fn release_held(&self, ctx: &mut Ctx, who: Who, why: &str) -> Result<Answer, Failure> {
         if !self.is_held() {
             return Ok(Answer::new(self.key(), self.state.id()));
         }
-        self.enter(ctx, Pr::InReview, Who::You, "back from Quiet by hand")
+        keep::Keep::on(ctx.conn).note_del(HELD_ASKED, self.key())?;
+        self.enter(ctx, Pr::InReview, who, why)
     }
 
     fn refuse_own(&self, ctx: &Ctx) -> Result<(), Failure> {
         if self.picture(ctx)?.mine {
-            return Err(refused("your own PR does not move to Quiet by hand"));
+            return Err(refused("your own PR does not move to Not reviewed by hand"));
         }
         Ok(())
     }

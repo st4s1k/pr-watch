@@ -206,7 +206,6 @@ prompts-and-skills prw press mine
 prompts-and-skills prw press pr-push
 prompts-and-skills prw press pr-ready
 prompts-and-skills prw press question
-prompts-and-skills prw press quiet-back
 prompts-and-skills prw press quiet-move
 prompts-and-skills prw press rebase-now --ask
 prompts-and-skills prw press review-busy --always

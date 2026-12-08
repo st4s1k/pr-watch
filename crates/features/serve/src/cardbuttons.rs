@@ -161,8 +161,7 @@ impl CardButtons {
         }
         let said = match button {
             ReviewButton::Now(pr) => press.now(ctx, &pr),
-            ReviewButton::QuietMove(pr) => press.quiet(ctx, &pr, false),
-            ReviewButton::QuietBack(pr) => press.quiet(ctx, &pr, true),
+            ReviewButton::QuietMove(pr) => press.quiet(ctx, &pr),
             ReviewButton::MarkFinding { pr, id, mark, why } => {
                 let close = Close::of(state_dir, parts.sessions(), parts.programs());
                 Found::mark(ctx, state_dir, &close, &pr, id, mark, why)

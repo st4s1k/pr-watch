@@ -2132,7 +2132,11 @@ mod my_prs_band {
         assert_eq!(reply.code, 200, "{}", reply.body);
         let read = reply.json();
         let (names, held) = bands_of(&read, 301);
-        assert_eq!(names.first().map(String::as_str), Some("me"), "{read}");
+        assert_eq!(
+            names.first().map(String::as_str),
+            Some("review_requested"),
+            "{read}"
+        );
         let band = held.unwrap_or_else(|| panic!("no band holds PR 301: {read}"));
         let row = band["rows"]
             .as_array()
@@ -2212,6 +2216,10 @@ mod my_prs_band {
     #[test]
     fn panel_answers_the_icon_and_its_tiles() {
         let s = watching(&[(301, node(301, "lena", "Void a market", &json!({})))]);
+        for word in ["review-now", "review-stop"] {
+            let run = s.prw_with(&[("PRW_NOW", T0)], "", &[word, "orders", "301"]);
+            assert_eq!(run.code, 0, "{}", run.err);
+        }
         let server = Server::start(&s, &[("PRW_NOW", T0)]);
         let reply = server.api("GET", "/api/panel", &Value::Null);
         server.stop();
@@ -2511,7 +2519,7 @@ mod my_prs_band {
             .as_array()
             .unwrap()
             .iter()
-            .find(|b| b["name"] == "me")
+            .find(|b| b["name"] == "review_requested")
             .unwrap();
         assert_eq!(me_band["folded"], false);
 

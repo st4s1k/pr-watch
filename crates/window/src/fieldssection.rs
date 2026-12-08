@@ -408,9 +408,6 @@ impl FieldsSection<'_> {
                     .iter()
                     .map(|[_, words]| words.as_str())
                     .collect();
-                let chevron = |ui: &Ui, rect: eframe::egui::Rect, open: bool| {
-                    widgets::caret(ui, rect.center(), open);
-                };
                 if let Some(picked) = controls::dropdown_with(
                     ui,
                     &access,
@@ -419,7 +416,6 @@ impl FieldsSection<'_> {
                     &[],
                     None,
                     &Barred::default(),
-                    chevron,
                 ) {
                     if let Some([value, _]) =
                         part.choices.iter().find(|[_, words]| *words == picked)

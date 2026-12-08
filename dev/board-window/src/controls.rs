@@ -1,13 +1,12 @@
 use crate::run::Cmd;
 use crate::tips::Tips;
 use crate::Board;
-use eframe::egui::{self, vec2, Rect, Response, Ui};
+use eframe::egui::{self, Response, Ui};
 pub use prw_ui::controls::{checkbox, dot, sized, switch, web_link, widest_face, Barred, Kind};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, ICON_BOX};
 
 const ICON: f32 = ICON_BOX;
-const CHEVRON: f32 = 12.0;
 
 pub struct Controls;
 
@@ -208,17 +207,7 @@ impl Controls {
         options: &[S],
         notes: &[String],
     ) -> Option<String> {
-        prw_ui::controls::dropdown_face(ui, name, shown, face, options, notes, Self::chevron)
-    }
-
-    fn chevron(ui: &Ui, rect: Rect, open: bool) {
-        let t = theme::tokens(ui.ctx());
-        let icon = if open { Icon::Up } else { Icon::Down };
-        icon.paint(
-            ui,
-            Rect::from_center_size(rect.center(), vec2(CHEVRON, CHEVRON)),
-            t.text,
-        );
+        prw_ui::controls::dropdown_face(ui, name, shown, face, options, notes)
     }
 
     fn face<S: AsRef<str>>(
@@ -230,16 +219,7 @@ impl Controls {
         hover: Option<&str>,
         barred: &Barred,
     ) -> Option<String> {
-        prw_ui::controls::dropdown_with(
-            ui,
-            name,
-            shown,
-            options,
-            notes,
-            hover,
-            barred,
-            Self::chevron,
-        )
+        prw_ui::controls::dropdown_with(ui, name, shown, options, notes, hover, barred)
     }
 
     pub fn pick<S: AsRef<str>>(

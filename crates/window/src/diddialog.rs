@@ -1,7 +1,7 @@
 use crate::did::{DidPanel, DidRow, DidStep, DidView, StepState};
 use eframe::egui::{
-    self, text::LayoutJob, Align, Color32, ComboBox, Context, Frame, Id, Key, Layout, Margin,
-    Modal, Pos2, Rect, RichText, Role, ScrollArea, Sense, Stroke, TextFormat, Ui, Vec2, WidgetInfo,
+    self, text::LayoutJob, Align, Color32, Context, Frame, Id, Key, Layout, Margin, Modal, Pos2,
+    Rect, RichText, Role, ScrollArea, Sense, Stroke, TextFormat, Ui, Vec2, WidgetInfo,
 };
 use egui_extras::{Size, StripBuilder};
 use prw_ui::controls;
@@ -123,22 +123,17 @@ impl DidDialog {
                 .iter()
                 .find(|(at, _, _)| *at == view.at)
                 .map_or(String::new(), |(_, label, _)| label.clone());
-            let ink = if view.amber() { t.amber } else { t.text };
-            ComboBox::from_id_salt("did-run")
-                .selected_text(RichText::new(face).color(ink))
-                .width(theme::KIT_FIELD_WIDTH * 2.0)
-                .wrap_mode(egui::TextWrapMode::Extend)
-                .show_ui(ui, |ui| {
-                    for (at, label, amber) in &choices {
-                        let words =
-                            RichText::new(label).color(if *amber { t.amber } else { t.text });
-                        if ui.selectable_label(*at == view.at, words).clicked() && *at != view.at {
-                            go = Some(Go::Run(at.clone()));
-                        }
-                    }
-                })
-                .response
-                .widget_info(|| WidgetInfo::labeled(Role::ComboBox, true, "Pick a run"));
+            let labels: Vec<&str> = choices.iter().map(|(_, label, _)| label.as_str()).collect();
+            let inks: Vec<Color32> = choices
+                .iter()
+                .map(|(_, _, amber)| if *amber { t.amber } else { t.text })
+                .collect();
+            if let Some(picked) = controls::pick_inked(ui, "Pick a run", &face, &labels, &inks) {
+                go = choices
+                    .iter()
+                    .find(|(at, label, _)| *label == picked && *at != view.at)
+                    .map(|(at, _, _)| Go::Run(at.clone()));
+            }
         });
         go
     }

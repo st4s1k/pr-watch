@@ -13,8 +13,8 @@ use crate::thememenu::ThemeMenu;
 use crate::tool::Tool;
 use crate::updateline::UpdateSpot;
 use eframe::egui::{
-    self, Align, Color32, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText,
-    Role, Sense, Stroke, Ui, Vec2,
+    self, Align, Color32, CursorIcon, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response,
+    RichText, Role, Sense, Stroke, Ui, Vec2,
 };
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
@@ -130,7 +130,10 @@ impl Bars<'_> {
             .font(theme::semibold(theme::BODY))
             .color(t.on_chrome);
         let checking = self.app.is_checking();
-        let menu = ui.menu_button(words, |ui| {
+        let chip = ui
+            .add(controls::button(words))
+            .on_hover_cursor(CursorIcon::PointingHand);
+        let menu = Popup::menu(&chip).show(|ui| {
             let answer = self.app.state.panel.answer.as_ref()?;
             Some(
                 CheckSteps {
@@ -140,7 +143,7 @@ impl Bars<'_> {
                 .ui(ui),
             )
         });
-        if menu.inner.flatten() == Some(true) {
+        if menu.and_then(|shown| shown.inner) == Some(true) {
             self.app.act(Act::CheckNow);
         }
     }
@@ -168,7 +171,6 @@ impl Bars<'_> {
         let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
             return;
         };
-        let chevron = |ui: &Ui, rect: Rect, open: bool| widgets::caret(ui, rect.center(), open);
         let picked = controls::dropdown_with(
             ui,
             "Every",
@@ -177,7 +179,6 @@ impl Bars<'_> {
             &[],
             Some("How often PR Watch checks GitHub"),
             &Barred::default(),
-            chevron,
         );
         let seconds = picked.and_then(|words| answer.seconds_of(&words));
         if let Some(seconds) = seconds {

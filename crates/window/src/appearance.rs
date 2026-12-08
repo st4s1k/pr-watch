@@ -5,7 +5,6 @@ use num_traits::ToPrimitive;
 use prw_ui::controls::{self, Barred};
 use prw_ui::theme;
 use prw_ui::themes::{Mode, Scheme};
-use prw_ui::widgets;
 use serde_json::{json, Value};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
@@ -193,10 +192,6 @@ impl AppearanceSection<'_> {
         .inner
     }
 
-    fn chevron(ui: &Ui, rect: egui::Rect, open: bool) {
-        widgets::caret(ui, rect.center(), open);
-    }
-
     fn mode(ui: &mut Ui, shown: Mode) -> Option<Mode> {
         let words: Vec<&str> = Mode::ALL.iter().map(|mode| mode.label()).collect();
         let picked = Self::row(ui, "Mode", |ui| {
@@ -208,7 +203,6 @@ impl AppearanceSection<'_> {
                 &[],
                 Some("System follows the look of your system"),
                 &Barred::default(),
-                Self::chevron,
             )
         })?;
         Mode::ALL.into_iter().find(|mode| mode.label() == picked)
@@ -226,7 +220,6 @@ impl AppearanceSection<'_> {
                 &[],
                 None,
                 &Barred::default(),
-                Self::chevron,
             );
             Self::swatch(ui, shown);
             ui.label(RichText::new(shown.source).color(t.faint));

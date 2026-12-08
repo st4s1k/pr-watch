@@ -560,3 +560,18 @@ fn stages_labels_do_not_overlap_each_other_or_boxes() {
         }
     }
 }
+
+#[test]
+fn the_pr_picker_picks_another_pr() {
+    let (mut harness, handles) = window("stages-pr-picker.json");
+    stages_of_the_story(&mut harness);
+    press(&mut harness, "API-214");
+    press(&mut harness, "PR open");
+    press(&mut harness, "api #195");
+    harness
+        .get_by_role_and_label(egui::Role::ComboBox, "Pick a PR")
+        .click();
+    harness.run_steps(4);
+    press(&mut harness, "PR #196");
+    assert_eq!(asked(&handles).last().map(String::as_str), Some("api#196"));
+}

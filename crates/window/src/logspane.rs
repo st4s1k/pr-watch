@@ -47,9 +47,6 @@ impl LogsPane<'_> {
 
     fn bar(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) -> bool {
         let t = theme::tokens(ui.ctx());
-        let chevron = |ui: &Ui, rect: egui::Rect, open: bool| {
-            widgets::caret(ui, rect.center(), open);
-        };
         let barred = Barred::default();
         let mut changed = false;
         ui.horizontal(|ui| {
@@ -57,7 +54,7 @@ impl LogsPane<'_> {
             let names: Vec<&str> = LogName::ALL.map(LogName::word).to_vec();
             let picked = self.state.picked.word();
             if let Some(chosen) =
-                controls::dropdown_with(ui, "Log", picked, &names, &[], None, &barred, chevron)
+                controls::dropdown_with(ui, "Log", picked, &names, &[], None, &barred)
             {
                 if let Some(name) = LogName::ALL.into_iter().find(|n| n.word() == chosen) {
                     if name != self.state.picked {
@@ -66,19 +63,14 @@ impl LogsPane<'_> {
                 }
             }
             changed = match self.state.picked {
-                LogName::Events => self.event_filters(ui, chevron, &barred),
-                LogName::Errors => self.error_filters(ui, chevron, &barred),
+                LogName::Events => self.event_filters(ui, &barred),
+                LogName::Errors => self.error_filters(ui, &barred),
             };
         });
         changed
     }
 
-    fn event_filters(
-        &mut self,
-        ui: &mut Ui,
-        chevron: impl FnOnce(&Ui, egui::Rect, bool) + Copy + 'static,
-        barred: &Barred<'_>,
-    ) -> bool {
+    fn event_filters(&mut self, ui: &mut Ui, barred: &Barred<'_>) -> bool {
         let t = theme::tokens(ui.ctx());
         ui.label(RichText::new("Repo").color(t.muted));
         let shown = self.state.filter.repo.as_deref().unwrap_or(ALL);
@@ -90,7 +82,6 @@ impl LogsPane<'_> {
             &[],
             None,
             barred,
-            chevron,
         );
         let mut changed = false;
         if let Some(picked) = picked {
@@ -107,12 +98,7 @@ impl LogsPane<'_> {
         changed || self.state.filter.words != words
     }
 
-    fn error_filters(
-        &mut self,
-        ui: &mut Ui,
-        chevron: impl FnOnce(&Ui, egui::Rect, bool) + Copy + 'static,
-        barred: &Barred<'_>,
-    ) -> bool {
+    fn error_filters(&mut self, ui: &mut Ui, barred: &Barred<'_>) -> bool {
         let t = theme::tokens(ui.ctx());
         ui.label(RichText::new("Severity").color(t.muted));
         let severities: Vec<&str> = std::iter::once(ALL)
@@ -120,16 +106,9 @@ impl LogsPane<'_> {
             .collect();
         let shown = self.state.filter.severity.map_or(ALL, Severity::word);
         let mut changed = false;
-        if let Some(picked) = controls::dropdown_with(
-            ui,
-            "Severity",
-            shown,
-            &severities,
-            &[],
-            None,
-            barred,
-            chevron,
-        ) {
+        if let Some(picked) =
+            controls::dropdown_with(ui, "Severity", shown, &severities, &[], None, barred)
+        {
             let severity = Severity::ALL.into_iter().find(|s| s.word() == picked);
             changed = severity != self.state.filter.severity;
             self.state.filter.severity = severity;
@@ -144,7 +123,6 @@ impl LogsPane<'_> {
             &[],
             None,
             barred,
-            chevron,
         );
         if let Some(picked) = picked {
             let source = (picked != ALL).then_some(picked);

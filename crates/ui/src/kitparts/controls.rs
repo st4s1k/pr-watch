@@ -87,7 +87,6 @@ impl Part for DropdownPart {
             &[],
             Some("Time between checks"),
             &barred,
-            |ui, rect, open| widgets::caret(ui, rect.center(), open),
         ) {
             fixture.set_choice("selected", &picked);
         }

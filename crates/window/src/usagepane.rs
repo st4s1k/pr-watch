@@ -267,9 +267,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
 
     fn chart(&self, ui: &mut Ui, chart: &crate::usage::UsageChart, go: &mut Option<UsageGo>) {
         crate::profile_fn!();
-        let chevron = |ui: &Ui, rect: eframe::egui::Rect, open: bool| {
-            widgets::caret(ui, rect.center(), open);
-        };
         let view = self.state.view;
         if let Some(picked) = controls::dropdown_with(
             ui,
@@ -279,7 +276,6 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
             &[],
             None,
             &Barred::default(),
-            chevron,
         ) {
             if let Some(next) = ChartView::ALL.into_iter().find(|v| v.word() == picked) {
                 *go = Some(UsageGo::View(next));
@@ -455,14 +451,11 @@ impl<'a> LimitList<'a> {
     }
 
     fn show(&self, state: &UsageState, ui: &mut Ui, go: &mut Option<UsageGo>) {
-        let chevron = |ui: &Ui, rect: eframe::egui::Rect, open: bool| {
-            widgets::caret(ui, rect.center(), open);
-        };
         let shown = self.shown(state);
         let barred = Barred::default();
         let name = self.name;
         if let Some(picked) =
-            controls::dropdown_with(ui, name, &shown, self.words, &[], None, &barred, chevron)
+            controls::dropdown_with(ui, name, &shown, self.words, &[], None, &barred)
         {
             let number = picked.strip_suffix(" %").unwrap_or_default();
             *go = Some(UsageGo::Save(self.key, number.to_string()));

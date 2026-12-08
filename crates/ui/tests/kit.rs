@@ -49,6 +49,7 @@ const REGISTERED_DRAWING_ITEMS: &[(&str, &str)] = &[
     ("controls.rs::dropdown_face", "dropdown"),
     ("controls.rs::pick_response", "dropdown"),
     ("controls.rs::pick_face", "dropdown"),
+    ("controls.rs::pick_inked", "dropdown"),
     ("controls.rs::web_link", "web-link"),
     ("controls.rs::dot", "status-dot"),
     ("icons.rs::paint", "icon"),

@@ -6,7 +6,10 @@ use egui_kittest::{
     Harness,
 };
 use panelled::{Asked, Panelled};
+use prw_ui::theme::{self, Tone};
+use prw_ui::themes::{Mode, Scheme};
 use prw_window::app::App;
+use prw_window::appearance::Appearance;
 use prw_window::panel::PanelPress;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -430,4 +433,54 @@ fn top_bar_tooltips_stay_outside_middle_pane_headers_when_detail_is_closed() {
             );
         }
     }
+}
+
+fn rect_shapes(harness: &Harness<'static, App>) -> Vec<egui::epaint::RectShape> {
+    fn walk(shape: &egui::Shape, out: &mut Vec<egui::epaint::RectShape>) {
+        match shape {
+            egui::Shape::Vec(items) => items.iter().for_each(|item| walk(item, out)),
+            egui::Shape::Rect(rect) => out.push(rect.clone()),
+            _ => {}
+        }
+    }
+    let mut out = Vec::new();
+    for clipped in &harness.output().shapes {
+        walk(&clipped.shape, &mut out);
+    }
+    out
+}
+
+fn top_fill(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui::Color32> {
+    rect_shapes(harness)
+        .iter()
+        .filter(|one| one.brush.is_none() && one.fill != egui::Color32::TRANSPARENT)
+        .filter(|one| {
+            one.rect.center().distance(button.center()) < 2.0
+                && (one.rect.size() - button.size()).length() < 6.0
+        })
+        .map(|one| one.fill)
+        .next_back()
+}
+
+fn icon_ink(harness: &Harness<'static, App>, button: egui::Rect) -> Option<egui::Color32> {
+    rect_shapes(harness)
+        .iter()
+        .filter(|one| one.brush.is_some() && button.contains(one.rect.center()))
+        .map(|one| one.fill)
+        .next_back()
+}
+
+#[test]
+fn hovering_the_chip_lights_it_and_shows_the_hand() {
+    let (mut harness, _) = open("chip-hover.json", WORLD);
+    let t = theme::tokens(&harness.ctx);
+    let chip = harness.get_by_label_contains("2 min ago").rect();
+    assert_ne!(top_fill(&harness, chip), Some(t.chrome_hover));
+    harness.get_by_label_contains("2 min ago").hover();
+    harness.run_steps(4);
+    assert_eq!(top_fill(&harness, chip), Some(t.chrome_hover));
+    assert_eq!(
+        harness.output().platform_output.cursor_icon,
+        egui::CursorIcon::PointingHand
+    );
 }

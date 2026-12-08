@@ -163,7 +163,28 @@ fn in_review_tags_follow_priority_order() {
     assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::ChangesAsked));
 
     c.pic.checks.failing = 0;
-    assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::NothingOpen));
+    assert_eq!(Tag::of(&c, Section::InReview), Some(Tag::NothingFound));
+}
+
+#[test]
+fn a_quiet_review_is_all_handled_or_nothing_found_both_muted() {
+    let quiet = |found: bool, resolved: u32| {
+        let pic = Picture {
+            key: "acme-orders#203".into(),
+            my_resolved: resolved,
+            ..Picture::default()
+        };
+        let mut c = card(Pr::InReview, "", pic);
+        c.review.found_in_runs = u64::from(found);
+        Tag::of(&c, Section::InReview).map(Tag::json)
+    };
+    let handled = Some(json!({"words": "All handled", "tone": "muted"}));
+    assert_eq!(quiet(true, 0), handled);
+    assert_eq!(quiet(false, 2), handled);
+    assert_eq!(
+        quiet(false, 0),
+        Some(json!({"words": "Nothing found", "tone": "muted"}))
+    );
 }
 
 #[test]

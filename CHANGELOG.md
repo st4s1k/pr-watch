@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A PR with every finding handled says All handled
+
+- **Changed** On **My PRs**, a reviewed PR whose findings are all handled says **All handled**. A review with no findings
+  still says **Nothing found**.
+- **Changed** On **PR reviews**, the tag **Nothing open** is now two muted tags, **All handled** and **Nothing found**.
+- **Changed** A teammate's diagram uses the same words, **Reviewed, all handled** or **Reviewed, nothing found**.
+
 ### Each PR has its own Auto review switch
 - **Added** Each PR has its own Auto review switch in Detail, and Review now asks to review once or
   turn it on.

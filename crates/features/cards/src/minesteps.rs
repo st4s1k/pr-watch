@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 use std::fmt::Write as _;
 
 use crate::mineentry::{already_there, list, said, short, span, text, truthy, Entry};
+use crate::tag::Tag;
 
 const STUCK: [&str; 2] = ["stuck", "review stuck"];
 const CHECK: &str = "check:";
@@ -207,8 +208,9 @@ impl<'a> MineSteps<'a> {
     fn found(&self) -> String {
         let review = &self.pr["review"];
         let count = match self.pr.found_findings().len() {
-            0 if list(&review["findings"]).is_empty() => "nothing found".to_string(),
-            0 => "nothing open".to_string(),
+            0 => Tag::clean(!list(&review["findings"]).is_empty())
+                .words()
+                .to_lowercase(),
             found => format!("{found} found"),
         };
         let when = self.when(&review["reviewedAt"]);

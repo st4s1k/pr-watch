@@ -7123,7 +7123,7 @@ mod review_bands {
         );
         let one = read(&w, T1_5);
         assert_eq!(one["section"], "in_review", "{one}");
-        assert_ne!(one["tag"]["words"], "Nothing open", "{one}");
+        assert_ne!(one["tag"]["words"], "Nothing found", "{one}");
     }
 
     #[test]
@@ -7132,11 +7132,24 @@ mod review_bands {
         reviewed(&w, &json!({}));
         let one = read(&w, T1_5);
         assert_eq!(one["section"], "in_review", "{one}");
-        assert_eq!(one["tag"]["words"], "Nothing open", "{one}");
+        assert_eq!(one["tag"]["words"], "Nothing found", "{one}");
         assert_eq!(
             one["reason"], "Comments only · all threads resolved",
             "{one}"
         );
+    }
+
+    #[test]
+    fn a_pass_whose_findings_are_resolved_is_all_handled_on_the_card_and_the_map() {
+        let w = World::new(CONFIG);
+        let thread = json!({"id": "t1", "isResolved": true, "resolvedBy": {"login": "dana"},
+            "comments": {"nodes": [{"id": "c1", "body": "why", "createdAt": "2026-11-02T09:00:00Z",
+                "url": "https://github.com/acme/acme-orders/pull/171#discussion_r1", "author": {"login": "me"}}]}});
+        reviewed(&w, &json!({"reviewThreads": {"nodes": [thread]}}));
+        let (one, map) = read_with_map(&w, T1_5);
+        assert_eq!(one["tag"]["words"], "All handled", "{one}");
+        assert_eq!(one["tag"]["tone"], "muted", "{one}");
+        assert_eq!(map["now"]["state"], "Reviewed, all handled", "{map}");
     }
 
     #[test]

@@ -96,6 +96,10 @@ impl Items {
         self.iter().filter(|item| item.kind == "finding")
     }
 
+    pub fn any_finding(&self) -> bool {
+        self.findings().next().is_some()
+    }
+
     pub fn unsettled(&self) -> u32 {
         let own = self
             .iter()

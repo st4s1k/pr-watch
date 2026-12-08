@@ -30,7 +30,12 @@ impl Act for FlowAct<'_> {
                 .run
                 .begin_plan(conn, key, self.row)
                 .unwrap_or_else(|why| format!("{key}: its plan did not start: {why}"))],
-            Action::Say(_) | Action::Log(_) => Vec::new(),
+            Action::Say(_)
+            | Action::Log(_)
+            | Action::WaitForSibling(_)
+            | Action::StartSession { .. }
+            | Action::Recovered(_)
+            | Action::Report { .. } => Vec::new(),
         }
     }
 }

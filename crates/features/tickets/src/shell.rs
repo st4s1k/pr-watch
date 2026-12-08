@@ -68,9 +68,13 @@ impl Shell<'_> {
                     log::action(line);
                     lines.push(line.clone());
                 }
-                Action::TellToFinish | Action::RestartFix | Action::BeginPlan => {
-                    lines.extend(act.act(conn, action));
-                }
+                Action::TellToFinish
+                | Action::RestartFix
+                | Action::BeginPlan
+                | Action::WaitForSibling(_)
+                | Action::StartSession { .. }
+                | Action::Recovered(_)
+                | Action::Report { .. } => lines.extend(act.act(conn, action)),
             }
         }
         Ok(lines)
@@ -83,6 +87,7 @@ impl Shell<'_> {
                 Change::Note { kind, key, value } => {
                     keep::put_note(tx, kind, key, &value.to_string())?;
                 }
+                Change::Clear { kind, key } => keep::clear_note(tx, kind, key)?,
                 Change::Move(one) => {
                     let by = one.by.to_string();
                     let done = one

@@ -1,33 +1,28 @@
-use crate::read::Read;
-use crate::Error;
-use prw_core::log;
-use prw_errors::Report;
+use prw_core::table::Registry;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::store::Connection;
-use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
-use std::path::Path;
 
 use crate::auto::Auto;
+use crate::endedact::EndedAct;
 use crate::question::Question;
+use crate::read::Read;
+use crate::rules::ended::{Ending, NOTE};
+use crate::shell::Shell;
 use crate::step::Step;
 use crate::testing::Testing;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
+use crate::Error;
 use crate::{prs::Pr, read};
 
 const SESSION_STEPS: [Step; 4] = [Step::Read, Step::Plan, Step::Build, Step::Test];
-const NOTE: &str = "session-ended";
 
 pub struct Ended<'a> {
     pub state_dir: &'a StateDir,
-}
-
-fn source(key: &str) -> String {
-    format!("session-ended:{key}")
 }
 
 impl Ended<'_> {
@@ -80,6 +75,7 @@ impl Ended<'_> {
 
     pub fn follow(
         &self,
+        reg: &Registry,
         conn: &mut Connection,
         run: &TicketRun<'_>,
         data: &Value,
@@ -88,81 +84,31 @@ impl Ended<'_> {
         let state_dir = self.state_dir;
         let _ = End::of(state_dir, run.sessions, run.programs, run.jira).reap(conn);
         let auto = Auto { state_dir };
+        let again = auto.switch("auto_plan") && auto.working(now);
+        let shell = Shell { reg, now };
         let mut lines = Vec::new();
         for key in read::all(data).iter().filter_map(|row| row["key"].as_str()) {
-            let Some(session) = self.of(conn, key) else {
-                if keep::Keep::on(conn)
+            let session = self.of(conn, key);
+            let ending = Ending {
+                key,
+                restarted: session.as_ref().map(|one| one.restarted),
+                noted: keep::Keep::on(conn)
                     .note_get(NOTE, key)
                     .ok()
                     .flatten()
-                    .is_some()
-                {
-                    prw_errors::Record::recovered(state_dir, &source(key));
-                    let _ = keep::Keep::on(conn).note_del(NOTE, key);
-                }
-                continue;
+                    .is_some(),
+                again,
+                parked: Ticket::of(conn, key).is_parked(),
             };
-            if session.restarted {
-                lines.extend(self.second(conn, key));
-            } else if auto.switch("auto_plan")
-                && auto.working(now)
-                && !Ticket::of(conn, key).is_parked()
-            {
-                lines.push(Self::again(conn, run, key, &session, now));
-            }
+            let act = EndedAct {
+                state_dir,
+                run,
+                session: session.as_ref(),
+                now,
+            };
+            lines.extend(shell.run(conn, &ending.decide(), &act).unwrap_or_default());
         }
         lines
-    }
-
-    fn again(
-        conn: &mut Connection,
-        run: &TicketRun<'_>,
-        key: &str,
-        session: &Record,
-        now: i64,
-    ) -> String {
-        let has = session.has_conversation(Path::new(&session.folder));
-        let before = if has {
-            Record::set_restarted(conn, &session.id, true).map_err(Error::from)
-        } else {
-            Ok(())
-        };
-        let went = before.and_then(|()| run.pick_up(conn, key, session).map(drop));
-        let kept = if has {
-            Ok(())
-        } else {
-            Record::set_restarted(conn, &session.id, true).map_err(Error::from)
-        };
-        let said = went.and(kept).map_or_else(
-            |why| format!("{key}: its session ended; starting it again failed: {why}"),
-            |()| {
-                format!(
-                    "{key}: its session ended; started again at {}",
-                    clock::stamp(now)
-                )
-            },
-        );
-        log::action(&said);
-        said
-    }
-
-    fn second(&self, conn: &mut Connection, key: &str) -> Option<String> {
-        if keep::Keep::on(conn)
-            .note_get(NOTE, key)
-            .ok()
-            .flatten()
-            .is_some()
-        {
-            return None;
-        }
-        let what = format!("{key}: its session ended a second time");
-        let mut error = Report::new(&source(key), "error", &what);
-        error.detail =
-            Some("PR Watch started it again once. Resume on its row goes on from its plan.".into());
-        error.send(self.state_dir);
-        let _ = keep::Keep::on(conn).note_put(NOTE, key, "1");
-        log::action(&what);
-        Some(what)
     }
 }
 

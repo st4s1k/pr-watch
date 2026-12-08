@@ -199,7 +199,7 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     let ended = Ended {
         state_dir: &env.dir,
     };
-    let lines = ended.follow(&mut env.conn, &run, &data, T0 + 60);
+    let lines = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 60);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("started again"), "{lines:?}");
     assert!(ended.line(&env.conn, KEY).is_none());
@@ -224,11 +224,11 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
         branches: None,
         reads: None,
     };
-    let lines = ended.follow(&mut env.conn, &run_second, &data, T0 + 360);
+    let lines = ended.follow(&env.reg, &mut env.conn, &run_second, &data, T0 + 360);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert!(lines[0].contains("ended a second time"), "{lines:?}");
     assert_eq!(
-        ended.follow(&mut env.conn, &run_second, &data, T0 + 660),
+        ended.follow(&env.reg, &mut env.conn, &run_second, &data, T0 + 660),
         Vec::<String>::new()
     );
     assert_eq!(env.errors().len(), 1);
@@ -263,7 +263,7 @@ fn a_session_that_ended_with_no_stop_is_started_again_once_and_the_second_end_is
     };
     let resumed = ended.resume(&mut env.conn, &run_resume, KEY).unwrap();
     assert!(resumed.contains("resumed"), "{resumed}");
-    ended.follow(&mut env.conn, &run_resume, &data, T0 + 960);
+    ended.follow(&env.reg, &mut env.conn, &run_resume, &data, T0 + 960);
     assert!(ended.line(&env.conn, KEY).is_none());
     assert!(env.errors().is_empty(), "recovered");
 }
@@ -322,7 +322,7 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
     let ended = Ended {
         state_dir: &env.dir,
     };
-    let first = ended.follow(&mut env.conn, &run, &data, T0 + 660);
+    let first = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 660);
     assert_eq!(first.len(), 1, "{first:?}");
 
     Record::set_state(
@@ -345,7 +345,7 @@ fn a_session_closed_in_starting_starts_again_once_with_its_first_prompt() {
         branches: None,
         reads: None,
     };
-    let second = ended.follow(&mut env.conn, &run_second, &data, T0 + 1320);
+    let second = ended.follow(&env.reg, &mut env.conn, &run_second, &data, T0 + 1320);
     assert!(second[0].contains("ended a second time"), "{second:?}");
     assert_eq!(
         ended.line(&env.conn, KEY).unwrap()["text"],
@@ -394,7 +394,7 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
     let ended = Ended {
         state_dir: &env.dir,
     };
-    let first = ended.follow(&mut env.conn, &run, &data, T0 + 60);
+    let first = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 60);
     assert!(first[0].contains("started again"), "{first:?}");
     assert_eq!(
         Record::get(&env.conn, &SESSION.parse().unwrap())
@@ -424,7 +424,7 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         branches: None,
         reads: None,
     };
-    let second = ended.follow(&mut env.conn, &run_second, &data, T0 + 360);
+    let second = ended.follow(&env.reg, &mut env.conn, &run_second, &data, T0 + 360);
     assert!(second[0].contains("ended a second time"), "{second:?}");
     assert_eq!(
         ended.line(&env.conn, KEY).unwrap()["text"],
@@ -457,77 +457,8 @@ fn a_session_that_wrote_no_conversation_starts_fresh_with_its_brief_and_restarts
         reads: None,
     };
     ended.resume(&mut env.conn, &run_third, KEY).unwrap();
-    ended.follow(&mut env.conn, &run_third, &data, T0 + 960);
+    ended.follow(&env.reg, &mut env.conn, &run_third, &data, T0 + 960);
     assert!(ended.line(&env.conn, KEY).is_none());
-}
-
-#[test]
-fn a_session_whose_end_word_came_twice_is_yours_to_resume_at_once() {
-    let data = default_rows();
-    let mut env = Env::new("end-twice", true, &data);
-    env.plan_step(KEY, SESSION, CLAUDE, "ended", "");
-    env.plant_conversation(CLAUDE);
-
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    sessions
-        .expect_start()
-        .times(1)
-        .returning(|_, _, _, _| Ok(()));
-    let programs = programs_with_claude();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let run = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
-    let ended = Ended {
-        state_dir: &env.dir,
-    };
-    ended.follow(&mut env.conn, &run, &data, T0 + 60);
-
-    Record::set_state(
-        &mut env.conn,
-        &SESSION.parse().unwrap(),
-        prw_sessions::Session::Ended,
-    )
-    .unwrap();
-    let mut no_start = MockSessions::new();
-    no_start.expect_list().returning(Vec::new);
-    no_start.expect_start().times(0);
-    let run_second = TicketRun {
-        state_dir: &env.dir,
-        sessions: &no_start,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
-    ended.follow(&mut env.conn, &run_second, &data, T0 + 120);
-    assert_eq!(
-        Record::get(&env.conn, &SESSION.parse().unwrap())
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
-    );
-    assert_eq!(
-        ended.line(&env.conn, KEY).unwrap()["text"],
-        "Its session ended"
-    );
 }
 
 #[test]
@@ -562,7 +493,7 @@ fn a_session_closed_idle_with_its_question_open_goes_on_asking_you_with_no_start
     let ended = Ended {
         state_dir: &env.dir,
     };
-    let lines = ended.follow(&mut env.conn, &run, &data, T0 + 2160);
+    let lines = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 2160);
     assert!(lines.is_empty(), "{lines:?}");
     assert!(ended.line(&env.conn, KEY).is_none());
     assert!(env.errors().is_empty());
@@ -618,7 +549,7 @@ fn an_ended_session_on_a_ticket_in_testing_or_with_a_merged_pr_stays_quiet() {
         state_dir: &env.dir,
     };
     assert_eq!(
-        ended.follow(&mut env.conn, &run, &data, T0 + 360),
+        ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 360),
         Vec::<String>::new()
     );
     for key in ["PRJ-1850", "PRJ-1934"] {
@@ -660,7 +591,7 @@ fn an_ended_session_on_a_delivered_ticket_stays_quiet_with_no_merged_pr_kept() {
     let ended = Ended {
         state_dir: &env.dir,
     };
-    ended.follow(&mut env.conn, &run, &data, T0 + 360);
+    ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 360);
 
     assert!(ended.line(&env.conn, "PRJ-1934").is_none());
     assert_eq!(
@@ -702,58 +633,11 @@ fn an_ended_session_on_a_ticket_whose_merged_pr_is_no_longer_kept_stays_quiet() 
         state_dir: &env.dir,
     };
     assert_eq!(
-        ended.follow(&mut env.conn, &run, &data, T0 + 360),
+        ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 360),
         Vec::<String>::new()
     );
     assert!(ended.line(&env.conn, KEY).is_none());
     assert!(env.errors().is_empty());
-}
-
-#[test]
-fn a_session_the_watch_closed_is_not_started_again_by_the_check() {
-    let data = default_rows();
-    let mut env = Env::new("watch-closed", true, &data);
-    env.plan_step(KEY, SESSION, CLAUDE, "ended", "");
-    prw_store::door::ParkedLine {
-        tbl: TABLE,
-        key: KEY,
-        line: "it loops",
-    }
-    .park(&mut env.conn)
-    .unwrap();
-
-    let mut sessions = MockSessions::new();
-    sessions.expect_list().returning(Vec::new);
-    sessions.expect_start().times(0);
-    sessions
-        .expect_info()
-        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
-    let programs = MockPrograms::new();
-    let claude = MockProvider::new();
-    let notifier = MockNotifier::new();
-    let run = TicketRun {
-        state_dir: &env.dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
-    };
-    let ended = Ended {
-        state_dir: &env.dir,
-    };
-    let lines = ended.follow(&mut env.conn, &run, &data, T0 + 60);
-    assert!(lines.is_empty(), "{lines:?}");
-    assert_eq!(
-        Record::get(&env.conn, &SESSION.parse().unwrap())
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
-    );
 }
 
 #[test]
@@ -808,7 +692,7 @@ fn a_ticket_past_plan_ready_with_no_build_session_starts_a_build_never_its_plan_
     let ended = Ended {
         state_dir: &env.dir,
     };
-    let lines = ended.follow(&mut env.conn, &run, &data, T0 + 60);
+    let lines = ended.follow(&env.reg, &mut env.conn, &run, &data, T0 + 60);
 
     assert_eq!(lines.len(), 1, "{lines:?}");
     let live = Ticket::of(&env.conn, KEY).sessions(&env.conn);

@@ -17,16 +17,28 @@ struct Queued {
     text: String,
 }
 
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-')))
+        .filter_map(|word| {
+            let word = word.trim_end_matches('.');
+            let word = word.strip_prefix("./").unwrap_or(word);
+            let skip = word.is_empty() || word.starts_with('/') || word.contains("..");
+            (!skip).then_some(word)
+        })
+}
+
+pub(super) fn tracked(repo: &Path) -> Result<HashSet<String>, Error> {
+    let listed = git(repo, &["ls-files", "-z"], "git ls-files")?;
+    Ok(listed
+        .split('\0')
+        .filter(|f| !f.is_empty())
+        .map(str::to_string)
+        .collect())
+}
+
 pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    for word in
-        text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '/' | '-')))
-    {
-        let word = word.trim_end_matches('.');
-        let word = word.strip_prefix("./").unwrap_or(word);
-        if word.is_empty() || word.starts_with('/') || word.contains("..") {
-            continue;
-        }
+    for word in words(text) {
         let (bare, under) = (word.to_string(), format!("dev/{word}"));
         let tries = if lane == "tools" {
             [under, bare]
@@ -38,6 +50,24 @@ pub(super) fn files(text: &str, lane: &str, tracked: &HashSet<String>) -> BTreeS
         }
     }
     out
+}
+
+pub(super) fn short_paths(text: &str, tracked: &HashSet<String>) -> Vec<(String, Vec<String>)> {
+    let mut seen = HashSet::new();
+    words(text)
+        .filter(|word| word.contains(['.', '/']) && seen.insert(*word))
+        .filter_map(|word| {
+            let end = format!("/{word}");
+            let mut found: Vec<String> = tracked
+                .iter()
+                .filter(|f| f.ends_with(&end))
+                .cloned()
+                .collect();
+            found.sort();
+            found.truncate(5);
+            (!found.is_empty()).then(|| (word.to_string(), found))
+        })
+        .collect()
 }
 
 fn queued(tools: &Path) -> (Vec<Queued>, Vec<String>) {
@@ -79,12 +109,7 @@ pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         .or_else(|| tools.parent().map(Path::to_path_buf));
     let repo =
         repo.ok_or_else(|| Error::Refused("overlap: no repo folder (set PR_WATCH_REPO)".into()))?;
-    let listed = git(&repo, &["ls-files", "-z"], "git ls-files")?;
-    let tracked: HashSet<String> = listed
-        .split('\0')
-        .filter(|f| !f.is_empty())
-        .map(str::to_string)
-        .collect();
+    let tracked = tracked(&repo)?;
     let (all, bad) = queued(tools);
     let notread = |lines: &[String]| {
         lines.iter().fold(String::new(), |mut out, b| {

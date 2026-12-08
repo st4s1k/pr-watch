@@ -423,32 +423,6 @@ mod github_owner_first {
     }
 
     #[test]
-    fn a_first_note_goes_up_even_when_the_same_words_are_there() {
-        let s = testkit::Sandbox::answering(&json!([
-            view(&json!({"state": "OPEN"})),
-            comments("me", NOTE),
-            {"args": ["api", "repos/acme/orders/issues/167/comments"], "stdout": "7003\n"}
-        ]));
-        let github = GhCli::find().expect("the fake gh");
-        assert_eq!(
-            github.comment_open(&repo(), prw_types::PrNumber::new(167), NOTE),
-            Wrote::Done("7003".into())
-        );
-        assert_eq!(posts(&s), 1);
-    }
-
-    #[test]
-    fn a_first_note_on_a_merged_pr_is_not_posted() {
-        let s = testkit::Sandbox::answering(&json!([view(&json!({"state": "CLOSED"}))]));
-        let github = GhCli::find().expect("the fake gh");
-        assert_eq!(
-            github.comment_open(&repo(), prw_types::PrNumber::new(167), NOTE),
-            Wrote::Already
-        );
-        assert_eq!(posts(&s), 0);
-    }
-
-    #[test]
     fn an_approval_goes_up_when_github_does_not_answer_the_reads() {
         let s = testkit::Sandbox::answering(&json!([
             {"args": ["api", "repos/acme/orders/pulls/167/reviews", "--jq", ".id"], "stdout": "82\n"}

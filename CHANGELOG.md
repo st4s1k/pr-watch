@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reply is never posted twice
+
+- **Changed** A reply and a push note each keep one state, and one claim posts them. `prw waiting` shows it:
+  written, due, sending, unsure, posted with its time, or dropped.
+- **Fixed** The check, `prw post-replies` and **Post** can run together, and a reply still goes up once.
+- **Changed** A reply that GitHub refuses is dropped. A push note with the same words as one on the PR is not
+  posted again.
+- **Changed** Each reply on GitHub carries a hidden line, so PR Watch finds it before another post.
+
 ### My tickets shows the asks for a ticket again
 
 - **Fixed** My tickets shows the asks for a ticket again, and **Open a ticket** opens the New ticket chat. Before,

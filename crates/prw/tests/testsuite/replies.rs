@@ -2443,7 +2443,7 @@ mod waiting_word {
             waiting(&s).lines().collect::<Vec<_>>(),
             [
                 "push: staged, pushes when the lease is clear",
-                "push note: kept, posts with the next push"
+                "push note: written, posts with the next push"
             ]
         );
     }
@@ -2519,7 +2519,6 @@ mod waiting_word {
             .count();
         let log = std::fs::read_to_string(s.state().join("logs").join("actions.log")).unwrap();
         assert_eq!(posts, 1, "{log}");
-        assert!(log.contains("posted already"), "{log}");
     }
 
     #[test]

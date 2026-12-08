@@ -48,24 +48,16 @@ impl<'a> Post<'a> {
         self
     }
 
-    fn resolved(&self, repo: &Repo) -> Repo {
-        Settings::resolve_login(repo.clone(), self.account)
-    }
-
-    pub fn comment(
-        &self,
-        repo: &Repo,
-        number: prw_types::PrNumber,
-        body: &str,
-        again: bool,
-    ) -> Result<(), Error> {
-        let repo = self.resolved(repo);
-        let wrote = if again {
-            self.writes.comment_once(&repo, number, body)
-        } else {
-            self.writes.comment_open(&repo, number, body)
-        };
-        wrote.landed().map(drop).map_err(Error::from)
+    pub(crate) fn signed(&self, ctx: &Ctx, repo: &Repo) -> Repo {
+        let mut repo = Settings::resolve_login(repo.clone(), self.account);
+        if repo.me.is_none() {
+            repo.me = keep::Keep::on(ctx.conn)
+                .note_get("github_login", repo.host_or_default())
+                .ok()
+                .flatten()
+                .and_then(|login| login.trim().parse().ok());
+        }
+        repo
     }
 
     pub fn one(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Sent {
@@ -102,17 +94,7 @@ impl<'a> Post<'a> {
     }
 
     fn send(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
-        let mut repo = self.resolved(repo);
-        if repo.me.is_none() {
-            if let Some(login) = keep::Keep::on(ctx.conn)
-                .note_get("github_login", repo.host_or_default())
-                .ok()
-                .flatten()
-                .and_then(|s| s.trim().parse().ok())
-            {
-                repo.me = Some(login);
-            }
-        }
+        let repo = self.signed(ctx, repo);
         let thread = ctx
             .picture(key)?
             .threads
@@ -154,7 +136,7 @@ impl<'a> Post<'a> {
         }
     }
 
-    fn heard(wrote: Wrote) -> (SayEvent, String, Sent) {
+    pub(crate) fn heard(wrote: Wrote) -> (SayEvent, String, Sent) {
         match wrote {
             Wrote::Done(_) => (SayEvent::Done, "posted".into(), Sent::Posted),
             Wrote::Already => {

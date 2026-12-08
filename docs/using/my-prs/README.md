@@ -429,12 +429,15 @@ never before.
 - A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the fix
   is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your
   session posts a fix's reply itself once its push is seen, by the same path (`prw post-replies <repo>
-  <pr>`). `prw waiting <repo> <pr>` lists what a PR still has to post or push, one line each. With **Post every reply** on (Settings → Automation, on by default) a *"not changed"* reply goes up the same way:
+  <pr>`). `prw waiting <repo> <pr>` lists what a PR still has to post or push, one line each. A reply or a push
+  note is *written*, *due*, *sending*, *unsure*, *posted* with its time or *dropped*. A reply is dropped when GitHub
+  refuses it, its thread is gone or resolved, or its PR ends. With **Post every reply** on (Settings → Automation, on by default) a *"not changed"* reply goes up the same way:
   after the push, or at once when no push is due. That comment then shows *"waits for lena to read your reply"*, and
   **Merge** waits until lena replies, resolves the thread or approves after your reply; an approving review's note holds
   nothing. Off, a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the
   thread resolved, takes the draft and **Post** away. Before each post PR Watch reads the thread on GitHub again, so a
-  reply your session already posted itself is never posted a second time. A post that timed out may have landed: it is
+  reply your session already posted itself is never posted a second time. Each reply carries a hidden line that
+  PR Watch looks for in that read. A post that timed out may have landed: it is
   not posted again until the next read settles it (your reply there, or **Post** comes back).
 - After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
   that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR

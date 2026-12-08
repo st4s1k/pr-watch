@@ -113,7 +113,7 @@ fn quietly(world: &mut World, git: &MockGit) -> Result<(Outcome, Answer), Failur
 fn posting_the_note() -> MockPrWrites {
     let mut writes = MockPrWrites::new();
     writes
-        .expect_comment_open()
+        .expect_comment_once()
         .withf(|_, number, body| {
             let footer = Footer::Short.text();
             *number == prw_types::PrNumber::new(167)

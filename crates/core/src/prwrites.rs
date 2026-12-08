@@ -9,7 +9,6 @@ use prw_types::settings::Repo;
 pub trait PrWrites: Send + Sync {
     fn note(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
     fn comment(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
-    fn comment_open(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
     fn comment_once(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote;
     fn reply(&self, repo: &Repo, number: PrNumber, thread: &str, body: &str) -> Wrote;
     fn edit(&self, repo: &Repo, number: PrNumber, edit: &Edit) -> Wrote;

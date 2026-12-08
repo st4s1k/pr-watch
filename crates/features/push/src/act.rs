@@ -15,7 +15,7 @@ use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_pr::engine::{Ctx, PUSH_NOTE_DUE};
+use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::keep;
@@ -60,6 +60,7 @@ impl Act<'_> {
         let ctx = &mut Ctx::of(round);
         if let Err(why) = PullRequest::sweep_unsent(ctx)
             .and_then(|()| Self::pushes(ctx, state_dir, &push))
+            .and_then(|()| Self::stuck(ctx, state_dir))
             .and_then(|()| Self::notes(ctx, state_dir, repos, post))
             .and_then(|()| ReplyDraft::not_changed_due(ctx, state_dir))
             .and_then(|()| Self::replies(ctx, state_dir, repos, post))
@@ -104,6 +105,11 @@ impl Act<'_> {
         Ok(())
     }
 
+    fn stuck(ctx: &Ctx, state_dir: &StateDir) -> Result<(), prw_types::failure::Failure> {
+        let settings = Settings::of(state_dir);
+        keep::Replies::on(ctx.conn).stuck(ctx.reg, ctx.now, &settings)
+    }
+
     fn notes(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -111,7 +117,7 @@ impl Act<'_> {
         post: Post,
     ) -> Result<(), prw_types::failure::Failure> {
         let settings = Settings::of(state_dir);
-        for (key, _) in keep::Keep::on(ctx.conn).notes(PUSH_NOTE_DUE)? {
+        for key in keep::Replies::on(ctx.conn).notes_due()? {
             if let Some(repo) = key
                 .parse::<PrKey>()
                 .ok()
@@ -137,7 +143,6 @@ impl Act<'_> {
         post: Post,
     ) -> Result<(), prw_types::failure::Failure> {
         let settings = Settings::of(state_dir);
-        keep::Replies::on(ctx.conn).stuck(ctx.reg, ctx.now, &settings)?;
         for key in keep::Replies::on(ctx.conn).keys_due()? {
             if let Some(repo) = key
                 .parse::<PrKey>()

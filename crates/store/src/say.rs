@@ -33,6 +33,7 @@ events!(
 );
 
 const REPLY_MARK: &str = "<!-- pr-watch:reply:";
+pub(crate) const NOTE_SUFFIX: &str = "/note";
 
 const SENDING_MINUTES: u32 = 10;
 
@@ -48,6 +49,10 @@ impl Say {
 
     pub fn reply_key(pr: &str, id: i64) -> String {
         format!("{pr}/reply/{id}")
+    }
+
+    pub fn note_key(pr: &str) -> String {
+        format!("{pr}{NOTE_SUFFIX}")
     }
 
     pub fn marker(id: i64) -> String {
@@ -138,7 +143,9 @@ impl State for Say {
                     ]
                 }
             }
-            Say::Posted | Say::Dropped => &[],
+            Say::Posted | Say::Dropped => {
+                const { &[link(SayEvent::Write, Say::Written, SESSION_OR_APP)] }
+            }
         }
     }
 

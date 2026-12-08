@@ -712,7 +712,7 @@ mod ground_and_door {
         assert_eq!(tables["version"], 1);
         assert_eq!(
             names(&tables["tables"], "name"),
-            ["pr", "item", "step", "question", "comment", "session", "pass"]
+            ["pr", "item", "say", "step", "question", "comment", "session", "pass"]
         );
         let pr = &tables["tables"][0];
         assert_eq!(pr["states"].as_array().unwrap().len(), 17);
@@ -730,7 +730,7 @@ mod ground_and_door {
             "a reminder has no minutes"
         );
         assert_eq!(
-            limit(&tables["tables"][6], "running"),
+            limit(&tables["tables"][7], "running"),
             30,
             "the setting's minutes"
         );

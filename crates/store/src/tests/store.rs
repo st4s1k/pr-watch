@@ -126,7 +126,10 @@ fn the_say_step_keeps_each_old_reply_meaning() {
             (4, 'orders#167', 't-4', 'x', 40, 1);
          INSERT INTO serve (name, value) VALUES
             ('note:reply-posted-at:orders#167/t-3', '1970-01-01T00:16:40Z'),
-            ('note:reply-unsure:orders#167/t-4', '1');",
+            ('note:reply-unsure:orders#167/t-4', '1'),
+            ('note:push_note:orders#1', 'one'),
+            ('note:push_note:orders#2', 'two'),
+            ('note:push_note_due:orders#2', '1');",
     )
     .unwrap();
     drop(old);
@@ -134,7 +137,9 @@ fn the_say_step_keeps_each_old_reply_meaning() {
     let conn = open(&folder.db()).unwrap();
 
     let mut query = conn
-        .prepare("SELECT key, state, since FROM states WHERE tbl = 'say' ORDER BY key")
+        .prepare(
+            "SELECT key, state, since FROM states WHERE tbl = 'say' AND key LIKE '%/reply/%' ORDER BY key",
+        )
         .unwrap();
     let rows: Vec<(String, String, i64)> = query
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
@@ -151,8 +156,13 @@ fn the_say_step_keeps_each_old_reply_meaning() {
             kept(4, "unsure", 40),
         ]
     );
-    let notes: i64 = conn
-        .query_row("SELECT COUNT(*) FROM serve", [], |row| row.get(0))
-        .unwrap();
-    assert_eq!(notes, 0);
+    let said = |sql: &str| -> String { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    assert_eq!(
+        said("SELECT group_concat(key || ' ' || state, ', ') FROM (SELECT key, state FROM states WHERE key LIKE '%/note' ORDER BY key)"),
+        "orders#1/note written, orders#2/note due"
+    );
+    assert_eq!(
+        said("SELECT group_concat(name, ', ') FROM (SELECT name FROM serve ORDER BY name)"),
+        "note:push_note:orders#1, note:push_note:orders#2"
+    );
 }

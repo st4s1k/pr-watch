@@ -108,13 +108,6 @@ impl GithubPr<'_> {
         matches!(self.state(), PrState::Merged { .. } | PrState::Closed)
     }
 
-    pub(super) fn comment_open(&self, body: &str) -> Wrote {
-        if self.ended() {
-            return Wrote::Already;
-        }
-        self.comment(body)
-    }
-
     pub(super) fn comment_once(&self, body: &str) -> Wrote {
         if self.ended() || self.said_already(body) {
             return Wrote::Already;

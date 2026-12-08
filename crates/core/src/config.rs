@@ -255,12 +255,25 @@ impl Settings {
                 .as_str()
                 .filter(|g| !g.is_empty())
         })?;
-        let logins: Vec<String> = config["groups"][group]
-            .as_array()?
-            .iter()
-            .filter_map(|login| login.as_str().map(String::from))
-            .collect();
+        let logins = self.reviewer_groups().remove(group)?;
         (!logins.is_empty()).then(|| (group.to_string(), logins))
+    }
+
+    pub fn own_reviewer_group(&self, name: &RepoName) -> bool {
+        let default = self.0["default_reviewer_group"].as_str();
+        self.reviewer_group(name)
+            .is_some_and(|(group, _)| default != Some(group.as_str()))
+    }
+
+    pub fn reviewer_groups(&self) -> BTreeMap<String, Vec<String>> {
+        let groups = self.0["groups"].as_object().into_iter().flatten();
+        groups
+            .map(|(name, logins)| {
+                let logins = logins.as_array().into_iter().flatten();
+                let logins = logins.filter_map(|login| login.as_str().map(String::from));
+                (name.clone(), logins.collect())
+            })
+            .collect()
     }
 
     pub fn ask_again(&self) -> bool {

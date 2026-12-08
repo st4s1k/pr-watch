@@ -23,6 +23,7 @@ use crate::mergeline::MergeLine;
 use crate::place::Place;
 use crate::ready::Ready;
 use crate::recent::Recent;
+use crate::reviewers::ReviewersRow;
 use crate::tag::Tag;
 use crate::team::Team;
 
@@ -194,6 +195,7 @@ impl<'a> Shown<'a> {
             "merge": MergeLine::new(card).json(auto, card_json["url"].as_str().unwrap_or("")), "autoFix": json!({"on": card.auto_fix}), "fixPush": card.push.line(card.state, pic.head_str()),
             "settle": card.items.settle(pic), "solve": null, "wait": card.merge.wait(pic.ticket.as_ref()),
             "fromReviewers": Team::new(card).json(), "steps": steps,
+            "reviewers": ReviewersRow::of(card, clock::now()).json(),
             "myOpenThreads": pic.findings, "mine": true, "hand": card.hand,
         });
         card_json

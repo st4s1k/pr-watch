@@ -59,6 +59,7 @@ mod review_notes;
 pub mod reviewband;
 mod reviewcard;
 mod reviewed;
+mod reviewers;
 mod reviewgo;
 pub mod reviewqueue;
 mod reviewrow;

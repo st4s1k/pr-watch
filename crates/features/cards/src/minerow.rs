@@ -189,7 +189,7 @@ impl<'a> Row<'a> {
             "old": age.is_some_and(|age| age > limit.unwrap_or(clock::AGE_OLD)),
             "fact": fact.map(Fact::json), "steps": steps, "fold": fold, "review": review,
             "stopped": stopped,
-            "hand": pr["hand"], "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
+            "hand": pr["hand"], "reviewers": pr["reviewers"], "autoFix": truthy(&pr["autoFix"]["on"]), "autoPush": truthy(&pr["fixPush"]["on"]),
             "autoReview": pr["autoReview"],
             "ticket": pr["ticket"], "ticketClaim": pr["ticketClaim"], "plan": [], "needs": self.needs(),
         })

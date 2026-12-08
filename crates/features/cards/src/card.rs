@@ -260,6 +260,7 @@ impl Card {
             let level = prw_settings::level::Level::of(state_dir, &card.repo, &card.pic.author);
             card.level = level.pass();
             card.level_why = level.why;
+            card.asking.set_groups(&settings, &card.repo);
             card.review.by_itself = Self::starts_by_itself(&settings, card.auto_review, &card.pic);
             if let Some(who) =
                 FixOwner::of(conn, auto_fix).waits_on(&card.key, card.state.id(), card.since)

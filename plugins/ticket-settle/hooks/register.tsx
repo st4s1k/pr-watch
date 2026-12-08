@@ -10,9 +10,11 @@ import { CLEAR_TOOL, handoverArgs, parse, resumeText, settleArgs, settleSkill, t
 const WAIT_MS = 500        // /clear is refused inside the hook itself; a moment later it runs
 const STALE_MS = 15000     // a clear that did not happen must not make a later clear of the user's resume
 const COMMANDS = {
-  settle: 'Mark the work done, save its lessons, clear this chat and resume',
-  handover: 'Save this chat\'s state, clear it and resume; the work goes on',
+  settle: { description: 'Mark the work done, save its lessons, clear this chat and resume', args: (_dir: string | null) => settleArgs },
+  handover: { description: 'Save this chat\'s state, clear it and resume; the work goes on', args: handoverArgs },
 }
+type Command = keyof typeof COMMANDS
+const BUTTONS: Command[] = ['handover', 'settle']
 
 export function register(on: On) {
   let off = true                          // not interactive, or PR Watch's: the tool does nothing
@@ -30,9 +32,10 @@ export function register(on: On) {
         off = true
         $.ui.log('ticket-settle: the clear tool was not added: ' + (err instanceof Error ? err.message : String(err)))
       }
-      for (const [name, description] of off ? [] : Object.entries(COMMANDS)) {
+      for (const [name, { description }] of off ? [] : Object.entries(COMMANDS)) {
         if (!(await hasProjectSkill($, e.cwd, name)) && (await addCommand($, name, description))) ours.add(name)
       }
+      $.ui.invalidate('ui.render')
     }
     return next(e)
   })
@@ -49,17 +52,36 @@ export function register(on: On) {
   })
 
   // Neither command costs a model turn of its own: the skill it runs does the work. It starts from a timer, because
-  // $.command.run is refused inside this hook itself.
+  // $.command.run is refused inside this hook itself. A button does the same as the typed command.
   on('command.run', { command: 'settle' }, async ($, e, next) => {
     if (off || !ours.has('settle')) return next(e)
-    $.clock.after(1, () => runWorkflow($, settleArgs))
+    runLater($, COMMANDS.settle.args(projectDir))
     return {}
   })
 
   on('command.run', { command: 'handover' }, async ($, e, next) => {
     if (off || !ours.has('handover')) return next(e)
-    $.clock.after(1, () => runWorkflow($, handoverArgs(projectDir)))
+    runLater($, COMMANDS.handover.args(projectDir))
     return {}
+  })
+
+  // The footer row under the prompt: the two buttons, then all that is beneath. Buttons first puts them before the
+  // usage-line mod's line whichever of the two mods the engine nests outside.
+  on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    if (off || !BUTTONS.every((name) => ours.has(name))) return next(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    return (
+      <Box key="settle-row">
+        {BUTTONS.map((name) => (
+          <Box key={`box-${name}`}>
+            <Button key={name} label={name} onPress={() => runLater($, COMMANDS[name].args(projectDir))} />
+            <Text> </Text>
+          </Box>
+        ))}
+        {e.props.modes.length > 0 ? <Text dimColor>· </Text> : null}
+        {await next(e)}
+      </Box>
+    )
   })
 
   on('turn.complete', async ($, e, next) => {
@@ -122,6 +144,10 @@ async function isUnderProjects($: EngineInterface, file: string): Promise<boolea
   } catch {
     return false
   }
+}
+
+function runLater($: EngineInterface, args: string) {
+  $.clock.after(1, () => runWorkflow($, args))
 }
 
 // The team's ticket-workflow when this Mac has one (its Settle section can change PR Watch's), else PR Watch's

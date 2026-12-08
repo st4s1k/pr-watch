@@ -1,5 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::{Comment, Person};
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::TicketKey;
 use serde_json::json;
@@ -44,7 +45,7 @@ fn the_qa_note_replaces_only_the_for_qa_part() {
     ]);
     board
         .expect_edit_comment()
-        .with(eq(tk("PRJ-1")), eq("77"), eq(sent))
+        .with(eq(tk("PRJ-1")), eq("77"), eq(RichText::from(sent)))
         .times(1)
         .returning(|_, _, _| Ok(Comment::default()));
     written(&board, "Open the page.\n").unwrap();

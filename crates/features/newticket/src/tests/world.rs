@@ -285,7 +285,7 @@ pub(crate) fn creating(answer: Result<prw_types::TicketKey, Fail>) -> (MockTicke
         .expect_create_ticket()
         .times(1)
         .return_once(move |fields| {
-            kept.lock().unwrap().push(fields.clone());
+            kept.lock().unwrap().push(Value::clone(fields));
             answer
         });
     (board, sent)

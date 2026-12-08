@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A read of many tickets gives one answer per ticket, and new comments are read 4 at once
+
+- **Changed** Nothing changes on your screen. The check reads the comments of your changed tickets 4 at once, where
+  it read them one by one.
+- **Changed** A ticket the board does not know is an empty answer, not an error. A board that cannot log work or
+  read a changelog says so plainly.
+
 ### The README shows today's main window
 - **Fixed** README and docs pictures follow the window again. Each release redraws the ones whose look changed.
 - **Changed** Three pictures of screens that are gone left the docs, with their words.

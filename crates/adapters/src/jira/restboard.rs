@@ -12,6 +12,8 @@ use prw_core::jira::metadata::{
 };
 use prw_core::jira::ticket::{Comment, Person, Ticket, TicketList};
 use prw_core::jira::{Fail, WorklogEntry, Wrote};
+use prw_core::ticketboard::richtext::RichText;
+use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{BatchItem, TicketBoard, TicketScope};
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
@@ -220,7 +222,7 @@ impl RestBoard {
         chunk: &[TicketKey],
         scope: TicketScope,
         answer: Result<Value, Fail>,
-    ) -> Vec<BatchItem> {
+    ) -> Vec<BatchItem<Ticket>> {
         match answer {
             Ok(page) => {
                 let mut by_key: HashMap<TicketKey, Result<Ticket, Fail>> = HashMap::new();
@@ -241,29 +243,18 @@ impl RestBoard {
                     .iter()
                     .map(|key| BatchItem {
                         key: key.clone(),
-                        result: by_key.get(key).cloned().unwrap_or_else(|| {
-                            Err(Fail::Failed {
-                                status: Some(404),
-                                line: format!("HTTP 404: {key} not found"),
-                            })
-                        }),
+                        result: by_key.get(key).cloned().transpose(),
                     })
                     .collect()
             }
             Err(fail) if fail.status() == Some(400) && chunk.len() > 1 => {
                 BatchItem::read_many(self, chunk, scope)
             }
-            Err(fail) => chunk
-                .iter()
-                .map(|key| BatchItem {
-                    key: key.clone(),
-                    result: Err(fail.clone()),
-                })
-                .collect(),
+            Err(fail) => BatchItem::all_failed(chunk, &fail),
         }
     }
 
-    fn print_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem> {
+    fn print_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem<Ticket>> {
         let joined: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
         let body = json!({
             "jql": format!("key in ({})", joined.join(", ")),
@@ -273,7 +264,7 @@ impl RestBoard {
         self.batch_answer(chunk, TicketScope::Print, jira.search(&body))
     }
 
-    fn changes_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem> {
+    fn changes_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem<Ticket>> {
         let jql: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
         let path = format!(
             "/rest/api/3/search/jql?jql=key%20in%20({})&fields=updated,summary,status&maxResults={}",
@@ -445,7 +436,7 @@ impl TicketBoard for RestBoard {
         Ticket::from_rest_for(key, &raw, sprint_field, &[], keep_raw)
     }
 
-    fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem> {
+    fn read_tickets(&self, keys: &[TicketKey], scope: TicketScope) -> Vec<BatchItem<Ticket>> {
         if keys.is_empty() {
             return Vec::new();
         }
@@ -453,15 +444,7 @@ impl TicketBoard for RestBoard {
             TicketScope::Print => {
                 let jira = match self.jira() {
                     Ok(jira) => jira,
-                    Err(fail) => {
-                        return keys
-                            .iter()
-                            .map(|key| BatchItem {
-                                key: key.clone(),
-                                result: Err(fail.clone()),
-                            })
-                            .collect()
-                    }
+                    Err(fail) => return BatchItem::all_failed(keys, &fail),
                 };
                 keys.chunks(CHUNK)
                     .flat_map(|chunk| self.print_batch(&jira, chunk))
@@ -470,15 +453,7 @@ impl TicketBoard for RestBoard {
             TicketScope::Changes => {
                 let jira = match self.jira() {
                     Ok(jira) => jira,
-                    Err(fail) => {
-                        return keys
-                            .iter()
-                            .map(|key| BatchItem {
-                                key: key.clone(),
-                                result: Err(fail.clone()),
-                            })
-                            .collect()
-                    }
+                    Err(fail) => return BatchItem::all_failed(keys, &fail),
                 };
                 keys.chunks(CHUNK)
                     .flat_map(|chunk| self.changes_batch(&jira, chunk))
@@ -800,7 +775,7 @@ impl TicketBoard for RestBoard {
     fn add_comment(
         &self,
         key: &TicketKey,
-        body: &Value,
+        body: &RichText,
         parent_id: Option<i64>,
     ) -> Result<Comment, Fail> {
         let mut payload = json!({"body": body});
@@ -813,7 +788,7 @@ impl TicketBoard for RestBoard {
         Ok(Comment::from_rest(&raw))
     }
 
-    fn edit_comment(&self, key: &TicketKey, id: &str, body: &Value) -> Result<Comment, Fail> {
+    fn edit_comment(&self, key: &TicketKey, id: &str, body: &RichText) -> Result<Comment, Fail> {
         let raw = self.jira()?.put(
             &format!("/rest/api/3/issue/{key}/comment/{id}"),
             &json!({"body": body}),
@@ -830,7 +805,7 @@ impl TicketBoard for RestBoard {
         }
     }
 
-    fn create_ticket(&self, fields: &Value) -> Result<TicketKey, Fail> {
+    fn create_ticket(&self, fields: &TicketFields) -> Result<TicketKey, Fail> {
         let made = self
             .jira()?
             .post("/rest/api/3/issue", &json!({"fields": fields}))?;
@@ -853,7 +828,7 @@ impl TicketBoard for RestBoard {
         Ok(())
     }
 
-    fn set_description(&self, key: &TicketKey, description: &Value) -> Result<(), Fail> {
+    fn set_description(&self, key: &TicketKey, description: &RichText) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),
             &json!({"fields": {"description": description}}),
@@ -861,7 +836,7 @@ impl TicketBoard for RestBoard {
         Ok(())
     }
 
-    fn edit_ticket(&self, key: &TicketKey, fields: &Value) -> Result<(), Fail> {
+    fn edit_ticket(&self, key: &TicketKey, fields: &TicketFields) -> Result<(), Fail> {
         self.jira()?.put(
             &format!("/rest/api/3/issue/{key}"),
             &json!({"fields": fields}),

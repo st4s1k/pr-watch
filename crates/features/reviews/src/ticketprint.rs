@@ -101,9 +101,10 @@ impl<'a> TicketPrint<'a> {
         let mut found = BTreeMap::new();
         for item in board.read_tickets(keys, TicketScope::Print) {
             match item.result {
-                Ok(ticket) => {
+                Ok(Some(ticket)) => {
                     found.insert(ticket.key.to_string(), Self::print_of(&ticket, own));
                 }
+                Ok(None) => {}
                 Err(fail) if matches!(fail.status(), Some(400 | 404)) => {}
                 Err(fail) => return Err(Error::Jira(fail)),
             }

@@ -1,5 +1,6 @@
 use mockall::predicate::eq;
 use prw_core::jira::ticket::Ticket;
+use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_types::TicketKey;
 use serde_json::json;
@@ -17,14 +18,14 @@ fn a_description_is_put_once_as_the_document_it_is() {
     board.expect_site().returning(|| "https://jira.test".into());
     board
         .expect_set_description()
-        .with(eq(tk("PRJ-1")), eq(description.clone()))
+        .with(eq(tk("PRJ-1")), eq(RichText::from(description.clone())))
         .times(1)
         .returning(|_, _| Ok(()));
     let said = Description {
         board: &board,
         key: "PRJ-1",
     }
-    .replace(&description)
+    .replace(description)
     .unwrap();
     assert_eq!(said, "204 https://jira.test/browse/PRJ-1\n");
 }

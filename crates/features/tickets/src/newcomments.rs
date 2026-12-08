@@ -44,17 +44,7 @@ impl NewComments<'_> {
         })
     }
 
-    fn one(
-        &self,
-        reg: &Registry,
-        conn: &mut Connection,
-        key: &str,
-        updated: &str,
-        own: &OwnComments,
-    ) -> Option<String> {
-        let me = self.data["meId"]
-            .as_str()
-            .and_then(|id| id.parse::<prw_types::AccountId>().ok());
+    fn due(&self, conn: &mut Connection, key: &str, updated: &str) -> Option<TicketKey> {
         let Some(print) = NewComment::note(conn, PRINT, key) else {
             NewComment::put(
                 conn,
@@ -67,9 +57,24 @@ impl NewComments<'_> {
         if print["updated"] == updated {
             return None;
         }
-        let since = print["since"].as_i64().unwrap_or(self.now);
-        let ticket_key: TicketKey = key.parse().ok()?;
-        let found = self.board.comments(&ticket_key).ok()?;
+        key.parse().ok()
+    }
+
+    fn one(
+        &self,
+        reg: &Registry,
+        conn: &mut Connection,
+        key: &str,
+        updated: &str,
+        found: &[Comment],
+        own: &OwnComments,
+    ) -> Option<String> {
+        let since = NewComment::note(conn, PRINT, key)?["since"]
+            .as_i64()
+            .unwrap_or(self.now);
+        let me = self.data["meId"]
+            .as_str()
+            .and_then(|id| id.parse::<prw_types::AccountId>().ok());
         let others = found.iter().filter(|one| !own.is_own(one));
         let theirs = Self::newest(
             others
@@ -116,8 +121,8 @@ impl NewComments<'_> {
 
     pub fn follow(&self, reg: &Registry, conn: &mut Connection) -> Vec<String> {
         let own = OwnComments::of(conn, self.data["meId"].as_str().unwrap_or(""));
-        let mut lines = Vec::new();
         let mut yours = Vec::new();
+        let mut due = Vec::new();
         for row in self.data["rows"].as_array().into_iter().flatten() {
             let (Some(key), Some(updated)) = (row["key"].as_str(), row["updated"].as_str()) else {
                 continue;
@@ -125,7 +130,16 @@ impl NewComments<'_> {
             if row["mine"] == true {
                 yours.push(key);
                 if !updated.is_empty() {
-                    lines.extend(self.one(reg, conn, key, updated, &own));
+                    due.extend(self.due(conn, key, updated).map(|ticket| (ticket, updated)));
+                }
+            }
+        }
+        let mut lines = Vec::new();
+        if !due.is_empty() {
+            let keys: Vec<TicketKey> = due.iter().map(|(key, _)| key.clone()).collect();
+            for ((key, updated), read) in due.iter().zip(self.board.comments_of(&keys)) {
+                if let Ok(Some(found)) = read.result {
+                    lines.extend(self.one(reg, conn, key.as_str(), updated, &found, &own));
                 }
             }
         }

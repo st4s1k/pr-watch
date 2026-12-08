@@ -7,6 +7,7 @@ use crate::sources::Sources;
 use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
 use crate::widths::Widths;
 use crate::Board;
+use eframe::egui::accesskit::Role;
 use eframe::egui::{Label, RichText, Ui};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
@@ -28,6 +29,14 @@ pub struct OrdersTable;
 impl OrdersTable {
     fn labels() -> [&'static str; 6] {
         Step::ALL.map(|step| step.label())
+    }
+
+    fn not_in(steps: &[Step]) -> Vec<&'static str> {
+        Step::ALL
+            .iter()
+            .filter(|step| !steps.contains(step))
+            .map(Step::label)
+            .collect()
     }
 
     fn word_of(name: &str) -> &'static str {
@@ -79,7 +88,7 @@ impl OrdersTable {
         let title = if stage == "plan" { "Plan" } else { "Build" };
         let steps = s.orders.of(stage);
         let id = |what: &str, i: usize| format!("{title} step {} {what}", i + 1);
-        let labels = Self::labels();
+        let left = Self::not_in(steps);
         Table::striped(ui, ("order", stage))
             .column(Column::exact(STEP_WIDE))
             .column(Column::exact(cols.source))
@@ -102,15 +111,13 @@ impl OrdersTable {
                             ui.label(RichText::new(&n).color(tok.faint));
                         });
                         row.col(|ui| {
-                            let name = id("source", i);
-                            if let Some(o) = sized(ui, cols.source, |ui| {
-                                Controls::dropdown(ui, &name, step.label(), &labels, &[])
-                            }) {
-                                b.press(
-                                    format!("{name}: {o}"),
-                                    cmd(&["set-order", stage, "source", &n, Self::word_of(&o)]),
-                                );
-                            }
+                            ui.add_space(ui.spacing().button_padding.x);
+                            let said = ui.label(step.label());
+                            ui.ctx().accesskit_node_builder(said.id, |node| {
+                                node.set_role(Role::Cell);
+                                node.set_label(id("source", i));
+                                node.set_value(step.label());
+                            });
                         });
                         row.col(|ui| {
                             ui.spacing_mut().item_spacing.x = ICON_GAP;
@@ -148,12 +155,15 @@ impl OrdersTable {
                         row.col(|_| {});
                     });
                 }
+                if left.is_empty() {
+                    return;
+                }
                 body.row(CONTROL_HIGH, |mut row| {
                     row.col(|_| {});
                     row.col(|ui| {
                         let name = format!("{title} add step");
                         if let Some(o) = sized(ui, cols.source, |ui| {
-                            Controls::dropdown(ui, &name, "Add step", &labels, &[])
+                            Controls::dropdown(ui, &name, "Add step", &left, &[])
                         }) {
                             b.press(
                                 format!("{name}: {o}"),

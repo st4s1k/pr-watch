@@ -1358,29 +1358,18 @@ fn set_order_adds_moves_changes_and_removes_steps() {
             .count()
     };
     assert_eq!(orders().plan, [cs, gs, sub, api, ca, ga]);
+    press(&t, &["set-order", "plan", "remove", "6"]).unwrap();
+    assert_eq!(orders().plan, [cs, gs, sub, api, ca]);
     press(&t, &["set-order", "plan", "add", "antigravity-gemini-api"]).unwrap();
-    assert_eq!(orders().plan, [cs, gs, sub, api, ca, ga, ga]);
+    assert_eq!(orders().plan, [cs, gs, sub, api, ca, ga]);
     press(&t, &["set-order", "plan", "up", "3"]).unwrap();
-    assert_eq!(orders().plan, [cs, sub, gs, api, ca, ga, ga]);
+    assert_eq!(orders().plan, [cs, sub, gs, api, ca, ga]);
     press(&t, &["set-order", "plan", "down", "1"]).unwrap();
-    assert_eq!(orders().plan, [sub, cs, gs, api, ca, ga, ga]);
-    press(&t, &["set-order", "plan", "source", "1", "api"]).unwrap();
-    assert_eq!(orders().plan, [api, cs, gs, api, ca, ga, ga]);
-    press(&t, &["set-order", "plan", "remove", "7"]).unwrap();
-    assert_eq!(orders().plan, [api, cs, gs, api, ca, ga]);
-    press(
-        &t,
-        &[
-            "set-order",
-            "build",
-            "source",
-            "2",
-            "antigravity-claude-api",
-        ],
-    )
-    .unwrap();
-    assert_eq!(orders().build, [cs, ca, sub, api, ca, ga]);
-    assert_eq!(lines(), 6);
+    assert_eq!(orders().plan, [sub, cs, gs, api, ca, ga]);
+    press(&t, &["set-order", "plan", "remove", "6"]).unwrap();
+    assert_eq!(orders().plan, [sub, cs, gs, api, ca]);
+    assert_eq!(orders().build, [cs, gs, sub, api, ca, ga]);
+    assert_eq!(lines(), 5);
     assert!(
         log(&t).contains("setting: plan order: added antigravity-gemini-api, by you, on the board"),
         "{}",
@@ -1395,9 +1384,9 @@ fn set_order_adds_moves_changes_and_removes_steps() {
         &["set-order", "build", "add", "antigravity"],
         &["set-order", "build", "add", "antigravity gemini-4-neon"],
         &["set-order", "build", "model", "2", "gemini-3.8-flash"],
-        &["set-order", "build", "source", "2", "antigravity"],
-        &["set-order", "build", "source", "2", ""],
+        &["set-order", "build", "source", "2", "api"],
         &["set-order", "other", "add", "api"],
+        &["set-order", "build", "add", "api"],
     ] {
         assert!(press(&t, bad).is_err(), "{bad:?}");
     }
@@ -1405,12 +1394,29 @@ fn set_order_adds_moves_changes_and_removes_steps() {
         fs::read_to_string(state.join("sources.json")).unwrap(),
         before
     );
-    assert_eq!(lines(), 6, "invalid calls write no log line");
+    assert_eq!(lines(), 5, "invalid calls write no log line");
     fs::write(state.join("sources.json"), "not json").unwrap();
     press(&t, &["set-order", "plan", "remove", "2"]).unwrap();
     assert_eq!(orders().plan, [cs, sub, api, ca, ga]);
     assert_eq!(orders().build, [cs, gs, sub, api, ca, ga]);
-    assert_eq!(lines(), 7);
+    assert_eq!(lines(), 6);
+}
+
+#[test]
+fn set_order_add_refuses_a_source_already_in_the_order() {
+    let t = tools("setorder-add-twice");
+    let said = why(&t, &["set-order", "plan", "add", "api"]).to_string();
+    assert_eq!(said, "set-order: the plan order already has api");
+    press(&t, &["set-order", "plan", "remove", "4"]).unwrap();
+    press(&t, &["set-order", "plan", "add", "api"]).unwrap();
+}
+
+#[test]
+fn set_order_has_no_source_subcommand() {
+    let t = tools("setorder-no-source");
+    let said = why(&t, &["set-order", "plan", "source", "1", "api"]).to_string();
+    assert!(said.starts_with("usage: set-order"), "{said}");
+    assert!(!said.contains("source <n>"), "{said}");
 }
 
 #[test]

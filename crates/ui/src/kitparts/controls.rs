@@ -570,7 +570,7 @@ impl Part for MenuPart {
         egui::Frame::menu(ui.style()).show(ui, |ui| {
             ui.set_width(theme::KIT_FIELD_WIDTH);
             for option in Choices::INTERVALS {
-                if ui.selectable_label(*option == chosen, *option).clicked() {
+                if controls::menu_item_checked(ui, option, *option == chosen).clicked() {
                     fixture.set_choice("selected", option);
                 }
             }

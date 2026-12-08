@@ -1,9 +1,9 @@
 use crate::icons::Icon;
-use crate::theme::{self, regular, Palette, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
+use crate::theme::{self, regular, Palette, Tone, BODY, CONTROL_HIGH, ICON_BOX, SMALL};
 use crate::widgets::{disabled_look, solid_when_disabled};
 use egui::{
-    self, accesskit::Role, pos2, vec2, Color32, Context, Id, IdSalt, Image, Rect, Response,
-    RichText, Sense, Stroke, Ui, WidgetInfo,
+    self, accesskit::Role, pos2, vec2, AtomExt, Color32, Context, CursorIcon, Id, IdSalt, Image,
+    Rect, Response, RichText, Sense, Stroke, Ui, WidgetInfo,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -52,6 +52,30 @@ pub fn green_face<'a>(atoms: impl egui::IntoAtoms<'a>, t: &Palette) -> egui::But
     button(atoms)
         .fill(t.green_wash)
         .stroke(Stroke::new(theme::KIT_STROKE, t.green_edge))
+}
+
+pub fn green_chrome_button(ui: &mut Ui, words: RichText, enabled: bool) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let face = button(words).min_size(vec2(theme::NO_GAP, theme::STATUS));
+    ui.scope(|ui| {
+        let v = ui.visuals_mut();
+        v.override_text_color = None;
+        v.widgets.inactive.weak_bg_fill = t.green_wash;
+        v.widgets.inactive.fg_stroke.color = t.green;
+        v.widgets.noninteractive.fg_stroke.color = t.green;
+        v.widgets.hovered.fg_stroke.color = t.on_chrome_tone(Tone::Green);
+        v.widgets.active.fg_stroke.color = t.on_chrome_tone(Tone::Green);
+        let edge = Stroke::new(theme::KIT_STROKE, t.green_edge);
+        v.widgets.inactive.bg_stroke = edge;
+        v.widgets.hovered.bg_stroke = edge;
+        ui.add_enabled(enabled, face)
+    })
+    .inner
+}
+
+pub fn hand_button(ui: &mut Ui, words: RichText) -> Response {
+    ui.add(button(words))
+        .on_hover_cursor(CursorIcon::PointingHand)
 }
 
 pub fn danger_button(ui: &mut Ui, icon: Option<Image<'_>>, words: &str) -> Response {
@@ -121,8 +145,14 @@ pub fn toggle_face<'a>(
 }
 
 pub fn chevron_face<'a>(words: &str, t: &Palette) -> egui::Button<'a> {
-    let words = RichText::new(words).color(t.muted);
-    button((words, Icon::Down.image(theme::ICON)))
+    let (name, effort) = words
+        .rsplit_once(" \u{b7} ")
+        .map_or((words, String::new()), |(name, effort)| {
+            (name, format!("\u{b7} {effort}"))
+        });
+    let name = RichText::new(name).color(t.muted).atom_shrink(true);
+    let effort = RichText::new(effort).color(t.muted);
+    button((name, effort, Icon::Down.image(theme::ICON)))
         .image_tint_follows_text_color(true)
         .truncate()
         .min_size(vec2(theme::NO_GAP, theme::COMPOSER_BUTTON.y))
@@ -189,7 +219,14 @@ pub fn quiet_button(
 }
 
 pub fn menu_item(ui: &mut Ui, words: &str) -> Response {
-    ui.add(button(words))
+    menu_item_checked(ui, words, false)
+}
+
+pub fn menu_item_checked(ui: &mut Ui, words: &str, checked: bool) -> Response {
+    let res =
+        ui.add(egui::Button::selectable(checked, words).wrap_mode(egui::TextWrapMode::Extend));
+    res.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), checked, words));
+    res
 }
 
 pub fn word_button(ui: &mut Ui, words: &str, colour: Color32) -> Response {

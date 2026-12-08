@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The subtask sorting turn reads only its own folders
+
+- **Fixed** Sorting a story's subtasks no longer searches your home folder, so macOS asks no more for Music, Desktop
+  or other folders. The turn reads only PR Watch's state folder, your ticket folder and the two ticket-workflow
+  skill folders, and its prompt names the story's ticket folder.
+
 ### Each PR card has a Reviewers row under its fold
 
 - **Added** Each of your PRs shows its reviewers under its fold, with a check mark on each approval.

@@ -14,6 +14,7 @@ fn agy_turn_args_pass_json_timeout_no_slash_and_read_only_settings() {
         name: "PR Watch · sorting subtasks",
         prompt: "sort PRJ-11",
         folder: Path::new("/work/state"),
+        reads: &[],
         flags: &flags,
         limit: Duration::from_secs(90),
     };

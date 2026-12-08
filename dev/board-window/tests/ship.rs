@@ -1190,6 +1190,27 @@ fn a_run_that_lost_its_binary_runs_again_whole_and_names_no_flake() {
     assert_eq!((bad, flakes), (Vec::<String>::new(), Vec::<String>::new()));
     let ran = fs::read_to_string(&calls).unwrap();
     assert_eq!(ran.lines().filter(|l| *l == APP_TEST).count(), 2, "{ran}");
+
+    fs::remove_file(&calls).unwrap();
+    std::env::set_var("ALWAYS", "1");
+    let mut flakes = vec![];
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            app: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!(
+        (bad, flakes),
+        (vec!["test".to_string()], Vec::<String>::new())
+    );
 }
 
 const STOPPED_CARGO: &str = r#"#!/bin/sh

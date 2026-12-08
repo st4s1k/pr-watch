@@ -81,8 +81,28 @@ impl WeekChart {
         }
     }
 
-    fn percent(v: f64) -> String {
+    pub fn percent(v: f64) -> String {
         format!("{v:.0} %")
+    }
+
+    pub fn inset_floor(ui: &Ui, floor: f64, top: f64, high: f32) -> f64 {
+        let row = ui.text_style_height(&egui::TextStyle::Body);
+        let half = row / 2.0 + 1.0;
+        let plot_high = high - 2.0 * row;
+        floor - (top - floor) * f64::from(half / (plot_high - half))
+    }
+
+    pub fn axis_width<'a>(ui: &Ui, words: impl Iterator<Item = &'a str>) -> f32 {
+        let ink = theme::tokens(ui.ctx()).faint;
+        words
+            .map(|words| {
+                ui.painter()
+                    .layout_no_wrap(words.to_string(), semibold(SMALL), ink)
+                    .size()
+                    .x
+                    + 6.0
+            })
+            .fold(AXIS, f32::max)
     }
 
     pub fn dashed_line(p: &mut PlotUi<'_>, path: Vec<[f64; 2]>, colour: Color32, width: f32) {
@@ -117,19 +137,11 @@ impl WeekChart {
 
         let prev_text = ui.visuals().override_text_color;
         ui.visuals_mut().override_text_color = Some(t.faint);
-        let tag_width = plot
-            .tags
-            .iter()
-            .map(|tag| {
-                ui.painter()
-                    .layout_no_wrap(tag.words.clone(), semibold(SMALL), tag.colour)
-                    .size()
-                    .x
-                    + 6.0
-            })
-            .fold(AXIS, f32::max);
-        let axis_width = tag_width.min((ui.available_width() * 0.4).max(AXIS));
-        let shown = Self::frame(plot, t, &held, tag_at, axis_width).show(ui, |p| {
+        let card_left = ui.max_rect().left();
+        let axis_width = Self::axis_width(ui, plot.tags.iter().map(|tag| tag.words.as_str()));
+        let bottom = Self::inset_floor(ui, 0.0, plot.top, CHART_HIGH);
+        let frame = Self::frame(plot, t, &held, tag_at, axis_width);
+        let shown = frame.default_y_bounds(bottom, plot.top).show(ui, |p| {
             Self::guides(p, plot, t);
             Self::limits(p, plot, t);
             Self::usage(p, plot, t);
@@ -146,12 +158,7 @@ impl WeekChart {
                 plot.week_colour,
             );
         }
-        let tag_rects = Self::axis_tags(
-            ui,
-            &shown.transform,
-            shown.response.rect.left(),
-            plot.tags.clone(),
-        );
+        let tag_rects = Self::axis_tags(ui, &shown.transform, card_left, plot.tags.clone());
         let hover = shown.inner.filter(|at| (0.0..=100.0).contains(&at.x));
         WeekPlotOutcome {
             response: shown.response,
@@ -181,7 +188,6 @@ impl WeekChart {
             .grid_color(t.hair)
             .y_axis_min_width(axis_width)
             .default_x_bounds(0.0, 100.0)
-            .default_y_bounds(0.0, plot.top)
             .reset()
             .x_grid_spacer(move |_| {
                 marks
@@ -420,7 +426,7 @@ impl WeekChart {
         if let Some(at) = at {
             if (0.0..=100.0).contains(&at.x) {
                 p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
-                held.set(Some(at.y));
+                held.set(Some(at.y.max(0.0)));
             }
         }
         at

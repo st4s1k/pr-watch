@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::watching::{usage_world, window, Seen, Watching};
-use eframe::egui::{Key, Role};
+use eframe::egui::{epaint::Shape, Key, Rect, Role};
 use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
@@ -373,4 +373,40 @@ fn a_week_that_runs_out_says_so_in_red_words_under_the_picture() {
     let (prw, _) = Watching::new();
     let harness = usage_window("usage-runs-out.json", prw.usage_answers(vec![Ok(answer)]));
     harness.get_by_label("runs out · Sat 21:10 · at its usual pace, 4 % an hour");
+}
+
+fn painted(harness: &Harness<'static, App>, words: &str) -> Vec<Rect> {
+    harness
+        .output()
+        .shapes
+        .iter()
+        .filter_map(|clipped| match &clipped.shape {
+            Shape::Text(text) if text.galley.text() == words => Some(text.visual_bounding_rect()),
+            _ => None,
+        })
+        .collect()
+}
+
+fn apart(harness: &Harness<'static, App>, floor: &str, first: &str) {
+    let (floors, firsts) = (painted(harness, floor), painted(harness, first));
+    assert!(!floors.is_empty(), "{floor} is painted");
+    assert!(!firsts.is_empty(), "{first} is painted");
+    for a in &floors {
+        for b in &firsts {
+            assert!(!a.intersects(*b), "{floor} {a:?} sits over {first} {b:?}");
+        }
+    }
+}
+
+#[test]
+fn the_floor_label_stays_and_clears_the_first_tick_in_week_and_day() {
+    let (prw, _) = Watching::new();
+    let mut harness = usage_window("usage-floor.json", prw);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Chart view")
+        .scroll_to_me();
+    harness.run_steps(3);
+    apart(&harness, "0 %", "Sun");
+    pick(&mut harness, "Chart view", "Day");
+    apart(&harness, "2 %", "00");
 }

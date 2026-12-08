@@ -6,7 +6,7 @@ use egui_plot::{
 use prw_ui::area::Area;
 use prw_ui::theme::{self, semibold};
 use prw_ui::usage::{legend, Swatch};
-use prw_ui::weekchart::{WeekChart, AXIS};
+use prw_ui::weekchart::WeekChart;
 use std::cell::Cell;
 
 const NEAR: f64 = 0.06;
@@ -63,6 +63,11 @@ impl UsageChartView<'_> {
         let held = Cell::new(None::<f64>);
         let pointer = &held;
         let span = (view.ymax - view.ymin).max(1.0);
+        let ticks: Vec<String> = yticks.iter().map(|y| WeekChart::percent(*y)).collect();
+        let held_widest = format!("{:.1} %", view.ymax);
+        let words = ticks.iter().chain([&held_widest]).map(String::as_str);
+        let axis_width = WeekChart::axis_width(ui, words);
+        let bottom = WeekChart::inset_floor(ui, view.ymin, view.ymax, theme::USAGE_PLOT_HIGH);
         let prev = ui.visuals().override_text_color;
         ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new((
@@ -80,9 +85,9 @@ impl UsageChartView<'_> {
         .allow_double_click_reset(false)
         .show_crosshair(false)
         .grid_color(t.hair)
-        .y_axis_min_width(AXIS)
+        .y_axis_min_width(axis_width)
         .default_x_bounds(0.0, 100.0)
-        .default_y_bounds(view.ymin, view.ymax)
+        .default_y_bounds(bottom, view.ymax)
         .reset()
         .x_grid_spacer(move |_| {
             xticks
@@ -112,7 +117,7 @@ impl UsageChartView<'_> {
         .y_axis_formatter(move |mark, _| match pointer.get() {
             Some(y) if (y - mark.value).abs() < NEAR * span => String::new(),
             _ if yticks.iter().any(|y| (y - mark.value).abs() < 0.01) => {
-                format!("{:.0} %", mark.value)
+                WeekChart::percent(mark.value)
             }
             _ => String::new(),
         })
@@ -180,7 +185,7 @@ impl UsageChartView<'_> {
             let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
             if let Some(at) = at.filter(|at| (0.0..=100.0).contains(&at.x)) {
                 p.vline(VLine::new("", at.x).color(t.faint).width(1.0));
-                pointer.set(Some(at.y));
+                pointer.set(Some(at.y.max(view.ymin)));
             }
         });
         ui.visuals_mut().override_text_color = prev;

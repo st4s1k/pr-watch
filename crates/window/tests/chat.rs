@@ -173,6 +173,68 @@ fn a_send_prw_refuses_keeps_the_words_and_says_why() {
     harness.get_by_label("Its session could not start.");
 }
 
+fn typed(harness: &Harness<'static, App>) -> String {
+    harness
+        .state()
+        .state
+        .chats
+        .current()
+        .unwrap()
+        .input
+        .text
+        .clone()
+}
+
+fn held_send(name: &str, words: &str) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    let (prw, seen) = Watching::new();
+    let sent = thread(|body| {
+        let messages = body["messages"].as_array_mut().unwrap();
+        let mut mine = messages[0].clone();
+        mine["n"] = json!(90);
+        mine["who"] = json!("you");
+        mine["kind"] = json!("say");
+        mine["text"] = json!(words);
+        messages.push(mine);
+    });
+    let prw = prw
+        .tool_read_answers("/api/chat", vec![thread(|_| {}), thread(|_| {}), sent])
+        .holding_tool_posts("/api/chat/send");
+    let mut harness = chat_window(name, prw);
+    say(&mut harness, words);
+    harness.get_by_label("Send").click();
+    harness.run_steps(4);
+    (harness, seen)
+}
+
+#[test]
+fn a_held_send_shows_the_message_as_sending_and_empties_the_box() {
+    let (mut harness, seen) = held_send("chat-sending.json", "Is it a Task?");
+    assert_eq!(typed(&harness), "");
+    harness.get_by_label("Is it a Task?");
+    harness.get_by_label("Sending\u{2026}");
+    let told = Told {
+        ok: true,
+        body: json!({"ok": true, "messages": [{"n": 90}]}),
+    };
+    answer_held(&mut harness, &seen, told);
+    assert!(!shown(&harness, "Sending\u{2026}"));
+    harness.get_by_label("Is it a Task?");
+}
+
+#[test]
+fn a_held_send_that_fails_puts_the_words_back_and_says_why() {
+    let (mut harness, seen) = held_send("chat-sending-failed.json", "Hello");
+    assert_eq!(typed(&harness), "");
+    let told = Told {
+        ok: false,
+        body: json!({"ok": false, "message": "Its session could not start."}),
+    };
+    answer_held(&mut harness, &seen, told);
+    assert_eq!(typed(&harness), "Hello");
+    harness.get_by_label("Its session could not start.");
+    assert!(!shown(&harness, "Sending\u{2026}"));
+}
+
 #[test]
 fn undo_asks_prw_to_take_the_change_back_by_its_message() {
     let (prw, seen) = Watching::new();

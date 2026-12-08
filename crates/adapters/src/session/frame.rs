@@ -1,4 +1,6 @@
-use std::io::{self, Read, Write};
+use std::io;
+#[cfg(all(test, unix))]
+use std::io::{Read, Write};
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 
@@ -115,11 +117,13 @@ impl Frame {
         out
     }
 
+    #[cfg(all(test, unix))]
     pub fn write(&self, to: &mut impl Write) -> io::Result<()> {
         to.write_all(&self.bytes())?;
         to.flush()
     }
 
+    #[cfg(all(test, unix))]
     pub fn read(from: &mut impl Read) -> io::Result<Option<Frame>> {
         let mut head = [0u8; 5];
         match from.read_exact(&mut head) {

@@ -229,7 +229,7 @@ impl DevChatApi {
         .with_card(&first);
         match path {
             "/api/chat/open" => api.open(&self.normalized_open_body(body), ""),
-            "/api/chat/send" => api.send(body),
+            "/api/chat/send" => api.send_and_type(body),
             "/api/chat/stop" => api.stop(body),
             "/api/chat/close" => api.close(body),
             "/api/chat/seen" => api.seen(body),

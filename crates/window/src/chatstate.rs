@@ -1,8 +1,9 @@
-use crate::chat::{ChatRecord, Thread};
+use crate::chat::{Attached, ChatRecord, Fields, Message, Thread};
 use crate::chatinput::ChatInput;
 use crate::chatlook::ChatLook;
 use crate::chatpane::ChatGo;
 use crate::chatsurface::{ChatSurface, Pressed};
+use crate::chattext::ChatText;
 use crate::desk::Desk;
 use crate::draftstate::DraftState;
 use crate::picturedialog::PictureDialog;
@@ -17,6 +18,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
 const READ_EVERY: f64 = 3.0;
+const SENDING: &str = "Sending\u{2026}";
 
 type Answer = Receiver<Told>;
 
@@ -134,6 +136,42 @@ struct PollFlags {
     viewed: bool,
 }
 
+pub struct Sending {
+    pub message: Message,
+    held: ChatInput,
+    stored: Option<i64>,
+}
+
+impl Sending {
+    fn of(held: ChatInput) -> Sending {
+        let text = held.text.trim().to_string();
+        let attachments = held
+            .rows
+            .iter()
+            .map(|row| Attached {
+                name: row.title(),
+                path: String::new(),
+            })
+            .collect();
+        Sending {
+            message: Message {
+                who: "you".into(),
+                kind: "say".into(),
+                blocks: ChatText::blocks(&text),
+                text,
+                time: SENDING.into(),
+                fields: Fields {
+                    attachments,
+                    ..Fields::default()
+                },
+                ..Message::default()
+            },
+            held,
+            stored: None,
+        }
+    }
+}
+
 pub struct ChatState {
     pub using: Option<ChatUse>,
     pub id: Option<String>,
@@ -141,6 +179,7 @@ pub struct ChatState {
     pub failed: Option<String>,
     pub note: String,
     pub input: ChatInput,
+    pub sending: Option<Sending>,
     pub draft: DraftState,
     pub scroll: ChatScroll,
     pub away: bool,
@@ -169,6 +208,7 @@ impl Default for ChatState {
             failed: None,
             note: String::new(),
             input: ChatInput::default(),
+            sending: None,
             draft: DraftState::default(),
             scroll: ChatScroll {
                 at_end: true,
@@ -290,13 +330,22 @@ impl ChatState {
         std::mem::take(&mut self.input.gone)
     }
 
+    fn drop_sending(&mut self) {
+        if let Some(mut sending) = self.sending.take() {
+            sending.held.clear();
+            self.input.gone.extend(sending.held.gone);
+        }
+    }
+
     pub fn let_go(mut self) -> Vec<String> {
+        self.drop_sending();
         self.input.clear();
         self.forget_thread();
         self.gone()
     }
 
     fn cleared(&mut self, prw: &dyn Prw, id: &str) {
+        self.drop_sending();
         self.forget_thread();
         #[cfg(feature = "dev")]
         let using = self
@@ -365,11 +414,16 @@ impl ChatState {
 
     pub fn send(&mut self, prw: &dyn Prw) {
         let off = self.record().is_some_and(|chat| !chat.off().is_empty());
-        if !self.input.ready(off, self.is_sending()) {
+        if self.id.is_none() || !self.input.ready(off, self.is_sending()) {
             return;
         }
         let body = self.input.body();
         self.post(prw, "/api/chat/send", Doing::Send, &body);
+        self.sending = Some(Sending::of(std::mem::take(&mut self.input)));
+        self.scroll = ChatScroll {
+            at_end: true,
+            down: true,
+        };
     }
 
     pub fn say(&mut self, prw: &dyn Prw, text: &str) {
@@ -380,7 +434,7 @@ impl ChatState {
 
     pub fn start_again(&mut self, prw: &dyn Prw) {
         if !self.is_sending() {
-            self.post(prw, "/api/chat/send", Doing::Send, &json!({"start": true}));
+            self.post(prw, "/api/chat/send", Doing::Say, &json!({"start": true}));
         }
     }
 
@@ -531,6 +585,14 @@ impl ChatState {
                 (message.n, shown)
             })
             .collect();
+        if self
+            .sending
+            .as_ref()
+            .and_then(|sending| sending.stored)
+            .is_some_and(|stored| last >= stored)
+        {
+            self.drop_sending();
+        }
         self.thread = Some(Arc::new(thread));
     }
 
@@ -627,6 +689,25 @@ impl ChatState {
         [chat, draft].into_iter().flatten().reduce(f64::min)
     }
 
+    fn sent(&mut self, told: &Told) {
+        if !told.ok {
+            if let Some(sending) = self.sending.take() {
+                self.input.put_back(sending.held);
+            }
+            return;
+        }
+        let stored = told.body["messages"][0]["n"].as_i64();
+        match self.sending.as_mut().filter(|_| stored.is_some()) {
+            Some(sending) => {
+                sending.stored = stored;
+                sending.message.time.clear();
+                sending.held.clear();
+                self.input.gone.append(&mut sending.held.gone);
+            }
+            None => self.drop_sending(),
+        }
+    }
+
     fn answered(&mut self, prw: &dyn Prw, doing: Doing, told: &Told) -> Option<ChatEvent> {
         let refusal = |told: &Told| {
             if told.ok {
@@ -647,10 +728,10 @@ impl ChatState {
                 None
             }
             Doing::Send | Doing::Say => {
+                if matches!(doing, Doing::Send) {
+                    self.sent(told);
+                }
                 if told.ok {
-                    if matches!(doing, Doing::Send) {
-                        self.input.clear();
-                    }
                     self.scroll.at_end = true;
                     self.since = Some(-1);
                     self.note.clear();

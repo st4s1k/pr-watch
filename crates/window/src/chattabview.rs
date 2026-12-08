@@ -228,6 +228,15 @@ impl ChatTabView<'_> {
                 None => {}
             }
         }
+        if let Some(sending) = &self.state.sending {
+            let view = MessageView {
+                message: &sending.message,
+                last: true,
+                run: false,
+                widget: None,
+            };
+            let _ = view.show(ui);
+        }
     }
 
     fn tail(&self, ui: &mut Ui, thread: &Thread, go: &mut Option<ChatGo>) {

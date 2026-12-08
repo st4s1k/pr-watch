@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A sent chat message shows at once
+- **Fixed** A chat message shows as "Sending…" the moment you press **Send**, and the box empties. A send that
+  fails puts your words back and says why.
+- **Fixed** PR Watch answers once it has your message. Starting the session and typing the message in come after,
+  so the chat stays readable meanwhile.
+- **Fixed** A message the session does not get after that answer says why in the chat.
+- **Fixed** A session that does not answer in 10 seconds no longer holds up the messages of other chats.
+- **Fixed** When PR Watch stops, it first waits up to 20 seconds for messages not yet typed.
+- **Added** A request or database job over 1 second writes one line to `actions.log`, with its name and time.
+
 ### The side bar counts the PRs that wait on you
 
 - **Added** The **PR reviews** and **My PRs** buttons show an amber number of the PRs that wait on you.

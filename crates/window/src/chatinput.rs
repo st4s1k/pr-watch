@@ -140,6 +140,19 @@ impl ChatInput {
         self.why.clear();
     }
 
+    pub fn put_back(&mut self, held: ChatInput) {
+        let since = std::mem::replace(&mut self.text, held.text);
+        if !since.is_empty() {
+            if !self.text.is_empty() {
+                self.text.push('\n');
+            }
+            self.text.push_str(&since);
+        }
+        let later = std::mem::replace(&mut self.rows, held.rows);
+        self.rows.extend(later);
+        self.gone.extend(held.gone);
+    }
+
     pub fn remove(&mut self, at: usize) {
         if at < self.rows.len() {
             let row = self.rows.remove(at);

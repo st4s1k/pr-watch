@@ -1,3 +1,4 @@
+use crate::blockedline::BlockedLine;
 use crate::myprs::{null_default, PlanCriterion};
 use crate::sessions::Watch;
 use serde::Deserialize;
@@ -135,6 +136,7 @@ pub struct TicketRow {
     #[serde(deserialize_with = "null_default")]
     pub prs: Vec<OwnerLine>,
     pub stage: Option<Note>,
+    pub blocked: Option<BlockedLine>,
     pub comment: Option<Note>,
     #[serde(deserialize_with = "null_default")]
     pub later: String,

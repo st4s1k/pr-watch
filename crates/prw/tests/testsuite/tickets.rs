@@ -582,8 +582,8 @@ mod subtasks {
     use common::jiraworld::issue;
     use common::server::Server;
     use common::ticketworld::{
-        check, check_with, github, jira_of, kept, post, say, setup, setup_with, sub, ticket, world,
-        T0,
+        check, check_with, github, jira_of, kept, post, row, say, setup, setup_with, sub, ticket,
+        world, T0,
     };
     use common::World;
     use serde_json::{json, Value};
@@ -605,10 +605,14 @@ mod subtasks {
         )
     }
 
-    fn blocked_by(mut one: Value, by: &str) -> Value {
+    fn blocked_in(mut one: Value, by: &str, (name, category): (&str, &str)) -> Value {
         one["fields"]["issuelinks"] = json!([{"type": {"inward": "is blocked by", "outward": "blocks"},
-        "inwardIssue": {"key": by, "fields": {"status": {"statusCategory": {"key": "indeterminate"}}}}}]);
+        "inwardIssue": {"key": by, "fields": {"status": {"name": name, "statusCategory": {"key": category}}}}}]);
         one
+    }
+
+    fn blocked_by(one: Value, by: &str) -> Value {
+        blocked_in(one, by, ("In Progress", "indeterminate"))
     }
 
     fn state_of(w: &World, key: &str) -> String {
@@ -658,10 +662,71 @@ mod subtasks {
         );
     }
 
-    fn depends_on(mut one: Value, on: &str) -> Value {
+    fn depends_in(mut one: Value, on: &str, (name, category): (&str, &str)) -> Value {
         one["fields"]["issuelinks"] = json!([{"type": {"inward": "is depended on by", "outward": "depends on"},
-        "outwardIssue": {"key": on, "fields": {"status": {"statusCategory": {"key": "indeterminate"}}}}}]);
+        "outwardIssue": {"key": on, "fields": {"status": {"name": name, "statusCategory": {"key": category}}}}}]);
         one
+    }
+
+    fn depends_on(one: Value, on: &str) -> Value {
+        depends_in(one, on, ("In Progress", "indeterminate"))
+    }
+
+    #[test]
+    fn a_row_names_the_ticket_that_blocks_it_in_jira() {
+        let (w, _jira) = setup(&[
+            blocked_in(
+                ticket("PRJ-12", "Add the export"),
+                "PRJ-9",
+                ("Blocked", "indeterminate"),
+            ),
+            blocked_in(
+                ticket("PRJ-13", "Add the import"),
+                "PRJ-8",
+                ("Done", "done"),
+            ),
+            depends_in(
+                ticket("PRJ-14", "Add the audit"),
+                "PRJ-7",
+                ("In Progress", "indeterminate"),
+            ),
+        ]);
+        let blocked = |key: &str| row(&w, key)["blocked"].clone();
+        let story = blocked("PRJ-12");
+        assert_eq!(story["text"], "Jira: blocked by PRJ-9 · Blocked");
+        assert!(
+            story["url"]
+                .as_str()
+                .is_some_and(|url| url.ends_with("/browse/PRJ-9")),
+            "{story}"
+        );
+        assert_eq!(
+            blocked("PRJ-13"),
+            Value::Null,
+            "a Done blocker shows nothing"
+        );
+        assert_eq!(
+            blocked("PRJ-14")["text"],
+            "Jira: depends on PRJ-7 · In Progress"
+        );
+    }
+
+    #[test]
+    fn a_subtask_that_waits_for_its_blocker_gets_no_second_line() {
+        let mine = [
+            story(),
+            blocked_by(sub("PRJ-3", ("To Do", "new"), "PRJ-1"), "PRJ-4"),
+            sub("PRJ-4", ("To Do", "new"), "PRJ-1"),
+        ];
+        let jira = jira_of(&mine);
+        let w = world(&jira);
+        github(&w, &[]);
+        step(&w, "PRJ-3", "wait");
+        step(&w, "PRJ-4", "wait");
+        check(&w, "2026-11-02T09:01:00Z");
+        let waiting = row(&w, "PRJ-3");
+        assert_eq!(waiting["stage"]["text"], "Waits for PRJ-4", "{waiting}");
+        assert_eq!(waiting["blocked"], Value::Null, "{waiting}");
     }
 
     fn part(key: &str) -> Value {

@@ -1,3 +1,4 @@
+use crate::blockedline::BlockedLine;
 use crate::pending::Pending;
 use crate::rowactions::RowAction;
 use crate::ticketbranch::Kid;
@@ -279,6 +280,9 @@ impl RowView<'_> {
         if let Some(stage) = stage.filter(|_| !barred && joined.is_none()) {
             lines.push(Under::step(stage, t));
         }
+        if let Some(line) = row.blocked.as_ref() {
+            lines.push(Under::blocked(line));
+        }
         if let Some(note) = row.comment.as_ref().filter(|note| !note.text.is_empty()) {
             lines.push(Under::comment(note, t));
         }
@@ -305,6 +309,7 @@ struct Under<'a> {
     dot: Option<Color32>,
     words: LayoutJob,
     link: Option<&'a str>,
+    blocked: Option<&'a BlockedLine>,
     wraps: bool,
 }
 
@@ -326,6 +331,7 @@ impl<'a> Under<'a> {
         Under {
             dot: Some(tone.unwrap_or(t.muted)),
             link: None,
+            blocked: None,
             wraps: now.tone == YOU,
             words,
         }
@@ -343,6 +349,7 @@ impl<'a> Under<'a> {
             dot: None,
             words,
             link: None,
+            blocked: None,
             wraps: false,
         }
     }
@@ -357,6 +364,7 @@ impl<'a> Under<'a> {
         Under {
             dot: Some(t.amber),
             link: None,
+            blocked: None,
             wraps: false,
             words,
         }
@@ -373,6 +381,17 @@ impl<'a> Under<'a> {
             dot: None,
             words: job,
             link: None,
+            blocked: None,
+            wraps: false,
+        }
+    }
+
+    fn blocked(line: &'a BlockedLine) -> Under<'a> {
+        Under {
+            dot: None,
+            words: LayoutJob::default(),
+            link: None,
+            blocked: Some(line),
             wraps: false,
         }
     }
@@ -395,15 +414,17 @@ impl<'a> Under<'a> {
             left
         };
         let room = rect.right() - theme::PAD - x;
+        let spot = Rect::from_min_max(
+            Pos2::new(x, cy - theme::SUB_ROW / 2.0),
+            Pos2::new(x + room.max(0.0), cy + theme::SUB_ROW / 2.0),
+        );
+        if let Some(line) = self.blocked {
+            let muted = theme::tokens(ui.ctx()).muted;
+            line.show(&mut Self::line_ui(ui, spot, ("ticket-blocked", key)), muted);
+            return;
+        }
         if let Some(url) = self.link {
-            let half = theme::SUB_ROW / 2.0;
-            let at = Rect::from_min_max(
-                Pos2::new(x, cy - half),
-                Pos2::new(x + room.max(0.0), cy + half),
-            );
-            let mut child =
-                ui.new_child(UiBuilder::new().max_rect(at).id_salt(("ticket-line", key)));
-            child.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+            let mut child = Self::line_ui(ui, spot, ("ticket-line", key));
             controls::web_link(&mut child, &self.words.text, url);
             return;
         }
@@ -415,6 +436,12 @@ impl<'a> Under<'a> {
             galley,
             unset,
         );
+    }
+
+    fn line_ui(ui: &mut Ui, spot: Rect, salt: (&str, &str)) -> Ui {
+        let mut child = ui.new_child(UiBuilder::new().max_rect(spot).id_salt(salt));
+        child.style_mut().wrap_mode = Some(TextWrapMode::Truncate);
+        child
     }
 
     fn galley(&self, ui: &Ui, room: f32) -> Arc<Galley> {

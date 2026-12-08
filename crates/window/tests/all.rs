@@ -17,6 +17,7 @@ mod screen;
 mod activity;
 mod addrepo;
 mod appearance;
+mod blockedline;
 mod budget;
 mod cardpresses;
 mod chat;

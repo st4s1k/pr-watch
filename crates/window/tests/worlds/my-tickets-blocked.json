@@ -1,0 +1,77 @@
+{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 10:15",
+  "count": 5,
+  "groups": [
+    {
+      "id": "active:24",
+      "title": "Acme Sprint 24",
+      "count": "5",
+      "note": "ends Tue 8 Dec",
+      "fold": true,
+      "open": true,
+      "rows": [
+        {
+          "key": "API-8009",
+          "title": "Export: retry failed writes before the nightly run",
+          "url": "https://jira.example/browse/API-8009",
+          "status": "In Progress",
+          "tone": "prog",
+          "now": {"kind": "pr", "tone": "", "label": "", "text": "#201 open · waits for GitHub"},
+          "blocked": {"lead": "Jira: blocked by ", "key": "API-8012", "url": "https://jira.example/browse/API-8012",
+            "rest": " · Blocked", "text": "Jira: blocked by API-8012 · Blocked", "hover": ""}
+        },
+        {
+          "key": "API-8010",
+          "title": "Backfill the old export rows",
+          "url": "https://jira.example/browse/API-8010",
+          "status": "To Do",
+          "tone": "todo",
+          "blocked": {"lead": "Jira: blocked by ", "key": "API-8013", "url": "https://jira.example/browse/API-8013",
+            "rest": " · Waiting for External Vendor Environment Provisioning and Sign-off from the platform team",
+            "text": "Jira: blocked by API-8013 · Waiting for External Vendor Environment Provisioning and Sign-off from the platform team",
+            "hover": ""}
+        },
+        {
+          "key": "API-8011",
+          "title": "Parcel stickers export",
+          "url": "https://jira.example/browse/API-8011",
+          "status": "In Progress",
+          "tone": "prog",
+          "subtasks": [
+            {
+              "key": "API-8014",
+              "title": "Compress monthly statement files",
+              "url": "https://jira.example/browse/API-8014",
+              "status": "To Do",
+              "tone": "todo",
+              "blocked": {"lead": "Jira: blocked by ", "key": "API-8012", "url": "https://jira.example/browse/API-8012",
+                "rest": " · Blocked", "text": "Jira: blocked by API-8012 · Blocked", "hover": ""}
+            }
+          ]
+        },
+        {
+          "key": "API-8015",
+          "title": "Update staging webhook secret",
+          "url": "https://jira.example/browse/API-8015",
+          "status": "To Do",
+          "tone": "todo",
+          "blocked": {"lead": "Jira: depends on ", "key": "API-8019", "url": "https://jira.example/browse/API-8019",
+            "rest": " · In Progress", "text": "Jira: depends on API-8019 · In Progress", "hover": ""}
+        },
+        {
+          "key": "API-8017",
+          "title": "Enable multi-language gift messages",
+          "url": "https://jira.example/browse/API-8017",
+          "status": "In Progress",
+          "tone": "prog",
+          "stage": {"text": "Plan ready · 2 subtasks"},
+          "blocked": {"lead": "Jira: blocked by ", "key": "API-8003", "url": "https://jira.example/browse/API-8003",
+            "rest": " and 3 more", "text": "Jira: blocked by API-8003 and 3 more",
+            "hover": "blocked by API-8003 · Blocked\nblocked by API-8004 · In Progress\ndepends on API-8005 · Testing\ndepends on API-8007 · To Do"}
+        }
+      ]
+    }
+  ]
+}

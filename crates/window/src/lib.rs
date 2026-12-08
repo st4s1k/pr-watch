@@ -15,6 +15,7 @@ pub mod asked;
 pub mod autoreview;
 pub mod banner;
 pub mod bars;
+pub mod blockedline;
 pub mod busyask;
 pub mod cardbar;
 pub mod cardouts;

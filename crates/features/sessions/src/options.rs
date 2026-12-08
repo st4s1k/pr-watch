@@ -1,5 +1,6 @@
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
+use prw_core::cli::runson::RunsOn;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_types::chatid::ChatId;
@@ -67,7 +68,7 @@ pub struct Job<'a> {
     pub input: &'a str,
     pub short: bool,
     pub pass: Pass,
-    pub model: Option<Model>,
+    pub model: Option<RunsOn>,
 }
 
 impl Job<'_> {
@@ -106,16 +107,10 @@ impl Job<'_> {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Model {
-    pub name: String,
-    pub effort: String,
-}
-
 pub struct Options {
     pub prompt: String,
     pub system: Option<PathBuf>,
-    pub model: Model,
+    pub model: RunsOn,
     pub words: Kind,
     pub folder: PathBuf,
 }
@@ -132,14 +127,14 @@ impl Options {
     fn row_and_task(kind: Kind, pass: Pass) -> (&'static str, &'static str) {
         match kind {
             Kind::Review => (pass.row(), "review"),
-            Kind::Fix => ("fix", "fix the findings and comments of"),
-            Kind::Conflict => ("conflict", "solve the conflict with main of"),
-            Kind::Check => ("checks", "fix the failing check of"),
-            Kind::Plan => ("planning", "read and plan"),
-            Kind::Build => ("building", "build"),
-            Kind::Local => ("local", "do the part by hand of"),
-            Kind::Chat => ("chat", ""),
-            Kind::Watch => ("watch", "look at"),
+            Kind::Fix => (kind.model_row(), "fix the findings and comments of"),
+            Kind::Conflict => (kind.model_row(), "solve the conflict with main of"),
+            Kind::Check => (kind.model_row(), "fix the failing check of"),
+            Kind::Plan => (kind.model_row(), "read and plan"),
+            Kind::Build => (kind.model_row(), "build"),
+            Kind::Local => (kind.model_row(), "do the part by hand of"),
+            Kind::Chat => (kind.model_row(), ""),
+            Kind::Watch => (kind.model_row(), "look at"),
             Kind::Mine => unreachable!("your own session is not a job PR Watch starts"),
         }
     }
@@ -180,42 +175,18 @@ impl Options {
         prompt
     }
 
-    pub fn model(job: &Job, settings: &Settings, cli: Cli, state_dir: &StateDir) -> Model {
+    pub fn model(job: &Job, settings: &Settings, cli: Cli, state_dir: &StateDir) -> RunsOn {
         let (row, _) = Self::row_and_task(job.kind, job.pass);
-        let (name, effort) = settings.model_of(cli, row);
-        let (mut name, mut effort) = Models::of(cli, state_dir).kept(&name, &effort);
-        let default = cli.provider().info().default_for(row);
-        if name.is_empty() {
-            name = default.model.to_string();
-        }
-        if effort.is_empty() {
-            effort = default.effort.to_string();
-        }
-        Model { name, effort }
+        Pick::plain(cli).runs_on(settings, state_dir, row)
     }
 
-    fn take(model: &mut Model, state_dir: &StateDir, cli: Cli, name: &str, effort: &str) {
-        let models = Models::of(cli, state_dir);
-        let (name, effort) = if name.is_empty() {
-            (String::new(), models.kept(&model.name, effort).1)
-        } else {
-            models.kept(name, effort)
-        };
-        if !name.is_empty() {
-            model.name = name;
-        }
-        if !effort.is_empty() {
-            model.effort = effort;
-        }
-    }
-
-    pub fn chosen(job: &Job, state_dir: &StateDir, pick: &Pick) -> Model {
-        let mut model = Self::model(job, &Settings::of(state_dir), pick.cli, state_dir);
-        Self::take(&mut model, state_dir, pick.cli, &pick.model, &pick.effort);
+    pub fn chosen(job: &Job, state_dir: &StateDir, pick: &Pick) -> RunsOn {
+        let (row, _) = Self::row_and_task(job.kind, job.pass);
+        let mut chosen = pick.runs_on(&Settings::of(state_dir), state_dir, row);
         if let Some(own) = &job.model {
-            Self::take(&mut model, state_dir, pick.cli, &own.name, &own.effort);
+            chosen = Models::of(pick.cli, state_dir).over(chosen, &own.name, &own.effort);
         }
-        model
+        chosen
     }
 
     pub fn of(job: &Job, state_dir: &StateDir, id: &str, pick: &Pick) -> Options {

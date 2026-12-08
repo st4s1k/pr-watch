@@ -4,6 +4,7 @@ use prw_core::check::Round;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::provider::Provider;
+use prw_core::cli::runson::RunsOn;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::log;
@@ -14,7 +15,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
-use prw_sessions::options::{Job, Model, Options, Pass};
+use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use prw_store::chat::{Chat, ENDED};
@@ -194,7 +195,7 @@ impl<'a> ChatSession<'a> {
         let own = if chat.model.is_empty() && chat.effort.is_empty() {
             Self::model(state_dir, conn, chat).1
         } else {
-            Model {
+            RunsOn {
                 name: chat.model.clone(),
                 effort: chat.effort.clone(),
             }
@@ -261,11 +262,11 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    pub fn model(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> (Cli, Model) {
+    pub fn model(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> (Cli, RunsOn) {
         let pick = Self::pick(state_dir, conn, chat);
         let job = Job {
             kind: Kind::Chat,
-            model: Some(Model {
+            model: Some(RunsOn {
                 name: chat.model.clone(),
                 effort: chat.effort.clone(),
             }),
@@ -274,7 +275,7 @@ impl<'a> ChatSession<'a> {
         (pick.cli, Options::chosen(&job, state_dir, &pick))
     }
 
-    pub fn face(state_dir: &StateDir, cli: Cli, model: &Model) -> String {
+    pub fn face(state_dir: &StateDir, cli: Cli, model: &RunsOn) -> String {
         let models = Models::of(cli, state_dir);
         let name = models
             .list()

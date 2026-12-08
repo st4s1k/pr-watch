@@ -29,6 +29,7 @@ pub mod providerinfo;
 pub mod providerrule;
 pub mod providers;
 pub mod runcommand;
+pub mod runson;
 pub mod sourcewords;
 pub mod stream;
 pub mod tools;

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The status bar hover names the real model and effort
+
+- **Fixed** The hover on the CLI label now shows the model and effort each kind of session starts with.
+  For example, it reads `Build: Claude Code, opus, medium`. Before, it said `default model`
+  for each kind without a provider rule.
+
 ### Model turns, messages and the plan read leave the core
 
 - **Changed** Nothing changes for you. The code that runs a one-shot model turn, sends a message to a session and

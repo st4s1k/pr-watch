@@ -78,7 +78,7 @@ impl Stages<'_> {
         Some(
             Stages {
                 map,
-                scene: part.scene(reg)?,
+                scene: part.scene(reg, map["foundAny"] == true)?,
                 at,
             }
             .answer(),

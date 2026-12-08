@@ -113,7 +113,7 @@ impl<'a> Place<'a> {
             Some(Tag::AskedAgain) => self.asked_detail(),
             Some(Tag::NewCommits) => format!("{who} pushed new commits"),
             Some(Tag::ChangesAsked) => self.changes_detail(who),
-            Some(Tag::NothingOpen) => {
+            Some(Tag::AllHandled | Tag::NothingFound) => {
                 if card.level == "comments" {
                     "Comments only · all threads resolved".into()
                 } else {
@@ -186,7 +186,7 @@ impl<'a> Place<'a> {
                 Some(Tag::Queued) => Reviewed::Queued,
                 Some(Tag::ReadyToApprove) => Reviewed::Ready,
                 Some(Tag::ChangesAsked | Tag::AutoReview) | None => Reviewed::AuthorsTurn,
-                Some(Tag::NothingOpen) => Reviewed::Quiet,
+                Some(Tag::AllHandled | Tag::NothingFound) => Reviewed::Quiet,
             },
         }
     }

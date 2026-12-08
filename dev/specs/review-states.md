@@ -39,7 +39,8 @@ Each card carries at most one tag (`Tag::of`):
 | `In review` | **Asked again** | `amber` | No | GitHub asks you or your team again |
 | `In review` | **New commits** | `amber` | No | PR head changed since the last finished pass, and no try stopped at this head |
 | `In review` | **Changes asked** | `muted` | No | Checks failing, conflicts, open threads, change request, or Stale main red |
-| `In review` | **Nothing open** | `muted` | No | Otherwise (resolved / clean without an approval offer) |
+| `In review` | **All handled** | `muted` | No | Otherwise, and the review found something |
+| `In review` | **Nothing found** | `muted` | No | Otherwise, and the review found nothing |
 
 `Approved`, `Draft`, and `Not reviewed` carry no tag.
 

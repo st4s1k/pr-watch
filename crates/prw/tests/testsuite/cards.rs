@@ -1525,7 +1525,7 @@ mod maps_look {
             "Ready for your approval",
             "Author's turn",
             "Approved",
-            "Reviewed, nothing open",
+            "Reviewed, nothing found",
             "Not reviewed",
             "Merged",
             "Closed",

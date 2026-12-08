@@ -60,10 +60,17 @@ impl Reviewed {
             Ready => "Ready for your approval",
             AuthorsTurn => "Author's turn",
             Approved => "Approved",
-            Quiet => "Reviewed, nothing open",
+            Quiet => "Reviewed, nothing found",
             Skipped => "Not reviewed",
             Merged => "Merged",
             Closed => "Closed",
+        }
+    }
+
+    pub const fn word_of(self, found_any: bool) -> &'static str {
+        match self {
+            Quiet if found_any => "Reviewed, all handled",
+            _ => self.word(),
         }
     }
 
@@ -150,6 +157,16 @@ impl Reviewed {
             ]);
         }
         moves
+    }
+
+    pub fn table_of(found_any: bool) -> TableDef {
+        let mut table = Self::table();
+        for state in &mut table.states {
+            if state.id == Quiet.id() {
+                state.word = Quiet.word_of(found_any);
+            }
+        }
+        table
     }
 
     pub fn table() -> TableDef {

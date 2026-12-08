@@ -142,7 +142,7 @@ never before.
 - The mark and the words carry the state's colour: amber **2 findings** (*"2 findings · 1 critical"*
   when some are critical), red **Behind main** (or the
   base it lacks, by name: **Behind release**) or **Conflicts**, blue **Reviewing**, grey **Queued**, **Starts by
-  itself**, **Base moved** or **Not reviewed yet**, green **Nothing found**. The mark: an amber dot needs you, a red
+  itself**, **Base moved** or **Not reviewed yet**, green **All handled** (every finding is handled) or **Nothing found**. The mark: an amber dot needs you, a red
   diamond is yours to fix, a blue dot is reviewing, a still blue dot is a check that runs, a hollow ring waits.
 - A failing check gets its own line in the opened card's **Checks**: *"test failed · required · 19:42"*, its name
   opening the run on GitHub. When GitHub requires the check and no session has it, it is your move: the row says

@@ -7,9 +7,9 @@ use prw_types::ticketkey::BadTicketKey;
 use prw_types::TicketKey;
 
 use crate::columns::Columns;
-use crate::moves::lowered;
 use crate::path::{self, Transitions};
 use crate::read;
+use crate::rules::moves::lowered;
 use crate::standing::Slot;
 
 pub use prw_jira::NOT_YET;

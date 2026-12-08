@@ -114,7 +114,7 @@ impl Pr {
             .and_then(|kept| {
                 table
                     .state(&kept.state)
-                    .map(|known| crate::moves::lowered(known.word))
+                    .map(|known| crate::rules::moves::lowered(known.word))
             })
             .unwrap_or_default()
     }

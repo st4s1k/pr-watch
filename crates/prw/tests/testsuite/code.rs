@@ -2718,6 +2718,7 @@ mod table_senders {
                         "move_as(",
                         ".advance(",
                         "Change::Move(",
+                        "Option<(StepEvent, String)>",
                     ]
                     .iter()
                     .chain(ENTERS.iter())

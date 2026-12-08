@@ -313,30 +313,6 @@ fn a_story_already_in_progress_is_not_moved_by_its_subtasks_start() {
 }
 
 #[test]
-fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
-    let config =
-        json!({"me": "me", "tickets": {"jira_moves": {"start": {"status": "—", "how": "auto"}}}});
-    let (state_dir, mut conn, reg) = world("start-dash", &config);
-    set_step(&mut conn, &reg, "PRJ-2", &[StepEvent::Plan]);
-    let read = json!({"rows": [issue_row("PRJ-2", "To Do", "new", None)]});
-
-    let mut board = MockTicketBoard::new();
-    board.expect_move_ticket().times(0);
-
-    follow(
-        &Moves {
-            state_dir: &state_dir,
-        },
-        &reg,
-        &mut conn,
-        &board,
-        &read,
-        NOW,
-    );
-    let _ = fs::remove_dir_all(&state_dir);
-}
-
-#[test]
 fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
     let (state_dir, mut conn, reg) = world("two-hops", &json!({"me": "me"}));
     set_step(
@@ -564,7 +540,7 @@ fn ask_me_puts_a_question_on_the_row_and_move_moves_it() {
 }
 
 #[test]
-fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
+fn a_failed_move_is_one_line_in_errors_and_cleared_by_the_next_good_check() {
     let (state_dir, mut conn, reg) = world("failed-retry", &json!({"me": "me"}));
     set_step(
         &mut conn,
@@ -681,8 +657,6 @@ fn qa_note_no_closes_a_subtask_and_steps_keep_its_merge_target() {
     }
 }
 
-const CARRY_ASK: &str = "Close PRJ-3? Its by-hand checks go to its story's For QA.";
-
 fn subtask_world(
     name: &str,
     config: &Value,
@@ -775,27 +749,6 @@ fn carried(edits: &Arc<Mutex<Vec<Value>>>) -> Vec<String> {
         .filter(|text| text.starts_with("By hand ("))
         .map(str::to_string)
         .collect()
-}
-
-#[test]
-fn a_merged_subtask_with_a_part_by_hand_is_asked_to_close_not_moved_to_pending() {
-    let (state_dir, mut conn, reg, read) = subtask_world(
-        "carry-ask",
-        &json!({"me": "me"}),
-        "# PRJ-3\n\nBy hand: run the nightly job\n",
-        Some("PRJ-9"),
-    );
-    let edits = Arc::new(Mutex::new(Vec::new()));
-    let board = closing_board(0, Arc::clone(&edits));
-    let moves = Moves {
-        state_dir: &state_dir,
-    };
-    follow(&moves, &reg, &mut conn, &board, &read, NOW);
-    let line = Moves::line(&conn, "PRJ-3", Some(Step::MovingJira)).unwrap();
-    assert_eq!(line["text"], CARRY_ASK);
-    assert_eq!(line["ask"]["carry"], true);
-    assert!(edits.lock().unwrap().is_empty());
-    let _ = fs::remove_dir_all(&state_dir);
 }
 
 #[test]

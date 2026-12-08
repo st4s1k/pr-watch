@@ -64,3 +64,8 @@ Then (2026-12-08, the build's): the ticket flow and the new-comment check decide
 plain values, and return a `Decision`. `Shell::run` commits its changes in one transaction, each move pinned to its
 read. It runs the actions after the commit. A stale move rolls them all back and runs no action. A refused move stops
 the changes after it, and its refused row commits, as before.
+
+Then (2026-12-08, the build's): Plan by itself, Build by itself, the ended-session check and the Jira moves decide in
+`rules/` too. A Jira move's rule asks for each read and for the move itself, one `Need` at a time. So each read runs
+only where it ran before. `Settle` turns the answers into the kept flag and the next step. The flag records what Jira
+answered, so the moves keep their own order and do not run through `Shell::run`.

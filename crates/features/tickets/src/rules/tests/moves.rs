@@ -1,0 +1,246 @@
+use super::*;
+
+const KEY: &str = "PRJ-1";
+const T0: i64 = 1_762_074_000;
+
+fn owed(point: &'static str) -> Owed {
+    Owed {
+        issue: KEY.into(),
+        point,
+        words: "Its PR opened",
+    }
+}
+
+fn wanted(how: &str) -> Vec<(&'static str, Row)> {
+    vec![("pr", (Some("Pending".into()), how.into()))]
+}
+
+fn in_progress() -> Standing {
+    Standing {
+        status: "In Progress".into(),
+        category: "indeterminate".into(),
+    }
+}
+
+fn owing<'a>(
+    owed: &'a Owed,
+    wanted: &'a [(&'static str, Row)],
+    before: Option<&'a Value>,
+    at: &'a Standing,
+) -> Owing<'a> {
+    Owing {
+        owed,
+        carries: false,
+        wanted,
+        before,
+        at,
+        again: false,
+        full: false,
+        now: T0,
+    }
+}
+
+fn read_columns() -> Known {
+    Known {
+        columns: Fact::Read(None),
+        ..Known::default()
+    }
+}
+
+#[test]
+fn a_slot_reads_its_columns_before_anything_else() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    assert_eq!(
+        owing(&one, &rows, None, &at)
+            .decide(&Known::default())
+            .err(),
+        Some(Need::Columns)
+    );
+}
+
+#[test]
+fn with_the_start_row_at_a_dash_a_started_session_moves_nothing() {
+    let (one, at) = (owed("start"), in_progress());
+    let rows = vec![("start", (None, "auto".to_string()))];
+    let turned = owing(&one, &rows, None, &at).decide(&Known::default());
+    assert_eq!(turned.map(|one| one.turn), Ok(Turn::Passed));
+}
+
+#[test]
+fn a_merged_subtask_with_a_part_by_hand_is_asked_to_close_not_moved_to_pending() {
+    let (one, at) = (owed("hand"), in_progress());
+    let rows = vec![
+        ("merge", (Some("Closed".into()), "auto".to_string())),
+        ("hand", (Some("Pending".into()), "auto".to_string())),
+    ];
+    let mut slot = owing(&one, &rows, None, &at);
+    slot.carries = true;
+    let turned = slot.decide(&read_columns()).unwrap();
+    let Turn::Holds(flag) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(
+        (flag["state"].clone(), flag["target"].clone()),
+        (json!("asked"), json!("Closed"))
+    );
+    assert_eq!(
+        flag["said"],
+        "Close PRJ-1? Its by-hand checks go to its story's For QA."
+    );
+    assert_eq!(flag["carry"], true);
+    assert_eq!(turned.actions, Vec::new());
+}
+
+#[test]
+fn a_move_set_to_ask_holds_its_question_and_moves_nothing() {
+    let (one, rows, at) = (owed("pr"), wanted("ask"), in_progress());
+    let turned = owing(&one, &rows, None, &at)
+        .decide(&read_columns())
+        .unwrap();
+    let Turn::Holds(flag) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(flag["state"], "asked");
+    assert_eq!(flag["said"], "its PR opened. Move it to Pending?");
+    assert_eq!(
+        turned.line.as_deref(),
+        Some("PRJ-1: asks to move to Pending")
+    );
+}
+
+#[test]
+fn an_automatic_move_asks_for_the_move_then_stands_at_its_status() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let slot = owing(&one, &rows, None, &at);
+    assert_eq!(
+        slot.decide(&read_columns()).err(),
+        Some(Need::Move("Pending".into()))
+    );
+    let moved = Known {
+        moved: Some(Ok("Moved to Pending".into())),
+        ..read_columns()
+    };
+    assert_eq!(
+        slot.decide(&moved).unwrap(),
+        Turned {
+            turn: Turn::At("Pending".into()),
+            line: Some("PRJ-1: Moved to Pending".into()),
+            actions: Vec::new(),
+        }
+    );
+}
+
+#[test]
+fn a_failed_move_is_one_line_in_errors_and_tried_again_at_the_next_check() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let failed = Known {
+        moved: Some(Err(Fail::Failed {
+            status: None,
+            line: "Jira is down".into(),
+        })),
+        ..read_columns()
+    };
+    let turned = owing(&one, &rows, None, &at).decide(&failed).unwrap();
+    let Turn::Holds(flag) = &turned.turn else {
+        panic!("{turned:?}");
+    };
+    assert_eq!(
+        (flag["state"].clone(), flag["error"].clone()),
+        (json!("failed"), json!(true))
+    );
+    assert_eq!(
+        turned.actions,
+        vec![Action::Report {
+            source: source(KEY),
+            what: "PRJ-1: its move to Pending in Jira failed".into(),
+            detail: "Jira is down".into(),
+            hint: Some(AGAIN.into()),
+        }]
+    );
+    assert_eq!(
+        owing(&one, &rows, Some(flag), &at)
+            .decide(&read_columns())
+            .err(),
+        Some(Need::Move("Pending".into()))
+    );
+    let settled = settle(Step::Done, Some(flag), &[]).decide();
+    assert!(settled.recovered);
+    assert_eq!(settled.flag, None);
+}
+
+#[test]
+fn a_stuck_slot_asks_jira_for_a_way_only_at_your_call() {
+    let (one, rows, at) = (owed("pr"), wanted("auto"), in_progress());
+    let stuck = json!({"issue": KEY, "point": "pr", "state": "stuck", "from": "In Progress", "target": "Pending"});
+    let mut slot = owing(&one, &rows, Some(&stuck), &at);
+    assert_eq!(
+        slot.decide(&read_columns()).map(|one| one.turn),
+        Ok(Turn::Holds(stuck.clone()))
+    );
+    slot.again = true;
+    assert_eq!(
+        slot.decide(&read_columns()).err(),
+        Some(Need::Way("Pending".into()))
+    );
+    let way = Known {
+        way: Some(true),
+        ..read_columns()
+    };
+    assert_eq!(slot.decide(&way).map(|one| one.turn), Ok(Turn::Way));
+}
+
+fn settle<'a>(step: Step, kept: Option<&'a Value>, turns: &'a [(&'a str, Turn)]) -> Settle<'a> {
+    Settle {
+        step: Some(step),
+        column: Column::Merged,
+        kept,
+        turns,
+        carries: false,
+    }
+}
+
+#[test]
+fn a_stuck_move_at_moving_in_jira_goes_to_no_way() {
+    let flag = json!({"state": "stuck", "said": "Jira has no way to Closed\nfrom Review"});
+    let turns = [("merge", Turn::Holds(flag))];
+    let settled = settle(Step::MovingJira, None, &turns).decide();
+    assert_eq!(
+        settled.next,
+        Some((StepEvent::NoWay, "Jira has no way to Closed".into()))
+    );
+    assert_eq!(settled.flag.unwrap()["column"], "merged");
+}
+
+#[test]
+fn a_ticket_at_its_status_goes_on_in_jira_and_keeps_its_part_by_hand() {
+    let turns = [("hand", Turn::At("Pending".into()))];
+    let settled = settle(Step::MovingJira, None, &turns).decide();
+    assert_eq!(
+        settled,
+        Settled {
+            flag: None,
+            recovered: false,
+            left: Some(Left {
+                hand_at: Some("Pending".into()),
+                closed: false,
+            }),
+            next: Some((StepEvent::InJira, "Jira is at its status".into())),
+        }
+    );
+}
+
+#[test]
+fn a_declined_move_is_kept_when_nothing_else_holds() {
+    let kept = json!({"column": "merged", "state": "declined", "declined": ["PRJ-1:merge"]});
+    let settled = settle(Step::YourCall, Some(&kept), &[]).decide();
+    assert_eq!(
+        settled.flag,
+        Some(
+            json!({"column": "merged", "step": "your_call", "state": "declined", "declined": ["PRJ-1:merge"]})
+        )
+    );
+    assert_eq!(
+        settled.next,
+        Some((StepEvent::InJira, "Jira is at its status".into()))
+    );
+}

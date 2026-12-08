@@ -17,7 +17,7 @@ The brief holds six things.
 
 - The lane, which is app, bugs, tests, tools, refactor or later.
 - The size, which is S, M, L or XL. No size means M.
-- The maintainer's yes, word for word. In away mode it is "dev chat pick, maintainer away" with the time and topic, and it counts as a yes.
+- The maintainer's yes, word for word. In away mode it is "dev chat pick, maintainer away" with the date and topic, and no time, and it counts as a yes.
 - The mockup's path, if there is one.
 - The topic's name, if the item comes from a topic.
 - The words of the item.

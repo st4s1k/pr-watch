@@ -52,7 +52,6 @@ pub struct Shared {
     pub quit: watch::Sender<bool>,
     pub app: Arc<crate::appwatch::AppWatch>,
     pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
-    pub history_turn: tokio::sync::Mutex<()>,
     pub typer: Typer,
 }
 
@@ -109,7 +108,6 @@ impl App {
             quit,
             app,
             sign_in: Mutex::new(BTreeMap::new()),
-            history_turn: tokio::sync::Mutex::default(),
             typer: Typer::start(),
         });
         let local = App {

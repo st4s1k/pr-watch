@@ -15,7 +15,6 @@ use prw_cards::reviewqueue::ReviewQueue;
 use prw_cards::{Part, Which};
 use prw_core::config::Settings;
 use prw_core::laststatus::LastStatus;
-use prw_core::log;
 use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
 use prw_settings::fields;
@@ -220,6 +219,9 @@ impl CardRoutes {
             .run(true)?,
             _ => prw_cards::historyfind::HistoryFind::kept(&conn),
         };
+        if open {
+            prw_cards::historylink::HistoryLink { conn: &conn }.run(&found)?;
+        }
         let links = prw_cards::prlinks::PrLinks(&conn).all()?;
         let read = prw_store::claimed::Claims(&conn).read();
         let groups = prw_cards::historygroups::HistoryGroups::of(
@@ -229,29 +231,7 @@ impl CardRoutes {
             open_keys,
             now,
         );
-        if open {
-            Self::link_history_behind(Arc::clone(shared), found, round);
-        }
         Ok(groups)
-    }
-
-    fn link_history_behind(shared: Arc<Shared>, found: Value, round: i64) {
-        std::thread::spawn(move || {
-            let Ok(_turn) = shared.history_turn.try_lock() else {
-                return;
-            };
-            let (Ok(conn), Ok(reads)) = (shared.reader(), shared.parts.reads_or()) else {
-                return;
-            };
-            let link = prw_cards::historylink::HistoryLink {
-                conn: &conn,
-                reads,
-                round,
-            };
-            if let Err(why) = link.run(&found) {
-                log::action(&format!("history: {}", why.line));
-            }
-        });
     }
 
     async fn recent(State(app): State<App>, Query(ask): Ask) -> Response {

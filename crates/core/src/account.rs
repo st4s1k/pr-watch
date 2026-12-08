@@ -3,6 +3,7 @@ use crate::process::Failed;
 use crate::GithubError;
 use prw_types::gitlogin::GitLogin;
 use prw_types::reposlug::RepoSlug;
+use serde_json::Value;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]
 pub trait Account: Send + Sync {
@@ -19,4 +20,5 @@ pub trait Account: Send + Sync {
         query: &str,
         fields: &[&'static str],
     ) -> Result<String, GithubError>;
+    fn searched_prs(&self, host: &str, query: &str) -> Result<Vec<Value>, GithubError>;
 }

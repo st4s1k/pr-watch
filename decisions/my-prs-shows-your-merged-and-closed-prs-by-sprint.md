@@ -29,3 +29,5 @@ in what sprint". At about 01:05: "I like C" (a fold, over a checkbox or a button
 usual 2x2 grid we discussed, for sprint and story". At 01:12: "the rule about half width should apply only to the
 spoilers inside spoilers", as scenario-rs's expandable does. Picture: ~/.pr-watch-dev/mockups/my-prs-history/c-folds-4.png, "Yes,
 both" at 01:14. The search runs only while History is open: dev chat pick. Topic: `dev/topics/my-prs-history.md`.
+
+Then (2026-12-08): the search gives each PR's branch with its title, so a PR the table lacks gets its line from the search's answer, with no call per PR. Topic history-slow.

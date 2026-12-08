@@ -1,3 +1,5 @@
+use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 use std::path::Path;
 
 use prw_core::git::Git;
@@ -12,6 +14,40 @@ use prw_types::{SessionId, TicketKey};
 use crate::listed::Listed;
 use crate::record::Record;
 use crate::yours::Yours;
+
+#[derive(Clone)]
+struct Place {
+    repo: String,
+    branch: String,
+}
+
+#[derive(Default)]
+pub struct Looked {
+    sessions: OnceCell<Vec<Listed>>,
+    places: RefCell<HashMap<String, Option<Place>>>,
+}
+
+impl Looked {
+    fn sessions(&self, conn: &Connection) -> &[Listed] {
+        self.sessions.get_or_init(|| {
+            Record::all(conn).map_or_else(|_| Vec::new(), |ours| Listed::yours(&ours))
+        })
+    }
+
+    fn place(&self, state_dir: &StateDir, git: &dyn Git, folder: &str) -> Option<Place> {
+        self.places
+            .borrow_mut()
+            .entry(folder.to_string())
+            .or_insert_with(|| {
+                let there = Yours::of(state_dir, git).repo_of(folder)?;
+                Some(Place {
+                    repo: there.name.as_str().to_string(),
+                    branch: git.current_branch(Path::new(folder))?,
+                })
+            })
+            .clone()
+    }
+}
 
 pub struct Owner<'a> {
     pub key: &'a str,
@@ -46,24 +82,27 @@ impl<'a> Owner<'a> {
         })
     }
 
-    fn on(&self, state_dir: &StateDir, one: &Listed, repo: &str, keys: &[String]) -> bool {
+    fn on(
+        &self,
+        looked: &Looked,
+        state_dir: &StateDir,
+        one: &Listed,
+        repo: &str,
+        keys: &[String],
+    ) -> bool {
         if keys.iter().any(|key| Self::names(&one.name, key)) {
             return true;
         }
         let Some(git) = self.git else {
             return false;
         };
-        let Some(there) = Yours::of(state_dir, git).repo_of(&one.folder) else {
-            return false;
-        };
-        git.current_branch(Path::new(&one.folder))
-            .is_some_and(|at| {
-                (there.name.as_str() == repo && at == self.branch)
-                    || keys.iter().any(|key| Self::names(&at, key))
-            })
+        looked.place(state_dir, git, &one.folder).is_some_and(|at| {
+            (at.repo == repo && at.branch == self.branch)
+                || keys.iter().any(|key| Self::names(&at.branch, key))
+        })
     }
 
-    fn found(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
+    fn found(&self, looked: &Looked, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
         if autofix::FixOwner::took_ticket(conn, self.ticket) {
             return None;
         }
@@ -84,10 +123,11 @@ impl<'a> Owner<'a> {
             .flatten()
             .filter(|key| !key.is_empty())
             .collect();
-        let ours = Record::all(conn).ok()?;
-        Listed::yours(&ours)
-            .into_iter()
-            .find(|one| self.on(state_dir, one, repo, &keys))
+        looked
+            .sessions(conn)
+            .iter()
+            .find(|one| self.on(looked, state_dir, one, repo, &keys))
+            .cloned()
     }
 
     pub const UNNAMED: &'static str = "an unnamed session";
@@ -123,7 +163,7 @@ impl<'a> Owner<'a> {
                 self.key
             ));
         }
-        let one = self.found(conn, state_dir)?;
+        let one = self.found(&Looked::default(), conn, state_dir)?;
         Some(format!(
             "{} is held by your session {} in {}: PR Watch's session stops here",
             self.ticket.map_or(self.key, TicketKey::as_str),
@@ -152,12 +192,21 @@ impl<'a> Owner<'a> {
     }
 
     pub fn session(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
-        self.found(conn, state_dir)
+        self.session_in(&Looked::default(), conn, state_dir)
+    }
+
+    pub fn session_in(
+        &self,
+        looked: &Looked,
+        conn: &Connection,
+        state_dir: &StateDir,
+    ) -> Option<String> {
+        self.found(looked, conn, state_dir)
             .map(|one| Self::called(&one).to_string())
     }
 
     pub fn holder(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
-        self.found(conn, state_dir)
+        self.found(&Looked::default(), conn, state_dir)
     }
 }
 

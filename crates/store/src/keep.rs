@@ -31,6 +31,10 @@ pub fn items_like(pr: &str) -> String {
 
 pub const NAMES_KEPT: i64 = 7 * clock::DAY;
 
+const NOTES_UNDER: &str =
+    "SELECT name, value FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111) ORDER BY name";
+const NOTE_DEL_UNDER: &str = "DELETE FROM serve WHERE name >= ?1 AND name < ?1 || char(1114111)";
+
 fn note_name(kind: &str, key: &str) -> String {
     format!("note:{kind}:{key}")
 }
@@ -470,15 +474,11 @@ impl<'a> Keep<'a> {
 
     pub fn notes_under(&self, kind: &str, under: &str) -> Result<Vec<(String, String)>, Failure> {
         let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, under));
-        let mut query = self
-            .conn
-            .prepare("SELECT name, value FROM serve WHERE substr(name, 1, ?1) = ?2 ORDER BY name")
-            .map_err(broken)?;
+        let mut query = self.conn.prepare_cached(NOTES_UNDER).map_err(broken)?;
         let rows = query
-            .query_map(
-                params![i64::try_from(prefix.len()).unwrap_or(0), prefix],
-                |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
-            )
+            .query_map([prefix], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
             .map_err(broken)?;
         let found: Vec<(String, String)> = rows.collect::<Result<_, _>>().map_err(broken)?;
         Ok(found
@@ -488,12 +488,8 @@ impl<'a> Keep<'a> {
     }
 
     pub fn note_del_under(&self, kind: &str, under: &str) -> Result<(), Failure> {
-        let prefix = note_name(kind, under);
         self.conn
-            .execute(
-                "DELETE FROM serve WHERE substr(name, 1, ?1) = ?2",
-                params![i64::try_from(prefix.len()).unwrap_or(0), prefix],
-            )
+            .execute(NOTE_DEL_UNDER, [note_name(kind, under)])
             .map(|_| ())
             .map_err(broken)
     }

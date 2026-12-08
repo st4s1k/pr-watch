@@ -55,3 +55,32 @@ fn held_and_by_name_the_same_holds() {
     assert!(held.is_some() && by.as_deref() == Some("x"));
     drop(std::fs::remove_dir_all(&*dir));
 }
+
+#[test]
+fn one_pass_reads_your_sessions_and_each_folder_once() {
+    let (conn, dir) = world("pass");
+    std::fs::create_dir_all(dir.join("sessions")).unwrap();
+    std::fs::write(
+        dir.config(),
+        r#"{"repos":[{"name":"orders","repo":"acme/orders"}]}"#,
+    )
+    .unwrap();
+    let file = dir.join("sessions/1.json");
+    let listed = serde_json::json!({"pid": std::process::id(), "sessionId": "c1", "cwd": "/w", "name": "hand"});
+    std::fs::write(&file, listed.to_string()).unwrap();
+    let mut git = prw_core::git::MockGit::new();
+    git.expect_expanded_url()
+        .times(1)
+        .return_const(Some("git@github.com:acme/orders.git".to_string()));
+    git.expect_current_branch()
+        .times(1)
+        .return_const(Some("feat".to_string()));
+    let looked = Looked::default();
+    let on =
+        |branch| Owner::of("orders#1", None, branch, Some(&git)).session_in(&looked, &conn, &dir);
+
+    assert_eq!(on("other"), None);
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(on("feat").as_deref(), Some("hand"));
+    drop(std::fs::remove_dir_all(&*dir));
+}

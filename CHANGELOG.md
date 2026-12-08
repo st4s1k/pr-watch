@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch uses much less CPU while nothing changes
+- **Fixed** `prw serve` no longer reads every saved note again for each card, so a refresh costs far less CPU.
+- **Fixed** One refresh reads your open sessions once, and asks `git` once about each session folder.
+
 ### A read of many tickets gives one answer per ticket, and new comments are read 4 at once
 
 - **Changed** Nothing changes on your screen. The check reads the comments of your changed tickets 4 at once, where

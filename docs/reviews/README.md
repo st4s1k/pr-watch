@@ -327,7 +327,7 @@ makes theirs wait, and theirs never make yours wait.
   answer opens the debate and each later one is a round; a repeated position or the third round makes it your call,
   which only your pick on the card settles.
 - The ticket's criteria, one row each (`acs`: met, partly, missed or out of scope, with the file, line and test),
-  show on the card as "AC 6 of 7 met". A recheck writes again only the rows its change touches. A criterion partly met
+  show on the card as "6 of 7 met". A recheck writes again only the rows its change touches. A criterion partly met
   or missed needs a critical finding that names it, or `self-end` refuses the file.
 - A recheck is told the head the last review read and the range to read: `pass: a recheck since 3b57126` and a `range:`
   line (`git diff old..new`, or `git range-diff` after a rebase or a rewrite).

@@ -286,6 +286,41 @@ pub fn icon_button_sized(
     tooltip(response, tip)
 }
 
+pub struct ChromeLook {
+    pub ink: Color32,
+    pub fill: Color32,
+    pub edge: Color32,
+    pub hover_ink: Color32,
+}
+
+pub fn chrome_icon_button(ui: &mut Ui, icon: Icon, name: &str, look: &ChromeLook) -> Response {
+    let t = theme::tokens(ui.ctx());
+    let (rect, response) = ui.allocate_exact_size(theme::ICON_BUTTON, Sense::click());
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    let hovered = response.hovered() || theme::forced_hover(ui.ctx());
+    let (ink, fill, edge) = if hovered {
+        (look.hover_ink, t.chrome_hover, look.hover_ink)
+    } else {
+        (look.ink, look.fill, look.edge)
+    };
+    ui.painter().rect(
+        rect,
+        theme::corner(),
+        fill,
+        Stroke::new(theme::KIT_STROKE, edge),
+        egui::StrokeKind::Inside,
+    );
+    icon.paint(
+        ui,
+        Rect::from_center_size(rect.center(), egui::Vec2::splat(theme::POWER_ICON)),
+        ink,
+    );
+    tooltip(
+        response.on_hover_cursor(egui::CursorIcon::PointingHand),
+        name,
+    )
+}
+
 pub fn icon_button_ready(
     ui: &mut Ui,
     icon: Icon,

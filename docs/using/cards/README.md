@@ -3,7 +3,7 @@
 Each open PR is a row in a band that says who has the next move; each band is one surface. Read it to know what
 to do next without opening GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![The PR column with background reviews on: Queued with Go first, a review running, the author's turn with its pills](cards.png)
+![PR reviews with each PR's row in its band, and the Review queue beside them](cards.png)
 
 ## The bands
 

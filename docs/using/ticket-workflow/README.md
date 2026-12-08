@@ -24,8 +24,6 @@ PR Watch never reads, moves or removes your own `~/.claude/skills/ticket-workflo
 Every skill row of Settings › Claude Code has **How it works ›**: the review skills (with a pick of each skill) and
 ticket-workflow.
 
-![How it works: ticket-workflow's steps as rows under the switch](skill-how-it-works.png)
-
 It opens a fold under the switch. The steps are rows, each with its gist, then **Throughout** holds the skill's other
 sections. **Open SKILL.md** opens the file, and it says *"Your copy differs from the release's"* when your installed
 copy differs. The fold reads your installed copy, else the release's.

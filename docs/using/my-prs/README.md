@@ -47,7 +47,7 @@ card; with a story's PRs, the title line, each subtask's line and its PRs' cards
 Its card has a soft wash of your theme's colour, so a ticket stands apart from its PRs' cards. It is drawn with the
 parts of a PR's card, so its text sizes are the same.
 
-![A ticket in progress on My PRs: its title and state, the Read, Plan, Build, Test and PR steps, the Plan line and the buttons](my-prs-tickets.png)
+![A ticket in progress, with its title, its steps from Read to PR, its plan and its buttons](my-prs-tickets.png)
 
 - The title is *"[KEY] its title"* on one line, cut with *"…"* when long. Beside it, who is up, with a line under it: when a
   PR row under the card is amber, it says so, *"You"* and *"2 findings"* or *"Nothing for you now"* and *"Waits for Lena."*.
@@ -127,7 +127,7 @@ widget's fields goes with that press. Each widget closes by one button: **Chat a
 A Jira comment the chat drafted comes as a widget with its text and **Post it**. The session posts it on your press,
 never before.
 
-![A ticket's chat beside the card, with a criterion quoted above the box](my-prs-chat.png)
+![A PR's chat beside the list, with a finding quoted in the box](my-prs-chat.png)
 
 ## A card
 

@@ -6,7 +6,7 @@ use crate::settings::Section;
 use crate::statuses::StatusesState;
 use crate::undo::UndoState;
 use crate::uninstall::UninstallState;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -23,10 +23,20 @@ pub enum ToolAsk {
     Repos { key: String, body: Value },
     AddRepo(String),
     OpenAddRepo,
+    OpenAddReference,
     Undo,
     UndoNow(String),
     UninstallAsk,
     Uninstall { keep: bool },
+}
+
+impl ToolAsk {
+    pub fn reference(what: &str, folder: &str) -> ToolAsk {
+        ToolAsk::Repos {
+            key: "refs".into(),
+            body: json!({"do": what, "folder": folder}),
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy)]
@@ -90,7 +100,7 @@ impl Tools {
                     self.adding = Some(prw.add_repo(repo));
                 }
             }
-            ToolAsk::OpenAddRepo => {}
+            ToolAsk::OpenAddRepo | ToolAsk::OpenAddReference => {}
             ToolAsk::Undo => self.undo.open(prw),
             ToolAsk::UndoNow(mark) => self.undo.undo(&mark, prw),
             ToolAsk::UninstallAsk => self.uninstall.ask(),
@@ -161,7 +171,6 @@ pub enum ToolKey {
     Rules,
     Effective,
     Presets,
-    Folders,
     Refs,
 }
 
@@ -181,7 +190,6 @@ impl ToolKey {
             "rules" => ToolKey::Rules,
             "tools.effective" => ToolKey::Effective,
             "tools.presets" => ToolKey::Presets,
-            "reference_repos" => ToolKey::Folders,
             "tools.refs" => ToolKey::Refs,
             _ => return None,
         })

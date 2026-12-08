@@ -238,6 +238,7 @@ pub struct Watching {
     settings: Mutex<Queue<String>>,
     review_now: Mutex<Queue<Pressed>>,
     added: Mutex<Queue<String>>,
+    visible: Vec<SeenRepo>,
     tool_reads: Mutex<BTreeMap<String, Queue<Told>>>,
     tool_posts: Mutex<BTreeMap<String, Queue<Told>>>,
     update: Mutex<Queue<UpdateLine>>,
@@ -273,6 +274,7 @@ impl Watching {
             settings: Mutex::new(Queue::new(vec![], Ok("Saved.".into()))),
             review_now: Mutex::new(Queue::new(vec![], Ok(Pressed::default()))),
             added: Mutex::new(Queue::new(vec![], Ok("added".into()))),
+            visible: Vec::new(),
             tool_reads: Mutex::new(BTreeMap::new()),
             tool_posts: Mutex::new(BTreeMap::new()),
             update: Mutex::new(Queue::new(vec![], Ok(UpdateLine::default()))),
@@ -398,6 +400,11 @@ impl Watching {
 
     pub fn recent_answers(self, answers: Vec<Answer<RecentAnswer>>) -> Self {
         *self.recent.lock().unwrap() = Queue::new(answers, Ok(recent_world()));
+        self
+    }
+
+    pub fn seeing(mut self, repos: Vec<SeenRepo>) -> Self {
+        self.visible = repos;
         self
     }
 
@@ -706,7 +713,9 @@ impl Prw for Watching {
     }
 
     fn seen_repos(&self) -> Receiver<Answer<Vec<SeenRepo>>> {
-        mpsc::channel().1
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(Ok(self.visible.clone()));
+        receive
     }
 
     fn add_repo(&self, repo: String) -> Receiver<Answer<String>> {

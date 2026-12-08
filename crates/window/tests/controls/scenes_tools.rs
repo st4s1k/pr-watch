@@ -49,8 +49,23 @@ impl ToolScenes {
                 .after(&[REPOS])
                 .shows("Author of the new rule"),
             Scene::of("Settings › Fetch now", Pane::Settings, Worlds::prs)
-                .after(&[REPOS, ADVANCED])
+                .after(&[REPOS])
                 .sends("POST /api/settings/repos refs.fetch"),
+            Scene::of("Settings › Remove decisions", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .sends("POST /api/settings/repos refs.drop"),
+            Scene::of("Settings › Add reference…", Pane::Settings, Worlds::prs)
+                .after(&[REPOS])
+                .shows("Add reference"),
+            Scene::of(
+                "Settings › Add a reference: folder",
+                Pane::Settings,
+                Worlds::prs,
+            )
+            .after(&[REPOS])
+            .typing("Add a reference: folder", "~/work/contracts")
+            .pressing(Target::last("Add"))
+            .sends("POST /api/settings/repos refs.add"),
             Scene::of("Settings › Open on your phone", Pane::Settings, Worlds::prs)
                 .after(&[Target::label("Phone")])
                 .pressing(Target::role(Role::CheckBox, "Open on your phone"))

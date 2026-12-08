@@ -1,11 +1,14 @@
+use crate::common::watching::{window, Seen as Recorder, Watching};
 use eframe::egui;
 use egui_kittest::kittest::NodeT;
 use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
-use prw_window::addrepo::{AddRepo, SeenError, SeenRepo};
+use prw_window::addrepo::{AddRepo, Picked, SeenError, SeenRepo};
 use prw_window::app::App;
 use prw_window::myprs::{MyPrs, Watched};
+use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
+use prw_window::settings::Section;
 use prw_window::sidebar::Sidebar;
 use prw_window::state::State;
 use std::collections::VecDeque;
@@ -20,7 +23,74 @@ fn repo(name: &str, private: bool, watched: bool) -> SeenRepo {
         repo: name.into(),
         private,
         watched,
+        folder: String::new(),
     }
+}
+
+fn cloned(name: &str, folder: &str) -> SeenRepo {
+    SeenRepo {
+        folder: folder.into(),
+        ..repo(name, false, false)
+    }
+}
+
+fn picking_a_reference(name: &str) -> (Harness<'static, App>, Arc<Mutex<Recorder>>) {
+    let (prw, seen) = Watching::new();
+    let prw = prw.seeing(vec![
+        cloned("acme/billing", "/Users/me/Workspace/billing"),
+        cloned("acme/decisions", "/Users/me/work/decisions/"),
+        cloned("acme/ledger", ""),
+    ]);
+    let mut harness = window(name, prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().state.settings.section = Section::ReposRules;
+    harness.state_mut().focus_pane(Pane::Settings);
+    harness.run_steps(8);
+    harness.get_by_label("Add reference…").scroll_to_me();
+    harness.run_steps(3);
+    harness.get_by_label("Add reference…").click();
+    harness.run_steps(6);
+    harness.get_by_label("Add reference");
+    (harness, seen)
+}
+
+fn reference_posts(seen: &Arc<Mutex<Recorder>>) -> Vec<serde_json::Value> {
+    seen.lock()
+        .unwrap()
+        .tool_posts
+        .iter()
+        .map(|(_, body)| body.clone())
+        .collect()
+}
+
+#[test]
+fn a_reference_pick_sends_refs_add_with_its_folder() {
+    let (mut harness, seen) = picking_a_reference("reference-pick.json");
+    harness.get_by_label("acme/billing").click();
+    harness.run_steps(6);
+    assert_eq!(
+        reference_posts(&seen),
+        [serde_json::json!({"do": "refs.add", "folder": "/Users/me/Workspace/billing"})]
+    );
+    assert!(
+        harness.state().state.add_repo.is_none(),
+        "the dialog closes"
+    );
+    assert!(seen.lock().unwrap().added.is_empty(), "nothing is watched");
+}
+
+#[test]
+fn listed_and_uncloned_repos_cannot_be_picked_as_references() {
+    let (mut harness, seen) = picking_a_reference("reference-shut.json");
+    harness.get_by_label("listed");
+    harness.get_by_label("no clone at ~/Workspace/ledger");
+    for name in ["acme/decisions", "acme/ledger"] {
+        harness.get_by_label(name).click();
+        harness.run_steps(3);
+    }
+    assert_eq!(reference_posts(&seen), Vec::<serde_json::Value>::new());
+    assert!(harness.state().state.add_repo.is_some(), "the dialog stays");
 }
 
 fn repos() -> Vec<SeenRepo> {
@@ -222,7 +292,9 @@ fn dialog<'a>(prw: Fake, filter: &str) -> Harness<'a, World> {
         .with_context_setup(crate::common::setup)
         .build_ui_state(
             |ui, world: &mut World| {
-                if let Some(words) = AddRepo::show(ui.ctx(), &mut world.slot, &world.prw) {
+                if let Some(Picked::Watched(words)) =
+                    AddRepo::show(ui.ctx(), &mut world.slot, &world.prw)
+                {
                     world.said.push(words);
                 }
             },

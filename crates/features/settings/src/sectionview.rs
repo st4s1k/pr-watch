@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use crate::defaults::Defaults;
 use crate::file::ConfigFile;
 use crate::intervals::Intervals;
-use crate::table::{Kind, Lines, Part, Setting, SETTINGS};
+use crate::table::{Kind, Part, Setting, SETTINGS};
 
 const OWN_SCREEN: [&str; 3] = ["github", "jira", "usage"];
 const CLAUDE_ONLY_ROWS: [&str; 3] = [
@@ -151,8 +151,7 @@ impl<'a> SectionView<'a> {
             Kind::Repos => ("repos", vec![]),
             Kind::Rules => ("rules", vec![]),
             Kind::ProviderRules => ("provider_rules", vec![]),
-            Kind::Lines(Lines::Groups) => ("groups", vec![]),
-            Kind::Lines(Lines::Plain) => ("lines", vec![]),
+            Kind::Groups => ("groups", vec![]),
             Kind::Tool(_) => ("tool", vec![]),
             Kind::Look | Kind::Action(_) | Kind::Model | Kind::Effort => ("", vec![]),
         };
@@ -204,19 +203,12 @@ impl<'a> SectionView<'a> {
                 .filter(|d| !d.is_empty())
                 .unwrap_or_else(|| choices.first().map_or(String::new(), |c| c.0.to_string())),
             Kind::Model | Kind::Effort if Defaults::empty(saved) => "default".into(),
-            Kind::Lines(Lines::Plain) => saved
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(Value::as_str)
-                .collect::<Vec<_>>()
-                .join("\n"),
             Kind::ProviderRules => {
                 let rules: Vec<prw_core::cli::providerrule::ProviderRule> =
                     serde_json::from_value(saved.clone()).unwrap_or_default();
                 serde_json::to_string(&rules).unwrap_or_else(|_| "[]".into())
             }
-            Kind::Repos | Kind::Rules | Kind::Lines(Lines::Groups) | Kind::Tool(_) => String::new(),
+            Kind::Repos | Kind::Rules | Kind::Groups | Kind::Tool(_) => String::new(),
             Kind::Text
             | Kind::Number
             | Kind::Time(_)

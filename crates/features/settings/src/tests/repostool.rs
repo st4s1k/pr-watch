@@ -267,27 +267,63 @@ fn a_group_with_a_name_a_login_cannot_be_is_refused_under_its_key() {
     assert!(answer["errors"]["groups.new"].is_string(), "{answer}");
 }
 
+fn folders(name: &str, count: usize) -> (StateDir, Vec<String>) {
+    let state_dir = world(name, &team());
+    let folders: Vec<String> = (0..count)
+        .map(|at| {
+            let folder = state_dir.config().with_file_name(format!("docs{at}"));
+            fs::create_dir_all(&folder).unwrap();
+            folder.display().to_string()
+        })
+        .collect();
+    (state_dir, folders)
+}
+
+fn referring(state_dir: &StateDir, folders: &[String]) {
+    let mut config = team();
+    config["reference_repos"] = json!(folders);
+    fs::write(state_dir.config(), config.to_string()).unwrap();
+}
+
 #[test]
-fn reference_repos_are_kept_one_folder_a_line() {
-    let state_dir = world("refs", &team());
-    let folder = std::env::temp_dir().join(format!("prw-repostool-docs-{}", std::process::id()));
-    fs::create_dir_all(&folder).unwrap();
-    let (code, answer) = press(
+fn refs_add_keeps_the_others() {
+    let (state_dir, folders) = folders("refs-add", 2);
+    referring(&state_dir, &folders[..1]);
+    let (status, answer) = press(
         &state_dir,
-        &json!({"do": "refs.save", "text": format!("  {} \n\n", folder.display())}),
+        &json!({"do": "refs.add", "folder": format!("  {} ", folders[1])}),
     );
-    assert_eq!(code, 200, "{answer}");
+    assert_eq!(status, 200, "{answer}");
+    assert_eq!(saved(&state_dir)["reference_repos"], json!(folders));
+    assert_eq!(answer["view"]["refs"]["rows"].as_array().unwrap().len(), 2);
+}
+
+#[test]
+fn refs_drop_removes_only_that_one() {
+    let (state_dir, folders) = folders("refs-drop", 3);
+    referring(&state_dir, &folders);
+    let (status, answer) = press(
+        &state_dir,
+        &json!({"do": "refs.drop", "folder": folders[1]}),
+    );
+    assert_eq!(status, 200, "{answer}");
     assert_eq!(
         saved(&state_dir)["reference_repos"],
-        json!([folder.display().to_string()])
+        json!([folders[0], folders[2]])
     );
-    assert_eq!(answer["view"]["refs"]["rows"].as_array().unwrap().len(), 1);
-    let (code, answer) = press(
+}
+
+#[test]
+fn refs_add_of_a_missing_folder_is_refused() {
+    let (state_dir, folders) = folders("refs-missing", 1);
+    referring(&state_dir, &folders);
+    let (status, answer) = press(
         &state_dir,
-        &json!({"do": "refs.save", "text": "/nowhere/at/all"}),
+        &json!({"do": "refs.add", "folder": "/nowhere/at/all"}),
     );
-    assert_eq!(code, 400);
+    assert_eq!(status, 400, "{answer}");
     assert!(answer["errors"]["reference_repos"].is_string(), "{answer}");
+    assert_eq!(saved(&state_dir)["reference_repos"], json!(folders));
 }
 
 #[test]

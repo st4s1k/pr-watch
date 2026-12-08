@@ -193,7 +193,8 @@ impl<'a> ReposTool<'a> {
             Act::PresetSave => return self.preset_save(request),
             Act::PresetUse => return self.preset_use(&raw, request),
             Act::PresetDelete => return self.preset_delete(request),
-            Act::RefsSave => self.refs_save(&raw, request),
+            Act::RefsAdd => self.refs_add(&raw, request),
+            Act::RefsDrop => self.refs_drop(&raw, request),
             Act::RefsFetch => return self.refs_fetch(),
         };
         self.finished(done)
@@ -410,14 +411,32 @@ impl<'a> ReposTool<'a> {
             .map(|_| format!("{name} is removed."))
     }
 
-    fn refs_save(&self, raw: &Value, request: &Value) -> Done {
-        let lines: Vec<Value> = string(request, "text")
-            .lines()
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-            .map(|line| json!(line))
-            .collect();
-        self.saved(raw, |form| form["reference_repos"] = json!(lines))
+    fn refs_add(&self, raw: &Value, request: &Value) -> Done {
+        let folder = string(request, "folder").trim().to_string();
+        self.saved(raw, |form| {
+            let mut listed = form["reference_repos"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            listed.push(json!(folder));
+            form["reference_repos"] = json!(listed);
+        })
+        .map(|_| format!("{folder} is a reference now."))
+    }
+
+    fn refs_drop(&self, raw: &Value, request: &Value) -> Done {
+        let folder = string(request, "folder");
+        let place = |path: &str| {
+            let full = ConfigFile::expand(path).to_string_lossy().into_owned();
+            full.trim_end_matches('/').to_string()
+        };
+        let dropped = place(&folder);
+        self.saved(raw, |form| {
+            if let Some(entries) = form["reference_repos"].as_array_mut() {
+                entries.retain(|entry| entry.as_str().is_none_or(|path| place(path) != dropped));
+            }
+        })
+        .map(|_| format!("{folder} is no longer a reference."))
     }
 
     fn refs_fetch(&self) -> (u16, Value) {
@@ -506,7 +525,8 @@ enum Act {
     PresetSave,
     PresetUse,
     PresetDelete,
-    RefsSave,
+    RefsAdd,
+    RefsDrop,
     RefsFetch,
 }
 
@@ -524,7 +544,8 @@ impl Act {
             "preset.save" => Act::PresetSave,
             "preset.use" => Act::PresetUse,
             "preset.delete" => Act::PresetDelete,
-            "refs.save" => Act::RefsSave,
+            "refs.add" => Act::RefsAdd,
+            "refs.drop" => Act::RefsDrop,
             "refs.fetch" => Act::RefsFetch,
             _ => return None,
         })

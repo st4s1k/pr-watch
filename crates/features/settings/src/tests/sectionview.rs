@@ -181,7 +181,7 @@ fn the_tools_are_parts_of_their_own_kind_the_window_draws_by_key() {
     );
     assert_eq!(
         kinds(&all, "repos", "Reference repos"),
-        [pair("lines", "reference_repos"), pair("tool", "tools.refs")]
+        [pair("tool", "tools.refs")]
     );
     assert_eq!(
         kinds(&all, "claude", "Review skills"),
@@ -198,10 +198,17 @@ fn the_tools_are_parts_of_their_own_kind_the_window_draws_by_key() {
 }
 
 #[test]
-fn a_list_of_lines_shows_one_value_per_line() {
-    let all = answer("lines", &json!({"reference_repos": ["~/a", "~/b"]}));
-    let part = &setting(&all, "repos", "Reference repos")["parts"][0];
-    assert_eq!(part["value"], json!("~/a\n~/b"));
+fn reference_repos_follows_repos_outside_advanced() {
+    let all = answer("refs-place", &json!({}));
+    let settings = all["sections"]["repos"]
+        .as_array()
+        .expect("the repos section");
+    let at = settings
+        .iter()
+        .position(|one| one["name"] == json!("Repos"))
+        .expect("Repos");
+    assert_eq!(settings[at + 1]["name"], json!("Reference repos"));
+    assert_eq!(settings[at + 1]["advanced"], json!(false));
 }
 
 fn with_jira(config: &Value, statuses: &[&str]) -> Value {

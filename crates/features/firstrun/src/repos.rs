@@ -4,8 +4,10 @@ use std::time::{Duration, Instant};
 
 use crate::Error;
 use prw_core::account::Account;
+use prw_core::config::Settings;
 use prw_settings::github;
 use prw_types::clock;
+use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
 const DAYS: i64 = 90;
@@ -120,22 +122,23 @@ impl Seen {
     }
 
     pub fn answer(list: &[Seen], raw: &Value) -> Value {
-        let watched: Vec<String> = raw["repos"]
-            .as_array()
-            .map(|entries| {
-                entries
-                    .iter()
-                    .filter_map(|entry| entry["repo"].as_str())
-                    .map(str::to_lowercase)
-                    .collect()
-            })
-            .unwrap_or_default();
+        let watched = Settings::from(raw.clone()).watched();
+        let host = raw["github_host"].as_str().unwrap_or("");
         list.iter()
             .map(|one| {
+                let slug = one.repo.to_lowercase();
+                let kept = watched
+                    .iter()
+                    .find(|repo| repo.repo.to_string().to_lowercase() == slug);
+                let folder = kept
+                    .cloned()
+                    .or_else(|| Some(Repo::at(host, one.repo.parse().ok()?)))
+                    .and_then(|repo| repo.your_folder());
                 json!({
                     "repo": one.repo,
                     "private": one.private,
-                    "watched": watched.contains(&one.repo.to_lowercase()),
+                    "watched": kept.is_some(),
+                    "folder": folder.map_or(String::new(), |path| path.display().to_string()),
                 })
             })
             .collect()

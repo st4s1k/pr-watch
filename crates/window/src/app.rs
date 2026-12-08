@@ -1,5 +1,5 @@
 use crate::activity::ActivityGo;
-use crate::addrepo::AddRepo;
+use crate::addrepo::{AddRepo, Picked};
 use crate::appmenu::AppMenu;
 use crate::ask::Ask;
 use crate::asked::Asked;
@@ -1540,11 +1540,28 @@ impl App {
     }
 
     fn settings_ask(&mut self, ask: SettingsAsk) {
-        if ask == SettingsAsk::Tool(ToolAsk::OpenAddRepo) {
-            self.state.add_repo.get_or_insert_with(AddRepo::new);
-            return;
+        match ask {
+            SettingsAsk::Tool(ToolAsk::OpenAddRepo) => {
+                self.state.add_repo.get_or_insert_with(AddRepo::new);
+            }
+            SettingsAsk::Tool(ToolAsk::OpenAddReference) => {
+                let listed = self
+                    .state
+                    .settings
+                    .tools
+                    .repos
+                    .feed
+                    .answer
+                    .iter()
+                    .flat_map(|view| &view.refs.rows)
+                    .map(|row| row.path.clone())
+                    .collect();
+                self.state
+                    .add_repo
+                    .get_or_insert_with(|| AddRepo::reference(listed));
+            }
+            ask => self.state.settings.send(ask, &*self.prw),
         }
-        self.state.settings.send(ask, &*self.prw);
     }
 
     fn follow_wants(&mut self) {
@@ -1646,9 +1663,15 @@ impl App {
     }
 
     fn show_add_repo(&mut self, ctx: &Context) {
-        if AddRepo::show(ctx, &mut self.state.add_repo, &*self.prw).is_some() {
-            self.state.settings.tools.repos.refresh(&*self.prw);
-            self.read_my_prs_fresh();
+        match AddRepo::show(ctx, &mut self.state.add_repo, &*self.prw) {
+            Some(Picked::Watched(_)) => {
+                self.state.settings.tools.repos.refresh(&*self.prw);
+                self.read_my_prs_fresh();
+            }
+            Some(Picked::Reference(folder)) => {
+                self.settings_ask(SettingsAsk::Tool(ToolAsk::reference("refs.add", &folder)));
+            }
+            None => {}
         }
     }
 

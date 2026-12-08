@@ -16,18 +16,12 @@ pub enum Kind {
     Pick(Choices),
     Model,
     Effort,
-    Lines(Lines),
+    Groups,
     Repos,
     Action(&'static str),
     Rules,
     ProviderRules,
     Tool(&'static str),
-}
-
-#[derive(Clone, Copy, PartialEq)]
-pub enum Lines {
-    Plain,
-    Groups,
 }
 
 #[derive(Clone, Copy)]
@@ -346,22 +340,11 @@ pub static SETTINGS: &[Setting] = &[
     one!("Start in my session", "tickets", true, "tools.mine", Kind::Tool("mine"), "Pick a skill of yours, such as ticket-workflow. A row's menu on My tickets then offers Start in my session, which opens your own session with it on that ticket, and PR Watch keeps off the ticket. A pick is kept at once, with no Save."),
     one!("Tickets folder", "tickets", true, "tickets_dir", Kind::Text, "Where Claude keeps its notes on each ticket and its review records."),
     one!("Repos", "repos", false, "repos", Kind::Repos, "The repos whose PRs you watch: Auto review for each, and under its details a short name, a host, a local folder and the Auto-rebase check. Search yours to add one."),
+    one!("Reference repos", "repos", false, "tools.refs", Kind::Tool("refs"), "Repos or folders the review skills read for decisions and contracts. A git repo is read at its latest main and never changed. A folder with no git is read as it is on disk."),
     one!("Team presets", "repos", false, "tools.presets", Kind::Tool("presets"), "A team's repos with their switches, and its hours, check interval, Jira team, groups and rules when it has them. Use saves at once and never removes a repo. Undo last save puts it back."),
     one!("Rules", "repos", false, "rules", Kind::Rules, "Each rule answers one question: how are these PRs reviewed? Higher wins, everywhere. The settings in Automation and Reviews are the defaults, the lowest line of their kind."),
     one!("Effective settings", "repos", false, "tools.effective", Kind::Tool("effective"), "The result of the rules above, for every repo and author. Hover or focus a cell to see the rule that decided it. It follows your edits before you save."),
-    one!("Groups", "repos", false, "groups", Kind::Lines(Lines::Groups), "A name for a list of GitHub logins. A rule takes it as its author, and Ask for reviewers asks its logins. Edit opens the list, where you type a login and press Enter."),
-    Setting {
-        name: "Reference repos",
-        section: "repos",
-        advanced: true,
-        group: "",
-        jira: false,
-        help: "Local folders the review skills read for decisions and contracts, one per line. A git folder is read at its latest main and never changed. A folder with no git is read as it is on disk.",
-        parts: &[
-            part("", "reference_repos", Kind::Lines(Lines::Plain)),
-            part("", "tools.refs", Kind::Tool("refs")),
-        ],
-    },
+    one!("Groups", "repos", false, "groups", Kind::Groups, "A name for a list of GitHub logins. A rule takes it as its author, and Ask for reviewers asks its logins. Edit opens the list, where you type a login and press Enter."),
     one!("Site", "jira", false, "jira_site", Kind::Text, "Your Jira's address, e.g. https://acme.atlassian.net. My tickets, the ticket switches and a review that reads a PR's ticket need it, with the login below."),
     one!("Work email", "jira", false, "tools.jira_email", Kind::Tool("jira_email"), "The address you sign in to Jira with. A personal address fails even with a good token. Kept with the token, never in config.json."),
     one!("API token", "jira", false, "tools.jira_token", Kind::Tool("jira_token"), "Made on Atlassian's token page. Test asks Jira and saves nothing. With the box empty it tries the saved token. Kept on this Mac where only you can read it, never in config.json."),

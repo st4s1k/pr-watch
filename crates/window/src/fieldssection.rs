@@ -435,7 +435,6 @@ impl FieldsSection<'_> {
             | FieldKind::Repos
             | FieldKind::Rules
             | FieldKind::Groups
-            | FieldKind::Lines
             | FieldKind::Tool => {}
         });
         if let Some(unit) = part.unit() {
@@ -514,10 +513,6 @@ impl FieldsSection<'_> {
                 state: &mut tools.repos,
             }
             .presets(ui, &mut tool),
-            ToolKey::Folders => PresetsSection {
-                state: &mut tools.repos,
-            }
-            .folders(ui, &part.value, &mut tool),
             ToolKey::Refs => PresetsSection {
                 state: &mut tools.repos,
             }

@@ -1,6 +1,7 @@
 use crate::prw::Prw;
 use eframe::egui::{
-    self, Align2, Id, Modal, Pos2, RichText, ScrollArea, Sense, TextEdit, Ui, Vec2, WidgetInfo,
+    self, Align, Align2, Id, Label, Layout, Modal, Pos2, RichText, ScrollArea, Sense, TextEdit, Ui,
+    UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::controls::{self, Kind};
 use prw_ui::icons::Icon;
@@ -16,6 +17,7 @@ pub struct SeenRepo {
     pub repo: String,
     pub private: bool,
     pub watched: bool,
+    pub folder: String,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -55,9 +57,65 @@ enum Reading {
     Failed(String),
 }
 
+enum Mode {
+    Watch,
+    Reference(Vec<String>),
+}
+
+pub enum Picked {
+    Watched(String),
+    Reference(String),
+}
+
+struct Standing {
+    note: String,
+    open: bool,
+}
+
+impl Mode {
+    fn title(&self) -> &'static str {
+        match self {
+            Mode::Watch => "Add repo",
+            Mode::Reference(_) => "Add reference",
+        }
+    }
+
+    fn line(&self) -> &'static str {
+        match self {
+            Mode::Watch => "Your GitHub repos. A pick is watched with the defaults.",
+            Mode::Reference(_) => {
+                "Your GitHub repos. A pick is read at its latest main by reviews."
+            }
+        }
+    }
+
+    fn standing(&self, one: &SeenRepo) -> Standing {
+        let shut = |note: String| Standing { note, open: false };
+        match self {
+            Mode::Watch if one.watched => return shut("watched".into()),
+            Mode::Reference(_) if one.folder.is_empty() => {
+                let name = one.repo.rsplit('/').next().unwrap_or(&one.repo);
+                return shut(format!("no clone at ~/Workspace/{name}"));
+            }
+            Mode::Reference(listed)
+                if listed
+                    .iter()
+                    .any(|path| path == one.folder.trim_end_matches('/')) =>
+            {
+                return shut("listed".into())
+            }
+            Mode::Watch | Mode::Reference(_) => {}
+        }
+        Standing {
+            note: if one.private { "private" } else { "" }.into(),
+            open: true,
+        }
+    }
+}
+
 enum Pressed {
     Nothing,
-    Pick(String),
+    Pick(SeenRepo),
     Retry,
     Cancel,
 }
@@ -69,6 +127,7 @@ pub struct AddRepo {
     adding: Option<(String, Receiver<Result<String, String>>)>,
     said: Option<String>,
     fresh: bool,
+    mode: Mode,
 }
 
 impl Default for AddRepo {
@@ -86,6 +145,14 @@ impl AddRepo {
             adding: None,
             said: None,
             fresh: true,
+            mode: Mode::Watch,
+        }
+    }
+
+    pub fn reference(listed: Vec<String>) -> Self {
+        AddRepo {
+            mode: Mode::Reference(listed),
+            ..Self::new()
         }
     }
 
@@ -101,17 +168,22 @@ impl AddRepo {
             .collect()
     }
 
-    pub fn show(ctx: &egui::Context, slot: &mut Option<AddRepo>, prw: &dyn Prw) -> Option<String> {
+    pub fn show(ctx: &egui::Context, slot: &mut Option<AddRepo>, prw: &dyn Prw) -> Option<Picked> {
         let dialog = slot.as_mut()?;
-        let added = dialog.poll(prw);
-        if added.is_some() {
+        if let Some(words) = dialog.poll(prw) {
             *slot = None;
-            return added;
+            return Some(Picked::Watched(words));
         }
         let modal = Modal::new(Id::unique("prw-add-repo")).show(ctx, |ui| dialog.body(ui));
         let close = modal.should_close() && dialog.adding.is_none();
         match modal.inner {
-            Pressed::Pick(repo) => dialog.add(repo, prw),
+            Pressed::Pick(one) => match dialog.mode {
+                Mode::Watch => dialog.add(one.repo, prw),
+                Mode::Reference(_) => {
+                    *slot = None;
+                    return Some(Picked::Reference(one.folder));
+                }
+            },
             Pressed::Retry => dialog.reading = Reading::Wanted,
             Pressed::Cancel => *slot = None,
             Pressed::Nothing if close => *slot = None,
@@ -169,11 +241,9 @@ impl AddRepo {
     fn body(&mut self, ui: &mut Ui) -> Pressed {
         let t = theme::tokens(ui.ctx());
         ui.set_width(theme::DIALOG_WIDTH);
-        ui.label(RichText::new("Add repo").font(theme::semibold(theme::HEADING)));
+        ui.label(RichText::new(self.mode.title()).font(theme::semibold(theme::HEADING)));
         ui.add_space(theme::ROW_GAP);
-        ui.label(
-            RichText::new("Your GitHub repos. A pick is watched with the defaults.").color(t.muted),
-        );
+        ui.label(RichText::new(self.mode.line()).color(t.muted));
         ui.add_space(theme::SECTION_GAP);
         let mut pressed = Pressed::Nothing;
         let ready = matches!(self.reading, Reading::Done) && self.adding.is_none();
@@ -207,8 +277,8 @@ impl AddRepo {
                 let shown = self.shown();
                 let none = self.none_words();
                 ui.add_enabled_ui(!busy, |ui| {
-                    if let Some(repo) = Self::rows(ui, &shown, none) {
-                        pressed = Pressed::Pick(repo);
+                    if let Some(one) = self.rows(ui, &shown, none) {
+                        pressed = Pressed::Pick(one);
                     }
                 });
             }
@@ -247,7 +317,7 @@ impl AddRepo {
         });
     }
 
-    fn rows(ui: &mut Ui, shown: &[&SeenRepo], none: &str) -> Option<String> {
+    fn rows(&self, ui: &mut Ui, shown: &[&SeenRepo], none: &str) -> Option<SeenRepo> {
         if shown.is_empty() {
             let t = theme::tokens(ui.ctx());
             ui.label(RichText::new(none).color(t.muted));
@@ -259,31 +329,31 @@ impl AddRepo {
             .auto_shrink([false, true])
             .show_rows(ui, theme::ROW, shown.len(), |ui, range| {
                 for one in &shown[range] {
-                    if Self::row(ui, one) {
-                        picked = Some(one.repo.clone());
+                    if Self::row(ui, one, &self.mode.standing(one)) {
+                        picked = Some((*one).clone());
                     }
                 }
             });
         picked
     }
 
-    fn row(ui: &mut Ui, one: &SeenRepo) -> bool {
+    fn row(ui: &mut Ui, one: &SeenRepo, standing: &Standing) -> bool {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        let sense = if one.watched {
-            Sense::hover()
-        } else {
+        let sense = if standing.open {
             Sense::click()
+        } else {
+            Sense::hover()
         };
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), sense);
-        let pressable = !one.watched && ui.is_enabled();
+        let pressable = standing.open && ui.is_enabled();
         response
             .widget_info(|| WidgetInfo::labeled(egui::Role::Button, pressable, one.repo.as_str()));
         if pressable && response.hovered() {
             ui.painter().rect_filled(rect, theme::corner(), t.hover);
         }
-        let name = if one.watched { t.faint } else { t.text };
+        let name = if standing.open { t.text } else { t.faint };
         ui.painter().text(
             Pos2::new(rect.left() + theme::PAD, rect.center().y),
             Align2::LEFT_CENTER,
@@ -291,19 +361,15 @@ impl AddRepo {
             theme::regular(theme::BODY),
             name,
         );
-        let note = match (one.watched, one.private) {
-            (true, _) => "watched",
-            (_, true) => "private",
-            _ => "",
-        };
-        if !note.is_empty() {
-            ui.painter().text(
-                Pos2::new(rect.right() - theme::PAD, rect.center().y),
-                Align2::RIGHT_CENTER,
-                note,
-                theme::regular(theme::SMALL),
-                t.muted,
-            );
+        if !standing.note.is_empty() {
+            let inner = rect.shrink2(Vec2::new(theme::PAD, 0.0));
+            let end = UiBuilder::new()
+                .max_rect(inner)
+                .layout(Layout::right_to_left(Align::Center));
+            let note = RichText::new(&standing.note)
+                .font(theme::regular(theme::SMALL))
+                .color(t.muted);
+            ui.new_child(end).add(Label::new(note).selectable(false));
         }
         pressable && response.clicked()
     }

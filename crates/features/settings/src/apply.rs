@@ -360,7 +360,7 @@ impl<'a> Apply<'a> {
             | Kind::Pick(_)
             | Kind::Model
             | Kind::Effort
-            | Kind::Lines(_)
+            | Kind::Groups
             | Kind::Repos
             | Kind::Action(_)
             | Kind::Rules

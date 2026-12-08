@@ -17,7 +17,6 @@ pub enum FieldKind {
     Repos,
     Rules,
     Groups,
-    Lines,
     Tool,
     #[default]
     #[serde(other)]
@@ -32,11 +31,7 @@ impl FieldKind {
     pub fn is_tool(self) -> bool {
         matches!(
             self,
-            FieldKind::Repos
-                | FieldKind::Rules
-                | FieldKind::Groups
-                | FieldKind::Lines
-                | FieldKind::Tool
+            FieldKind::Repos | FieldKind::Rules | FieldKind::Groups | FieldKind::Tool
         )
     }
 }

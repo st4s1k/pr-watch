@@ -158,7 +158,11 @@ impl UndoView {
                 own(key).unwrap_or_else(|| "Repos".into()),
             );
         }
-        for (prefix, label) in [("rules", "Rules"), ("groups", "Groups")] {
+        for (prefix, label) in [
+            ("rules", "Rules"),
+            ("groups", "Groups"),
+            ("reference_repos", "Reference repos"),
+        ] {
             if key == prefix || key.starts_with(&format!("{prefix}.")) {
                 return (Labels::of("repos"), label.into());
             }

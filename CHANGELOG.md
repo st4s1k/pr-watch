@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Buttons, dropdowns and charts read in every theme
+
+- **Changed** You can read disabled buttons, chips, switches and links in all 14 themes.
+- **Changed** Every dropdown draws a down chevron after its value, also the run and PR pickers.
+- **Changed** The status chip in the top bar shows the hand when you point at it.
+- **Fixed** Chart labels no longer overlap. A tag such as `until 07:00` stands whole, left of the plot and its lines.
+- **Fixed** Text off the path on the `Stages` map is now readable.
+- **Changed** Top bar buttons light up when you point at them. Power is green while PR Watch is off.
+- **Changed** The chat menu marks the model and effort in use. A long model name gets cut, and the effort stays whole.
+
 ### PR Watch reads and writes GitHub through one git host port
 
 - **Changed** Nothing changes for you. The core has one git host port, `GitHost`, with 58 calls, and `ReleaseFeed`

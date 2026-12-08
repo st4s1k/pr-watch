@@ -83,7 +83,7 @@ fn pr_open_ticket() -> Value {
 
 fn pr() -> Value {
     json!({"ok": true, "pr": "api#195", "ticket": "API-12", "story": null, "partial": false, "keptFrom": "2026-11-23T09:00:00Z",
-        "prs": [{"pr": "api#195", "state": "Waits for GitHub", "label": "Waits for GitHub"}],
+        "prs": [{"pr": "api#195", "state": "Waits for GitHub", "label": "Waits for GitHub"}, {"pr": "api#196", "state": "Merged", "label": "Merged"}],
         "done": [
             {"table": "pr", "state": "In review", "label": "In review", "kind": "session", "last": "2026-11-23T09:00:00Z", "count": 3, "by": "check", "why": "1 finding"},
             {"table": "pr", "state": "Staged", "label": "Staged", "kind": "app", "last": "2026-11-23T09:20:00Z", "count": 1, "by": "app", "why": ""},

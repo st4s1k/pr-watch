@@ -13,8 +13,8 @@ use crate::thememenu::ThemeMenu;
 use crate::tool::Tool;
 use crate::updateline::UpdateSpot;
 use eframe::egui::{
-    self, Align, Color32, CursorIcon, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response,
-    RichText, Role, Sense, Stroke, Ui, Vec2,
+    self, Align, Color32, Frame, Layout, Margin, Panel, Popup, Pos2, Rect, Response, RichText,
+    Role, Sense, Stroke, Ui, Vec2,
 };
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
@@ -130,9 +130,7 @@ impl Bars<'_> {
             .font(theme::semibold(theme::BODY))
             .color(t.on_chrome);
         let checking = self.app.is_checking();
-        let chip = ui
-            .add(controls::button(words))
-            .on_hover_cursor(CursorIcon::PointingHand);
+        let chip = controls::hand_button(ui, words);
         let menu = Popup::menu(&chip).show(|ui| {
             let answer = self.app.state.panel.answer.as_ref()?;
             Some(
@@ -257,27 +255,8 @@ impl Bars<'_> {
 
     fn check_now(&mut self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
-        let t = theme::tokens(ui.ctx());
-        let button = controls::button(
-            RichText::new("Check now").font(theme::semibold(theme::CHECK_NOW_TEXT)),
-        )
-        .min_size(egui::vec2(theme::NO_GAP, theme::STATUS));
-        let free = !self.app.is_checking();
-        let response = ui
-            .scope(|ui| {
-                let v = ui.visuals_mut();
-                v.override_text_color = None;
-                v.widgets.inactive.weak_bg_fill = t.green_wash;
-                v.widgets.inactive.fg_stroke.color = t.green;
-                v.widgets.noninteractive.fg_stroke.color = t.green;
-                v.widgets.hovered.fg_stroke.color = t.on_chrome_tone(Tone::Green);
-                v.widgets.active.fg_stroke.color = t.on_chrome_tone(Tone::Green);
-                let edge = Stroke::new(theme::KIT_STROKE, t.green_edge);
-                v.widgets.inactive.bg_stroke = edge;
-                v.widgets.hovered.bg_stroke = edge;
-                ui.add_enabled(free, button)
-            })
-            .inner;
+        let words = RichText::new("Check now").font(theme::semibold(theme::CHECK_NOW_TEXT));
+        let response = controls::green_chrome_button(ui, words, !self.app.is_checking());
         if response.clicked() {
             self.app.act(Act::CheckNow);
         }

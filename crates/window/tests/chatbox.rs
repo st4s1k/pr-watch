@@ -1,7 +1,7 @@
 use crate::common;
 
 use common::watching::{window, Seen, Watching, CHAT_WORLD};
-use eframe::egui;
+use eframe::egui::{self, accesskit::Toggled};
 use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
@@ -312,4 +312,95 @@ fn a_pick_shows_on_the_picker_before_the_request_answers() {
         harness.query_all_by_label("Sonnet \u{b7} medium").count(),
         1
     );
+}
+
+fn checked_rows(harness: &Harness<'static, App>) -> Vec<String> {
+    ["Opus", "Sonnet", "low", "medium", "high"]
+        .into_iter()
+        .filter(|row| harness.get_by_label(row).accesskit_node().toggled() == Some(Toggled::True))
+        .map(str::to_string)
+        .collect()
+}
+
+fn open_picker(harness: &mut Harness<'static, App>, face: &str) {
+    harness.get_by_label(face).click();
+    harness.run_steps(3);
+}
+
+#[test]
+fn the_menu_checks_the_model_and_effort_in_use() {
+    let (prw, _) = Watching::new();
+    let mut harness = chat_dock("chatbox-checked.json", prw);
+    open_picker(&mut harness, "Opus \u{b7} medium");
+    assert_eq!(checked_rows(&harness), ["Opus", "medium"]);
+}
+
+#[test]
+fn a_pick_moves_the_check() {
+    for (name, row, face, checked) in [
+        (
+            "chatbox-checked-model.json",
+            "Sonnet",
+            "Sonnet \u{b7} medium",
+            ["Sonnet", "medium"],
+        ),
+        (
+            "chatbox-checked-effort.json",
+            "high",
+            "Opus \u{b7} high",
+            ["Opus", "high"],
+        ),
+    ] {
+        let (prw, _) = Watching::new();
+        let mut harness = chat_dock(name, prw.holding_tool_posts("/api/chat/model"));
+        open_picker(&mut harness, "Opus \u{b7} medium");
+        harness.get_by_label(row).click();
+        harness.run_steps(3);
+        open_picker(&mut harness, face);
+        assert_eq!(checked_rows(&harness), checked);
+    }
+}
+
+fn galley_of(harness: &Harness<'static, App>, words: &str) -> Option<(bool, egui::Rect)> {
+    fn walk(shape: &egui::Shape, words: &str) -> Option<(bool, egui::Rect)> {
+        match shape {
+            egui::Shape::Vec(items) => items.iter().find_map(|item| walk(item, words)),
+            egui::Shape::Text(text) if text.galley.text() == words => {
+                Some((text.galley.elided, text.visual_bounding_rect()))
+            }
+            _ => None,
+        }
+    }
+    harness
+        .output()
+        .shapes
+        .iter()
+        .find_map(|clipped| walk(&clipped.shape, words))
+}
+
+#[test]
+fn the_face_keeps_the_effort_whole_at_chat_width() {
+    let name = "Opus with a model name far too long for the width of any chat pane at all, \
+                and then some more words to be sure of it";
+    let face = format!("{name} \u{b7} medium");
+    let mut world = Watching::tool_world("/api/chat");
+    world.body["model"]["face"] = json!(face);
+    world.body["model"]["models"][0]["name"] = json!(name);
+    let answers = std::iter::repeat_with(|| Told {
+        ok: world.ok,
+        body: world.body.clone(),
+    })
+    .take(40)
+    .collect();
+    let (prw, _) = Watching::new();
+    let harness = chat_dock(
+        "chatbox-long-face.json",
+        prw.tool_read_answers("/api/chat", answers),
+    );
+    let picker = harness.get_by_label(&face).rect();
+    let (cut, effort) = galley_of(&harness, "\u{b7} medium").expect("the effort on its own");
+    assert!(!cut, "the effort is whole");
+    assert!(picker.contains_rect(effort), "{effort:?} inside {picker:?}");
+    let (cut, _) = galley_of(&harness, name).expect("the model name on its own");
+    assert!(cut, "the model name gives way");
 }

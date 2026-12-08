@@ -9,6 +9,7 @@ use prw_ui::widgets;
 
 fn set_up(ctx: &Context) {
     theme::install(ctx, &SPRING_NIGHT);
+    egui_extras::install_image_loaders(ctx);
 }
 
 fn draw_pick_face(fallback: bool) -> Harness<'static, ()> {
@@ -38,10 +39,7 @@ fn draw_pick_face(fallback: bool) -> Harness<'static, ()> {
                 if fallback {
                     ui.visuals_mut().override_text_color = Some(t.muted);
                 }
-                let _ =
-                    controls::pick_face(ui, "Review", shown, face, &options, |ui, rect, open| {
-                        widgets::caret(ui, rect.center(), open);
-                    });
+                let _ = controls::pick_face(ui, "Review", shown, face, &options);
             });
         });
     harness.run_steps(3);
@@ -522,7 +520,6 @@ fn dropdown_tooltip_stays_outside_recorded_header_and_closes_on_escape() {
                     &[],
                     Some("How often PR Watch checks GitHub"),
                     &controls::Barred::default(),
-                    |ui, rect, open| widgets::caret(ui, rect.center(), open),
                 );
             });
             ui.add_space(60.0);
@@ -607,10 +604,7 @@ fn single_line_button_max(ctx: &Context) -> f32 {
 fn button_face_keeps_its_label_on_one_line_and_moves_whole() {
     let mut harness = Harness::builder()
         .with_size(vec2(120.0, 120.0))
-        .with_context_setup(|ctx| {
-            set_up(ctx);
-            egui_extras::install_image_loaders(ctx);
-        })
+        .with_context_setup(set_up)
         .build_ui(|ui| {
             let t = theme::tokens(ui.ctx());
             ui.horizontal_wrapped(|ui| {
@@ -644,10 +638,7 @@ fn button_face_keeps_its_label_on_one_line_and_moves_whole() {
 fn walk_keeps_its_label_on_one_line_and_moves_whole() {
     let mut harness = Harness::builder()
         .with_size(vec2(120.0, 120.0))
-        .with_context_setup(|ctx| {
-            set_up(ctx);
-            egui_extras::install_image_loaders(ctx);
-        })
+        .with_context_setup(set_up)
         .build_ui(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Ok");
@@ -676,10 +667,7 @@ fn walk_keeps_its_label_on_one_line_and_moves_whole() {
 fn button_helpers_keep_their_labels_on_one_line() {
     let mut harness = Harness::builder()
         .with_size(vec2(120.0, 140.0))
-        .with_context_setup(|ctx| {
-            set_up(ctx);
-            egui_extras::install_image_loaders(ctx);
-        })
+        .with_context_setup(set_up)
         .build_ui(|ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label("Ok");
@@ -703,4 +691,26 @@ fn button_helpers_keep_their_labels_on_one_line() {
             rect.height()
         );
     }
+}
+
+#[test]
+fn a_dropdown_draws_the_down_chevron() {
+    let mut harness = Harness::builder()
+        .with_size(vec2(320.0, 120.0))
+        .with_context_setup(set_up)
+        .build_ui(|ui| {
+            let _ = controls::dropdown_with(
+                ui,
+                "Every",
+                "1 min",
+                &["1 min", "5 min"],
+                &[],
+                None,
+                &controls::Barred::default(),
+            );
+        });
+    harness.run_steps(2);
+    harness.ctx.forget_all_images();
+    harness.run_steps(2);
+    assert!(harness.ctx.try_load_bytes("bytes://icon-Down.svg").is_ok());
 }

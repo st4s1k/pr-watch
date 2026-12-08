@@ -106,7 +106,6 @@ impl PanelView {
     }
 
     fn interval(ui: &mut Ui, answer: &PanelAnswer) -> Option<i64> {
-        let chevron = |ui: &Ui, rect: Rect, open: bool| widgets::caret(ui, rect.center(), open);
         let picked = controls::dropdown_with(
             ui,
             "Check every",
@@ -115,7 +114,6 @@ impl PanelView {
             &[],
             Some("How often PR Watch checks GitHub"),
             &Barred::default(),
-            chevron,
         )?;
         answer.seconds_of(&picked)
     }

@@ -290,6 +290,7 @@ struct Dropdown<'a, S> {
     notes: &'a [String],
     hover: Option<&'a str>,
     barred: &'a Barred<'a>,
+    inks: &'a [Color32],
 }
 
 pub fn pick_response<S: AsRef<str>>(
@@ -298,7 +299,6 @@ pub fn pick_response<S: AsRef<str>>(
     name: &str,
     shown: &str,
     options: &[S],
-    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> (Option<String>, Response) {
     dropdown_core(
         ui,
@@ -311,8 +311,8 @@ pub fn pick_response<S: AsRef<str>>(
             notes: &[],
             hover: None,
             barred: &Barred::default(),
+            inks: &[],
         },
-        chevron,
     )
 }
 
@@ -322,7 +322,6 @@ pub fn pick_face<S: AsRef<str>>(
     shown: &str,
     face: &str,
     options: &[S],
-    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> Option<String> {
     dropdown_core(
         ui,
@@ -335,8 +334,8 @@ pub fn pick_face<S: AsRef<str>>(
             notes: &[],
             hover: None,
             barred: &Barred::default(),
+            inks: &[],
         },
-        chevron,
     )
     .0
 }
@@ -348,7 +347,6 @@ pub fn dropdown_face<S: AsRef<str>>(
     face: &str,
     options: &[S],
     notes: &[String],
-    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> Option<String> {
     dropdown_core(
         ui,
@@ -361,8 +359,32 @@ pub fn dropdown_face<S: AsRef<str>>(
             notes,
             hover: None,
             barred: &Barred::default(),
+            inks: &[],
         },
-        chevron,
+    )
+    .0
+}
+
+pub fn pick_inked<S: AsRef<str>>(
+    ui: &mut Ui,
+    name: &str,
+    shown: &str,
+    options: &[S],
+    inks: &[Color32],
+) -> Option<String> {
+    dropdown_core(
+        ui,
+        &Dropdown {
+            salt: IdSalt::new(name),
+            name,
+            shown,
+            face: None,
+            options,
+            notes: &[],
+            hover: None,
+            barred: &Barred::default(),
+            inks,
+        },
     )
     .0
 }
@@ -376,7 +398,6 @@ pub fn dropdown_with<S: AsRef<str>>(
     notes: &[String],
     hover: Option<&str>,
     barred: &Barred<'_>,
-    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
 ) -> Option<String> {
     dropdown_core(
         ui,
@@ -389,17 +410,29 @@ pub fn dropdown_with<S: AsRef<str>>(
             notes,
             hover,
             barred,
+            inks: &[],
         },
-        chevron,
     )
     .0
 }
 
-fn dropdown_core<S: AsRef<str>>(
-    ui: &mut Ui,
-    drop: &Dropdown<'_, S>,
-    chevron: impl FnOnce(&Ui, Rect, bool) + 'static,
-) -> (Option<String>, Response) {
+const CHEVRON: f32 = 12.0;
+
+fn chevron(ui: &Ui, rect: Rect, open: bool) {
+    let icon = if open { Icon::Up } else { Icon::Down };
+    icon.paint(
+        ui,
+        Rect::from_center_size(rect.center(), vec2(CHEVRON, CHEVRON)),
+        face_ink(ui),
+    );
+}
+
+fn face_ink(ui: &Ui) -> Color32 {
+    let t = theme::tokens(ui.ctx());
+    ui.visuals().override_text_color.unwrap_or(t.text)
+}
+
+fn dropdown_core<S: AsRef<str>>(ui: &mut Ui, drop: &Dropdown<'_, S>) -> (Option<String>, Response) {
     let Dropdown {
         salt,
         name,
@@ -409,9 +442,13 @@ fn dropdown_core<S: AsRef<str>>(
         notes,
         hover,
         barred,
+        inks,
     } = *drop;
     let face_text = face.unwrap_or(shown);
-    let t = theme::tokens(ui.ctx());
+    let shown_ink = options
+        .iter()
+        .position(|o| o.as_ref() == shown)
+        .and_then(|at| inks.get(at).copied());
     let mut picked = None;
     let min = ui
         .ctx()
@@ -427,16 +464,16 @@ fn dropdown_core<S: AsRef<str>>(
     let before = ui.visuals().widgets.clone();
     flat(ui.style_mut(), hovered);
     let res = egui::ComboBox::from_id_salt(salt)
-        .selected_text(
-            RichText::new(face_text).color(ui.visuals().override_text_color.unwrap_or(t.text)),
-        )
+        .selected_text(RichText::new(face_text).color(shown_ink.unwrap_or_else(|| face_ink(ui))))
         .icon(|ui, rect, _, open| chevron(ui, rect, open))
         .width(width)
         .wrap_mode(egui::TextWrapMode::Extend)
         .show_ui(ui, |ui| {
             ui.set_min_width(120.0);
             for (i, o) in options.iter().enumerate() {
-                if row(ui, o.as_ref(), o.as_ref() == shown, notes.get(i), barred) {
+                let selected = o.as_ref() == shown;
+                let ink = inks.get(i).copied();
+                if row(ui, o.as_ref(), selected, notes.get(i), barred, ink) {
                     picked = Some(o.as_ref().to_string());
                 }
             }
@@ -469,6 +506,7 @@ fn row(
     selected: bool,
     note: Option<&String>,
     barred: &Barred<'_>,
+    ink: Option<Color32>,
 ) -> bool {
     let t = theme::tokens(ui.ctx());
     if barred.options.iter().any(|o| o == name) {
@@ -485,7 +523,8 @@ fn row(
         return false;
     }
     let Some(note) = note.filter(|n| !n.is_empty()) else {
-        return ui.selectable_label(selected, name).clicked();
+        let words = ink.map_or_else(|| RichText::new(name), |ink| RichText::new(name).color(ink));
+        return ui.selectable_label(selected, words).clicked();
     };
     let words = (
         RichText::new(name).color(t.text),

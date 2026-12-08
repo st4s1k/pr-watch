@@ -4,7 +4,7 @@ use crate::activity::{
 use crate::logrow::LogRow;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
-use eframe::egui::{self, Frame, Margin, RichText, ScrollArea, Ui};
+use eframe::egui::{Frame, Margin, RichText, ScrollArea, Ui};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
@@ -105,9 +105,6 @@ impl ActivityPane<'_> {
         go: &mut Option<ActivityGo>,
     ) {
         let t = theme::tokens(ui.ctx());
-        let chevron = |ui: &Ui, rect: egui::Rect, open: bool| {
-            widgets::caret(ui, rect.center(), open);
-        };
         let barred = Barred::default();
         let label = |kind: ActivityKind| format!("{} ({})", kind.word(), answer.count(kind));
         ui.horizontal(|ui| {
@@ -118,7 +115,7 @@ impl ActivityPane<'_> {
                 .collect();
             let shown = state.ask.kind.map_or(ALL.to_string(), label);
             if let Some(picked) =
-                controls::dropdown_with(ui, "Kind", &shown, &kinds, &[], None, &barred, chevron)
+                controls::dropdown_with(ui, "Kind", &shown, &kinds, &[], None, &barred)
             {
                 let kind = listed.iter().copied().find(|kind| label(*kind) == picked);
                 *go = Some(ActivityGo::Kind(kind));
@@ -129,7 +126,7 @@ impl ActivityPane<'_> {
                 .collect();
             let shown = state.ask.repo.as_deref().unwrap_or(ALL);
             if let Some(picked) =
-                controls::dropdown_with(ui, "Repo", shown, &repos, &[], None, &barred, chevron)
+                controls::dropdown_with(ui, "Repo", shown, &repos, &[], None, &barred)
             {
                 *go = Some(ActivityGo::Repo((picked != ALL).then_some(picked)));
             }

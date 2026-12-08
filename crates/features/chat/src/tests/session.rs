@@ -570,6 +570,68 @@ fn a_pick_while_working_restarts_after_the_reply_and_sends_no_turn() {
 }
 
 #[test]
+fn a_pick_while_working_says_the_session_starts_again_after_this_reply() {
+    let mut w = World::new("pick-working-said");
+    w.live("chat", "working");
+
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+
+    assert_eq!(
+        w.said("status"),
+        ["Its session starts again on Sonnet \u{b7} high after this reply."]
+    );
+}
+
+#[test]
+fn a_restart_found_late_in_a_check_round_has_the_time_it_ran() {
+    let mut w = World::new("pick-late-round");
+    w.live("chat", "working");
+    talked(&mut w);
+    choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
+    w.conn
+        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .unwrap();
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(&w, &started);
+    let state_dir = w.state_dir.clone();
+    let registry = prw_core::table::Registry::default();
+    let mut found = ();
+    let mut round = Round {
+        state_dir: &state_dir,
+        conn: &mut w.conn,
+        registry: &registry,
+        now: NOW,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+        repos: &[],
+        failed: &[],
+        found: &mut found,
+    };
+    prw_types::clock::fix(&prw_types::clock::stamp(NOW + 240));
+
+    crate::sweep(
+        &mut round,
+        &sessions,
+        &pruning(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+    );
+
+    let restart = w
+        .thread()
+        .into_iter()
+        .find(|one| one["text"] == "Its session starts again on Sonnet \u{b7} high.")
+        .unwrap();
+    assert_eq!(restart["at"], prw_types::clock::stamp(NOW + 240));
+}
+
+#[test]
 fn a_restart_with_no_conversation_to_resume_asks_for_no_reply() {
     let mut w = World::new("pick-no-log");
     w.live("chat", "idle");
@@ -657,7 +719,10 @@ fn a_pick_during_an_approval_wait_leaves_the_reply_and_its_prompt_alone() {
 
     assert!(w.chat.restart);
     assert_eq!(w.record(MINE).state, "waits_for_approval");
-    assert_eq!(w.thread(), [] as [Value; 0]);
+    assert_eq!(
+        w.said("status"),
+        ["Its session starts again on Sonnet \u{b7} high after this reply."]
+    );
 }
 
 const STEP: &str = "I update the PR description after the push.";

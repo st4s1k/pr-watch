@@ -20,6 +20,7 @@ use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::store::{self, Connection};
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -307,8 +308,15 @@ impl<'a> ChatSession<'a> {
         if chat.model == model && chat.effort == effort {
             return Ok(());
         }
-        let live = Self::live(conn, chat).is_some();
-        Chat::choose(conn, &chat.id, model, effort, live)?;
+        let live = Self::live(conn, chat);
+        Chat::choose(conn, &chat.id, model, effort, live.is_some())?;
+        if live.is_some_and(|record| record.state != "idle") {
+            let chosen = Chat::get(conn, &chat.id).ok_or(Error::Gone)?;
+            let (cli, model) = Self::model(self.state_dir, conn, &chosen);
+            let face = Self::face(self.state_dir, cli, &model);
+            let line = format!("Its session starts again on {face} after this reply.");
+            Chat::status(conn, &chat.id, &line, now);
+        }
         self.restart_if_due(conn, now)
     }
 
@@ -649,7 +657,7 @@ pub fn sweep(
         claude,
         notifier,
         round.conn,
-        round.now,
+        clock::now(),
     );
 }
 

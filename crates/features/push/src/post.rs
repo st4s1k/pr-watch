@@ -4,10 +4,11 @@ use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
-use prw_pr::engine::{Ctx, REPLY_POSTED_AT, REPLY_UNSURE};
+use prw_core::table::Who;
+use prw_pr::engine::Ctx;
 use prw_pr::named::Comment;
-use prw_store::keep::{self, Reply};
-use prw_types::clock;
+use prw_pr::picture::Thread;
+use prw_store::keep::{self, Reply, Say, SayEvent, SayMove};
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -73,12 +74,31 @@ impl<'a> Post<'a> {
     }
 
     fn claimed(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
-        if !keep::Replies::on(ctx.conn).claim(key, &reply.thread, reply.id, ctx.now)? {
+        let replies = keep::Replies::on(ctx.conn);
+        let before = replies.state(reply.id)?;
+        if !replies.claim(ctx.reg, reply.id, ctx.now)? {
             return Ok(Sent::Taken);
         }
         let sent = self.send(ctx, repo, key, reply);
-        keep::Replies::on(ctx.conn).release(key, &reply.thread)?;
+        if let Err(why) = &sent {
+            let event = if before == Some(Say::Unsure) {
+                SayEvent::Unsure
+            } else {
+                SayEvent::Unreached
+            };
+            Self::answered(ctx, reply, event, &why.to_string())?;
+        }
         sent
+    }
+
+    fn answered(ctx: &Ctx, reply: &Reply, event: SayEvent, why: &str) -> Result<(), Error> {
+        let say = SayMove {
+            event,
+            who: Who::App,
+            why,
+        };
+        keep::Replies::on(ctx.conn).move_to(ctx.reg, reply.id, &say, ctx.now)?;
+        Ok(())
     }
 
     fn send(&self, ctx: &mut Ctx, repo: &Repo, key: &str, reply: &Reply) -> Result<Sent, Error> {
@@ -101,33 +121,59 @@ impl<'a> Post<'a> {
         let number = key
             .parse::<PrKey>()
             .map_or(prw_types::PrNumber::default(), |pr| pr.number());
-        match reread::refusal(self.reads, &repo, number, reply, thread.as_ref())? {
-            Some(Refusal::Drop(why)) => return Ok(Sent::Dropped(why)),
-            Some(Refusal::Hold(why)) => return Ok(Sent::Held(why)),
-            None => {}
-        }
-        let at = format!("{key}/{}", reply.thread);
-        let wrote = match thread.as_ref().filter(|thread| !thread.kind.is_empty()) {
+        let (event, why, sent) =
+            match reread::refusal(self.reads, &repo, number, reply, thread.as_ref())? {
+                Some(Refusal::Drop(why)) => (SayEvent::Refused, why.clone(), Sent::Dropped(why)),
+                Some(Refusal::Hold(why)) => (SayEvent::Held, why.clone(), Sent::Held(why)),
+                Some(Refusal::There) => {
+                    let why = "it is on GitHub already".into();
+                    (SayEvent::Already, why, Sent::Posted)
+                }
+                None => Self::heard(self.write(&repo, number, reply, thread.as_ref())),
+            };
+        Self::answered(ctx, reply, event, &why)?;
+        Ok(sent)
+    }
+
+    fn write(
+        &self,
+        repo: &Repo,
+        number: prw_types::PrNumber,
+        reply: &Reply,
+        thread: Option<&Thread>,
+    ) -> Wrote {
+        let marked = |body: &str| format!("{}\n{body}", Say::marker(reply.id));
+        match thread.filter(|thread| !thread.kind.is_empty()) {
             Some(say) => {
                 let quoting = Comment::quoting(say, &Footer::Short.add(&reply.body));
-                self.writes.comment(&repo, number, &quoting)
+                self.writes.comment(repo, number, &marked(&quoting))
             }
-            None => self.writes.reply(&repo, number, &reply.thread, &reply.body),
-        };
+            None => self
+                .writes
+                .reply(repo, number, &reply.thread, &marked(&reply.body)),
+        }
+    }
+
+    fn heard(wrote: Wrote) -> (SayEvent, String, Sent) {
         match wrote {
-            Wrote::Done(_) | Wrote::Already => {}
-            Wrote::Unsure(why) => {
-                keep::Keep::on(ctx.conn).note_put(REPLY_UNSURE, &at, "1")?;
-                return Ok(Sent::Failed(why.to_string()));
+            Wrote::Done(_) => (SayEvent::Done, "posted".into(), Sent::Posted),
+            Wrote::Already => {
+                let why = "it is on GitHub already".into();
+                (SayEvent::Already, why, Sent::Posted)
             }
-            Wrote::Unreached(why) | Wrote::Refused(why) => {
-                return Ok(Sent::Failed(why.to_string()))
+            Wrote::Unsure(why) => {
+                let why = why.to_string();
+                (SayEvent::Unsure, why.clone(), Sent::Failed(why))
+            }
+            Wrote::Unreached(why) => {
+                let why = why.to_string();
+                (SayEvent::Unreached, why.clone(), Sent::Failed(why))
+            }
+            Wrote::Refused(why) => {
+                let why = why.to_string();
+                (SayEvent::Refused, why.clone(), Sent::Dropped(why))
             }
         }
-        keep::Keep::on(ctx.conn).note_del(REPLY_UNSURE, &at)?;
-        keep::Keep::on(ctx.conn).note_put(REPLY_POSTED_AT, &at, &clock::stamp(ctx.now))?;
-        keep::Replies::on(ctx.conn).posted(reply.id)?;
-        Ok(Sent::Posted)
     }
 
     pub fn due(&self, ctx: &mut Ctx, repo: &Repo, key: &str) -> usize {
@@ -143,9 +189,6 @@ impl<'a> Post<'a> {
                     log::action(&format!("{key}: replied in {thread}"));
                 }
                 Sent::Dropped(why) => {
-                    let _ = keep::Replies::on(ctx.conn).drop_draft(key, thread);
-                    let _ =
-                        keep::Keep::on(ctx.conn).note_del(REPLY_UNSURE, &format!("{key}/{thread}"));
                     log::action(&format!("{key}: reply in {thread} dropped: {why}"));
                 }
                 Sent::Taken => log::action(&format!("{key}: reply in {thread} skipped: {TAKEN}")),

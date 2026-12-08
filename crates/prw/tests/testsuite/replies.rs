@@ -1640,11 +1640,10 @@ mod teammates_closed {
         assert_eq!(said.code, 0, "{}{}", said.out, said.err);
         if posted {
             let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-            db.execute("UPDATE replies SET status = 2 WHERE key = 'orders#167'", [])
-                .unwrap();
             db.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, '2026-11-02T10:09:00Z')",
-                [format!("note:reply-posted-at:orders#167/{REVIEW}")],
+                "UPDATE states SET state = 'posted', since = unixepoch('2026-11-02T10:09:00Z')
+                 WHERE tbl = 'say' AND key LIKE 'orders#167/reply/%'",
+                [],
             )
             .unwrap();
         }
@@ -2040,8 +2039,26 @@ mod waiting_reply_ends {
     fn rows(s: &Sandbox, thread: &str) -> i64 {
         count(
             s,
-            &format!("SELECT count(*) FROM replies WHERE thread = '{thread}'"),
+            &format!(
+                "SELECT count(*) FROM replies r JOIN states s ON s.tbl = 'say'
+                 AND s.key = r.key || '/reply/' || r.id
+                 WHERE r.thread = '{thread}' AND s.state NOT IN ('posted', 'dropped')"
+            ),
         )
+    }
+
+    fn kept_reply(db: &rusqlite::Connection, thread: &str, state: &str) {
+        db.execute(
+            "INSERT INTO replies (key, thread, body, at) VALUES ('orders#167', ?1, 'x', 1)",
+            [thread],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+             VALUES ('say', 'orders#167/reply/' || last_insert_rowid(), ?1, 1, 1, 'app', 'kept')",
+            [state],
+        )
+        .unwrap();
     }
 
     fn the_other_two_went_up(s: &Sandbox) {
@@ -2169,7 +2186,7 @@ mod waiting_reply_ends {
         let head = unsent(&s);
         send(&s, &[picture(&head, &json!({"merged": true}))]);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 1)", []).unwrap();
+        kept_reply(&db, "t-2", "due");
         db.execute(
             "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
@@ -2187,7 +2204,7 @@ mod waiting_reply_ends {
         let head = unsent(&s);
         send(&s, &[picture(&head, &json!({"merged": true}))]);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute("INSERT INTO replies (key, thread, body, at, status) VALUES ('orders#167', 't-2', 'x', 1, 2)", []).unwrap();
+        kept_reply(&db, "t-2", "posted");
         db.execute(
             "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
@@ -2290,7 +2307,7 @@ mod waiting_reply_ends {
     }
 
     #[test]
-    fn a_reply_found_already_posted_leaves_no_unsure_note() {
+    fn a_reply_found_already_posted_is_unsure_no_more() {
         let s = Sandbox::new(PRW);
         let mine = json!({"isResolved": false, "comments": {"nodes": [
         {"createdAt": OLD, "author": {"login": "ann"}}, {"createdAt": NEWER, "author": {"login": "me"}}]}});
@@ -2302,7 +2319,7 @@ mod waiting_reply_ends {
         assert_eq!(run.code, 0, "{}", run.err);
         let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
         db.execute(
-            "INSERT INTO serve (name, value) VALUES ('note:reply-unsure:orders#167/t-1', '1')",
+            "UPDATE states SET state = 'unsure' WHERE tbl = 'say' AND key LIKE 'orders#167/reply/%'",
             [],
         )
         .unwrap();
@@ -2314,7 +2331,7 @@ mod waiting_reply_ends {
         assert_eq!(
             count(
                 &s,
-                "SELECT count(*) FROM serve WHERE name LIKE 'note:reply-unsure%'"
+                "SELECT count(*) FROM states WHERE tbl = 'say' AND state = 'unsure'"
             ),
             0
         );

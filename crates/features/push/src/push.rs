@@ -29,7 +29,7 @@ use prw_pr::items::ItemRow;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
-use prw_store::keep;
+use prw_store::keep::{self, SayEvent, SayMove};
 use prw_store::pushoutcome::PushOutcome;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
@@ -352,10 +352,22 @@ impl<'a> Push<'a> {
             Outcome::Pushed => {
                 Reword(key).forget(ctx)?;
                 PushNote { post: self.post }.post_kept(ctx, repo, key);
-                keep::Replies::on(ctx.conn).all_due(key)?;
+                let carried = SayMove {
+                    event: SayEvent::Due,
+                    who: Who::App,
+                    why: "the push carried it",
+                };
+                keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &carried, ctx.now)?;
                 self.post.due(ctx, repo, key);
             }
-            Outcome::LeaseLost => keep::Replies::on(ctx.conn).drop_written(key)?,
+            Outcome::LeaseLost => {
+                let lost = SayMove {
+                    event: SayEvent::Drop,
+                    who: Who::App,
+                    why: "the push lost its lease",
+                };
+                keep::Replies::on(ctx.conn).move_written(ctx.reg, key, &lost, ctx.now)?;
+            }
             Outcome::Refused(_) => {}
         }
         Ok(())

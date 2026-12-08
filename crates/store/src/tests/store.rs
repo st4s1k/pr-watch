@@ -107,3 +107,52 @@ fn a_write_that_fails_rolls_back() {
     assert!(wrote.is_err());
     assert_eq!(memories(&conn), 0);
 }
+
+#[test]
+fn the_say_step_keeps_each_old_reply_meaning() {
+    let folder = Folder::new("say-step");
+    let before = super::STEPS.len() - 1;
+    let old = rusqlite::Connection::open(folder.db()).unwrap();
+    for step in &super::STEPS[..before] {
+        old.execute_batch(step).unwrap();
+    }
+    old.execute_batch(&format!("PRAGMA user_version = {before}"))
+        .unwrap();
+    old.execute_batch(
+        "INSERT INTO replies (id, key, thread, body, at, status) VALUES
+            (1, 'orders#167', 't-1', 'x', 10, 0),
+            (2, 'orders#167', 't-2', 'x', 20, 1),
+            (3, 'orders#167', 't-3', 'x', 30, 2),
+            (4, 'orders#167', 't-4', 'x', 40, 1);
+         INSERT INTO serve (name, value) VALUES
+            ('note:reply-posted-at:orders#167/t-3', '1970-01-01T00:16:40Z'),
+            ('note:reply-unsure:orders#167/t-4', '1');",
+    )
+    .unwrap();
+    drop(old);
+
+    let conn = open(&folder.db()).unwrap();
+
+    let mut query = conn
+        .prepare("SELECT key, state, since FROM states WHERE tbl = 'say' ORDER BY key")
+        .unwrap();
+    let rows: Vec<(String, String, i64)> = query
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    let kept = |id, state: &str, since| (format!("orders#167/reply/{id}"), state.into(), since);
+    assert_eq!(
+        rows,
+        [
+            kept(1, "written", 10),
+            kept(2, "due", 20),
+            kept(3, "posted", 1000),
+            kept(4, "unsure", 40),
+        ]
+    );
+    let notes: i64 = conn
+        .query_row("SELECT COUNT(*) FROM serve", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(notes, 0);
+}

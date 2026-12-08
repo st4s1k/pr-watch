@@ -16,6 +16,7 @@ pub mod memory;
 pub mod pass;
 pub mod power;
 pub mod pushoutcome;
+mod say;
 pub mod store;
 mod storeerror;
 pub mod story;

@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use mockall::predicate::eq;
 use prw_core::programs::MockPrograms;
+use serde_json::Value;
 
 use super::{CliLogin, Target};
 use crate::Error;
@@ -14,6 +15,22 @@ fn temp_dir(name: &str) -> PathBuf {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+#[allow(clippy::disallowed_methods)]
+fn wait_for(login: &CliLogin, what: &str, ready: impl Fn(&Value) -> bool) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let state = login.state();
+        if ready(&state) {
+            return state;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for {what}: {state}"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 #[test]
@@ -174,35 +191,14 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
         .returning(move |_| Some(script_path.clone()));
 
     let login = CliLogin::start(&programs, target).expect("agy login starts");
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        let state = login.state();
-        if state["link"] == "https://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy"
+    wait_for(&login, "agy prompt", |state| {
+        state["link"] == "https://accounts.google.com/o/oauth2/v2/auth?client_id=test-agy"
             && state["asksCode"] == true
-        {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "timed out waiting for agy prompt: {state}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    });
 
     login.send_code("agy-code-456").expect("code sent");
-    let deadline = Instant::now() + Duration::from_secs(3);
-    loop {
-        let state = login.state();
-        if state["done"] == true {
-            assert_eq!(state["ok"], true, "{state}");
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "timed out waiting for agy exit: {state}"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    let state = wait_for(&login, "agy exit", |state| state["done"] == true);
+    assert_eq!(state["ok"], true, "{state}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 

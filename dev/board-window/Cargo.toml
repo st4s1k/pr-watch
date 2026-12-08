@@ -39,6 +39,7 @@ prw-adapters = { path = "../../crates/adapters" }
 prw-core = { path = "../../crates/core" }
 prw-store = { path = "../../crates/store" }
 prw-types = { path = "../../crates/types" }
+prw-serve = { path = "../../crates/features/serve" }
 prw-sessions = { path = "../../crates/features/sessions" }
 prw-updates = { path = "../../crates/features/updates" }
 egui_commonmark = { version = "0.26", default-features = false, features = ["pulldown_cmark"] }

@@ -4983,6 +4983,7 @@ dependencies = [
  "prw-adapters",
  "prw-chat",
  "prw-core",
+ "prw-serve",
  "prw-sessions",
  "prw-store",
  "prw-types",

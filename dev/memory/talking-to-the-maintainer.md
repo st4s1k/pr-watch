@@ -56,7 +56,7 @@ Each question gets its own first line, answered before any build news (2026-10-1
 ## Check before saying
 
 The rule is one, say only what I read or started this turn. Each line is a past miss.
-- An agent's claim about a picture, cause or count, open the picture, read the file or log first (2026-10-23 "A is next to the key").
+- An agent's claim about a picture, cause or count, open the picture, read the file or log first (2026-10-23 "A is next to the key"). A dig's time estimate is a count too, so measure it before a pick rests on it. On 2026-12-08 in check-gap, a pick rested on the dig's 70 s check, and afternoon checks stay near 75 s.
 - A place in a queue, only once queued, from `~/.pr-watch-dev/state/vip-<lane>.json` or the board, never the item's text (2026-10-27, 2026-11-05).
 - A count of a store, count the way its own code links the files. A folded item lists its parts in `content` (2026-11-07, 71 "orphans"). A count from a log uses the line its code writes when the event ends, such as `pushed <sha> to main`. On 2026-12-08 the dev chat said 27 pushes from the `now pushes` lines, and the log had 40.
 - A reason that names a part of the app, grep DECISIONS (2026-10-30 Tailscale).

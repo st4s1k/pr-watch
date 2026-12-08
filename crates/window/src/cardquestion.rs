@@ -29,7 +29,7 @@ impl CardQuestions<'_> {
     ) -> Option<Pressed> {
         let mut pressed = None;
         if let Some(dialog) = &card.dialog {
-            pressed = self.dialog(ui, dialog).map(Pressed::Ticket);
+            pressed = self.dialog(ui, dialog);
         }
         if !card.questions.is_empty() {
             Self::heading(ui, "Question");
@@ -57,7 +57,7 @@ impl CardQuestions<'_> {
         }
     }
 
-    fn dialog(&self, ui: &mut Ui, dialog: &CardDialog) -> Option<CardAction> {
+    fn dialog(&self, ui: &mut Ui, dialog: &CardDialog) -> Option<Pressed> {
         let t = theme::tokens(ui.ctx());
         Self::heading(ui, "In its window");
         ui.horizontal_wrapped(|ui| {
@@ -70,14 +70,8 @@ impl CardQuestions<'_> {
             }
         });
         if dialog.multi {
-            ui.label(
-                RichText::new(format!(
-                    "{} \u{b7} several choices: answer it in its window",
-                    dialog.choices.join(" \u{b7} ")
-                ))
-                .color(t.muted),
-            );
-            return None;
+            ui.label(RichText::new(dialog.choices.join(" \u{b7} ")).color(t.muted));
+            return Self::chat(ui, &self.row.key);
         }
         let mut pressed = None;
         ui.horizontal_wrapped(|ui| {
@@ -96,7 +90,7 @@ impl CardQuestions<'_> {
                 place.reason(ui);
             }
         });
-        pressed
+        pressed.map(Pressed::Ticket)
     }
 
     fn question(
@@ -124,18 +118,18 @@ impl CardQuestions<'_> {
             ui.label(RichText::new(line).color(t.muted));
             return None;
         }
-        if !q.round.is_empty() {
-            ui.label(RichText::new("Answer the round in its session.").color(t.muted));
-            return None;
-        }
+        Self::chat(ui, &q.key)
+    }
+
+    fn chat(ui: &mut Ui, key: &str) -> Option<Pressed> {
         let chat = ChatButton {
-            about: &q.key,
+            about: key,
             words: true,
             unread: false,
         };
         chat.show(ui)
             .clicked()
-            .then(|| Pressed::Show(Show::Chat(ChatUse::ticket(&q.key))))
+            .then(|| Pressed::Show(Show::Chat(ChatUse::ticket(key))))
     }
 
     fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion) {

@@ -1,10 +1,14 @@
 use crate::common;
 
 use common::*;
-use egui_kittest::{kittest::Queryable, Harness};
+use egui_kittest::{
+    kittest::{NodeT, Queryable},
+    Harness,
+};
 use prw_window::app::App;
+use prw_window::chatstate::ChatUse;
 use prw_window::prw::{CardAction, TicketPress};
-use prw_window::tickets::Tickets;
+use prw_window::tickets::{CardQuestion, RoundQuestion, TicketRow, Tickets};
 use serde_json::{json, Value};
 
 fn world() -> Tickets {
@@ -96,6 +100,88 @@ fn a_choice_of_the_dialog_sends_the_dialog_the_question_and_the_choice() {
             }
         )]
     );
+}
+
+fn row<'a>(tickets: &'a mut Tickets, key: &str) -> &'a mut TicketRow {
+    tickets.groups[0]
+        .rows
+        .iter_mut()
+        .find(|row| row.key == key)
+        .expect("the world has the row")
+}
+
+fn asked(name: &str, edit: impl FnOnce(&mut CardQuestion)) -> Harness<'static, App> {
+    let mut tickets = world();
+    let card = row(&mut tickets, "API-301").card.as_mut().expect("a card");
+    edit(&mut card.questions[0]);
+    let (mut harness, _, _) = window_answering(name, vec![Ok(tickets)]);
+    click(&mut harness, "Refund after check-in");
+    harness
+}
+
+fn card_chats<'a>(
+    harness: &'a Harness<'static, App>,
+    key: &str,
+    under: &'a str,
+) -> Vec<egui_kittest::Node<'a>> {
+    let top = first(harness, under).rect().max.y;
+    let end = harness
+        .query_all_by_label("Plan")
+        .map(|node| node.rect().min.y)
+        .filter(|y| *y > top)
+        .fold(f32::INFINITY, f32::min);
+    let name = format!("Chat about {key}");
+    harness
+        .query_all_by_role(eframe::egui::Role::Button)
+        .filter(|node| node.accesskit_node().label().as_deref() == Some(name.as_str()))
+        .filter(|node| node.rect().min.y >= top && node.rect().max.y <= end)
+        .collect()
+}
+
+fn press_card_chat(harness: &mut Harness<'static, App>, key: &str, under: &str) {
+    let chats = card_chats(harness, key, under);
+    assert_eq!(chats.len(), 1, "the card draws one Chat button");
+    chats[0].click();
+    drop(chats);
+    harness.run_steps(6);
+    let tab = harness.state().state.chats.current().expect("a chat");
+    let using = tab.using.as_ref().expect("a chat about something");
+    assert_eq!(using.title, ChatUse::ticket(key).title);
+}
+
+#[test]
+fn a_dialog_with_several_choices_draws_the_chat_button() {
+    let mut tickets = world();
+    let card = row(&mut tickets, "API-303").card.as_mut().expect("a card");
+    card.dialog.as_mut().expect("a dialog").multi = true;
+    let (mut harness, _, _) = window_answering("asks-multi.json", vec![Ok(tickets)]);
+    click(&mut harness, "Pick the target branch");
+    let choices = "main \u{b7} release/2.4";
+    assert!(has(&harness, choices));
+    assert!(harness
+        .query_by_label_contains("answer it in its window")
+        .is_none());
+    press_card_chat(&mut harness, "API-303", choices);
+}
+
+#[test]
+fn a_round_draws_the_chat_button() {
+    let mut harness = asked("asks-round.json", |question| {
+        question.round = vec![RoundQuestion {
+            text: "Refund the fee too?".into(),
+            ..RoundQuestion::default()
+        }];
+    });
+    assert!(!has(&harness, "Answer the round in its session."));
+    press_card_chat(&mut harness, "API-301", "Refund the fee too?");
+}
+
+#[test]
+fn an_answered_question_draws_no_chat_button_on_the_card() {
+    let harness = asked("asks-answered.json", |question| {
+        question.answer = Some("You said: post it".into());
+    });
+    assert!(card_chats(&harness, "API-301", "You said: post it").is_empty());
 }
 
 #[test]

@@ -385,5 +385,6 @@ pub fn log_box(
     if moved != 0.0 {
         *height = (high + moved).clamp(LOG_LEAST, most);
     }
-    area.inner_rect
+    let shown = area.inner_rect.height().min(area.content_size.y);
+    Rect::from_min_size(area.inner_rect.min, vec2(area.inner_rect.width(), shown))
 }

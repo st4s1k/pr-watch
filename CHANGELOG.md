@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A selected log box's outline ends at the log's last line
+
+- **Fixed** Nothing changes for you in PR Watch, only on the devboard. The outline of a selected short log ran down
+  over the table below it. It now ends at the log's last line.
+- **Fixed** A click below the last line no longer selects the log, and the wheel scrolls the page there.
+
 ### The store writes through one path, and an automated move from an old read writes nothing
 
 - **Changed** Nothing changes on your screen. An automated move that read an old state now writes nothing, and the

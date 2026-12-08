@@ -2,7 +2,7 @@ use egui::{vec2, Color32, FontFamily};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
-use prw_ui::parts::{code_job, cut, grid, time_tail};
+use prw_ui::parts::{code_job, cut, grid, log_box, time_tail, LOG_DEFAULT};
 use prw_ui::theme::{regular, BODY, CONTROL_HIGH};
 use std::rc::Rc;
 
@@ -216,4 +216,41 @@ fn a_line_break_after_a_wrapped_wide_piece_adds_no_empty_row() {
     let broken = measure(vec![Piece::Code(wide.clone()), Piece::Text("\nx".into())]);
     let direct = measure(vec![Piece::Code(wide), Piece::Text("x".into())]);
     assert_eq!(broken.height(), direct.height());
+}
+
+fn drawn_log(count: usize) -> (egui::Rect, Harness<'static>) {
+    let lines: Vec<String> = (1..=count).map(|n| format!("log line {n}")).collect();
+    let rect = Rc::new(std::cell::Cell::new(egui::Rect::NOTHING));
+    let seen = Rc::clone(&rect);
+    let mut h = Harness::builder()
+        .with_size(vec2(400.0, 900.0))
+        .build_ui(move |ui| {
+            let mut high = LOG_DEFAULT;
+            seen.set(log_box(ui, "log", &lines, &mut high, false, false));
+        });
+    h.run();
+    (rect.get(), h)
+}
+
+#[test]
+fn a_short_logs_area_ends_at_its_last_line() {
+    let (area, h) = drawn_log(7);
+    let first = h.get_by_label("log line 1").rect();
+    let last = h.get_by_label("log line 7").rect();
+    let rows = last.max.y - first.min.y;
+    assert!(
+        (area.height() - rows).abs() <= 1.0,
+        "the area is {} high, its 7 rows are {rows}",
+        area.height()
+    );
+}
+
+#[test]
+fn a_long_logs_area_has_the_given_height() {
+    let (area, _h) = drawn_log(100);
+    assert!(
+        (area.height() - LOG_DEFAULT).abs() <= 1.0,
+        "the area is {} high",
+        area.height()
+    );
 }

@@ -339,3 +339,20 @@ fn its_text_is_selected_by_a_drag_and_copied() {
         });
     assert_eq!(copied.as_deref(), Some("fail 1 line 2"));
 }
+
+#[test]
+fn a_click_below_a_short_log_does_not_select_it() {
+    let mut log = long_log();
+    log.log.truncate(7);
+    let mut h = showing(log);
+    let line = at_line(&h, "log line 7").center();
+    let below = h.get_by_label("Check log height").rect().center() + vec2(0.0, 60.0);
+    click(&mut h, below);
+    assert_ne!(
+        h.state().selected.as_deref(),
+        Some("Check log"),
+        "a click at {below:?}"
+    );
+    click(&mut h, line);
+    assert_eq!(h.state().selected.as_deref(), Some("Check log"));
+}

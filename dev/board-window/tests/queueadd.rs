@@ -803,3 +803,47 @@ fn a_note_after_the_follows_title_or_commit_is_allowed() {
         assert_eq!(got.0, 1, "{follows}: {}", got.2);
     }
 }
+
+#[test]
+fn a_needs_line_it_cannot_read_is_refused() {
+    let w = ready("add-needs");
+    let with = |title: &str, line: &str| item(title, "S", "bug", line);
+    for flags in [
+        &["--lane", "tools"][..],
+        &["--lane", "tools", "--force"][..],
+    ] {
+        let bad = add(&w, &with("Needy.", "Needs: some-id\n"), flags);
+        assert_eq!(bad.0, 1, "{}", bad.2);
+        assert!(bad.2.contains("Needs: item <id> done"), "{}", bad.2);
+        assert!(bad.2.contains("Not read: Needs: some-id"), "{}", bad.2);
+    }
+    let dotted = add(
+        &w,
+        &with("Needy.", "- Needs: item some-id done\n"),
+        &["--lane", "tools"],
+    );
+    assert_eq!(
+        dotted.0, 1,
+        "the reader takes no bulleted need: {}",
+        dotted.2
+    );
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
+    let needed = add(&w, &bug("Some id."), &["--lane", "tools"]);
+    assert_eq!(needed.0, 0, "{}", needed.2);
+    let good = add(
+        &w,
+        &with("Needy.", "Needs: item some-id done\n"),
+        &["--lane", "tools"],
+    );
+    assert_eq!(good.0, 0, "{}", good.2);
+    assert_eq!(
+        json_of(&w.q, "tools/needy.json")["needs"],
+        json!(["some-id"])
+    );
+    let waits = add(
+        &w,
+        &with("Waiting one.", "Waits: the maintainer's word\n"),
+        &["--lane", "tools"],
+    );
+    assert_eq!(waits.0, 0, "{}", waits.2);
+}

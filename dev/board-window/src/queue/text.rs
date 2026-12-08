@@ -1,3 +1,4 @@
+use super::checks::Checks;
 use super::pairs::Pairs;
 use crate::reader::items::{check, is_sha, Item};
 use crate::Error;
@@ -145,6 +146,18 @@ static NEEDS: LazyLock<&'static Regex> =
 static WAITS: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"^Waits:\s*(\S.*)$"));
 static VALUABLE: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^Valuable:\s*(\S.*)$"));
+
+pub fn unread_needs(text: &str) -> Option<String> {
+    text.lines()
+        .map(str::trim)
+        .find(|line| {
+            line.strip_prefix("- ")
+                .unwrap_or(line)
+                .starts_with("Needs:")
+                && !NEEDS.is_match(line)
+        })
+        .map(|line| Checks::cut(line, 60))
+}
 
 struct Fields {
     rec: Map<String, Value>,

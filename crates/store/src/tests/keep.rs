@@ -110,3 +110,51 @@ fn names_table_roundtrips_git_logins() {
     assert_eq!(keep.name_of(&ann).unwrap().as_deref(), Some("Ann Updated"));
     assert_eq!(keep.name_of(&bob).unwrap().as_deref(), Some("Bob Bot"));
 }
+
+fn noted() -> store::Connection {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let keep = Keep::on(&conn);
+    for other in 0..500 {
+        keep.note_put("did", &format!("s{other}/1"), "x").unwrap();
+    }
+    for (key, value) in [("o#1 a", "1"), ("o#1 b", "2"), ("o#10 a", "3")] {
+        keep.note_put("rerun", key, value).unwrap();
+    }
+    conn
+}
+
+fn stepped_over(conn: &store::Connection) -> i32 {
+    conn.prepare_cached(NOTES_UNDER)
+        .unwrap()
+        .get_status(rusqlite::StatementStatus::FullscanStep)
+}
+
+#[test]
+fn notes_under_steps_over_no_other_note() {
+    let conn = noted();
+    for _ in 0..5 {
+        let found = Keep::on(&conn).notes_under("rerun", "o#1 ").unwrap();
+        assert_eq!(
+            found,
+            [
+                ("o#1 a".to_string(), "1".to_string()),
+                ("o#1 b".to_string(), "2".to_string())
+            ]
+        );
+    }
+    assert_eq!(stepped_over(&conn), 0);
+}
+
+#[test]
+fn one_change_reads_one_more_note_and_no_other() {
+    let conn = noted();
+    let keep = Keep::on(&conn);
+    keep.notes_under("rerun", "o#1 ").unwrap();
+    keep.note_put("rerun", "o#1 \u{10fffe}é", "4").unwrap();
+    assert_eq!(keep.notes_under("rerun", "o#1 ").unwrap().len(), 3);
+    keep.note_del_under("rerun", "o#1 ").unwrap();
+    assert_eq!(keep.notes_under("rerun", "o#1 ").unwrap(), []);
+    assert_eq!(keep.notes("rerun").unwrap().len(), 1);
+    assert_eq!(keep.notes("did").unwrap().len(), 500);
+    assert_eq!(stepped_over(&conn), 0);
+}

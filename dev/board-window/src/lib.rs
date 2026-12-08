@@ -61,6 +61,7 @@ pub use prw_ui::memory;
 pub mod node;
 mod nosession;
 pub mod notes;
+mod notetime;
 mod now;
 mod pages;
 pub mod panes;

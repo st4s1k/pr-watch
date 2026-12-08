@@ -1,9 +1,10 @@
 use crate::common;
-use crate::traypictures::PanelShot;
+use crate::traypictures::{self, PanelShot};
 use crate::{appearance, chatpictures, look, topbar};
 
 use common::fixed::{
-    Fixed, REVIEWS_CARDS_WORLD, REVIEWS_WORLD, STAGES_TICKETS_WORLD, TICKETS_WORLD, WORLD,
+    Fixed, ASKS_WORLD, NEEDED_WORLD, REVIEWS_CARDS_WORLD, REVIEWS_WORLD, STAGES_TICKETS_WORLD,
+    STARTED_WORLD, TICKETS_WORLD, WORLD,
 };
 use common::windowed::{drawn_window, save_image, save_window, served, window_served};
 use eframe::egui::{vec2, Role, Vec2};
@@ -15,13 +16,17 @@ use prw_window::app::App;
 use prw_window::appearance::Appearance;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+use prw_window::panelstate::PanelGo;
 use prw_window::rowactions::Show;
 use prw_window::settings::Section;
+use prw_window::tool::Tool;
 use prw_window::updateline::Show as UpdateShow;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 const WINDOW: Vec2 = vec2(1600.0, 900.0);
+const PANEL: &str = include_str!("worlds/panel.json");
+const PANEL_OFF: &str = include_str!("worlds/panel-off.json");
 
 struct Row {
     path: &'static str,
@@ -31,25 +36,24 @@ struct Row {
 enum Source {
     Scene(fn(Option<&Path>)),
     Hand,
-    Missing,
 }
 
-const ROWS: [Row; 45] = [
+const ROWS: [Row; 42] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Advanced)),
     },
     Row {
         path: "docs/configuration/automation/settings-automation.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Automation)),
     },
     Row {
         path: "docs/configuration/checking/settings-checking.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Checking)),
     },
     Row {
         path: "docs/configuration/general/settings-general.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::General)),
     },
     Row {
         path: "docs/configuration/github/settings-github.png",
@@ -57,39 +61,39 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/configuration/jira/settings-jira.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Jira)),
     },
     Row {
         path: "docs/configuration/my-prs/settings-my-prs.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::MyPrs)),
     },
     Row {
         path: "docs/configuration/phone/settings-phone.png",
-        source: Source::Scene(settings_phone),
+        source: Source::Scene(|t| settings_at(t, Section::Phone)),
     },
     Row {
         path: "docs/configuration/repos-and-rules/settings-new-rule.png",
-        source: Source::Missing,
+        source: Source::Scene(new_rule),
     },
     Row {
         path: "docs/configuration/repos-and-rules/settings-repos-and-rules.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::ReposRules)),
     },
     Row {
         path: "docs/configuration/reviews/settings-reviews.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Reviews)),
     },
     Row {
         path: "docs/configuration/tickets/settings-tickets.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Tickets)),
     },
     Row {
         path: "docs/configuration/updates/settings-updates.png",
-        source: Source::Missing,
+        source: Source::Scene(|t| settings_at(t, Section::Updates)),
     },
     Row {
         path: "docs/configuration/usage/settings-usage.png",
-        source: Source::Missing,
+        source: Source::Scene(usage),
     },
     Row {
         path: "docs/how-it-works/ticket-states/states.svg",
@@ -98,10 +102,6 @@ const ROWS: [Row; 45] = [
     Row {
         path: "docs/install/dashboard-update.png",
         source: Source::Scene(update_dialog),
-    },
-    Row {
-        path: "docs/install/setup-wizard.png",
-        source: Source::Missing,
     },
     Row {
         path: "docs/using/activity/activity.png",
@@ -113,7 +113,7 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/using/cards/cards.png",
-        source: Source::Missing,
+        source: Source::Scene(cards),
     },
     Row {
         path: "docs/using/dashboard-all.png",
@@ -121,7 +121,7 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/using/dashboard-tab.png",
-        source: Source::Missing,
+        source: Source::Scene(one_repo),
     },
     Row {
         path: "docs/using/errors/errors.png",
@@ -137,7 +137,7 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/using/header/header.png",
-        source: Source::Missing,
+        source: Source::Scene(header),
     },
     Row {
         path: "docs/using/logs/logs.png",
@@ -145,7 +145,7 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/using/menu-bar-panel/menu-bar-panel-states.png",
-        source: Source::Missing,
+        source: Source::Scene(menu_bar_panel_states),
     },
     Row {
         path: "docs/using/menu-bar-panel/menu-bar-panel.png",
@@ -153,15 +153,15 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/using/my-prs/my-prs-chat.png",
-        source: Source::Missing,
+        source: Source::Scene(my_prs_chat),
     },
     Row {
         path: "docs/using/my-prs/my-prs-map.png",
-        source: Source::Missing,
+        source: Source::Scene(my_prs_map),
     },
     Row {
         path: "docs/using/my-prs/my-prs-tickets.png",
-        source: Source::Missing,
+        source: Source::Scene(ticket_in_progress),
     },
     Row {
         path: "docs/using/my-prs/my-prs.png",
@@ -180,16 +180,12 @@ const ROWS: [Row; 45] = [
         source: Source::Scene(new_ticket),
     },
     Row {
-        path: "docs/using/phone/phone.png",
-        source: Source::Missing,
-    },
-    Row {
         path: "docs/using/recent/recent.png",
         source: Source::Scene(recent),
     },
     Row {
         path: "docs/using/repos/repos.png",
-        source: Source::Missing,
+        source: Source::Scene(repos),
     },
     Row {
         path: "docs/using/review-queue/review-queue.png",
@@ -201,11 +197,7 @@ const ROWS: [Row; 45] = [
     },
     Row {
         path: "docs/using/ticket-needed.png",
-        source: Source::Missing,
-    },
-    Row {
-        path: "docs/using/ticket-workflow/skill-how-it-works.png",
-        source: Source::Missing,
+        source: Source::Scene(ticket_needed),
     },
     Row {
         path: "docs/using/updates/updates-whats-new.png",
@@ -229,12 +221,11 @@ fn unversioned(mut feed: Fixed) -> Fixed {
     feed
 }
 
-fn unversioned_panel() -> String {
-    let mut world: serde_json::Value =
-        serde_json::from_str(include_str!("worlds/panel.json")).expect("a panel world");
+fn unversioned_panel(world: &str) -> serde_json::Value {
+    let mut world: serde_json::Value = serde_json::from_str(world).expect("a panel world");
     world["version"] = "".into();
     world["update"] = serde_json::Value::Null;
-    world.to_string()
+    world
 }
 
 fn spring_night(harness: &mut Harness<'static, App>) {
@@ -307,14 +298,142 @@ fn dashboard_all(target: Option<&Path>) {
     keep(&mut harness, target);
 }
 
-fn my_prs(target: Option<&Path>) {
+fn first_card_open() -> Harness<'static, App> {
     let first = first_card();
-    let set_up = move |app: &mut App| app.state.selected = first;
-    let mut harness = opened(Pane::List, WINDOW, plain(), set_up);
+    opened(Pane::List, WINDOW, plain(), move |app| {
+        app.state.selected = first;
+    })
+}
+
+fn finding_open() -> Harness<'static, App> {
+    let mut harness = first_card_open();
     harness
         .get_by_label_contains("Retry cap is never enforced")
         .click();
+    harness.run_steps(4);
+    harness
+}
+
+fn my_prs(target: Option<&Path>) {
+    keep(&mut finding_open(), target);
+}
+
+fn my_prs_chat(target: Option<&Path>) {
+    let mut harness = finding_open();
+    harness.get_by_label_contains("Ask \u{203a}").click();
     keep(&mut harness, target);
+}
+
+fn my_prs_map(target: Option<&Path>) {
+    let mut harness = first_card_open();
+    harness
+        .query_all_by_label("Stages")
+        .next()
+        .expect("the opened PR has Stages")
+        .click();
+    keep(&mut harness, target);
+}
+
+fn new_rule(target: Option<&Path>) {
+    let mut harness = opened(Pane::Settings, WINDOW, plain(), |app| {
+        app.state.settings.section = Section::ReposRules;
+    });
+    common::scrolled_click(&mut harness, "+ Add rule");
+    keep(&mut harness, target);
+}
+
+fn usage(target: Option<&Path>) {
+    pane(target, Pane::Usage, WINDOW, |_| {});
+}
+
+fn cards(target: Option<&Path>) {
+    let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
+    keep(
+        &mut opened(Pane::Reviews, WINDOW, feed, look::middle_closed),
+        target,
+    );
+}
+
+fn repos(target: Option<&Path>) {
+    pane(target, Pane::List, WINDOW, |app| {
+        app.toggle_tool(Tool::Repos);
+    });
+}
+
+fn one_repo(target: Option<&Path>) {
+    pane(target, Pane::List, WINDOW, |app| {
+        app.toggle_tool(Tool::Repos);
+        app.state.repo_filter = Some("api".into());
+    });
+}
+
+fn header(target: Option<&Path>) {
+    let mut harness = opened(Pane::List, WINDOW, plain(), |_| {});
+    harness.run_steps(6);
+    if let Some(target) = target {
+        let full = harness.render().expect("draw the window");
+        let bar = image::imageops::crop_imm(&full, 0, 0, full.width(), 34).to_image();
+        save_image(&bar, target);
+    }
+}
+
+fn ticket_in_progress(target: Option<&Path>) {
+    let feed = feed(STARTED_WORLD, REVIEWS_WORLD);
+    let mut harness = opened(Pane::Tickets, WINDOW, feed, |app| {
+        look::open_tickets(app, &["API-191", "API-180", "API-182"]);
+    });
+    keep(&mut harness, target);
+}
+
+fn ticket_needed(target: Option<&Path>) {
+    let mut feed = feed(ASKS_WORLD, REVIEWS_WORLD);
+    feed.needed = Some(NEEDED_WORLD);
+    let size = vec2(1600.0, 1500.0);
+    keep(
+        &mut opened(Pane::Tickets, size, feed, look::asks_open),
+        target,
+    );
+}
+
+fn panel_state(
+    base: &str,
+    change: impl FnOnce(&mut serde_json::Value),
+    go: Option<PanelGo>,
+) -> PanelShot {
+    let mut world = unversioned_panel(base);
+    change(&mut world);
+    PanelShot::new(&world.to_string(), go)
+}
+
+fn menu_bar_panel_states(target: Option<&Path>) {
+    let picked = |tile: &str| Some(PanelGo::Pick(tile.into()));
+    let nothing_waits = |world: &mut serde_json::Value| {
+        for tile in world["tiles"].as_array_mut().into_iter().flatten() {
+            tile["count"] = 0.into();
+            tile["rows"] = serde_json::json!([]);
+        }
+        world["needsYou"] = 0.into();
+        world["line"] = "Nothing waits for you".into();
+        world["panelLine"] = "Nothing waits for you".into();
+    };
+    let manual = |world: &mut serde_json::Value| {
+        world["manual"] = true.into();
+        world["interval"] = 0.into();
+    };
+    let mut states = [
+        panel_state(PANEL, nothing_waits, None),
+        panel_state(PANEL, |_| {}, picked("me")),
+        panel_state(PANEL, |_| {}, picked("reviewing")),
+        panel_state(PANEL, |_| {}, picked("queued")),
+        panel_state(PANEL, |_| {}, picked("mine")),
+        panel_state(PANEL, |_| {}, Some(PanelGo::Power)),
+        panel_state(PANEL, manual, None),
+        panel_state(PANEL_OFF, |_| {}, None),
+    ];
+    if let Some(target) = target {
+        let pictures: Vec<_> = states.iter_mut().map(PanelShot::picture).collect();
+        save_image(&traypictures::side_by_side(&pictures), target);
+    }
 }
 
 fn settings_github(target: Option<&Path>) {
@@ -325,10 +444,6 @@ fn settings_at(target: Option<&Path>, section: Section) {
     pane(target, Pane::Settings, WINDOW, move |app| {
         app.state.settings.section = section;
     });
-}
-
-fn settings_phone(target: Option<&Path>) {
-    settings_at(target, Section::Phone);
 }
 
 fn update_dialog(target: Option<&Path>) {
@@ -428,7 +543,7 @@ fn new_ticket(target: Option<&Path>) {
 }
 
 fn menu_bar_panel(target: Option<&Path>) {
-    let mut panel = PanelShot::new(&unversioned_panel(), None);
+    let mut panel = panel_state(PANEL, |_| {}, None);
     if let Some(target) = target {
         save_image(&panel.picture(), target);
     }
@@ -494,4 +609,15 @@ fn every_docs_picture_has_a_row() {
         unlisted.is_empty() && gone.is_empty(),
         "pictures with no row: {unlisted:?}; rows whose picture is gone: {gone:?}"
     );
+}
+
+#[test]
+fn every_row_has_a_scene() {
+    let drawn_by_hand = ["docs/how-it-works/ticket-states/states.svg"];
+    let without: Vec<&str> = ROWS
+        .iter()
+        .filter(|row| !matches!(row.source, Source::Scene(_)))
+        .map(|row| row.path)
+        .collect();
+    assert_eq!(without, drawn_by_hand);
 }

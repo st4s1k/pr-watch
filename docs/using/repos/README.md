@@ -3,7 +3,7 @@
 The repos you watch and whether Claude reviews them by itself.
 Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![Repos: api and web, their open PRs and their Auto review switch](repos.png)
+![Repos: All repos, then api and web, each with its chat button and Auto review switch](repos.png)
 
 In the left sidebar, with **Add repo** and **All repos**.
 

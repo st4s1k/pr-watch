@@ -265,7 +265,7 @@ Each has its own page, with its picture:
 
 What each setting does: [Configuration](../configuration/README.md).
 
-![One repo's tab](dashboard-tab.png)
+![The Repos list with one repo picked](dashboard-tab.png)
 
 ## When the page has old data
 

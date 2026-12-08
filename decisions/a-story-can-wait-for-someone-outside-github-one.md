@@ -35,3 +35,11 @@ what the move. What you do shows once, folded under the row, opened in the card'
 "held: your go". The skills pass who "you" and what as the move. That is where, what to do, then what happens. The
 page grows 0.6 KB. `dashboard_bytes` raised to 1258434. Why. The maintainer, on a card that showed their own name
 three times and never their move, said "what does it wait for … what should I do I DON'T UNDERSTAND".
+On 2026-12-01 a hold lists its conditions. Each line of the what after the first that starts with "- " is one:
+`<text> | <how to check> | <repo#n>`. The row counts them, "Your go · 1 of 4 met", and the card opens by itself.
+Under the mark each condition shows its state, its check as a command to copy or a link, and each PR it names with
+that PR's state. A condition with a PR is met once that PR merges, and says so when it closed unmerged. One without
+a PR is yours to check: Mark met keeps who marked it and when, and PR Watch never checks it again. A new wait or a
+Clear drops those marks. A PR of yours opens its card; any other opens on GitHub. Why. A hold's what was one long
+line, cut on the row, with no count of what was left and no state of the PR it waited for. The maintainer picked the
+list under the row, and said a hand mark that is never checked again is fine.

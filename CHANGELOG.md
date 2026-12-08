@@ -11,6 +11,26 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A My tickets row names the ticket that blocks it
+
+- **Added** A My tickets row with an open blocker in Jira gets a second line, "Jira: depends on API-3340 · In Progress".
+- **Added** The blocker's key opens it in Jira. Several blockers show the first and a count, and the hover lists each one.
+- **Changed** A subtask that already waits for its blocker gets no second line.
+
+### A merge-after blocker shows on the PR card
+
+- **Added** A PR card names the ticket that must be deployed before it merges: "Merge after PRJ-9 · Testing".
+- **Added** A session sets it with `prw merge-after <repo> <pr> <KEY>`, and `none` clears it. Merge is not held.
+- **Changed** The line goes once the ticket is deployed or done. A failed Jira read keeps it as "status unknown".
+- **Changed** A review whose only ask is a merge order approves, with the order as one line of its note.
+
+### A hold lists its conditions and the PRs it names
+
+- **Added** Each line of a hold after the first, `- <text> | <how to check> | <repo#n>`, is a condition under the mark.
+- **Added** The row counts them, "Your go · 1 of 4 met". Each shows its state, its command or link, and the PRs it names.
+- **Added** Mark met keeps who marked a condition and when. A new wait or Clear drops those marks.
+- **Fixed** A wait on you said "Waits for you" on the row. It says "Your go" now.
+
 ### A reply is never posted twice
 
 - **Changed** A reply and a push note each keep one state, and one claim posts them. `prw waiting` shows it:

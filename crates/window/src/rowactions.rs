@@ -24,6 +24,7 @@ pub enum Show {
     Expand(String),
     Chat(ChatUse),
     Ask(ChatUse, String),
+    Mine(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

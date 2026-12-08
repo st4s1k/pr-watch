@@ -72,6 +72,7 @@ pub mod heard;
 pub mod history;
 pub mod historystate;
 pub mod historyview;
+pub mod holdconditions;
 pub mod icon;
 pub mod inplace;
 pub mod jirasettings;

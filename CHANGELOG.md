@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets shows the asks for a ticket again
+
+- **Fixed** My tickets shows the asks for a ticket again, and **Open a ticket** opens the New ticket chat. Before,
+  no ask and no button showed.
+- **Fixed** A list of asks that cannot be read now says why, in red on My tickets.
+
 ### A chat's "A ticket is needed" card opens the New ticket chat
 
 - **Fixed** On a ticket chat's "A ticket is needed" card, **Open a ticket…** and **Chat about it** open the New ticket

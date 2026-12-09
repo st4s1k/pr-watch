@@ -81,7 +81,7 @@ pub(crate) fn since_resume(
             && t.contains("every runner")
     });
     let mut moves: Vec<&String> = lines[at..].iter().chain(top).collect();
-    moves.sort_by(|a, b| a[..16].cmp(&b[..16]));
+    moves.sort_by_key(|l| l.get(..16).unwrap_or(""));
     let mut since = began;
     let mut paused = false;
     for l in moves {

@@ -1,4 +1,5 @@
 use prw_core::githost::OpenPr;
+use prw_types::PrNumber;
 use serde_json::json;
 
 use super::OpenList;
@@ -15,18 +16,18 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
         OpenList::read(&text),
         [
             OpenPr {
-                number: 7,
+                number: PrNumber::new(7),
                 title: "Add a door".into(),
                 by: "ann".into(),
                 head: "API-1-door".into(),
             },
             OpenPr {
-                number: 9,
+                number: PrNumber::new(9),
                 by: "bob".into(),
                 ..OpenPr::default()
             },
             OpenPr {
-                number: 11,
+                number: PrNumber::new(11),
                 ..OpenPr::default()
             },
         ]

@@ -41,7 +41,7 @@ impl ToolRoutes {
                     ReposTool::of(
                         &shared.state_dir,
                         shared.parts.git(),
-                        shared.parts.account_or(),
+                        shared.parts.host_or(),
                     )
                     .answer(),
                 )
@@ -55,7 +55,7 @@ impl ToolRoutes {
                 ReposTool::of(
                     &shared.state_dir,
                     shared.parts.git(),
-                    shared.parts.account_or(),
+                    shared.parts.host_or(),
                 )
                 .press(&request)
             })

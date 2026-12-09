@@ -1,5 +1,5 @@
-use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
+use prw_core::githost::GitHost;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::Picture;
 use prw_store::checkouts;
@@ -23,11 +23,11 @@ const MARKER: &str = "<!-- pr-watch:conflict-suggestions -->";
 pub struct ConflictPass<'a> {
     state_dir: &'a StateDir,
     git: &'a dyn Git,
-    branches: &'a dyn Branches,
+    branches: &'a dyn GitHost,
 }
 
 impl<'a> ConflictPass<'a> {
-    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn GitHost) -> Self {
         Self {
             state_dir,
             git,

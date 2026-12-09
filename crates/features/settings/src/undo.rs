@@ -3,8 +3,8 @@ use std::fs;
 use std::hash::{Hash, Hasher};
 use std::time::UNIX_EPOCH;
 
-use prw_core::account::Account;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -152,7 +152,7 @@ impl<'a> Undo<'a> {
         &self,
         request: &Value,
         git: Option<&dyn Git>,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
     ) -> Value {
         let (now_text, back_text) = self.files();
         let Some(back) = back_text.as_ref() else {

@@ -18,8 +18,8 @@ type Press = fn(&mut Ctx, &StateDir, &dyn ServeParts, &Value) -> (u16, Value);
 
 const PRESSES: [(&str, Press); 10] = [
     ("/api/approve", |ctx, dir, parts, request| {
-        prw_reviews::Approve::of(dir, parts.writes_or())
-            .with_account(parts.account())
+        prw_reviews::Approve::of(dir, parts.host_or())
+            .with_account(parts.host())
             .press(ctx, request)
     }),
     ("/api/waits/set", |ctx, _, _, request| {
@@ -38,13 +38,13 @@ const PRESSES: [(&str, Press); 10] = [
         Branch::remove(ctx, request)
     }),
     ("/api/merged/branch", |ctx, _, parts, request| {
-        Branch::branch(ctx, request, parts.branches_or())
+        Branch::branch(ctx, request, parts.host_or())
     }),
     ("/api/merged/clear", |ctx, _, _, request| {
         Branch::clear(ctx, request)
     }),
     ("/api/merged/branches", |ctx, _, parts, request| {
-        Branch::branches(ctx, request, parts.branches_or())
+        Branch::branches(ctx, request, parts.host_or())
     }),
     ("/api/merged/hand", |ctx, _, _, request| {
         Hand::tick(ctx, request)

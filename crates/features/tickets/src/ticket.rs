@@ -1,9 +1,9 @@
 use prw_core::cli::Cli;
 use std::collections::HashMap;
 
-use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::session::Kind;
 use prw_core::table::{Owner, Registry, Who};
 use prw_pr::reread::Found;
@@ -265,7 +265,7 @@ impl Ticket {
     pub(crate) fn on_origin(
         &self,
         state_dir: &StateDir,
-        branches: Option<&dyn CoreBranches>,
+        branches: Option<&dyn GitHost>,
     ) -> Result<Option<String>, Error> {
         let key = self.key();
         let found = Branches {
@@ -319,7 +319,7 @@ impl Ticket {
         &self,
         state_dir: &StateDir,
         conn: &Connection,
-        branches: Option<&dyn CoreBranches>,
+        branches: Option<&dyn GitHost>,
         own_pr_counts: bool,
     ) -> Result<Option<String>, Error> {
         let key = self.key();
@@ -341,7 +341,7 @@ impl Ticket {
         &self,
         state_dir: &StateDir,
         conn: &Connection,
-        branches: Option<&dyn CoreBranches>,
+        branches: Option<&dyn GitHost>,
     ) -> Result<Option<String>, Error> {
         match Claims::held(conn, self.key()) {
             Some(line) => Ok(Some(line)),

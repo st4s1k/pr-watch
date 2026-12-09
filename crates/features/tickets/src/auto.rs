@@ -1,5 +1,5 @@
-use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use std::collections::HashMap;
 
 use prw_core::log;
@@ -95,7 +95,7 @@ impl Auto<'_> {
             .clamp(1, 4) as usize
     }
 
-    fn idle(&self, conn: &Connection, branches: Option<&dyn CoreBranches>, key: &str) -> bool {
+    fn idle(&self, conn: &Connection, branches: Option<&dyn GitHost>, key: &str) -> bool {
         !Pr::has_any(conn, key)
             && OnTicket { conn, key }.teammate_pr().is_none()
             && Button { conn, key }.no_session()

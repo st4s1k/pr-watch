@@ -1,4 +1,5 @@
 use prw_core::githost::EndedPr;
+use prw_types::PrNumber;
 
 use super::fields::Fields;
 
@@ -27,7 +28,7 @@ impl EndedPage {
     fn pr(one: &Fields<'_>) -> Option<EndedPr> {
         Some(EndedPr {
             repo: one.get("repository").some_text("nameWithOwner")?,
-            number: one.0["number"].as_u64()?,
+            number: PrNumber::new(one.0["number"].as_u64()?),
             title: one.text("title"),
             url: one.text("url"),
             head: one.text("headRefName"),

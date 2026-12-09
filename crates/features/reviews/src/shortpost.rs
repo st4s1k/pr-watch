@@ -1,6 +1,5 @@
-use prw_core::account::Account;
+use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::prwrites::PrWrites;
 use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PASS};
 use prw_store::door;
@@ -19,16 +18,16 @@ use crate::view::View;
 
 pub struct ShortPost<'a> {
     pub(crate) state_dir: &'a StateDir,
-    account: Option<&'a dyn Account>,
-    writes: Option<&'a dyn PrWrites>,
+    account: Option<&'a dyn GitHost>,
+    writes: Option<&'a dyn GitHost>,
     close: &'a Close<'a>,
 }
 
 impl<'a> ShortPost<'a> {
     pub fn of(
         state_dir: &'a StateDir,
-        account: Option<&'a dyn Account>,
-        writes: Option<&'a dyn PrWrites>,
+        account: Option<&'a dyn GitHost>,
+        writes: Option<&'a dyn GitHost>,
         close: &'a Close<'a>,
     ) -> Self {
         Self {
@@ -39,7 +38,7 @@ impl<'a> ShortPost<'a> {
         }
     }
 
-    fn posts_as_you(&self, repo: &Repo) -> Option<&'a dyn PrWrites> {
+    fn posts_as_you(&self, repo: &Repo) -> Option<&'a dyn GitHost> {
         let account = self.account?;
         let login = prw_errors::Login {
             state_dir: self.state_dir,

@@ -1,9 +1,9 @@
-use prw_core::account::Account;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::providerrule::ProviderRule;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::session::Kind as SessionKind;
 use prw_types::statedir::StateDir;
 
@@ -74,7 +74,7 @@ impl<'a> Apply<'a> {
         check_only: bool,
         by: Option<&str>,
         git: Option<&dyn Git>,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
     ) -> Value {
         self.run(raw, check_only, by, git, Some(account))
     }
@@ -89,7 +89,7 @@ impl<'a> Apply<'a> {
         check_only: bool,
         by: Option<&str>,
         git: Option<&dyn Git>,
-        account: Option<Result<&dyn Account, &str>>,
+        account: Option<Result<&dyn GitHost, &str>>,
     ) -> Value {
         if let Some(why) = self.file().broken().filter(|_| by != Some(UNDO_BY)) {
             return json!({"ok": false, "errors": {"_": format!("{why}: Undo last save, or fix it by hand first")}, "config": raw});

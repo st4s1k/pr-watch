@@ -50,7 +50,7 @@ impl InstallWords<'_> {
         }
         if args.has("--check") {
             let (lines, missing) =
-                Check::new(state_dir, adapters.programs(), adapters.account()).report();
+                Check::new(state_dir, adapters.programs(), adapters.host()).report();
             if missing {
                 print!("{lines}");
                 return Err(refused(
@@ -76,7 +76,7 @@ impl InstallWords<'_> {
                 state_dir,
                 adapters.programs(),
                 adapters.git(),
-                adapters.account_or(),
+                adapters.host_or(),
             )
             .map_err(|why| refused(why.to_string()))?;
         Ok(Self::finished(lines, ask.dry))

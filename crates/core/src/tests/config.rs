@@ -88,7 +88,7 @@ fn watched_ignores_top_level_me_and_resolves_login_per_host() {
     assert_eq!(watched[1].me, None);
     assert_eq!(watched[2].me.as_ref().map(GitLogin::as_str), Some("pinned"));
 
-    let mut account = crate::account::MockAccount::new();
+    let mut account = crate::githost::MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")

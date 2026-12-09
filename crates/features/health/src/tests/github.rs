@@ -1,10 +1,10 @@
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::process::Failed;
 use prw_types::statedir::StateDir;
 
 use super::Remote;
 
-fn problems(name: &str, repos: &str, account: &MockAccount) -> Vec<(String, String)> {
+fn problems(name: &str, repos: &str, account: &MockGitHost) -> Vec<(String, String)> {
     let folder = std::env::temp_dir().join(format!("prw-health-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("a folder");
     let state_dir = StateDir::new(&folder);
@@ -25,8 +25,8 @@ fn problem(id: &str, text: &str) -> (String, String) {
 
 const ORDERS: &str = r#"[{"repo": "acme/orders", "name": "orders"}]"#;
 
-fn signed_in() -> MockAccount {
-    let mut account = MockAccount::new();
+fn signed_in() -> MockGitHost {
+    let mut account = MockGitHost::new();
     account
         .expect_quick_login()
         .returning(|_| Ok("me".parse().ok()));
@@ -35,7 +35,7 @@ fn signed_in() -> MockAccount {
 
 #[test]
 fn an_empty_login_says_gh_is_not_logged_in() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_quick_login().returning(|_| Ok(None));
     account
         .expect_quick_repo()
@@ -52,7 +52,7 @@ fn an_empty_login_says_gh_is_not_logged_in() {
 
 #[test]
 fn a_network_failure_at_the_login_is_no_problem() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_quick_login()
         .returning(|_| Err(Failed::TimedOut));
@@ -62,7 +62,7 @@ fn a_network_failure_at_the_login_is_no_problem() {
 
 #[test]
 fn a_refused_login_says_why_on_one_line_and_reads_no_repo() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_quick_login()
         .returning(|_| Err(Failed::Said("HTTP 401:\n  Bad credentials\n".into())));
@@ -97,7 +97,7 @@ fn a_repo_that_cannot_be_read_is_named_with_why() {
 
 #[test]
 fn with_no_repos_github_com_is_checked() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_quick_login().returning(|_| Ok(None));
 
     assert_eq!(

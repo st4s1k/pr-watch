@@ -1,12 +1,9 @@
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_errors::Report;
 use prw_store::{door, keep};
@@ -52,8 +49,8 @@ const FAULT_WAIT: i64 = 600;
 #[derive(Clone, Copy)]
 pub(crate) struct Github<'a> {
     pub(crate) reads: &'a dyn GitHost,
-    pub(crate) writes: &'a dyn PrWrites,
-    pub(crate) branches: &'a dyn Branches,
+    pub(crate) writes: &'a dyn GitHost,
+    pub(crate) branches: &'a dyn GitHost,
     pub(crate) git: Option<&'a dyn Git>,
 }
 
@@ -64,7 +61,7 @@ pub struct Start<'a> {
     pub(crate) link: &'a dyn Provider,
     pub(crate) notifier: &'a dyn Notifier,
     pub(crate) github: Option<Github<'a>>,
-    pub(crate) account: Option<&'a dyn Account>,
+    pub(crate) account: Option<&'a dyn GitHost>,
 }
 
 #[derive(Clone, Copy)]
@@ -131,7 +128,7 @@ impl<'a> Start<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.account = account;
         self
     }
@@ -140,8 +137,8 @@ impl<'a> Start<'a> {
     pub fn with_github(
         mut self,
         reads: &'a dyn GitHost,
-        writes: &'a dyn PrWrites,
-        branches: &'a dyn Branches,
+        writes: &'a dyn GitHost,
+        branches: &'a dyn GitHost,
         git: Option<&'a dyn Git>,
     ) -> Self {
         self.github = Some(Github {

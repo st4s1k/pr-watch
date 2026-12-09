@@ -1,4 +1,3 @@
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -15,7 +14,7 @@ pub struct GitHubRead<'a> {
     pub state_dir: &'a StateDir,
     pub name: &'a str,
     pub reads: Result<&'a dyn GitHost, &'a str>,
-    pub branches: Result<&'a dyn Branches, &'a str>,
+    pub branches: Result<&'a dyn GitHost, &'a str>,
     pub git: Result<&'a dyn Git, &'a str>,
 }
 
@@ -94,7 +93,7 @@ impl<'a> GitHubRead<'a> {
     pub fn prs(
         state_dir: &'a StateDir,
         which: &'a str,
-        branches: Result<&'a dyn Branches, &'a str>,
+        branches: Result<&'a dyn GitHost, &'a str>,
     ) -> Result<String, Failure> {
         let repos: Vec<Repo> = if which == "all" {
             Settings::of(state_dir).watched()

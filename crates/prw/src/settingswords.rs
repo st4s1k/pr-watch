@@ -64,7 +64,7 @@ impl SettingsWords<'_> {
     pub fn pr_switches(&self, pr: &PrKey) -> Reply {
         let reads = self.app.adapters().host_or();
         let shown = PrSwitches::of(self.app.state_dir(), pr, reads)
-            .with_account(self.app.adapters().account())
+            .with_account(self.app.adapters().host())
             .read()
             .map_err(refused)?;
         Ok(if self.args.json() {

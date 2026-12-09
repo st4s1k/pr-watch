@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
-use prw_core::branches::MockBranches;
 use prw_core::git::{Failed, MockGit};
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
 use prw_core::state::table_of;
 use prw_core::table::Registry;
@@ -82,7 +82,7 @@ impl Env {
         &mut self,
         title: &str,
         git: Option<&dyn Git>,
-        branches: Option<&dyn Branches>,
+        branches: Option<&dyn GitHost>,
         session: &str,
     ) -> Result<String, Error> {
         self.open_key("PRJ-1", title, git, branches, session)
@@ -93,7 +93,7 @@ impl Env {
         key: &str,
         title: &str,
         git: Option<&dyn Git>,
-        branches: Option<&dyn Branches>,
+        branches: Option<&dyn GitHost>,
         session: &str,
     ) -> Result<String, Error> {
         let message = self.message.to_str().unwrap();
@@ -160,7 +160,7 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
         .with(eq(env.folder.clone()), eq("HEAD"))
         .returning(|_, _| Ok(()));
 
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_create_pr()
         .times(1)
@@ -198,7 +198,7 @@ fn nothing_staged_and_no_commits_ahead_refuses_before_push() {
         .returning(|_, _| "abc1230".parse().ok());
     git.expect_staged().returning(|_| false);
     git.expect_count().returning(|_, _, _| Ok(0));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
 
     let err = env
         .open("Add check", Some(&git), Some(&branches), "")
@@ -223,7 +223,7 @@ fn a_merged_plan_base_branch_is_refused_with_fix_words() {
         .returning(|_, _| "a1d1230".parse().ok());
     git.expect_default_branch().returning(|_| "main".into());
 
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_base_merged()
         .times(1)
@@ -259,7 +259,7 @@ fn staged_changes_off_target_carry_over_stash_and_pop() {
     git.expect_stash_pop_index()
         .times(1)
         .returning(|_| Err(Failed::Said("conflict in a.txt".into())));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
 
     let err = env
         .open("Add check", Some(&git), Some(&branches), "")
@@ -280,7 +280,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_marks_its_draft_and_unsure_create_
         &["plan", "written", "build_it", "test", "pr_opened"],
     );
     let git = MockGit::new();
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_open_pr_on()
         .times(1)
@@ -307,7 +307,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_marks_its_draft_and_unsure_create_
     git2.expect_current_branch()
         .returning(|_| Some("PRJ-1".into()));
     git2.expect_push_branch().returning(|_, _| Ok(()));
-    let mut branches2 = MockBranches::new();
+    let mut branches2 = MockGitHost::new();
     branches2
         .expect_create_pr()
         .returning(|_, _, _, _, _| Wrote::Unsure(Why("timeout".into())));
@@ -328,7 +328,7 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     let mut git = MockGit::new();
     git.expect_fetch_prune().times(1).returning(|_| Ok(()));
     git.expect_resolve().returning(|_, _| None);
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let err = missing
         .open("Add check", Some(&git), Some(&branches), "")
         .unwrap_err()
@@ -359,7 +359,7 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     git2.expect_commit_file().returning(|_, _| Ok(()));
     git2.expect_push_branch().returning(|_, _| Ok(()));
     git2.expect_detach().returning(|_, _| Ok(()));
-    let mut branches2 = MockBranches::new();
+    let mut branches2 = MockGitHost::new();
     branches2.expect_open_pr_on().returning(|_, _| Ok(None));
     branches2.expect_base_merged().returning(|_, _| Ok(false));
     branches2
@@ -419,7 +419,7 @@ fn a_refused_base_names_the_file_it_was_read_from() {
     git.expect_fetch_prune().returning(|_| Ok(()));
     git.expect_resolve().returning(|_, _| None);
     let err = plain
-        .open("Add check", Some(&git), Some(&MockBranches::new()), "")
+        .open("Add check", Some(&git), Some(&MockGitHost::new()), "")
         .unwrap_err()
         .to_string();
     assert!(err.contains("Change plan.md's `Base:` line"), "{err}");
@@ -443,7 +443,7 @@ fn a_refused_base_names_the_file_it_was_read_from() {
             "PRJ-1@orders",
             "Add check",
             Some(&git),
-            Some(&MockBranches::new()),
+            Some(&MockGitHost::new()),
             "",
         )
         .unwrap_err()

@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::process::Failed;
 use prw_types::statedir::StateDir;
 
@@ -14,7 +14,7 @@ fn said(failure: Failed) -> String {
 
 pub(crate) struct Remote<'a> {
     pub(crate) state_dir: &'a StateDir,
-    pub(crate) account: &'a dyn Account,
+    pub(crate) account: &'a dyn GitHost,
 }
 
 impl Remote<'_> {

@@ -1,6 +1,6 @@
-use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
 use prw_core::githost::Facts;
+use prw_core::githost::GitHost;
 use prw_push::rangediff::{Compared, Span};
 use prw_store::checkouts;
 use prw_types::settings::Repo;
@@ -10,11 +10,11 @@ use std::fmt::Write as _;
 pub(crate) struct RebaseLine<'a> {
     state_dir: &'a StateDir,
     git: &'a dyn Git,
-    branches: &'a dyn Branches,
+    branches: &'a dyn GitHost,
 }
 
 impl<'a> RebaseLine<'a> {
-    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn GitHost) -> Self {
         Self {
             state_dir,
             git,

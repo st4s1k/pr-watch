@@ -1,6 +1,5 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Facts, Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 
 use super::*;
 
@@ -15,7 +14,7 @@ fn send(wrote: Wrote, reads: &MockGitHost) -> Result<String, String> {
         me: "me".parse().ok(),
         folder: String::new(),
     };
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_review()
         .times(1)

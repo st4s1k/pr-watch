@@ -1,6 +1,6 @@
-use prw_core::account::Account;
 use prw_core::environment::Environment;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
@@ -325,7 +325,7 @@ fn reference_problem(refs: &[String], git: Option<&dyn Git>) -> Option<String> {
 pub fn validate(
     raw: &Value,
     git: Option<&dyn Git>,
-    account: Option<Result<&dyn Account, &str>>,
+    account: Option<Result<&dyn GitHost, &str>>,
 ) -> (Errors, Value) {
     match account {
         Some(account) => {
@@ -339,7 +339,7 @@ pub fn validate(
 pub fn asked(
     raw: &Value,
     git: Option<&dyn Git>,
-    account: Result<&dyn Account, &str>,
+    account: Result<&dyn GitHost, &str>,
 ) -> (github::Asked, Value) {
     let (errors, clean) = shape(raw, git);
     let asked = if errors.is_empty() {

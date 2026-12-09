@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
 use prw_store::checkouts::Checkouts;
 use prw_types::failure::Failure;
 use prw_types::settings::Repo;
@@ -14,7 +14,7 @@ struct World {
     state_dir: StateDir,
     repo: Repo,
     git: MockGit,
-    branches: MockBranches,
+    branches: MockGitHost,
 }
 
 impl World {
@@ -31,7 +31,7 @@ impl World {
                 folder: String::new(),
             },
             git: MockGit::new(),
-            branches: MockBranches::new(),
+            branches: MockGitHost::new(),
         }
     }
 

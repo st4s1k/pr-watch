@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use mockall::Sequence;
 
 use crate::CheckoutsError;
-use prw_core::branches::MockBranches;
 use prw_core::git::{Failed, Files, MockGit};
+use prw_core::githost::MockGitHost;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -66,7 +66,7 @@ impl Home {
         Self::git_folder(self.worktree_at())
     }
 
-    fn checkouts<'a>(&'a self, git: &'a MockGit, branches: &'a MockBranches) -> Checkouts<'a> {
+    fn checkouts<'a>(&'a self, git: &'a MockGit, branches: &'a MockGitHost) -> Checkouts<'a> {
         Checkouts::new(&self.state, git, branches)
     }
 }
@@ -103,7 +103,7 @@ fn a_missing_worktree_is_added_detached_at_the_head() {
         .withf(move |dir, at, target| dir == clone && at == expected && target == "aaaa111")
         .times(1)
         .returning(|_, _, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let head = "aaaa111".parse().unwrap();
     let found = home.checkouts(&git, &branches).ensure(
         &Home::repo(),
@@ -121,7 +121,7 @@ fn a_missing_clone_is_cloned_once() {
     let clone = home.clone_at();
     let mut git = MockGit::new();
     git.expect_fetch().returning(|_, _| Ok(()));
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     let target = clone.to_string_lossy().into_owned();
     branches
         .expect_clone_repo()
@@ -152,7 +152,7 @@ fn a_failed_https_fetch_is_tried_once_more_with_gh() {
         })
         .times(1)
         .returning(|_, _, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let found = home
         .checkouts(&git, &branches)
         .clone_fetch(&Home::repo(), &["main"]);
@@ -168,7 +168,7 @@ fn a_failed_ssh_fetch_is_not_tried_again() {
         .returning(|_, _| Err(Failed::Said("permission denied".into())));
     git.expect_remote_url()
         .returning(|_| Some("git@github.com:acme/orders.git".into()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let why = home
         .checkouts(&git, &branches)
         .clone_fetch(&Home::repo(), &["main"])
@@ -202,7 +202,7 @@ fn keep_moves_the_changes_onto_the_head_and_stages_them() {
         .withf(move |dir| dir == at)
         .times(1)
         .returning(|_| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let head = "aaaa111".parse().unwrap();
     let found =
         home.checkouts(&git, &branches)
@@ -242,7 +242,7 @@ fn keep_that_clashes_puts_the_changes_back_on_the_old_head() {
         .withf(move |dir| dir == at)
         .times(1)
         .returning(|_| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let head = "aaaa111".parse().unwrap();
     let found =
         home.checkouts(&git, &branches)
@@ -272,7 +272,7 @@ fn throw_away_stashes_under_the_prs_mark_and_cleans_at_the_head() {
         .withf(move |dir| dir == at)
         .times(1)
         .returning(|_| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let head = "aaaa111".parse().unwrap();
     let found = home.checkouts(&git, &branches).throw_away(
         &Home::repo(),
@@ -312,7 +312,7 @@ fn remove_drops_only_the_prs_stashes() {
         .withf(move |dir, at| dir == clone && at == place)
         .times(1)
         .returning(|_, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     home.checkouts(&git, &branches)
         .remove(&Home::repo(), &Home::pr())
         .unwrap();
@@ -328,7 +328,7 @@ fn the_leftovers_are_the_changed_files_off_the_head() {
     git.expect_files()
         .withf(move |dir, which| dir == place && *which == Files::Changed)
         .returning(|_, _| Ok(vec!["b.txt".into(), "notes.txt".into()]));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let checkouts = home.checkouts(&git, &branches);
     let head = "aaaa111".parse().unwrap();
     let old = "bbbb222".parse().unwrap();

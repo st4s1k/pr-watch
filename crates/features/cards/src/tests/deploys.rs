@@ -1,4 +1,3 @@
-use prw_core::branches::MockBranches;
 use prw_core::environment::Environment;
 use prw_core::githost::Compared;
 use prw_core::githost::MockGitHost;
@@ -44,7 +43,7 @@ fn none(_: &RepoName) -> Vec<Environment> {
     vec![]
 }
 
-fn files(branches: &mut MockBranches, tags: &'static [(&'static str, &'static str)]) {
+fn files(branches: &mut MockGitHost, tags: &'static [(&'static str, &'static str)]) {
     branches
         .expect_file_since()
         .returning(move |_, _, path, _| {
@@ -91,7 +90,7 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
 
 #[test]
 fn two_environments_show_deployed_and_older() {
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     files(&mut branches, &[("dev", "v9"), ("stage", "v3")]);
     let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v9", 0), ("v3", 2)]);
@@ -105,7 +104,7 @@ fn two_environments_show_deployed_and_older() {
 
 #[test]
 fn an_unread_file_or_unknown_revision_shows_unknown_with_why() {
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     files(&mut branches, &[("stage", "v-gone"), ("prod", "v9")]);
     let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v9", 0)]);
@@ -128,7 +127,7 @@ fn an_unread_file_or_unknown_revision_shows_unknown_with_why() {
 
 #[test]
 fn a_repo_without_environments_reads_nothing() {
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let reads = MockGitHost::new();
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &none, &reads, &branches);
@@ -138,7 +137,7 @@ fn a_repo_without_environments_reads_nothing() {
 #[test]
 fn a_moved_revision_turns_deployed_at_the_next_refresh() {
     let one = |_: &RepoName| vec![env("dev")];
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     files(&mut branches, &[("dev", "v1")]);
     let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v1", 4)]);
@@ -146,7 +145,7 @@ fn a_moved_revision_turns_deployed_at_the_next_refresh() {
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
     assert_eq!(states(&deploys, "shop#7"), pairs(&[("dev", "no")]));
 
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     files(&mut branches, &[("dev", "v2")]);
     let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v2", 0)]);
@@ -157,14 +156,14 @@ fn a_moved_revision_turns_deployed_at_the_next_refresh() {
 #[test]
 fn a_pr_gone_from_the_page_reads_nothing_and_drops_its_chips() {
     let one = |_: &RepoName| vec![env("dev")];
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     files(&mut branches, &[("dev", "v1")]);
     let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v1", 0)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
 
-    let silent_branches = MockBranches::new();
+    let silent_branches = MockGitHost::new();
     let silent_reads = MockGitHost::new();
     deploys.refresh(&[], &one, &silent_reads, &silent_branches);
     assert_eq!(deploys.chips("shop#7"), serde_json::json!([]));
@@ -173,7 +172,7 @@ fn a_pr_gone_from_the_page_reads_nothing_and_drops_its_chips() {
 #[test]
 fn an_earlier_merge_is_deployed_when_the_later_one_is() {
     let one = |_: &RepoName| vec![env("dev")];
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_file_since()
         .times(1)
@@ -189,14 +188,14 @@ fn an_earlier_merge_is_deployed_when_the_later_one_is() {
 #[test]
 fn an_unchanged_file_reuses_the_verdict() {
     let one = |_: &RepoName| vec![env("dev")];
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     files(&mut branches, &[("dev", "v1")]);
     let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v1", 0)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
 
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_file_since()
         .withf(|_, _, _, etag| etag.as_deref() == Some("e1"))

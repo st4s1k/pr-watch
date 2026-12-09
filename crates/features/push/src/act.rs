@@ -1,7 +1,6 @@
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
+use prw_core::githost::GitHost;
 use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -9,10 +8,8 @@ use std::path::Path;
 
 use prw_core::check::Round;
 use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
@@ -29,9 +26,9 @@ use crate::reply::ReplyDraft;
 pub struct Act<'a> {
     pub git: Option<&'a dyn Git>,
     pub reads: Option<&'a dyn GitHost>,
-    pub writes: Option<&'a dyn PrWrites>,
-    pub branches: Option<&'a dyn Branches>,
-    pub account: Option<&'a dyn Account>,
+    pub writes: Option<&'a dyn GitHost>,
+    pub branches: Option<&'a dyn GitHost>,
+    pub account: Option<&'a dyn GitHost>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub jira: Option<&'a dyn TicketBoard>,

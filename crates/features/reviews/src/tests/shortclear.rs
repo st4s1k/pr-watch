@@ -1,7 +1,7 @@
 use super::*;
 use crate::sessionworld::{World, KEY};
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Checks, MainDiff, Picture};
 
 const KEPT: &str = r#"{"id":"7001","run":1}"#;
@@ -39,7 +39,7 @@ fn checks(failing: u32, pending: u32) -> Picture {
     }
 }
 
-fn clear(world: &mut World, writes: &MockPrWrites) {
+fn clear(world: &mut World, writes: &MockGitHost) {
     world.ctx(|state_dir, _, _, ctx| Clear::of(Some(writes)).run(ctx, state_dir).unwrap());
 }
 
@@ -53,7 +53,7 @@ fn refused() -> Wrote {
     Wrote::Refused(Why("HTTP 403 Forbidden".into()))
 }
 
-fn deleted(writes: &mut MockPrWrites, answer: fn() -> Wrote) {
+fn deleted(writes: &mut MockGitHost, answer: fn() -> Wrote) {
     writes
         .expect_delete_comment()
         .withf(|repo, id| repo.name.as_str() == "orders" && id == "7001")
@@ -74,11 +74,11 @@ fn the_conflict_comment_goes_once_the_conflict_is_gone_and_stays_while_it_holds(
             ..Picture::default()
         },
     );
-    clear(&mut world, &MockPrWrites::new());
+    clear(&mut world, &MockGitHost::new());
     assert!(kept(&world, "conflict").is_some());
 
     shown(&world, Picture::default());
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     deleted(&mut writes, || Wrote::Done(String::new()));
     clear(&mut world, &writes);
     assert_eq!(kept(&world, "conflict"), None);
@@ -89,12 +89,12 @@ fn the_failing_checks_comment_goes_once_the_checks_are_green_and_stays_while_one
     let mut world = world("clear-checks", "checks");
     for (failing, pending) in [(0, 1), (1, 0)] {
         shown(&world, checks(failing, pending));
-        clear(&mut world, &MockPrWrites::new());
+        clear(&mut world, &MockGitHost::new());
     }
     assert!(kept(&world, "checks").is_some());
 
     shown(&world, checks(0, 0));
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     deleted(&mut writes, || Wrote::Done(String::new()));
     clear(&mut world, &writes);
     assert_eq!(kept(&world, "checks"), None);
@@ -104,7 +104,7 @@ fn the_failing_checks_comment_goes_once_the_checks_are_green_and_stays_while_one
 fn a_refused_delete_edits_the_comment_to_the_out_of_date_line() {
     let mut world = world("clear-edit", "checks");
     shown(&world, checks(0, 0));
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     deleted(&mut writes, refused);
     writes
         .expect_edit_comment()
@@ -120,14 +120,14 @@ fn a_refused_delete_edits_the_comment_to_the_out_of_date_line() {
     assert!(prw_errors::Record::list(&world.conn, true)
         .unwrap()
         .is_empty());
-    clear(&mut world, &MockPrWrites::new());
+    clear(&mut world, &MockGitHost::new());
 }
 
 #[test]
 fn a_refused_delete_and_a_refused_edit_make_one_errors_record_not_one_per_check() {
     let mut world = world("clear-refused", "checks");
     shown(&world, checks(0, 0));
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_delete_comment()
         .times(2)

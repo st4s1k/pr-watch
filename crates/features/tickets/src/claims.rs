@@ -1,7 +1,6 @@
 use crate::claimer::Claimer;
 use crate::read::Read;
 use crate::Error;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -40,7 +39,7 @@ pub struct Claims<'a> {
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
     pub reads: Option<&'a dyn GitHost>,
 }
 
@@ -311,7 +310,7 @@ pub(crate) struct GiveBack<'a> {
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
     pub reads: Option<&'a dyn GitHost>,
     pub reg: &'a Registry,
     pub by: Who<'a>,

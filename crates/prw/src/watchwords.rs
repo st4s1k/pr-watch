@@ -67,7 +67,7 @@ impl WatchWords<'_> {
         let mut ctx = self.app.ctx(&mut self.conn);
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
-        let branches = adapters.branches_or().map_err(usage)?;
+        let branches = adapters.host_or().map_err(usage)?;
         let sent = YourCall {
             key,
             job: "",
@@ -184,7 +184,7 @@ impl WatchWords<'_> {
         let pr = Self::pr_key(key)?;
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
-        let branches = adapters.branches_or().map_err(usage)?;
+        let branches = adapters.host_or().map_err(usage)?;
         let board = adapters.board();
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
@@ -207,7 +207,7 @@ impl WatchWords<'_> {
         let pr = Self::pr_key(key)?;
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
-        let branches = adapters.branches_or().map_err(usage)?;
+        let branches = adapters.host_or().map_err(usage)?;
         let mut ctx = self.app.ctx(&mut self.conn);
         let said = Worktree {
             state_dir: self.state_dir,
@@ -241,9 +241,9 @@ impl WatchWords<'_> {
             adapters.claude(),
             adapters.notifier(),
         )
-        .with_account(adapters.account());
+        .with_account(adapters.host());
         if let (Some(reads), Some(writes), Some(branches)) =
-            (adapters.host(), adapters.writes(), adapters.branches())
+            (adapters.host(), adapters.host(), adapters.host())
         {
             press = press.with_github(reads, writes, branches, adapters.git());
         }

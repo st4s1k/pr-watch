@@ -82,7 +82,7 @@ impl TicketWords<'_> {
             .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
         let git = adapters.git();
-        let branches = adapters.branches();
+        let branches = adapters.host();
         let reads = adapters.host();
         let run = TicketRun {
             state_dir,
@@ -238,7 +238,7 @@ impl TicketWords<'_> {
             claude: adapters.claude(),
             notifier: adapters.notifier(),
             git: adapters.git(),
-            branches: adapters.branches(),
+            branches: adapters.host(),
             reads: adapters.host(),
             reg: self.app.registry(),
             now: clock::now(),

@@ -62,7 +62,7 @@ impl PrStarters for LiveStarters<'_> {
         let board = self.parts.board();
         let check_parts = CheckParts {
             git: self.parts.git(),
-            branches: self.parts.branches(),
+            branches: self.parts.host(),
             sessions: self.parts.sessions(),
             programs: self.parts.programs(),
             claude: self.parts.claude(),
@@ -87,7 +87,7 @@ impl PrStarters for LiveStarters<'_> {
             notifier: self.parts.notifier(),
             jira: board.signed_in().then_some(board),
             git: self.parts.git(),
-            branches: self.parts.branches(),
+            branches: self.parts.host(),
             reads: self.parts.host(),
         };
         run.resume_rework(ctx, key)

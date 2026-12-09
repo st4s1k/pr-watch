@@ -1,4 +1,3 @@
-use prw_core::branches::MockBranches;
 use prw_core::cli::provider::MockProvider;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
@@ -25,7 +24,7 @@ fn an_old_parked_line_is_unparked() {
     }
     .park(&mut world.conn)
     .unwrap();
-    let (git, branches, reads) = (MockGit::new(), MockBranches::new(), MockGitHost::new());
+    let (git, branches, reads) = (MockGit::new(), MockGitHost::new(), MockGitHost::new());
     let (sessions, programs, claude, notifier) = (
         MockSessions::new(),
         MockPrograms::new(),

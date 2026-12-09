@@ -67,18 +67,18 @@ impl FixWords<'_> {
             Fix::NetFailed { pr, step, error } => Report::net_failed(&mut ctx, &pr, step, error),
             Fix::PostReplies(pr) => {
                 let post = Post::of(
-                    adapters.writes_or().map_err(usage)?,
+                    adapters.host_or().map_err(usage)?,
                     adapters.host_or().map_err(usage)?,
                 )
-                .with_account(adapters.account());
+                .with_account(adapters.host());
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
             }
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => SessionWords::new(
                 state_dir,
                 adapters.host_or().map_err(refused)?,
-                adapters.writes_or().map_err(refused)?,
-                adapters.branches_or().map_err(refused)?,
+                adapters.host_or().map_err(refused)?,
+                adapters.host_or().map_err(refused)?,
                 None,
                 adapters.programs(),
                 &pass_close,
@@ -88,8 +88,8 @@ impl FixWords<'_> {
                 let said = SessionWords::new(
                     state_dir,
                     adapters.host_or().map_err(refused)?,
-                    adapters.writes_or().map_err(refused)?,
-                    adapters.branches_or().map_err(refused)?,
+                    adapters.host_or().map_err(refused)?,
+                    adapters.host_or().map_err(refused)?,
                     None,
                     adapters.programs(),
                     &pass_close,

@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use prw_core::account::MockAccount;
 use prw_core::cli::providers::Providers;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::Unread;
 use prw_core::reach::Reach;
 use prw_core::ticketboard::MockTicketBoard;
@@ -37,7 +37,7 @@ fn github_lists_one_row_per_repo_host() {
     )
     .unwrap();
 
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_login().returning(|host| match host {
         "ghe.acme.test" => Ok("work-octo".parse().unwrap()),
         "github.com" => Err(Unread {
@@ -123,7 +123,7 @@ fn accounts_caches_claude_account_label_across_polls() {
 
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Ok("octo".parse().unwrap()));

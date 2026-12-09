@@ -97,3 +97,7 @@ Then (2026-12-09, the plan's): the last 3 reads that answered JSON or text answe
 `open_prs`, `visible` and `my_ended`. The search of the repos you worked in went with its one caller, which nothing
 called but its own test. The adapter writes the search of your ended PRs, and the caller passes only the time it
 starts from. The updates read `ReleaseFeed`, not the branch port.
+
+Then (2026-12-09, the build's): `PrWrites`, `Branches` and `Account` are gone, and every write, branch read and sign-in
+check goes through `GitHost`. The wiring hands out only `host()`, `host_or()` and `feed()`, and the loop's lookup is
+`watcher_host`. A type that held two or three of the old ports keeps its fields, each a `GitHost`, until they fold.

@@ -1,5 +1,4 @@
 use prw_action::action::TicketButton;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -27,7 +26,7 @@ pub struct Press<'a> {
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
     pub reads: Option<&'a dyn GitHost>,
     pub reg: &'a Registry,
     pub now: i64,

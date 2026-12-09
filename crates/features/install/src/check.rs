@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::programs::{Fix, Programs};
 use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
@@ -55,7 +55,7 @@ impl Item {
         }
     }
 
-    fn signed_in(account: Option<&dyn Account>, host: &str) -> Item {
+    fn signed_in(account: Option<&dyn GitHost>, host: &str) -> Item {
         let ok = account.is_some_and(|account| account.signed_in(host));
         if ok {
             Item {
@@ -80,14 +80,14 @@ impl Item {
 pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     programs: &'a dyn Programs,
-    account: Option<&'a dyn Account>,
+    account: Option<&'a dyn GitHost>,
 }
 
 impl<'a> Check<'a> {
     pub fn new(
         state_dir: &'a StateDir,
         programs: &'a dyn Programs,
-        account: Option<&'a dyn Account>,
+        account: Option<&'a dyn GitHost>,
     ) -> Check<'a> {
         Check {
             state_dir,

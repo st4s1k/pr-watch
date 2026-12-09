@@ -1,5 +1,5 @@
 use mockall::predicate::eq;
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_types::statedir::StateDir;
 
 use super::Place;
@@ -18,7 +18,7 @@ fn watching(name: &str) -> StateDir {
 
 #[test]
 fn an_unreachable_github_host_pauses_the_check_for_github() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_unreachable()
         .returning(|host| host == "git.corp.test");
@@ -32,7 +32,7 @@ fn an_unreachable_github_host_pauses_the_check_for_github() {
 
 #[test]
 fn each_watched_host_is_asked_once_and_reachable_ones_pause_nothing() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     for host in ["github.com", "git.corp.test"] {
         account
             .expect_unreachable()

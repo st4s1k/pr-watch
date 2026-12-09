@@ -1,6 +1,6 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use std::fs;
 
 use prw_core::programs::Programs;
@@ -45,7 +45,7 @@ impl Install<'_> {
         state_dir: &StateDir,
         programs: &dyn Programs,
         git: Option<&dyn Git>,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
     ) -> Result<Vec<String>, Error> {
         Install::need(
             programs.find("gh"),

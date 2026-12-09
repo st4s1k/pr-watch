@@ -7,15 +7,12 @@ use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
 use prw_adapters::provider::HostProvider;
 use prw_adapters::session::sessionhost::SessionHost;
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::systemclock::SystemClock;
@@ -107,30 +104,6 @@ impl Adapters {
         self.github().ok().map(|gh| &**gh as &dyn ReleaseFeed)
     }
 
-    pub fn writes(&self) -> Option<&dyn PrWrites> {
-        self.github().ok().map(|gh| &**gh as &dyn PrWrites)
-    }
-
-    pub fn writes_or(&self) -> Result<&dyn PrWrites, &str> {
-        self.github().map(|gh| &**gh as &dyn PrWrites)
-    }
-
-    pub fn branches(&self) -> Option<&dyn Branches> {
-        self.github().ok().map(|gh| &**gh as &dyn Branches)
-    }
-
-    pub fn branches_or(&self) -> Result<&dyn Branches, &str> {
-        self.github().map(|gh| &**gh as &dyn Branches)
-    }
-
-    pub fn account(&self) -> Option<&dyn Account> {
-        self.github().ok().map(|gh| &**gh as &dyn Account)
-    }
-
-    pub fn account_or(&self) -> Result<&dyn Account, &str> {
-        self.github().map(|gh| &**gh as &dyn Account)
-    }
-
     pub fn sessions(&self) -> &dyn Sessions {
         &self.sessions
     }
@@ -159,9 +132,9 @@ impl Adapters {
             state_dir: &self.state_dir,
             git: self.git_or()?,
             reads: self.host_or()?,
-            writes: self.writes_or()?,
-            branches: self.branches_or()?,
-            account: self.account_or()?,
+            writes: self.host_or()?,
+            branches: self.host_or()?,
+            account: self.host_or()?,
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),
@@ -201,30 +174,6 @@ impl ServeParts for Adapters {
         Adapters::feed(self)
     }
 
-    fn writes(&self) -> Option<&dyn PrWrites> {
-        Adapters::writes(self)
-    }
-
-    fn writes_or(&self) -> Result<&dyn PrWrites, &str> {
-        Adapters::writes_or(self)
-    }
-
-    fn branches(&self) -> Option<&dyn Branches> {
-        Adapters::branches(self)
-    }
-
-    fn branches_or(&self) -> Result<&dyn Branches, &str> {
-        Adapters::branches_or(self)
-    }
-
-    fn account(&self) -> Option<&dyn Account> {
-        Adapters::account(self)
-    }
-
-    fn account_or(&self) -> Result<&dyn Account, &str> {
-        Adapters::account_or(self)
-    }
-
     fn sessions(&self) -> &dyn Sessions {
         Adapters::sessions(self)
     }
@@ -253,10 +202,10 @@ impl ServeParts for Adapters {
         Arc::clone(&self.notifier) as Arc<dyn Notifier>
     }
 
-    fn watcher_account(&self) -> Option<Arc<dyn Account>> {
+    fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
         self.github()
             .ok()
-            .map(|gh| Arc::clone(gh) as Arc<dyn Account>)
+            .map(|gh| Arc::clone(gh) as Arc<dyn GitHost>)
     }
 }
 

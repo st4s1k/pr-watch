@@ -516,7 +516,7 @@ mod parts {
 
         let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
-        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        let mut writes = prw_core::githost::MockGitHost::new();
         let ev_lock = Arc::clone(&events);
         writes
             .expect_review()
@@ -536,7 +536,7 @@ mod parts {
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        let branches = prw_core::branches::MockBranches::new();
+        let branches = prw_core::githost::MockGitHost::new();
 
         let ev_start = Arc::clone(&events);
         w.sessions
@@ -587,7 +587,7 @@ mod parts {
         let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
         reads.expect_review_off().returning(|_, _, _| false);
-        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        let mut writes = prw_core::githost::MockGitHost::new();
         writes
             .expect_review()
             .times(1)
@@ -605,7 +605,7 @@ mod parts {
             .withf(|_, _, id, _| id == "9001")
             .times(1)
             .returning(|_, _, _, _| prw_core::githost::Wrote::Done(String::new()));
-        let branches = prw_core::branches::MockBranches::new();
+        let branches = prw_core::githost::MockGitHost::new();
 
         w.sessions
             .expect_start()
@@ -637,8 +637,8 @@ mod parts {
         let mut w_mine = World::new("pre-lock-skip-mine");
         setup_launch(&mut w_mine, true);
         let reads_mine = prw_core::githost::MockGitHost::new();
-        let writes_mine = prw_core::prwrites::MockPrWrites::new();
-        let branches_mine = prw_core::branches::MockBranches::new();
+        let writes_mine = prw_core::githost::MockGitHost::new();
+        let branches_mine = prw_core::githost::MockGitHost::new();
         w_mine
             .sessions
             .expect_start()
@@ -660,8 +660,8 @@ mod parts {
             .note_put("pass-short", KEY, "conflict\ta000301")
             .unwrap();
         let reads_short = prw_core::githost::MockGitHost::new();
-        let writes_short = prw_core::prwrites::MockPrWrites::new();
-        let branches_short = prw_core::branches::MockBranches::new();
+        let writes_short = prw_core::githost::MockGitHost::new();
+        let branches_short = prw_core::githost::MockGitHost::new();
         w_short
             .sessions
             .expect_start()
@@ -686,7 +686,7 @@ mod parts {
 
         let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
-        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        let mut writes = prw_core::githost::MockGitHost::new();
         writes
             .expect_review()
             .times(1)
@@ -695,7 +695,7 @@ mod parts {
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        let branches = prw_core::branches::MockBranches::new();
+        let branches = prw_core::githost::MockGitHost::new();
 
         w.sessions
             .expect_start()
@@ -727,7 +727,7 @@ mod parts {
 
         let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
-        let mut writes = prw_core::prwrites::MockPrWrites::new();
+        let mut writes = prw_core::githost::MockGitHost::new();
         writes
             .expect_review()
             .times(1)
@@ -751,7 +751,7 @@ mod parts {
             .expect_fold_old_reviews()
             .times(1)
             .returning(|_, _, _| Ok(()));
-        let branches = prw_core::branches::MockBranches::new();
+        let branches = prw_core::githost::MockGitHost::new();
 
         w.sessions
             .expect_start()

@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_core::HostError;
 use serde_json::{json, Value};
 
@@ -21,7 +21,7 @@ fn offered(w: &mut World, head: &str) {
     Claim::offer(&mut w.conn, KEY, Some(head)).unwrap();
 }
 
-fn press(w: &mut World, writes: Result<&dyn PrWrites, &str>, head: &str) -> (u16, Value) {
+fn press(w: &mut World, writes: Result<&dyn GitHost, &str>, head: &str) -> (u16, Value) {
     w.ctx(|state_dir, _, _, ctx| {
         Approve::of(state_dir, writes)
             .press(ctx, &json!({"repo": "orders", "pr": 301, "head": head}))
@@ -32,7 +32,7 @@ fn press(w: &mut World, writes: Result<&dyn PrWrites, &str>, head: &str) -> (u16
 fn a_pressed_approval_is_posted_once_at_the_offered_head_and_the_offer_goes() {
     let mut w = World::new("approve-once");
     offered(&mut w, "a000301");
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_approve()
         .withf(|repo, number, head| {
@@ -54,7 +54,7 @@ fn a_pressed_approval_is_posted_once_at_the_offered_head_and_the_offer_goes() {
 fn a_head_other_than_the_offered_one_is_refused_and_nothing_is_posted() {
     let mut w = World::new("approve-moved");
     offered(&mut w, "a000301");
-    let writes = MockPrWrites::new();
+    let writes = MockGitHost::new();
     let (code, said) = press(&mut w, Ok(&writes), "a000999");
     assert_eq!(code, 409);
     assert_eq!(
@@ -67,7 +67,7 @@ fn a_head_other_than_the_offered_one_is_refused_and_nothing_is_posted() {
 fn an_approval_github_refuses_keeps_the_offer_and_says_why() {
     let mut w = World::new("approve-refused");
     offered(&mut w, "a000301");
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_approve()
         .times(1)
@@ -107,7 +107,7 @@ fn with_no_gh_the_press_says_its_line_and_keeps_the_offer() {
 #[test]
 fn a_pr_prw_does_not_watch_is_refused() {
     let mut w = World::new("approve-unwatched");
-    let writes = MockPrWrites::new();
+    let writes = MockGitHost::new();
     let (code, said) = press(&mut w, Ok(&writes), "a000301");
     assert_eq!(code, 400);
     assert_eq!(

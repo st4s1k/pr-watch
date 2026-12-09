@@ -1,4 +1,3 @@
-use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
@@ -7,7 +6,6 @@ use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
@@ -32,7 +30,7 @@ use crate::Error;
 
 pub struct CheckParts<'a> {
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
@@ -42,11 +40,11 @@ pub struct CheckParts<'a> {
 
 pub struct Checks<'a> {
     reads: &'a dyn GitHost,
-    writes: &'a dyn PrWrites,
+    writes: &'a dyn GitHost,
 }
 
 impl<'a> Checks<'a> {
-    pub fn of(reads: &'a dyn GitHost, writes: &'a dyn PrWrites) -> Checks<'a> {
+    pub fn of(reads: &'a dyn GitHost, writes: &'a dyn GitHost) -> Checks<'a> {
         Checks { reads, writes }
     }
 
@@ -164,7 +162,7 @@ impl<'a> Checks<'a> {
         pr: &PrKey,
         check: &str,
         reads: Option<&dyn GitHost>,
-        writes: Result<&dyn PrWrites, &str>,
+        writes: Result<&dyn GitHost, &str>,
     ) -> (bool, String) {
         match (reads, writes) {
             (Some(reads), Ok(writes)) => Checks::of(reads, writes).rerun_one(ctx, pr, check),

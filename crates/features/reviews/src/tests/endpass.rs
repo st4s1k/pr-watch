@@ -1,10 +1,8 @@
 use super::*;
 use crate::claim::Triage;
-use prw_core::account::MockAccount;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Facts, HostReview, Why};
 use prw_core::programs::MockPrograms;
-use prw_core::prwrites::MockPrWrites;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::table::Registry;
@@ -156,7 +154,7 @@ struct World {
     conn: Connection,
     reg: Registry,
     reads: MockGitHost,
-    writes: MockPrWrites,
+    writes: MockGitHost,
     programs: MockPrograms,
     sessions: MockSessions,
 }
@@ -178,7 +176,7 @@ impl World {
             conn,
             reg,
             reads: MockGitHost::new(),
-            writes: MockPrWrites::new(),
+            writes: MockGitHost::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),
         };
@@ -552,7 +550,7 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
         })
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")

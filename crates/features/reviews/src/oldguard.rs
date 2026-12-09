@@ -4,7 +4,6 @@ use prw_core::check::Round;
 use prw_core::githost::GitHost;
 use prw_core::githost::{HostReview, Post, Posted};
 use prw_core::log;
-use prw_core::prwrites::PrWrites;
 use prw_errors::Report;
 use prw_pr::lockline;
 use prw_pr::pictures::Pictures;
@@ -19,11 +18,11 @@ const SOURCE: &str = "guard";
 
 pub(crate) struct OldGuard<'a> {
     reads: &'a dyn GitHost,
-    writes: &'a dyn PrWrites,
+    writes: &'a dyn GitHost,
 }
 
 impl<'a> OldGuard<'a> {
-    pub(crate) fn of(reads: &'a dyn GitHost, writes: &'a dyn PrWrites) -> Self {
+    pub(crate) fn of(reads: &'a dyn GitHost, writes: &'a dyn GitHost) -> Self {
         Self { reads, writes }
     }
 

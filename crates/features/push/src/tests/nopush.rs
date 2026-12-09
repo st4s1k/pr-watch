@@ -1,7 +1,6 @@
 use prw_core::git::{Failed, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
 
@@ -33,8 +32,8 @@ fn fixed_outside_the_repo(world: &mut World) {
     world.reply(KEY, "t-1", SAID);
 }
 
-fn replying(times: usize) -> MockPrWrites {
-    let mut writes = MockPrWrites::new();
+fn replying(times: usize) -> MockGitHost {
+    let mut writes = MockGitHost::new();
     writes
         .expect_reply()
         .withf(|_, number, thread, body| {
@@ -45,7 +44,7 @@ fn replying(times: usize) -> MockPrWrites {
     writes
 }
 
-fn run(world: &mut World, writes: &MockPrWrites, reads: &MockGitHost) -> Result<Staged, Failure> {
+fn run(world: &mut World, writes: &MockGitHost, reads: &MockGitHost) -> Result<Staged, Failure> {
     let mut git = MockGit::new();
     git.expect_clean().returning(|_| false);
     git.expect_head().returning(|_| Err(Failed::TimedOut));
@@ -84,7 +83,7 @@ fn a_fix_in_the_repo_with_nothing_staged_is_still_refused() {
     let mut world = fixing("in-repo");
     fixed_outside_the_repo(&mut world);
     fixed(&mut world, "f2", "a.txt");
-    let why = run(&mut world, &MockPrWrites::new(), &MockGitHost::new());
+    let why = run(&mut world, &MockGitHost::new(), &MockGitHost::new());
     let why = why.err().unwrap().line;
     assert!(why.contains("nothing is staged"), "{why}");
     assert_eq!(world.item_state(KEY, "f1"), "fixed_locally");
@@ -95,7 +94,7 @@ fn a_fix_in_the_repo_with_nothing_staged_is_still_refused() {
 fn a_reply_that_speaks_of_a_change_with_nothing_staged_in_the_worktree_is_refused() {
     let mut world = fixing("speaks");
     world.reply(KEY, "t-1", "Fair point, added.");
-    let why = run(&mut world, &MockPrWrites::new(), &MockGitHost::new());
+    let why = run(&mut world, &MockGitHost::new(), &MockGitHost::new());
     let why = why.err().unwrap().line;
     assert!(why.contains("speaks of a change"), "{why}");
     assert!(why.contains("checkouts"), "{why}");

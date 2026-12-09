@@ -120,7 +120,7 @@ impl ErrorWords<'_> {
         let found = prw_health::Health::check(
             self.app.state_dir(),
             self.app.registry(),
-            adapters.account_or(),
+            adapters.host_or(),
             adapters.sessions(),
             |dir| {
                 prw_updates::Updates::of(

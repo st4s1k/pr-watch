@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_pr::engine::{pass_active, Ctx, CARRIED, PRIVATE};
 use prw_pr::items::DETAIL;
@@ -83,7 +83,7 @@ impl Carry<'_> {
         Ok(true)
     }
 
-    pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn Branches>) {
+    pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn GitHost>) {
         if round.offline() {
             return;
         }

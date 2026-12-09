@@ -1,10 +1,8 @@
 use std::path::PathBuf;
 
-use prw_core::branches::MockBranches;
 use prw_core::git::{Failed, MockGit};
 use prw_core::githost::{MockGitHost, ThreadTalk, Wrote};
 use prw_core::programs::MockPrograms;
-use prw_core::prwrites::MockPrWrites;
 use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PRIVATE, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
@@ -79,16 +77,13 @@ fn lost() -> MockGit {
 fn run(
     world: &mut World,
     git: &MockGit,
-    writes: &MockPrWrites,
+    writes: &MockGitHost,
     reads: &MockGitHost,
 ) -> Result<(Outcome, Answer), Failure> {
     let job = world.job(KEY);
     let state_dir = world.state_dir.clone();
-    let (sessions, programs, branches) = (
-        MockSessions::new(),
-        MockPrograms::new(),
-        MockBranches::new(),
-    );
+    let (sessions, programs, branches) =
+        (MockSessions::new(), MockPrograms::new(), MockGitHost::new());
     let push = Push {
         git,
         branches: &branches,
@@ -105,11 +100,11 @@ fn run(
 }
 
 fn quietly(world: &mut World, git: &MockGit) -> Result<(Outcome, Answer), Failure> {
-    run(world, git, &MockPrWrites::new(), &MockGitHost::new())
+    run(world, git, &MockGitHost::new(), &MockGitHost::new())
 }
 
-fn posting_the_note() -> MockPrWrites {
-    let mut writes = MockPrWrites::new();
+fn posting_the_note() -> MockGitHost {
+    let mut writes = MockGitHost::new();
     writes
         .expect_comment_once()
         .withf(|_, number, body| {
@@ -253,7 +248,7 @@ fn checkout(clean: bool) -> MockGit {
 }
 
 fn held(world: &mut World, git: &MockGit) -> Option<String> {
-    let (writes, reads, branches) = (MockPrWrites::new(), MockGitHost::new(), MockBranches::new());
+    let (writes, reads, branches) = (MockGitHost::new(), MockGitHost::new(), MockGitHost::new());
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let post = Post {
         writes: &writes,
@@ -372,7 +367,7 @@ fn a_push_retried_after_a_crash_keeps_its_replies_and_makes_them_due() {
         .returning(|_| Ok("bbbb222".parse().unwrap()));
     no_local_branch(&mut git);
     let reads = quiet_thread();
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_reply()
         .withf(|_, _, thread, body| thread == "th-1" && body.contains("Done."))
@@ -445,7 +440,7 @@ fn a_reply_whose_marker_is_on_github_is_posted_not_sent_again() {
             bodies: vec![body],
         }))
     });
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes.expect_reply().never();
     let repo = world.repo();
 
@@ -468,7 +463,7 @@ fn a_stored_path_reply_is_not_sent_and_a_normal_row_beside_it_is_sent() {
     world.move_reply(path_id, SayEvent::Due);
     world.move_reply(normal_id, SayEvent::Due);
     let reads = quiet_thread();
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_reply()
         .withf(|_, _, thread, body| thread == "t-2" && body.contains("Moved the enum."))

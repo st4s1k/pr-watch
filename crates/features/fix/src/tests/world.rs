@@ -1,13 +1,11 @@
 use std::path::PathBuf;
 
-use prw_core::branches::MockBranches;
 use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
-use prw_core::prwrites::MockPrWrites;
 use prw_core::sessions::MockSessions;
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
@@ -56,8 +54,8 @@ pub(crate) fn commented() -> Picture {
 pub(crate) struct Mocks {
     pub git: MockGit,
     pub reads: MockGitHost,
-    pub writes: MockPrWrites,
-    pub branches: MockBranches,
+    pub writes: MockGitHost,
+    pub branches: MockGitHost,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
     pub claude: MockProvider,

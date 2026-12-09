@@ -1,7 +1,5 @@
-use prw_core::branches::MockBranches;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Edit, Summary, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_store::chat::Chat;
@@ -25,8 +23,8 @@ fn asked(name: &str, kind: Kind, base: &str) -> World {
 fn run(
     world: &mut World,
     edit: &Edit,
-    branches: &MockBranches,
-    writes: &MockPrWrites,
+    branches: &MockGitHost,
+    writes: &MockGitHost,
     reads: &MockGitHost,
 ) -> Result<String, Failure> {
     let caller = Caller::Session("asker".into());
@@ -38,8 +36,8 @@ fn run_as(
     world: &mut World,
     caller: &Caller,
     (edit, reviewers): (&Edit, &Reviewers),
-    branches: &MockBranches,
-    writes: &MockPrWrites,
+    branches: &MockGitHost,
+    writes: &MockGitHost,
     reads: &MockGitHost,
 ) -> Result<Done, Failure> {
     let state_dir = world.state_dir.clone();
@@ -86,7 +84,7 @@ fn a_chat_sets_the_base_at_once_with_its_undo() {
     let mut world = World::new("chat-base");
     world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut world);
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_set_base()
         .withf(|_, _, base| base == "release")
@@ -100,7 +98,7 @@ fn a_chat_sets_the_base_at_once_with_its_undo() {
         &mut world,
         &caller,
         (&edit, &Reviewers::default()),
-        &MockBranches::new(),
+        &MockGitHost::new(),
         &writes,
         &requested("main", &[]),
     )
@@ -119,7 +117,7 @@ fn a_chats_edit_leaves_its_activity_line_to_the_change_alone() {
     let mut world = World::new("chat-one-line");
     world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut world);
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_edit()
         .returning(|_, _, _| Wrote::Done(String::new()));
@@ -139,7 +137,7 @@ fn a_chats_edit_leaves_its_activity_line_to_the_change_alone() {
             &mut world,
             &caller,
             (&edit, &reviewers),
-            &MockBranches::new(),
+            &MockGitHost::new(),
             &writes,
             &requested("main", &[]),
         )
@@ -153,7 +151,7 @@ fn a_chat_changes_only_the_reviewers_that_change() {
     let mut world = World::new("chat-reviewers");
     world.pr(KEY, Pr::Fixing, picture("head"));
     let caller = chat(&mut world);
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_request_reviewers()
         .withf(|_, _, logins| logins == ["alice".parse().unwrap()])
@@ -172,7 +170,7 @@ fn a_chat_changes_only_the_reviewers_that_change() {
         &mut world,
         &caller,
         (&Edit::default(), &reviewers),
-        &MockBranches::new(),
+        &MockGitHost::new(),
         &writes,
         &requested("main", &["bob", "carl"]),
     )
@@ -201,8 +199,8 @@ fn a_base_the_pr_has_already_writes_nothing() {
         &mut world,
         &caller,
         (&edit, &Reviewers::default()),
-        &MockBranches::new(),
-        &MockPrWrites::new(),
+        &MockGitHost::new(),
+        &MockGitHost::new(),
         &requested("main", &[]),
     )
     .unwrap();
@@ -220,8 +218,8 @@ fn a_work_session_changes_no_reviewer() {
         &mut world,
         &Caller::Session("asker".into()),
         (&Edit::default(), &reviewers),
-        &MockBranches::new(),
-        &MockPrWrites::new(),
+        &MockGitHost::new(),
+        &MockGitHost::new(),
         &MockGitHost::new(),
     );
     assert!(why.is_err_and(|why| why.line.contains("never changes reviewers")));
@@ -230,7 +228,7 @@ fn a_work_session_changes_no_reviewer() {
 #[test]
 fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
     let mut world = asked("under-merged", Kind::Build, "feature/under");
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_merged_under()
         .withf(|_, branch, default| branch == "feature/under" && default == "main")
@@ -244,7 +242,7 @@ fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
         base: Some("main".into()),
         ..Edit::default()
     };
-    let (writes, reads) = (MockPrWrites::new(), MockGitHost::new());
+    let (writes, reads) = (MockGitHost::new(), MockGitHost::new());
     let why = run(&mut world, &edit, &branches, &writes, &reads);
     let why = why.unwrap_err().line;
     assert!(why.starts_with("#12 merged"), "{why}");
@@ -260,7 +258,7 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
         body_file: Some(body.to_string_lossy().into_owned()),
         base: None,
     };
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_edit()
         .withf(|_, number, edit| {
@@ -275,7 +273,7 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
             ..Summary::default()
         })
     });
-    let said = run(&mut world, &edit, &MockBranches::new(), &writes, &reads);
+    let said = run(&mut world, &edit, &MockGitHost::new(), &writes, &reads);
     assert_eq!(said.unwrap(), format!("{KEY} edited\n"));
     assert!(Edited(KEY).is_kept(&world.conn));
 }

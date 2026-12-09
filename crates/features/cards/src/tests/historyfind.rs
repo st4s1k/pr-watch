@@ -1,9 +1,10 @@
 use std::path::Path;
 
-use prw_core::account::MockAccount;
 use prw_core::githost::EndedPr;
+use prw_core::githost::MockGitHost;
 use prw_store::store;
 use prw_types::clock;
+use prw_types::PrNumber;
 use serde_json::json;
 
 use super::HistoryFind;
@@ -23,7 +24,7 @@ fn node(
 ) -> EndedPr {
     EndedPr {
         repo: repo.into(),
-        number: n,
+        number: PrNumber::new(n),
         title: title.into(),
         url: format!("https://github.com/{repo}/pull/{n}"),
         head: branch.into(),
@@ -36,7 +37,7 @@ fn node(
 #[test]
 fn no_search_while_history_is_closed() {
     let conn = store::open(Path::new(":memory:")).unwrap();
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_my_ended().times(0);
 
     let found = HistoryFind {
@@ -55,7 +56,7 @@ fn no_search_while_history_is_closed() {
 #[test]
 fn one_search_per_host_per_round() {
     let conn = store::open(Path::new(":memory:")).unwrap();
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_my_ended()
         .withf(|host, since| host == "github.com" && since.is_none())
@@ -107,7 +108,7 @@ fn after_the_first_search_only_those_closed_since_a_day_before_it() {
     let t1 = clock::parse("2026-11-16T12:00:00Z").unwrap();
     let t2 = clock::parse("2026-11-16T12:05:00Z").unwrap();
 
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_my_ended()
         .withf(|_, since| since.is_none())
@@ -173,7 +174,7 @@ fn a_close_github_lists_late_is_found_by_the_next_search() {
     let t1 = clock::parse("2026-11-16T12:00:00Z").unwrap();
     let closed = "2026-11-16T11:59:50Z";
 
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_my_ended()
         .times(1)
@@ -212,7 +213,7 @@ fn a_close_github_lists_late_is_found_by_the_next_search() {
 fn a_found_pr_carries_the_ticket_its_branch_names_first() {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let closed = "2026-11-16T10:00:00Z";
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_my_ended().times(1).returning(move |_, _| {
         Ok(vec![
             node(

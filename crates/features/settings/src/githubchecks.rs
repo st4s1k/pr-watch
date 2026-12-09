@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use prw_core::account::Account;
+use prw_core::githost::GitHost;
 use prw_core::githost::Unread;
 use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
@@ -11,11 +11,11 @@ use crate::github::{Asked, SILENT, UNCHECKED};
 use crate::Error;
 
 pub struct GithubChecks<'a> {
-    account: Result<&'a dyn Account, &'a Unread>,
+    account: Result<&'a dyn GitHost, &'a Unread>,
 }
 
 impl<'a> GithubChecks<'a> {
-    pub fn of(account: Result<&'a dyn Account, &'a Unread>) -> Self {
+    pub fn of(account: Result<&'a dyn GitHost, &'a Unread>) -> Self {
         Self { account }
     }
 

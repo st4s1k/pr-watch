@@ -69,7 +69,7 @@ impl AccountRoutes {
                     Accounts::of(
                         &shared.state_dir,
                         shared.parts.git(),
-                        shared.parts.account_or(),
+                        shared.parts.host_or(),
                         shared.parts.board(),
                     )
                     .answer(&sign_ins),
@@ -237,7 +237,7 @@ impl AccountRoutes {
                     Accounts::of(
                         &shared.state_dir,
                         shared.parts.git(),
-                        shared.parts.account_or(),
+                        shared.parts.host_or(),
                         shared.parts.board(),
                     )
                     .access(),

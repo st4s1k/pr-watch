@@ -3,7 +3,6 @@ use std::sync::{Arc, Mutex};
 use prw_core::config::Settings;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Summary, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_core::table::Registry;
 use prw_pr::engine::Ctx;
 use prw_store::store;
@@ -31,8 +30,8 @@ fn reads(asked: &'static [&'static str]) -> MockGitHost {
     reads
 }
 
-fn writes(seen: &Seen) -> MockPrWrites {
-    let mut writes = MockPrWrites::new();
+fn writes(seen: &Seen) -> MockGitHost {
+    let mut writes = MockGitHost::new();
     let kept = Arc::clone(seen);
     writes
         .expect_request_reviewers()
@@ -50,7 +49,7 @@ fn writes(seen: &Seen) -> MockPrWrites {
     writes
 }
 
-fn press(name: &str, reads: &MockGitHost, writes: &MockPrWrites, add: &[&str], remove: &[&str]) {
+fn press(name: &str, reads: &MockGitHost, writes: &MockGitHost, add: &[&str], remove: &[&str]) {
     let path = std::env::temp_dir().join(format!("prw-serve-asks-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);

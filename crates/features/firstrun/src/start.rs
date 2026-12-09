@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_types::statedir::StateDir;
 use std::fs;
 
@@ -49,7 +49,7 @@ impl Ask<'_> {
         &self,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
     ) -> Result<Vec<String>, Vec<String>> {
         let me = github::login_of(account, self.host)
             .map_err(|why| vec![format!("gh is not signed in to {} ({why})", self.host)])?;

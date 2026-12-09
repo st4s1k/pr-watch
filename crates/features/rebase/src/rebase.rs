@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::Path;
@@ -57,7 +57,7 @@ impl Rebase<'_> {
     pub fn repo_of(
         state_dir: &StateDir,
         key: &str,
-        account: Option<&dyn Account>,
+        account: Option<&dyn GitHost>,
     ) -> Result<(Repo, PrKey), Failure> {
         let pr: PrKey = key.parse()?;
         let name = pr.repo();

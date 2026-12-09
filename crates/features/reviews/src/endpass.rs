@@ -1,8 +1,6 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::process::Child;
@@ -43,17 +41,17 @@ pub struct Ask<'a> {
 pub struct EndPass<'a> {
     state_dir: &'a StateDir,
     reads: &'a dyn GitHost,
-    writes: &'a dyn PrWrites,
+    writes: &'a dyn GitHost,
     programs: &'a dyn Programs,
     close: &'a Close<'a>,
-    account: Option<&'a dyn Account>,
+    account: Option<&'a dyn GitHost>,
 }
 
 impl<'a> EndPass<'a> {
     pub fn new(
         state_dir: &'a StateDir,
         reads: &'a dyn GitHost,
-        writes: &'a dyn PrWrites,
+        writes: &'a dyn GitHost,
         programs: &'a dyn Programs,
         close: &'a Close<'a>,
     ) -> Self {
@@ -68,7 +66,7 @@ impl<'a> EndPass<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.account = account;
         self
     }

@@ -1,7 +1,7 @@
 use crate::Error;
 use std::collections::HashSet;
 
-use prw_core::branches::Branches;
+use prw_core::githost::GitHost;
 use prw_types::settings::Repo;
 
 const NAMES_MAX: usize = 12;
@@ -137,17 +137,13 @@ impl<'a> RepoPick<'a> {
         }
     }
 
-    fn holds(branches: &dyn Branches, repo: &Repo, name: &str) -> Result<bool, Error> {
+    fn holds(branches: &dyn GitHost, repo: &Repo, name: &str) -> Result<bool, Error> {
         branches
             .code_holds(repo, name)
             .map_err(|_| Error::Refused(format!("gh search code failed in {}", repo.name)))
     }
 
-    pub fn by_code(
-        branches: Option<&dyn Branches>,
-        watched: &[Repo],
-        text: &str,
-    ) -> Option<String> {
+    pub fn by_code(branches: Option<&dyn GitHost>, watched: &[Repo], text: &str) -> Option<String> {
         let names = Self::names_in(text);
         if watched.len() < 2 || names.is_empty() {
             return None;

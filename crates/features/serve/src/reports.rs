@@ -149,7 +149,7 @@ impl Reports {
             prw_health::Health::answer(
                 &state_dir,
                 &registry,
-                parts.account_or(),
+                parts.host_or(),
                 parts.sessions(),
                 |dir| {
                     prw_updates::Updates::of(

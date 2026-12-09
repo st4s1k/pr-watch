@@ -1,7 +1,7 @@
 use super::{Apply, READ_STARTS_WITH};
 use crate::refcommits::RefCommits;
-use prw_core::account::MockAccount;
 use prw_core::git::{Failed, MockGit};
+use prw_core::githost::MockGitHost;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 use std::fs;
@@ -229,7 +229,7 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
             Err(Failed::Said("not a git repository".into()))
         }
     });
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Ok("me".parse().unwrap()));
@@ -374,7 +374,7 @@ fn legacy_github_host_is_inherited_onto_repos_missing_host() {
     assert!(clean["repos"][1].get("host").is_none());
     assert!(clean.get("github_host").is_none());
 
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "ghe.acme.test" || host == "github.com")

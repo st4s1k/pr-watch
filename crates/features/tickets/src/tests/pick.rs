@@ -277,11 +277,11 @@ fn sibling_prs_beat_title_words_and_two_repos_or_non_code_merges_do_not_pick() {
 
 #[test]
 fn by_code_picks_the_sole_winning_repo_and_returns_none_on_tie_or_missing_branches() {
-    use prw_core::branches::MockBranches;
+    use prw_core::githost::MockGitHost;
 
     let repo = |name: &str| Repo::at("", format!("acme/{name}").parse().unwrap());
     let watched = [repo("accounts"), repo("billing")];
-    let mut winner = MockBranches::new();
+    let mut winner = MockGitHost::new();
     winner
         .expect_code_holds()
         .returning(|repo, name| Ok(repo.name.as_str() == "billing" && name == "InvoiceService"));
@@ -290,7 +290,7 @@ fn by_code_picks_the_sole_winning_repo_and_returns_none_on_tie_or_missing_branch
         Some("billing".into())
     );
 
-    let mut tied = MockBranches::new();
+    let mut tied = MockGitHost::new();
     tied.expect_code_holds().returning(|_, _| Ok(true));
     assert_eq!(
         RepoPick::by_code(Some(&tied), &watched, "Fix InvoiceService"),

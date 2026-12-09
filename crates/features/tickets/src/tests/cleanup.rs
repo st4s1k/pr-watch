@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
-use prw_core::branches::MockBranches;
 use prw_core::git::{Files, MockGit};
+use prw_core::githost::MockGitHost;
 use prw_core::state::table_of;
 use prw_core::table::Registry;
 use prw_pr::engine::PR;
@@ -98,7 +98,7 @@ fn clean_ended_checkout_is_removed_and_work_folder_is_cleared() {
             eq(folder.clone()),
         )
         .returning(|_, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
 
     let row = json!({"key": "PRJ-1"});
     let lines = Cleanup {
@@ -122,7 +122,7 @@ fn dirty_checkout_including_untracked_file_stays_in_place() {
         .times(1)
         .with(eq(folder.clone()), eq(Files::Changed))
         .returning(|_, _| Ok(vec!["notes.txt".into()]));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
 
     let row = json!({"key": "PRJ-1"});
     let lines = Cleanup {

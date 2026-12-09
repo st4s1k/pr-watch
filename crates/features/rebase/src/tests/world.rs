@@ -2,8 +2,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use prw_core::account::MockAccount;
-use prw_core::branches::MockBranches;
 use prw_core::cli::provider::MockProvider;
 use prw_core::config::Settings;
 use prw_core::git::{Failed, MockGit};
@@ -11,7 +9,6 @@ use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
-use prw_core::prwrites::MockPrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
 use prw_core::table::{Registry, Who};
@@ -50,9 +47,9 @@ pub(crate) fn picture(head: &str) -> Picture {
 pub(crate) struct Mocks {
     pub git: MockGit,
     pub reads: MockGitHost,
-    pub writes: MockPrWrites,
-    pub branches: MockBranches,
-    pub account: MockAccount,
+    pub writes: MockGitHost,
+    pub branches: MockGitHost,
+    pub account: MockGitHost,
     pub sessions: MockSessions,
     pub programs: MockPrograms,
     pub claude: MockProvider,

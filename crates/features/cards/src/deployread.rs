@@ -1,4 +1,3 @@
-use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
@@ -11,7 +10,7 @@ use crate::merged;
 pub struct DeployRead;
 
 impl DeployRead {
-    pub fn run(round: &mut Round, reads: Option<&dyn GitHost>, branches: Option<&dyn Branches>) {
+    pub fn run(round: &mut Round, reads: Option<&dyn GitHost>, branches: Option<&dyn GitHost>) {
         let (Some(reads), Some(branches)) = (reads, branches) else {
             return;
         };

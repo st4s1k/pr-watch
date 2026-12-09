@@ -1,7 +1,7 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::environment::Environment;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -22,7 +22,7 @@ const BY: &str = "window: Settings";
 pub struct ReposTool<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
-    account: Result<&'a dyn Account, &'a str>,
+    account: Result<&'a dyn GitHost, &'a str>,
 }
 
 fn text(value: &Value) -> String {
@@ -37,7 +37,7 @@ impl<'a> ReposTool<'a> {
     pub fn of(
         state_dir: &'a StateDir,
         git: Option<&'a dyn Git>,
-        account: Result<&'a dyn Account, &'a str>,
+        account: Result<&'a dyn GitHost, &'a str>,
     ) -> Self {
         Self {
             state_dir,

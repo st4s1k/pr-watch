@@ -171,7 +171,7 @@ impl ChatWords<'_> {
             state_dir,
             name,
             reads: adapters.host_or(),
-            branches: adapters.branches_or(),
+            branches: adapters.host_or(),
             git: adapters.git_or(),
         };
         match said {
@@ -195,7 +195,7 @@ impl ChatWords<'_> {
                 github(repo).pr_grep(n, pattern, self.pass_head_of(repo, n).as_deref())
             }
             Read::Prs(which) => {
-                GitHubRead::prs(state_dir, which.unwrap_or("all"), adapters.branches_or())
+                GitHubRead::prs(state_dir, which.unwrap_or("all"), adapters.host_or())
             }
             Read::Ticket(key) => JiraRead {
                 state_dir,

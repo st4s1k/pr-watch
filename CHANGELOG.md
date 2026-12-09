@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The git host is one port: writes, branches and sign-ins go through it
+
+- **Changed** Nothing changes for you, only the code. The last 3 GitHub reads that answered JSON or text now
+  answer typed values of `GitHost`.
+- **Changed** The old ports `PrWrites`, `Branches` and `Account` are gone. 186 files write, read branches and check
+  sign-ins through `GitHost`, with 472 lines less code.
+- **Changed** The update check reads releases through its own small port, `ReleaseFeed`.
+
 ### Refuse file paths passed as reply text
 
 - **Fixed** Passing a local file path to `--reply` in `prw settled`, `prw your-call` or `prw reply` is now refused before anything is stored. The error tells the session to pass the text itself, such as `--reply "$(cat <file>)"`.

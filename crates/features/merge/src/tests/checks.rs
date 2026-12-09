@@ -1,6 +1,5 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::engine::MAIN_RED;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
 use prw_pr::pr::Pr;
@@ -41,8 +40,8 @@ fn failed_run() -> MockGitHost {
     reads
 }
 
-fn reruns_once() -> MockPrWrites {
-    let mut writes = MockPrWrites::new();
+fn reruns_once() -> MockGitHost {
+    let mut writes = MockGitHost::new();
     writes
         .expect_rerun_failed()
         .withf(|_, run| run == "555")
@@ -124,7 +123,7 @@ fn a_red_base_is_kept_and_a_green_one_cleared() {
         base: "release/1.0".into(),
         ..red(RUN)
     }];
-    let (mut reads, writes) = (MockGitHost::new(), MockPrWrites::new());
+    let (mut reads, writes) = (MockGitHost::new(), MockGitHost::new());
     for (failed, kept) in [(2, Some("1".to_string())), (0, None)] {
         reads.checkpoint();
         reads

@@ -1,14 +1,11 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use std::path::Path;
 
 use prw_action::wire::Args;
-use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::githost::Edit;
-use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
 use prw_pr::prchange::{PrChange, Reviewers};
@@ -43,11 +40,11 @@ pub struct Ask<'a, 'c> {
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
     pub caller: &'a Caller,
-    pub branches: &'a dyn Branches,
-    pub writes: &'a dyn PrWrites,
+    pub branches: &'a dyn GitHost,
+    pub writes: &'a dyn GitHost,
     pub reads: &'a dyn GitHost,
     pub git: Option<&'a dyn Git>,
-    pub account: Option<&'a dyn Account>,
+    pub account: Option<&'a dyn GitHost>,
 }
 
 pub struct Done {

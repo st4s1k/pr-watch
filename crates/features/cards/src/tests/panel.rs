@@ -429,7 +429,7 @@ fn the_panel_line_leaves_your_turn_to_its_tile() {
 
 #[test]
 fn the_counts_agree() {
-    use prw_core::account::MockAccount;
+    use prw_core::githost::MockGitHost;
     use prw_core::table::Registry;
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::event::PrEvent;
@@ -535,7 +535,7 @@ fn the_counts_agree() {
     let status = crate::status::Status::of(&state_dir, &conn, &reg);
     let summary = status.summary().unwrap();
     let answer = status
-        .json(now_ts, Some(&MockAccount::new()), &|_| Vec::new())
+        .json(now_ts, Some(&MockGitHost::new()), &|_| Vec::new())
         .unwrap();
     let bands = crate::reviewband::ReviewBand::window(&answer, now_ts);
     let in_review = bands["bands"]

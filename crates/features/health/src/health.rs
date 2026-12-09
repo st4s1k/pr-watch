@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::sync::Mutex;
 
-use prw_core::account::Account;
+use prw_core::githost::GitHost;
 use prw_core::sessions::Sessions;
 use prw_core::table::Registry;
 use prw_types::clock;
@@ -163,7 +163,7 @@ impl Health {
     pub fn check(
         state_dir: &StateDir,
         registry: &Registry,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
         sessions: &dyn Sessions,
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
     ) -> Health {
@@ -225,7 +225,7 @@ impl Health {
     pub fn answer(
         state_dir: &StateDir,
         registry: &Registry,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
         sessions: &dyn Sessions,
         update_warning: impl FnOnce(&StateDir) -> Option<String>,
         fresh: bool,

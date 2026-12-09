@@ -1,6 +1,6 @@
 use crate::{Error, FirstPrError, InstructionsError};
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
@@ -23,7 +23,7 @@ pub struct FirstPr<'a> {
     pub message_file: &'a str,
     pub body_file: &'a str,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
 }
 
 impl FirstPr<'_> {

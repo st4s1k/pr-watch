@@ -30,9 +30,9 @@ impl ReviewWords<'_> {
             adapters.claude(),
             adapters.notifier(),
         )
-        .with_account(adapters.account());
+        .with_account(adapters.host());
         if let (Some(reads), Some(writes), Some(branches)) =
-            (adapters.host(), adapters.writes(), adapters.branches())
+            (adapters.host(), adapters.host(), adapters.host())
         {
             press = press.with_github(reads, writes, branches, adapters.git());
         }

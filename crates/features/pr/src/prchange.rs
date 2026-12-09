@@ -3,7 +3,6 @@ use std::fmt::Write as _;
 use prw_action::wire::Args;
 use prw_core::githost::GitHost;
 use prw_core::githost::Summary;
-use prw_core::prwrites::PrWrites;
 use prw_store::changed::Changed;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
@@ -42,7 +41,7 @@ pub struct PrChange<'a> {
     pub repo: &'a Repo,
     pub pr: &'a PrKey,
     pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn PrWrites,
+    pub writes: &'a dyn GitHost,
 }
 
 impl PrChange<'_> {

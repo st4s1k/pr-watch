@@ -1,5 +1,4 @@
 use mockall::predicate::eq;
-use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_pr::engine::PR;
@@ -34,7 +33,7 @@ fn checkout_uses_injected_git_and_branches_to_prepare_the_ticket_folder() {
         .times(1)
         .with(eq(clone), eq(target.clone()), eq("origin/main"))
         .returning(|_, _, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
 
     let got = Work::checkout(&dir, Some(&git), Some(&branches), "orders", "PRJ-7")
         .unwrap()
@@ -89,7 +88,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
             repo.name.as_str() == "accounts" && *number == prw_types::PrNumber::new(5)
         })
         .returning(|_, _| Ok(vec!["src/Account.java".into()]));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     assert_eq!(
         Work::pick_repo(&dir, &conn, Some(&branches), Some(&reads), &sub),
         "accounts"
@@ -100,7 +99,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
         .expect_files()
         .times(1)
         .returning(|_, _| Ok(vec!["docs/guide.md".into()]));
-    let mut code_branches = MockBranches::new();
+    let mut code_branches = MockGitHost::new();
     code_branches
         .expect_code_holds()
         .returning(|repo, name| Ok(repo.name.as_str() == "billing" && name == "PaymentGateway"));

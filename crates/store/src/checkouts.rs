@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use crate::keep;
 use crate::store::Connection;
 use crate::CheckoutsError;
-use prw_core::branches::Branches;
 use prw_core::git::{said, Failed, Files, Git};
+use prw_core::githost::GitHost;
 use prw_core::GitError;
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
@@ -48,11 +48,11 @@ pub fn require_clean(git: &dyn Git, place: &Path, live: bool) -> Result<(), Chec
 pub struct Checkouts<'a> {
     state: &'a StateDir,
     git: &'a dyn Git,
-    branches: &'a dyn Branches,
+    branches: &'a dyn GitHost,
 }
 
 impl<'a> Checkouts<'a> {
-    pub fn new(state: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+    pub fn new(state: &'a StateDir, git: &'a dyn Git, branches: &'a dyn GitHost) -> Self {
         Self {
             state,
             git,

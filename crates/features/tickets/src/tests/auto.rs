@@ -148,7 +148,7 @@ fn build_by_itself_builds_a_ready_plan_inside_the_working_hours_only() {
 
 #[test]
 fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() {
-    use prw_core::branches::MockBranches;
+    use prw_core::githost::MockGitHost;
 
     let path = std::env::temp_dir().join(format!("prw-auto-branch-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -181,7 +181,7 @@ fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() 
     let morning = clock::parse("2026-11-02T09:00:00Z").unwrap();
     let sessions = MockSessions::new();
     let programs = MockPrograms::new();
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_branches_named()
         .times(1)
@@ -212,9 +212,9 @@ fn plan_by_itself_skips_in_progress_ticket_when_origin_has_a_branch_naming_it() 
 mod plan_by_itself {
     use std::path::PathBuf;
 
-    use prw_core::branches::MockBranches;
     use prw_core::cli::provider::MockProvider;
     use prw_core::git::MockGit;
+    use prw_core::githost::MockGitHost;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
@@ -303,7 +303,7 @@ mod plan_by_itself {
         let morning = clock::parse("2026-11-02T09:01:00Z").unwrap();
 
         let git = git_for_worktrees();
-        let branches = MockBranches::new();
+        let branches = MockGitHost::new();
         let mut sessions = MockSessions::new();
         sessions
             .expect_info()
@@ -398,7 +398,7 @@ mod plan_by_itself {
         let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
 
         let git = git_for_worktrees();
-        let mut branches = MockBranches::new();
+        let mut branches = MockGitHost::new();
         branches.expect_branches_named().returning(|_, key| {
             Ok(match key.as_str() {
                 "PRJ-21" => vec!["feature/prj-21-void".into()],
@@ -470,7 +470,7 @@ mod plan_by_itself {
         let now = clock::parse("2026-11-02T09:02:00Z").unwrap();
 
         let git = git_for_worktrees();
-        let branches = MockBranches::new();
+        let branches = MockGitHost::new();
         let mut sessions = MockSessions::new();
         sessions
             .expect_start()

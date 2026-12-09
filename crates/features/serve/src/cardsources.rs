@@ -44,7 +44,7 @@ impl CardParts for CardSources<'_> {
             state_dir: self.state_dir,
             name: pr.repo(),
             reads: self.parts.host_or(),
-            branches: self.parts.branches_or(),
+            branches: self.parts.host_or(),
             git: self.parts.git_or(),
         }
         .facts(&pr.number().to_string())

@@ -1,5 +1,5 @@
-use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -16,7 +16,7 @@ const WHY: &str = "the rebase stopped in its folder is given up";
 pub struct Blocked<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
-    pub branches: &'a dyn Branches,
+    pub branches: &'a dyn GitHost,
 }
 
 impl Blocked<'_> {

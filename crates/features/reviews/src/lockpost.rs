@@ -1,6 +1,5 @@
 use prw_core::githost::GitHost;
 use prw_core::githost::{ReviewEvent, Standing, Wrote};
-use prw_core::prwrites::PrWrites;
 use prw_store::store::Connection;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrKey;
@@ -13,14 +12,14 @@ use crate::Error;
 pub(crate) struct LockPost<'a> {
     state_dir: &'a StateDir,
     reads: &'a dyn GitHost,
-    writes: &'a dyn PrWrites,
+    writes: &'a dyn GitHost,
 }
 
 impl<'a> LockPost<'a> {
     pub(crate) fn new(
         state_dir: &'a StateDir,
         reads: &'a dyn GitHost,
-        writes: &'a dyn PrWrites,
+        writes: &'a dyn GitHost,
     ) -> Self {
         Self {
             state_dir,

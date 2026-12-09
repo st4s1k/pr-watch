@@ -1,10 +1,10 @@
-use prw_core::branches::Branches;
+use prw_core::githost::GitHost;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 use std::fmt::Write as _;
 
 pub(crate) struct OpenPrs<'a> {
-    pub(crate) branches: &'a dyn Branches,
+    pub(crate) branches: &'a dyn GitHost,
 }
 
 impl OpenPrs<'_> {

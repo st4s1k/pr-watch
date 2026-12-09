@@ -11,6 +11,7 @@ use prw_pr::request::PullRequest;
 use prw_push::fixsession::FixSession;
 use prw_push::nopush::PushedHead;
 use prw_push::predit::Edited;
+use prw_push::reply::LocalPath;
 use prw_push::reword::Reword;
 use prw_sessions::owner::Owner;
 use prw_store::keep;
@@ -304,6 +305,7 @@ impl Of<'_, '_> {
                 )))
             }
         };
+        LocalPath::refuse(reply)?;
         Promise::kept_to(reply, || Ok(reworded || place.holds_work(self.close.git)))?;
         let posted = Comments::say(ctx, self.state_dir, self.key, thread, word, why, reply)?;
         prw_core::log::action(&format!(

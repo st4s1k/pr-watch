@@ -455,3 +455,32 @@ fn a_reply_whose_marker_is_on_github_is_posted_not_sent_again() {
     let state = keep::Replies::on(&world.conn).state(id).unwrap();
     assert_eq!(state, Some(Say::Posted));
 }
+
+#[test]
+fn a_stored_path_reply_is_not_sent_and_a_normal_row_beside_it_is_sent() {
+    let mut world = World::new("path-reply-not-sent");
+    world.pr(KEY, Pr::InReview, picture("aaaa111"));
+    world.reply(KEY, "t-1", "/private/tmp/x/scratchpad/reply-r1.md");
+    world.reply(KEY, "t-2", "Moved the enum.");
+    let written = world.written(KEY);
+    let path_id = written[0].id;
+    let normal_id = written[1].id;
+    world.move_reply(path_id, SayEvent::Due);
+    world.move_reply(normal_id, SayEvent::Due);
+    let reads = quiet_thread();
+    let mut writes = MockPrWrites::new();
+    writes
+        .expect_reply()
+        .withf(|_, _, thread, body| thread == "t-2" && body.contains("Moved the enum."))
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    let repo = world.repo();
+
+    let posted = Post::of(&writes, &reads).due(&mut world.ctx(NOW), &repo, KEY);
+
+    assert_eq!(posted, 1);
+    let path_state = keep::Replies::on(&world.conn).state(path_id).unwrap();
+    assert_eq!(path_state, Some(Say::Due));
+    let normal_state = keep::Replies::on(&world.conn).state(normal_id).unwrap();
+    assert_eq!(normal_state, Some(Say::Posted));
+}

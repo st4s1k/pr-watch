@@ -558,3 +558,87 @@ fn a_hold_from_before_the_note_returns_on_a_new_ask() {
         ["held", "in_review"]
     );
 }
+
+fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
+    let (path, mut conn, reg, state_dir) = your_call_rebase::setup(name, false, true, &[]);
+    if marked {
+        keep::Keep::on(&conn)
+            .note_put(crate::engine::APP_DRAFT, your_call_rebase::KEY, "1")
+            .unwrap();
+    }
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: your_call_rebase::NOW,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    let mut pic = Picture {
+        key: your_call_rebase::KEY.into(),
+        mine: true,
+        flags: crate::picture::PrFlags {
+            draft,
+            ..Default::default()
+        },
+        ..Picture::default()
+    };
+    pic.read_app_draft(ctx.conn);
+    Pictures::of(&[pic]).apply(&mut ctx).unwrap();
+    let state = door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+        .unwrap()
+        .unwrap()
+        .state;
+    let kept = keep::Keep::on(ctx.conn)
+        .note_get(crate::engine::APP_DRAFT, your_call_rebase::KEY)
+        .unwrap()
+        .is_some();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    (state, kept)
+}
+
+#[test]
+fn a_marked_draft_is_first_seen_as_waiting_for_github() {
+    assert_eq!(
+        first_read("marked-draft", true, true),
+        ("waits_for_github".to_string(), true)
+    );
+}
+
+#[test]
+fn a_draft_without_the_mark_is_first_seen_as_a_draft() {
+    assert_eq!(
+        first_read("unmarked-draft", true, false),
+        ("draft".to_string(), false)
+    );
+}
+
+#[test]
+fn a_read_that_is_no_longer_a_draft_clears_the_mark() {
+    assert!(!first_read("left-draft", false, true).1);
+}
+
+#[test]
+fn a_marked_draft_made_ready_on_github_leaves_the_ready_word_owed() {
+    let (path, conn, _, _) = your_call_rebase::setup("ready-owed", false, true, &[]);
+    let kept = keep::Keep::on(&conn);
+    kept.note_put(crate::engine::APP_DRAFT, your_call_rebase::KEY, "1")
+        .unwrap();
+    Picture::end_app_draft(&conn, your_call_rebase::KEY, true).unwrap();
+    let owed = kept
+        .note_get(crate::engine::APP_READY, your_call_rebase::KEY)
+        .unwrap();
+    Picture::end_app_draft(&conn, "orders#7", true).unwrap();
+    let hand = kept.note_get(crate::engine::APP_READY, "orders#7").unwrap();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    assert!(owed.is_some());
+    assert!(hand.is_none());
+}

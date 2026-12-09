@@ -11,7 +11,9 @@ workspace = true
 
 [dependencies]
 prw-action.workspace = true
+prw-cards.workspace = true
 prw-core.workspace = true
+prw-errors.workspace = true
 prw-types.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true

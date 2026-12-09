@@ -101,3 +101,8 @@ Fully automatic, it closes and carries the checks with no ask. Not now keeps the
 with no parent, goes to Pending as before. It applies only to a plan with a `By hand:` part: a subtask owed only by an own-task claim goes to Pending as before. Settings › Tickets › Jira moves has a row "A part by hand is left · a subtask": "Close it, checks to its story" by default, or "Move it as this row" for a team that keeps a subtask open. Why: API-5852,
 API-5853 and API-5993 stayed Pending for days after their PRs merged and the maintainer closed each by hand; the
 maintainer, 2026-12-04: "too much manual intervention".
+
+Then (2026-12-02): "Its PR opens" fires when a ticket's PR is ready on GitHub, not when its draft opens. PR Watch opens a
+ticket's PR as a draft and marks it ready once the private review has nothing left. The ticket's step is "pr" from the
+draft on, but the Jira move and the status comment wait for the ready PR. Why: the team sees no PR, and Jira shows no
+review, before the private review is done (the maintainer, 2026-12-02, topic check-before-pr).

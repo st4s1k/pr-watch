@@ -173,3 +173,39 @@ fn asked_by_hand_reads_timeline() {
         "waits for approval · 1 asked since Dec 3 10:11 · nobody has reviewed yet"
     );
 }
+
+fn draft(app_draft: bool) -> Picture {
+    Picture {
+        flags: prw_pr::picture::PrFlags {
+            draft: true,
+            ..Default::default()
+        },
+        drafter: if app_draft {
+            prw_pr::picture::Drafter::App
+        } else {
+            prw_pr::picture::Drafter::You
+        },
+        ..Picture::default()
+    }
+}
+
+#[test]
+fn a_marked_draft_at_work_has_no_draft_point() {
+    let card = card(Pr::WaitsForGitHub, "", draft(true));
+    assert_eq!(points(&card, 4), Vec::<Value>::new());
+}
+
+#[test]
+fn a_marked_draft_in_your_call_keeps_the_mark_ready_press() {
+    let card = card(Pr::YourCall, "", draft(true));
+    let found = points(&card, 4);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0]["say"], "It is a draft · you");
+    assert_eq!(found[0]["act"], "Mark it ready on GitHub");
+}
+
+#[test]
+fn a_draft_you_opened_keeps_the_mark_ready_press_at_work() {
+    let card = card(Pr::Draft, "", draft(false));
+    assert_eq!(points(&card, 4).len(), 1);
+}

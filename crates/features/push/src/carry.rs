@@ -97,7 +97,7 @@ impl Carry<'_> {
             .iter()
             .filter_map(|one| {
                 let head = one.head.as_ref()?;
-                (one.mine && !one.flags.draft && !one.merged && !one.closed)
+                (one.mine && !one.your_draft() && !one.merged && !one.closed)
                     .then(|| (one.key.clone(), head.to_string(), one.base.clone()))
             })
             .collect();

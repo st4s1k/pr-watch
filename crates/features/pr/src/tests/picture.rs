@@ -497,7 +497,7 @@ fn pre_change_picture_sqlite_rows_roundtrip_ticket() {
 fn opened_stores_a_typed_ticket_key_on_the_new_picture() {
     let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let ticket: TicketKey = "PRJ-1".parse().unwrap();
-    Picture::opened(&mut conn, "orders#42", &ticket, 100).unwrap();
+    Picture::opened(&mut conn, "orders#42", &ticket, 100, false).unwrap();
     let saved = Picture::kept(&conn, "orders#42").unwrap();
     assert!(saved.mine);
     assert_eq!(saved.key, "orders#42");

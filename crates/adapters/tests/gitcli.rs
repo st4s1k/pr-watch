@@ -597,6 +597,28 @@ fn a_trial_merge_names_its_tree_and_only_the_files_in_conflict() {
 }
 
 #[test]
+fn a_trial_merge_sees_a_conflict_beside_a_folder_both_sides_changed() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    std::fs::create_dir_all(work.join("o")).expect("a folder");
+    repos.commit(&work, "o/one.txt", "one\n");
+    let base = repos.commit(&work, "o/two.txt", "one\n");
+    repos.commit(&work, "a.txt", "main's line\n");
+    let main = repos.commit(&work, "o/one.txt", "two\n");
+    repos.run(&work, &["checkout", "--quiet", "-b", "pr", base.as_str()]);
+    repos.commit(&work, "a.txt", "the PR's line\n");
+    let head = repos.commit(&work, "o/two.txt", "two\n");
+    assert!(matches!(
+        git.merges(&work, main.as_str(), head.as_str()),
+        Ok(false)
+    ));
+    assert!(matches!(
+        git.merges(&work, base.as_str(), main.as_str()),
+        Ok(true)
+    ));
+}
+
+#[test]
 fn the_diff_of_one_path_between_two_commits_holds_only_that_path() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

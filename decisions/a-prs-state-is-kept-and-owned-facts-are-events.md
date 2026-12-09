@@ -71,6 +71,10 @@ after their 55 to 70 awake minutes. The owner's life is read from the session re
 for Fixing came from one cause, a gone owner left the card to its limit (dig of 2026-12-02). The dev chat's pick; the
 maintainer took it without going through the reasons, being busy (2026-12-02).
 
+Then (2026-12-09, topic rebase-after-lost-lease): In review's owner is a review pass. Your own PR at In review with no pass
+active or coming follows the picture after two checks. Why: ops#310 stayed at In review after a lost lease, because auto
+review is off for ops and no review was coming. The maintainer said yes on 2026-12-09.
+
 Then (2026-12-02, topic check-before-pr): a draft PR Watch opened is owned by the app until the app marks it ready. It
 enters by the open-PR rows (SeenOpen, SeenReviewed) and goes through the review and fix states as an open PR of yours
 does; a keep note `app-draft` marks it and no row is added. A draft you opened stays yours in Draft. The note ends when

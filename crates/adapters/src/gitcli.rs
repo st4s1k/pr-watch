@@ -468,7 +468,17 @@ impl Git for GitCli {
 
     fn merges(&self, dir: &Path, base: &str, head: &str) -> Result<bool, GitError> {
         let out = self
-            .command(dir, &["merge-tree", "--write-tree", "--quiet", base, head])
+            .command(
+                dir,
+                &[
+                    "merge-tree",
+                    "--write-tree",
+                    "--name-only",
+                    "--no-messages",
+                    base,
+                    head,
+                ],
+            )
             .output()
             .map_err(GitError::GitNotRun)?;
         match out.status.code() {

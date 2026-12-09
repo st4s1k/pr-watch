@@ -358,3 +358,16 @@ fn fixed_on_a_message_ask_is_taken_when_the_head_message_moved() {
         Some("fixed: reworded in the head")
     );
 }
+
+#[test]
+fn settled_with_a_file_path_as_the_reply_is_refused() {
+    let mut world = World::holding("settled-path", Pr::Fixing, commented());
+    let refused = fixed_in(&mut world, true, "/private/tmp/x/scratchpad/reply-r1.md").unwrap_err();
+    assert!(
+        refused.line.contains("--reply \"$(cat <file>)\""),
+        "{}",
+        refused.line
+    );
+    assert!(!drafted(&world));
+    assert_eq!(world.said("t-1"), None);
+}

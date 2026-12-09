@@ -7,6 +7,7 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::{ItemRow, PrItem};
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
+use prw_push::reply::LocalPath;
 use prw_push::reword::Reword;
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
@@ -148,6 +149,7 @@ impl Items {
             return Err(refused(GONE));
         }
         let reworded = Reword(&pr.to_string()).kept(ctx)?.is_some();
+        LocalPath::refuse(Some(text))?;
         Promise::kept_to(Some(text), || Ok(reworded))?;
         prw_push::reply::ReplyDraft::write(ctx, pr, id, text)
     }

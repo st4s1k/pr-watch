@@ -13,6 +13,7 @@ use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 
+use crate::reply::LocalPath;
 use crate::reread::{self, Refusal};
 use crate::Error;
 
@@ -70,6 +71,10 @@ impl<'a> Post<'a> {
         let before = replies.state(reply.id)?;
         if !replies.claim(ctx.reg, reply.id, ctx.now)? {
             return Ok(Sent::Taken);
+        }
+        if let Err(why) = LocalPath::refuse(Some(&reply.body)) {
+            Self::answered(ctx, reply, SayEvent::Unreached, &why.line)?;
+            return Ok(Sent::Failed(why.line));
         }
         let sent = self.send(ctx, repo, key, reply);
         if let Err(why) = &sent {
@@ -177,7 +182,9 @@ impl<'a> Post<'a> {
                 Sent::Held(why) => log::action(&format!("{key}: a reply waits: {why}")),
                 Sent::Failed(why) => {
                     log::action(&format!("{key}: a reply waits: {why}"));
-                    break;
+                    if !LocalPath::of(&reply.body) {
+                        break;
+                    }
                 }
             }
         }

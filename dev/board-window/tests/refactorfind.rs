@@ -1,9 +1,10 @@
 use prw_dev::cmds::refactorfind::{
-    find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, slow_of, unused_of,
-    worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
+    find_item, finder_pass, functions_of, lints_of, read_answer, shape_of, slow_of, spans_of,
+    unused_of, worst_crates, worst_first, FinderWorld, Kind, Measure, CLIPPY_ARGS, MOST_ITEMS,
 };
 use prw_dev::reader::jobclock::{DAY, WEEK};
 use prw_dev::session::End;
+use prw_dev::ship::prw::Prw;
 
 struct Made {
     queued: usize,
@@ -391,6 +392,51 @@ fn the_measures_take_turns_by_kind() {
     assert_eq!(names, ["f1", "s1", "t1", "f2", "t2", "t3"]);
 }
 
+fn kept_day() -> serde_json::Value {
+    serde_json::json!({
+        "day": "2026-12-08",
+        "spans": [
+            {"span": "check.round", "p95_ms": 175900.0, "budget_ms": 120000.0},
+            {"span": "github.call", "p95_ms": 900.0, "budget_ms": 10000.0},
+            {"span": "window.lag", "p95_ms": 3000.0, "budget_ms": null},
+            {"span": "queue.step", "p95_ms": 9000.0, "budget_ms": 5000.0}
+        ],
+        "slowest": []
+    })
+}
+
+#[test]
+fn spans_of_gives_the_ms_over_budget_at_p95() {
+    let got: Vec<(String, u64)> = spans_of(&kept_day(), "2026-12-07")
+        .into_iter()
+        .map(|m| (m.what, m.number))
+        .collect();
+    assert_eq!(
+        got,
+        [
+            ("check.round".to_string(), 55900),
+            ("queue.step".to_string(), 4000)
+        ],
+        "a span under its budget and a span with none give nothing"
+    );
+}
+
+#[test]
+fn spans_of_skips_a_day_already_read() {
+    assert_eq!(spans_of(&kept_day(), "2026-12-08"), []);
+    let none = serde_json::json!({"day": null, "spans": [], "slowest": []});
+    assert_eq!(spans_of(&none, ""), []);
+}
+
+#[test]
+fn a_span_item_names_its_ms() {
+    let found = measure(Kind::Span, "check.round", 55900);
+    let (name, title, text) = find_item(&found, "2026-12-09").unwrap();
+    assert_eq!(name, "refactor-find-span-check-round");
+    assert_eq!(title, "Make the span check.round faster.");
+    assert!(text.contains("55900 ms saved at p95"), "{text}");
+}
+
 fn block(lane: &str, name: &str, gain: &str) -> String {
     format!(
         "ITEM {lane} {name}\n**Cut {name}.** *(S · refactor)* In crates/core/src/big.rs:10.\nGain: {gain}\n\
@@ -603,4 +649,18 @@ fn the_finder_turns_on_each_function_lint_it_measures() {
             "{lint} is not turned on: {CLIPPY_ARGS:?}"
         );
     }
+}
+
+#[test]
+fn what_prw_logs_spans_prints_is_read_by_the_finder() {
+    let printed = r#"{"version":1,"day":"2026-12-08","spans":[{"span":"check.round","count":268,"p95_ms":175900.0,"max_ms":1883000.0,"over":200,"budget_ms":120000.0}],"slowest":[]}"#;
+    let day = Prw::read_of("prw logs spans --json", Some(0), &[0], printed, "").expect("read");
+    let got: Vec<(String, u64)> = spans_of(&day, "2026-12-07")
+        .into_iter()
+        .map(|m| (m.what, m.number))
+        .collect();
+    assert_eq!(got, [("check.round".to_string(), 55900)]);
+
+    let bare = printed.replacen("\"version\":1,", "", 1);
+    assert!(Prw::read_of("prw logs spans --json", Some(0), &[0], &bare, "").is_err());
 }

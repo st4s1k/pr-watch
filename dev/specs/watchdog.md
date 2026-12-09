@@ -175,7 +175,8 @@ in queue.log, and the watchdog tries again in 2 min.
 The watchdog starts `prw-dev run refactor-find` once a day (`state/.watchdog-finder` keeps when) in tmux `pr-watch-finder`
 (the maintainer, 2026-11-08 00:32, "go!" to the rename item that names it). `board-window/src/cmds/refactorfind.rs` does nothing while the
 Refactor lane holds 3 items. Under 3, it fills the lane to 3 S items (a lane with 2 gets 1). Each item names its gain as a number.
-It reads seven measures and they take turns, the worst of each first.
+It reads eight measures and they take turns, the worst of each first.
+- The spans over their budget at p95, from `prw logs spans --json`: the day the daily rotation kept from `logs/spans.log`, read once (`state/.finder-spans-day` keeps which), never the archive. The number is the ms over the budget. A span with no budget gives no item, and the pass opens no bug.
 - Long functions and complex functions, from clippy.
 - The shape guard's strays per crate, from `code_shape.json`.
 - Unused dependencies per crate, from cargo machete.

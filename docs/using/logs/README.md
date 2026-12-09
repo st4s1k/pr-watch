@@ -30,6 +30,8 @@ Events and Errors:
 
 The Support bundle holds `logs/*.log` and `errors.json`.
 
+`spans.log` in the same folder notes how long each GitHub and Jira call, check round, session start and end, queue step and slow window frame took, one line each. It is kept like every log, for [Keep logs for](../../configuration/general/README.md#keep-logs-for-days) days, and nothing in it leaves the Mac. A span that runs over its limit shows as one warning in Errors.
+
 In a terminal: `prw events --follow`, `prw logs open events|actions`.
 
 ## In the new window

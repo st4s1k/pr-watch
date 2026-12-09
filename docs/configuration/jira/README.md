@@ -33,8 +33,6 @@ Make one on Atlassian's token page, which "Create a token ↗" opens. The page n
 - Save beside the token keeps the email and token in `~/.config/jira/credentials`, readable only by you. It asks Jira
   nothing. An empty box keeps the saved token.
 
-Test and Save work only on the computer itself, not from your phone.
-
 ### Jira team
 
 Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others' (another team's

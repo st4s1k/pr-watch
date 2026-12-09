@@ -14,7 +14,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 
 - Each automatic move names its switch, such as Plan, Build, Auto-fix or Auto-merge. With the switch off, the state waits for you.
 - Paused, from any state, back where it was after: outside the working hours (automatic moves only), a usage limit, or the network down. A session that crashed is restarted once, then stopped. A push refused because someone pushed meanwhile goes back to In review.
-- A state that waits for you reminds you once after 4 hours, on the card and on your phone.
+- A state that waits for you reminds you once after 4 hours, on the card.
 - Chat: from any state you can write to the ticket's session. An ended session resumes in the same conversation. Its answer decides the move. Only an answer: no move. The plan changes: back to Planning. The open PR needs a change: Reworking. A new ticket is needed: a card for it.
 - One job holds the branch at a time, in this order: conflict, rebase, fixes, check, push.
 

@@ -423,6 +423,10 @@ fn a_new_key_reaches_the_storys_running_session_once_when_the_asker_ended() {
     let made = post(&server, "/api/newticket/create", &json!({"chat": chat_id}));
     assert_eq!(made["ok"], true, "{made}");
     let needle = "is created for your ask";
+    assert!(
+        common::wait(|| typed_lines(&w, needle) >= 1),
+        "the story's running session hears it"
+    );
     assert_eq!(
         typed_lines(&w, needle),
         1,

@@ -169,3 +169,27 @@ fn a_lent_rebase_passes_in_its_folder_and_no_other_command_does() {
     assert!(matches!(lent, Ok(Pass::Lent)), "the hand's own command");
     assert!(other.is_err(), "no other command");
 }
+
+#[test]
+fn a_fix_session_reads_the_history_of_a_clone_it_may_read_and_writes_nowhere_in_it() {
+    let (s, folder) = world();
+    let clone = "/opt/prw-clone".to_string();
+    let limits = serde_json::json!({
+        "kind": "fix",
+        "folders": [folder],
+        "read": [clone],
+        "jira_keys": [""],
+    })
+    .to_string();
+    for read in ["git log", "git show", "git blame README.md"] {
+        let out = bash(&s, &limits, &clone, read);
+        assert_eq!(out.code, 0, "{read}: {}", out.err);
+    }
+    for write in ["git add README.md", "git checkout -- README.md"] {
+        let out = bash(&s, &limits, &clone, write);
+        assert!(refused(&out), "{write}: {} {}", out.code, out.err);
+    }
+    let file = format!("{clone}/note.txt");
+    let write = pass(&s, &limits, &clone, &format!("touch {file}"));
+    assert!(write.is_err(), "touch in a read-only clone");
+}

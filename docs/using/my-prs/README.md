@@ -422,7 +422,9 @@ never before.
 - Your session then says what it did with each comment, as with a finding: under the comment, *"fixed, staged"*
   (green; *"fixed, pushed 4a1b2c3"* once the push **Auto-push** asked for carried it, *"· replied"* once its reply is
   up), *"your call"* (amber: the card shows **needs your call**, and it counts in **Needs you**, the panel and the
-  menu bar) or *"not changed"*, each with why. A fix goes to the review, which reads your local work again;
+  menu bar) or *"not changed"*, each with why. A teammate's question is answered from facts first (the code, `git log`,
+  `git blame` and your clones in `~/Workspace`, read only), with the reply naming where the fact was found; *"your
+  call"* is only for a choice. A fix goes to the review, which reads your local work again;
   **Auto-push** waits for every open comment as for every finding, then PR Watch pushes their fixes together.
 - A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
   your session what to do, and its next word replaces the call. A teammate's comment your session had not seen when

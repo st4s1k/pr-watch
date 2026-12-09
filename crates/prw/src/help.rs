@@ -1,5 +1,5 @@
-use prw_action::action::Word;
-use prw_types::failure::{usage, Reply};
+use prw_action::action::{Action, Word};
+use prw_types::failure::{usage, Failure, Reply};
 
 use crate::settingswords::SettingsWords;
 
@@ -45,6 +45,13 @@ impl Help<'_> {
             self.words.join(" "),
             listed.join(", ")
         )
+    }
+
+    pub fn refused(&self) -> Failure {
+        match self.words.first().and_then(|first| Word::parse(first)) {
+            Some(word) if word.listed() => Action::not_written(word),
+            _ => usage(self.unknown()),
+        }
     }
 
     pub fn answer(&self) -> Reply {

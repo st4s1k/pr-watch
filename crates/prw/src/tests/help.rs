@@ -79,3 +79,69 @@ fn a_chat_s_help_says_what_its_words_do_and_names_no_word_list() {
     .unwrap();
     assert!(!said.contains("prw guard words"), "{said}");
 }
+
+#[test]
+fn a_bare_sessions_start_prints_its_form_as_a_usage_failure() {
+    let failure = Help {
+        words: &["sessions", "start"],
+    }
+    .refused();
+    assert_eq!(failure.code, 2, "{}", failure.line);
+    assert!(
+        failure.line.contains("sessions start <kind>"),
+        "{}",
+        failure.line
+    );
+    assert!(
+        !failure.line.contains("is not a word of prw"),
+        "{}",
+        failure.line
+    );
+}
+
+#[test]
+fn a_bare_sessions_restart_prints_its_form() {
+    let failure = Help {
+        words: &["sessions", "restart"],
+    }
+    .refused();
+    assert!(failure.line.contains("<id> <text>"), "{}", failure.line);
+}
+
+#[test]
+fn every_listed_word_run_bare_without_its_arguments_prints_its_form() {
+    let args = prw_action::wire::Args::parse(&[]).expect("no flags");
+    for word in Word::ALL.iter().filter(|word| word.listed()) {
+        let words = [word.as_str()];
+        if prw_action::action::Action::parse(&words, &args).is_some() {
+            continue;
+        }
+        let failure = Help { words: &words }.refused();
+        assert!(
+            !failure.line.contains("is not a word of prw"),
+            "prw {word} has no form: {}",
+            failure.line
+        );
+        assert!(
+            failure.line.contains(&format!("`prw {word} ")),
+            "prw {word} has no form: {}",
+            failure.line
+        );
+    }
+}
+
+#[test]
+fn a_word_that_does_not_exist_is_still_not_a_word_of_prw() {
+    let failure = Help {
+        words: &["nope", "start"],
+    }
+    .refused();
+    assert_eq!(failure.code, 2);
+    assert!(
+        failure
+            .line
+            .starts_with("nope start is not a word of prw: "),
+        "{}",
+        failure.line
+    );
+}

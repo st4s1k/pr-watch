@@ -1,5 +1,6 @@
 use super::*;
 use crate::options::Pass;
+use crate::Instructions;
 use prw_core::cli::provider::MockProvider;
 use prw_core::cli::Cli;
 use prw_core::notifier::MockNotifier;
@@ -1455,4 +1456,82 @@ fn a_fix_session_reads_its_story_work_folder_only_and_never_tickets_dir() {
         "folders: {folders:?}"
     );
     drop(std::fs::remove_dir_all(&dir));
+}
+
+fn plan_job(world: &SessionWorld) -> Job<'static> {
+    let skill = world.dir.join("release/skills/prw-pr-implement");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: prw-pr-implement\n---\nbody\n",
+    )
+    .unwrap();
+    let work_dir = world.dir.join("work");
+    Job {
+        kind: Kind::Plan,
+        repo: "orders",
+        pr: "",
+        ticket: "PRJ-1",
+        folder: Some(work_dir),
+        input: "run",
+        short: false,
+        pass: Pass::Full,
+        model: None,
+    }
+}
+
+#[test]
+fn a_plan_job_gets_its_steps_page() {
+    let world = SessionWorld::new("plan-page");
+    let mut sessions = MockSessions::new();
+    let flag = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = flag.clone();
+    sessions
+        .expect_start()
+        .once()
+        .returning(move |_, _, _, command| {
+            seen.lock().unwrap().extend(command.iter().cloned());
+            Ok(())
+        });
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    launcher.start(&plan_job(&world)).unwrap();
+    let command = flag.lock().unwrap().clone();
+    let at = command
+        .iter()
+        .position(|one| one == "--append-system-prompt-file")
+        .expect("the page flag");
+    let page = std::fs::read_to_string(&command[at + 1]).unwrap();
+    assert!(page.starts_with("# Your step's page"), "{page}");
+    assert!(command[at + 1].contains("/instructions/pages/build-plan-orders.md"));
+}
+
+#[test]
+fn a_gone_piece_starts_no_session() {
+    let world = SessionWorld::new("gone-piece");
+    Instructions {
+        state_dir: &world.state,
+    }
+    .add(&json!({"kind": "text", "where": "", "value": "Be brief"}))
+    .unwrap();
+    std::fs::remove_file(world.state.join("instructions/be-brief.md")).unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let err = launcher.start(&plan_job(&world)).unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "Could not start: your layer is gone: text be-brief"
+    );
+    let conn = prw_store::store::open(&world.state.db()).unwrap();
+    assert!(Record::live(&conn).unwrap().is_empty());
 }

@@ -324,8 +324,19 @@ mod start {
         .unwrap();
     }
 
-    fn skills_path(work: &std::path::Path) -> String {
-        work.join("skills.md").display().to_string()
+    fn page_of(launched: &Value) -> (String, String) {
+        let args: Vec<&str> = launched["args"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(Value::as_str)
+            .collect();
+        let at = args
+            .iter()
+            .position(|one| *one == "--append-system-prompt-file")
+            .unwrap_or_else(|| panic!("the launch gives no page: {args:?}"));
+        let path = args[at + 1].to_string();
+        (std::fs::read_to_string(&path).unwrap(), path)
     }
 
     fn first_prompt(settings: Value) -> String {
@@ -349,9 +360,8 @@ mod start {
     }
 
     #[test]
-    fn a_start_writes_your_instructions_and_skills_into_the_tickets_folder_and_loads_the_skills() {
+    fn a_start_writes_the_steps_page_with_your_pieces_and_the_launch_loads_it() {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the gift flag to orders")]);
-        skill(&w, "prw-pr-implement");
         skill(&w, "my-style");
         let rules = w.s.state().join("instructions");
         std::fs::create_dir_all(&rules).unwrap();
@@ -367,45 +377,24 @@ mod start {
         let server = serve(&w, "t");
         let started = post(&server, "/api/tickets/start", &json!({"key": "PRJ-2121"}));
         assert_eq!(started["ok"], true, "{started}");
-        let work = w.s.state().join("tickets/PRJ-2121");
-        let args = w.launched("t")["args"].to_string();
-        let missing: Vec<&str> = [
-            (work.join("instructions.md").is_file(), "instructions.md"),
-            (work.join("skills.md").is_file(), "skills.md"),
-            (
-                args.contains("--append-system-prompt-file"),
-                "--append-system-prompt-file",
-            ),
+        let (page, path) = page_of(&w.launched("t"));
+        assert!(path.contains("/instructions/pages/build-plan-"), "{path}");
+        let at: Vec<usize> = [
+            "## Skill: prw-pr-implement",
+            "## Append 1, Every repo: their text\n\nUse AssertJ",
+            "## Skill: my-style",
+            "Be my-style.",
+            "## Append 3, Every repo: their text\n\nAsk the story first",
         ]
         .iter()
-        .filter(|(there, _)| !there)
-        .map(|(_, what)| *what)
+        .map(|mark| {
+            page.find(mark)
+                .unwrap_or_else(|| panic!("{mark} in {page}"))
+        })
         .collect();
-        assert!(missing.is_empty(), "a start leaves out {missing:?}");
-        let read = |name: &str| std::fs::read_to_string(work.join(name)).unwrap();
-        let (page, shared, skills) = (
-            read("instructions.md"),
-            read("instructions-shared.md"),
-            read("skills.md"),
-        );
-        assert!(
-            page.contains("1. Every repo: their text\n\nUse AssertJ"),
-            "{page}"
-        );
-        assert!(page.contains("3. Every repo: their text\n\nAsk the story first"));
-        assert!(
-            shared.contains("Use AssertJ") && !shared.contains("Ask the story first"),
-            "the private reviews read no text for the story's session alone: {shared}"
-        );
-        assert!(
-            skills.contains("## Skill: prw-pr-implement")
-                && skills.contains("Be prw-pr-implement.")
-        );
-        assert!(skills.contains("## Skill: my-style") && skills.contains("Be my-style."));
-        assert!(
-            args.contains(&skills_path(&work)),
-            "the launch gives skills.md: {args}"
-        );
+        assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{page}");
+        let work = w.s.state().join("tickets/PRJ-2121");
+        assert!(!work.join("skills.md").exists() && !work.join("instructions.md").exists());
         server.stop();
     }
 
@@ -5178,12 +5167,13 @@ mod tickets_work {
             "{first}"
         );
         assert!(first.contains("Repo: orders"), "{first}");
-        let page = w.s.state().join("tickets/PRJ-2121/instructions.md");
         assert!(
-            first.contains(&page.display().to_string()),
-            "the prompt names the page: {first}"
+            first.contains("Your step's page is in your system prompt: follow it."),
+            "the prompt points to the page: {first}"
         );
-        let rules = std::fs::read_to_string(&page).unwrap();
+        let rules =
+            std::fs::read_to_string(w.s.state().join("instructions/pages/build-plan-orders.md"))
+                .unwrap();
         assert!(rules.contains("Use AssertJ"), "{rules}");
         assert!(!rules.contains("Ops only"), "{rules}");
         let claude = session["claude"].clone();

@@ -1,0 +1,189 @@
+use super::*;
+use serde_json::json;
+
+struct Home {
+    path: PathBuf,
+    state_dir: StateDir,
+}
+
+impl Home {
+    #[allow(clippy::disallowed_methods)]
+    fn new(name: &str) -> Home {
+        let path = std::env::temp_dir().join(format!("prw-compose-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&path);
+        std::fs::create_dir_all(&path).unwrap();
+        std::env::set_var("HOME", &path);
+        let state_dir = StateDir::new(path.join("state"));
+        std::fs::create_dir_all(path.join("state")).unwrap();
+        std::fs::write(
+            state_dir.config(),
+            json!({"me": "me", "repos": [{"repo": "acme/api", "name": "api"}]}).to_string(),
+        )
+        .unwrap();
+        Home { path, state_dir }
+    }
+
+    fn plant(&self, folder: PathBuf, name: &str, body: &str) {
+        let folder = folder.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(
+            folder.join("SKILL.md"),
+            format!("---\nname: {name}\n---\n{body}\n"),
+        )
+        .unwrap();
+    }
+
+    fn shipped(&self, name: &str, body: &str) {
+        self.plant(self.state_dir.join("skills"), name, body);
+    }
+
+    fn yours(&self, name: &str, body: &str) {
+        self.plant(self.path.join(".claude/skills"), name, body);
+    }
+
+    fn instructions(&self) -> Instructions<'_> {
+        Instructions {
+            state_dir: &self.state_dir,
+        }
+    }
+
+    fn add(&self, asked: Value) {
+        self.instructions().add(&asked).unwrap();
+    }
+
+    fn compose(&self, kind: Kind, step: Step, repo: &'static str) -> Compose<'_> {
+        Compose {
+            state_dir: &self.state_dir,
+            kind,
+            step,
+            repo,
+        }
+    }
+
+    fn page(&self, repo: &'static str) -> String {
+        self.compose(Kind::Plan, Step::Build, repo)
+            .page(None)
+            .unwrap()
+    }
+}
+
+impl Drop for Home {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
+}
+
+fn order(page: &str, marks: &[&str]) -> Vec<usize> {
+    marks
+        .iter()
+        .map(|mark| {
+            page.find(mark)
+                .unwrap_or_else(|| panic!("{mark} in {page}"))
+        })
+        .collect()
+}
+
+#[test]
+fn the_page_holds_the_main_then_every_repos_appends_then_the_repos_own() {
+    let home = Home::new("order");
+    home.shipped("prw-pr-implement", "DEFAULT-MAIN");
+    home.yours("team-rules", "TEAM-SKILL");
+    home.add(json!({"kind": "text", "where": "api", "value": "OWN-TEXT"}));
+    home.add(json!({"kind": "text", "where": "", "value": "EVERY-TEXT"}));
+    home.add(json!({"kind": "skill", "where": "", "value": "team-rules"}));
+    home.add(json!({"kind": "text", "where": "", "value": "FIX-TEXT", "step": "fix"}));
+    let page = home.page("api");
+    let at = order(
+        &page,
+        &[
+            "# Your step's page",
+            "DEFAULT-MAIN",
+            "EVERY-TEXT",
+            "TEAM-SKILL",
+            "OWN-TEXT",
+        ],
+    );
+    assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{page}");
+    assert!(!page.contains("FIX-TEXT"), "{page}");
+    assert!(page.contains("## Skill: team-rules"), "{page}");
+}
+
+#[test]
+fn a_users_main_stands_where_the_default_stood_and_its_removal_returns_the_default() {
+    let home = Home::new("main");
+    home.shipped("prw-pr-implement", "DEFAULT-MAIN");
+    home.add(json!({"kind": "text", "where": "", "value": "AN-APPEND"}));
+    home.add(json!({"kind": "text", "where": "", "value": "YOUR-MAIN", "mode": "main"}));
+    let replaced = home.page("api");
+    let id = home.instructions().pieces(Step::Build, "api").main.unwrap()["id"].clone();
+    home.instructions().remove(&json!({"id": id})).unwrap();
+    let back = home.page("api");
+    assert!(!replaced.contains("DEFAULT-MAIN"), "{replaced}");
+    let at = order(&replaced, &["# Your step's page", "YOUR-MAIN", "AN-APPEND"]);
+    assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{replaced}");
+    let at = order(&back, &["DEFAULT-MAIN", "AN-APPEND"]);
+    assert!(at[0] < at[1], "{back}");
+    assert!(!back.contains("YOUR-MAIN"), "{back}");
+}
+
+#[test]
+fn a_missing_piece_refuses_with_its_name() {
+    let home = Home::new("gone");
+    home.yours("team-rules", "TEAM-SKILL");
+    let rules = home.path.join("rules.md");
+    std::fs::write(&rules, "be kind").unwrap();
+    home.add(json!({"kind": "skill", "where": "", "value": "team-rules", "step": "fix"}));
+    home.add(
+        json!({"kind": "file", "where": "", "value": rules.display().to_string(), "step": "check"}),
+    );
+    home.add(json!({"kind": "text", "where": "", "value": "Be brief", "step": "conflict"}));
+    std::fs::remove_dir_all(home.path.join(".claude/skills/team-rules")).unwrap();
+    std::fs::remove_file(&rules).unwrap();
+    std::fs::remove_file(home.state_dir.join("instructions/be-brief.md")).unwrap();
+    let said: Vec<String> = [
+        (Kind::Fix, Step::Fix),
+        (Kind::Check, Step::Check),
+        (Kind::Conflict, Step::Conflict),
+    ]
+    .into_iter()
+    .map(|(kind, step)| {
+        home.compose(kind, step, "api")
+            .write()
+            .unwrap_err()
+            .to_string()
+    })
+    .collect();
+    assert_eq!(
+        said,
+        [
+            "Could not start: your layer is gone: skill team-rules".to_string(),
+            format!(
+                "Could not start: your layer is gone: file {}",
+                rules.display()
+            ),
+            "Could not start: your layer is gone: text be-brief".to_string(),
+        ]
+    );
+    assert!(!home.state_dir.join("instructions/pages").exists());
+}
+
+#[test]
+fn writing_the_page_records_what_was_seen() {
+    let home = Home::new("seen");
+    let rules = home.path.join("rules.md");
+    std::fs::write(&rules, "be kind").unwrap();
+    home.add(json!({"kind": "file", "where": "", "value": rules.display().to_string()}));
+    let changed = |home: &Home| home.instructions().listed()["items"][0]["changed"].clone();
+    let compose = home.compose(Kind::Build, Step::Build, "api");
+    compose.write().unwrap();
+    let after_start = changed(&home);
+    std::fs::write(&rules, "be kinder").unwrap();
+    let after_edit = changed(&home);
+    let file = compose.write().unwrap();
+    let after_next = changed(&home);
+    assert_eq!(
+        (after_start, after_edit, after_next),
+        (json!(false), json!(true), json!(false))
+    );
+    assert!(std::fs::read_to_string(file).unwrap().contains("be kinder"));
+}

@@ -159,7 +159,7 @@ impl SessionFolder {
         }
     }
 
-    fn skill_source(state_dir: &StateDir, skill: &str) -> Option<PathBuf> {
+    pub(crate) fn skill_source(state_dir: &StateDir, skill: &str) -> Option<PathBuf> {
         let mut candidates = Vec::new();
         if paths::SESSION_ONLY.contains(&skill) {
             candidates.push(state_dir.session_skills().join("skills").join(skill));

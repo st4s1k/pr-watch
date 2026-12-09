@@ -21,7 +21,6 @@ use serde_json::{json, Value};
 use crate::pick::RepoPick;
 use crate::prs::Pr;
 use crate::read;
-use crate::startfiles::StartFiles;
 use crate::steps::Steps;
 use crate::ticket::Ticket;
 
@@ -153,14 +152,7 @@ impl Work {
         })
     }
 
-    fn brief(
-        &self,
-        row: &Value,
-        state_dir: &StateDir,
-        conn: &Db,
-        at_plan: bool,
-        rules: &str,
-    ) -> String {
+    fn brief(&self, row: &Value, state_dir: &StateDir, conn: &Db, at_plan: bool) -> String {
         let (key, title) = (
             row["key"].as_str().unwrap_or(""),
             row["title"].as_str().unwrap_or(""),
@@ -200,10 +192,6 @@ impl Work {
         if let Some(told) = Steps::of(state_dir, conn, key).told() {
             let _ = writeln!(text, "{told}");
         }
-        if !rules.is_empty() {
-            text.push_str(rules);
-            text.push('\n');
-        }
         text
     }
 
@@ -223,12 +211,7 @@ impl Work {
             folder: folder.clone(),
             why,
         })?;
-        let rules = StartFiles {
-            state_dir,
-            repo: &self.repo,
-        }
-        .write(&folder)?;
-        let input = self.brief(row, state_dir, conn, at_plan, &rules);
+        let input = self.brief(row, state_dir, conn, at_plan);
         let job = Job {
             kind: Kind::Plan,
             repo: &self.repo,

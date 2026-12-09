@@ -49,6 +49,8 @@ pub enum Error {
     SkillMissing(String),
     #[error("{0}")]
     Held(String),
+    #[error(transparent)]
+    Instructions(#[from] crate::InstructionsError),
 }
 
 impl From<prw_types::failure::Failure> for Error {

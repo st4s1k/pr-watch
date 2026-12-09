@@ -459,6 +459,13 @@ impl<'a> Launcher<'a> {
             Record::set_state(conn, &session.id, Session::Ended)?;
             return Err(why);
         }
+        match job.page(state_dir) {
+            Ok(page) => options.system = page,
+            Err(why) => {
+                Record::set_state(conn, &session.id, Session::Ended)?;
+                return Err(why.into());
+            }
+        }
         if args.resume {
             if let Some(ref host) = session.host {
                 self.end().wait_gone(host, Duration::from_secs(5));

@@ -74,7 +74,6 @@ mod say;
 mod shell;
 mod stage;
 mod standing;
-mod startfiles;
 mod statuses;
 mod statusfolds;
 mod stay;

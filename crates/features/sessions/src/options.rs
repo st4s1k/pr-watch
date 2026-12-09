@@ -9,10 +9,15 @@ use std::path::PathBuf;
 use prw_core::session::Kind;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use prw_types::ticketkey::TicketKey;
 use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
+use crate::compose::Compose;
 use crate::keepgoing::{self, Nudges};
+use crate::InstructionsError;
+use prw_guard::Step;
+use std::fmt::Write;
+
+const PAGE: &str = "Your step's page is in your system prompt: follow it.";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Pass {
@@ -93,6 +98,27 @@ impl Job<'_> {
         }
     }
 
+    pub fn step(&self) -> Option<Step> {
+        self.kind
+            .on_ticket()
+            .then(|| Step::of(self.kind, false))
+            .flatten()
+    }
+
+    pub fn page(&self, state_dir: &StateDir) -> Result<Option<PathBuf>, InstructionsError> {
+        self.step()
+            .map(|step| {
+                Compose {
+                    state_dir,
+                    kind: self.kind,
+                    step,
+                    repo: self.repo,
+                }
+                .write()
+            })
+            .transpose()
+    }
+
     pub fn name(&self) -> String {
         let repo = self.repo.to_lowercase();
         let ticket = self.ticket.replace('@', "-");
@@ -139,29 +165,25 @@ impl Options {
         }
     }
 
-    fn skills_file(job: &Job, state_dir: &StateDir) -> Option<PathBuf> {
-        if !matches!(job.kind, Kind::Plan | Kind::Build | Kind::Local) {
-            return None;
-        }
-        let (ticket, repo) = TicketKey::parse_unit(job.ticket).ok()?;
-        let file = state_dir.ticket_work(&ticket).join("skills.md");
-        (repo.is_none() && file.is_file()).then_some(file)
-    }
-
     fn first_prompt(job: &Job, task: &str, cli: Cli) -> String {
         let subject = [job.pr_key(), job.ticket.to_string(), job.repo.to_string()]
             .into_iter()
             .find(|subject| !subject.is_empty())
             .unwrap_or_else(|| "the work PR Watch names".into());
-        let skill = cli.provider().info().skill_name(
-            prw_guard::spec(job.kind)
-                .skills
-                .first()
-                .copied()
-                .unwrap_or("prw-writing-std"),
-        );
-        let mut prompt =
-            format!("PR Watch started this session to {task} {subject}. Use the {skill} skill.\n");
+        let mut prompt = format!("PR Watch started this session to {task} {subject}. ");
+        if job.step().is_some() {
+            prompt.push_str(PAGE);
+        } else {
+            let skill = cli.provider().info().skill_name(
+                prw_guard::spec(job.kind)
+                    .skills
+                    .first()
+                    .copied()
+                    .unwrap_or("prw-writing-std"),
+            );
+            let _ = write!(prompt, "Use the {skill} skill.");
+        }
+        prompt.push('\n');
         if !job.input.is_empty() {
             prompt.push_str(job.input);
             prompt.push('\n');
@@ -199,7 +221,7 @@ impl Options {
         let model = Self::chosen(job, state_dir, pick);
         Options {
             prompt,
-            system: Self::skills_file(job, state_dir),
+            system: None,
             model,
             words: job.kind,
             folder: job

@@ -272,6 +272,9 @@ impl MyTickets<'_> {
                 let wanted = asks.needed.answer.clone();
                 let listed = wanted.as_deref().map_or(&[][..], |needed| &needed.asks);
                 let needs = NeededCard::placed(listed, answer);
+                if let Some(why) = &asks.needed.failed {
+                    Self::line(ui, why, theme::tokens(ui.ctx()).red);
+                }
                 let mut opening = Opening {
                     folds,
                     asks,

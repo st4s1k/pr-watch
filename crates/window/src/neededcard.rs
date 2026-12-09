@@ -56,8 +56,8 @@ impl NeededCard<'_> {
                     if !ask.again.is_empty() {
                         ui.label(RichText::new(format!("\u{b7} {}", ask.again)).color(t.faint));
                     }
-                    if let Some(at) = clock::parse(&ask.at) {
-                        let age = clock::span(clock::now() - at);
+                    if ask.at > 0 {
+                        let age = clock::span(clock::now() - ask.at);
                         ui.label(RichText::new(age).color(t.faint));
                     }
                 });

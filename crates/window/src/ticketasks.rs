@@ -27,7 +27,7 @@ pub struct NeededAsk {
     #[serde(deserialize_with = "null_default")]
     pub why: String,
     #[serde(deserialize_with = "null_default")]
-    pub at: String,
+    pub at: i64,
     #[serde(deserialize_with = "null_default")]
     pub state: String,
     #[serde(deserialize_with = "null_default")]

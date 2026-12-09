@@ -7,7 +7,7 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
-use prw_window::prw::{CardAction, TicketPress};
+use prw_window::prw::{CardAction, TicketPress, Told};
 use prw_window::tickets::{CardQuestion, RoundQuestion, TicketRow, Tickets};
 use serde_json::{json, Value};
 
@@ -277,6 +277,81 @@ fn an_ask_in_its_chat_opens_that_chat_and_posts_nothing() {
     let tab = harness.state().state.chats.current().expect("a chat");
     assert_eq!(tab.using, Some(ChatUse::needed("ef56ab12")));
     assert!(harness.state().on_screen(prw_window::pane::Pane::Chat));
+}
+
+fn needed_window(name: &str, needed: &'static str) -> (Harness<'static, App>, Handles) {
+    let (mut harness, handles) = window(name);
+    *handles.needed.lock().unwrap() = needed;
+    click(&mut harness, "Refresh My tickets");
+    harness.run_steps(6);
+    (harness, handles)
+}
+
+fn answer(handles: &Handles, ok: bool, body: Value) {
+    *handles.told.lock().unwrap() = Told { ok, body };
+}
+
+fn new_ticket_chats(harness: &Harness<'static, App>) -> usize {
+    let chats = &harness.state().state.chats;
+    chats
+        .tabs
+        .iter()
+        .filter(|tab| tab.using == Some(ChatUse::needed("ab12cd34")))
+        .count()
+}
+
+fn is_enabled(harness: &Harness<'static, App>, label: &str) -> bool {
+    !first(harness, label).accesskit_node().is_disabled()
+}
+
+#[test]
+fn open_a_ticket_on_my_tickets_opens_the_new_ticket_chat() {
+    let (mut harness, handles) = needed_window("asks-needed-opens.json", NEEDED_WORLD);
+    answer(
+        &handles,
+        true,
+        json!({"ok": true, "chat": {"id": "77aa88bb"}}),
+    );
+    click(&mut harness, "Open a ticket");
+    assert_eq!(new_ticket_chats(&harness), 1);
+    let tab = harness.state().state.chats.current().expect("a chat");
+    assert_eq!(tab.using, Some(ChatUse::needed("ab12cd34")));
+
+    harness
+        .state_mut()
+        .focus_pane(prw_window::pane::Pane::Tickets);
+    harness.run_steps(6);
+    assert!(is_enabled(&harness, "Open a ticket"));
+    click(&mut harness, "Open a ticket");
+    let opens = posts(&handles)
+        .into_iter()
+        .filter(|(path, _)| path == "/api/newticket/needed/open")
+        .count();
+    assert_eq!(opens, 2);
+    assert_eq!(new_ticket_chats(&harness), 1);
+}
+
+#[test]
+fn a_refused_open_shows_under_the_ask_and_opens_no_tab() {
+    let (mut harness, handles) = needed_window("asks-needed-refused.json", NEEDED_WORLD);
+    answer(
+        &handles,
+        false,
+        json!({"ok": false, "message": "That ask is gone."}),
+    );
+    click(&mut harness, "Open a ticket");
+    assert!(has(&harness, "That ask is gone."));
+    assert_eq!(new_ticket_chats(&harness), 0);
+    assert!(is_enabled(&harness, "Open a ticket"));
+}
+
+#[test]
+fn a_failed_read_of_the_asks_says_why() {
+    let (harness, _) = needed_window(
+        "asks-needed-unread.json",
+        r#"{"asks": [{"id": "ab12cd34", "at": "x"}]}"#,
+    );
+    assert!(harness.query_by_label_contains("invalid type").is_some());
 }
 
 #[test]

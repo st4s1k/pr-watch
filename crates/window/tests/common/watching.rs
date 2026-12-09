@@ -41,7 +41,6 @@ pub const FIELDS_WORLD: &str = include_str!("../worlds/settings-fields.json");
 pub const REPOS_WORLD: &str = include_str!("../worlds/settings-repos.json");
 pub const CLAUDE_WORLD: &str = include_str!("../worlds/settings-claude.json");
 pub const HOW_WORLD: &str = include_str!("../worlds/settings-how.json");
-pub const PHONE_WORLD: &str = include_str!("../worlds/settings-phone.json");
 pub const UNDO_WORLD: &str = include_str!("../worlds/settings-undo.json");
 pub const STATUSES_WORLD: &str = include_str!("../worlds/settings-statuses.json");
 pub const DRAFT_WORLD: &str = include_str!("../worlds/ticket-draft.json");
@@ -433,7 +432,6 @@ impl Watching {
 
     pub fn tool_world(path: &str) -> Told {
         let world = match path {
-            "/api/phone" => PHONE_WORLD,
             "/api/settings/ai-provider" => CLAUDE_WORLD,
             "/api/settings/ai-provider/how" => HOW_WORLD,
             "/api/settings/repos" => REPOS_WORLD,
@@ -459,7 +457,6 @@ impl Watching {
         match path {
             "/api/settings/repos" => body["view"] = Self::tool_world(path).body,
             "/api/tickets/jiramoves/read" => body = Self::tool_world(path).body,
-            "/api/phone" => body["phone"] = Self::tool_world("/api/phone").body,
             "/api/chat/open" | "/api/newticket/needed/open" => {
                 body["chat"] = Self::tool_world("/api/chat").body["chat"].clone();
             }

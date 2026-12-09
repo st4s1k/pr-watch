@@ -44,7 +44,6 @@ pub const ADDRESSES: &[(&str, &str)] = &[
     ("/api/config", "Settings as they are saved"),
     ("/api/presets", "the team presets"),
     ("/api/refs", "the reference repos and when each was fetched"),
-    ("/api/phone", "the phone address and its state"),
     ("/api/config/undo", "what Undo last save would put back"),
     (
         "/api/my-prs",

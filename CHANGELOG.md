@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings has no Phone section for now
+
+- **Changed** Settings has no `Phone` section. The phone is set aside for later, and its setting is kept.
+- **Changed** PR Watch no longer listens on the Wi-Fi address, even if the phone was on. It answers only on this Mac.
+
 ### A chat links file paths and markdown links
 
 - **Fixed** A chat shows `[text](file:///…)` as `text`, a link, and a bare path such as `/…` or `~/…` as a link too.

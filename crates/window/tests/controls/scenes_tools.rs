@@ -66,10 +66,6 @@ impl ToolScenes {
             .typing("Add a reference: folder", "~/work/contracts")
             .pressing(Target::last("Add"))
             .sends("POST /api/settings/repos refs.add"),
-            Scene::of("Settings › Open on your phone", Pane::Settings, Worlds::prs)
-                .after(&[Target::label("Phone")])
-                .pressing(Target::role(Role::CheckBox, "Open on your phone"))
-                .sends("POST /api/phone"),
             Scene::of("Settings › How it works", Pane::Settings, Worlds::prs)
                 .after(&[CLAUDE])
                 .sends("GET /api/settings/ai-provider/how?name=prw-pr-review"),

@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use common::ghworld::world_for;
-use common::server::{request, stops_listening, Server};
+use common::server::Server;
 use common::shape::reads;
 use common::PRW;
 use serde_json::{json, Value};
@@ -76,11 +76,20 @@ fn prw_serve_answers_with_its_token_and_keeps_its_port() {
     });
     assert!(event.contains(r#""kind":"pr""#), "{event}");
     third.stop();
-
-    phone(&s);
 }
 
-fn phone(s: &Sandbox) {
+#[test]
+fn prw_serve_listens_on_the_computer_only_with_the_phone_on() {
+    let s = Sandbox::new(PRW);
+    s.config(r#"{"phone_access": true}"#);
+    Server::start(&s, &[]).stop();
+    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    db.execute(
+        "INSERT OR REPLACE INTO serve (name, value) VALUES ('phone', 'on'), ('phone_network', '::1/128')",
+        [],
+    )
+    .unwrap();
+    drop(db);
     let network = s.state().join("network.json");
     std::fs::write(
         &network,
@@ -88,75 +97,23 @@ fn phone(s: &Sandbox) {
     )
     .unwrap();
     let net = network.to_string_lossy().into_owned();
-    let env = [
-        ("PRW_NETWORK", net.as_str()),
-        ("PRW_PHONE_CLIENTS", "::1/128"),
-        ("PRW_PHONE_EVERY", "0.2"),
-    ];
-    let server = Server::start(s, &env);
-    assert_eq!(
-        server.api("GET", "/api/phone", &json!({})).json()["status"],
-        "off"
+    let server = Server::start(
+        &s,
+        &[
+            ("PRW_NETWORK", net.as_str()),
+            ("PRW_PHONE_CLIENTS", "::1/128"),
+            ("PRW_PHONE_EVERY", "0.2"),
+        ],
     );
-    let on = server.api("POST", "/api/phone", &json!({"on": true}));
-    assert_eq!(on.code, 200, "{}", on.body);
-    let phone = server.api("GET", "/api/phone", &json!({})).json();
-    assert_eq!(phone["status"], "listening", "{phone}");
-    let url = phone["url"].as_str().unwrap();
-    assert_eq!(
-        url,
-        format!("http://[::1]:{}/?t={}", server.port, server.token)
-    );
-    assert!(
-        phone["qr"].as_str().unwrap().contains("<svg"),
-        "the QR code"
-    );
-
     let to = format!("[::1]:{}", server.port);
-    let host = to.as_str();
-    let token = format!("/api/phone?t={}", server.token);
-    assert_eq!(request(&to, host, "GET", &token, &[], "").code, 200);
-    let keys = format!("/api/keys?t={}", server.token);
-    assert_eq!(
-        request(&to, host, "GET", &keys, &[], "").code,
-        403,
-        "the window's keys are for the computer only"
-    );
-    let typing = format!("/api/sessions/keys?t={}", server.token);
-    let own = format!("http://{host}");
-    let typed = json!({"id": "t1", "keys": "y"}).to_string();
-    assert_eq!(
-        request(&to, host, "POST", &typing, &[("Origin", &own)], &typed).code,
-        403,
-        "a session's keys are typed on the computer only"
-    );
-    assert_eq!(
-        request(&to, "evil.example", "GET", &token, &[], "").code,
-        403
-    );
-    assert_eq!(
-        request(&to, host, "GET", "/api/phone", &[], "").code,
-        403,
-        "no token"
-    );
-    let cookie = request(&to, host, "GET", &token, &[], "").head;
-    assert!(
-        !cookie.to_lowercase().contains("set-cookie"),
-        "no page, no cookie: {cookie}"
-    );
-    server.stop();
-
-    let env = [("PRW_NETWORK", net.as_str()), ("PRW_PHONE_EVERY", "0.2")];
-    let server = Server::start(s, &env);
-    std::thread::sleep(Duration::from_millis(800));
-    assert_eq!(
-        request(&to, host, "GET", &token, &[], "").code,
-        403,
-        "a public address"
-    );
-    let off = server.api("POST", "/api/phone", &json!({"on": false}));
-    assert_eq!(off.json()["phone"]["status"], "off");
-    assert!(stops_listening(&to), "the listener is stopped");
+    for _ in 0..20 {
+        assert!(
+            std::net::TcpStream::connect(&to).is_err(),
+            "prw serve listens on {to}, not only on the computer's own address"
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(server.api("GET", "/api/phone", &json!({})).code, 404);
     server.stop();
 }
 
@@ -3084,7 +3041,6 @@ mod json_answers {
         "/api/newticket/unlink",
         "/api/newticket/update",
         "/api/page-error",
-        "/api/phone",
         "/api/presets/delete",
         "/api/presets/preview",
         "/api/presets/save",

@@ -27,7 +27,7 @@ key in `config.json`, its default and its rule.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
 - [AI provider](ai-provider/README.md): the provider, provider rules, usage fallback, the review skills, waiting PRs, the ticket-workflow
   skill, your instructions, permission rules.
-- [Phone](phone/README.md): open the dashboard on your phone, on the same Wi-Fi.
+- [Phone](phone/README.md): set aside for later.
 - [Advanced](advanced/README.md): the update branch.
 - **Shortcuts**: every action of the window and its key.
 - **Appearance**: **Mode**, **Dark theme** and **Light theme** ([Themes](../using/themes/README.md)).

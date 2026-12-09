@@ -257,7 +257,7 @@ Each has its own page, with its picture:
 - [Logs](logs/README.md): one sheet with the tabs Events, Activity and Errors: what the watcher saw, what pr-watch
   did, every error as it happened.
 - [The menu-bar panel](menu-bar-panel/README.md): the icon, its panel in every state, the plain menu.
-- [On your phone](phone/README.md): the dashboard on your phone, on the same Wi-Fi.
+- [On your phone](phone/README.md): set aside for later.
 - [Themes](themes/README.md): the dark and light themes, GitHub's own colours among them.
 - [Updates](updates/README.md): Update, Check for updates, auto-update, the restart, What's new.
 

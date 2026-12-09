@@ -188,7 +188,7 @@ pub static SETTINGS: &[Setting] = &[
         advanced: false,
         group: "",
         jira: false,
-        help: "How every page looks, on this Mac and on your phone. A pick applies at once, with no Save.",
+        help: "How every page looks. A pick applies at once, with no Save.",
         parts: &[part("", "ui.theme", Kind::Look)],
     },
     Setting {

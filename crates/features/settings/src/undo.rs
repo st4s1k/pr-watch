@@ -168,7 +168,7 @@ impl<'a> Undo<'a> {
             return json!({"ok": false, "message": "the previous config no longer validates"});
         };
         let mut result =
-            Apply::of(self.state_dir).apply(&previous, false, false, Some(UNDO_BY), git, account);
+            Apply::of(self.state_dir).apply(&previous, false, Some(UNDO_BY), git, account);
         let said = if result["ok"] == json!(true) {
             "previous config restored"
         } else {

@@ -69,6 +69,49 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
 }
 
 #[test]
+fn a_session_may_print_its_folder_with_a_bare_pwd() {
+    let (s, folder) = world();
+    for kind in KINDS {
+        let limits = limits(kind, &folder, &[]);
+        let run = bash(&s, &limits, &folder, "pwd");
+        assert_eq!(run.code, 0, "{kind}: {}", run.err);
+    }
+    let plan = limits("plan", &folder, &[]);
+    for command in ["pwd -P", "pwd x"] {
+        assert!(refused(&bash(&s, &plan, &folder, command)), "{command}");
+    }
+}
+
+#[test]
+fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
+    let (s, folder) = world();
+    let plan = limits("plan", &folder, &[]);
+    let run = |command: &str| bash(&s, &plan, &folder, command);
+    for command in [
+        "sed -n \"/Test: GoldenSignals/=\" a.txt".to_string(),
+        "sed -n 5= a.txt".to_string(),
+        "sed -n '$=' a.txt".to_string(),
+        format!("sed -n '/a/=' {folder}/a.txt"),
+    ] {
+        let found = run(&command);
+        assert_eq!(found.code, 0, "{command}: {}", found.err);
+    }
+    for command in [
+        "sed -i '/a/=' a.txt",
+        "sed -n = a.txt",
+        "sed -n '1,3=' a.txt",
+        "sed -n '/a/=;1w out' a.txt",
+        "sed -n '/a/w out' a.txt",
+        "sed -n 1e a.txt",
+        "sed -n '1r x' a.txt",
+        "sed '/a/=' a.txt",
+        "sed -n '/a/=' /etc/passwd",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+}
+
+#[test]
 fn a_build_kind_may_wait_for_another_build_but_not_sleep() {
     let (s, folder) = world();
     for kind in KINDS {

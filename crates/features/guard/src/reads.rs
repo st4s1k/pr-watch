@@ -110,7 +110,7 @@ fn address(text: &str) -> Option<&str> {
     }
 }
 
-fn print_only(script: &str) -> bool {
+fn prints_only(script: &str) -> bool {
     if script.contains(['\\', '\n', ';']) {
         return false;
     }
@@ -119,11 +119,11 @@ fn print_only(script: &str) -> bool {
     };
     match rest.strip_prefix(',') {
         Some(second) => address(second) == Some("p"),
-        None => rest == "p",
+        None => rest == "p" || rest == "=",
     }
 }
 
-pub const SED_ONLY: &str = "sed runs only as sed -n 'N,Mp' <file> (print lines) in your folders";
+pub const SED_ONLY: &str = "sed runs only as sed -n 'N,Mp' <file> (print lines) or sed -n '/text/=' <file> (line numbers) in your folders";
 
 const LOOK_ONLY: [&str; 3] = [
     "~/.m2/settings.xml",
@@ -274,7 +274,7 @@ impl ReadCall<'_> {
         match args {
             [flag, script, files @ ..]
                 if flag == "-n"
-                    && print_only(script)
+                    && prints_only(script)
                     && !files.is_empty()
                     && !files.iter().any(|file| file.starts_with('-')) =>
             {

@@ -112,7 +112,7 @@ Your call when GitHub refuses the push (the reason: git's `!` and `remote:` line
 main (also Conflicts with main) to Your call at once when the PR's checkout holds unsaved changes left from an earlier
 session (the reason: that line, with Keep or Set aside on the card; the rebase does not try again until the owner
 sends the PR on). A push that fails on the network (offline, down, rate limit, login) is tried again at the next
-check; a lost lease goes back to In review.
+check; a lost lease goes back to In review; In review with no review coming follows the picture.
 No session pushes: it stages and reports "fixes staged"; PR Watch pushes with a lease (the maintainer, 2026-10-27:
 "Yes, PR Watch pushes"). A conflict gets its own conflict session that rebases and reports: Solve hands nothing into a
 running session, and your own PRs get no separate suggestion pass ("A conflict session replaces both"). "No orders

@@ -423,6 +423,49 @@ fn in_review_leaves_only_when_no_pass_is_left_to_end_it() {
 }
 
 #[test]
+fn in_review_with_no_review_coming_follows_the_picture() {
+    let behind = Picture {
+        head: "bbbb001".parse().ok(),
+        pass: PassFlags {
+            active: false,
+            coming: false,
+        },
+        main_diff: MainDiff {
+            behind_main: true,
+            conflicts: false,
+        },
+        last_fact: Some(Fact::Behind),
+        ..mine()
+    };
+    assert_eq!(Pr::InReview.moved_by(&behind), Some(Pr::BehindMain));
+    let conflict = Picture {
+        main_diff: MainDiff {
+            behind_main: true,
+            conflicts: true,
+        },
+        last_fact: Some(Fact::Conflicts),
+        ..behind
+    };
+    assert_eq!(
+        Pr::InReview.moved_by(&conflict),
+        Some(Pr::ConflictsWithMain)
+    );
+    let first_check = Picture {
+        last_fact: None,
+        ..conflict.clone()
+    };
+    assert_eq!(Pr::InReview.moved_by(&first_check), None);
+    let coming = Picture {
+        pass: PassFlags {
+            active: false,
+            coming: true,
+        },
+        ..conflict
+    };
+    assert_eq!(Pr::InReview.moved_by(&coming), None);
+}
+
+#[test]
 fn a_rebase_that_went_through_ends_the_conflict_read_for_the_old_head() {
     let stale = Picture {
         main_diff: MainDiff {

@@ -569,7 +569,7 @@ impl Pr {
 
     fn holds(self, p: &Picture) -> bool {
         match self {
-            Pr::InReview => p.pass.active || (p.mine && !p.reviewed()),
+            Pr::InReview => p.pass.active || (p.mine && p.pass.coming && !p.reviewed()),
             Pr::YourCall => {
                 if p.merge_flags.rebase_lifts && Fact::first(p) == Fact::Behind {
                     return false;

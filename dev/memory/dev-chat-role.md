@@ -20,7 +20,7 @@ How:
 ## Agents: model, name, type
 
 - Model + effort from dev/specs/model-effort-tree.md. Sonnet for edits, Opus only for design debates + hard bugs, Haiku only for finding a place, never max by default, never Opus low. dev-guard `agent-model` checks it. A fork always runs on this chat's model. Why: 2026-10-15 "choose appropriate efforts"; 2026-10-24 "Sonnet, Opus for hard ones" after 94 Opus agents took 8.4 % of a week.
-- Agent `description` = short kebab name from the topic (`rust-item-folds`, 2nd `rust-item-folds-queue`). Type = the job (`dig`, `build`, `mockup`; files dev/agents/); the type's file holds the rules, brief = topic + what to find (2026-11-05). Per-topic types ended 2026-11-08 (loaded late).
+- Agent `description` = short kebab name from the topic (`rust-item-folds`, 2nd `rust-item-folds-queue`). Missed 2026-12-09 (estimates-source item agent named in words). Type = the job (`dig`, `build`, `mockup`; files dev/agents/); the type's file holds the rules, brief = topic + what to find (2026-11-05). Per-topic types ended 2026-11-08 (loaded late).
 - Bigger designs the maintainer leaves to me (2026-10-09): 2 read-only Opus forks, a critic + a rival designer; merge into the spec, say what changed.
 - After /clear an in-flight agent from the hand-over may still run: check queue + tasks before starting it again; wait for its report, no 2nd (2026-11-23 hand-over said item agent queuing egui-folds; grepped "fold" in file names, missed item-the-window-owns-what-is, started a 2nd, found item, queued nothing. 2026-12-02 2nd item agent for 2 usage bugs; both queued, one collided).
 

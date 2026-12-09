@@ -14,10 +14,12 @@ impl Lints {
     pub const STEP: &'static str = "clippy";
     pub const ARGS: [&'static str; 3] = ["clippy", "--all-targets", "--message-format=json"];
     pub const DEV_STEP: &'static str = "dev clippy";
-    pub const DEV_ARGS: [&'static str; 7] = [
+    pub const DEV_ARGS: [&'static str; 9] = [
         "clippy",
         "-p",
         "prw-window",
+        "-p",
+        "prw",
         "--all-targets",
         "--features",
         "dev",

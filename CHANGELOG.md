@@ -37,6 +37,11 @@ no line, or a file whose first heading differs from its line.
 - **Changed** A fix session's guard lets `git log`, `git show` and `git blame` run in a clone it may read. It still
   refuses every write outside the PR's worktree.
 
+### Docs no longer mention the phone
+
+- **Fixed** Nothing changes for you, only the docs. Four pages still spoke of a phone view, set aside since
+  `v1.412.0`.
+
 ### PR Watch measures how long its calls, checks and sessions take
 
 - **Added** PR Watch notes how long each GitHub and Jira call, check round, session start and end, queue step and slow

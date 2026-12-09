@@ -139,7 +139,7 @@ PR Watch claims the ticket first, so its own session never starts there. The row
 began stays yours. The menu item does not show while a session is on the ticket already, yours or PR Watch's. It
 shows only on the Mac.
 
-**None** turns it off. A pick counts at once: no **Save** needed. On the phone it only shows. Kept in
+**None** turns it off. A pick counts at once: no **Save** needed. Kept in
 `<state folder>/instructions/mine.json`, and each change is a line in `settings.log`.
 
 ### Tickets folder

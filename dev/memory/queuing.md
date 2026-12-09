@@ -83,3 +83,4 @@ A job of a few lines is done at once by a `build` agent and pushed, not queued. 
 ## Which lanes matter
 
 Bugs and app (features) matter. Tools items for the devboard and dev chat come after them: queue them normal, never offer VIP for them. **Why:** 2026-11-19, on the topics tree item: "yeah that's tools, important is bugs and features". **How:** when you report a tools item, don't offer VIP; spend the push on bugs and app.
+- A DECISIONS entry or Then says each idea once. It holds the rule, one list and one why, with no repeated list or quote. The maintainer asked for it on 2026-12-09 after the shorthand entry grew with each change.

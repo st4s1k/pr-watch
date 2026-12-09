@@ -181,12 +181,19 @@ impl DevChat {
                     if let Ok(Some(record)) = Record::get(conn, &sid) {
                         if record.cli != active {
                             if record.state != "ended" {
+                                if let Err(why) =
+                                    Record::set_state(conn, &record.id, Session::Ended)
+                                {
+                                    eprintln!("{why}");
+                                    return active;
+                                }
                                 if let Some(ref host) = record.host {
                                     let _ = sessions.end(host);
                                 }
-                                let _ = Record::set_state(conn, &record.id, Session::Ended);
                             }
-                            let _ = Chat::set(conn, &chat.id, Some(""), "stopped", "");
+                            if let Err(why) = Chat::set(conn, &chat.id, Some(""), "stopped", "") {
+                                eprintln!("{why}");
+                            }
                         }
                     }
                 }
@@ -295,3 +302,7 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
     let brain = info.brain_dir_in(&home)?;
     info.brain_log_in(&brain, &id)
 }
+
+#[cfg(test)]
+#[path = "tests/devchat.rs"]
+mod tests;

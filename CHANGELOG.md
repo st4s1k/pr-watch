@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An older PR Watch stops on a newer database instead of failing on its replies
+
+- **Fixed** When a newer build has moved `pr-watch.db` on, an older `prw` or app no longer runs its commands against
+  tables it does not know: it stops at once and says the database is from a newer PR Watch, so update it.
+
 ### Fixed the dev app's PATH and tmux read errors
 
 - **Fixed** The developer edition now adds Homebrew and standard folders to `PATH` on start, so the devboard finds `tmux` under launchd.

@@ -23,3 +23,8 @@ for, one marked Default. The Reviewers row is a row of its own under the card's 
 approval kept in it (Roman `✓`). Only a PR PR Watch sees for the first time asks its group; PRs already open keep
 who they have. Ask for reviewers' switch moves from Your tickets to Your PRs in Settings › Automation, with a
 Groups › button to the list. In the quiz, "A: its own row", "Same list", "Only new PRs", "Move to Your PRs".
+Then (2026-12-09): the Reviewers row puts its title on a line of its own and one login per line under it, at the
+title's left edge. Each login's × or approval ✓ stands in one column after the longest login. + Add, a login taken
+off with its Undo, and the asked line follow, in that order. Why: with five long logins the row wrapped side by side
+under its title (ops #310). On the mockup (~/.pr-watch-dev/mockups/detail-reviewers-fold/sheet.png) the maintainer
+chose the column of marks (A2), "but under the Reviewers title".

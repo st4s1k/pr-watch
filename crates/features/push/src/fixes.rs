@@ -14,7 +14,9 @@ use prw_pr::item::ItemEvent;
 use prw_pr::items::PrItem;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
+use prw_pr::rangediff::{Compared, Span};
 use prw_pr::request::PullRequest;
+use prw_pr::treeread::TreeRead;
 use prw_sessions::owner::Owner;
 use prw_store::keep;
 use prw_types::failure::{refused, usage, Failure};
@@ -23,9 +25,7 @@ use crate::fixsession::FixSession;
 use crate::nopush::NoPush;
 use crate::note::PushNote;
 use crate::push::{Push, REBASED_FROM};
-use crate::rangediff::{Compared, Span};
 use crate::reword::Reword;
-use crate::treeread::TreeRead;
 use prw_pr::items::ItemRow;
 
 const STAGERS: [(&str, &str); 3] = [

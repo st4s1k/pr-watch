@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_pr::engine::{Ctx, REBASED_SAME};
+use prw_pr::rangediff::Span;
 use prw_push::carry::Carry;
-use prw_push::rangediff::Span;
 use prw_store::keep;
 use prw_types::failure::Failure;
 use prw_types::footer::Footer;

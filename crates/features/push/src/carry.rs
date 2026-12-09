@@ -5,9 +5,10 @@ use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_pr::engine::{pass_active, Ctx, CARRIED, PRIVATE};
+use prw_pr::engine::{pass_active, Ctx, PrivateHead, CARRIED};
 use prw_pr::items::DETAIL;
 use prw_pr::pictures::Pictures;
+use prw_pr::rangediff::{Compared, Span};
 use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::Failure;
@@ -15,7 +16,6 @@ use prw_types::prkey::PrKey;
 use serde_json::json;
 
 use crate::linemap::LineMap;
-use crate::rangediff::{Compared, Span};
 use crate::Error;
 
 const CARRY_TRIED: &str = "carry-tried";
@@ -43,9 +43,7 @@ impl Carry<'_> {
 
     pub fn review(&self, ctx: &mut Ctx, compared: &Compared) -> Result<bool, Failure> {
         let (key, old, new) = (self.key, self.old.head, self.new.head);
-        if compared.same != Some(true)
-            || keep::Keep::on(ctx.conn).note_get(PRIVATE, key)?.as_deref() != Some(old)
-        {
+        if compared.same != Some(true) || PrivateHead::get(ctx.conn, key)?.as_deref() != Some(old) {
             return Ok(false);
         }
         let map = LineMap {
@@ -74,7 +72,7 @@ impl Carry<'_> {
                 keep::Keep::on(ctx.conn).note_put(DETAIL, &at, &found.to_string())?;
             }
         }
-        keep::Keep::on(ctx.conn).note_put(PRIVATE, key, new)?;
+        PrivateHead::set(ctx.conn, key, new)?;
         let carried = json!({"from": old, "to": new, "base": self.base, "main": self.new.base});
         keep::Keep::on(ctx.conn).note_put(CARRIED, key, &carried.to_string())?;
         log::action(&format!(
@@ -167,9 +165,7 @@ impl Carry<'_> {
     }
 
     fn due(ctx: &Ctx, key: &str, head: &str) -> Result<Option<String>, Failure> {
-        let read = keep::Keep::on(ctx.conn)
-            .note_get(PRIVATE, key)?
-            .unwrap_or_default();
+        let read = PrivateHead::get(ctx.conn, key)?.unwrap_or_default();
         let tried = keep::Keep::on(ctx.conn).note_get(CARRY_TRIED, key)?;
         if read.is_empty()
             || read == head

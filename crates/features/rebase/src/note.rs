@@ -1,4 +1,4 @@
-use prw_push::rangediff::Compared;
+use prw_pr::rangediff::Compared;
 
 use crate::rebase::Rebase;
 

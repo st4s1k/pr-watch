@@ -1,5 +1,5 @@
 use prw_core::githost::{Why, Wrote};
-use prw_pr::engine::{APP_DRAFT, PRIVATE};
+use prw_pr::engine::{PrivateHead, APP_DRAFT};
 use prw_pr::picture::{Picture, PrFlags};
 use prw_pr::pr::Pr;
 use prw_store::keep::Keep;
@@ -20,8 +20,8 @@ fn drafted(base: Picture) -> Picture {
 
 fn world(name: &str, state: Pr, marked: bool, card: Picture) -> World {
     let world = World::holding(name, state, drafted(card));
+    PrivateHead::set(&world.conn, KEY, "aaaa111").unwrap();
     let kept = Keep::on(&world.conn);
-    kept.note_put(PRIVATE, KEY, "aaaa111").unwrap();
     if marked {
         kept.note_put(APP_DRAFT, KEY, "1").unwrap();
     }

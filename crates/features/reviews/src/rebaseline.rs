@@ -1,7 +1,7 @@
 use prw_core::git::{said, Git};
 use prw_core::githost::Facts;
 use prw_core::githost::GitHost;
-use prw_push::rangediff::{Compared, Span};
+use prw_pr::rangediff::{Compared, Span};
 use prw_store::checkouts;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;

@@ -26,7 +26,23 @@ use crate::request::PullRequest;
 use crate::waits::Held;
 
 pub const PR: &str = "pr";
-pub const PRIVATE: &str = "privreviewed";
+const PRIVATE: &str = "privreviewed";
+
+pub struct PrivateHead;
+
+impl PrivateHead {
+    pub fn get(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+        keep::Keep::on(conn).note_get(PRIVATE, key)
+    }
+
+    pub fn set(conn: &Connection, key: &str, head: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_put(PRIVATE, key, head)
+    }
+
+    pub fn clear(conn: &Connection, key: &str) -> Result<(), Failure> {
+        keep::Keep::on(conn).note_del(PRIVATE, key)
+    }
+}
 pub const APP_DRAFT: &str = "app-draft";
 pub const APP_READY: &str = "app-ready";
 pub const STAGED_UNREAD: &str = "staged-unread";
@@ -272,9 +288,7 @@ impl Ctx<'_> {
         let debating = crate::debate::Debate::of(key).debating(self)?;
         picture.debating = u32::try_from(debating.len()).unwrap_or(u32::MAX);
         picture.talk.debate_unread = debating.iter().any(|(_, unread)| *unread);
-        picture.private_head = keep::Keep::on(self.conn)
-            .note_get(PRIVATE, key)?
-            .and_then(|sha| sha.parse().ok());
+        picture.private_head = PrivateHead::get(self.conn, key)?.and_then(|sha| sha.parse().ok());
         picture.read_app_draft(self.conn);
         let settings = Settings::of(self.state_dir);
         picture.pass.active = pass_active(self.conn, key)?;

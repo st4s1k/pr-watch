@@ -1,4 +1,4 @@
-use prw_pr::engine::{Ctx, PRIVATE};
+use prw_pr::engine::{Ctx, PrivateHead};
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 use prw_store::keep;
@@ -132,14 +132,14 @@ impl TextPass {
             let Ok(picture) = ctx.picture(&key) else {
                 continue;
             };
-            let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
+            let reviewed = PrivateHead::get(ctx.conn, &key)?;
             if picture.head_str() == head
                 && reviewed.as_deref() == Some(head.as_str())
                 && Self::marked(ctx.conn, &key).is_none()
                 && Self::print_of(&picture) != print
             {
                 keep::Keep::on(ctx.conn).note_put(CHANGED, &key, SAID)?;
-                keep::Keep::on(ctx.conn).note_del(PRIVATE, &key)?;
+                PrivateHead::clear(ctx.conn, &key)?;
                 prw_core::log::action(&format!(
                 "{key}: {SAID}: a short pass on the title and description goes in line at the next check"
             ));

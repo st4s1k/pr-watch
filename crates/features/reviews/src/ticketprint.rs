@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use prw_core::jira::ticket::Ticket;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_jira::OwnComments;
-use prw_pr::engine::{Ctx, PRIVATE};
+use prw_pr::engine::{Ctx, PrivateHead};
 use prw_store::keep;
 use prw_store::story::Story;
 use prw_types::failure::Failure;
@@ -32,7 +32,7 @@ impl Decided {
     }
 
     fn mark(&self, ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        if let Some(head) = keep::Keep::on(ctx.conn).note_get(PRIVATE, key)? {
+        if let Some(head) = PrivateHead::get(ctx.conn, key)? {
             keep::Keep::on(ctx.conn).note_put(DECIDED_AT, key, &head)?;
         }
         TicketPrint::mark(ctx, key, &format!("{}'s decisions changed", self.story))
@@ -200,7 +200,7 @@ impl<'a> TicketPrint<'a> {
 
     fn mark(ctx: &mut Ctx, key: &str, said: &str) -> Result<(), Failure> {
         keep::Keep::on(ctx.conn).note_put(CHANGED, key, said)?;
-        keep::Keep::on(ctx.conn).note_del(PRIVATE, key)?;
+        PrivateHead::clear(ctx.conn, key)?;
         prw_core::log::action(&format!("{key}: private review out of date ({said})"));
         Ok(())
     }
@@ -208,7 +208,7 @@ impl<'a> TicketPrint<'a> {
     pub fn watch(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let mut due: Vec<(String, Read)> = Vec::new();
         for (key, text) in keep::Keep::on(ctx.conn).notes(READ)? {
-            let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
+            let reviewed = PrivateHead::get(ctx.conn, &key)?;
             let picture = ctx.picture(&key);
             let current = picture.is_ok_and(|p| {
                 !p.head_str().is_empty() && reviewed.as_deref() == Some(p.head_str())

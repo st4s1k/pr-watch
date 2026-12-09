@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use prw_core::git::Git;
-use prw_pr::engine::{Ctx, PRIVATE};
+use prw_pr::engine::{Ctx, PrivateHead};
 use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::{Kind, Reads, RefRepos};
 use prw_settings::refsread::RefRead;
@@ -224,7 +224,7 @@ impl RefsChange {
             if head.is_empty() || read.is_empty() {
                 continue;
             }
-            let reviewed = keep::Keep::on(ctx.conn).note_get(PRIVATE, &key)?;
+            let reviewed = PrivateHead::get(ctx.conn, &key)?;
             let same_head = ctx.picture(&key).is_ok_and(|p| p.head_str() == head);
             if same_head
                 && (reviewed.as_deref() == Some(head.as_str())
@@ -253,7 +253,7 @@ impl RefsChange {
                     keep::Keep::on(ctx.conn).note_del(CHANGED, &key)?;
                     keep::Keep::on(ctx.conn).note_del(REPOS, &key)?;
                     if crate::ticketprint::TicketPrint::marked(ctx.conn, &key).is_none() {
-                        keep::Keep::on(ctx.conn).note_put(PRIVATE, &key, &head)?;
+                        PrivateHead::set(ctx.conn, &key, &head)?;
                     }
                 }
                 continue;
@@ -272,7 +272,7 @@ impl RefsChange {
                 &key,
                 &serde_json::to_string(&repos).unwrap_or_default(),
             )?;
-            keep::Keep::on(ctx.conn).note_del(PRIVATE, &key)?;
+            PrivateHead::clear(ctx.conn, &key)?;
             prw_core::log::action(&format!(
             "{key}: {say} since its private review: a short pass goes in line at the next check"
         ));

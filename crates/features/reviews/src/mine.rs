@@ -11,12 +11,13 @@ use prw_core::session::Kind;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
-use prw_pr::engine::{Ctx, PRIVATE};
+use prw_pr::engine::{Ctx, PrivateHead};
 use prw_pr::event::PrEvent;
 use prw_pr::items::{self, ItemRow, FIXED_AT, SUMMARY};
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
+use prw_pr::treeread::TreeRead;
 use prw_sessions::record::Record;
 use prw_store::keep;
 use prw_store::store::Connection;
@@ -35,7 +36,6 @@ use crate::textpass::TextPass;
 use crate::ticketprint::{Decided, TicketPrint};
 use crate::view::View;
 use crate::{criteria, runs};
-use prw_push::treeread::TreeRead;
 
 const CHANGED_LINE: &str = "ticket: changed since the last review ({say}): read it and its parent again first; write \"acs\" again from the new text";
 const DECIDED_LINE: &str = "decisions: changed since the last review ({say}): the ticket's text is the same; read the decisions above first";
@@ -415,7 +415,7 @@ impl<'a> PrivateReview<'a> {
         Ok(_) => {}
         Err(why) => prw_core::log::action(&format!("{key}: no question for the architect: {why}")),
     }
-        keep::Keep::on(ctx.conn).note_put(PRIVATE, key, &head)?;
+        PrivateHead::set(ctx.conn, key, &head)?;
         ReviewPass::of(key).settle(ctx, session, &head)?;
         if read == Read::Code || keep::Keep::on(ctx.conn).note_get(SUMMARY, key)?.is_none() {
             keep::Keep::on(ctx.conn).note_put(SUMMARY, key, &written.summary)?;

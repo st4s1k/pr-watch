@@ -1,6 +1,7 @@
 use super::cargo::{Cargo, Checks, Run};
 use super::clash::Clash;
 use super::clock::Clock;
+use super::cloudcheck::{CloudCheck, CloudTip};
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
@@ -497,6 +498,31 @@ impl Clock for Real {
 }
 
 impl Git for Real {
+    fn cloud_checked(&self, sha: &str) -> bool {
+        let full = self.out(&["rev-parse", sha]);
+        let tree = self.out(&["rev-parse", &format!("{sha}^{{tree}}")]);
+        if full.is_empty() || tree.is_empty() {
+            return false;
+        }
+        let refs = self.out(&[
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/remotes/origin/cloud/",
+        ]);
+        let tips: Vec<CloudTip> = refs
+            .lines()
+            .filter_map(|tip| {
+                let said = self.out(&["log", "-1", "--format=%P%x00%B", tip]);
+                let (parents, message) = said.split_once('\0')?;
+                Some(CloudTip {
+                    parents: parents.to_string(),
+                    message: message.to_string(),
+                })
+            })
+            .collect();
+        CloudCheck::trusts(&tips, &full, &tree)
+    }
+
     fn fetch(&self) {
         self.quiet(&["fetch", "-q", "origin"]);
     }

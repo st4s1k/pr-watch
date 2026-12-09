@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use prw_adapters::programs::HostPrograms;
 use prw_core::process::Failed;
-use prw_core::programs::{Programs, SignatureFault};
+use prw_core::programs::Programs;
 
 #[test]
 fn a_check_command_runs_in_its_folder_and_gives_its_exit_and_output() {
@@ -26,6 +26,8 @@ fn a_check_command_runs_in_its_folder_and_gives_its_exit_and_output() {
 #[cfg(target_os = "macos")]
 #[test]
 fn an_unsigned_app_has_no_team_and_its_signature_is_the_problem() {
+    use prw_core::programs::SignatureFault;
+
     let s = testkit::Sandbox::new("");
     let app = s.root().join("Unsigned.app");
     std::fs::create_dir_all(app.join("Contents")).expect("a folder");

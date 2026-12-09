@@ -13,4 +13,5 @@ pub trait Git {
     fn push(&self, sha: &str) -> bool;
     fn ship_at(&self, sha: &str) -> bool;
     fn cut(&self, version: &str, sha: &str, behind: bool) -> bool;
+    fn cloud_checked(&self, sha: &str) -> bool;
 }

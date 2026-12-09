@@ -298,7 +298,13 @@ fn the_parts_note_asks_one_section_per_part_and_is_empty_for_one_part() {
 fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
     let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../runner/prompt-cloud.md");
     let own = std::fs::read_to_string(file).expect("the cloud prompt file");
-    let task = On::cloud_prompt(&own, "Fix X.", "THE PLAN", "cloud/testfix/fix-x-2");
+    let task = On::cloud_prompt(
+        &own,
+        "Fix X.",
+        "THE PLAN",
+        "cloud/testfix/fix-x-2",
+        "testfix",
+    );
     assert!(task.contains("cloud/testfix/fix-x-2"), "{task}");
     assert!(task.contains("Fix X."), "{task}");
     assert!(task.contains("THE PLAN"), "{task}");
@@ -319,5 +325,32 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
     ] {
         assert!(!task.contains(mac), "{mac} in {task}");
     }
-    assert!(!On::cloud_prompt(&own, "Fix X.", "", "b").contains("PLAN NOTE"));
+    assert!(!On::cloud_prompt(&own, "Fix X.", "", "b", "").contains("PLAN NOTE"));
+}
+
+#[test]
+fn a_bugs_or_refactor_cloud_prompt_asks_for_the_full_check() {
+    let dev_test = "cargo nextest run --no-fail-fast -p prw-window --features dev";
+    for lane in ["bugs", "refactor"] {
+        let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
+        assert!(task.contains("CHECKED"), "{task}");
+        assert!(task.contains(dev_test), "{task}");
+        assert!(
+            task.contains(
+                "cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"
+            ),
+            "{task}"
+        );
+        assert!(
+            task.contains("cargo clippy --all-targets -- -D warnings"),
+            "{task}"
+        );
+        assert!(task.contains("-E 'test(/^code::/)'"), "{task}");
+        assert!(!task.contains("--message-format"), "{task}");
+    }
+    for lane in ["", "tools", "testfix"] {
+        let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
+        assert!(!task.contains("CHECKED"), "{task}");
+        assert!(!task.contains(dev_test), "{task}");
+    }
 }

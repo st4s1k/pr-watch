@@ -9,45 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Refuse file paths passed as reply text
-
-- **Fixed** Passing a local file path to `--reply` in `prw settled`, `prw your-call` or `prw reply` is now refused before anything is stored. The error tells the session to pass the text itself, such as `--reply "$(cat <file>)"`.
-- **Fixed** A stored reply whose body is only a local file path is no longer posted to GitHub and fails at the post step instead.
-
-### Your own PR leaves In review when no review is coming
-
-- **Fixed** Your own PR now leaves In review by itself when no review is running or coming. After two checks it moves
-  to Conflicts with main or Behind main.
-- **Fixed** The trial merge sees a conflict again when both sides also changed different files in one folder. The card
-  then shows Conflicts with main, not Behind main.
-
-### A chat's session cut during your order starts again once
-
-- **Fixed** A chat whose session ended during your order starts it again once to finish it; an agy session that works
-  is no longer closed as starting too long.
-
-### A background session's refused reads pass, and a refused curl or mkdir is info
-
-- **Fixed** A plan session may now search PRs with `gh search prs`, run `pwd`, and print the numbers of matching
-  lines with `sed -n '/text/=' <file>`. Before, each was refused and left a warning in Errors.
-- **Fixed** A refused `curl` or `mkdir` now shows as info in Errors. The session hears what to use instead: `gh api`
-  for GitHub, the Write tool for a new folder.
-
-### A ticket's PR opens as a draft and is marked ready after its private review
-
-- **Changed** A ticket's PR now opens as a draft on GitHub. PR Watch reviews it privately, sends the findings to the
-  ticket's session and pushes the staged fixes. When nothing is left, it marks the PR ready.
-- **Changed** Jira moves to review, and the session posts the story's status comment, only when the PR is ready.
-
-### Docs no longer mention the phone
-
-- **Fixed** Nothing changes for you, only the docs. Four pages still spoke of a phone view, set aside since
-  `v1.412.0`.
-
 ## 2026-12
 
+- [v1.413.0](changelog/v1.413.0.md) · 2026-12-10 · Refuse file paths passed as reply text; Your own PR leaves In review when no review is coming; A chat's session cut during your order starts again once; A background session's refused reads pass, and a refused curl or mkdir is info; A ticket's PR opens as a draft and is marked ready after its private review; Docs no longer mention the phone
 - [v1.412.0](changelog/v1.412.0.md) · 2026-12-09 · An ended session leaves no dead process; The git host's reads are typed, and every PR read goes through one port; A review pass reads its diff at the head it reviews; A reviewer's question is answered from facts first; PR Watch measures how long its calls, checks and sessions take; Every long list draws only the rows in view, and no row pops in or out; A prw word run without its arguments prints its own form; Chat tabs stay in one row; Settings has no Phone section for now; A chat links file paths and markdown links; The check reads its PRs, base tips and compares through the git host port; The conflict pass compares with main once a PR's parent merged; A My tickets row names the ticket that blocks it; A merge-after blocker shows on the PR card; A hold lists its conditions and the PRs it names; A reply is never posted twice; My tickets shows the asks for a ticket again; A chat's "A ticket is needed" card opens the New ticket chat; Buttons, dropdowns and charts read in every theme; PR Watch reads and writes GitHub through one git host port; History shows every PR in its sprint after the first search; The Review count reads the same on every card; Every PR row names its repo; Dialogs end the same way and close from the same X; Plan by itself, the ended-session check and the Jira moves decide from plain values; The subtask sorting turn reads only its own folders; Each PR card has a Reviewers row under its fold; A comment with a long file path stays inside the Detail; Docs match the app again; A PR with every finding handled says All handled; Each PR has its own Auto review switch; The ticket flow and the new-comment check decide from plain values; Reference repos is a picker right after Repos; A refused `git -c` of a background session is info; My tickets' sections are folds; A refused `cd` now shows as info in Errors; A dragged tool button shows the spot where it lands; PR Watch uses much less CPU while nothing changes; A read of many tickets gives one answer per ticket, and new comments are read 4 at once; The README shows today's main window; A chat offers fixed answers as buttons; A click on a teammate's PR in PR reviews opens it in Detail; A selected log box's outline ends at the log's last line; The store writes through one path, and an automated move from an old read writes nothing; Buttons for handover and settle under the prompt; A sent chat message shows at once; The side bar counts the PRs that wait on you; The status bar hover names the real model and effort; Model turns, messages and the plan read leave the core; A chat hears how a push it waits for ends; PR reviews puts a teammate's PR in the first section it matches, and a tag names its state; The session host, the programs and the notices leave the core; A fix session you start can stage its fixes; A new PR in a repo with auto review off waits in Not reviewed; The GitHub, git and Jira adapters leave the core; A ticket card's question now has its Chat button; A build session may search PRs; A refused web search or `python3` script run is info; A refused `docker ps` is info; A refused `helm` is info; A refused read of all ticket checkouts is info; A refused read of all ticket notes is info; A refused read of a watched repo's clone says how to read the repo; A refused `file`, `shellcheck`, `git hash-object` or `gh repo clone` is info; A ticket's plan session stays ended once the plan is ready
 - [v1.411.0](changelog/v1.411.0.md) · 2026-12-08 · A defect your PR causes in old code holds it; A part session's time is logged on its ticket in Jira; The database moves out of the core; Claude Code starts with its Chrome integration off; A chat post with no words is refused; The words of a command move out of the core; A chat has a model and effort picker in its message box; A violet Dev chat button in the developer edition; My PRs, Detail and PR reviews keep their parts apart; /settle and /handover in any session on this Mac; The ids and plain values move to their own crate, `prw-types`; A chat table uses its bubble's width, and only known ticket keys link; Status and load in the standard top bar; Fixed Repos auto-review controls, row overlap, and Digs/Runners session views; My PRs History fold; Close mark on every open side and bottom panel
 - [v1.410.0](changelog/v1.410.0.md) · 2026-12-07 · Ids that cross adapters are newtypes; Give every dev tab its own icon; Clear the shape guard's strays in cards; Devboard panes draw with PR Watch widgets and themes; Docs match the app again; Refused schedule calls in Antigravity sessions log as info; Cut Start::begin_as into smaller functions; Dev tabs show live state counts on their icons

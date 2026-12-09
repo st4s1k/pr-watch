@@ -47,3 +47,8 @@ Then (2026-11-28) a build or fix session may run a script git tracks in its fold
 `python3 -I <script>` only. A tracked script named by its path is told that form, as info. Why: sessions were refused
 three forms of a repo's own script and then edited its output by hand. A build already runs the repo's code in its
 folder.
+
+Then (2026-12-10) a fix session also reads its story's notes folder (`$WORK`), read only, through the same
+`ticket_work()` code, and its prompt names the path. It never writes there, and the maintainer's tickets folder stays
+off. Was: only plan, build and local sessions got the folder, so a fix session asked the maintainer to paste a saved
+file PR Watch already had. The maintainer picked this in a quiz on 2026-12-10. Topic unclear-your-go.

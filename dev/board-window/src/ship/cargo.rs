@@ -282,6 +282,7 @@ impl Cargo<'_> {
             let end = heads.get(i + 1).copied().unwrap_or(lines.len());
             let at = (n + 1..end).find(|k| lines[*k].contains("panicked at "));
             let error = at
+                .or_else(|| (n + 1..end).find(|k| lines[*k].trim() == "stderr ───"))
                 .and_then(|at| {
                     lines[at + 1..end]
                         .iter()
@@ -618,13 +619,29 @@ impl Cargo<'_> {
             .cloned()
             .collect();
         if !flakes.is_empty() {
-            on_flakes(&flakes);
+            on_flakes(&self.with_errors(&flakes));
         }
         if still.is_empty() {
             vec![]
         } else {
             std::iter::once(bad[0].clone()).chain(still).collect()
         }
+    }
+
+    fn with_errors(&self, tests: &[String]) -> Vec<String> {
+        let log = std::fs::read(self.log).unwrap_or_default();
+        let errors = Self::nextest_failures(&String::from_utf8_lossy(&log));
+        tests
+            .iter()
+            .map(|test| {
+                let head = format!("FAIL {}: ", test.replacen(' ', "::", 1));
+                errors
+                    .iter()
+                    .find(|line| line.starts_with(&head))
+                    .cloned()
+                    .unwrap_or_else(|| format!("{head}(no error line)"))
+            })
+            .collect()
     }
 
     fn named(bad: &[String]) -> Option<String> {

@@ -10,8 +10,11 @@ use std::sync::LazyLock;
 
 pub const MOST_BUGS: usize = 8;
 const LANE: &str = "tests";
+const FIRST_TESTS: usize = 5;
+const KIND_CHARS: usize = 80;
 
 static SPACES: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"\s+"));
+static QUOTED: LazyLock<&'static Regex> = LazyLock::new(|| lazy_regex::regex!(r"`[^`]*`"));
 static A_TEST: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^[\w-]+(::[\w/-]+)+$"));
 
@@ -121,6 +124,40 @@ impl Failed {
         }
     }
 
+    pub fn family_item(sha: &str, at: &str, all: &[Failed]) -> Item {
+        let (n, run) = (all.len(), short(sha));
+        let title = format!("{n} flaky tests in the run of {run} pass every time.");
+        let mut kinds: Vec<(String, usize)> = vec![];
+        for kind in all.iter().map(|f| error_kind(&f.error)) {
+            match kinds.iter_mut().find(|known| known.0 == kind) {
+                Some(known) => known.1 += 1,
+                None => kinds.push((kind, 1)),
+            }
+        }
+        kinds.sort_by_key(|kind| std::cmp::Reverse(kind.1));
+        let kinds: Vec<String> = kinds
+            .iter()
+            .map(|(kind, count)| format!("{count} × {kind}"))
+            .collect();
+        let first: Vec<String> = all
+            .iter()
+            .take(FIRST_TESTS)
+            .map(|f| format!("{}: {}", f.test, Self::alone(&f.test)))
+            .collect();
+        let text = format!(
+            "**{title}** *(M · bug)* Flaky: {n} tests failed in the run of {run} on {at} and passed in the rerun. Errors: {}. First \
+             tests, alone: {}. DECISIONS \"A flaky test is a bug\": find the shared cause, fix it or delete the tests; assertions \
+             stay.\n",
+            kinds.join(", "),
+            first.join("; ")
+        );
+        Item {
+            name: Item::name_of("flaky-run", &run),
+            title,
+            text,
+        }
+    }
+
     pub fn queue_bugs(w: &mut dyn BugWorld, tag: &str, log: &str, failed_all: &[String]) -> usize {
         let (pages, fs): (Vec<Failed>, Vec<Failed>) = failed_all
             .iter()
@@ -202,25 +239,40 @@ impl Failed {
     }
 
     pub fn queue_flakes(w: &mut dyn BugWorld, sha: &str, failed: &[String]) {
-        for f in failed
+        let flakes: Vec<Failed> = failed
             .iter()
             .map(|line| Failed::of(line))
             .filter(|f| Self::names_a_test(&f.test))
-        {
+            .collect();
+        let family = flakes.len() > MOST_BUGS;
+        for f in &flakes {
             let at = Self::now(w);
             let before = Self::flaky_days(&w.flaky_log(), &f.test);
             w.flaky(&format!("{at} {} {}\n", short(sha), f.test));
-            let item = f.flaky_item(sha, &at, &before);
-            let name = JobWords::short_test(&f.test);
-            let queue = w.queue();
-            let same_test = !f.test.contains("::") || Self::in_queue(&queue, &Self::alone(&f.test));
-            if same_test && Self::in_queue(&queue, &format!("**{}**", item.title)) {
-                w.say(&format!("  flaky {name}: already queued"));
-            } else {
-                let (_, said) = w.add(&item, LANE);
-                w.say(&format!("  flaky {name}: {said}"));
+            if !family {
+                let item = f.flaky_item(sha, &at, &before);
+                let queue = w.queue();
+                let same_test =
+                    !f.test.contains("::") || Self::in_queue(&queue, &Self::alone(&f.test));
+                let queued = same_test && Self::in_queue(&queue, &format!("**{}**", item.title));
+                Self::add_flake(w, JobWords::short_test(&f.test), &item, queued);
             }
         }
+        if family {
+            let at = Self::now(w);
+            let item = Self::family_item(sha, &at, &flakes);
+            let queued = Self::in_queue(&w.queue(), &format!("**{}**", item.title));
+            Self::add_flake(w, &short(sha), &item, queued);
+        }
+    }
+
+    fn add_flake(w: &mut dyn BugWorld, name: &str, item: &Item, queued: bool) {
+        let said = if queued {
+            "already queued".to_string()
+        } else {
+            w.add(item, LANE).1
+        };
+        w.say(&format!("  flaky {name}: {said}"));
     }
 
     fn alone(test: &str) -> String {
@@ -247,4 +299,10 @@ impl Failed {
     fn now(w: &mut dyn BugWorld) -> String {
         w.now().strftime("%Y-%m-%d %H:%M").to_string()
     }
+}
+
+fn error_kind(error: &str) -> String {
+    let plain = QUOTED.replace_all(error, "…");
+    let squashed = SPACES.replace_all(plain.trim(), " ");
+    squashed.chars().take(KIND_CHARS).collect()
 }

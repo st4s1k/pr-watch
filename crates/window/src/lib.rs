@@ -89,6 +89,7 @@ pub mod loginlaunch;
 pub mod logrow;
 pub mod logs;
 pub mod logspane;
+pub mod longlist;
 pub mod look;
 #[cfg(target_os = "macos")]
 pub mod macbar;

@@ -1,4 +1,5 @@
 use crate::common;
+use crate::screen::Screen;
 
 use common::watching::{errors_world, events_world, fix_clock, window, Seen, Watching};
 use eframe::egui::{accesskit::Role, Key, Modifiers};
@@ -743,4 +744,9 @@ fn a_log_row_shows_its_lines_on_hover_only_when_cut() {
         Some("api #212 merged by the merge pass"),
         "a shortened row shows its full words alone"
     );
+}
+
+#[test]
+fn logs_draws_fewer_lines_than_it_holds() {
+    Screen::named("Logs").draws_fewer_rows_than_it_holds();
 }

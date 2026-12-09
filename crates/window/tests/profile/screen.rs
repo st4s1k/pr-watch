@@ -12,6 +12,7 @@ use prw_window::app::App;
 use prw_window::chatstate::ChatUse;
 use prw_window::folds::Folds;
 use prw_window::health::{Check, Health};
+use prw_window::longlist::{LongList, Tally};
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::panel::PanelAnswer;
@@ -35,6 +36,7 @@ pub struct Screen {
     pub name: &'static str,
     pub drawn: &'static [(&'static str, usize)],
     pub limit: u64,
+    pub in_view: bool,
     prw: fn() -> Fixed,
     kind: Kind,
 }
@@ -62,6 +64,13 @@ impl Shown {
 
     pub fn is_panel(&self) -> bool {
         matches!(self, Shown::Panel(_))
+    }
+
+    pub fn tally(&self) -> Tally {
+        match self {
+            Shown::Window(harness) => LongList::tally(&harness.ctx),
+            Shown::Panel(harness) => LongList::tally(&harness.ctx),
+        }
     }
 }
 
@@ -122,7 +131,8 @@ impl Screen {
             ),
             Screen::pane("Logs", &[("LogRow::show", ROWS)], logs, |app| {
                 only(app, Pane::Logs);
-            }),
+            })
+            .in_view(),
             Screen::pane(
                 "Settings",
                 &[("ReposSection::repo", ROWS), ("RulesSection::row", ROWS)],
@@ -150,6 +160,7 @@ impl Screen {
                 name: "Menu-bar panel",
                 drawn: &[("PanelView::pr_row", ROWS)],
                 limit: Self::limit_of("Menu-bar panel"),
+                in_view: false,
                 prw: panel,
                 kind: Kind::Panel,
             },
@@ -166,8 +177,23 @@ impl Screen {
             name,
             drawn,
             limit: Self::limit_of(name),
+            in_view: false,
             prw,
             kind: Kind::Pane(set_up),
+        }
+    }
+
+    pub fn named(name: &str) -> Screen {
+        Self::all()
+            .into_iter()
+            .find(|screen| screen.name == name)
+            .unwrap_or_else(|| panic!("no screen is named {name}"))
+    }
+
+    fn in_view(self) -> Screen {
+        Screen {
+            in_view: true,
+            ..self
         }
     }
 
@@ -177,7 +203,8 @@ impl Screen {
             "PR reviews" | "My tickets" => 4200,
             "Stages" => 2000,
             "New ticket" => 2900,
-            "Sessions" | "Logs" => 3000,
+            "Sessions" => 3000,
+            "Logs" => 2800,
             "Review queue" => 6600,
             "Usage" => 3500,
             "Errors" => 5900,
@@ -190,6 +217,20 @@ impl Screen {
             "Menu-bar panel" => 1400,
             _ => 0,
         }
+    }
+
+    pub fn draws_fewer_rows_than_it_holds(&self) {
+        let tally = self.warmed().tally();
+        assert!(
+            tally.rows >= ROWS,
+            "{} holds {ROWS} rows in its lists: {tally:?}",
+            self.name
+        );
+        assert!(
+            0 < tally.drawn && tally.drawn < tally.rows,
+            "{} draws only the rows in view: {tally:?}",
+            self.name
+        );
     }
 
     pub fn allowed(self, limit: u64) -> Screen {

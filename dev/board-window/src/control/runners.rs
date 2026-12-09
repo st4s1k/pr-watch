@@ -128,7 +128,13 @@ impl LoopSessions<'_> {
 
     pub(crate) fn revive_watchdog(&self) -> Told {
         let w = self.w;
-        let up = w.tmux.has(WATCHDOG);
+        let up = match w.tmux.check(WATCHDOG) {
+            Ok(up) => up,
+            Err(why) => {
+                eprintln!("{why}");
+                return lines(&[]);
+            }
+        };
         let dead = watchdog_dead(
             &w.now,
             w.there(STOPPED),

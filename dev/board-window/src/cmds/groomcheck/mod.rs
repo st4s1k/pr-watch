@@ -28,7 +28,11 @@ pub const SWEEP: &str = "pr-watch-groom-sweep";
 const HOUR: i64 = 3600;
 
 fn up_now() -> HashSet<String> {
-    procs::panes().into_iter().map(|(s, _)| s).collect()
+    procs::panes()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(s, _)| s)
+        .collect()
 }
 
 fn state_file(tools: &Path) -> std::path::PathBuf {

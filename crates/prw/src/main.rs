@@ -43,7 +43,18 @@ use prw_types::statedir::StateDir;
 use crate::app::App;
 use crate::places::Places;
 
+#[cfg(feature = "dev")]
+fn dev_path(path: &str, home: &str) -> String {
+    prw_dev::dockpath::DockPath::fixed(path, home)
+}
+
 fn main() -> ExitCode {
+    #[cfg(feature = "dev")]
+    {
+        let path = std::env::var("PATH").unwrap_or_default();
+        let home = std::env::var("HOME").unwrap_or_default();
+        std::env::set_var("PATH", dev_path(&path, &home));
+    }
     prw_errors::Report::notices_through(std::sync::Arc::new(HostNotifier));
     let mut args = std::env::args_os();
     let program = args.next();
@@ -111,3 +122,7 @@ fn run(raw: &[String]) -> Reply {
     prw_errors::Report::release_from(adapters::Adapters::running_version);
     App::new(state_dir).run(&args, command)
 }
+
+#[cfg(all(test, feature = "dev"))]
+#[path = "tests/main_dev.rs"]
+mod tests;

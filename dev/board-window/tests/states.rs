@@ -198,6 +198,30 @@ fn a_runner_that_could_not_be_read_shows_why_in_red_and_the_header_counts_it() {
 }
 
 #[test]
+fn unrunnable_tmux_shows_red_on_every_runner_and_never_not_running() {
+    let red = Tone::Red.colour(&SPRING_NIGHT);
+    let why = "tmux: No such file or directory (os error 2)";
+    let mut r = read();
+    for lane in LANES {
+        r["runners"][lane] = json!({ "Err": why });
+    }
+    let all: Vec<(&'static str, Result<runner::Runner, Error>)> = LANES
+        .iter()
+        .map(|l| (*l, Err(Error::Failed(why.to_string()))))
+        .collect();
+    r["unread"] = json!(runner::unread(&all));
+    let mut h = rows(r, WIDE);
+    for name in NAMES {
+        says(&h, name, why, red);
+    }
+    assert!(
+        h.query_by_label("Not running").is_none(),
+        "unrunnable tmux must not show Not running"
+    );
+    assert_eq!(common::read_row(&mut h), "5 read problems");
+}
+
+#[test]
 fn the_header_names_what_it_acts_on() {
     let has = |h: &H, label: &str| h.query_by_label(label).is_some();
     let h = rows(read(), WIDE);

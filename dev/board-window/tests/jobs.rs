@@ -13,7 +13,7 @@ fn jobs_of(t: &Tools, now: &str, panes: Vec<(String, String)>) -> Vec<Job> {
     let mut r = json!({});
     let at = Moment {
         zoned: local(now).unwrap(),
-        panes,
+        panes: Ok(panes),
         ..Moment::made_up(t.path(), t.path())
     };
     at.overlay(&mut Kept::default(), &mut r);

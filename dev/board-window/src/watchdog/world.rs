@@ -95,7 +95,7 @@ impl Real {
             ship: RefCell::new(Ship::at(&tools, "")),
             tools,
             ps: || procs::ps().unwrap_or_default(),
-            panes: procs::panes,
+            panes: || procs::panes().unwrap_or_default(),
             tmux,
             kept: RefCell::new(Kept::default()),
         }

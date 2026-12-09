@@ -3,7 +3,7 @@ use crate::{InstructionsError, WorkError};
 use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::git::Git;
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -92,7 +92,7 @@ impl Work {
     fn parent_repos(
         state_dir: &StateDir,
         conn: &Connection,
-        reads: Option<&dyn PrReads>,
+        reads: Option<&dyn GitHost>,
         parent: &str,
         siblings: &[&str],
     ) -> Vec<String> {
@@ -108,7 +108,7 @@ impl Work {
         state_dir: &StateDir,
         conn: &Connection,
         branches: Option<&dyn Branches>,
-        reads: Option<&dyn PrReads>,
+        reads: Option<&dyn GitHost>,
         row: &Value,
     ) -> String {
         let watched = Settings::of(state_dir).watched();
@@ -141,7 +141,7 @@ impl Work {
         conn: &Connection,
         git: Option<&dyn Git>,
         branches: Option<&dyn Branches>,
-        reads: Option<&dyn PrReads>,
+        reads: Option<&dyn GitHost>,
         row: &Value,
     ) -> Result<Work, WorkError> {
         let key = row["key"].as_str().unwrap_or("");

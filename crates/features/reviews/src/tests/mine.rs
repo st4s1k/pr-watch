@@ -1,7 +1,7 @@
 use super::*;
 use crate::sessionworld::World;
 use prw_core::git::MockGit;
-use prw_core::prreads::MockPrReads;
+use prw_core::githost::MockGitHost;
 
 fn repo() -> Repo {
     Repo {
@@ -23,7 +23,7 @@ fn at(head: &str) -> Picture {
 
 fn with_review<T>(
     name: &str,
-    reads: Option<&MockPrReads>,
+    reads: Option<&MockGitHost>,
     git: Option<&MockGit>,
     act: impl FnOnce(&PrivateReview) -> T,
 ) -> T {
@@ -32,7 +32,7 @@ fn with_review<T>(
         let close = Close::of(state_dir, sessions, programs);
         let review = PrivateReview::of(
             state_dir,
-            reads.map(|reads| reads as &dyn PrReads),
+            reads.map(|reads| reads as &dyn GitHost),
             git.map(|git| git as &dyn Git),
             None,
             &close,
@@ -41,8 +41,8 @@ fn with_review<T>(
     })
 }
 
-fn compared(status: &'static str) -> MockPrReads {
-    let mut reads = MockPrReads::new();
+fn compared(status: &'static str) -> MockGitHost {
+    let mut reads = MockGitHost::new();
     reads
         .expect_compare()
         .returning(move |_, _, _, _| Ok(status.into()));

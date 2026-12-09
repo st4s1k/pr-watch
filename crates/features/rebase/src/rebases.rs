@@ -2,10 +2,10 @@ use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -31,7 +31,7 @@ use crate::unsaved::Worktree;
 pub struct Rebases<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
-    pub reads: &'a dyn PrReads,
+    pub reads: &'a dyn GitHost,
     pub writes: &'a dyn PrWrites,
     pub branches: &'a dyn Branches,
     pub account: &'a dyn Account,

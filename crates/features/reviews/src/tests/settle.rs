@@ -193,9 +193,9 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use prw_core::check::{AutoBranch, AutoWork, Round};
     use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
+    use prw_core::githost::MockGitHost;
     use prw_core::githost::{Facts, ReviewEvent, Wrote};
     use prw_core::notifier::MockNotifier;
-    use prw_core::prreads::MockPrReads;
     use prw_core::prwrites::MockPrWrites;
     use prw_pr::picture::Picture;
     use std::sync::{Arc, Mutex};
@@ -254,7 +254,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         .returning(|_, _, _, _| Ok(()));
 
     let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads.expect_review_off().returning(|_, _, _| false);
     reads.expect_facts().returning(|_, _| {
         Ok(Facts {

@@ -98,8 +98,8 @@ fn main_going_red_and_green_again_is_told_once_each() {
     }
 }
 
-fn runs_of(runs: Vec<CheckRun>) -> prw_core::prreads::MockPrReads {
-    let mut reads = prw_core::prreads::MockPrReads::new();
+fn runs_of(runs: Vec<CheckRun>) -> prw_core::githost::MockGitHost {
+    let mut reads = prw_core::githost::MockGitHost::new();
     reads
         .expect_check_runs()
         .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == BRANCH)

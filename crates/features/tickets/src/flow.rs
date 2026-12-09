@@ -1,9 +1,9 @@
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::table::Registry;
 use prw_core::ticketboard::TicketBoard;
@@ -39,7 +39,7 @@ pub struct Flow<'a> {
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
-    pub reads: Option<&'a dyn PrReads>,
+    pub reads: Option<&'a dyn GitHost>,
     pub reg: &'a Registry,
     pub now: i64,
 }

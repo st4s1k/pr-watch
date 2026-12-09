@@ -1,4 +1,4 @@
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use prw_core::prwrites::PrWrites;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -27,7 +27,7 @@ pub(crate) struct Ask<'a> {
     repo: &'a Repo,
     picture: &'a Picture,
     writes: &'a dyn PrWrites,
-    reads: &'a dyn PrReads,
+    reads: &'a dyn GitHost,
 }
 
 fn person(login: &str, me: Option<&prw_types::GitLogin>) -> bool {
@@ -61,7 +61,7 @@ impl Ask<'_> {
     pub(crate) fn run(
         ctx: &mut Ctx,
         writes: &dyn PrWrites,
-        reads: &dyn PrReads,
+        reads: &dyn GitHost,
         account: Option<&dyn Account>,
     ) -> Result<(), Failure> {
         let settings = Settings::of(ctx.state_dir);

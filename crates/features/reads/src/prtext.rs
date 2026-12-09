@@ -1,5 +1,5 @@
+use prw_core::githost::GitHost;
 use prw_core::githost::{Detail, LineComment};
-use prw_core::prreads::PrReads;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 use std::fmt::Write as _;
@@ -11,7 +11,7 @@ const DIFF_LINES: usize = 400;
 pub(crate) struct PrText<'a> {
     pub(crate) name: &'a str,
     pub(crate) repo: &'a Repo,
-    pub(crate) reads: &'a dyn PrReads,
+    pub(crate) reads: &'a dyn GitHost,
 }
 
 impl PrText<'_> {

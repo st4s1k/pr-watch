@@ -6,8 +6,8 @@ use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
+use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
@@ -92,7 +92,7 @@ impl<'a> Stage<'a> {
     pub fn of(
         git: &'a dyn Git,
         writes: &'a dyn PrWrites,
-        reads: &'a dyn PrReads,
+        reads: &'a dyn GitHost,
         branches: &'a dyn Branches,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,

@@ -1,7 +1,7 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -42,7 +42,7 @@ pub struct Ask<'a> {
 
 pub struct EndPass<'a> {
     state_dir: &'a StateDir,
-    reads: &'a dyn PrReads,
+    reads: &'a dyn GitHost,
     writes: &'a dyn PrWrites,
     programs: &'a dyn Programs,
     close: &'a Close<'a>,
@@ -52,7 +52,7 @@ pub struct EndPass<'a> {
 impl<'a> EndPass<'a> {
     pub fn new(
         state_dir: &'a StateDir,
-        reads: &'a dyn PrReads,
+        reads: &'a dyn GitHost,
         writes: &'a dyn PrWrites,
         programs: &'a dyn Programs,
         close: &'a Close<'a>,

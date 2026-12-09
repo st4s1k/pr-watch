@@ -1,8 +1,8 @@
 use prw_core::branches::MockBranches;
 use prw_core::filelock::FileLock;
 use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
 use prw_core::programs::MockPrograms;
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::sessions::MockSessions;
 use prw_pr::pr::Pr;
@@ -20,7 +20,7 @@ fn the_check_leaves_a_push_another_runner_holds() {
     let (git, writes, reads, branches) = (
         MockGit::new(),
         MockPrWrites::new(),
-        MockPrReads::new(),
+        MockGitHost::new(),
         MockBranches::new(),
     );
     let state_dir = world.state_dir.clone();

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The git host's reads are typed, and every PR read goes through one port
+
+- **Changed** Nothing changes for you, only the code. The 8 GitHub reads that answered JSON or text now answer
+  typed values of `GitHost`.
+- **Changed** The old read port `PrReads` is gone. 84 files read a PR through `GitHost`, with 158 lines less code.
+
 ### A review pass reads its diff at the head it reviews
 
 - **Fixed** In a review pass, `prw read pr <repo> <n> diff` and `save` read the head the pass reviews, as `file` and

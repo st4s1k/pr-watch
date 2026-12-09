@@ -1,5 +1,5 @@
+use prw_core::githost::GitHost;
 use prw_core::githost::PrState;
-use prw_core::prreads::PrReads;
 use prw_types::settings::Repo;
 
 const OPEN: &str = "Open";
@@ -9,11 +9,11 @@ const UNKNOWN: &str = "Unknown";
 
 pub(crate) struct StatusTable<'a> {
     markdown: &'a str,
-    reads: Option<&'a dyn PrReads>,
+    reads: Option<&'a dyn GitHost>,
 }
 
 impl<'a> StatusTable<'a> {
-    pub(crate) fn of(markdown: &'a str, reads: Option<&'a dyn PrReads>) -> Self {
+    pub(crate) fn of(markdown: &'a str, reads: Option<&'a dyn GitHost>) -> Self {
         Self { markdown, reads }
     }
 

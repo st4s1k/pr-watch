@@ -3,11 +3,11 @@ use std::time::Instant;
 use prw_core::branches::Branches as CoreBranches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::jira::Fail;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::reach::says_network;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -57,7 +57,7 @@ pub struct Check<'a> {
     pub notifier: &'a dyn Notifier,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn CoreBranches>,
-    pub reads: Option<&'a dyn PrReads>,
+    pub reads: Option<&'a dyn GitHost>,
     pub now: i64,
 }
 

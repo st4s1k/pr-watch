@@ -1,6 +1,6 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use prw_store::{keep, store};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -16,7 +16,7 @@ use crate::Error;
 pub struct PrSwitches<'a> {
     state_dir: &'a StateDir,
     pr: &'a PrKey,
-    reads: Result<&'a dyn PrReads, &'a str>,
+    reads: Result<&'a dyn GitHost, &'a str>,
     account: Option<&'a dyn Account>,
 }
 
@@ -24,7 +24,7 @@ impl<'a> PrSwitches<'a> {
     pub fn of(
         state_dir: &'a StateDir,
         pr: &'a PrKey,
-        reads: Result<&'a dyn PrReads, &'a str>,
+        reads: Result<&'a dyn GitHost, &'a str>,
     ) -> Self {
         Self {
             state_dir,

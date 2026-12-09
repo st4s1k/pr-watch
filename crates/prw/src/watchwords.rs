@@ -243,7 +243,7 @@ impl WatchWords<'_> {
         )
         .with_account(adapters.account());
         if let (Some(reads), Some(writes), Some(branches)) =
-            (adapters.reads(), adapters.writes(), adapters.branches())
+            (adapters.host(), adapters.writes(), adapters.branches())
         {
             press = press.with_github(reads, writes, branches, adapters.git());
         }

@@ -15,7 +15,6 @@ use prw_core::githost::GitHost;
 use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::systemclock::SystemClock;
@@ -99,12 +98,8 @@ impl Adapters {
         self.github().ok().map(|gh| &**gh as &dyn GitHost)
     }
 
-    pub fn reads(&self) -> Option<&dyn PrReads> {
-        self.github().ok().map(|gh| &**gh as &dyn PrReads)
-    }
-
-    pub fn reads_or(&self) -> Result<&dyn PrReads, &str> {
-        self.github().map(|gh| &**gh as &dyn PrReads)
+    pub fn host_or(&self) -> Result<&dyn GitHost, &str> {
+        self.github().map(|gh| &**gh as &dyn GitHost)
     }
 
     pub fn writes(&self) -> Option<&dyn PrWrites> {
@@ -158,7 +153,7 @@ impl Adapters {
         Ok(prw_rebase::Rebases {
             state_dir: &self.state_dir,
             git: self.git_or()?,
-            reads: self.reads_or()?,
+            reads: self.host_or()?,
             writes: self.writes_or()?,
             branches: self.branches_or()?,
             account: self.account_or()?,
@@ -189,12 +184,12 @@ impl ServeParts for Adapters {
         Adapters::git_or(self)
     }
 
-    fn reads(&self) -> Option<&dyn PrReads> {
-        Adapters::reads(self)
+    fn host(&self) -> Option<&dyn GitHost> {
+        Adapters::host(self)
     }
 
-    fn reads_or(&self) -> Result<&dyn PrReads, &str> {
-        Adapters::reads_or(self)
+    fn host_or(&self) -> Result<&dyn GitHost, &str> {
+        Adapters::host_or(self)
     }
 
     fn writes(&self) -> Option<&dyn PrWrites> {

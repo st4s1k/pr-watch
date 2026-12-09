@@ -3,9 +3,9 @@ mod turn;
 
 use std::thread;
 
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notify::Notice;
-use prw_core::prreads::PrReads;
 use prw_store::keep;
 use prw_store::store::Connection;
 use prw_types::clock;
@@ -66,11 +66,11 @@ impl<'a> Main<'a> {
     }
 }
 
-pub fn run_of(reads: &dyn PrReads, repo: &Repo, sha: &str, at: &str) -> Value {
+pub fn run_of(reads: &dyn GitHost, repo: &Repo, sha: &str, at: &str) -> Value {
     Ci::at(None, at).read(reads, repo, sha)
 }
 
-pub fn check(reads: &dyn PrReads, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
+pub fn check(reads: &dyn GitHost, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos

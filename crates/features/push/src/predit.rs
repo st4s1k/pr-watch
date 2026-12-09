@@ -6,8 +6,8 @@ use prw_action::wire::Args;
 use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::githost::Edit;
+use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_pr::engine::Ctx;
@@ -45,7 +45,7 @@ pub struct Ask<'a, 'c> {
     pub caller: &'a Caller,
     pub branches: &'a dyn Branches,
     pub writes: &'a dyn PrWrites,
-    pub reads: &'a dyn PrReads,
+    pub reads: &'a dyn GitHost,
     pub git: Option<&'a dyn Git>,
     pub account: Option<&'a dyn Account>,
 }

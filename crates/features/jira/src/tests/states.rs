@@ -1,4 +1,4 @@
-use prw_core::prreads::MockPrReads;
+use prw_core::githost::MockGitHost;
 
 use super::*;
 
@@ -25,7 +25,7 @@ fn every_word_prw_writes_in_jira_passes_the_writing_check() {
 #[test]
 fn each_state_cell_is_read_from_github_and_says_unknown_with_no_gh() {
     let table = "| Pull request | State |\n|---|---|\n| [p #3](https://github.com/acme/p/pull/3) | Open |\n";
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads.expect_state().returning(|_, _| PrState::Merged {
         sha: "abcdef12".into(),
     });

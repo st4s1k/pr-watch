@@ -30,11 +30,11 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
 
-    let wrong = bash(&s, &review, &folder, "prw read foo x");
+    let wrong = bash(&s, &review, &folder, "pr-watch read foo x");
     assert!(refused(&wrong), "{}", wrong.err);
-    assert!(wrong.err.contains("prw read takes"), "{}", wrong.err);
-    let hint = nothing_to_add(&s, "prw read foo");
-    assert!(hint.contains("prw read takes"), "{hint}");
+    assert!(wrong.err.contains("pr-watch read takes"), "{}", wrong.err);
+    let hint = nothing_to_add(&s, "pr-watch read foo");
+    assert!(hint.contains("pr-watch read takes"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
 }
 
@@ -45,9 +45,9 @@ fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {
 
     let edit = bash(&s, &fix, &folder, "gh pr edit 196 --body-file body.md");
     assert!(refused(&edit), "{}", edit.err);
-    assert!(edit.err.contains("prw pr-edit"), "{}", edit.err);
+    assert!(edit.err.contains("ticket-workflow pr-edit"), "{}", edit.err);
     let hint = nothing_to_add(&s, "gh pr edit");
-    assert!(hint.contains("prw pr-edit"), "{hint}");
+    assert!(hint.contains("ticket-workflow pr-edit"), "{hint}");
     assert_eq!(refusal_records(&s), 1);
 }
 
@@ -78,23 +78,23 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
 
-    let pipe = bash(&s, &review, &folder, "prw read code orders a|b");
+    let pipe = bash(&s, &review, &folder, "pr-watch read code orders a|b");
     assert!(refused(&pipe), "{}", pipe.err);
     assert!(
         pipe.err.contains("one plain command per call"),
         "{}",
         pipe.err
     );
-    let hint = nothing_to_add(&s, "prw read code orders a|b");
+    let hint = nothing_to_add(&s, "pr-watch read code orders a|b");
     assert!(hint.contains("shell form"), "{hint}");
 
-    let open = bash(&s, &review, &folder, "prw read code orders 'a");
+    let open = bash(&s, &review, &folder, "pr-watch read code orders 'a");
     assert!(refused(&open), "{}", open.err);
     assert!(open.err.contains("a quote is not closed"), "{}", open.err);
-    let hint = nothing_to_add(&s, "prw read code orders 'a");
+    let hint = nothing_to_add(&s, "pr-watch read code orders 'a");
     assert!(hint.contains("shell form"), "{hint}");
 
-    let quoted = bash(&s, &review, &folder, "prw read code orders 'a|b'");
+    let quoted = bash(&s, &review, &folder, "pr-watch read code orders 'a|b'");
     assert_eq!(quoted.code, 0, "{}", quoted.err);
 
     let jq = bash(&s, &review, &folder, "jq x");
@@ -217,27 +217,27 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);
 
-    let start = bash(&s, &build, &folder, "prw ticket-start API-1");
+    let start = bash(&s, &build, &folder, "ticket-workflow ticket-start API-1");
     assert!(refused(&start), "{}", start.err);
     assert!(
         start.err.contains(
-            "prw ticket-start runs only in API-1's chat, when the user asks. Ask there with prw chat"
+            "prw ticket-start runs only in API-1's chat, when the user asks. Ask there with ticket-workflow chat"
         ),
         "{}",
         start.err
     );
-    let hint = nothing_to_add(&s, "prw ticket-start");
+    let hint = nothing_to_add(&s, "ticket-workflow ticket-start");
     assert!(hint.contains("kept off on purpose"), "{hint}");
 
-    let nope = bash(&s, &build, &folder, "prw nope");
+    let nope = bash(&s, &build, &folder, "ticket-workflow nope");
     assert!(refused(&nope), "{}", nope.err);
     assert!(
         nope.err
-            .contains("prw nope is not a word of a build session. Your words: "),
+            .contains("ticket-workflow nope is not a word of a build session. Your words: "),
         "{}",
         nope.err
     );
-    let gap = refusal_record(&s, "prw nope");
+    let gap = refusal_record(&s, "ticket-workflow nope");
     assert_eq!(gap["severity"], "warning", "{gap}");
 }
 
@@ -246,14 +246,19 @@ fn a_bare_form_of_a_review_word_names_the_full_word_and_is_info() {
     let (s, folder) = world();
     let review = limits("review", &folder, &[]);
 
-    let bare = bash(&s, &review, &folder, "prw heartbeat orders 301 --step 3");
+    let bare = bash(
+        &s,
+        &review,
+        &folder,
+        "pr-watch heartbeat orders 301 --step 3",
+    );
     assert!(refused(&bare), "{}", bare.err);
     assert!(
-        bare.err.contains("prw review heartbeat <repo> <pr>"),
+        bare.err.contains("pr-watch review heartbeat <repo> <pr>"),
         "{}",
         bare.err
     );
-    let record = refusal_record(&s, "prw heartbeat");
+    let record = refusal_record(&s, "pr-watch heartbeat");
     assert_eq!(record["severity"], "info", "{record}");
 }
 
@@ -299,7 +304,7 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
         &review,
         &json!({
             "tool_name": "Bash",
-            "tool_input": {"command": "prw read job auth 708335 708335.log"},
+            "tool_input": {"command": "pr-watch read job auth 708335 708335.log"},
             "cwd": folder,
             "session_id": "sess-1"
         }),
@@ -311,7 +316,7 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
         job.err
     );
     assert!(!job.err.contains("<scratchpad>"), "{}", job.err);
-    let hint = nothing_to_add(&s, "prw read job auth 708335");
+    let hint = nothing_to_add(&s, "pr-watch read job auth 708335");
     assert!(hint.contains("sess-1/scratchpad/<job-id>.log"), "{hint}");
 
     let save = hook(
@@ -319,7 +324,7 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
         &review,
         &json!({
             "tool_name": "Bash",
-            "tool_input": {"command": "prw read save auth 10 src/a.rs a.rs"},
+            "tool_input": {"command": "pr-watch read save auth 10 src/a.rs a.rs"},
             "cwd": folder,
             "session_id": "sess-1"
         }),
@@ -331,10 +336,15 @@ fn a_refused_prw_read_job_or_save_names_the_scratchpad_and_is_info() {
         save.err
     );
     assert!(!save.err.contains("<scratchpad>"), "{}", save.err);
-    let hint = nothing_to_add(&s, "prw read save auth 10");
+    let hint = nothing_to_add(&s, "pr-watch read save auth 10");
     assert!(hint.contains("sess-1/scratchpad/<name>"), "{hint}");
 
-    let no_session = bash(&s, &review, &folder, "prw read job auth 708335 708335.log");
+    let no_session = bash(
+        &s,
+        &review,
+        &folder,
+        "pr-watch read job auth 708335 708335.log",
+    );
     assert!(refused(&no_session), "{}", no_session.err);
     assert!(
         no_session.err.contains("<scratchpad>/<job-id>.log"),

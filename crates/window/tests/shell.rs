@@ -491,7 +491,9 @@ fn a_copy_on_the_disk_image_or_in_quarantine_is_asked_to_move_to_applications() 
 fn a_copy_with_no_program_says_so() {
     let refusal = Refusal::of(
         Path::new("/Applications/PR Watch.app"),
-        Path::new("/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/prw-missing"),
+        Path::new(
+            "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow-missing",
+        ),
     )
     .unwrap();
     assert_eq!(refusal.title, "PR Watch cannot find its program");

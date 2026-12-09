@@ -1,4 +1,5 @@
 pub mod accountid;
+pub mod binary;
 pub mod chatid;
 pub mod claim;
 pub mod clock;

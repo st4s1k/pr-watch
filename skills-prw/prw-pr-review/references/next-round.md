@@ -19,7 +19,7 @@ then one indented line per reply (`<author>: <text>`), so a reply is never misse
 
 <!-- one plain command per Bash call -->
 ```bash
-prw review threads <repo> <pr>
+pr-watch review threads <repo> <pr>
 ```
 
 **Only comments that still ask for something stay open on the PR.** Anything the author cannot act on is
@@ -30,7 +30,7 @@ belongs in `WORK.md`, which is where the round-by-round record lives.
 - **Fixed, no longer applies, or you were wrong** → resolve the thread. A resolved thread is withdrawn and never
   raised again.
   ```bash
-  prw review resolve <repo> <thread-id>
+  pr-watch review resolve <repo> <thread-id>
   ```
 - **A teammate's reply you must answer** → write the words to a file and reply in that thread; never post a
   `COMMENT` review for it, and never call `gh api` yourself:
@@ -39,7 +39,7 @@ belongs in `WORK.md`, which is where the round-by-round record lives.
   ```
 - **The `COMMENT` review those comments hung off** → fold it away once its threads are resolved. Its body is a
   summary of the round, which asks for nothing, and it cannot be blanked (see §5):
-  `prw review hide <repo> <pr> <review-id>`.
+  `pr-watch review hide <repo> <pr> <review-id>`.
 - **Still true, badly worded** → leave it. Say it better only in this round's review, and resolve the old thread
   when the new comment is up.
 
@@ -49,7 +49,7 @@ wrong"). A version nobody saw is just fixed.
 
 **Every answered thread gets a decision, every round.** Why: "is resolving answered
 comments not a part of pr review skill?" — after a round that left three answered threads alone because
-the reviewer had written them by hand. **Threads from your own account (`prw config me`) are ours**, whether this
+the reviewer had written them by hand. **Threads from your own account (`pr-watch config me`) are ours**, whether this
 skill posted them or the reviewer typed them; the same `gh` account posts both. Go through each one:
 
 | The author's answer | Action |
@@ -65,8 +65,8 @@ skill posted them or the reviewer typed them; the same `gh` account posts both. 
 | Contradicts an earlier decision of the reviewer's | Do not resolve; tell the reviewer in the report — their call |
 
 A pass that only answers replies still ends with `end-pass <repo> <pr> --head <the head start-pass printed>`, and it
-refuses to end before the pass recorded one `prw review ask` and `answer` per answered thread ("fixed in 4c37aba",
-"withdrawn"), or one `prw review limit`. Record them here, as you decide each thread (`references/post.md`, "Say what
+refuses to end before the pass recorded one `pr-watch review ask` and `answer` per answered thread ("fixed in 4c37aba",
+"withdrawn"), or one `pr-watch review limit`. Record them here, as you decide each thread (`references/post.md`, "Say what
 the review checked").
 
 Before judging an answer, search for the decision behind the line: a thread asking "why do we log
@@ -75,11 +75,11 @@ comment on an earlier PR. Taking it out reverses that request, so it went to the
 
 **Stale change requests are PR Watch's to clear.** Why: "don't forget to check for stale
 requested changes". GitHub keeps **every** `CHANGES_REQUESTED` review of ours until it is dismissed — not only the
-latest. `end-pass` dismisses this pass's lock, and PR Watch's next check (`prw review tidy`) takes off a lock whose
-pass is gone. A change request of ours that still stands and no longer holds: say so with `prw report`.
+latest. `end-pass` dismisses this pass's lock, and PR Watch's next check (`pr-watch review tidy`) takes off a lock whose
+pass is gone. A change request of ours that still stands and no longer holds: say so with `pr-watch report`.
 
 Threads opened by other reviewers (not this account) are theirs to close — if one is fixed in the
-code and `prw review threads` still shows it open, name it under **Other reviewers** by its link; never name a resolved one.
+code and `pr-watch review threads` still shows it open, name it under **Other reviewers** by its link; never name a resolved one.
 
 **The triage note is replaced, never edited.** `end-pass --note <file>` posts the new note and deletes the previous
 one, so exactly one remains, the last thing in the timeline. An edited comment keeps its original position and

@@ -81,7 +81,7 @@ fn a_ticket_with_two_prs_holds_the_ticket_each_prs_checks_the_state_word_the_fol
     let text = CardText::of(&parts).text("API-5110", NOW).unwrap();
     assert!(
         text.starts_with(&format!(
-            "Card API-5110, read {}. `prw read card API-5110` reads it again.\n",
+            "Card API-5110, read {}. `ticket-workflow read card API-5110` reads it again.\n",
             clock::stamp(NOW)
         )),
         "{text}"

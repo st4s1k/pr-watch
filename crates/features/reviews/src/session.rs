@@ -452,7 +452,7 @@ impl<'a> SessionWords<'a> {
         let body = Self::file_text(file)?;
         if comment.is_empty() || !comment.bytes().all(|b| b.is_ascii_digit()) {
             return Err(usage(
-                "prw review edit wants the comment's number: the digits after discussion_r in its link"
+                "pr-watch review edit wants the comment's number: the digits after discussion_r in its link"
                     .to_string(),
             ));
         }

@@ -63,6 +63,6 @@ fn an_ended_session_points_to_its_history() {
 
     assert_eq!(
         tell(&mut w, "PRJ-1-plan"),
-        format!("PRJ-1-plan has ended: read its history with `prw sessions {id} read PRJ-1-plan`")
+        format!("PRJ-1-plan has ended: read its history with `ticket-workflow sessions {id} read PRJ-1-plan`")
     );
 }

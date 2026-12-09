@@ -32,10 +32,11 @@ impl KindWords {
 
     pub fn permissions(&self) -> Vec<String> {
         let spec = spec(self.0);
+        let binary = self.0.binary();
         let mut rules: Vec<String> = spec
             .words
             .iter()
-            .flat_map(super::kinds::Allowed::commands)
+            .flat_map(|word| word.commands(binary))
             .map(|command| format!("Bash({command}:*)"))
             .collect();
         rules.extend(spec.gh.iter().map(|read| format!("Bash(gh {read}:*)")));
@@ -72,11 +73,12 @@ impl KindWords {
     }
 
     pub fn block(&self) -> String {
+        let binary = self.0.binary();
         let mut text = String::from("Your words:\n");
         for word in spec(self.0).words {
             for form in word.forms {
-                let command = word.command(form);
-                let _ = writeln!(text, "- `{command}`: {}", word.says_for(form));
+                let command = word.command(binary, form);
+                let _ = writeln!(text, "- `{command}`: {}", word.says_for(binary, form));
             }
         }
         text.push_str(ENDING);

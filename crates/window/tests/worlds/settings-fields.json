@@ -2267,7 +2267,7 @@
       {
         "advanced": true,
         "group": "",
-        "help": "Lets Claude Code run PR Watch's prw without asking you, so a coding agent in auto mode can change PR Watch's switches. Add them for me puts the rule in permissions.allow of ~/.claude/settings.json after a backup.",
+        "help": "Lets Claude Code run PR Watch's pr-watch and ticket-workflow without asking you, so a coding agent in auto mode can change PR Watch's switches. Add them for me puts the rule in permissions.allow of ~/.claude/settings.json after a backup.",
         "name": "Permission rules",
         "parts": [
           {

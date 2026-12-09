@@ -11,6 +11,7 @@ pub mod engine;
 pub mod error;
 pub mod event;
 pub mod fact;
+pub mod forreview;
 pub mod item;
 pub mod items;
 pub mod job;
@@ -36,6 +37,7 @@ pub mod request;
 pub mod reread;
 pub mod rerun;
 pub mod treeread;
+pub mod waiting;
 pub mod waits;
 
 pub use error::Error;

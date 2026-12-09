@@ -121,7 +121,7 @@ const INFO: ProviderInfo = ProviderInfo {
         "generate_image",
     ],
     guard_web_denies: &["search_web"],
-    refused_words: "A refused shell command is one command, not a shut shell. Try the `prw` word, or the read_file tool, before you stop.",
+    refused_words: "A refused shell command is one command, not a shut shell. Try the `{bin}` word, or the read_file tool, before you stop.",
     session_skill_prefix: None,
     defaults: &DEFAULTS,
     fallback_default: ModelDefault {

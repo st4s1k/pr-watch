@@ -20,7 +20,7 @@ const STEPS: [KeptOff; 13] = [
     },
     KeptOff {
         step: "gh pr edit",
-        line: "PR Watch edits a PR, you ask it: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base \
+        line: "PR Watch edits a PR, you ask it: ticket-workflow pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base \
                <branch>]",
     },
     KeptOff {

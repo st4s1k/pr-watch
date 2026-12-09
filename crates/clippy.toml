@@ -3,10 +3,10 @@
 # `core`, `store`, `types`, `adapters` and the test kit own the outside world.
 disallowed-methods = [
     { path = "prw_adapters::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in prw-adapters" },
-    { path = "prw_adapters::github::GhCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
-    { path = "prw_adapters::gitcli::GitCli::find", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
-    { path = "prw_adapters::jira::RestBoard::new", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
-    { path = "prw_adapters::jira::RestBoard::with", reason = "adapters are built once in App (crates/prw/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::github::GhCli::find", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::gitcli::GitCli::find", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::jira::RestBoard::new", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
+    { path = "prw_adapters::jira::RestBoard::with", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
     { path = "std::process::Command::new", reason = "programs start in core only" },
     { path = "std::time::SystemTime::now", reason = "the clock is owned by `Clock` in prw-types" },
     { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in prw-types" },

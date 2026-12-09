@@ -5,24 +5,34 @@ use serde_json::json;
 fn a_session_may_list_its_own_words_and_run_no_other_guard_call() {
     let (s, folder) = world();
     for kind in KINDS {
+        let bin = if kind == "review" {
+            "pr-watch"
+        } else {
+            "ticket-workflow"
+        };
         let own = limits(kind, &folder, &[]);
         for call in [
-            format!("prw guard words {kind}"),
-            format!("prw guard words {kind} --json"),
+            format!("{bin} guard words {kind}"),
+            format!("{bin} guard words {kind} --json"),
         ] {
             let said = bash(&s, &own, &folder, &call);
             assert_eq!(said.code, 0, "{kind}: {call}: {}", said.err);
         }
         for call in [
-            format!("prw guard {own}"),
-            "prw guard words nothing".to_string(),
-            "prw guard".to_string(),
+            format!("{bin} guard {own}"),
+            format!("{bin} guard words nothing"),
+            format!("{bin} guard"),
         ] {
             assert!(refused(&bash(&s, &own, &folder, &call)), "{kind}: {call}");
         }
     }
     let review = limits("review", &folder, &[]);
-    assert!(refused(&bash(&s, &review, &folder, "prw guard words fix")));
+    assert!(refused(&bash(
+        &s,
+        &review,
+        &folder,
+        "pr-watch guard words fix"
+    )));
 }
 
 #[test]
@@ -30,14 +40,20 @@ fn local_session_jira_comment_own_key_allowed() {
     let (s, folder) = world();
     let local = limits("local", &folder, &["PRJ-1"]);
     assert_eq!(
-        bash(&s, &local, &folder, "prw jira comment PRJ-1 note.md").code,
+        bash(
+            &s,
+            &local,
+            &folder,
+            "ticket-workflow jira comment PRJ-1 note.md"
+        )
+        .code,
         0
     );
     assert!(refused(&bash(
         &s,
         &local,
         &folder,
-        "prw jira comment PRJ-9 note.md"
+        "ticket-workflow jira comment PRJ-9 note.md"
     )));
 }
 
@@ -46,9 +62,9 @@ fn local_session_jira_transition_refused() {
     let (s, folder) = world();
     let local = limits("local", &folder, &["PRJ-1"]);
     for call in [
-        "prw jira transition PRJ-1 31",
-        "prw jira qa PRJ-1 --yes",
-        "prw jira create body.md",
+        "ticket-workflow jira transition PRJ-1 31",
+        "ticket-workflow jira qa PRJ-1 --yes",
+        "ticket-workflow jira create body.md",
     ] {
         assert!(refused(&bash(&s, &local, &folder, call)), "{call}");
     }
@@ -59,37 +75,49 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
     let (s, folder) = world();
     let plan = limits("plan", &folder, &["PRJ-1", "PRJ-2"]);
     assert_eq!(
-        bash(&s, &plan, &folder, "prw jira comment PRJ-1 note.md").code,
+        bash(
+            &s,
+            &plan,
+            &folder,
+            "ticket-workflow jira comment PRJ-1 note.md"
+        )
+        .code,
         0
     );
     assert_eq!(
-        bash(&s, &plan, &folder, "prw jira transition PRJ-2 31").code,
+        bash(
+            &s,
+            &plan,
+            &folder,
+            "ticket-workflow jira transition PRJ-2 31"
+        )
+        .code,
         0
     );
     assert!(refused(&bash(
         &s,
         &plan,
         &folder,
-        "prw jira comment PRJ-9 note.md"
+        "ticket-workflow jira comment PRJ-9 note.md"
     )));
     assert!(refused(&bash(
         &s,
         &plan,
         &folder,
-        "prw jira create body.md"
+        "ticket-workflow jira create body.md"
     )));
     assert!(refused(&bash(
         &s,
         &plan,
         &folder,
-        "prw jira description PRJ-1 put b.md"
+        "ticket-workflow jira description PRJ-1 put b.md"
     )));
     let fix = limits("fix", &folder, &["PRJ-1"]);
     assert!(refused(&bash(
         &s,
         &fix,
         &folder,
-        "prw jira comment PRJ-1 note.md"
+        "ticket-workflow jira comment PRJ-1 note.md"
     )));
     let jira = hook(
         &s,
@@ -103,13 +131,13 @@ fn a_session_writes_to_jira_only_on_its_ticket_family() {
 fn a_review_session_may_search_jira_and_not_comment() {
     let (s, folder) = world();
     let review = limits("review", &folder, &["PRJ-1"]);
-    let search = bash(&s, &review, &folder, "prw jira search OPR-068");
+    let search = bash(&s, &review, &folder, "pr-watch jira search OPR-068");
     assert_eq!(search.code, 0, "{}", search.err);
     assert!(refused(&bash(
         &s,
         &review,
         &folder,
-        "prw jira comment PRJ-1 note.md"
+        "pr-watch jira comment PRJ-1 note.md"
     )));
 }
 
@@ -118,11 +146,11 @@ fn a_session_may_ask_any_of_its_words_for_help() {
     let (s, folder) = world();
     let build = limits("build", &folder, &["PRJ-1", "PRJ-2"]);
     for call in [
-        "prw jira qa --help",
-        "prw jira comment --help",
-        "prw jira transition --help",
-        "prw jira comment",
-        "prw jira qa",
+        "ticket-workflow jira qa --help",
+        "ticket-workflow jira comment --help",
+        "ticket-workflow jira transition --help",
+        "ticket-workflow jira comment",
+        "ticket-workflow jira qa",
     ] {
         let said = bash(&s, &build, &folder, call);
         assert_eq!(said.code, 0, "{call}: {}", said.err);
@@ -130,11 +158,11 @@ fn a_session_may_ask_any_of_its_words_for_help() {
     assert_eq!(refusal_records(&s), 0, "a help call leaves no record");
 
     for call in [
-        "prw jira qa qa.md",
-        "prw jira qa PRJ-9 qa.md",
-        "prw jira row PRJ-9 orders#1 row.md",
-        "prw jira comment PRJ-9 note.md -- --help",
-        "prw nonsense --help",
+        "ticket-workflow jira qa qa.md",
+        "ticket-workflow jira qa PRJ-9 qa.md",
+        "ticket-workflow jira row PRJ-9 orders#1 row.md",
+        "ticket-workflow jira comment PRJ-9 note.md -- --help",
+        "ticket-workflow nonsense --help",
     ] {
         let said = bash(&s, &build, &folder, call);
         assert!(refused(&said), "{call}: {}", said.err);
@@ -144,15 +172,16 @@ fn a_session_may_ask_any_of_its_words_for_help() {
 #[test]
 fn a_session_may_ask_prw_for_its_usage_with_no_word() {
     let (s, folder) = world();
-    for kind in ["build", "review"] {
+    for (kind, bin) in [("build", "ticket-workflow"), ("review", "pr-watch")] {
         let plan = limits(kind, &folder, &["PRJ-1"]);
-        for call in ["prw help", "prw --help", "prw -h"] {
-            let said = bash(&s, &plan, &folder, call);
+        for sub in ["help", "--help", "-h"] {
+            let call = format!("{bin} {sub}");
+            let said = bash(&s, &plan, &folder, &call);
             assert_eq!(said.code, 0, "{kind} {call}: {}", said.err);
         }
     }
     let build = limits("build", &folder, &["PRJ-1"]);
-    let said = bash(&s, &build, &folder, "prw helpx");
+    let said = bash(&s, &build, &folder, "ticket-workflow helpx");
     assert!(refused(&said), "{}", said.err);
     assert!(said.err.contains("Your words: step, ask"), "{}", said.err);
 }
@@ -160,7 +189,7 @@ fn a_session_may_ask_prw_for_its_usage_with_no_word() {
 #[test]
 fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
     let (s, folder) = world();
-    let command = "prw ask PRJ-1 \"Which flag?\" --recommended \"A nullable one\" --why \"Orders may have none\" \"Where is it stored?\"";
+    let command = "ticket-workflow ask PRJ-1 \"Which flag?\" --recommended \"A nullable one\" --why \"Orders may have none\" \"Where is it stored?\"";
     for kind in ["plan", "build"] {
         let run = bash(&s, &limits(kind, &folder, &["PRJ-1"]), &folder, command);
         assert_eq!(run.code, 0, "{kind}: {}", run.err);
@@ -171,11 +200,16 @@ fn a_plan_and_a_build_session_may_ask_a_round_with_its_flags() {
 fn prw_yield_is_a_word_of_the_plan_and_build_kinds_only() {
     let (s, folder) = world();
     for kind in KINDS {
+        let bin = if kind == "review" {
+            "pr-watch"
+        } else {
+            "ticket-workflow"
+        };
         let run = bash(
             &s,
             &limits(kind, &folder, &[]),
             &folder,
-            "prw yield PRJ-1 \"why\"",
+            &format!("{bin} yield PRJ-1 \"why\""),
         );
         if kind == "plan" || kind == "build" {
             assert_eq!(run.code, 0, "{kind}: {}", run.err);
@@ -193,7 +227,7 @@ fn plan_and_build_sessions_may_run_prw_decision_while_review_cannot() {
             &s,
             &limits(kind, &folder, &[]),
             &folder,
-            r#"prw decision API-5964 "Follow the story""#,
+            r#"ticket-workflow decision API-5964 "Follow the story""#,
         );
         assert_eq!(said.code, 0, "{kind}: {}", said.err);
     }
@@ -201,7 +235,7 @@ fn plan_and_build_sessions_may_run_prw_decision_while_review_cannot() {
         &s,
         &limits("review", &folder, &[]),
         &folder,
-        r#"prw decision API-5964 "Follow the story""#,
+        r#"pr-watch decision API-5964 "Follow the story""#,
     );
     assert!(refused(&review), "{}", review.err);
 }

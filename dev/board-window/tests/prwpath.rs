@@ -29,12 +29,12 @@ fn a_link_that_points_nowhere_gives_the_main_checkouts_built_prw() {
     git(&main, &["commit", "-q", "--allow-empty", "-m", "start"]);
     git(&main, &["worktree", "add", "-q", build.to_str().unwrap()]);
     fs::create_dir_all(build.join("dev")).unwrap();
-    fs::write(main.join("bin/prw"), "").unwrap();
+    fs::write(main.join("bin/ticket-workflow"), "").unwrap();
 
     let found = Prw::path_in(&home, &build.join("dev"));
 
     assert_eq!(
         fs::canonicalize(found).unwrap(),
-        fs::canonicalize(main.join("bin/prw")).unwrap()
+        fs::canonicalize(main.join("bin/ticket-workflow")).unwrap()
     );
 }

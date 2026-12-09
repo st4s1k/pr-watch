@@ -1,7 +1,7 @@
 ---
 name: prw-jira-ticket
 description: 'Read a Jira issue and its parent, save the XML exports under <tickets_dir>, keep a WORK.md there. Loaded by your own jira-ticket, or by PR Watch''s sessions directly.'
-allowed-tools: Bash(curl *) Bash(prw jira *) Bash(prw config *) Bash(mkdir *) Bash(ls *) Bash(grep *) Bash(chmod *) Read Write Edit
+allowed-tools: Bash(curl *) Bash(ticket-workflow jira *) Bash(ticket-workflow config *) Bash(pr-watch jira *) Bash(pr-watch config *) Bash(mkdir *) Bash(ls *) Bash(grep *) Bash(chmod *) Read Write Edit
 metadata:
   skill-docs-version: "1"
 ---
@@ -12,13 +12,15 @@ metadata:
 
 Never describe what a ticket says from its key, its title, or a branch name. Fetch it.
 
+In a review session, use `pr-watch` in place of `ticket-workflow` for read commands (`pr-watch config`, `pr-watch jira fetch`, `pr-watch jira search`, `pr-watch report`).
+
 The team's values come from PR Watch's settings (also editable in its Settings). Read them once:
 
 ```bash
-prw config jira_site      # e.g. https://acme.atlassian.net
-prw config tickets_dir    # where ticket folders live
-prw config jira_team      # the team's value in the Jira "Team" field
-prw config services       # the team's own service repos (the watched repos)
+ticket-workflow config jira_site      # e.g. https://acme.atlassian.net
+ticket-workflow config tickets_dir    # where ticket folders live
+ticket-workflow config jira_team      # the team's value in the Jira "Team" field
+ticket-workflow config services       # the team's own service repos (the watched repos)
 ```
 
 Tickets live in `<tickets_dir>/<service>/<EPIC-KEY>/<ROOT-KEY>/`, grouped by the service whose repo the
@@ -37,7 +39,7 @@ keeps just the email and the token:
 # The user creates the token once at:
 #   https://id.atlassian.com/manage-profile/security/api-tokens
 # then, in a terminal (asks for the work email and the token, writes the file with mode 600):
-prw jira login
+ticket-workflow jira login
 # the file it writes, ~/.config/jira/credentials:
 #   JIRA_EMAIL=<the atlassian account email>
 #   JIRA_TOKEN=<the api token>
@@ -53,24 +55,24 @@ do not claim to know the ticket. Say exactly which file is missing and the URL t
 *Download one ticket's XML from Jira with the fetch command.*
 
 ```bash
-prw jira fetch ABC-123            # prints XML to stdout
-prw jira fetch ABC-123 out.xml    # writes to a file
-prw jira root ABC-123 ABC-120     # prints "KEY -> ROOT" per issue
-prw jira search OPR-068           # up to 10 tickets whose text holds the words: "KEY · status · summary"
+ticket-workflow jira fetch ABC-123            # prints XML to stdout
+ticket-workflow jira fetch ABC-123 out.xml    # writes to a file
+ticket-workflow jira root ABC-123 ABC-120     # prints "KEY -> ROOT" per issue
+ticket-workflow jira search OPR-068           # up to 10 tickets whose text holds the words: "KEY · status · summary"
 ```
 
 The commands read the credentials, fetch the issue-XML view, and **fail loudly** if the answer is
 a login page, an empty 202, or anything that is not real issue XML. Trust their exit codes.
-`prw jira root` answers "which folder does this belong to" for a batch of keys without downloading
+`ticket-workflow jira root` answers "which folder does this belong to" for a batch of keys without downloading
 anything else.
 
-**Has it changed since we looked? Don't re-download to find out.** `prw jira changes` reads every issue's
+**Has it changed since we looked? Don't re-download to find out.** `ticket-workflow jira changes` reads every issue's
 `updated` in one search call, then the changelog and comments only for the ones that moved, and prints
 who changed which field (text fields as a line diff; your own edits show as "you"):
 
 ```bash
-prw jira changes ABC-123 ABC-124        # changes since the baseline
-prw jira changes --mark ABC-123 ABC-124 # ...then save "seen up to now"
+ticket-workflow jira changes ABC-123 ABC-124        # changes since the baseline
+ticket-workflow jira changes --mark ABC-123 ABC-124 # ...then save "seen up to now"
 ```
 
 Baseline: the last `--mark` (`<tickets_dir>/.jira-seen.json`), else the `<updated>` of the local XML export.
@@ -104,11 +106,11 @@ It is not the ticket's project or its key range: a story that changes the paymen
 `payments-api/` even when its key sits next to orders tickets. When in doubt, ask — do not scatter a
 ticket into the repo you happen to be standing in if the work lands elsewhere.
 
-**Ours vs `_external/`** — a service on the team's list (`prw config services`) is ours: its tickets sit under
-`<service>/`. Any other service is ours when the story's own Team is our team (`prw config jira_team`). The epic's
+**Ours vs `_external/`** — a service on the team's list (`ticket-workflow config services`) is ours: its tickets sit under
+`<service>/`. Any other service is ours when the story's own Team is our team (`ticket-workflow config jira_team`). The epic's
 Team never decides (epics of other teams routinely hold our stories). The rest goes under `_external/<service>/` —
 tracked because our work is blocked on it or consumes its contract, never picked up as a work item.
-`prw jira sync` applies this rule for you. It reuses the story folder that exists, and says why on stderr when it
+`ticket-workflow jira sync` applies this rule for you. It reuses the story folder that exists, and says why on stderr when it
 files under `_external/`.
 
 **Root** — the work root, one level up at most; **epic** — the folder it sits in:
@@ -126,9 +128,9 @@ folder holds only itself.
 
 ```bash
 cd <the service repo>                                        # service inferred from the repo
-prw jira sync ABC-123
+ticket-workflow jira sync ABC-123
 
-prw jira sync ABC-123 payments-api   # or given explicitly
+ticket-workflow jira sync ABC-123 payments-api   # or given explicitly
 ```
 
 It resolves the root, picks the service folder (explicit arg, else the repo you are standing in),
@@ -141,7 +143,7 @@ cannot tell which service you mean.
 The XML is HTML-in-XML. Render it before quoting:
 
 ```bash
-prw jira render <tickets_dir>/<service>/ABC-123/ABC-123.xml
+ticket-workflow jira render <tickets_dir>/<service>/ABC-123/ABC-123.xml
 ```
 
 Prints key, type, status, priority, assignee, reporter, parent, created, the description as plain
@@ -152,7 +154,7 @@ export problem; sometimes the ticket really is title-only (sub-tasks created in 
 Do not guess which — check through the REST API, which does not have the export bug:
 
 ```bash
-prw jira text ABC-131 ABC-132 ABC-133   # description + comments per key
+ticket-workflow jira text ABC-131 ABC-132 ABC-133   # description + comments per key
 ```
 
 `description chars: 0` and `comments: 0` there means the ticket is genuinely empty: say so in the
@@ -166,7 +168,7 @@ QA puts the evidence in screenshots: the request sent, the answer, the database 
 the token (an anonymous fetch gets a login page), so download them:
 
 ```bash
-prw jira attachments ABC-123 <out dir>
+ticket-workflow jira attachments ABC-123 <out dir>
 ```
 
 It saves every attachment of the issue (the description's and the comments' alike) under its own name, skips files
@@ -188,10 +190,10 @@ Write the text to a file in the ticket folder, `<tickets_dir>/<service>/<EPIC-KE
 `ARCHITECT-QUESTIONS.md`. Then:
 
 ```bash
-prw jira comment ABC-123 <file>
-prw jira comment ABC-123 <file> --update <comment id>   # edit it in place
-prw jira comment ABC-123 <file> --reply-to <comment id> # answer someone's comment
-prw jira comment ABC-123 <file> --dry-run                # print the document only
+ticket-workflow jira comment ABC-123 <file>
+ticket-workflow jira comment ABC-123 <file> --update <comment id>   # edit it in place
+ticket-workflow jira comment ABC-123 <file> --reply-to <comment id> # answer someone's comment
+ticket-workflow jira comment ABC-123 <file> --dry-run                # print the document only
 ```
 
 It posts through REST v3 as Atlassian document format: `#### heading`, `**bold**`, `` `code` ``, `[text](url)` and
@@ -205,14 +207,14 @@ so backticks show as literal characters. The token is read inside the command, n
 
 **A story's status comment uses the status template.** Summary, Pull requests (a table), Differs from the ticket, Not
 changed, Waiting on, For QA, always in that order (the user's ticket workflow template, when they have one). It is
-posted and edited in place with `prw jira comment`, which turns headings, tables, bold, code and SQL blocks into Jira's
+posted and edited in place with `ticket-workflow jira comment`, which turns headings, tables, bold, code and SQL blocks into Jira's
 own format. It is the one Jira text that is not plain text. The QA part uses only the HTTP API and the database.
 **Why:** 2026-10-05: "should have a beautiful structure, consistent everywhere, and should contain QA notes ... they
 have access to API and DB only".
 
 **Answering someone's comment is a reply, and a posted comment is a snapshot.** Jira threads comments one level deep:
 a reply carries `parentId`, the id of the thread's first comment, and shows under it.
-`prw jira comment ABC-123 <file> --reply-to <their comment id>` posts it there (replying to a reply lands in the
+`ticket-workflow jira comment ABC-123 <file> --reply-to <their comment id>` posts it there (replying to a reply lands in the
 same thread). A thread synced with Slack ("synced this conversation thread with the Slack thread …") carries the reply
 to Slack too. Never answer with a new top-level comment that @-mentions the author: it sits outside the thread, the
 synced Slack thread never gets it, and the reader does not find it under their comment. **Why:** 2026-10-08, a reply
@@ -231,8 +233,8 @@ Our own comment can be edited in place (`--update <id>`, or a PUT of its ADF), f
 mention or fix a word the user asks for. Leave as it is only a comment the reader has reacted to; a correction to
 that one goes as a short new reply to their comment, saying what changed. **Why:** 2026-10-08: "you can edit comments,
 it's not true what you said", after a session refused to edit its own reply to add a mention. To name a person,
-write "@" and the name exactly as Jira shows it ("@AnnLee", "@Dora Stone"). `prw jira comment`, `prw jira qa` and
-`prw jira worklog --comment` send it as a mention, so Jira notifies the person. A wrong name sends nothing and lists
+write "@" and the name exactly as Jira shows it ("@AnnLee", "@Dora Stone"). `ticket-workflow jira comment`, `ticket-workflow jira qa` and
+`ticket-workflow jira worklog --comment` send it as a mention, so Jira notifies the person. A wrong name sends nothing and lists
 the nearest names. Check with `--dry-run`. An "@" that is not a person goes in inline code. Before answering, re-check every claim against the code and Jira as of now: assignees and statuses move
 within minutes. **Why:** 2026-10-06, QA answers on two stories: "should have been a reply to QA message, not a new
 message", then "[QA] reacted on some, don't change them ... if you have any changes add replies to her comment". Two
@@ -248,13 +250,13 @@ POST. Web links to PRs go through `POST /rest/api/3/issue/<KEY>/remotelink` with
 
 ## 4b2. Create a ticket (only when the user asks)
 
-`prw jira create <body.md> --project ABC --type Task --like <sibling> [--parent <epic>] [--relates K1,K2] [--dry-run]`.
+`ticket-workflow jira create <body.md> --project ABC --type Task --like <sibling> [--parent <epic>] [--relates K1,K2] [--dry-run]`.
 The body is a markdown ticket body: a `# <summary>` line, then the text; the fields come from the sibling.
 **Write the body with the `write-ticket` skill first** (user story, context, behaviour, titled Given/When/Then), even
 for a small follow-up a teammate asked for. Why: 2026-10-15, a follow-up ticket was created as plain Now/Expected
 paragraphs without it, and the user: "you could've written a better styled ticket".
-`prw jira comment`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
-`prw jira create` sets no assignee or sprint. When asked, after the create: `PUT /rest/api/3/issue/<KEY>/assignee`
+`ticket-workflow jira comment`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
+`ticket-workflow jira create` sets no assignee or sprint. When asked, after the create: `PUT /rest/api/3/issue/<KEY>/assignee`
 with `{"accountId":…}` (own id from `/rest/api/3/myself`), and `POST /rest/agile/1.0/sprint/<id>/issue` with
 `{"issues":["<KEY>"]}`; the active sprint's id from `customfield_10020` of an issue found with
 `sprint in openSprints() AND assignee = currentUser()`. Both answer 204. Why: neither has a word in the app.
@@ -270,8 +272,8 @@ of its own (a gap, a question) and a new ticket still wait for their word. In a 
 makes these moves and the session writes no close comment.
 
 ```bash
-prw jira transition ABC-123        # status + allowed moves (id: name -> status)
-prw jira transition ABC-123 30     # apply one move, then print the new list
+ticket-workflow jira transition ABC-123        # status + allowed moves (id: name -> status)
+ticket-workflow jira transition ABC-123 30     # apply one move, then print the new list
 ```
 
 A ticket with open PRs sits in **Pending** (the move is called "Code Review"). Jira only offers one step at a time:
@@ -285,9 +287,9 @@ follow-up PRs on a closed subtask: "open PRs is PENDING (code review), but the c
 ## 4d. Edit a ticket's description (our own subtasks)
 
 ```bash
-prw jira description ABC-123 get <ticket folder>/ABC-123-description-before-<date>.json
+ticket-workflow jira description ABC-123 get <ticket folder>/ABC-123-description-before-<date>.json
 # edit a copy of that JSON: replace one list item, append one, add a reference line
-prw jira description ABC-123 put <new.json> [--dry-run]
+ticket-workflow jira description ABC-123 put <new.json> [--dry-run]
 ```
 
 Edit the ADF that Jira holds, never re-render the whole text from our markdown: the Jira text may differ from our
@@ -331,7 +333,7 @@ People who were not in the session read it, so write it as §4b says.
 
 The point of fetching is to check the code against the acceptance criteria:
 
-1. `prw jira sync` the ticket, render the root, and read the **Acceptance Criteria** section.
+1. `ticket-workflow jira sync` the ticket, render the root, and read the **Acceptance Criteria** section.
 2. Build the `## Ticket vs PR` table one AC at a time; each verdict needs a file and line, not an
    impression.
 3. The ticket wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not stall.
@@ -345,7 +347,7 @@ The point of fetching is to check the code against the acceptance criteria:
 - Never put a Jira token in a command line, a file inside a repo, a log, or a message.
 - If the fetch fails, say it failed. An unverified summary of a ticket is worse than none.
 - A PR Watch problem you notice (one of its commands or this skill's commands fails or does the wrong thing) is
-  reported in one call, with no question to anyone: `prw report "<what went wrong>"` (add
+  reported in one call, with no question to anyone: `ticket-workflow report "<what went wrong>"` (add
   `--pr <repo> <number>` when it is about a PR). It shows in the dashboard's Errors panel. Why: sessions bring what went wrong, PR Watch owns
   how it travels.
 

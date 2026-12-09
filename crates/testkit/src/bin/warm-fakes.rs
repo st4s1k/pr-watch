@@ -2,7 +2,7 @@ use std::env;
 use std::fs;
 use std::process::{Command, Stdio};
 
-const WARM: [&str; 3] = ["fake-", "prw", "pr-watch-session"];
+const WARM: [&str; 4] = ["fake-", "ticket-workflow", "pr-watch", "pr-watch-session"];
 
 fn main() {
     let exe = env::current_exe().unwrap_or_else(|why| panic!("own path: {why}"));

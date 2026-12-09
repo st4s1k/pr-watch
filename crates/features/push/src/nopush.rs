@@ -20,7 +20,7 @@ use prw_pr::request::PullRequest;
 
 pub const NO_PUSH: &str = "no_push";
 
-pub const NO_STAGE: &str = "a fix with no code: `prw settled <id> no-code`; one already in the pushed head: `prw settled <id> fixed`";
+pub const NO_STAGE: &str = "a fix with no code: `ticket-workflow settled <id> no-code`; one already in the pushed head: `ticket-workflow settled <id> fixed`";
 
 pub struct PushedHead<'a> {
     pub key: &'a str,

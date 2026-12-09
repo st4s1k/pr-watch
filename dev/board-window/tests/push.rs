@@ -657,7 +657,7 @@ fn a_free_check_of_an_app_commit_runs_the_guard_tests() {
     let (cargo, log) = (dir.join("cargo"), dir.join("cargo.log"));
     fs::write(
         &cargo,
-        "#!/bin/sh\ncase \"$*\" in \"nextest run --no-fail-fast -p prw -E\"*) exit 100 ;; esac\n",
+        "#!/bin/sh\ncase \"$*\" in \"nextest run --no-fail-fast -p ticket-workflow -E\"*) exit 100 ;; esac\n",
     )
     .unwrap();
     fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).unwrap();

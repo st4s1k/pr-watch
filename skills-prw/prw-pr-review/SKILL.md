@@ -1,7 +1,7 @@
 ---
 name: prw-pr-review
 description: 'Review one pull request: leave comments the author can act on, claim with a REQUEST_CHANGES, dismiss it at the end, approve when nothing is outstanding. Loaded by your own pr-review, or by PR Watch''s sessions directly.'
-allowed-tools: Bash(gh *) Bash(git *) Bash(prw *) Read Write Edit Grep Glob
+allowed-tools: Bash(gh *) Bash(git *) Bash(pr-watch *) Read Write Edit Grep Glob
 metadata:
   skill-docs-version: "9"
 ---
@@ -11,9 +11,9 @@ metadata:
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
 A review session's folder is not a git checkout: `gh pr view` needs `-R <owner/repo>` and `git show` / `git diff` fail
-there; read with `prw read code`, `prw read pr <repo> <pr> file <path>`, `prw read pr <repo> <pr> grep <pattern>` and `prw read pr <repo> <pr> diff <line>` (all three read the
+there; read with `pr-watch read code`, `pr-watch read pr <repo> <pr> file <path>`, `pr-watch read pr <repo> <pr> grep <pattern>` and `pr-watch read pr <repo> <pr> diff <line>` (all three read the
 head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
-`prw read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. On someone else's PR, PR Watch claims the PR and posts the lock before the session starts, and puts `head:` and `lock:` in your opening prompt (calling `start-pass` again is idempotent). A manual pass starts with `start-pass` (§5): it prints
+`pr-watch read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. On someone else's PR, PR Watch claims the PR and posts the lock before the session starts, and puts `head:` and `lock:` in your opening prompt (calling `start-pass` again is idempotent). A manual pass starts with `start-pass` (§5): it prints
 the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME` or
 `$TICKETS`. The values come from PR Watch's settings (everything is editable in its Settings):
@@ -21,12 +21,12 @@ command per Bash call, and write what each prints into the commands below where 
 <!-- one plain command per Bash call -->
 ```bash
 gh repo view --json nameWithOwner -q .nameWithOwner
-prw config me
-prw config tickets_dir
+pr-watch config me
+pr-watch config tickets_dir
 ```
 
 In that order: `$REPO` (e.g. acme/payments-api), `$ME` (the reviewer's GitHub login) and `$TICKETS` (where ticket
-folders and WORK.md live). `prw config <key>` prints any other value (`reference_repos`, ...).
+folders and WORK.md live). `pr-watch config <key>` prints any other value (`reference_repos`, ...).
 Why one per call: a background session runs in don't-ask mode, and a compound command (`VAR=$(...)`, `;`,
 `&&`) is refused there (§2, "How a pass runs").
 
@@ -34,7 +34,7 @@ Why one per call: a background session runs in don't-ask mode, and a compound co
 REST exception handler at the PR head — to see how errors map to HTTP status", "read the PR's check states —
 to know if CI is green on this head". It is shown on the review's card under "What it did", so it is plain, and never
 what it found: no verdict or suspicion as fact ("broken", "a bug", "leaks", "missing"); those come only as comments,
-after they are verified (a why that reads like one is dropped from the card). `prw` commands need none. In a
+after they are verified (a why that reads like one is dropped from the card). `pr-watch` commands need none. In a
 background session PR Watch refuses a description without " — to <why>".
 Why: the maintainer: "it would be nice to see why the agent is performing these actions, not just that it is doing
 them"; then "there's no why here": the rule stood only in §5, deep in this skill, and a session wrote none in 30
@@ -42,7 +42,7 @@ descriptions.
 
 **A PR Watch problem you notice is reported, never asked about.** One of its commands fails, says something wrong
 or does the wrong thing: report it in one call and go on, with no question to anyone:
-`prw report "<what went wrong>" --pr <repo> <number> [--detail <what it printed>]`
+`pr-watch report "<what went wrong>" --pr <repo> <number> [--detail <what it printed>]`
 It shows in the PR Watch window's Errors tab as an error, "reported by" this session, and prints the record's id.
 Why: the maintainer: sessions bring what went wrong, PR Watch owns how it travels; a question asked in a session's
 window ("should I tell the pr-watch session?") is one nobody reads.
@@ -50,10 +50,10 @@ window ("should I tell the pr-watch session?") is one nobody reads.
 ## Who you work with
 
 In private mode you answer to the story's session: the one self-start's `you answer to:` line names. Your problems go
-to it, with `prw report` as above: PR Watch delivers the report to that session and to no other. A
+to it, with `pr-watch report` as above: PR Watch delivers the report to that session and to no other. A
 review of someone else's PR has no story's session above it: its reviewer is your user.
 
-Never end a turn to wait for PR Watch: say your result with your `prw` word (`end-pass`, `self-end`) and end the turn.
+Never end a turn to wait for PR Watch: say your result with your `pr-watch` word (`end-pass`, `self-end`) and end the turn.
 
 ## Private mode: a review of your own PR, nothing on GitHub
 Your own PR gets a private review: nothing of it goes to GitHub, its report goes to the story's session.
@@ -74,7 +74,7 @@ reviewers decide. Why: an automated reviewer that blocks on its own findings tur
 - Write findings as plain facts with their sources linked, so they are easy to check — and easy to
   reject when they are wrong.
 - **A merge order is shown, never held.** A PR that must merge after another ticket is deployed gets one line in
-  the triage note and `prw merge-after <repo> <pr> <KEY>` (`references/triage.md`). It is no finding.
+  the triage note and `pr-watch merge-after <repo> <pr> <KEY>` (`references/triage.md`). It is no finding.
 
 ## The one rule that outranks the others: a review after the merge is worth nothing
 
@@ -91,7 +91,7 @@ Leaving it up is the opposite failure: blocking a PR that is ready.
 
 With the merge held, still do not sit on what you already know. Post the one to three things that are
 plainly wrong as you find them, and deepen the same comment by editing it:
-`prw review edit <repo> <pr> <comment-id> <file>`. Verification decides whether a finding is *right*, never whether it
+`pr-watch review edit <repo> <pr> <comment-id> <file>`. Verification decides whether a finding is *right*, never whether it
 gets posted at all.
 
 - No Workflow for a PR review. It is a read plus, at most, one build you start in the background.
@@ -138,7 +138,7 @@ Read `references/record.md` before this step.
 
 ## Checklist
 
-At the Verdict step `prw review heartbeat --step 6` prints `references/checklist.md`. Tick each of its lines before
+At the Verdict step `pr-watch review heartbeat --step 6` prints `references/checklist.md`. Tick each of its lines before
 `end-pass`, and read the file when nothing printed.
 
 ## This skill is unfinished on purpose

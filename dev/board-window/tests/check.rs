@@ -515,7 +515,7 @@ fn a_commit_that_changes_the_windows_code_runs_the_code_shape_and_rules_tests() 
     let r = m.run(&["--no-update", "window"], &[]);
     assert_eq!(r.code, Some(0), "{}", r.out);
     let shape = format!(
-        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(/^code::/)",
+        "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p ticket-workflow --test testsuite -E test(/^code::/)",
         m.root.display()
     );
     let rules = format!(
@@ -554,7 +554,7 @@ fn a_dev_rust_commit_runs_the_code_guard_tests() {
         let r = m.run(&["--no-update", "window"], &[]);
         assert_eq!(r.code, Some(0), "{path}: {}", r.out);
         let shape = format!(
-            "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p prw --test testsuite -E test(/^code::/)",
+            "cargo nextest run --no-fail-fast --manifest-path {}/../Cargo.toml -p ticket-workflow --test testsuite -E test(/^code::/)",
             m.root.display()
         );
         assert!(r.calls.contains(&shape), "{path}: {:?}", r.calls);

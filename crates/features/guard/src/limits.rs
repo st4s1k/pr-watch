@@ -154,8 +154,9 @@ impl Limits {
         let Some(Place::Ref(repo)) = (self.locate)(&resolved) else {
             return None;
         };
+        let bin = self.kind.binary();
         Some(format!(
-            "it is a reference repo: use `prw read refs ls {repo} [<dir>]`, `prw read refs show {repo} <path>` or `prw read refs grep <pattern> {repo}`"
+            "it is a reference repo: use `{bin} read refs ls {repo} [<dir>]`, `{bin} read refs show {repo} <path>` or `{bin} read refs grep <pattern> {repo}`"
         ))
     }
 

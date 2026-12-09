@@ -90,11 +90,11 @@ impl<'a> PrivateReview<'a> {
     pub fn first_words(pr: &PrKey, gh_repo: &str) -> String {
         let (repo, number) = (pr.repo(), pr.number());
         format!(
-        "This PR is yours: its review is private and nothing goes to GitHub. Start with `prw review self-start {repo} {number}`, \
-         write the findings file it names, then end with `prw review self-end {repo} {number}`. \
+        "This PR is yours: its review is private and nothing goes to GitHub. Start with `pr-watch review self-start {repo} {number}`, \
+         write the findings file it names, then end with `pr-watch review self-end {repo} {number}`. \
          {} \
          The PR's diff is read 400 lines at a time: \
-         `prw read pr {repo} {number}` shows the first, and its cut line names the next, `prw read pr {repo} {number} diff <line>`.",
+         `pr-watch read pr {repo} {number}` shows the first, and its cut line names the next, `pr-watch read pr {repo} {number} diff <line>`.",
         Start::not_a_checkout(pr, gh_repo)
     )
     }
@@ -529,7 +529,7 @@ impl<'a> PrivateReview<'a> {
             .is_some_and(|status| status == "ahead" || status == "identical");
         let range = if ahead {
             format!(
-            "range: `prw read pr {} {number} range {since} {head}` (what changed since the last review)",
+            "range: `pr-watch read pr {} {number} range {since} {head}` (what changed since the last review)",
             repo.name
         )
         } else {

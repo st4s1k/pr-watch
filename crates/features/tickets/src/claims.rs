@@ -86,7 +86,7 @@ impl Claims<'_> {
         }
         if why.trim().is_empty() {
             return Err(Error::Refused(
-                "yield needs the reason: prw yield <KEY> \"<why>\"".into(),
+                "yield needs the reason: ticket-workflow yield <KEY> \"<why>\"".into(),
             ));
         }
         let data = Read::kept(conn);
@@ -470,13 +470,13 @@ impl GiveBack<'_> {
         if prs.is_empty() {
             format!(
                 "PR Watch claimed {key} back. PR Watch plans it again. \
-                 Run `prw claim-ticket {key}` to take it back."
+                 Run `ticket-workflow claim-ticket {key}` to take it back."
             )
         } else {
             let list = prs.join(", ");
             format!(
                 "PR Watch claimed {key} ({list}) back. PR Watch looks after \
-                 {list} again and refuses your PR commands. Run `prw claim-ticket {key}` to take it back."
+                 {list} again and refuses your PR commands. Run `ticket-workflow claim-ticket {key}` to take it back."
             )
         }
     }

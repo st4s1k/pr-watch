@@ -888,9 +888,9 @@ fn no_release_build_has_puffin() {
         "puffin is an optional dependency of the window's dev feature"
     );
     assert_eq!(
-        package("prw")["features"]["dev"],
+        package("ticket-workflow")["features"]["dev"],
         serde_json::json!(["prw-window/dev", "prw-updates/dev", "dep:prw-dev"]),
-        "prw forwards its dev feature to the window, updates and prw-dev"
+        "ticket-workflow forwards its dev feature to the window, updates and prw-dev"
     );
 
     let release = cargo_says(

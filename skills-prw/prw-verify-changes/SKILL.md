@@ -54,7 +54,7 @@ LOG=${CLAUDE_JOB_DIR:-/tmp}/tmp/build-$(date +%H%M%S).log; mkdir -p "$(dirname "
 - **A repo with no wrapper** (`./mvnw` missing) is run with plain `mvn`. An absent wrapper may write an empty log and
   exit 0, which reads as a pass. An empty log is no result.
 - **Never two test runs at once** on one machine. Test containers, ports and databases are shared, and the second run
-  fails for the first one's sake. Before a container test run, run `prw wait-build` in the background
+  fails for the first one's sake. Before a container test run, run `ticket-workflow wait-build` in the background
   (run_in_background), then go on when it ends. It ends at once when no other session's build runs. After 30 minutes,
   it ends and names the run it still sees. Never write a `while pgrep` loop or a background `sleep`.
 - **Run `clean` after a branch switch or a migration rename.** Old compiled classes give failures that are not real.
@@ -78,7 +78,7 @@ cause. Style checks and image builds run after the tests and fail the build alon
 **"Could not find a valid Docker environment" is the machine, not a test.** Testcontainers prints it once per test
 class. Read the cause lines above the first one, then run `docker info` and read what it prints. Docker Desktop paused
 by hand, stopped or still starting are the usual causes. Do not blame a sandbox or a setting before you have the cause.
-Name it under "Tests not run here:", ask the maintainer with `prw ask`, and rerun when told. Report no block.
+Name it under "Tests not run here:", ask the maintainer with `ticket-workflow ask`, and rerun when told. Report no block.
 
 **Surefire reports are stale.** `target/surefire-reports/*.txt` survives from earlier runs, other branches included.
 Trust the current log, or `clean` first.

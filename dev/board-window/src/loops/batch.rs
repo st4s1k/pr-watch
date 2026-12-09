@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 pub const MOST_BATCH: usize = 5;
 
 const PAGE_FILES: [&str; 7] = [
-    "prw::testsuite::chrome::ui_kit::the_ui_kit_",
+    "ticket-workflow::testsuite::chrome::ui_kit::the_ui_kit_",
     "test_pages",
     "test_components",
     "test_carets",

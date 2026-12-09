@@ -148,7 +148,7 @@ fn a_head_that_moved_past_the_locked_one_says_end_the_pass() {
     let line = w.line().unwrap();
     assert_eq!(
         line,
-        "the head moved to bbbb222: stop reading and end this pass now with `prw review end-pass orders 301 \
+        "the head moved to bbbb222: stop reading and end this pass now with `pr-watch review end-pass orders 301 \
          --head aaaa111 --no-mark`; the next pass reads the new head\n"
     );
 }

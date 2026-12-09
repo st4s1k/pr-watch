@@ -12,14 +12,14 @@ metadata:
 # Write a ticket
 
 One markdown file, in one fixed structure. A ticket only when the user asks for one. The user either pastes it into
-Jira or asks for it to be created: then create it with `prw jira create` (section 9) and change a
-ticket that exists with `prw jira description` (jira-ticket §4d), never with hand-built REST calls.
+Jira or asks for it to be created: then create it with `ticket-workflow jira create` (section 9) and change a
+ticket that exists with `ticket-workflow jira description` (jira-ticket §4d), never with hand-built REST calls.
 
 Work nobody owns still goes to the person who decides first (a finding, a message); a ticket only when they ask.
 
 ## 1. Gather — real sources only
 
-1. The ticket, if it exists (`jira-ticket` skill: `prw jira sync`, `prw jira render`). For a subtask, the parent story's
+1. The ticket, if it exists (`jira-ticket` skill: `ticket-workflow jira sync`, `ticket-workflow jira render`). For a subtask, the parent story's
    acceptance criteria and its sibling subtasks.
 2. What people decided: the thread, the Jira comments or the notes the user pasted. Note the dates; a newer
    ticket or decision wins over older notes.
@@ -197,7 +197,7 @@ refusal, a new criterion, a review fix).
 
 *Save the body and its API examples next to the ticket's other files.*
 
-- Existing key: `<tickets_dir>/<service>/<EPIC>/<ROOT>/<KEY>.md` (`prw config tickets_dir`) and
+- Existing key: `<tickets_dir>/<service>/<EPIC>/<ROOT>/<KEY>.md` (`ticket-workflow config tickets_dir`) and
   `<KEY>-API-EXAMPLES.md` (jira-ticket §3).
 - Not created yet: `TICKET-BODY.md` (and `API-EXAMPLES.md`) in the folder of the ticket it came from.
   Once it is created and has a key, move both to the new ticket's own folder as `<KEY>.md`
@@ -215,13 +215,13 @@ a ticket. No such part, or it is empty: ask your user and write the answer there
 Why: a ticket was created with a sibling's title form, without the tags the team's rules ask for, and had to be renamed.
 
 ```bash
-prw jira create <body.md> --project <KEY> --type Task --like <recent sibling> --parent <epic> --relates <KEY>,<KEY> [--dry-run]
+ticket-workflow jira create <body.md> --project <KEY> --type Task --like <recent sibling> --parent <epic> --relates <KEY>,<KEY> [--dry-run]
 ```
 
 - **Parent**: the epic of the ticket the work came from (the one in `--relates`), when the user names none. A sibling
   copied for fields can have no parent. Why: a follow-up task was created without an epic and the user asked for its
   related ticket's one.
-- **Project**: the story's key prefix; else the start of `prw config jira_team` ("ABC" of "ABC-Owls"); else ask.
+- **Project**: the story's key prefix; else the start of `ticket-workflow config jira_team` ("ABC" of "ABC-Owls"); else ask.
 - **Type: Task** unless the user names another.
 - **Fields come from a recent sibling ticket** (`--like`): same epic, same team. It copies whatever that ticket set
   on the target type's create screen (team, work-stream, labels, priority …) and leaves assignee and sprint empty:
@@ -234,11 +234,11 @@ prw jira create <body.md> --project <KEY> --type Task --like <recent sibling> --
 ## In PR Watch's New ticket chat
 
 When PR Watch started this session for its New ticket chat (its first prompt says so), you draft with
-`prw ticket-draft`, and PR Watch's own server creates or edits the ticket when your user presses Create it (or Update)
-or asks you in chat. Never run `prw jira create` or `prw jira description put` there, and never write to Jira. Sections
+`ticket-workflow ticket-draft`, and PR Watch's own server creates or edits the ticket when your user presses Create it (or Update)
+or asks you in chat. Never run `ticket-workflow jira create` or `ticket-workflow jira description put` there, and never write to Jira. Sections
 1 to 8 apply; use these commands instead of section 9, with the chat's id from your first prompt:
 
-- `prw ticket-draft <id> set <field>=<value>...`: the type (a Task unless your user says otherwise), the
+- `ticket-workflow ticket-draft <id> set <field>=<value>...`: the type (a Task unless your user says otherwise), the
   project, the parent, the summary, labels, priority, and the ticket to copy fields from (`like=<KEY>`: the newest
   ticket of the epic, as section 9 says). Assignee and sprint stay empty unless your user asks; then pass the id and the
   words, `"sprint=1234 (Sprint 42)"`. An assignee is the person's Jira name, `assignee="Ann Lee"`: PR Watch looks it up,

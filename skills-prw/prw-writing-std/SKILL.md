@@ -17,7 +17,7 @@ rules.
 Called on a file (`/writing-std <file>`), rewrite the text to these rules. Then run the check (below) on it, fix
 each sentence it lists, and say what changed.
 
-Before you post or save any text, save it to a file, run `prw writing check <file>` and fix each sentence it flags.
+Before you post or save any text, save it to a file, run `ticket-workflow writing check <file>` and fix each sentence it flags. In a review session, run `pr-watch writing check <file>`.
 When a file already holds older text, copy only the new text to a scratch file and check that. Do not
 rewrite the older text.
 
@@ -166,7 +166,7 @@ above and the learned rules on colons cover the same ground. This section has th
 ## The check
 
 ```bash
-prw writing check <file>...     # one or more files
+ticket-workflow writing check <file>...     # one or more files
 ```
 
 It prints each sentence over 25 words with its line. It prints each AI tell a program can find with its line and the

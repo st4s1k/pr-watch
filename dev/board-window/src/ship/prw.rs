@@ -17,11 +17,58 @@ impl Prw {
     }
 
     pub fn path_in(home: &Path, tools: &Path) -> PathBuf {
+        if let Some(built) = Self::built(tools) {
+            return built;
+        }
+        let app = PathBuf::from(
+            "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
+        );
+        if app.exists() {
+            return app;
+        }
         let link = home.join(".local/bin/prw");
         if link.exists() {
             return link;
         }
-        Self::built(tools).unwrap_or_else(|| PathBuf::from("prw"))
+        if Command::new("ticket-workflow")
+            .arg("--help")
+            .output()
+            .is_ok()
+        {
+            return PathBuf::from("ticket-workflow");
+        }
+        PathBuf::from("prw")
+    }
+
+    pub(crate) fn fallback_program() -> PathBuf {
+        if let Some(built) = std::env::current_exe().ok().and_then(|exe| {
+            exe.ancestors().find_map(|dir| {
+                ["bin/ticket-workflow", "bin/prw"]
+                    .into_iter()
+                    .map(|rel| dir.join(rel))
+                    .find(|p| p.is_file())
+            })
+        }) {
+            return built;
+        }
+        let app = PathBuf::from(
+            "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
+        );
+        if app.is_file() {
+            return app;
+        }
+        if let Some(home) = std::env::var_os("HOME") {
+            let link = PathBuf::from(home).join(".local/bin/prw");
+            if link.is_file() {
+                return link;
+            }
+        }
+        PathBuf::from(
+            ["ticket-workflow", "prw"]
+                .into_iter()
+                .find(|cmd| Command::new(cmd).arg("--help").output().is_ok())
+                .unwrap_or("prw"),
+        )
     }
 
     fn built(tools: &Path) -> Option<PathBuf> {
@@ -30,7 +77,11 @@ impl Prw {
             tools,
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],
         )?;
-        Some(Path::new(&common).parent()?.join("bin/prw")).filter(|prw| prw.is_file())
+        let dir = Path::new(&common).parent()?;
+        ["bin/ticket-workflow", "bin/prw"]
+            .into_iter()
+            .map(|rel| dir.join(rel))
+            .find(|prw| prw.is_file())
     }
 
     pub(crate) fn ask(prw: &Path, words: &[&str], limit: Duration) -> Result<Value, Error> {

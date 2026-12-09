@@ -20,7 +20,8 @@ pub(crate) const ANSWERABLE: [&str; 4] = ["open", "asked", "debating", "agreed"]
 pub(crate) const SAID_AT: &str = "saidat";
 pub(crate) const CLOSABLE: [&str; 3] = ["open", "asked", "debating"];
 const DRAFT_SHOWN: usize = 300;
-pub const GONE: &str = "use prw settled <id> <outcome>: fixed, no-code, no-change or not-mine";
+pub const GONE: &str =
+    "use ticket-workflow settled <id> <outcome>: fixed, no-code, no-change or not-mine";
 
 pub struct Items;
 

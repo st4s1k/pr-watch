@@ -1,5 +1,5 @@
-use prw_core::githost::GitHost;
 use prw_core::githost::{Detail, LineComment};
+use prw_core::session::Tool;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 use std::fmt::Write as _;
@@ -11,7 +11,8 @@ const DIFF_LINES: usize = 400;
 pub(crate) struct PrText<'a> {
     pub(crate) name: &'a str,
     pub(crate) repo: &'a Repo,
-    pub(crate) reads: &'a dyn GitHost,
+    pub(crate) reads: &'a dyn prw_core::githost::GitHost,
+    pub(crate) tool: Tool,
 }
 
 impl PrText<'_> {
@@ -131,9 +132,10 @@ impl PrText<'_> {
         if lines.len() >= next {
             let _ = writeln!(
                 out,
-                "[cut at {} of {} lines; read the rest with `prw read pr {name} {n} diff {next}`]",
+                "[cut at {} of {} lines; read the rest with `{} read pr {name} {n} diff {next}`]",
                 next - 1,
-                lines.len()
+                lines.len(),
+                self.tool.binary()
             );
         } else if from > 1 {
             let _ = writeln!(out, "[end of the diff ({} lines)]", lines.len());

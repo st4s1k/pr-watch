@@ -34,13 +34,13 @@ impl<'a> CardWords<'a> {
             .filter(|chat| chat.state != ENDED)
             .ok_or_else(|| usage(format!("chat {id} is not open")))?;
         if me != chat.session {
-            return Err(usage(format!("only chat {id}'s own session runs `prw sessions`; a told session may only ask or say while its ask is open")));
+            return Err(usage(format!("only chat {id}'s own session runs `ticket-workflow sessions`; a told session may only ask or say while its ask is open")));
         }
         let members = Members::with_yours(conn, &card(conn, &chat));
         let not_there = |who: &str| {
             let names: Vec<&str> = members.iter().map(|one| one.role.as_str()).collect();
             usage(format!(
-                "no session called {who}: name one of this card's ({}) or a session's id from `prw sessions --all`",
+                "no session called {who}: name one of this card's ({}) or a session's id from `ticket-workflow sessions --all`",
                 names.join(", ")
             ))
         };
@@ -65,7 +65,7 @@ impl<'a> CardWords<'a> {
                 }
                 if member.record.state == "ended" {
                     return Err(usage(format!(
-                        "{} has ended: read its history with `prw sessions {id} read {who}`",
+                        "{} has ended: read its history with `ticket-workflow sessions {id} read {who}`",
                         member.record.id
                     )));
                 }

@@ -30,7 +30,7 @@ Follow the `prw-writing-std` skill.
 
 1. Append it to WORK.md in the ticket's folder as a section titled `## Local work <KEY> <date>`. Never edit an
    older section of that file.
-2. Post the same text with `prw jira comment <KEY> <file with that text>`. On a second run add `--update <id>` with the
+2. Post the same text with `ticket-workflow jira comment <KEY> <file with that text>`. On a second run add `--update <id>` with the
    id the first run printed.
 3. Write the result file the first prompt names, in the shape it gives, then run the done command it names. PR Watch
    reads that file and never your log. `result` is `pass`, `fail` or `yours`. `why` says what you saw, or for `yours`

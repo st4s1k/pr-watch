@@ -1,24 +1,12 @@
+use prw_core::githost::{Detail, LineComment};
 use prw_core::prreads::PrReads;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
-use serde_json::Value;
 use std::fmt::Write as _;
 
 use crate::arg::Arg;
 
 const DIFF_LINES: usize = 400;
-
-pub(crate) fn text(value: &Value, name: &str) -> String {
-    value[name].as_str().unwrap_or("").to_string()
-}
-
-pub(crate) fn login(value: &Value) -> String {
-    value["author"]["login"]
-        .as_str()
-        .or_else(|| value["user"]["login"].as_str())
-        .unwrap_or("")
-        .to_string()
-}
 
 pub(crate) struct PrText<'a> {
     pub(crate) name: &'a str,
@@ -27,59 +15,32 @@ pub(crate) struct PrText<'a> {
 }
 
 impl PrText<'_> {
-    fn head(&self, pr: &Value, n: prw_types::PrNumber) -> String {
+    fn head(&self, pr: &Detail, n: prw_types::PrNumber) -> String {
         format!(
             "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n",
-            self.name,
-            text(pr, "title"),
-            text(pr, "state"),
-            login(pr),
-            text(pr, "headRefName"),
-            text(pr, "baseRefName"),
+            self.name, pr.title, pr.summary.state, pr.summary.author, pr.head, pr.summary.base,
         )
     }
 
-    fn files(pr: &Value) -> String {
-        let lines: String =
-            pr["files"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .fold(String::new(), |mut out, file| {
-                    let _ = writeln!(
-                        out,
-                        "  {} +{} -{}",
-                        text(file, "path"),
-                        file["additions"].as_i64().unwrap_or(0),
-                        file["deletions"].as_i64().unwrap_or(0)
-                    );
-                    out
-                });
+    fn files(pr: &Detail) -> String {
+        let lines: String = pr.files.iter().fold(String::new(), |mut out, file| {
+            let _ = writeln!(out, "  {} +{} -{}", file.path, file.added, file.removed);
+            out
+        });
         format!("\nchanged files:\n{lines}")
     }
 
-    fn checks(pr: &Value) -> String {
-        let failing: Vec<String> = pr["statusCheckRollup"]
-            .as_array()
-            .into_iter()
-            .flatten()
+    fn checks(pr: &Detail) -> String {
+        let failing: Vec<String> = pr
+            .checks
+            .iter()
             .filter(|check| {
-                [
-                    "FAILURE",
-                    "TIMED_OUT",
-                    "CANCELLED",
-                    "ERROR",
-                    "ACTION_REQUIRED",
-                ]
-                .contains(&check["conclusion"].as_str().unwrap_or(""))
-            })
-            .map(|check| {
-                format!(
-                    "  failing: {} ({})",
-                    text(check, "name"),
-                    text(check, "conclusion")
+                matches!(
+                    check.conclusion.as_str(),
+                    "FAILURE" | "TIMED_OUT" | "CANCELLED" | "ERROR" | "ACTION_REQUIRED"
                 )
             })
+            .map(|check| format!("  failing: {} ({})", check.name, check.conclusion))
             .collect();
         let lines = if failing.is_empty() {
             "  none failing".to_string()
@@ -89,15 +50,21 @@ impl PrText<'_> {
         format!("\nchecks:\n{lines}\n")
     }
 
+    fn detail(&self, n: prw_types::PrNumber) -> Result<Detail, Failure> {
+        self.reads
+            .detail(self.repo, n)
+            .map_err(|e| usage(e.to_string()))
+    }
+
+    fn line_comments(&self, n: prw_types::PrNumber) -> Vec<LineComment> {
+        self.reads.line_comments(self.repo, n).unwrap_or_default()
+    }
+
     pub(crate) fn pr(&self, n: &str) -> Result<String, Failure> {
         let n = Arg(n).number()?;
-        let fields = "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup,url";
-        let pr = self
-            .reads
-            .view(self.repo, n, fields)
-            .map_err(|e| usage(e.to_string()))?;
+        let pr = self.detail(n)?;
         let mut out = self.head(&pr, n);
-        let _ = writeln!(out, "\n{}", text(&pr, "body").trim());
+        let _ = writeln!(out, "\n{}", pr.summary.body.trim());
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::checks(&pr));
         if let Ok(diff) = self.reads.diff(self.repo, n) {
@@ -105,37 +72,27 @@ impl PrText<'_> {
             out.push_str(&self.page(&diff, 1, n));
         }
         out.push_str("\ncomments:\n");
-        for comment in pr["comments"].as_array().into_iter().flatten() {
-            let _ = writeln!(
-                out,
-                "  {}: {}",
-                login(comment),
-                text(comment, "body").trim()
-            );
+        for comment in &pr.comments {
+            let _ = writeln!(out, "  {}: {}", comment.by, comment.body.trim());
         }
-        for review in pr["reviews"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|one| !text(one, "body").is_empty())
-        {
+        for review in pr.reviews.iter().filter(|one| !one.body.is_empty()) {
             let _ = writeln!(
                 out,
                 "  {} ({}): {}",
-                login(review),
-                text(review, "state"),
-                text(review, "body").trim()
+                review.by,
+                review.state,
+                review.body.trim()
             );
         }
         out.push_str("\nthreads:\n");
-        for line in self.reads.line_comments(self.repo, n).unwrap_or_default() {
+        for line in self.line_comments(n) {
             let _ = writeln!(
                 out,
                 "  {}:{} {}: {}",
-                text(&line, "path"),
-                line["line"].as_i64().unwrap_or(0),
-                login(&line),
-                text(&line, "body").trim()
+                line.path,
+                line.line,
+                line.by,
+                line.body.trim()
             );
         }
         Ok(out)
@@ -143,27 +100,17 @@ impl PrText<'_> {
 
     pub(crate) fn facts(&self, n: &str) -> Result<String, Failure> {
         let n = Arg(n).number()?;
-        let fields = "title,state,author,headRefName,baseRefName,files,reviews,statusCheckRollup";
-        let pr = self
-            .reads
-            .view(self.repo, n, fields)
-            .map_err(|e| usage(e.to_string()))?;
+        let pr = self.detail(n)?;
         let mut out = self.head(&pr, n);
         out.push_str(&Self::files(&pr));
         out.push_str(&Self::checks(&pr));
         out.push_str("\nreviews:\n");
-        for review in pr["reviews"].as_array().into_iter().flatten() {
-            let _ = writeln!(out, "  {} ({})", login(review), text(review, "state"));
+        for review in &pr.reviews {
+            let _ = writeln!(out, "  {} ({})", review.by, review.state);
         }
         out.push_str("\nthreads:\n");
-        for line in self.reads.line_comments(self.repo, n).unwrap_or_default() {
-            let _ = writeln!(
-                out,
-                "  {}:{} {}",
-                text(&line, "path"),
-                line["line"].as_i64().unwrap_or(0),
-                login(&line)
-            );
+        for line in self.line_comments(n) {
+            let _ = writeln!(out, "  {}:{} {}", line.path, line.line, line.by);
         }
         Ok(out)
     }

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use prw_core::check::Round;
+use prw_core::githost::{HostReview, Post, Posted};
 use prw_core::log;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
@@ -10,7 +11,6 @@ use prw_pr::pictures::Pictures;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::Error;
 
@@ -70,71 +70,58 @@ impl<'a> OldGuard<'a> {
         }
     }
 
-    fn text(review: &Value) -> &str {
-        review["body"].as_str().unwrap_or_default()
-    }
-
-    fn is_lock(review: &Value) -> bool {
-        lockline::of(Self::text(review).trim_start()).is_some()
+    fn is_lock(body: &str) -> bool {
+        lockline::of(body.trim_start()).is_some()
     }
 
     fn decisive<'v>(
-        reviews: &'v [Value],
+        reviews: &'v [HostReview],
         me: &str,
-        keep: impl Fn(&Value) -> bool,
-    ) -> Vec<&'v Value> {
-        let mut found: Vec<&Value> = reviews
+        keep: impl Fn(&HostReview) -> bool,
+    ) -> Vec<&'v HostReview> {
+        let mut found: Vec<&HostReview> = reviews
             .iter()
             .filter(|one| {
-                one["user"]["login"].as_str() == Some(me)
-                    && ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"]
-                        .contains(&one["state"].as_str().unwrap_or_default())
+                one.by.as_deref() == Some(me)
+                    && matches!(
+                        one.state.as_str(),
+                        "APPROVED" | "CHANGES_REQUESTED" | "DISMISSED"
+                    )
                     && keep(one)
             })
             .collect();
-        found.sort_by_key(|one| {
-            (
-                one["submitted_at"].as_str().unwrap_or_default().to_string(),
-                one["id"].as_u64().unwrap_or_default(),
-            )
-        });
+        found.sort_by_key(|one| (one.submitted.clone(), one.id));
         found
     }
 
-    fn holds(reviews: &[Value], me: &str) -> (Vec<u64>, bool) {
-        let mine: Vec<&Value> = reviews
+    fn holds(reviews: &[HostReview], me: &str) -> (Vec<u64>, bool) {
+        let mine: Vec<&HostReview> = reviews
             .iter()
-            .filter(|one| {
-                one["user"]["login"].as_str() == Some(me)
-                    && one["state"].as_str() == Some("CHANGES_REQUESTED")
-            })
+            .filter(|one| one.by.as_deref() == Some(me) && one.state == "CHANGES_REQUESTED")
             .collect();
-        let asks: Vec<&Value> = mine
+        let asks: Vec<&HostReview> = mine
             .iter()
             .copied()
-            .filter(|one| Self::is_guard_ask(Self::text(one)))
+            .filter(|one| Self::is_guard_ask(&one.body))
             .collect();
         if asks.is_empty() {
             return (Vec::new(), false);
         }
-        if mine.iter().any(|one| Self::is_lock(one)) {
+        if mine.iter().any(|one| Self::is_lock(&one.body)) {
             return (Vec::new(), true);
         }
         let standing = Self::decisive(reviews, me, |_| true)
             .last()
             .is_some_and(|last| {
-                last["state"] == "CHANGES_REQUESTED" && Self::is_guard_ask(Self::text(last))
+                last.state == "CHANGES_REQUESTED" && Self::is_guard_ask(&last.body)
             });
-        let finding = Self::decisive(reviews, me, |one| !Self::is_guard_ask(Self::text(one)))
+        let finding = Self::decisive(reviews, me, |one| !Self::is_guard_ask(&one.body))
             .last()
-            .is_some_and(|last| last["state"] == "CHANGES_REQUESTED" && !Self::is_lock(last));
+            .is_some_and(|last| last.state == "CHANGES_REQUESTED" && !Self::is_lock(&last.body));
         if standing && finding {
             return (Vec::new(), false);
         }
-        (
-            asks.iter().filter_map(|one| one["id"].as_u64()).collect(),
-            false,
-        )
+        (asks.iter().map(|one| one.id).collect(), false)
     }
 
     fn is_note(body: &str) -> bool {
@@ -145,32 +132,31 @@ impl<'a> OldGuard<'a> {
         })
     }
 
-    fn stale<'v>(found: &'v Value, me: &str) -> Vec<(&'v str, &'static str)> {
-        let ours = |one: &Value| one["author"]["login"].as_str() == Some(me);
-        let reviews = found["reviews"]["nodes"]
-            .as_array()
-            .map_or(&[][..], Vec::as_slice);
-        let latest = reviews
+    fn stale<'v>(found: &'v Posted, me: &str) -> Vec<(&'v str, &'static str)> {
+        let ours = |one: &Post| one.by.as_deref() == Some(me);
+        let latest = found
+            .reviews
             .iter()
-            .filter(|one| ours(one) && lockline::finished(Self::text(one)))
-            .filter_map(|one| one["databaseId"].as_u64())
+            .filter(|one| ours(one) && lockline::finished(&one.body))
+            .filter_map(|one| one.id)
             .max();
         let mut out = Vec::new();
-        for one in reviews {
-            let shown = ours(one) && one["isMinimized"] != true && one["state"] == "DISMISSED";
-            if shown && one["databaseId"].as_u64() != latest {
-                let kind = if Self::is_lock(one) { "lock" } else { "hold" };
-                if kind == "lock" || Self::is_guard_ask(Self::text(one)) {
-                    out.extend(one["id"].as_str().map(|id| (id, kind)));
+        for one in &found.reviews {
+            let shown = ours(one) && !one.hidden && one.state == "DISMISSED";
+            if shown && one.id != latest {
+                let kind = if Self::is_lock(&one.body) {
+                    "lock"
+                } else {
+                    "hold"
+                };
+                if kind == "lock" || Self::is_guard_ask(&one.body) {
+                    out.push((one.node.as_str(), kind));
                 }
             }
         }
-        let comments = found["comments"]["nodes"]
-            .as_array()
-            .map_or(&[][..], Vec::as_slice);
-        for one in comments {
-            if ours(one) && one["isMinimized"] != true && Self::is_note(Self::text(one)) {
-                out.extend(one["id"].as_str().map(|id| (id, "note")));
+        for one in &found.comments {
+            if ours(one) && !one.hidden && Self::is_note(&one.body) {
+                out.push((one.node.as_str(), "note"));
             }
         }
         out
@@ -209,7 +195,7 @@ impl<'a> OldGuard<'a> {
                 ids.join(", ")
             ));
         }
-        let found = self.reads.nodes(repo, number)?;
+        let found = self.reads.posted(repo, number)?;
         let folds = Self::stale(
             &found,
             repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),

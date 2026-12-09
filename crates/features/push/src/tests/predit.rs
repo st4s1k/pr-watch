@@ -1,5 +1,5 @@
 use prw_core::branches::MockBranches;
-use prw_core::githost::{Edit, Wrote};
+use prw_core::githost::{Edit, Summary, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;
@@ -65,12 +65,15 @@ fn chat(world: &mut World) -> Caller {
 }
 
 fn requested(base: &str, logins: &[&str]) -> MockPrReads {
-    let asked: Vec<_> = logins.iter().map(|login| json!({"login": login})).collect();
-    let view = json!({"baseRefName": base, "reviewRequests": asked});
+    let view = Summary {
+        base: base.into(),
+        requested: logins.iter().map(ToString::to_string).collect(),
+        ..Summary::default()
+    };
     let mut reads = MockPrReads::new();
     reads
-        .expect_view()
-        .returning(move |_, _, _| Ok(view.clone()));
+        .expect_summary()
+        .returning(move |_, _| Ok(view.clone()));
     reads
 }
 
@@ -266,9 +269,12 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
     let mut reads = MockPrReads::new();
-    reads
-        .expect_view()
-        .returning(|_, _, _| Ok(json!({"body": "New words"})));
+    reads.expect_summary().returning(|_, _| {
+        Ok(Summary {
+            body: "New words".into(),
+            ..Summary::default()
+        })
+    });
     let said = run(&mut world, &edit, &MockBranches::new(), &writes, &reads);
     assert_eq!(said.unwrap(), format!("{KEY} edited\n"));
     assert!(Edited(KEY).is_kept(&world.conn));

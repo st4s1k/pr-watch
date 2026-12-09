@@ -1,4 +1,4 @@
-use prw_core::githost::{Why, Wrote};
+use prw_core::githost::{HostComment, HostReview, Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::commentbefore::CommentBefore;
@@ -6,7 +6,6 @@ use prw_store::caller::Caller;
 use prw_store::store;
 use prw_types::footer::Footer;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
 
 use super::*;
 use crate::lock::Lock;
@@ -80,15 +79,19 @@ fn on<'a>(
     }
 }
 
-fn said_by(login: &str, id: u64, body: &str) -> Value {
-    json!({"id": id, "body": body, "user": {"login": login}})
+fn said_by(login: &str, id: u64, body: &str) -> HostComment {
+    HostComment {
+        id,
+        by: Some(login.into()),
+        body: body.into(),
+    }
 }
 
 fn comments(id: u64, body: &str) -> MockPrReads {
     listed(said_by("me", id, body))
 }
 
-fn listed(one: Value) -> MockPrReads {
+fn listed(one: HostComment) -> MockPrReads {
     let found = vec![one];
     let mut reads = MockPrReads::new();
     reads
@@ -158,9 +161,14 @@ fn a_lock_edit_while_its_pass_runs_says_so_and_edits() {
     let body = Footer::Short.add("locked");
     let mut reads = MockPrReads::new();
     reads.expect_conversation().returning(|_, _| Ok(Vec::new()));
-    reads
-        .expect_reviews()
-        .returning(move |_, _| Ok(vec![said_by("me", 55, &body)]));
+    reads.expect_reviews().returning(move |_, _| {
+        Ok(vec![HostReview {
+            id: 55,
+            by: Some("me".into()),
+            body: body.clone(),
+            ..HostReview::default()
+        }])
+    });
     let mut writes = MockPrWrites::new();
     writes
         .expect_edit_review()

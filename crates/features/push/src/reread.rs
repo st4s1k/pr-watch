@@ -1,3 +1,4 @@
+use prw_core::githost::ThreadTalk;
 use prw_core::prreads::PrReads;
 use prw_core::HostError as Failed;
 use prw_pr::conversation::Conversation;
@@ -5,7 +6,6 @@ use prw_pr::picture::Thread;
 use prw_store::keep::{Reply, Say};
 use prw_types::clock;
 use prw_types::settings::Repo;
-use serde_json::Value;
 
 use crate::Error;
 
@@ -24,10 +24,10 @@ fn holds_marker<'a>(mut bodies: impl Iterator<Item = &'a str>, id: i64) -> bool 
     bodies.any(|body| body.lines().any(|line| line.trim() == marker))
 }
 
-fn ask(answer: Result<Value, Failed>) -> Result<Value, Error> {
+fn ask(answer: Result<Option<ThreadTalk>, Failed>) -> Result<Option<ThreadTalk>, Error> {
     match answer {
         Ok(found) => Ok(found),
-        Err(Failed::NoNode(_)) => Ok(Value::Null),
+        Err(Failed::NoNode(_)) => Ok(None),
         Err(
             why @ (Failed::NoProgram
             | Failed::TimedOut
@@ -42,31 +42,24 @@ fn ask(answer: Result<Value, Failed>) -> Result<Value, Error> {
 }
 
 fn line(reads: &dyn PrReads, repo: &Repo, reply: &Reply) -> Result<Result<Said, Unsaid>, Error> {
-    let node = ask(reads.review_thread(repo, &reply.thread))?;
-    if node.is_null() {
+    let Some(talk) = ask(reads.thread_talk(repo, &reply.thread))? else {
         return Ok(Err(Unsaid::Gone(GONE)));
-    }
-    let comments = node["comments"]["nodes"]
-        .as_array()
-        .map_or(&[][..], Vec::as_slice);
-    if holds_marker(comments.iter().filter_map(|c| c["body"].as_str()), reply.id) {
+    };
+    if holds_marker(talk.bodies.iter().map(String::as_str), reply.id) {
         return Ok(Err(Unsaid::There));
     }
-    if node["isResolved"] == true {
+    if talk.resolved {
         return Ok(Err(Unsaid::Gone("it is resolved on GitHub")));
     }
-    Ok(Ok(comments
-        .iter()
-        .map(|c| {
-            let by = c["author"]["login"].as_str().unwrap_or("");
-            let at = c["createdAt"].as_str().and_then(clock::parse).unwrap_or(0);
-            (
-                by.to_string(),
-                at,
-                repo.me
-                    .as_ref()
-                    .is_some_and(|me| by.eq_ignore_ascii_case(me.as_str())),
-            )
+    Ok(Ok(talk
+        .said
+        .into_iter()
+        .map(|(by, at)| {
+            let mine = repo
+                .me
+                .as_ref()
+                .is_some_and(|me| by.eq_ignore_ascii_case(me.as_str()));
+            (by, at, mine)
         })
         .collect()))
 }

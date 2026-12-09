@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### An ended session leaves no dead process
+
+- **Fixed** PR Watch collects each session host when its session ends. Before, every ended session left a dead
+  process under `prw serve` until the next update, and after a few days no new program could start.
+
 ### The git host's reads are typed, and every PR read goes through one port
 
 - **Changed** Nothing changes for you, only the code. The 8 GitHub reads that answered JSON or text now answer

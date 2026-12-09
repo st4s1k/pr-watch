@@ -60,6 +60,7 @@ impl<'a> Launch<'a> {
         let ends = Instant::now() + READY;
         while Instant::now() < ends {
             if Client::new(self.state).info(id).is_ok() {
+                std::thread::spawn(move || child.wait());
                 return Ok(());
             }
             if let Ok(Some(status)) = child.try_wait() {

@@ -229,6 +229,10 @@ fn a_bad_path_pattern_or_commit_is_refused_before_any_fetch() {
         world.read(|code| code.range("190", "--output=x", "def2")),
         Err(2)
     );
+    assert_eq!(
+        world.read(|code| code.diff_at("190", "aaaa111", "-x")),
+        Err(2)
+    );
 }
 
 #[test]
@@ -244,7 +248,45 @@ fn a_prs_picture_is_saved_from_the_prs_head_into_the_named_file() {
         .returning(|_, _, _, _| Ok(()));
 
     assert_eq!(
-        world.read(|code| code.save("190", "docs/a.png", "/pad/a.png")),
+        world.read(|code| code.save("190", "docs/a.png", "/pad/a.png", None)),
+        Ok("gh -R acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
+    );
+}
+
+#[test]
+fn a_pass_reads_its_diff_at_its_locked_head_after_the_pr_moves() {
+    let mut world = World::new("lockeddiff").fetches();
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_merge_base()
+        .withf(|_, one, two| one == "origin/main" && two == "aaaa111")
+        .returning(|_, _, _| Ok("bbbb2222".parse().unwrap()));
+    world
+        .git
+        .expect_diff_range()
+        .withf(|_, old, new| old == "bbbb2222" && new == "aaaa111")
+        .returning(|_, _, _| Ok("+locked\n".into()));
+
+    assert_eq!(
+        world.read(|code| code.diff_at("190", "aaaa111", "main")),
+        Ok("+locked\n".into())
+    );
+}
+
+#[test]
+fn a_pass_saves_a_picture_from_its_locked_head() {
+    let mut world = World::new("lockedsave").fetches_pr_head(190);
+    world.git.expect_has_commit().return_const(true);
+    world
+        .git
+        .expect_save()
+        .withf(|_, rev, _, _| rev == "aaaa111")
+        .times(1)
+        .returning(|_, _, _, _| Ok(()));
+
+    assert_eq!(
+        world.read(|code| code.save("190", "docs/a.png", "/pad/a.png", Some("aaaa111"))),
         Ok("gh -R acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
     );
 }

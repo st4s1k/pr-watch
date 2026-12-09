@@ -195,21 +195,37 @@ impl PrText<'_> {
     }
 
     pub(crate) fn diff(&self, n: &str, from: &str) -> Result<String, Failure> {
-        let n = Arg(n).number()?;
-        let from: usize = from
-            .parse()
-            .ok()
-            .filter(|from| *from >= 1)
-            .ok_or_else(|| usage(format!("{from:?} is not a line number")))?;
+        let number = Arg(n).number()?;
+        Self::from(from)?;
         let diff = self
             .reads
-            .diff(self.repo, n)
+            .diff(self.repo, number)
             .map_err(|e| usage(e.to_string()))?;
+        self.paged(n, from, &diff)
+    }
+
+    pub(crate) fn paged(&self, n: &str, from: &str, diff: &str) -> Result<String, Failure> {
+        let (n, from) = (Arg(n).number()?, Self::from(from)?);
         let lines = diff.lines().count();
         if from > lines {
             return Err(usage(format!("the diff has {lines} lines")));
         }
-        Ok(self.page(&diff, from, n))
+        Ok(self.page(diff, from, n))
+    }
+
+    pub(crate) fn base(&self, n: &str) -> Result<String, Failure> {
+        let n = Arg(n).number()?;
+        self.reads
+            .facts(self.repo, n)
+            .map(|facts| facts.base)
+            .map_err(|e| usage(e.to_string()))
+    }
+
+    fn from(from: &str) -> Result<usize, Failure> {
+        from.parse()
+            .ok()
+            .filter(|from| *from >= 1)
+            .ok_or_else(|| usage(format!("{from:?} is not a line number")))
     }
 
     pub(crate) fn job(&self, id: &str, file: &str) -> Result<String, Failure> {

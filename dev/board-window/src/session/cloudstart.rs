@@ -40,6 +40,12 @@ impl CloudStart {
         let Some((program, rest)) = args.split_first() else {
             return Self::said("cloud builds have no command");
         };
+        if claude.components().count() > 1 && !claude.is_file() {
+            return Self {
+                said: format!("could not run {}: not found", claude.display()),
+                ended: StartEnd::Exit(1),
+            };
+        }
         let mut start = Command::new(SCRIPT);
         start
             .args(["-q", "/dev/null"])

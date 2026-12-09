@@ -274,7 +274,8 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
 - Settles by itself (2026-10-04, the maintainer: "I want to be sure that work is done, and problems are resolved ...
   when I clear the session and go to sleep"): shipping never runs the full suite; a failed check part reruns once alone,
   and a pass is a flake, named in `flaky.log`. A run that cannot start
-  its test binary runs again whole, once, and names no flake. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items.
+  its test binary runs again whole, once, and names no flake. Flaky tests (DECISIONS "A flaky test is a bug") become S · bug items. More than 8 from one run become one item
+  for the run, with each error kind and its count. Each item names the test's first error.
   A session stopped by the account's usage limit is tried again after the limit resets, never parked.
 - The watchdog fixes whatever goes wrong, in every lane (2026-10-08, the maintainer: "fixing is your responsibility,
   or rather orchestrators responisiblity, the main runner"; `specs/watchdog.md`): one doctor session per kind of

@@ -308,9 +308,7 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
         keep::Keep::on(&conn)
             .put_picture(PR, key, now, &serde_json::to_string(&stored).unwrap())
             .unwrap();
-        keep::Keep::on(&conn)
-            .note_put(PRIVATE, key, "aaaa001")
-            .unwrap();
+        PrivateHead::set(&conn, key, "aaaa001").unwrap();
         let ctx = Ctx {
             conn: &mut conn,
             state_dir: &state_dir,
@@ -401,6 +399,54 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
     std::thread::sleep(std::time::Duration::from_millis(1000));
     ctx.catch_up(began);
     assert_eq!(ctx.now, 1_000_001);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn private_head_owner_reads_writes_and_clears() {
+    let path = std::env::temp_dir().join(format!("prw-engine-priv-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let state_dir = StateDir::new(path.clone());
+    std::fs::write(state_dir.config(), json!({"me": "me"}).to_string()).unwrap();
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let mut reg = Registry::default();
+    crate::register(&mut reg);
+    let key = "acme-orders#42";
+
+    assert_eq!(PrivateHead::get(&conn, key).unwrap(), None);
+    PrivateHead::set(&conn, key, "aaaa111").unwrap();
+    assert_eq!(
+        PrivateHead::get(&conn, key).unwrap().as_deref(),
+        Some("aaaa111")
+    );
+
+    let ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: 1_000_000,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    let pic = ctx.picture(key).unwrap();
+    assert_eq!(
+        pic.private_head.as_ref().map(prw_types::CommitSha::as_str),
+        Some("aaaa111")
+    );
+
+    PrivateHead::clear(ctx.conn, key).unwrap();
+    assert_eq!(PrivateHead::get(ctx.conn, key).unwrap(), None);
+    let pic = ctx.picture(key).unwrap();
+    assert_eq!(pic.private_head, None);
+
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }

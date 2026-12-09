@@ -3,12 +3,13 @@ use std::path::Path;
 use prw_core::git::Git;
 use prw_core::log;
 use prw_core::table::Who;
-use prw_pr::engine::{Ctx, PassEnded, PRIVATE};
-use prw_pr::item::ItemEvent;
-use prw_pr::items::{ItemRow, PrItem};
 use prw_store::keep;
 use prw_types::failure::Failure;
 use serde_json::{json, Value};
+
+use crate::engine::{Ctx, PassEnded, PrivateHead};
+use crate::item::ItemEvent;
+use crate::items::{ItemRow, PrItem};
 
 const READ_TREE: &str = "read-tree";
 
@@ -69,7 +70,7 @@ impl TreeRead {
         keep::Keep::on(ctx.conn).note_del(READ_TREE, key)
     }
 
-    pub(crate) fn after_push(
+    pub fn after_push(
         ctx: &mut Ctx,
         git: &dyn Git,
         folder: &Path,
@@ -108,7 +109,7 @@ impl TreeRead {
         {
             return Ok(());
         }
-        keep::Keep::on(ctx.conn).note_put(PRIVATE, key, head)?;
+        PrivateHead::set(ctx.conn, key, head)?;
         PassEnded::keep(ctx.conn, key, head, ctx.now)?;
         let named: Vec<&str> = note["ids"].as_array().map_or_else(Vec::new, |ids| {
             ids.iter().filter_map(Value::as_str).collect()

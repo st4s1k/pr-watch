@@ -1956,6 +1956,124 @@ enum Which { A }
         assert_eq!(depth(&edges), 2);
     }
 
+    fn package_names() -> Vec<String> {
+        let meta = metadata();
+        let mut names: Vec<String> = meta["packages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|p| p["name"].as_str().map(String::from))
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn parts_map(was: &Value) -> BTreeMap<String, String> {
+        was["parts"]
+            .as_object()
+            .into_iter()
+            .flat_map(|obj| obj.iter())
+            .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
+            .collect()
+    }
+
+    fn border_violations(
+        packages: &[String],
+        edges: &[String],
+        parts: &BTreeMap<String, String>,
+    ) -> Vec<String> {
+        const VALID: [&str; 4] = ["reviews", "delivery", "shared", "app"];
+        let mut lines = Vec::new();
+        for pkg in packages {
+            if parts
+                .get(pkg)
+                .is_none_or(|part| !VALID.contains(&part.as_str()))
+            {
+                lines.push(format!("crate `{pkg}` has no part in owners.json"));
+            }
+        }
+        for pkg in parts.keys() {
+            if !packages.iter().any(|p| p == pkg) {
+                lines.push(format!("remove `{pkg}` from `parts` in owners.json"));
+            }
+        }
+        for edge in edges {
+            let Some((from, to)) = edge.split_once(" -> ") else {
+                continue;
+            };
+            if matches!(
+                (
+                    parts.get(from).map(String::as_str),
+                    parts.get(to).map(String::as_str),
+                ),
+                (Some("reviews"), Some("delivery")) | (Some("delivery"), Some("reviews"))
+            ) {
+                lines.push(format!("cross-border crate edge `{edge}`"));
+            }
+        }
+        lines
+    }
+
+    #[test]
+    fn no_edge_crosses_between_reviews_and_delivery() {
+        let packages = package_names();
+        let now = edges();
+        let was = baseline();
+        let parts = parts_map(&was);
+        let lines = border_violations(&packages, &now, &parts);
+        assert!(lines.is_empty(), "{}", lines.join("\n"));
+    }
+
+    #[test]
+    fn a_planted_cross_border_edge_fails() {
+        let packages = vec![
+            "prw".to_string(),
+            "prw-core".to_string(),
+            "prw-push".to_string(),
+            "prw-reviews".to_string(),
+        ];
+        let parts = BTreeMap::from([
+            ("prw".to_string(), "app".to_string()),
+            ("prw-core".to_string(), "shared".to_string()),
+            ("prw-push".to_string(), "delivery".to_string()),
+            ("prw-reviews".to_string(), "reviews".to_string()),
+        ]);
+        let allowed = vec![
+            "prw-reviews -> prw-core".to_string(),
+            "prw-push -> prw-core".to_string(),
+            "prw -> prw-reviews".to_string(),
+            "prw -> prw-push".to_string(),
+        ];
+        assert_eq!(
+            border_violations(&packages, &allowed, &parts),
+            Vec::<String>::new()
+        );
+
+        let rev_to_del = vec!["prw-reviews -> prw-push".to_string()];
+        let err = border_violations(&packages, &rev_to_del, &parts);
+        assert!(
+            err.iter().any(|l| l.contains("prw-reviews -> prw-push")),
+            "{err:?}"
+        );
+
+        let del_to_rev = vec!["prw-push -> prw-reviews".to_string()];
+        let err = border_violations(&packages, &del_to_rev, &parts);
+        assert!(
+            err.iter().any(|l| l.contains("prw-push -> prw-reviews")),
+            "{err:?}"
+        );
+
+        let extra_pkg = vec![
+            "prw".to_string(),
+            "prw-core".to_string(),
+            "prw-mystery".to_string(),
+            "prw-push".to_string(),
+            "prw-reviews".to_string(),
+        ];
+        let err = border_violations(&extra_pkg, &allowed, &parts);
+        assert!(err.iter().any(|l| l.contains("prw-mystery")), "{err:?}");
+    }
+
     #[test]
     fn the_crate_graph_holds_its_baseline() {
         let now = edges();
@@ -1988,7 +2106,7 @@ enum Which { A }
         );
         fail(
             &lines,
-            &json!({ "depth": deepest, "edges": now, "text": was["text"] }),
+            &json!({ "depth": deepest, "edges": now, "parts": was["parts"], "text": was["text"] }),
         );
     }
 
@@ -2028,7 +2146,7 @@ enum Which { A }
         }
         fail(
             &lines,
-            &json!({ "depth": was["depth"], "edges": was["edges"], "text": now }),
+            &json!({ "depth": was["depth"], "edges": was["edges"], "parts": was["parts"], "text": now }),
         );
     }
 }

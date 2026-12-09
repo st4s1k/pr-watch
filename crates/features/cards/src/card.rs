@@ -3,7 +3,7 @@ use prw_core::state::State;
 use prw_core::table::Registry;
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
-use prw_pr::engine::{PASS_MARK, PRIVATE, QUESTIONS, STOPPED_FROM};
+use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
 use prw_pr::jobs::Job;
 use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
@@ -179,9 +179,7 @@ impl Card {
             pic.settle_closed(conn);
             pic.read_app_draft(conn);
             pic.staged.fixes = Picture::fix_staged(conn, &kept.key)?;
-            pic.private_head = keep::Keep::on(conn)
-                .note_get(PRIVATE, &kept.key)?
-                .and_then(|sha| sha.parse().ok());
+            pic.private_head = PrivateHead::get(conn, &kept.key)?.and_then(|sha| sha.parse().ok());
             pic.marked = keep::Keep::on(conn)
                 .note_get(PASS_MARK, &kept.key)?
                 .and_then(|kept| serde_json::from_str::<Mark>(&kept).ok())

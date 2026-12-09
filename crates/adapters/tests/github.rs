@@ -850,9 +850,9 @@ mod github_owner_repo {
         );
         let github = GhCli::find().expect("the fake gh");
         let found = github
-            .nodes(&repo(), prw_types::PrNumber::new(167))
+            .posted(&repo(), prw_types::PrNumber::new(167))
             .expect("the nodes");
-        assert_eq!(found["reviews"]["nodes"][0]["id"], "R1");
+        assert_eq!(found.reviews[0].node, "R1");
         assert!(s.gh_seen()[0].ends_with("-f owner=acme -f name=orders -F number=167"));
     }
 
@@ -1032,6 +1032,34 @@ mod github_owner_reviews {
     }
 
     #[test]
+    fn a_summary_asks_five_fields_and_a_detail_ten() {
+        let s = testkit::Sandbox::answering(
+            &json!([{"args": ["pr", "view"], "stdout": "{\"state\": \"OPEN\"}"}]),
+        );
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let number = PrNumber::new(167);
+        assert_eq!(
+            host.summary(&repo(), number).expect("the summary").state,
+            "OPEN"
+        );
+        assert_eq!(
+            host.detail(&repo(), number)
+                .expect("the detail")
+                .summary
+                .state,
+            "OPEN"
+        );
+        assert_eq!(
+            s.gh_seen(),
+            [
+                "pr view 167 --repo acme/orders --json state,author,baseRefName,body,reviewRequests",
+                "pr view 167 --repo acme/orders --json title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup"
+            ]
+        );
+    }
+
+    #[test]
     fn the_reviews_and_how_two_heads_stand_are_rest_reads() {
         let s = testkit::Sandbox::answering(&json!([
             {"args": ["api"], "has": ["compare"], "stdout": "ahead\n"},
@@ -1053,9 +1081,11 @@ mod github_owner_reviews {
         assert_eq!(
             github
                 .reviews(&repo, prw_types::PrNumber::new(167))
-                .expect("the reviews")
-                .len(),
-            1
+                .expect("the reviews"),
+            [prw_core::githost::HostReview {
+                id: 1,
+                ..prw_core::githost::HostReview::default()
+            }]
         );
         assert_eq!(
             s.gh_seen(),
@@ -1160,8 +1190,9 @@ mod github_owner_reviews {
         let repo = repo();
         assert_eq!(
             github
-                .view(&repo, prw_types::PrNumber::new(167), "title")
-                .expect("the fields")["title"],
+                .detail(&repo, prw_types::PrNumber::new(167))
+                .expect("the fields")
+                .title,
             "T"
         );
         assert_eq!(
@@ -1175,14 +1206,16 @@ mod github_owner_reviews {
         assert_eq!(
             github
                 .line_comments(&repo, prw_types::PrNumber::new(167))
-                .expect("the comments")
-                .len(),
-            1
+                .expect("the comments"),
+            [prw_core::githost::LineComment {
+                path: "a.rs".into(),
+                ..prw_core::githost::LineComment::default()
+            }]
         );
         assert_eq!(
             s.gh_seen(),
             [
-                "pr view 167 --repo acme/orders --json title",
+                "pr view 167 --repo acme/orders --json title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup",
                 "pr diff 167 --repo acme/orders",
                 "api repos/acme/orders/pulls/167/files --jq .[].filename",
                 "api repos/acme/orders/pulls/167/comments"
@@ -1373,7 +1406,10 @@ mod github_owner_reviews {
     fn the_check_runs_of_a_commit_are_one_read_of_its_runs() {
         let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "[]"}]));
         let github = GhCli::find().expect("the fake gh");
-        assert_eq!(github.check_runs(&repo(), "main").expect("the runs"), "[]");
+        assert_eq!(
+            github.check_runs(&repo(), "main").expect("the runs"),
+            Vec::<prw_core::githost::CheckRun>::new()
+        );
         let calls = s.gh_seen();
         assert_eq!(calls.len(), 1);
         assert!(

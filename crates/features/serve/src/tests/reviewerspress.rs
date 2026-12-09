@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use prw_core::config::Settings;
-use prw_core::githost::Wrote;
+use prw_core::githost::{Summary, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::table::Registry;
@@ -22,9 +22,11 @@ fn named(logins: &[GitLogin]) -> String {
 
 fn reads(asked: &'static [&'static str]) -> MockPrReads {
     let mut reads = MockPrReads::new();
-    reads.expect_view().returning(move |_, _, _| {
-        let asked: Vec<_> = asked.iter().map(|login| json!({"login": login})).collect();
-        Ok(json!({"reviewRequests": asked}))
+    reads.expect_summary().returning(move |_, _| {
+        Ok(Summary {
+            requested: asked.iter().map(ToString::to_string).collect(),
+            ..Summary::default()
+        })
     });
     reads
 }

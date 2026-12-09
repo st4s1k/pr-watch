@@ -1,9 +1,10 @@
 use prw_core::account::MockAccount;
+use prw_core::githost::Summary;
 use prw_core::prreads::MockPrReads;
 use prw_core::HostError;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
-use serde_json::{json, Value};
+use serde_json::json;
 use std::fs;
 
 use super::PrSwitches;
@@ -19,16 +20,19 @@ fn world(name: &str) -> StateDir {
     state_dir
 }
 
-fn viewed(seen: Value) -> MockPrReads {
+fn viewed(state: &str, author: &str) -> MockPrReads {
+    let seen = Summary {
+        state: state.into(),
+        author: author.into(),
+        ..Summary::default()
+    };
     let mut reads = MockPrReads::new();
     reads
-        .expect_view()
-        .withf(|repo, number, fields| {
-            repo.repo.as_str() == "acme/orders"
-                && *number == prw_types::PrNumber::new(167)
-                && fields == "state,author"
+        .expect_summary()
+        .withf(|repo, number| {
+            repo.repo.as_str() == "acme/orders" && *number == prw_types::PrNumber::new(167)
         })
-        .returning(move |_, _, _| Ok(seen.clone()));
+        .returning(move |_, _| Ok(seen.clone()));
     reads
 }
 
@@ -55,7 +59,7 @@ fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
 #[test]
 fn an_open_pr_of_yours_shows_its_switches_off_until_set() {
     let state_dir = world("open");
-    let reads = viewed(json!({"state": "OPEN", "author": {"login": "me"}}));
+    let reads = viewed("OPEN", "me");
     let pr = PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167));
     let account = signed_in();
     let shown = PrSwitches::of(&state_dir, &pr, Ok(&reads))
@@ -71,7 +75,7 @@ fn an_open_pr_of_yours_shows_its_switches_off_until_set() {
 #[test]
 fn a_closed_pr_has_no_switches() {
     let state_dir = world("closed");
-    let reads = viewed(json!({"state": "CLOSED", "author": {"login": "me"}}));
+    let reads = viewed("CLOSED", "me");
     assert_eq!(
         refused(&state_dir, &reads),
         "orders #167 is closed: My PRs' switches are on open PRs only"
@@ -81,7 +85,7 @@ fn a_closed_pr_has_no_switches() {
 #[test]
 fn a_teammates_pr_has_no_switches() {
     let state_dir = world("teammate");
-    let reads = viewed(json!({"state": "OPEN", "author": {"login": "octo"}}));
+    let reads = viewed("OPEN", "octo");
     assert_eq!(
         refused(&state_dir, &reads),
         "orders #167 is not yours (by octo): My PRs' switches are on your own PRs only"
@@ -93,8 +97,8 @@ fn a_pr_github_did_not_read_says_why() {
     let state_dir = world("unread");
     let mut reads = MockPrReads::new();
     reads
-        .expect_view()
-        .returning(|_, _, _| Err(HostError::Said("HTTP 502".into())));
+        .expect_summary()
+        .returning(|_, _| Err(HostError::Said("HTTP 502".into())));
     assert_eq!(
         refused(&state_dir, &reads),
         "orders #167 not read: HTTP 502"
@@ -135,7 +139,7 @@ fn pr_switches_without_me_in_config_uses_gh_login() {
         json!({"repos": [{"repo": "acme/orders", "name": "orders"}]}).to_string(),
     )
     .unwrap();
-    let reads = viewed(json!({"state": "OPEN", "author": {"login": "Me"}}));
+    let reads = viewed("OPEN", "Me");
     let mut account = MockAccount::new();
     account
         .expect_login()
@@ -149,7 +153,7 @@ fn pr_switches_without_me_in_config_uses_gh_login() {
     assert_eq!(shown["repo"], "orders");
     assert_eq!(shown["pr"], 167);
 
-    let theirs = viewed(json!({"state": "OPEN", "author": {"login": "octo"}}));
+    let theirs = viewed("OPEN", "octo");
     assert!(matches!(
         PrSwitches::of(&state_dir, &pr, Ok(&theirs))
             .with_account(Some(&account))

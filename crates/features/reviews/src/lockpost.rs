@@ -78,12 +78,12 @@ impl<'a> LockPost<'a> {
             .filter(|one| {
                 repo.me
                     .as_ref()
-                    .is_some_and(|me| one["user"]["login"] == me.as_str())
-                    && one["state"] == "CHANGES_REQUESTED"
-                    && one["commit_id"] == lock.head.as_str()
-                    && prw_pr::lockline::of(one["body"].as_str().unwrap_or_default()).is_some()
+                    .is_some_and(|me| one.by.as_deref() == Some(me.as_str()))
+                    && one.state == "CHANGES_REQUESTED"
+                    && one.commit == lock.head.as_str()
+                    && prw_pr::lockline::of(&one.body).is_some()
             })
-            .filter_map(|one| one["id"].as_i64())
+            .map(|one| one.id)
             .max();
         let Some(id) = found else {
             return Ok(false);

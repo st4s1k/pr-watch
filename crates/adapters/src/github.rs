@@ -8,8 +8,9 @@ use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
-    CommitAuthor, Compared, Edit, Facts, GitHost, Inline, Keyed, MergeMethod, MergedReview,
-    PrBatch, PrState, ReviewEvent, Standing, Thread, Unread, Wrote,
+    CheckRun, CommitAuthor, Compared, Detail, Edit, Facts, GitHost, HostComment, HostReview,
+    Inline, Keyed, LineComment, MergeMethod, MergedReview, Posted, PrBatch, PrState, ReviewEvent,
+    Standing, Summary, Thread, ThreadTalk, Unread, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -26,16 +27,24 @@ use prw_types::settings::Repo;
 use prw_types::ticketkey::TicketKey;
 
 mod account;
+mod commentlist;
 mod compareanswer;
 mod etagged;
+mod fields;
+mod linelist;
+mod postedanswer;
 mod pr;
 mod pranswer;
 mod prquery;
 mod releaselist;
+mod reviewlist;
 mod reviews;
+mod runlist;
 mod state;
 mod threads;
+mod threadtalkanswer;
 mod tipanswer;
+mod viewanswer;
 mod wrote;
 
 use account::AccountAnswer;
@@ -45,7 +54,9 @@ use pr::GithubPr;
 use pranswer::PrAnswer;
 use prquery::PrQuery;
 use releaselist::ReleaseList;
+use runlist::RunList;
 use threads::{RESOLVE, STARTER};
+use threadtalkanswer::ThreadTalkAnswer;
 use tipanswer::TipAnswer;
 use wrote::WriteAnswer;
 
@@ -215,6 +226,18 @@ impl GhCli {
         let out = self.read(repo, &args)?;
         let page: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
         Ok(page["data"]["repository"]["refs"].clone())
+    }
+
+    fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
+        let query = format!(
+            "query=query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
+             again: pullRequest(number: {number}) {{ {fields} }} }} }}"
+        );
+        let (owner, name) = (repo.repo.owner(), repo.repo.name());
+        let (owner, name) = (format!("owner={owner}"), format!("name={name}"));
+        let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
+        let mut answer = self.parsed(repo, &args)?;
+        Ok(answer["data"]["repository"]["again"].take())
     }
 }
 
@@ -416,9 +439,51 @@ impl GitHost for GhCli {
     }
 
     fn talk(&self, repo: &Repo, number: PrNumber) -> Result<Talk, Error> {
-        let node = PrReads::pr_fields(self, repo, number, &PrQuery::talk_fields())?;
+        let node = self.pr_fields(repo, number, &PrQuery::talk_fields())?;
         Talk::read(&node).map_err(|why| Error::Json {
             step: "the PR's comments are not read",
+            why,
+        })
+    }
+
+    fn reviews(&self, repo: &Repo, number: PrNumber) -> Result<Vec<HostReview>, Error> {
+        self.pr(repo, number).reviews()
+    }
+
+    fn conversation(&self, repo: &Repo, number: PrNumber) -> Result<Vec<HostComment>, Error> {
+        self.pr(repo, number).conversation()
+    }
+
+    fn line_comments(&self, repo: &Repo, number: PrNumber) -> Result<Vec<LineComment>, Error> {
+        self.pr(repo, number).line_comments()
+    }
+
+    fn posted(&self, repo: &Repo, number: PrNumber) -> Result<Posted, Error> {
+        self.pr(repo, number).posted()
+    }
+
+    fn summary(&self, repo: &Repo, number: PrNumber) -> Result<Summary, Error> {
+        self.pr(repo, number).summary()
+    }
+
+    fn detail(&self, repo: &Repo, number: PrNumber) -> Result<Detail, Error> {
+        self.pr(repo, number).detail()
+    }
+
+    fn thread_talk(&self, repo: &Repo, thread: &str) -> Result<Option<ThreadTalk>, Error> {
+        let (query, thread) = (format!("query={LINE}"), format!("thread={thread}"));
+        let answer = self.parsed(repo, &["api", "graphql", "-f", &query, "-f", &thread])?;
+        Ok(ThreadTalkAnswer::read(&answer["data"]["node"]))
+    }
+
+    fn check_runs(&self, repo: &Repo, commit: &str) -> Result<Vec<CheckRun>, Error> {
+        let path = format!(
+            "repos/{}/commits/{commit}/check-runs?per_page=100",
+            repo.repo
+        );
+        let out = self.read(repo, &["api", &path, "--jq", RUNS])?;
+        RunList::read(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's checks".into(),
             why,
         })
     }
@@ -1019,12 +1084,12 @@ impl PrReads for GhCli {
         GitHost::review_off(self, repo, number, id)
     }
 
-    fn reviews(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, Error> {
-        self.pr(repo, number).reviews()
+    fn reviews(&self, repo: &Repo, number: PrNumber) -> Result<Vec<HostReview>, Error> {
+        GitHost::reviews(self, repo, number)
     }
 
-    fn nodes(&self, repo: &Repo, number: PrNumber) -> Result<Value, Error> {
-        self.pr(repo, number).nodes()
+    fn posted(&self, repo: &Repo, number: PrNumber) -> Result<Posted, Error> {
+        GitHost::posted(self, repo, number)
     }
 
     fn compare(
@@ -1045,20 +1110,24 @@ impl PrReads for GhCli {
         GitHost::threads(self, repo, number)
     }
 
-    fn view(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
-        self.pr(repo, number).view(fields)
+    fn summary(&self, repo: &Repo, number: PrNumber) -> Result<Summary, Error> {
+        GitHost::summary(self, repo, number)
+    }
+
+    fn detail(&self, repo: &Repo, number: PrNumber) -> Result<Detail, Error> {
+        GitHost::detail(self, repo, number)
     }
 
     fn diff(&self, repo: &Repo, number: PrNumber) -> Result<String, Error> {
         GitHost::diff(self, repo, number)
     }
 
-    fn conversation(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, Error> {
-        self.pr(repo, number).conversation()
+    fn conversation(&self, repo: &Repo, number: PrNumber) -> Result<Vec<HostComment>, Error> {
+        GitHost::conversation(self, repo, number)
     }
 
-    fn line_comments(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Value>, Error> {
-        self.pr(repo, number).line_comments()
+    fn line_comments(&self, repo: &Repo, number: PrNumber) -> Result<Vec<LineComment>, Error> {
+        GitHost::line_comments(self, repo, number)
     }
 
     fn files(&self, repo: &Repo, number: PrNumber) -> Result<Vec<String>, Error> {
@@ -1073,22 +1142,8 @@ impl PrReads for GhCli {
         GitHost::comment_author(self, repo, id)
     }
 
-    fn review_thread(&self, repo: &Repo, thread: &str) -> Result<Value, Error> {
-        let (query, thread) = (format!("query={LINE}"), format!("thread={thread}"));
-        let mut answer = self.parsed(repo, &["api", "graphql", "-f", &query, "-f", &thread])?;
-        Ok(answer["data"]["node"].take())
-    }
-
-    fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
-        let query = format!(
-            "query=query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
-             again: pullRequest(number: {number}) {{ {fields} }} }} }}"
-        );
-        let (owner, name) = (repo.repo.owner(), repo.repo.name());
-        let (owner, name) = (format!("owner={owner}"), format!("name={name}"));
-        let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
-        let mut answer = self.parsed(repo, &args)?;
-        Ok(answer["data"]["repository"]["again"].take())
+    fn thread_talk(&self, repo: &Repo, thread: &str) -> Result<Option<ThreadTalk>, Error> {
+        GitHost::thread_talk(self, repo, thread)
     }
 
     fn job_log(&self, repo: &Repo, id: &str) -> Result<String, Error> {
@@ -1107,12 +1162,8 @@ impl PrReads for GhCli {
         GitHost::failed_checks(self, repo, commit)
     }
 
-    fn check_runs(&self, repo: &Repo, commit: &str) -> Result<String, Error> {
-        let path = format!(
-            "repos/{}/commits/{commit}/check-runs?per_page=100",
-            repo.repo
-        );
-        self.read(repo, &["api", &path, "--jq", RUNS])
+    fn check_runs(&self, repo: &Repo, commit: &str) -> Result<Vec<CheckRun>, Error> {
+        GitHost::check_runs(self, repo, commit)
     }
 
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, Error> {

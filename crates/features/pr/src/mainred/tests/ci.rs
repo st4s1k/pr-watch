@@ -2,21 +2,55 @@ use super::*;
 
 const AT: &str = "2026-11-16T15:00:00Z";
 
+fn going(name: &str, status: &str, url: &str, started: &str) -> CheckRun {
+    CheckRun {
+        name: Some(name.into()),
+        url: Some(url.into()),
+        status: status.into(),
+        sha: "cf2f95c1234".into(),
+        started: started.into(),
+        ..CheckRun::default()
+    }
+}
+
 #[test]
 fn ci_of_keeps_going_jobs_earliest_first() {
     let runs = vec![
-        json!({"name": "Stale main", "status": "queued", "conclusion": null,
-            "url": "https://ci.test/stale", "sha": "cf2f95c1234", "started": "2026-11-16T14:40:00Z", "completed": null}),
-        json!({"name": "dependabot", "status": "in_progress", "conclusion": null,
-            "url": "https://ci.test/dep", "sha": "cf2f95c1234", "started": "2026-11-16T14:41:00Z", "completed": null}),
-        json!({"name": "lint", "status": "completed", "conclusion": "SUCCESS",
-            "url": "https://ci.test/lint", "sha": "cf2f95c1234", "started": "2026-11-16T14:42:00Z", "completed": "2026-11-16T14:43:00Z"}),
-        json!({"name": "deploy", "status": "IN_PROGRESS", "conclusion": null,
-            "url": "https://ci.test/run/3", "sha": "cf2f95c1234", "started": null, "completed": null}),
-        json!({"name": "build", "status": "IN_PROGRESS", "conclusion": null,
-            "url": "https://ci.test/run/2", "sha": "cf2f95c1234", "started": "2026-11-16T14:50:00Z", "completed": null}),
-        json!({"name": "test", "status": "QUEUED", "conclusion": null,
-            "url": "https://ci.test/run/1", "sha": "cf2f95c1234", "started": "2026-11-16T14:47:00Z", "completed": null}),
+        going(
+            "Stale main",
+            "queued",
+            "https://ci.test/stale",
+            "2026-11-16T14:40:00Z",
+        ),
+        going(
+            "dependabot",
+            "in_progress",
+            "https://ci.test/dep",
+            "2026-11-16T14:41:00Z",
+        ),
+        CheckRun {
+            completed: "2026-11-16T14:43:00Z".into(),
+            conclusion: "SUCCESS".into(),
+            ..going(
+                "lint",
+                "completed",
+                "https://ci.test/lint",
+                "2026-11-16T14:42:00Z",
+            )
+        },
+        going("deploy", "IN_PROGRESS", "https://ci.test/run/3", ""),
+        going(
+            "build",
+            "IN_PROGRESS",
+            "https://ci.test/run/2",
+            "2026-11-16T14:50:00Z",
+        ),
+        going(
+            "test",
+            "QUEUED",
+            "https://ci.test/run/1",
+            "2026-11-16T14:47:00Z",
+        ),
     ];
     let out = Ci::at(None, AT).of(&runs);
     assert_eq!(out["state"], "running");
@@ -33,9 +67,9 @@ fn ci_of_keeps_going_jobs_earliest_first() {
 }
 
 mod read {
+    use prw_core::githost::CheckRun;
     use prw_core::prreads::MockPrReads;
     use prw_core::HostError;
-    use serde_json::json;
 
     use super::super::Ci;
     use super::AT;
@@ -51,7 +85,9 @@ mod read {
         }
     }
 
-    fn answering(answer: impl Fn() -> Result<String, HostError> + Send + 'static) -> MockPrReads {
+    fn answering(
+        answer: impl Fn() -> Result<Vec<CheckRun>, HostError> + Send + 'static,
+    ) -> MockPrReads {
         let mut reads = MockPrReads::new();
         reads
             .expect_check_runs()
@@ -62,9 +98,16 @@ mod read {
 
     #[test]
     fn the_runs_github_gives_are_read_into_their_state() {
-        let runs = json!([{"name": "build", "status": "completed", "conclusion": "failure",
-            "url": "https://ci.test/run/1", "sha": "abc1234def", "started": AT, "completed": AT}]);
-        let reads = answering(move || Ok(runs.to_string()));
+        let runs = vec![CheckRun {
+            name: Some("build".into()),
+            url: Some("https://ci.test/run/1".into()),
+            status: "completed".into(),
+            conclusion: "failure".into(),
+            sha: "abc1234def".into(),
+            started: AT.into(),
+            completed: AT.into(),
+        }];
+        let reads = answering(move || Ok(runs.clone()));
         let out = Ci::at(None, AT).read(&reads, &orders(), "main");
         assert_eq!(out["state"], "red");
         assert_eq!(out["sha"], "abc1234");
@@ -82,7 +125,12 @@ mod read {
 
     #[test]
     fn an_answer_that_is_no_list_says_so() {
-        let reads = answering(|| Ok("{}".into()));
+        let reads = answering(|| {
+            Err(HostError::Garbled {
+                what: "GitHub's checks".into(),
+                why: serde_json::from_str::<Vec<String>>("{}").unwrap_err(),
+            })
+        });
         let out = Ci::at(None, AT).read(&reads, &orders(), "main");
         assert_eq!(out["error"], "GitHub's answer was no list of checks");
     }

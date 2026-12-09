@@ -1,9 +1,20 @@
 use prw_core::branches::Branches;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
+use serde_json::Value;
 use std::fmt::Write as _;
 
-use crate::prtext::{login, text};
+fn text(value: &Value, name: &str) -> String {
+    value[name].as_str().unwrap_or("").to_string()
+}
+
+fn login(value: &Value) -> String {
+    value["author"]["login"]
+        .as_str()
+        .or_else(|| value["user"]["login"].as_str())
+        .unwrap_or("")
+        .to_string()
+}
 
 pub(crate) struct OpenPrs<'a> {
     pub(crate) branches: &'a dyn Branches,

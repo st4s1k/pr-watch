@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: f4f49258-bade-40db-a645-b0a2c5d9ee6a
-  modified: 2026-12-09T00:32:25.228Z
+  modified: 2026-12-09T01:12:27.595Z
 ---
 
 ## Debate, then a quiz
@@ -36,6 +36,7 @@ Dialogue, not yes. Debate first, then a quiz.
 ## Form: STE and the fastest form
 
 - Test run from 2026-11-24 22:05: every reply to the maintainer is in ASD-STE100. Short sentences: 20 words for an instruction, 25 for other text. One action per step, the verb first. One word for one thing, no synonyms. Active voice, simple present or past. Common words, no idioms.
+- The dev chat never writes programmer shorthand, in briefs to agents too, since the maintainer reads them in the terminal. Shorthand is only for the dev tools' unattended sessions, and the app never gets it (DECISIONS "Text that only sessions read is written in programmer shorthand", 2026-12-09).
 - Pick the fastest form first. Use a table for facts side by side. Use a diagram (plain text in the terminal) for a flow. Write prose only when no table or diagram fits.
 
 **Why:** the maintainer, 2026-11-24 22:05, after a post on Karpathy's suggestion: "let's do a test run, form now on answer in ASD-STE100". They put it here, not in writing-std ("no maybe consider updating talking to the maintainer doc").

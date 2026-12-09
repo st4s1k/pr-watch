@@ -222,6 +222,46 @@ fn two_flaky_tests_with_one_last_part_in_two_files_are_both_queued() {
 }
 
 #[test]
+fn eight_flakes_make_eight_items() {
+    let mut w = Made::default();
+    let eight: Vec<String> = (0..MOST_BUGS)
+        .map(|n| fail(&format!("prw::file{n}::test{n}")))
+        .collect();
+    Failed::queue_flakes(&mut w, "abc1234def", &eight);
+    assert_eq!(w.added.len(), MOST_BUGS);
+}
+
+#[test]
+fn nine_flakes_make_one_item_with_each_error_kind() {
+    let mut w = Made::default();
+    let mut nine: Vec<String> = (0..MOST_BUGS)
+        .map(|n| format!("FAIL prw::file{n}::test{n}: error: [double-spawn] failed to exec `a{n}`"))
+        .collect();
+    nine.push("FAIL prw::late::one: timed out".to_string());
+    Failed::queue_flakes(&mut w, "abc1234def", &nine);
+    assert_eq!(w.added.len(), 1);
+    let (name, lane, text) = &w.added[0];
+    assert_eq!(
+        (name.as_str(), lane.as_str()),
+        ("flaky-run-abc1234", "tests")
+    );
+    for part in [
+        "**9 flaky tests in the run of abc1234 pass every time.** *(M · bug)*",
+        "Errors: 8 × error: [double-spawn] failed to exec …, 1 × timed out.",
+        "prw::file0::test0: `cargo nextest run",
+        "prw::file4::test4: `cargo nextest run",
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+    assert!(!text.contains("prw::file5::test5"));
+    assert_eq!(w.flaky_log.lines().count(), 9);
+
+    Failed::queue_flakes(&mut w, "abc1234def", &nine);
+    assert_eq!(w.added.len(), 1);
+    assert_eq!(w.said.last().unwrap(), "  flaky abc1234: already queued");
+}
+
+#[test]
 fn a_flake_is_logged_and_queued_once() {
     let mut w = Made {
         flaky_log: "2026-10-01 09:00 0000000 prw::testsuite::status::the_x\n".to_string(),

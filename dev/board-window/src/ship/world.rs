@@ -382,16 +382,7 @@ impl Real {
     }
 
     fn flaky(&self, sha: &str, tests: &[String]) {
-        let lines: Vec<String> = tests
-            .iter()
-            .map(|test| {
-                format!(
-                    "FAIL {}: failed in the full run, passed alone",
-                    test.replacen(' ', "::", 1)
-                )
-            })
-            .collect();
-        Failed::queue_flakes(&mut Bugs(self), sha, &lines);
+        Failed::queue_flakes(&mut Bugs(self), sha, tests);
     }
 
     fn not_done_item(&self, paths: &str, id: &str) -> Option<(String, Vec<String>)> {

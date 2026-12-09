@@ -1043,12 +1043,52 @@ fn a_devboard_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         &mut |tests| flakes.extend_from_slice(tests),
     );
     assert_eq!(bad, Vec::<String>::new());
-    assert_eq!(flakes, ["prw-dev::all run::a_note_shows"]);
+    assert_eq!(
+        flakes,
+        ["FAIL prw-dev::all::run::a_note_shows: (no error line)"]
+    );
     let calls = fs::read_to_string(dir.join("calls.txt")).unwrap();
     let again = "nextest run --no-fail-fast --test-threads 4 --manifest-path dev/board-window/Cargo.toml -E package(=prw-dev) & (test(=all::run::a_note_shows) | test(=run::a_note_shows))";
     assert!(calls.lines().any(|line| line == again), "{calls}");
     assert!(Cargo::alone_of("prw-dev::all::run::a_note_shows")
         .starts_with("cargo nextest run --manifest-path dev/board-window/Cargo.toml -E '"));
+}
+
+const PANIC_CARGO: &str = r#"#!/bin/sh
+if [ "$*" = "nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml" ]; then
+  echo "        FAIL [   0.9s] ( 3/9) prw-dev::all run::a_note_shows"
+  echo "  stderr ───"
+  echo "    thread 'run::a_note_shows' panicked at tests/run.rs:1:1:"
+  echo "    the note is gone"
+  exit 100
+fi
+echo ok
+"#;
+
+#[test]
+fn a_flake_carries_its_first_error_from_the_full_run() {
+    let dir = temp("flake-error");
+    let (cargo, log) = (dir.join("cargo"), dir.join("sessions/cargo-abc1234.log"));
+    program(&cargo, PANIC_CARGO);
+    let mut flakes = vec![];
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(
+        &Checks {
+            devboard: true,
+            ..Default::default()
+        },
+        &mut |run| run(),
+        &mut |tests| flakes.extend_from_slice(tests),
+    );
+    assert_eq!(bad, Vec::<String>::new());
+    assert_eq!(
+        flakes,
+        ["FAIL prw-dev::all::run::a_note_shows: the note is gone"]
+    );
 }
 
 #[test]
@@ -1086,7 +1126,10 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     assert_eq!(bad, Vec::<String>::new());
     assert_eq!(
         (flakes, locked),
-        (vec!["prw::jobs a_job_fails".to_string()], 1)
+        (
+            vec!["FAIL prw::jobs::a_job_fails: (no error line)".to_string()],
+            1
+        )
     );
     let filter = "package(=prw) & (test(=jobs::a_job_fails) | test(=a_job_fails))";
     assert_eq!(Cargo::nextest_filter("prw::jobs::a_job_fails"), filter);
@@ -1554,6 +1597,46 @@ fn each_failed_test_is_named_with_the_line_after_its_panic() {
 }
 
 #[test]
+fn a_failure_with_no_panic_names_its_first_stderr_line_never_stdout() {
+    let log = [
+        "     TIMEOUT [  60.0s] (1/9) prw-core slow",
+        "  stdout ───",
+        "",
+        "    running 1 test",
+        "  stderr ───",
+        "    Error: no socket",
+        "        FAIL [ 0.1s] (2/9) prw-core quiet",
+        "  stdout ───",
+        "",
+        "    running 1 test",
+    ]
+    .join("\n");
+    assert_eq!(
+        Cargo::nextest_failures(&log),
+        [
+            "FAIL prw-core::slow: Error: no socket",
+            "FAIL prw-core::quiet: (no error line)"
+        ]
+    );
+}
+
+#[test]
+fn a_binary_that_does_not_start_names_its_exec_error() {
+    let log = [
+        "        FAIL [ 0.009s] (1/9) prw-cards a::t",
+        "  stderr ───",
+        "    error: [double-spawn] failed to exec `x`, current_dir: `y`",
+        "",
+        "    Caused by:",
+    ]
+    .join("\n");
+    assert_eq!(
+        Cargo::nextest_failures(&log),
+        ["FAIL prw-cards::a::t: error: [double-spawn] failed to exec `x`, current_dir: `y`"]
+    );
+}
+
+#[test]
 fn an_edit_of_a_later_item_on_a_resumed_record_holds_it_and_a_checked_record_skips_the_checks() {
     let mut w = kit();
     let record = Flight {
@@ -1803,7 +1886,7 @@ fn a_guard_test_that_passes_alone_is_a_flake() {
         &mut |tests| flakes.extend_from_slice(tests),
     );
     assert_eq!(bad, Vec::<String>::new());
-    assert_eq!(flakes, ["prw::testsuite code::one"]);
+    assert_eq!(flakes, ["FAIL prw::testsuite::code::one: (no error line)"]);
 }
 
 #[test]

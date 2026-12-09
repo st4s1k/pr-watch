@@ -305,6 +305,31 @@ mod style_sheets {
     }
 
     #[test]
+    fn the_tickets_cuts_hold_contrast_in_every_theme() {
+        guard::check_stage("tickets");
+    }
+
+    #[test]
+    fn the_prs_cuts_hold_contrast_in_every_theme() {
+        guard::check_stage("prs");
+    }
+
+    #[test]
+    fn the_running_cuts_hold_contrast_in_every_theme() {
+        guard::check_stage("running");
+    }
+
+    #[test]
+    fn the_chat_cuts_hold_contrast_in_every_theme() {
+        guard::check_stage("chat");
+    }
+
+    #[test]
+    fn the_sessions_cuts_hold_contrast_in_every_theme() {
+        guard::check_stage("sessions");
+    }
+
+    #[test]
     fn guard_catches_low_contrast_in_busy_state_and_allows_disabled_control_inside_busy() {
         let scheme = &Scheme::ALL[0];
         let caught = guard::failures_in(

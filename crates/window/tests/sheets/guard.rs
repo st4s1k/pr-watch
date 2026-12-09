@@ -479,26 +479,6 @@ pub fn check_all_sheets() {
         }
     }
 
-    for stage in Stages::all() {
-        for scheme in Scheme::ALL {
-            stage
-                .inspect(scheme, |cut, rect, harness, nodes| {
-                    evaluate(
-                        scheme,
-                        cut.id,
-                        "Stage",
-                        rect,
-                        harness.output(),
-                        nodes,
-                        &mut report,
-                    );
-                })
-                .unwrap_or_else(|err| {
-                    panic!("inspect stage {} in {}: {err}", stage.name, scheme.name)
-                });
-        }
-    }
-
     let mut unused = Vec::new();
     for (idx, allowance) in ALLOWED_LOW.iter().enumerate() {
         if !report.used_allowances.contains(&idx) {
@@ -523,6 +503,37 @@ pub fn check_all_sheets() {
         "unmatched BOX_BUTTON_COMPONENTS entries: {unmatched_buttons:?}"
     );
 
+    if !report.failures.is_empty() {
+        let lines = format_failures(&report.failures);
+        panic!("contrast guard failures:\n{}", lines.join("\n"));
+    }
+}
+
+pub fn check_stage(name: &str) {
+    let stage = Stages::all()
+        .into_iter()
+        .find(|stage| stage.name == name)
+        .unwrap_or_else(|| panic!("no stage {name}"));
+    let mut report = FrameReport {
+        failures: Vec::new(),
+        used_allowances: Vec::new(),
+        matched_box_buttons: Vec::new(),
+    };
+    for scheme in Scheme::ALL {
+        stage
+            .inspect(scheme, |cut, rect, harness, nodes| {
+                evaluate(
+                    scheme,
+                    cut.id,
+                    "Stage",
+                    rect,
+                    harness.output(),
+                    nodes,
+                    &mut report,
+                );
+            })
+            .unwrap_or_else(|err| panic!("inspect stage {name} in {}: {err}", scheme.name));
+    }
     if !report.failures.is_empty() {
         let lines = format_failures(&report.failures);
         panic!("contrast guard failures:\n{}", lines.join("\n"));

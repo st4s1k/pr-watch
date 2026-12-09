@@ -283,7 +283,7 @@ impl App {
             (None, [word, rest @ ..]) if SettingsWords::is_switch(word) => {
                 SettingsWords { app: &self, args }.switch(word, rest)
             }
-            (None, _) => Err(usage(Help { words: &words }.unknown())),
+            (None, _) => Err(Help { words: &words }.refused()),
         }
     }
 

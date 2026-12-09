@@ -377,6 +377,127 @@ impl<'a> Action<'a> {
         }
     }
 
+    pub fn forms(word: Word) -> &'static [&'static str] {
+        match word {
+            Word::Logs => &["rotate", "open <name>"],
+            Word::Events => &["--follow"],
+            Word::Libfile => &["<path> [<entry>]"],
+            Word::Report => &["<text> [<number>]"],
+            Word::Host | Word::Attach | Word::Screen => &["<id>"],
+            Word::Send => &["<id> <text>"],
+            Word::Sessions => &[
+                "",
+                "<chat id> list|read|tell ...",
+                "start <kind>",
+                "restart <id> <text>",
+                "tell <pr> <text>",
+            ],
+            Word::Event => &["<id> <word>"],
+            Word::Guard => &["words <kind>"],
+            Word::Checkout
+            | Word::CheckoutKeep
+            | Word::CheckoutThrow
+            | Word::FixesStaged
+            | Word::CheckStaged => &["<repo> <pr>"],
+            Word::Reply => &["<repo> <pr> <id> <text>", "<repo> <pr> <id> --drop"],
+            Word::PrEdit => &["<repo>#<pr>"],
+            Word::PrComment => &["<repo>#<pr> <id>"],
+            Word::Switch => &["<key> <name> <value>"],
+            Word::Switches => &["<repo> <number>"],
+            Word::Config => &["<name>"],
+            Word::Window => &["[--app]", "notify <json>", "icon <path> [--size <n>]"],
+            Word::Writing => &["check <path>..."],
+            Word::Install => &["", "--old-files", "--switch"],
+            Word::Version
+            | Word::Db
+            | Word::Paths
+            | Word::Tables
+            | Word::Check
+            | Word::Errors
+            | Word::Health
+            | Word::Daily
+            | Word::Serve
+            | Word::Quit
+            | Word::Status
+            | Word::Run
+            | Word::Shutdown
+            | Word::PowerOn
+            | Word::Reopen
+            | Word::Cards
+            | Word::SessionStart
+            | Word::MacWaits
+            | Word::WaitBuild
+            | Word::Tickets
+            | Word::Claims
+            | Word::NotifyTest
+            | Word::Rules
+            | Word::Uninstall => &[""],
+            Word::State
+            | Word::Chat
+            | Word::TicketDraft
+            | Word::Read
+            | Word::ErrorsAck
+            | Word::Press
+            | Word::ConflictsSolved
+            | Word::ConflictsCall
+            | Word::Open
+            | Word::Ack
+            | Word::Settled
+            | Word::YourCall
+            | Word::Change
+            | Word::Claim
+            | Word::Unclaim
+            | Word::Now
+            | Word::NetFailed
+            | Word::PostReplies
+            | Word::Waiting
+            | Word::Threads
+            | Word::Resolve
+            | Word::NotMine
+            | Word::Comment
+            | Word::ChangeDone
+            | Word::ReviewNow
+            | Word::ReviewMine
+            | Word::ReviewStop
+            | Word::QueueOrder
+            | Word::Review
+            | Word::Wait
+            | Word::Unwait
+            | Word::CheckCall
+            | Word::MergeAfter
+            | Word::Jira
+            | Word::Step
+            | Word::PrStaged
+            | Word::Ask
+            | Word::Unask
+            | Word::Question
+            | Word::Decided
+            | Word::Decision
+            | Word::Repo
+            | Word::TicketNeeded
+            | Word::TicketNeededDone
+            | Word::TicketReopen
+            | Word::TicketStart
+            | Word::ClaimTicket
+            | Word::UnclaimTicket
+            | Word::Yield
+            | Word::AutoReviewHours
+            | Word::Watch
+            | Word::Update => &["..."],
+        }
+    }
+
+    pub fn not_written(word: Word) -> Failure {
+        let how: Vec<String> = Self::forms(word)
+            .iter()
+            .map(|form| match form {
+                &"" => format!("`prw {word}`"),
+                form => format!("`prw {word} {form}`"),
+            })
+            .collect();
+        not_how(word, &how.join(", "))
+    }
+
     fn window(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
         match rest {
             [] if !args.has("--size") => {

@@ -1370,3 +1370,8 @@ fn session_row_keeps_both_lines_inside_its_rect_in_every_theme() {
         }
     }
 }
+
+#[test]
+fn sessions_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("Sessions").draws_fewer_rows_than_it_holds();
+}

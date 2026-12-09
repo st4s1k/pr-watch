@@ -1341,3 +1341,31 @@ fn panels_two_and_three_draw_in_dark_and_light() {
         let _ = harness.render().expect("render panel 3");
     }
 }
+
+#[test]
+fn pr_reviews_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("PR reviews").draws_fewer_rows_than_it_holds();
+}
+
+#[test]
+fn a_review_picked_out_of_view_is_scrolled_in() {
+    let long =
+        crate::long::Long::world(common::fixed::REVIEWS_WORLD, &[("/band/bands/1/rows", 60)]);
+    let prs = prw_window::myprs::MyPrs::parse(common::fixed::WORLD).expect("a my-prs world");
+    let prw = common::fixed::Fixed::new(prs, common::fixed::TICKETS_WORLD, long);
+    let mut harness = crate::screen::window("reviews-scroll-in", prw, |app| {
+        crate::screen::only(app, Pane::Reviews);
+    });
+    harness.run_steps(8);
+    let row = {
+        let answer = harness.state().state.reviews.answer.as_ref();
+        answer.expect("an answer is in").band.bands[1].rows[50].clone()
+    };
+    assert!(
+        harness.query_by_label(&row.label()).is_none(),
+        "row 50 starts out of view, not drawn"
+    );
+    harness.state_mut().state.reviews.show(&row.key);
+    harness.run_steps(8);
+    harness.get_by_label(&row.label());
+}

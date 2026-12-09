@@ -2,6 +2,7 @@ use crate::chatstate::ChatUse;
 use crate::folds::Folds;
 use crate::historyview::HistoryView;
 use crate::inplace::InPlace;
+use crate::longlist::LongList;
 use crate::merged::Which;
 use crate::mergedview::{MergedGo, MergedView};
 use crate::myprs::{Band, Card, Group, MyPrs, Sub};
@@ -12,8 +13,8 @@ use crate::rowlines::{RowLines, RowStand};
 use crate::state::State;
 use crate::ticketbranch::{Branch, Kid};
 use eframe::egui::{
-    self, containers::Sides, text::LayoutJob, Frame, Margin, Pos2, Rect, RichText, ScrollArea,
-    Sense, Stroke, TextFormat, Ui, WidgetInfo,
+    self, containers::Sides, text::LayoutJob, Frame, IdSalt, Margin, Pos2, Rect, RichText, Sense,
+    Stroke, TextFormat, Ui, WidgetInfo,
 };
 use prw_ui::chatbutton::ChatButton;
 use prw_ui::controls;
@@ -109,51 +110,49 @@ impl List<'_> {
         } = &mut *self.state;
         let mut picks = Picks { selected, show };
 
-        ScrollArea::vertical()
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-                let yours = merged
-                    .answer
-                    .as_ref()
-                    .and_then(|answer| answer.list(Which::Mine));
-                let (go, opened_history) = ui
-                    .scope(|ui| {
-                        Self::cards(
-                            ui,
-                            my_prs.as_ref(),
-                            read_failed.as_deref(),
-                            &mut picks,
+        LongList::area().auto_shrink([false, false]).show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+            let yours = merged
+                .answer
+                .as_ref()
+                .and_then(|answer| answer.list(Which::Mine));
+            let (go, opened_history) = ui
+                .scope(|ui| {
+                    Self::cards(
+                        ui,
+                        my_prs.as_ref(),
+                        read_failed.as_deref(),
+                        &mut picks,
+                        folds,
+                        pending,
+                    );
+                    let go = yours.and_then(|list| {
+                        MergedView {
+                            which: Which::Mine,
+                            list,
+                            state: merged,
                             folds,
-                            pending,
-                        );
-                        let go = yours.and_then(|list| {
-                            MergedView {
-                                which: Which::Mine,
-                                list,
-                                state: merged,
-                                folds,
-                                indent: Self::text_left(),
-                            }
-                            .ui(ui)
-                        });
-                        let opened = my_prs.is_some()
-                            && HistoryView {
-                                answer: history.answer.as_ref(),
-                                failed: history.failed.as_deref(),
-                                reading: history.is_reading(),
-                                folds,
-                            }
-                            .ui(ui);
-                        (go, opened)
-                    })
-                    .inner;
-                if let Some(go) = go {
-                    action = Some(ListAction::Merged(go));
-                } else if opened_history && action.is_none() {
-                    action = Some(ListAction::HistoryOpened);
-                }
-            });
+                            indent: Self::text_left(),
+                        }
+                        .ui(ui)
+                    });
+                    let opened = my_prs.is_some()
+                        && HistoryView {
+                            answer: history.answer.as_ref(),
+                            failed: history.failed.as_deref(),
+                            reading: history.is_reading(),
+                            folds,
+                        }
+                        .ui(ui);
+                    (go, opened)
+                })
+                .inner;
+            if let Some(go) = go {
+                action = Some(ListAction::Merged(go));
+            } else if opened_history && action.is_none() {
+                action = Some(ListAction::HistoryOpened);
+            }
+        });
 
         action
     }
@@ -347,9 +346,9 @@ impl List<'_> {
     fn band(ui: &mut Ui, band: &Band, picks: &mut Picks, folds: &mut Folds, pending: &Pending) {
         let num_w = Self::number_width(ui, band);
         if band.groups.is_empty() {
-            for card in &band.cards {
-                Self::row(ui, card, num_w, picks, pending, 0);
-            }
+            let cards: Vec<&Card> = band.cards.iter().collect();
+            let list = LongList::new(("my_prs", ""), "My PRs", "PR");
+            Self::card_rows(ui, list, &cards, num_w, picks, pending, 0);
             return;
         }
         for group in &band.groups {
@@ -373,10 +372,14 @@ impl List<'_> {
         folds: &mut Folds,
         pending: &Pending,
     ) {
+        let cards: Vec<&Card> = group
+            .cards
+            .iter()
+            .filter_map(|key| band.card(key))
+            .collect();
+        let list = LongList::new(("my_prs", &group.key), &group.title, "PR");
         if !group.fold {
-            for card in group.cards.iter().filter_map(|key| band.card(key)) {
-                Self::row(ui, card, num_w, picks, pending, 0);
-            }
+            Self::card_rows(ui, list, &cards, num_w, picks, pending, 0);
             return;
         }
         let key = Folds::group(&group.key);
@@ -394,11 +397,7 @@ impl List<'_> {
         let cell = Rect::from_center_size(head.room.center(), theme::ICON_BUTTON);
         picks.chat(ui, cell, &group.key, || ChatUse::ticket(&group.key));
         if open {
-            let mut kids = Vec::new();
-            for card in group.cards.iter().filter_map(|key| band.card(key)) {
-                let rect = Self::row(ui, card, num_w, picks, pending, 1);
-                kids.push(Kid::pr(rect, 1));
-            }
+            let mut kids = Self::card_rows(ui, list, &cards, num_w, picks, pending, 1);
             for sub in &group.subs {
                 let skey = Folds::group(&sub.key);
                 let was = folds.open(&skey, true);
@@ -406,10 +405,15 @@ impl List<'_> {
                 let line = Self::sub_line(ui, sub, picks, &mut shown);
                 let mut inner = Vec::new();
                 if shown {
-                    for card in sub.cards.iter().filter_map(|key| band.card(key)) {
-                        let rect = Self::row(ui, card, num_w, picks, pending, 2);
-                        inner.push(Kid::pr(rect, 2));
-                    }
+                    let cards: Vec<&Card> =
+                        sub.cards.iter().filter_map(|key| band.card(key)).collect();
+                    let title = if sub.title.is_empty() {
+                        &sub.key
+                    } else {
+                        &sub.title
+                    };
+                    let list = LongList::new(("my_prs", &sub.key), title, "PR");
+                    inner = Self::card_rows(ui, list, &cards, num_w, picks, pending, 2);
                 }
                 Branch::from_head(line.left(), line.center().y, 1, &inner).paint(ui);
                 kids.push(Kid::sub(line, 1, !sub.cards.is_empty()));
@@ -422,6 +426,31 @@ impl List<'_> {
         if open != kept {
             folds.keep(&key, open);
         }
+    }
+
+    fn card_rows(
+        ui: &mut Ui,
+        list: LongList<'_>,
+        cards: &[&Card],
+        num_w: f32,
+        picks: &mut Picks,
+        pending: &Pending,
+        level: u8,
+    ) -> Vec<Kid> {
+        let drawn = list.show(
+            ui,
+            cards.len(),
+            |at| IdSalt::new(&cards[at].key),
+            |ui, at| {
+                Kid::pr(
+                    Self::row(ui, cards[at], num_w, picks, pending, level),
+                    level,
+                )
+            },
+        );
+        let mut kids = drawn.rows;
+        kids.extend(drawn.end.map(|end| Kid::pr(end, level)));
+        kids
     }
 
     fn sub_line(ui: &mut Ui, sub: &Sub, picks: &mut Picks, open: &mut bool) -> Rect {

@@ -2830,7 +2830,9 @@ fn a_story_lists_its_subtasks_under_their_own_lines() {
         harness.query_by_label("API-8 ↗").is_some(),
         "the subtask's link"
     );
-    assert!(harness.query_by_label_contains("Settle its bets").is_some());
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Button, "Settle its bets")
+        .is_some());
     assert!(
         harness.query_by_label("API-5 ↗").is_some(),
         "the story's link on its title line"
@@ -3718,4 +3720,9 @@ fn a_row_number_link_names_its_repo() {
         .iter()
         .any(|cmd| *cmd == egui::OutputCommand::OpenUrl(egui::OpenUrl::new_tab(&expected_url)));
     assert!(opened, "the link opens the PR's URL");
+}
+
+#[test]
+fn my_prs_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("My PRs").draws_fewer_rows_than_it_holds();
 }

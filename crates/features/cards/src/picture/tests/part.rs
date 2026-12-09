@@ -1,4 +1,5 @@
-use prw_core::table::{Registry, TableDef};
+use prw_core::table::TableDef;
+use prw_store::registry::Registry;
 
 use crate::picture::arrows::moves;
 use crate::picture::check::Check;

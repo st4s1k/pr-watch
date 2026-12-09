@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -23,7 +23,7 @@ pub struct Failing {
 }
 
 impl Failing {
-    pub fn of(conn: &Connection, repo: &str) -> Option<Failing> {
+    pub fn of(conn: &Db, repo: &str) -> Option<Failing> {
         let note = keep::Keep::on(conn)
             .note_get(keep::READ_FAILING, repo)
             .ok()??;

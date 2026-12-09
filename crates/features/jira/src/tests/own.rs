@@ -12,7 +12,7 @@ fn plain_body() -> Value {
     json!({"type": "doc", "content": [{"type": "paragraph", "content": [{"type": "text", "text": "Looks fine"}]}]})
 }
 
-fn conn(name: &str) -> Connection {
+fn conn(name: &str) -> Db {
     let dir = std::env::temp_dir().join(format!("prw-own-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     store::open(&StateDir::new(&dir).db()).unwrap()

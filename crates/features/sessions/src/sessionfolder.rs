@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use prw_core::cli::hooks::Hooks;
 use prw_core::cli::Cli;
 use prw_core::log;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
 
@@ -122,7 +122,7 @@ impl SessionFolder {
         Ok(folder)
     }
 
-    pub fn sweep(state_dir: &StateDir, conn: &Connection) {
+    pub fn sweep(state_dir: &StateDir, conn: &Db) {
         let root = state_dir.session_agents_root();
         let Ok(entries) = fs::read_dir(&root) else {
             return;

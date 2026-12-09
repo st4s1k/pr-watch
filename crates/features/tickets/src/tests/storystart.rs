@@ -37,7 +37,7 @@ mod build_it {
     struct Ready {
         path: std::path::PathBuf,
         dir: StateDir,
-        conn: Connection,
+        conn: Db,
         reg: Registry,
     }
 
@@ -301,7 +301,7 @@ mod start_tests {
     use super::*;
     use crate::flow::TABLE;
 
-    fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Connection, Registry) {
+    fn setup(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Registry) {
         let path =
             std::env::temp_dir().join(format!("prw-story-start-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);

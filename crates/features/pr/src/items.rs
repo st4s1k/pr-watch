@@ -2,7 +2,7 @@ use prw_core::state::State;
 use prw_core::table::Who;
 use prw_store::door::{self, Call, Machine, Moved};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
 use serde::Serialize;
 
@@ -121,7 +121,7 @@ impl<'a> PrItem<'a> {
         Ok(())
     }
 
-    pub fn machine(&self, conn: &Connection) -> Result<Machine<Item>, Failure> {
+    pub fn machine(&self, conn: &Db) -> Result<Machine<Item>, Failure> {
         Machine::read(conn, &key_of(self.pr, self.item))
     }
 

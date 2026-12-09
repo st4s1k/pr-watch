@@ -1,14 +1,15 @@
 use std::collections::HashSet;
 
+use crate::door;
 use crate::keep::Keep;
-use crate::{door, store};
+use crate::registry::Registry;
+use crate::store::{self, Db, SqlResult};
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::log::{Logs, Rotated};
 use prw_core::session::jobs::JobFolders;
 use prw_core::session::last::LastScreens;
 use prw_core::spanday::SpanDay;
-use prw_core::table::Registry;
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
@@ -45,7 +46,7 @@ impl<'a> Daily<'a> {
         Ok(format!("{line}\n"))
     }
 
-    pub fn keep_spans(conn: &store::Connection, rotated: &Rotated) {
+    pub fn keep_spans(conn: &Db, rotated: &Rotated) {
         if let Some(day) = &rotated.spans {
             if let Ok(json) = serde_json::to_string(day) {
                 let _ = Keep::on(conn).serve_put(SPANS_DAY, &json);
@@ -53,7 +54,7 @@ impl<'a> Daily<'a> {
         }
     }
 
-    pub fn kept_spans(conn: &store::Connection) -> String {
+    pub fn kept_spans(conn: &Db) -> String {
         Keep::on(conn)
             .serve_get(SPANS_DAY)
             .ok()
@@ -63,10 +64,13 @@ impl<'a> Daily<'a> {
             })
     }
 
-    fn running_sessions(conn: &store::Connection) -> Result<HashSet<String>, rusqlite::Error> {
-        let mut query = conn.prepare("SELECT id FROM sessions WHERE state != 'ended'")?;
-        let ids = query.query_map([], |row| row.get(0))?;
-        ids.collect()
+    fn running_sessions(conn: &Db) -> SqlResult<HashSet<String>> {
+        let ids = conn.rx().query_map(
+            "SELECT id FROM sessions WHERE state != 'ended'",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(ids.into_iter().collect())
     }
 }
 

@@ -1,7 +1,8 @@
 use crate::door::{Call, Kept, Moved};
-use crate::store::Connection;
+use crate::registry::Registry;
+use crate::store::{AsRx, Db};
 use prw_core::state::{Event, State};
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_types::failure::Failure;
 
 pub struct Machine<S: State> {
@@ -20,7 +21,7 @@ impl<S: State> Machine<S> {
         }
     }
 
-    pub fn read(conn: &Connection, key: &str) -> Result<Machine<S>, Failure> {
+    pub fn read(conn: &impl AsRx, key: &str) -> Result<Machine<S>, Failure> {
         Ok(Machine::of(key, Kept::read(conn, S::TABLE, key)?))
     }
 
@@ -92,7 +93,7 @@ impl<'a, S: State> Advance<'a, S> {
         self
     }
 
-    pub fn send(self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
+    pub fn send(self, conn: &mut Db, reg: &Registry, now: i64) -> Result<Moved, Failure> {
         let call = Call {
             tbl: S::TABLE,
             key: self.key,

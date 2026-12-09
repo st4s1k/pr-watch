@@ -1,5 +1,5 @@
 use prw_store::keep::Keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
@@ -16,7 +16,7 @@ impl MergeAfter {
         format!("{pr}/")
     }
 
-    pub fn of(conn: &Connection, pr: &str) -> Vec<Value> {
+    pub fn of(conn: &Db, pr: &str) -> Vec<Value> {
         Keep::on(conn)
             .notes_under(KIND, &Self::under(pr))
             .unwrap_or_default()
@@ -25,7 +25,7 @@ impl MergeAfter {
             .collect()
     }
 
-    fn shown(conn: &Connection, key: &str) -> Option<Value> {
+    fn shown(conn: &Db, key: &str) -> Option<Value> {
         if key.parse::<PrKey>().is_err() {
             return Some(MergeAfterRead::shown(conn, key));
         }
@@ -37,7 +37,7 @@ impl MergeAfter {
         Some(json!({"key": PrKey::shown_of(key), "status": status, "url": ""}))
     }
 
-    pub fn all(conn: &Connection) -> Vec<(String, String)> {
+    pub fn all(conn: &Db) -> Vec<(String, String)> {
         Keep::on(conn)
             .notes(KIND)
             .unwrap_or_default()
@@ -46,18 +46,18 @@ impl MergeAfter {
             .collect()
     }
 
-    pub fn add(conn: &mut Connection, pr: &str, key: &str) -> Result<(), Failure> {
+    pub fn add(conn: &mut Db, pr: &str, key: &str) -> Result<(), Failure> {
         Keep::on(conn).note_put(KIND, &format!("{pr}/{key}"), key)
     }
 
-    pub fn forget_everywhere(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn forget_everywhere(conn: &mut Db, key: &str) -> Result<(), Failure> {
         for (pr, _) in Self::all(conn).into_iter().filter(|(_, one)| one == key) {
             Keep::on(conn).note_del(KIND, &format!("{pr}/{key}"))?;
         }
         Ok(())
     }
 
-    pub fn clear(conn: &mut Connection, pr: &str) -> Result<(), Failure> {
+    pub fn clear(conn: &mut Db, pr: &str) -> Result<(), Failure> {
         Keep::on(conn).note_del_under(KIND, &Self::under(pr))
     }
 }

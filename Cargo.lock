@@ -4887,7 +4887,6 @@ dependencies = [
  "prw-store",
  "prw-tickets",
  "prw-types",
- "rusqlite",
  "serde_json",
 ]
 
@@ -4903,7 +4902,6 @@ dependencies = [
  "prw-sessions",
  "prw-store",
  "prw-types",
- "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5002,7 +5000,6 @@ dependencies = [
  "prw-core",
  "prw-store",
  "prw-types",
- "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -5063,7 +5060,6 @@ dependencies = [
  "prw-sessions",
  "prw-store",
  "prw-types",
- "rusqlite",
  "serde_json",
 ]
 
@@ -5157,7 +5153,6 @@ dependencies = [
  "prw-store",
  "prw-tickets",
  "prw-types",
- "rusqlite",
  "serde_json",
  "similar",
  "thiserror 2.0.21",
@@ -5366,7 +5361,6 @@ dependencies = [
  "prw-store",
  "prw-types",
  "prw-usage",
- "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
 ]
@@ -6814,6 +6808,8 @@ dependencies = [
  "libc",
  "num-traits",
  "proptest",
+ "prw-store",
+ "prw-types",
  "serde_json",
  "tokio",
 ]
@@ -6905,7 +6901,6 @@ dependencies = [
  "prw-updates",
  "prw-window",
  "regex",
- "rusqlite",
  "serde_json",
  "sha2",
  "stateright",

@@ -1,7 +1,7 @@
 use prw_pr::engine::{Ctx, REVIEW_MOVES};
 use prw_sessions::did::Done;
 use prw_store::pass::PRIVATE;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::clock;
 use prw_types::failure::{usage, Failure};
@@ -34,14 +34,14 @@ pub struct Ended<'a> {
 pub struct Runs;
 
 impl Runs {
-    pub(crate) fn moves(conn: &Connection, key: &str) -> Result<Vec<(usize, i64)>, Failure> {
+    pub(crate) fn moves(conn: &Db, key: &str) -> Result<Vec<(usize, i64)>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(REVIEW_MOVES, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
-    fn put_moves(conn: &mut Connection, key: &str, moves: &[(usize, i64)]) -> Result<(), Failure> {
+    fn put_moves(conn: &mut Db, key: &str, moves: &[(usize, i64)]) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(REVIEW_MOVES, key, &json!(moves).to_string())
     }
 
@@ -52,7 +52,7 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_put(COMMENTS, key, "0")
     }
 
-    pub fn clear(conn: &mut Connection, key: &str, session: &str) -> Result<(), Failure> {
+    pub fn clear(conn: &mut Db, key: &str, session: &str) -> Result<(), Failure> {
         Done::clear(conn, session).map_err(usage)?;
         keep::Keep::on(conn).note_del(REVIEW_MOVES, key)?;
         keep::Keep::on(conn).note_del(COMMENTS, key)
@@ -73,11 +73,11 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_put(COMMENTS, key, &total.to_string())
     }
 
-    pub fn posted(conn: &Connection, key: &str) -> Result<usize, Failure> {
+    pub fn posted(conn: &Db, key: &str) -> Result<usize, Failure> {
         Ok(Self::counted(conn, key)?.unwrap_or_default())
     }
 
-    pub(crate) fn counted(conn: &Connection, key: &str) -> Result<Option<usize>, Failure> {
+    pub(crate) fn counted(conn: &Db, key: &str) -> Result<Option<usize>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(COMMENTS, key)?
             .and_then(|text| text.parse().ok()))
@@ -180,7 +180,7 @@ impl Runs {
         keep::Keep::on(ctx.conn).note_del(COMMENTS, key)
     }
 
-    pub(crate) fn last_step(conn: &Connection, key: &str) -> Option<&'static str> {
+    pub(crate) fn last_step(conn: &Db, key: &str) -> Option<&'static str> {
         let moves = Self::moves(conn, key).ok()?;
         let &(step, _) = moves.last()?;
         STEPS.get(step.checked_sub(1)?).copied()
@@ -201,14 +201,14 @@ impl Runs {
         let _ = Self::end(ctx, key, &ended);
     }
 
-    pub fn list(conn: &Connection, key: &str) -> Result<Vec<Value>, Failure> {
+    pub fn list(conn: &Db, key: &str) -> Result<Vec<Value>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(RUNS, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
-    pub fn one(conn: &Connection, key: &str, at: &str) -> Result<Option<Value>, Failure> {
+    pub fn one(conn: &Db, key: &str, at: &str) -> Result<Option<Value>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(RUN, &format!("{key}@{at}"))?
             .and_then(|text| serde_json::from_str(&text).ok()))
@@ -228,7 +228,7 @@ impl Runs {
     }
 
     fn progress(
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         ending: bool,
         private: bool,
@@ -279,7 +279,7 @@ impl Runs {
         lock
     }
 
-    fn reviewed(conn: &Connection, key: &str) -> Result<Option<Value>, Failure> {
+    fn reviewed(conn: &Db, key: &str) -> Result<Option<Value>, Failure> {
         let last = Self::list(conn, key)?
             .into_iter()
             .next()
@@ -296,7 +296,7 @@ impl Runs {
         }))
     }
 
-    pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Failure> {
+    pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Failure> {
         let put = |card: &mut Value, private: bool| -> Result<(), Failure> {
             let number = prw_types::PrNumber::new(card["number"].as_u64().unwrap_or(0));
             let key = card["repo"]

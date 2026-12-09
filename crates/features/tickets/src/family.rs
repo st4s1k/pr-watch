@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 use crate::prs::Pr;
@@ -49,19 +49,14 @@ impl<'a> Family<'a> {
             .collect()
     }
 
-    fn asking(&self, conn: &Connection) -> Vec<(String, String)> {
+    fn asking(&self, conn: &Db) -> Vec<(String, String)> {
         self.keys()
             .into_iter()
             .filter_map(|key| Question::asked(conn, &key).map(|text| (key, text)))
             .collect()
     }
 
-    pub fn stage(
-        &self,
-        conn: &Connection,
-        base: Option<Value>,
-        stand: Option<String>,
-    ) -> Option<Value> {
+    pub fn stage(&self, conn: &Db, base: Option<Value>, stand: Option<String>) -> Option<Value> {
         if self.subtasks.is_empty() {
             return base;
         }
@@ -89,7 +84,7 @@ impl<'a> Family<'a> {
         Some(line)
     }
 
-    pub fn pr_line(&self, conn: &Connection, prs: &HashMap<String, Vec<Pr>>) -> Option<String> {
+    pub fn pr_line(&self, conn: &Db, prs: &HashMap<String, Vec<Pr>>) -> Option<String> {
         let all: Vec<&Pr> = self
             .subtasks()
             .iter()
@@ -117,7 +112,7 @@ impl<'a> Family<'a> {
         ))
     }
 
-    pub fn has_steps(&self, conn: &Connection) -> bool {
+    pub fn has_steps(&self, conn: &Db) -> bool {
         self.keys()
             .iter()
             .any(|one| Ticket::of(conn, one).step_word().is_some())

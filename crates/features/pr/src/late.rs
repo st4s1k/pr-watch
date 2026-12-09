@@ -2,7 +2,7 @@ use prw_core::config::Settings;
 use prw_core::state::State;
 use prw_core::table::StateDef;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::uncounted;
 
@@ -15,12 +15,12 @@ const LONG_WAITS: [Pr; 3] = [Pr::YourCall, Pr::Staged, Pr::MergeRefused];
 pub const LONG_WAIT_HOURS: i64 = 24;
 
 pub struct Late<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
     fix: FixOwner<'a>,
 }
 
 impl<'a> Late<'a> {
-    pub fn of(conn: &'a Connection, auto_fix: bool) -> Late<'a> {
+    pub fn of(conn: &'a Db, auto_fix: bool) -> Late<'a> {
         Late {
             conn,
             fix: FixOwner::of(conn, auto_fix),

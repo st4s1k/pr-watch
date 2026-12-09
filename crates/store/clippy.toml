@@ -1,2 +1,11 @@
+disallowed-types = [
+    { path = "std::sync::RwLock", reason = "use Mutex or an actor owning the state" },
+    { path = "tokio::sync::RwLock", reason = "use Mutex or an actor owning the state" },
+]
+
+disallowed-methods = [
+    { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel" },
+]
+
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

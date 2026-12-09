@@ -1,5 +1,5 @@
 use super::*;
-use prw_core::table::Registry;
+use prw_store::registry::Registry;
 use prw_types::statedir::StateDir;
 
 #[test]
@@ -38,11 +38,11 @@ fn a_word_for_an_item_another_pr_names_too_moves_only_this_prs() {
         state_dir: &state_dir,
         reg: &reg,
         now: 2,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

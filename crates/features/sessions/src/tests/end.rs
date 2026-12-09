@@ -105,7 +105,7 @@ fn sid(id: &str) -> prw_types::SessionId {
     id.parse().unwrap()
 }
 
-fn insert_starting(conn: &mut Connection, id: &str, folder: &Path, began: i64) {
+fn insert_starting(conn: &mut Db, id: &str, folder: &Path, began: i64) {
     let record = Record {
         kind: prw_core::session::Kind::Review,
         pr: "orders#167".into(),
@@ -264,7 +264,7 @@ fn a_reaped_idle_session_keeps_idle_too_long_as_its_reason() {
         ..Record::new(sid("T-20-plan"))
     };
     Record::claim(&mut conn, &rec, false).unwrap();
-    conn.execute("UPDATE sessions SET state = 'idle'", [])
+    conn.write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
         .unwrap();
 
     std::env::set_var("PRW_NOW", (began + 100_000).to_string());
@@ -467,7 +467,7 @@ fn closing_or_reaping_a_session_clears_its_asking_note() {
     let state_dir = StateDir::new(&dir.0);
     let mut conn = store::open(&state_dir.db()).unwrap();
     let began = 1_000_000;
-    let put_agy = |conn: &mut Connection, id: &str| {
+    let put_agy = |conn: &mut Db, id: &str| {
         let rec = Record {
             kind: prw_core::session::Kind::Plan,
             key: crate::sessionkey::SessionKey::parse(id),

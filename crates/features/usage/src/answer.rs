@@ -3,7 +3,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_types::usagelimits::UsageChoices;
@@ -32,7 +32,7 @@ fn set(value: Option<f64>) -> Value {
 }
 
 pub struct Answer<'a> {
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     state_dir: &'a StateDir,
     link: &'a dyn Provider,
     now: i64,
@@ -42,7 +42,7 @@ pub struct Answer<'a> {
 
 impl<'a> Answer<'a> {
     pub fn new(
-        conn: &'a mut Connection,
+        conn: &'a mut Db,
         state_dir: &'a StateDir,
         link: &'a dyn Provider,
         now: i64,

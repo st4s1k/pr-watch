@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use prw_store::claimed::{self, Claims};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -10,7 +10,7 @@ use crate::record::Record;
 
 pub struct Keys<'a> {
     pub state_dir: &'a StateDir,
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
 }
 
 impl Keys<'_> {

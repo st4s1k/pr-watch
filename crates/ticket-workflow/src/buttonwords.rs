@@ -7,7 +7,7 @@ use prw_serve::cardbuttons::CardButtons;
 use prw_settings::switches::Switch;
 use prw_store::caller::Caller;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use serde_json::{json, Value};
@@ -21,7 +21,7 @@ struct Change {
 }
 
 impl Change {
-    fn of(conn: &Connection, button: &Button) -> Option<Self> {
+    fn of(conn: &Db, button: &Button) -> Option<Self> {
         let (id, pr, on) = button.switch()?;
         if !Press::flips(conn, button) {
             return None;
@@ -33,7 +33,7 @@ impl Change {
         })
     }
 
-    fn show(self, conn: &mut Connection, chat: &str) -> Result<(), Failure> {
+    fn show(self, conn: &mut Db, chat: &str) -> Result<(), Failure> {
         let Self { text, fields } = self;
         Chat::add(conn, chat, "app", "switched", &text, &fields, clock::now()).map_err(usage)?;
         Ok(())

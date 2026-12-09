@@ -1,11 +1,12 @@
 use prw_core::githost::MockGitHost;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_store::keep;
+use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::clock;
 use serde_json::json;
@@ -46,8 +47,8 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_work: prw_core::check::AutoWork::default(),
-            auto_branch: prw_core::check::AutoBranch::default(),
+            auto_work: prw_store::check::AutoWork::default(),
+            auto_branch: prw_store::check::AutoBranch::default(),
         };
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let pr = PullRequest::load(&ctx, key).unwrap();

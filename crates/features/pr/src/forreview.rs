@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use prw_core::cli::Cli;
 use prw_store::claimed::Claims;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::story::Story;
 use prw_types::clock;
 use prw_types::computer::Computer;
@@ -48,7 +48,7 @@ pub struct ForReview<'a> {
 }
 
 impl ForReview<'_> {
-    fn made_in(&self, conn: &Connection, repo: &str) -> bool {
+    fn made_in(&self, conn: &Db, repo: &str) -> bool {
         let Ok(ticket) = self.ticket.parse::<TicketKey>() else {
             return false;
         };
@@ -130,7 +130,7 @@ impl ForReview<'_> {
     pub fn start_lines(
         &self,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         repo: &str,
         cli: Cli,
     ) -> Vec<String> {
@@ -158,7 +158,7 @@ impl ForReview<'_> {
             && !link.contains(char::is_whitespace)
     }
 
-    pub fn decision_lines(&self, conn: &Connection) -> Vec<String> {
+    pub fn decision_lines(&self, conn: &Db) -> Vec<String> {
         let Ok(ticket) = self.ticket.parse::<TicketKey>() else {
             return Vec::new();
         };
@@ -195,7 +195,7 @@ impl ForReview<'_> {
         })
     }
 
-    fn questions(conn: &Connection, key: &str) -> Vec<Value> {
+    fn questions(conn: &Db, key: &str) -> Vec<Value> {
         keep::Keep::on(conn)
             .note_get(QUESTIONS, key)
             .ok()
@@ -206,7 +206,7 @@ impl ForReview<'_> {
 
     pub fn ask_architect(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         pr: &str,
         verdicts: &[Value],
         now: i64,

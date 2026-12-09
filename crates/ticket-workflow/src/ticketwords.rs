@@ -28,7 +28,7 @@ impl TicketWords<'_> {
         std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
     }
 
-    fn claimer(conn: &store::Connection) -> Holder {
+    fn claimer(conn: &store::Db) -> Holder {
         if let Some(session) = Some(Self::session()).filter(|who| !who.is_empty()) {
             return Holder::Session(session);
         }
@@ -73,7 +73,7 @@ impl TicketWords<'_> {
         }
         let board = adapters.board();
         let jira = board.signed_in().then_some(board);
-        let still_here = |conn: &store::Connection, key: &str| {
+        let still_here = |conn: &store::Db, key: &str| {
             prw_tickets::Left {
                 state_dir,
                 board: jira,
@@ -260,7 +260,7 @@ impl TicketWords<'_> {
         })
     }
 
-    fn own_chat(conn: &store::Connection, me: &str, word: Word, key: &str) -> Result<(), Failure> {
+    fn own_chat(conn: &store::Db, me: &str, word: Word, key: &str) -> Result<(), Failure> {
         Chat::for_session(conn, me)
             .filter(|chat| chat.args["key"] == key)
             .map(drop)

@@ -6,13 +6,13 @@ use super::*;
 const NOON: i64 = 1_800_000_000;
 const DAY: i64 = 86_400;
 
-fn seen(conn: &mut Connection, at: i64) -> Record {
+fn seen(conn: &mut Db, at: i64) -> Record {
     let report = Report::new("usage", "warning", "A read failed");
     report.keep(conn, at, 0, true, None).unwrap().0
 }
 
-fn recover(conn: &Connection, at: i64) {
-    conn.execute("UPDATE errors SET recovered_at = ?1", [at])
+fn recover(conn: &Db, at: i64) {
+    conn.write(|tx| tx.exec("UPDATE errors SET recovered_at = ?1", [at]))
         .unwrap();
 }
 
@@ -69,13 +69,14 @@ fn an_over_budget_span_keeps_one_quiet_slow_row() {
         limit: "10 s",
         ms,
     };
-    let keep = |conn: &mut Connection, ms, at| {
+    let keep = |conn: &mut Db, ms, at| {
         let report = Report::slow(&over(ms));
         report.keep(conn, at, 0, report.quiet, None).unwrap()
     };
     keep(&mut conn, 12_000.0, NOON);
     let (record, _, said) = keep(&mut conn, 15_000.0, NOON + 60);
     let rows: i64 = conn
+        .rx()
         .query_row("SELECT COUNT(*) FROM errors", [], |row| row.get(0))
         .unwrap();
     assert_eq!(rows, 1);

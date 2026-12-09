@@ -1,7 +1,7 @@
 use prw_core::claude;
 use prw_core::session::Kind;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 
 use crate::options::Job;
 
@@ -28,7 +28,7 @@ pub struct Nudges<'a> {
 }
 
 impl Nudges<'_> {
-    pub fn sent(&self, conn: &Connection, began: i64) -> (u32, i64) {
+    pub fn sent(&self, conn: &Db, began: i64) -> (u32, i64) {
         let kept = keep::Keep::on(conn)
             .note_get(self.note, self.key)
             .ok()

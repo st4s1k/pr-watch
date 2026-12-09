@@ -3,7 +3,8 @@ use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_store::registry::Registry;
 use prw_types::uncounted;
 
 states!(Session {

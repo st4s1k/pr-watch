@@ -1,4 +1,4 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::clock;
 
@@ -43,13 +43,7 @@ impl Entry {
         }
     }
 
-    pub fn of_session(
-        conn: &Connection,
-        session: &Record,
-        silent: i64,
-        now: i64,
-        note: &str,
-    ) -> Entry {
+    pub fn of_session(conn: &Db, session: &Record, silent: i64, now: i64, note: &str) -> Entry {
         let step = session
             .kind
             .on_ticket()
@@ -64,7 +58,7 @@ impl Entry {
         Entry::new(now, &state, silent / 60, &step, note)
     }
 
-    pub fn keep(self, conn: &mut Connection, id: &str) {
+    pub fn keep(self, conn: &mut Db, id: &str) {
         let mut log = WatchLog::read(conn, id);
         log.add(self);
         log.save(conn, id);
@@ -117,7 +111,7 @@ impl Entry {
 pub struct WatchLog(Vec<Entry>);
 
 impl WatchLog {
-    pub fn read(conn: &Connection, id: &str) -> WatchLog {
+    pub fn read(conn: &Db, id: &str) -> WatchLog {
         WatchLog(
             keep::Keep::on(conn)
                 .note_get(NOTE, id)
@@ -128,7 +122,7 @@ impl WatchLog {
         )
     }
 
-    pub fn started(conn: &mut Connection, id: &str, now: i64) {
+    pub fn started(conn: &mut Db, id: &str, now: i64) {
         Entry::started(now).keep(conn, id);
     }
 
@@ -145,7 +139,7 @@ impl WatchLog {
         self.0.drain(..extra);
     }
 
-    fn save(&self, conn: &mut Connection, id: &str) {
+    fn save(&self, conn: &mut Db, id: &str) {
         let _ = keep::Keep::on(conn).note_put(NOTE, id, &serde_json::json!(self.0).to_string());
     }
 

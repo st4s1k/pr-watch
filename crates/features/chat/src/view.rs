@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::chat::{Chat, ENDED};
 use prw_store::claimed::{self, Claims};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -20,12 +20,12 @@ pub(crate) const QUIET: [&str; 2] = ["status", "working"];
 
 pub struct View<'a> {
     state_dir: &'a StateDir,
-    conn: &'a Connection,
+    conn: &'a Db,
     board: &'a dyn TicketBoard,
 }
 
 impl<'a> View<'a> {
-    pub fn of(state_dir: &'a StateDir, conn: &'a Connection, board: &'a dyn TicketBoard) -> Self {
+    pub fn of(state_dir: &'a StateDir, conn: &'a Db, board: &'a dyn TicketBoard) -> Self {
         Self {
             state_dir,
             conn,

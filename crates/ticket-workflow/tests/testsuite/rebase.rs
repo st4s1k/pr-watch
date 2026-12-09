@@ -174,13 +174,14 @@ pub(crate) mod pr_rebase {
     }
 
     fn rebase_start(s: &Sandbox) -> Option<String> {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM serve WHERE name = 'note:rebase-start:orders#167'",
-            [],
-            |row| row.get(0),
-        )
-        .ok()
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT value FROM serve WHERE name = 'note:rebase-start:orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .ok()
     }
 
     fn solved_and_pushed(w: &World) -> (Remote, String) {
@@ -485,8 +486,9 @@ mod act_base_change {
     }
 
     fn kept_picture(s: &Sandbox, key: &str) -> Value {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let text: String = db
+            .rx()
             .query_row(
                 "SELECT facts FROM pictures WHERE tbl = 'pr' AND key = ?1",
                 [key],
@@ -1009,12 +1011,14 @@ mod act_rebase_patches {
             assert_eq!(run.code, 0, "{}", run.err);
         }
         assert_eq!(kept(&s, "orders#167")["state"], "behind_main");
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let note = |name: &str, value: &str| {
-            db.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
-                [name, value],
-            )
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    [name, value],
+                )
+            })
             .unwrap();
         };
         note("note:privreviewed:orders#167", &remote.head);
@@ -1022,21 +1026,24 @@ mod act_rebase_patches {
             &format!("note:finding:orders#167/{FINDING}"),
             r#"{"file": "a.txt", "line": 8, "title": "t", "problem": "p", "severity": "minor"}"#,
         );
-        db.execute(
-            "INSERT INTO items (pr, item, kind) VALUES ('orders#167', ?1, 'finding')",
-            [FINDING],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO items (pr, item, kind) VALUES ('orders#167', ?1, 'finding')",
+                [FINDING],
+            )
+        })
         .unwrap();
         s.config(ON);
         (s, remote)
     }
 
     fn note(s: &Sandbox, name: &str) -> Option<String> {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
-            row.get(0)
-        })
-        .ok()
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
+                row.get(0)
+            })
+            .ok()
     }
 
     fn comment(s: &Sandbox) -> String {
@@ -1153,11 +1160,13 @@ mod act_rebase_patches {
         git(&s, t, &["commit", "-q", "-m", "merge main"]);
         git(&s, t, &["push", "-q", "origin", BRANCH]);
         let read = remote.branch_head(&s);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "UPDATE serve SET value = ?1 WHERE name = 'note:privreviewed:orders#167'",
-            [&read],
-        )
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE serve SET value = ?1 WHERE name = 'note:privreviewed:orders#167'",
+                [&read],
+            )
+        })
         .unwrap();
         remote.main_moves(&s, "y.txt", "main moves on\n");
         let new = remote.teammate_rebases(&s, 167, None);
@@ -1197,12 +1206,14 @@ mod act_rebase_patches {
             )],
         );
         assert_eq!(kept(&s, "orders#167")["state"], "fixing");
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let put = |name: &str, value: &str| {
-            db.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
-                [name, value],
-            )
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    [name, value],
+                )
+            })
             .unwrap();
         };
         put("note:privreviewed:orders#167", &remote.head);
@@ -1210,10 +1221,12 @@ mod act_rebase_patches {
             &format!("note:finding:orders#167/{FINDING}"),
             r#"{"file": "a.txt", "line": 8, "title": "t", "problem": "p", "severity": "minor"}"#,
         );
-        db.execute(
-            "INSERT INTO items (pr, item, kind) VALUES ('orders#167', ?1, 'finding')",
-            [FINDING],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO items (pr, item, kind) VALUES ('orders#167', ?1, 'finding')",
+                [FINDING],
+            )
+        })
         .unwrap();
         drop(db);
         let moved = format!("top\n{}", lines(None));
@@ -1436,19 +1449,21 @@ pub(crate) mod rebase_own_session {
     }
 
     pub(crate) fn session_of_yours_in(w: &World, folder: &Path) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_secs()
             .cast_signed();
         let began = now + 3600;
-        db.execute(
+        db.write(|tx| {
+            tx.exec(
         "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, folder)
          VALUES ('by-hand', 'mine', '', '', '', '', '', ?1, 'starting', ?2, ?3)",
-        rusqlite::params![now, began, folder.to_str().unwrap()],
+        prw_store::store::params![now, began, folder.to_str().unwrap()],
     )
-    .unwrap();
+        })
+        .unwrap();
     }
 
     #[test]
@@ -1589,11 +1604,13 @@ pub(crate) mod rebase_own_session {
     }
 
     fn set_state(w: &World, state: &str) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "UPDATE states SET state = ?1 WHERE tbl = 'pr' AND key = 'orders#167'",
-            [state],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE states SET state = ?1 WHERE tbl = 'pr' AND key = 'orders#167'",
+                [state],
+            )
+        })
         .unwrap();
     }
 
@@ -1762,8 +1779,9 @@ pub(crate) mod rebase_own_session {
     }
 
     fn looks_of_167(w: &World) -> usize {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let kept: String = db
+            .rx()
             .query_row(
                 "SELECT value FROM serve WHERE name = 'note:watchlooks:orders#167'",
                 [],
@@ -1781,8 +1799,8 @@ pub(crate) mod rebase_own_session {
         check_at(&w, LATE);
         assert_eq!(looks_of_167(&w), 1, "no second look while one runs");
         let id = watches(&w)[0]["id"].as_str().unwrap().to_string();
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id])
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id]))
             .unwrap();
         drop(db);
         check_at(&w, LATE);
@@ -1803,8 +1821,8 @@ pub(crate) mod rebase_own_session {
         let noted =
             w.s.prw(&["watch", "note", "orders#167", "it", "ends", "by", "itself"]);
         assert_eq!(noted.code, 0, "{}", noted.err);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id])
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&id]))
             .unwrap();
         drop(db);
         check_at(&w, LATE);
@@ -1814,11 +1832,13 @@ pub(crate) mod rebase_own_session {
     }
 
     fn looks_used(w: &World) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
             "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:watchlooks:orders#167', ?1)",
             [json!([1_893_423_200i64, 1_893_433_200i64, 1_893_443_200i64]).to_string()],
         )
+        })
         .unwrap();
     }
 
@@ -1852,12 +1872,12 @@ pub(crate) mod rebase_own_session {
     fn a_pr_in_review_whose_review_session_began_and_ended_goes_to_your_call_by_the_app_after_the_looks(
     ) {
         let w = clean_in("in_review");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
              VALUES ('r1', 'review', 'orders#167', 'orders#167', '', '', '', 1, 'ended', 9999999999)",
             [],
-        )
+        ))
         .unwrap();
         drop(db);
         check_at(&w, LATE);

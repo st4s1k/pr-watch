@@ -10,7 +10,7 @@ const KEY: &str = "orders#7";
 
 struct World {
     state_dir: StateDir,
-    conn: store::Connection,
+    conn: store::Db,
 }
 
 impl World {

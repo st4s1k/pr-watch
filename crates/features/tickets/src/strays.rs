@@ -2,7 +2,7 @@ use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_sessions::record::Record;
 use prw_store::door;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 
@@ -31,7 +31,7 @@ fn closed(data: &serde_json::Value, ticket: &str) -> bool {
 }
 
 impl Strays<'_> {
-    fn over(conn: &Connection, key: &str) -> bool {
+    fn over(conn: &Db, key: &str) -> bool {
         door::Kept::read(conn, "pr", key)
             .ok()
             .flatten()
@@ -39,7 +39,7 @@ impl Strays<'_> {
             .is_some_and(prw_pr::pr::Pr::has_ended)
     }
 
-    pub fn end(&self, conn: &Connection) -> Vec<String> {
+    pub fn end(&self, conn: &Db) -> Vec<String> {
         let Self {
             sessions,
             data,

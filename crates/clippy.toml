@@ -1,6 +1,11 @@
 # Who may run `gh`, start a program or read the clock (DECISIONS "The code is one tree of types under `App`", rule 5).
 # Each stray has an allow line, and the `reason` of its method below names the item that removes it.
 # `core`, `store`, `types`, `adapters` and the test kit own the outside world.
+disallowed-types = [
+    { path = "std::sync::RwLock", reason = "use Mutex or an actor owning the state" },
+    { path = "tokio::sync::RwLock", reason = "use Mutex or an actor owning the state", allow-invalid = true },
+]
+
 disallowed-methods = [
     { path = "prw_adapters::gh::Gh::find", reason = "GitHub is owned by the `GhCli` type in prw-adapters" },
     { path = "prw_adapters::github::GhCli::find", reason = "adapters are built once in Adapters (crates/cli/src/adapters.rs) and passed through traits" },
@@ -12,6 +17,13 @@ disallowed-methods = [
     { path = "std::time::Instant::now", reason = "the clock is owned by `Clock` in prw-types" },
     { path = "chrono::Utc::now", reason = "the clock is owned by `Clock` in prw-types" },
     { path = "chrono::Local::now", reason = "the clock is owned by `Clock` in prw-types" },
+    { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel", allow-invalid = true },
+    { path = "rusqlite::Connection::transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::transaction_with_behavior", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::unchecked_transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::execute", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::execute_batch", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Transaction::execute", reason = "write only through prw_store::store::Tx::exec", allow-invalid = true },
 ]
 
 allow-unwrap-in-tests = true

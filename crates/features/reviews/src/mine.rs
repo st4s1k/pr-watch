@@ -20,7 +20,7 @@ use prw_pr::request::PullRequest;
 use prw_pr::treeread::TreeRead;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use serde::Deserialize;
 
@@ -219,7 +219,7 @@ impl<'a> PrivateReview<'a> {
         ctx: &mut Ctx,
         key: &str,
         session: &str,
-        ticket_lines: impl FnOnce(&Connection, &str, &str) -> Vec<String>,
+        ticket_lines: impl FnOnce(&Db, &str, &str) -> Vec<String>,
     ) -> Result<String, Failure> {
         let state_dir = self.state_dir;
         Self::review_job(ctx, key, session)?;
@@ -355,7 +355,7 @@ impl<'a> PrivateReview<'a> {
         session: &str,
         file: Option<&str>,
         ask_architect: impl FnOnce(
-            &mut Connection,
+            &mut Db,
             &str,
             &str,
             (&[serde_json::Value], i64),

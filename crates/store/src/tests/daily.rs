@@ -19,10 +19,12 @@ fn the_daily_line_counts_the_job_folders_it_deleted_and_keeps_a_running_session(
     job_file(&state, "old", 8);
     job_file(&state, "running", 30);
     let conn = store::open(&state.db()).unwrap();
-    conn.execute(
-        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state) VALUES ('running', 'k', 'k', 'p', 'j', 'h', 'c', 0, 'working')",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state) VALUES ('running', 'k', 'k', 'p', 'j', 'h', '', 0, 'working')",
+            [],
+        )
+    })
     .unwrap();
     drop(conn);
     let reply = Daily::new(&state).run(&Registry::default()).unwrap();
@@ -39,10 +41,12 @@ fn the_daily_step_keeps_the_pr_links_lines() {
     let _ = std::fs::remove_dir_all(state.join(""));
     std::fs::create_dir_all(state.join("")).unwrap();
     let conn = store::open(&state.db()).unwrap();
-    conn.execute(
-        "INSERT INTO pr_links (pr, ticket, story, sprint) VALUES (?1, ?2, ?3, ?4)",
-        ["acme/harbor#214", "KIT-143", "KIT-140", r#"{"id":23}"#],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO pr_links (pr, ticket, story, sprint) VALUES (?1, ?2, ?3, ?4)",
+            ["acme/harbor#214", "KIT-143", "KIT-140", r#"{"id":23}"#],
+        )
+    })
     .unwrap();
     drop(conn);
 
@@ -50,6 +54,7 @@ fn the_daily_step_keeps_the_pr_links_lines() {
 
     let conn = store::open(&state.db()).unwrap();
     let found: (String, String, String) = conn
+        .rx()
         .query_row(
             "SELECT ticket, story, sprint FROM pr_links WHERE pr = ?1",
             ["acme/harbor#214"],

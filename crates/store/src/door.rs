@@ -1,13 +1,12 @@
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
-use serde::Serialize;
-
 use crate::keep::{self, Say};
-use crate::store::{broken, Store};
+use crate::registry::Registry;
+use crate::store::{broken, params, AsRx, Db, Row, Rx, SqlResult, Tx};
 use prw_core::log;
 use prw_core::state::State;
-use prw_core::table::{Registry, TableDef, Who};
+use prw_core::table::{TableDef, Who};
 use prw_types::clock;
 use prw_types::failure::{refused, stale, usage, Failure};
+use serde::Serialize;
 
 pub use crate::doormachine::{Advance, Machine};
 
@@ -88,23 +87,24 @@ impl Sent {
 }
 
 impl Call<'_> {
-    pub fn send(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Result<Moved, Failure> {
-        Store::write(conn, |tx| self.apply(tx, reg, now, None))?.told()
+    pub fn send(&self, conn: &mut Db, reg: &Registry, now: i64) -> Result<Moved, Failure> {
+        conn.write(|tx| self.apply(tx, reg, now, None))?.told()
     }
 
     pub fn send_at(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         reg: &Registry,
         now: i64,
         read: i64,
     ) -> Result<Moved, Failure> {
-        Store::write(conn, |tx| self.apply(tx, reg, now, Some(read)))?.told()
+        conn.write(|tx| self.apply(tx, reg, now, Some(read)))?
+            .told()
     }
 
     pub fn apply(
         &self,
-        tx: &Transaction,
+        tx: &Tx<'_>,
         reg: &Registry,
         now: i64,
         read: Option<i64>,
@@ -118,24 +118,23 @@ impl Call<'_> {
         })?;
         let who =
             Who::of(self.by).ok_or_else(|| usage("--by is you, app, check or session:<id>"))?;
-        self.decide(tx, table, who, now, read)
+        self.decide(tx, reg, table, who, now, read)
     }
 
     fn decide(
         &self,
-        tx: &Transaction,
+        tx: &Tx<'_>,
+        reg: &Registry,
         table: &TableDef,
         who: Who,
         now: i64,
         read: Option<i64>,
     ) -> Result<Sent, Failure> {
-        let kept: Option<(String, i64)> = tx
-            .query_row(
-                "SELECT state, version FROM states WHERE tbl = ?1 AND key = ?2",
-                params![self.tbl, self.key],
-                |row| Ok((row.get(0)?, row.get(1)?)),
-            )
-            .optional()?;
+        let kept: Option<(String, i64)> = tx.query_opt(
+            "SELECT state, version FROM states WHERE tbl = ?1 AND key = ?2",
+            params![self.tbl, self.key],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
         let (state, version) = kept.unwrap_or_default();
         let current = (!state.is_empty()).then_some(state.as_str());
         let shown = |id: &str| {
@@ -166,7 +165,7 @@ impl Call<'_> {
             });
         }
         if let Some(row) = table.row(current, self.event, who) {
-            if let Some((rule, why)) = table.broken_rule(tx, row.to, self.key) {
+            if let Some((rule, why)) = reg.broken_rule(&tx.rx(), self.tbl, row.to, self.key) {
                 let line = format!(
                     "{} is {}: {} by {} may not go into {}: {rule}: {why}",
                     self.key,
@@ -183,7 +182,7 @@ impl Call<'_> {
                 .job_kind
                 .map(|kind| format!("{kind}-{}-{next}", self.key))
                 .unwrap_or_default();
-            tx.execute(
+            tx.exec(
                 "INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                  ON CONFLICT (tbl, key) DO UPDATE SET state = excluded.state, version = excluded.version,
@@ -227,7 +226,7 @@ impl Call<'_> {
 }
 
 fn park_refused(
-    tx: &Transaction,
+    tx: &Tx<'_>,
     call: &Call,
     state: &str,
     version: i64,
@@ -245,16 +244,16 @@ fn park_refused(
 }
 
 fn refuse(
-    tx: &Transaction,
+    tx: &Tx<'_>,
     call: &Call,
     state: &str,
     version: i64,
     line: &str,
     now: i64,
     park: bool,
-) -> rusqlite::Result<()> {
+) -> SqlResult<()> {
     if park {
-        tx.execute(
+        tx.exec(
             "INSERT INTO states (tbl, key, state, version, since, \"by\", why, parked, parked_at) VALUES (?1, ?2, '', 0, ?3, ?4, ?5, 1, ?3)
              ON CONFLICT (tbl, key) DO UPDATE SET parked = 1, parked_at = ?3, why = excluded.why",
             params![call.tbl, call.key, now, call.by, line],
@@ -264,15 +263,15 @@ fn refuse(
 }
 
 fn add_move(
-    tx: &Transaction,
+    tx: &Tx<'_>,
     call: &Call,
     from: &str,
     to: Option<&str>,
     version: i64,
     now: i64,
     why: &str,
-) -> rusqlite::Result<()> {
-    tx.execute(
+) -> SqlResult<()> {
+    tx.exec(
         "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
@@ -293,7 +292,7 @@ fn add_move(
 
 impl KeyState {
     pub fn list(
-        conn: &Connection,
+        conn: &impl AsRx,
         reg: &Registry,
         tbl: Option<&str>,
     ) -> Result<Vec<KeyState>, Failure> {
@@ -303,39 +302,37 @@ impl KeyState {
                 reg.names().join(", ")
             )));
         }
-        let mut query = conn
-            .prepare(
+        let rx = conn.as_rx();
+        let mut states: Vec<KeyState> = rx
+            .query_map(
                 "SELECT tbl, key, state, version, since, \"by\", why, parked, owner_job FROM states
                  WHERE ?1 IS NULL OR tbl = ?1 ORDER BY tbl, key",
+                [tbl],
+                |row| {
+                    let (tbl, state): (String, String) = (row.get(0)?, row.get(2)?);
+                    let known = reg.table(&tbl).and_then(|table| table.state(&state));
+                    Ok(KeyState {
+                        word: known.map_or(state.clone(), |s| s.word.to_string()),
+                        owner: known.map_or("nobody".into(), |s| s.owner.word()),
+                        tbl,
+                        key: row.get(1)?,
+                        state,
+                        version: row.get(3)?,
+                        since: clock::stamp(row.get(4)?),
+                        by: row.get(5)?,
+                        why: row.get(6)?,
+                        parked: row.get::<_, i64>(7)? != 0,
+                        job: row.get(8)?,
+                        waiting: String::new(),
+                    })
+                },
             )
             .map_err(broken)?;
-        let rows = query
-            .query_map([tbl], |row| {
-                let (tbl, state): (String, String) = (row.get(0)?, row.get(2)?);
-                let known = reg.table(&tbl).and_then(|table| table.state(&state));
-                Ok(KeyState {
-                    word: known.map_or(state.clone(), |s| s.word.to_string()),
-                    owner: known.map_or("nobody".into(), |s| s.owner.word()),
-                    tbl,
-                    key: row.get(1)?,
-                    state,
-                    version: row.get(3)?,
-                    since: clock::stamp(row.get(4)?),
-                    by: row.get(5)?,
-                    why: row.get(6)?,
-                    parked: row.get::<_, i64>(7)? != 0,
-                    job: row.get(8)?,
-                    waiting: String::new(),
-                })
-            })
-            .map_err(broken)?;
-        let mut states: Vec<KeyState> = rows.collect::<Result<_, _>>().map_err(broken)?;
         for state in &mut states {
-            state.waiting = Self::waiting_of(conn, &state.key).map_err(broken)?;
+            state.waiting = Self::waiting_of(&rx, &state.key).map_err(broken)?;
             let by_hand = state.tbl == "step"
                 && state.state == "done"
-                && keep::Keep::on(conn)
-                    .note_get(LEFT_BY_HAND, &state.key)
+                && keep::note_get_rx(&rx, LEFT_BY_HAND, &state.key)
                     .ok()
                     .flatten()
                     .is_some();
@@ -346,18 +343,19 @@ impl KeyState {
         Ok(states)
     }
 
-    fn waiting_of(conn: &Connection, key: &str) -> rusqlite::Result<String> {
-        let mut query = conn.prepare(
+    fn waiting_of(rx: &Rx<'_>, key: &str) -> SqlResult<String> {
+        let lines = rx.query_map(
             "SELECT job, outcome FROM dones WHERE key = ?1 AND taken = 0 ORDER BY at, job",
+            [key],
+            |row| {
+                Ok(format!(
+                    "done {} of {} waits for its turn",
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(0)?
+                ))
+            },
         )?;
-        let lines = query.query_map([key], |row| {
-            Ok(format!(
-                "done {} of {} waits for its turn",
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(0)?
-            ))
-        })?;
-        Ok(lines.collect::<rusqlite::Result<Vec<_>>>()?.join("; "))
+        Ok(lines.join("; "))
     }
 }
 
@@ -373,45 +371,41 @@ pub struct Kept {
 }
 
 impl Kept {
-    pub fn read(conn: &Connection, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
-        conn.query_row(
-            "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
-            params![tbl, key],
-            |row| {
-                Ok(Kept {
-                    state: row.get(0)?,
-                    version: row.get(1)?,
-                    since: row.get(2)?,
-                    job: row.get(3)?,
-                    parked: row.get::<_, i64>(4)? != 0,
-                    why: row.get(5)?,
-                    parked_at: row.get(6)?,
-                })
-            },
-        )
-        .optional()
-        .map_err(broken)
+    pub fn read(conn: &impl AsRx, tbl: &str, key: &str) -> Result<Option<Kept>, Failure> {
+        conn.as_rx()
+            .query_opt(
+                "SELECT state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1 AND key = ?2",
+                params![tbl, key],
+                |row| {
+                    Ok(Kept {
+                        state: row.get(0)?,
+                        version: row.get(1)?,
+                        since: row.get(2)?,
+                        job: row.get(3)?,
+                        parked: row.get::<_, i64>(4)? != 0,
+                        why: row.get(5)?,
+                        parked_at: row.get(6)?,
+                    })
+                },
+            )
+            .map_err(broken)
     }
 
     pub fn held_since(
         &self,
-        conn: &Connection,
+        conn: &impl AsRx,
         tbl: &str,
         key: &str,
         via: &str,
     ) -> Result<i64, Failure> {
-        let mut query = conn
-            .prepare(
+        let steps: Vec<(String, String, i64)> = conn
+            .as_rx()
+            .query_map(
                 "SELECT frm, \"to\", at FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 AND version <= ?3
                  ORDER BY id DESC",
+                params![tbl, key, self.version],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
-            .map_err(broken)?;
-        let steps: Vec<(String, String, i64)> = query
-            .query_map(params![tbl, key, self.version], |row| {
-                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
-            })
-            .map_err(broken)?
-            .collect::<Result<_, _>>()
             .map_err(broken)?;
         let mut since = self.since;
         let Some(mut at) = steps.iter().position(|(_, to, _)| *to == self.state) else {
@@ -427,8 +421,8 @@ impl Kept {
         Ok(since)
     }
 
-    pub fn forget(conn: &mut Connection, tbl: &str, key: &str) -> Result<bool, Failure> {
-        let gone = Store::write(conn, |tx| delete_key(tx, tbl, key)).map_err(broken)?;
+    pub fn forget(conn: &mut Db, tbl: &str, key: &str) -> Result<bool, Failure> {
+        let gone = conn.write(|tx| delete_key(tx, tbl, key)).map_err(broken)?;
         if gone {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten");
         }
@@ -436,23 +430,24 @@ impl Kept {
     }
 
     pub fn prune(
-        conn: &mut Connection,
+        conn: &mut Db,
         reg: &Registry,
         now: i64,
         keep_days: u32,
     ) -> Result<usize, Failure> {
         let cutoff = now - i64::from(keep_days) * clock::DAY;
-        let gone = Store::write(conn, |tx| {
-            let mut gone = Vec::new();
-            for table in reg.tables().iter().filter(|one| one.name != Say::TABLE) {
-                gone.extend(ended_before(tx, table, cutoff)?);
-            }
-            for (tbl, key) in &gone {
-                delete_key(tx, tbl, key)?;
-            }
-            Ok::<_, rusqlite::Error>(gone)
-        })
-        .map_err(broken)?;
+        let gone = conn
+            .write(|tx| {
+                let mut gone = Vec::new();
+                for table in reg.tables().iter().filter(|one| one.name != Say::TABLE) {
+                    gone.extend(ended_before(tx, table, cutoff)?);
+                }
+                for (tbl, key) in &gone {
+                    delete_key(tx, tbl, key)?;
+                }
+                Ok::<_, crate::store::SqlError>(gone)
+            })
+            .map_err(broken)?;
         for (tbl, key) in &gone {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: forgotten, {keep_days} days after its end");
         }
@@ -476,30 +471,32 @@ pub struct ParkedLine<'a> {
 }
 
 impl ParkedLine<'_> {
-    pub fn park(&self, conn: &mut Connection) -> Result<bool, Failure> {
+    pub fn park(&self, conn: &mut Db) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
-        let changed = Store::write(conn, |tx| {
-            tx.execute(
-            "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
-            params![tbl, key, line, clock::now()],
-            )
-        })
-        .map_err(broken)?;
+        let changed = conn
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET parked = 1, parked_at = ?4, why = ?3 WHERE tbl = ?1 AND key = ?2 AND NOT (parked = 1 AND why = ?3)",
+                    params![tbl, key, line, clock::now()],
+                )
+            })
+            .map_err(broken)?;
         if changed > 0 {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: parked: {line}");
         }
         Ok(changed > 0)
     }
 
-    pub fn unpark(&self, conn: &mut Connection) -> Result<bool, Failure> {
+    pub fn unpark(&self, conn: &mut Db) -> Result<bool, Failure> {
         let Self { tbl, key, line } = *self;
-        let changed = Store::write(conn, |tx| {
-            tx.execute(
-                &format!("{UNPARK} WHERE tbl = ?1 AND key = ?2 AND parked = 1 AND why = ?3"),
-                params![tbl, key, line],
-            )
-        })
-        .map_err(broken)?;
+        let changed = conn
+            .write(|tx| {
+                tx.exec(
+                    &format!("{UNPARK} WHERE tbl = ?1 AND key = ?2 AND parked = 1 AND why = ?3"),
+                    params![tbl, key, line],
+                )
+            })
+            .map_err(broken)?;
         if changed > 0 {
             tracing::info!(target: log::STATE_MACHINE, "{tbl} {key}: unparked: {line}");
         }
@@ -508,19 +505,20 @@ impl ParkedLine<'_> {
 }
 
 impl Refused<'_> {
-    pub fn unpark(&self, conn: &mut Connection) -> Result<usize, Failure> {
+    pub fn unpark(&self, conn: &mut Db) -> Result<usize, Failure> {
         let (tbl, event) = (self.tbl, self.event);
-        let changed = Store::write(conn, |tx| {
-            tx.execute(
-                &format!(
-                    "{UNPARK} WHERE tbl = ?1 AND parked = 1 AND why =
-                 (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 1
-                  AND event = ?2 ORDER BY id DESC LIMIT 1)"
-                ),
-                params![tbl, event],
-            )
-        })
-        .map_err(broken)?;
+        let changed = conn
+            .write(|tx| {
+                tx.exec(
+                    &format!(
+                        "{UNPARK} WHERE tbl = ?1 AND parked = 1 AND why =
+                     (SELECT why FROM moves WHERE tbl = states.tbl AND key = states.key AND refused = 1
+                      AND event = ?2 ORDER BY id DESC LIMIT 1)"
+                    ),
+                    params![tbl, event],
+                )
+            })
+            .map_err(broken)?;
         if changed > 0 {
             tracing::info!(target: log::STATE_MACHINE, "{tbl}: {changed} unparked: a refused {event} parked them");
         }
@@ -530,7 +528,7 @@ impl Refused<'_> {
 
 const MOVE_COLUMNS: &str = "id, tbl, key, event, frm, \"to\", \"by\", at, why, version, refused";
 
-fn move_row(row: &rusqlite::Row) -> rusqlite::Result<MoveRow> {
+fn move_row(row: &Row) -> SqlResult<MoveRow> {
     Ok(MoveRow {
         id: row.get(0)?,
         tbl: row.get(1)?,
@@ -547,98 +545,96 @@ fn move_row(row: &rusqlite::Row) -> rusqlite::Result<MoveRow> {
 }
 
 impl MoveRow {
-    pub fn since(conn: &Connection, since: i64) -> Result<Vec<MoveRow>, Failure> {
-        let mut query = conn
-            .prepare(&format!(
-                "SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"
-            ))
-            .map_err(broken)?;
-        let rows = query.query_map([since], move_row).map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
+    pub fn since(conn: &impl AsRx, since: i64) -> Result<Vec<MoveRow>, Failure> {
+        conn.as_rx()
+            .query_map(
+                &format!("SELECT {MOVE_COLUMNS} FROM moves WHERE at >= ?1 ORDER BY id"),
+                [since],
+                move_row,
+            )
+            .map_err(broken)
     }
 
-    pub fn last(conn: &Connection, tbl: &str, key: &str) -> Result<Option<MoveRow>, Failure> {
-        conn.query_row(
-            &format!(
-                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
-             ORDER BY id DESC LIMIT 1"
-            ),
-            [tbl, key],
-            move_row,
-        )
-        .optional()
-        .map_err(broken)
+    pub fn last(conn: &impl AsRx, tbl: &str, key: &str) -> Result<Option<MoveRow>, Failure> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
+                 ORDER BY id DESC LIMIT 1"
+                ),
+                [tbl, key],
+                move_row,
+            )
+            .map_err(broken)
     }
 
     pub fn newest(
-        conn: &Connection,
+        conn: &impl AsRx,
         tbl: &str,
         key: &str,
         event: &str,
     ) -> Result<Option<MoveRow>, Failure> {
-        conn.query_row(
-            &format!(
-                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND event = ?3 AND refused = 0
-             ORDER BY id DESC LIMIT 1"
-            ),
-            [tbl, key, event],
-            move_row,
-        )
-        .optional()
-        .map_err(broken)
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND event = ?3 AND refused = 0
+                 ORDER BY id DESC LIMIT 1"
+                ),
+                [tbl, key, event],
+                move_row,
+            )
+            .map_err(broken)
     }
 
     pub fn recent(
-        conn: &Connection,
+        conn: &impl AsRx,
         tbl: &str,
         key: &str,
         count: usize,
     ) -> Result<Vec<MoveRow>, Failure> {
-        let mut query = conn
-            .prepare(&format!(
-                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
-             ORDER BY id DESC LIMIT ?3"
-            ))
-            .map_err(broken)?;
-        let rows = query
+        let mut moves = conn
+            .as_rx()
             .query_map(
+                &format!(
+                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
+                 ORDER BY id DESC LIMIT ?3"
+                ),
                 params![tbl, key, i64::try_from(count).unwrap_or(i64::MAX)],
                 move_row,
             )
             .map_err(broken)?;
-        let mut moves = rows.collect::<Result<Vec<_>, _>>().map_err(broken)?;
         moves.reverse();
         Ok(moves)
     }
 
     pub fn after_last(
-        conn: &Connection,
+        conn: &impl AsRx,
         tbl: &str,
         key: &str,
         event: &str,
     ) -> Result<Vec<MoveRow>, Failure> {
-        let mut query = conn
-            .prepare(&format!(
-                "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
-                 AND id > COALESCE((SELECT MAX(id) FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 AND event = ?3), 0)
-                 ORDER BY id"
-            ))
-            .map_err(broken)?;
-        let rows = query
-            .query_map([tbl, key, event], move_row)
-            .map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
+        conn.as_rx()
+            .query_map(
+                &format!(
+                    "SELECT {MOVE_COLUMNS} FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0
+                     AND id > COALESCE((SELECT MAX(id) FROM moves WHERE tbl = ?1 AND key = ?2 AND refused = 0 AND event = ?3), 0)
+                     ORDER BY id"
+                ),
+                [tbl, key, event],
+                move_row,
+            )
+            .map_err(broken)
     }
 }
 
-pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Result<bool> {
+pub(crate) fn delete_key(tx: &Tx<'_>, tbl: &str, key: &str) -> SqlResult<bool> {
     let args = params![tbl, key];
-    tx.execute("DELETE FROM moves WHERE tbl = ?1 AND key = ?2", args)?;
-    tx.execute("DELETE FROM pictures WHERE tbl = ?1 AND key = ?2", args)?;
+    tx.exec("DELETE FROM moves WHERE tbl = ?1 AND key = ?2", args)?;
+    tx.exec("DELETE FROM pictures WHERE tbl = ?1 AND key = ?2", args)?;
     if tbl == "pr" {
         let items = crate::keep::items_like(key);
         for table in ["moves", "states"] {
-            tx.execute(
+            tx.exec(
                 &format!(
                     "DELETE FROM {table} WHERE tbl IN ('item', 'say') AND key LIKE ?1 ESCAPE '\\'"
                 ),
@@ -646,26 +642,24 @@ pub(crate) fn delete_key(tx: &Transaction, tbl: &str, key: &str) -> rusqlite::Re
             )?;
         }
         for table in ["dones", "changes", "replies", "staged"] {
-            tx.execute(&format!("DELETE FROM {table} WHERE key = ?1"), [key])?;
+            tx.exec(&format!("DELETE FROM {table} WHERE key = ?1"), [key])?;
         }
-        tx.execute("DELETE FROM items WHERE pr = ?1", [key])?;
+        tx.exec("DELETE FROM items WHERE pr = ?1", [key])?;
     }
-    Ok(tx.execute("DELETE FROM states WHERE tbl = ?1 AND key = ?2", args)? > 0)
+    Ok(tx.exec("DELETE FROM states WHERE tbl = ?1 AND key = ?2", args)? > 0)
 }
 
-fn ended_before(
-    tx: &Transaction,
-    table: &TableDef,
-    cutoff: i64,
-) -> rusqlite::Result<Vec<(String, String)>> {
+fn ended_before(tx: &Tx<'_>, table: &TableDef, cutoff: i64) -> SqlResult<Vec<(String, String)>> {
     let mut found = Vec::new();
-    let mut query =
-        tx.prepare("SELECT key FROM states WHERE tbl = ?1 AND state = ?2 AND since < ?3")?;
+    let rx = tx.rx();
     for state in table.states.iter().filter(|state| state.end) {
-        for key in query.query_map(params![table.name, state.id, cutoff], |row| {
-            row.get::<_, String>(0)
-        })? {
-            found.push((table.name.to_string(), key?));
+        let keys = rx.query_map(
+            "SELECT key FROM states WHERE tbl = ?1 AND state = ?2 AND since < ?3",
+            params![table.name, state.id, cutoff],
+            |row| row.get::<_, String>(0),
+        )?;
+        for key in keys {
+            found.push((table.name.to_string(), key));
         }
     }
     Ok(found)

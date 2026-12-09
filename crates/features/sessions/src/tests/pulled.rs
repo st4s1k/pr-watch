@@ -4,7 +4,7 @@ use prw_core::git::MockGit;
 use prw_store::store;
 use serde_json::json;
 
-fn world(name: &str) -> Connection {
+fn world(name: &str) -> Db {
     let dir = std::env::temp_dir().join(format!("prw-pulled-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -45,7 +45,7 @@ fn git(has: bool) -> MockGit {
     git
 }
 
-fn note(conn: &mut Connection, git: &MockGit) -> String {
+fn note(conn: &mut Db, git: &MockGit) -> String {
     Pulled {
         folder: "/work/orders",
         session: "claude-yours",

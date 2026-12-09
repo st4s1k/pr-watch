@@ -13,7 +13,7 @@ use prw_pr::pictures::MERGED_NOTE;
 use prw_pr::pr::Pr as PrState;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
-use prw_store::store::Connection;
+use prw_store::store::{AsRx, Db};
 use prw_store::{door, keep};
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::statedir::StateDir;
@@ -27,7 +27,7 @@ pub struct Pr {
 }
 
 impl Pr {
-    pub(crate) fn merged_at(conn: &Connection, prs: &[Pr]) -> Option<i64> {
+    pub(crate) fn merged_at(conn: &Db, prs: &[Pr]) -> Option<i64> {
         if prs.is_empty() || prs.iter().any(Pr::open) {
             return None;
         }
@@ -42,7 +42,7 @@ impl Pr {
             .max()
     }
 
-    pub(crate) fn by_ticket_as(conn: &Connection, kept: bool) -> HashMap<String, Vec<Pr>> {
+    pub(crate) fn by_ticket_as(conn: &impl AsRx, kept: bool) -> HashMap<String, Vec<Pr>> {
         let mut found: HashMap<String, Vec<Pr>> = HashMap::new();
         for key in keep::Keep::on(conn).picture_keys(PR).unwrap_or_default() {
             let Some(picture) = keep::Keep::on(conn)
@@ -102,7 +102,7 @@ impl Pr {
         !self.merged && !self.closed
     }
 
-    pub fn picture(&self, conn: &Connection) -> Option<Picture> {
+    pub fn picture(&self, conn: &Db) -> Option<Picture> {
         let facts = keep::Keep::on(conn)
             .picture(PR, &self.key())
             .ok()
@@ -110,7 +110,7 @@ impl Pr {
         serde_json::from_str(&facts).ok()
     }
 
-    pub(crate) fn word(&self, conn: &Connection) -> String {
+    pub(crate) fn word(&self, conn: &Db) -> String {
         let table = prw_pr::pr::table();
         door::Kept::read(conn, "pr", &self.key())
             .ok()
@@ -186,11 +186,11 @@ impl Pr {
         }
     }
 
-    pub fn by_ticket(conn: &Connection) -> HashMap<String, Vec<Pr>> {
+    pub fn by_ticket(conn: &impl AsRx) -> HashMap<String, Vec<Pr>> {
         Self::by_ticket_as(conn, true)
     }
 
-    pub fn teammate(conn: &Connection, key: &str) -> Option<(Pr, String)> {
+    pub fn teammate(conn: &impl AsRx, key: &str) -> Option<(Pr, String)> {
         let mut found: Vec<(Pr, String)> = keep::Keep::on(conn)
             .picture_keys(PR)
             .unwrap_or_default()
@@ -222,7 +222,7 @@ impl Pr {
         found.into_iter().next()
     }
 
-    pub fn delivered(conn: &Connection, key: &str) -> bool {
+    pub fn delivered(conn: &impl AsRx, key: &str) -> bool {
         Self::by_ticket(conn)
             .get(key)
             .is_some_and(|prs| prs.iter().any(|pr| pr.merged))
@@ -233,7 +233,7 @@ impl Pr {
                 .is_some()
     }
 
-    pub fn merged_number(conn: &Connection, key: &str) -> String {
+    pub fn merged_number(conn: &Db, key: &str) -> String {
         Self::by_ticket(conn)
             .get(key)
             .and_then(|found| {
@@ -246,7 +246,7 @@ impl Pr {
             .unwrap_or_default()
     }
 
-    pub fn merged_branch(conn: &Connection, key: &str) -> Option<String> {
+    pub fn merged_branch(conn: &Db, key: &str) -> Option<String> {
         let by_ticket = Self::by_ticket(conn);
         let last = by_ticket.get(key)?.iter().rev().find(|pr| pr.merged)?;
         last.picture(conn)
@@ -254,7 +254,7 @@ impl Pr {
             .filter(|branch| !branch.is_empty())
     }
 
-    pub fn has_any(conn: &Connection, key: &str) -> bool {
+    pub fn has_any(conn: &Db, key: &str) -> bool {
         Self::by_ticket(conn)
             .get(key)
             .is_some_and(|prs| !prs.is_empty())

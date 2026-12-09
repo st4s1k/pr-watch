@@ -8,7 +8,7 @@ use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
@@ -16,7 +16,8 @@ use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::record::Record;
 use prw_store::door::Moved;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::{AsRx, Db};
 use prw_store::{claimed, keep};
 use prw_types::claim::{Claim, Holder};
 use prw_types::statedir::StateDir;
@@ -44,12 +45,12 @@ pub struct Claims<'a> {
 }
 
 impl Claims<'_> {
-    pub fn held(conn: &Connection, key: &str) -> Option<String> {
+    pub fn held(conn: &impl AsRx, key: &str) -> Option<String> {
         let ticket: TicketKey = key.parse().ok()?;
-        claimed::Claims(conn).held(&ticket)
+        claimed::Claims::held_in(conn, &ticket)
     }
 
-    pub(crate) fn reach(conn: &Connection, key: &str) -> Vec<String> {
+    pub(crate) fn reach(conn: &Db, key: &str) -> Vec<String> {
         let data = Read::kept(conn);
         let mut keys = vec![key.to_string()];
         keys.extend(
@@ -64,7 +65,7 @@ impl Claims<'_> {
     pub fn claim(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         holder: Holder,
         now: i64,
@@ -75,7 +76,7 @@ impl Claims<'_> {
     pub fn own(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         by: &str,
         why: &str,
@@ -110,7 +111,7 @@ impl Claims<'_> {
         })
     }
 
-    pub fn own_task(conn: &Connection, key: &str) -> Option<String> {
+    pub fn own_task(conn: &Db, key: &str) -> Option<String> {
         let ticket: TicketKey = key.parse().ok()?;
         claimed::Claims(conn).kept(&ticket)?.own().map(String::from)
     }
@@ -159,7 +160,7 @@ impl Claims<'_> {
     fn keep_claim(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         holder: Holder,
         now: i64,
@@ -215,11 +216,11 @@ impl Claims<'_> {
             reg,
             state_dir,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },
@@ -238,7 +239,7 @@ impl Claims<'_> {
     pub fn unclaim(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
@@ -248,7 +249,7 @@ impl Claims<'_> {
     pub(crate) fn release(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
@@ -258,7 +259,7 @@ impl Claims<'_> {
     fn give_back(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         now: i64,
         take: bool,
@@ -293,7 +294,7 @@ pub(crate) enum Yours<'a> {
 }
 
 impl<'a> Yours<'a> {
-    pub(crate) fn of(conn: &Connection, key: &str, prs: &'a [Pr]) -> Self {
+    pub(crate) fn of(conn: &Db, key: &str, prs: &'a [Pr]) -> Self {
         match prs::open(prs) {
             Some(pr) => Self::Open(pr),
             None if prs.is_empty() && !Pr::delivered(conn, key) => Self::Nothing,
@@ -319,7 +320,7 @@ pub(crate) struct GiveBack<'a> {
 }
 
 impl GiveBack<'_> {
-    pub(crate) fn key(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
+    pub(crate) fn key(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
         let (state_dir, reg, by, now) = (self.state_dir, self.reg, self.by, self.now);
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let Some(claim) = claimed::Claims(conn).kept(&ticket) else {
@@ -388,11 +389,11 @@ impl GiveBack<'_> {
             reg,
             state_dir,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

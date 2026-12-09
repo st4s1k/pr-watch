@@ -1,14 +1,13 @@
 use std::collections::HashMap;
 
-use rusqlite::{params, Connection};
-
 use crate::door::Sent;
 use crate::keep::items_like;
+use crate::registry::Registry;
 use crate::say::{Say, SayEvent, SayMove, NOTE_SUFFIX};
-use crate::store::{broken, Store};
+use crate::store::{broken, params, Db};
 use prw_core::config::Settings;
 use prw_core::state::State;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_types::failure::Failure;
 
 pub struct Reply {
@@ -29,11 +28,11 @@ const STANDING: &str = "SELECT r.id, r.thread, r.body, r.at, s.state, s.since FR
      WHERE r.key = ?1 ORDER BY r.id";
 
 pub struct Replies<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
 }
 
 impl<'a> Replies<'a> {
-    pub fn on(conn: &'a Connection) -> Self {
+    pub fn on(conn: &'a Db) -> Self {
         Replies { conn }
     }
 
@@ -46,8 +45,8 @@ impl<'a> Replies<'a> {
         now: i64,
     ) -> Result<(), Failure> {
         let older = self.open_of(key, thread)?;
-        let sent = Store::shared(self.conn, |tx| {
-            tx.execute(
+        let sent = self.conn.write(|tx| {
+            tx.exec(
                 "INSERT INTO replies (key, thread, body, at) VALUES (?1, ?2, ?3, ?4)",
                 params![key, thread, body, now],
             )
@@ -136,6 +135,7 @@ impl<'a> Replies<'a> {
     fn key_of(&self, id: i64) -> Result<String, Failure> {
         let pr: String = self
             .conn
+            .rx()
             .query_row("SELECT key FROM replies WHERE id = ?1", [id], |row| {
                 row.get(0)
             })
@@ -144,9 +144,10 @@ impl<'a> Replies<'a> {
     }
 
     fn all(&self, key: &str) -> Result<Vec<Standing>, Failure> {
-        let mut query = self.conn.prepare(STANDING).map_err(broken)?;
-        let rows = query
-            .query_map([key], |row| {
+        let rows: Vec<Option<Standing>> = self
+            .conn
+            .rx()
+            .query_map(STANDING, [key], |row| {
                 let reply = Reply {
                     id: row.get(0)?,
                     thread: row.get(1)?,
@@ -162,9 +163,7 @@ impl<'a> Replies<'a> {
                 }))
             })
             .map_err(broken)?;
-        rows.filter_map(Result::transpose)
-            .collect::<Result<_, _>>()
-            .map_err(broken)
+        Ok(rows.into_iter().flatten().collect())
     }
 
     pub fn of(&self, key: &str) -> Result<Vec<Standing>, Failure> {
@@ -217,16 +216,16 @@ impl<'a> Replies<'a> {
     }
 
     pub fn keys_due(&self) -> Result<Vec<String>, Failure> {
-        let mut query = self
-            .conn
-            .prepare(
+        self.conn
+            .rx()
+            .query_map(
                 "SELECT DISTINCT r.key FROM replies r
                  JOIN states s ON s.tbl = 'say' AND s.key = r.key || '/reply/' || r.id
                  WHERE s.state IN ('due', 'unsure') ORDER BY r.key",
+                [],
+                |row| row.get(0),
             )
-            .map_err(broken)?;
-        let rows = query.query_map([], |row| row.get(0)).map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
+            .map_err(broken)
     }
 
     pub fn notes_due(&self) -> Result<Vec<String>, Failure> {
@@ -271,14 +270,14 @@ impl<'a> Replies<'a> {
     }
 
     fn keys_where(&self, which: &str, value: &str) -> Result<Vec<String>, Failure> {
-        let mut query = self
-            .conn
-            .prepare(&format!(
-                "SELECT key FROM states WHERE tbl = 'say' AND {which} ORDER BY key"
-            ))
-            .map_err(broken)?;
-        let rows = query.query_map([value], |row| row.get(0)).map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
+        self.conn
+            .rx()
+            .query_map(
+                &format!("SELECT key FROM states WHERE tbl = 'say' AND {which} ORDER BY key"),
+                [value],
+                |row| row.get(0),
+            )
+            .map_err(broken)
     }
 }
 

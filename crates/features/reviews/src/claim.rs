@@ -1,6 +1,6 @@
 use prw_core::githost::GitHost;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -46,16 +46,11 @@ impl Claim {
         }
     }
 
-    pub fn held(conn: &Connection, key: &str, now: i64) -> Result<Option<Claim>, Failure> {
+    pub fn held(conn: &Db, key: &str, now: i64) -> Result<Option<Claim>, Failure> {
         Ok(Note::read::<Claim>(conn, CLAIM, key)?.filter(|claim| claim.at + STALE > now))
     }
 
-    pub fn take(
-        conn: &mut Connection,
-        key: &str,
-        claim: &Claim,
-        full: bool,
-    ) -> Result<(), Failure> {
+    pub fn take(conn: &mut Db, key: &str, claim: &Claim, full: bool) -> Result<(), Failure> {
         if let Some(other) =
             Self::held(conn, key, claim.at)?.filter(|other| other.session != claim.session)
         {
@@ -73,12 +68,7 @@ impl Claim {
         Note::write(conn, CLAIM, key, claim)
     }
 
-    pub fn ask_end(
-        conn: &mut Connection,
-        key: &str,
-        session: &str,
-        ask: &EndAsk,
-    ) -> Result<(), Failure> {
+    pub fn ask_end(conn: &mut Db, key: &str, session: &str, ask: &EndAsk) -> Result<(), Failure> {
         let mut claim = Note::read::<Claim>(conn, CLAIM, key)?
             .filter(|claim| claim.session == session)
             .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))?;
@@ -86,7 +76,7 @@ impl Claim {
         Note::write(conn, CLAIM, key, &claim)
     }
 
-    pub fn release(conn: &mut Connection, key: &str, session: &str) -> Result<bool, Failure> {
+    pub fn release(conn: &mut Db, key: &str, session: &str) -> Result<bool, Failure> {
         let mine =
             Note::read::<Claim>(conn, CLAIM, key)?.is_some_and(|claim| claim.session == session);
         if mine {
@@ -95,7 +85,7 @@ impl Claim {
         Ok(mine)
     }
 
-    pub fn rebind(conn: &mut Connection, key: &str, from: &str, to: &str) -> Result<(), Failure> {
+    pub fn rebind(conn: &mut Db, key: &str, from: &str, to: &str) -> Result<(), Failure> {
         if let Some(mut claim) = Note::read::<Claim>(conn, CLAIM, key)? {
             if claim.session == from {
                 claim.session = to.into();
@@ -105,7 +95,7 @@ impl Claim {
         Ok(())
     }
 
-    pub fn of_session(conn: &Connection, session: &str) -> Result<Vec<String>, Failure> {
+    pub fn of_session(conn: &Db, session: &str) -> Result<Vec<String>, Failure> {
         Ok(keep::Keep::on(conn)
             .notes(CLAIM)?
             .into_iter()
@@ -116,19 +106,19 @@ impl Claim {
             .collect())
     }
 
-    pub fn reviewed(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    pub fn reviewed(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DONE, key)
     }
 
-    pub fn mark(conn: &mut Connection, key: &str, head: &str) -> Result<(), Failure> {
+    pub fn mark(conn: &mut Db, key: &str, head: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(DONE, key, head)
     }
 
-    pub fn offered(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    pub fn offered(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(OFFER, key)
     }
 
-    pub fn offer(conn: &mut Connection, key: &str, head: Option<&str>) -> Result<(), Failure> {
+    pub fn offer(conn: &mut Db, key: &str, head: Option<&str>) -> Result<(), Failure> {
         if let Some(head) = head {
             keep::Keep::on(conn).note_put(
                 OFFER_AT,
@@ -142,15 +132,11 @@ impl Claim {
         }
     }
 
-    pub fn dropped(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    pub fn dropped(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(DROPPED, key)
     }
 
-    pub fn drop_approval(
-        conn: &mut Connection,
-        key: &str,
-        head: Option<&str>,
-    ) -> Result<(), Failure> {
+    pub fn drop_approval(conn: &mut Db, key: &str, head: Option<&str>) -> Result<(), Failure> {
         match head {
             Some(head) => keep::Keep::on(conn).note_put(DROPPED, key, head),
             None => keep::Keep::on(conn).note_del(DROPPED, key),
@@ -181,7 +167,7 @@ impl Triage {
         }
     }
 
-    pub fn get(conn: &Connection, key: &str) -> Result<Option<Triage>, Failure> {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<Triage>, Failure> {
         Ok(keep::Keep::on(conn).note_get(NOTE, key)?.map(|raw| {
             match raw.strip_prefix(REVIEW_MARK) {
                 Some(id) => Triage {
@@ -196,7 +182,7 @@ impl Triage {
         }))
     }
 
-    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn put(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
         let raw = if self.review {
             format!("{REVIEW_MARK}{}", self.id)
         } else {

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use prw_store::claimed::story_in;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -122,7 +122,7 @@ impl Round<'_> {
     pub(crate) fn owed(
         &self,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         column: Column,
     ) -> Vec<Owed> {
@@ -138,7 +138,7 @@ impl Round<'_> {
         }
     }
 
-    fn only_drafts(&self, conn: &Connection, key: &str) -> bool {
+    fn only_drafts(&self, conn: &Db, key: &str) -> bool {
         let mut open = self
             .prs
             .get(key)
@@ -160,7 +160,7 @@ impl Round<'_> {
         }
     }
 
-    fn merged(&self, state_dir: &StateDir, conn: &Connection, key: &str) -> Vec<Owed> {
+    fn merged(&self, state_dir: &StateDir, conn: &Db, key: &str) -> Vec<Owed> {
         let ours = self.prs.get(key).map_or(&[][..], Vec::as_slice);
         let own = Claims::own_task(conn, key).is_some();
         let pressed = Steps::pressed(conn, key);

@@ -19,7 +19,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_loop::Timing;
 use prw_settings::fields;
 use prw_settings::file::ConfigFile;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -115,12 +115,7 @@ impl CardRoutes {
         MineGroups::of(cards, asked)
     }
 
-    fn asked(
-        state_dir: &StateDir,
-        conn: &Connection,
-        band: &Value,
-        board: &dyn TicketBoard,
-    ) -> Value {
+    fn asked(state_dir: &StateDir, conn: &Db, band: &Value, board: &dyn TicketBoard) -> Value {
         let cards = band["cards"].as_array().map_or(&[][..], Vec::as_slice);
         let tickets: Vec<&str> = cards
             .iter()
@@ -289,7 +284,7 @@ impl CardRoutes {
         Ok(answer)
     }
 
-    pub fn add_header(shared: &Shared, conn: &Connection, answer: &mut Value) {
+    pub fn add_header(shared: &Shared, conn: &Db, answer: &mut Value) {
         let (state_dir, now) = (&shared.state_dir, clock::now());
         let (timing, minutes) = (Timing::read(state_dir), clock::local_minutes(now));
         let rules = fields::page();
@@ -326,7 +321,7 @@ impl CardRoutes {
         ));
     }
 
-    pub(crate) fn provider_note(shared: &Shared, conn: &Connection) -> Value {
+    pub(crate) fn provider_note(shared: &Shared, conn: &Db) -> Value {
         let state_dir = &shared.state_dir;
         let net = prw_core::cli::providers::Providers::new(state_dir);
         let signed: Vec<&str> = prw_core::cli::Cli::ALL
@@ -358,7 +353,7 @@ impl CardRoutes {
 
     pub(crate) fn provider_note_for(
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         signed: &[&str],
         save_seen: &dyn Fn(&str),
     ) -> Value {

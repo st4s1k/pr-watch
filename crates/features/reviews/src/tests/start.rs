@@ -85,15 +85,18 @@ fn only_a_new_text_at_the_head_read_is_text_only() {
 fn a_text_read_before_the_pr_has_a_head_reads_back() {
     let dir = std::env::temp_dir().join(format!("prw-rv-text-no-head-{}", std::process::id()));
     let mut conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
-    let (state_dir, mut reg) = (StateDir::new(&dir), prw_core::table::Registry::default());
+    let (state_dir, mut reg) = (
+        StateDir::new(&dir),
+        prw_store::registry::Registry::default(),
+    );
     prw_pr::register(&mut reg);
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &state_dir,
         reg: &reg,
         now: 0,
-        auto_work: prw_core::check::AutoWork::default(),
-        auto_branch: prw_core::check::AutoBranch::default(),
+        auto_work: prw_store::check::AutoWork::default(),
+        auto_branch: prw_store::check::AutoBranch::default(),
     };
     TextPass::begin(&mut ctx, "orders#7", false).unwrap();
     prw_store::keep::Keep::on(&conn)

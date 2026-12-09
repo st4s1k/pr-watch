@@ -5,12 +5,12 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::keep;
+use prw_store::registry::Registry;
 use prw_store::store;
 use serde_json::json;
 
@@ -37,7 +37,7 @@ fn only_a_ticket_nobody_owes_a_word_is_settled() {
     assert!(!settled("pr", false), "an open PR keeps its session");
 }
 
-fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Registry) {
+fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-stay-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
@@ -86,10 +86,10 @@ fn world(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
             &serde_json::to_string(&picture).unwrap(),
         )
         .unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, ?3, 'check', 'merged')",
-        rusqlite::params![PR, "orders#167", MERGED_AT],
-    )
+        prw_store::store::params![PR, "orders#167", MERGED_AT],
+    ))
     .unwrap();
     let sid: prw_types::SessionId = SESSION.parse().unwrap();
     let record = Record {

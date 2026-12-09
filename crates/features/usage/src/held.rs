@@ -1,4 +1,4 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde_json::json;
 
@@ -22,11 +22,11 @@ impl Held {
         UsageWords::waits_told(self, now)
     }
 
-    pub fn week(conn: &Connection) -> Result<bool, Failure> {
+    pub fn week(conn: &Db) -> Result<bool, Failure> {
         Ok(WEEK_HELD.get(conn)? == json!(true))
     }
 
-    pub fn waits_line(conn: &Connection, now: i64) -> Result<String, Failure> {
+    pub fn waits_line(conn: &Db, now: i64) -> Result<String, Failure> {
         let mut soonest: Option<(String, i64)> = None;
         for (_, text) in prw_store::keep::Keep::on(conn).notes(WAITS)? {
             let one: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();

@@ -13,7 +13,7 @@ const DAY: i64 = 86_400;
 struct World {
     dir: std::path::PathBuf,
     state_dir: StateDir,
-    conn: Connection,
+    conn: Db,
 }
 
 impl World {

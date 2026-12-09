@@ -10,7 +10,7 @@ use prw_sessions::record::Record;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 
-fn conn() -> Connection {
+fn conn() -> Db {
     store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
 }
 

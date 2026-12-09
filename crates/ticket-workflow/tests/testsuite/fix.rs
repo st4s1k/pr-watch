@@ -209,11 +209,13 @@ pub(crate) mod pr_fix {
         assert_eq!(kept_before["state"], "fixing");
         let job = kept_before["job"].as_str().unwrap().to_string();
 
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO serve (name, value) VALUES (?1, ?2)",
-            ["note:said:orders#167/t-1", "your call: which name?"],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                ["note:said:orders#167/t-1", "your call: which name?"],
+            )
+        })
         .unwrap();
         drop(db);
         assert_eq!(
@@ -294,23 +296,27 @@ pub(crate) mod pr_fix {
             prw(&w, T0, &["switch", "orders#167", "auto_fix", "on"]).code,
             0
         );
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
              VALUES ('dead-claimer', 'plan', 'ORD-5', '', '', '', '', 1, 'ended', 1)",
-            [],
-        )
+                [],
+            )
+        })
         .unwrap();
-        db.execute(
-            "INSERT INTO serve (name, value) VALUES ('note:claim:orders#167', 'dead-claimer')",
-            [],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES ('note:claim:orders#167', 'dead-claimer')",
+                [],
+            )
+        })
         .unwrap();
-        db.execute(
+        db.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
              VALUES ('stale-fix', 'fix', 'ORD-5', 'orders#167', '', 'dead-host', '', 1, 'working', 1)",
             [],
-        )
+        ))
         .unwrap();
         drop(db);
 
@@ -1835,8 +1841,9 @@ mod fix_beside_ticket {
         );
         assert_eq!(run.code, 0, "{}", run.err);
         assert!(run.out.contains("t-1"), "{}", run.out);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let said: String = db
+            .rx()
             .query_row(
                 "SELECT value FROM serve WHERE name = 'note:said:orders#167/t-1'",
                 [],
@@ -1845,6 +1852,7 @@ mod fix_beside_ticket {
             .unwrap();
         assert_eq!(said, "not changed: the ticket's session has it");
         let replies: i64 = db
+            .rx()
             .query_row("SELECT count(*) FROM replies", [], |row| row.get(0))
             .unwrap();
         assert_eq!(replies, 0, "nothing drafted for GitHub");
@@ -2330,8 +2338,9 @@ mod fix_threads {
         assert!(!open.out.contains("PRRT_1"), "{}", open.out);
         assert!(open.out.contains("PRRT_3 comment by ann"), "{}", open.out);
 
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let kept: String = db
+            .rx()
             .query_row(
                 "SELECT facts FROM pictures WHERE key = 'orders#167'",
                 [],
@@ -2371,8 +2380,9 @@ mod fixing_yours {
     }
 
     fn parked(s: &Sandbox) -> Value {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let (state, parked): (String, i64) = db
+            .rx()
             .query_row(
                 "SELECT state, parked FROM states WHERE tbl = 'pr' AND key = 'orders#182'",
                 [],
@@ -2415,13 +2425,14 @@ mod settled {
     }
 
     fn said(w: &World, id: &str) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM serve WHERE name = ?1",
-            [format!("note:said:orders#167/{id}")],
-            |row| row.get(0),
-        )
-        .unwrap_or_default()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT value FROM serve WHERE name = ?1",
+                [format!("note:said:orders#167/{id}")],
+                |row| row.get(0),
+            )
+            .unwrap_or_default()
     }
 
     #[test]
@@ -2556,7 +2567,7 @@ mod late_fix_lines {
     use std::collections::HashSet;
 
     use crate::common::PRW;
-    use prw_core::table::Registry;
+    use prw_store::registry::Registry;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
@@ -2721,7 +2732,7 @@ mod late_fix_lines {
         prw_reviews::register(&mut registry);
         let s = sandbox(120);
         assert_eq!(s.prw(&["db"]).code, 0);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let at = prw_types::clock::parse("2026-11-08T01:00:00Z").unwrap();
         let mut rows = Vec::new();
         for table in registry.tables() {
@@ -2731,20 +2742,24 @@ mod late_fix_lines {
                 .filter(|state| matches!(state.limit, Some(prw_core::table::Limit::After { .. })))
             {
                 let key = format!("{}-{}", table.name, state.id);
-                db.execute(
+                db.write(|tx| {
+                    tx.exec(
                 "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused)
                  VALUES (?1, ?2, 'x', '', ?3, 'app', ?4, 'x', 1, 0)",
-                rusqlite::params![table.name, key, state.id, at],
+                prw_store::store::params![table.name, key, state.id, at],
             )
-            .unwrap();
+                })
+                .unwrap();
                 rows.push(format!("{}:{key}", table.name));
             }
         }
         assert!(rows.len() >= 19, "{rows:?}");
-        db.execute(
-            "INSERT INTO switches (key, name, value) VALUES ('pr-fixing', 'auto_fix', 1)",
-            [],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO switches (key, name, value) VALUES ('pr-fixing', 'auto_fix', 1)",
+                [],
+            )
+        })
         .unwrap();
         let mut seen = HashSet::new();
         for id in rows {
@@ -2802,13 +2817,14 @@ mod late_fix_lines {
         auto_fix_on(&s, "orders#182");
         refused_park(&s, "2026-11-08T10:15:00Z");
         let read = || {
-            let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-            db.query_row(
-                "SELECT parked, parked_at FROM states WHERE tbl = 'pr' AND key = 'orders#182'",
-                [],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
-            )
-            .unwrap()
+            let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+            db.rx()
+                .query_row(
+                    "SELECT parked, parked_at FROM states WHERE tbl = 'pr' AND key = 'orders#182'",
+                    [],
+                    |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+                )
+                .unwrap()
         };
         let (parked, at) = read();
         assert_eq!((parked, at > 0), (1, true));
@@ -2829,11 +2845,13 @@ mod leftovers_pull {
     const SHA: &str = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 
     fn note(w: &World, name: &str, value: &str) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
-            [name, value],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
+                [name, value],
+            )
+        })
         .unwrap();
     }
 

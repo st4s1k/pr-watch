@@ -3,11 +3,12 @@ use std::collections::HashMap;
 use prw_core::config::Settings;
 use prw_core::jira::Fail;
 use prw_core::log;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::claimed::story_in;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -90,7 +91,7 @@ impl Moves<'_> {
             .collect()
     }
 
-    fn flag(conn: &Connection, key: &str) -> Option<Value> {
+    fn flag(conn: &Db, key: &str) -> Option<Value> {
         keep::Keep::on(conn)
             .note_get(KIND, key)
             .ok()
@@ -98,18 +99,18 @@ impl Moves<'_> {
             .and_then(|text| serde_json::from_str(&text).ok())
     }
 
-    fn put(conn: &Connection, key: &str, flag: &Value) {
+    fn put(conn: &Db, key: &str, flag: &Value) {
         let _ = keep::Keep::on(conn).note_put(KIND, key, &flag.to_string());
     }
 
-    fn clear(&self, conn: &Connection, key: &str) {
+    fn clear(&self, conn: &Db, key: &str) {
         if Self::flag(conn, key).is_some_and(|flag| flag["error"] == true) {
             prw_errors::Record::recovered(self.state_dir, &source(key));
         }
         let _ = keep::Keep::on(conn).note_del(KIND, key);
     }
 
-    fn forget_old(&self, conn: &Connection) {
+    fn forget_old(&self, conn: &Db) {
         for (name, _) in keep::Keep::on(conn).notes(KIND).unwrap_or_default() {
             if name.contains(':') {
                 prw_errors::Record::recovered(self.state_dir, &source(&name));
@@ -118,7 +119,7 @@ impl Moves<'_> {
         }
     }
 
-    fn due<'r>(&self, conn: &Connection, round: &'r Round) -> Vec<Due<'r>> {
+    fn due<'r>(&self, conn: &Db, round: &'r Round) -> Vec<Due<'r>> {
         let theirs = points::foreign(round.read);
         let steps = Ticket::with_steps(conn, &round.rows);
         let finished = |key: &str| round.prs.get(key).is_some_and(|prs| points::finished(prs));
@@ -198,7 +199,7 @@ impl Moves<'_> {
     pub fn follow(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         claims: &Claims<'_>,
         read: &Value,
@@ -235,13 +236,7 @@ impl Moves<'_> {
         lines
     }
 
-    fn reconcile(
-        &self,
-        reg: &Registry,
-        conn: &mut Connection,
-        check: &Check,
-        due: &Due,
-    ) -> Vec<String> {
+    fn reconcile(&self, reg: &Registry, conn: &mut Db, check: &Check, due: &Due) -> Vec<String> {
         let Due {
             key,
             step,
@@ -301,7 +296,7 @@ impl Moves<'_> {
     fn left(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         check: &Check,
         key: &str,
         hand_at: Option<String>,
@@ -328,7 +323,7 @@ impl Moves<'_> {
 
     fn step_on(
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         event: StepEvent,
         why: &str,
@@ -345,7 +340,7 @@ impl Moves<'_> {
 
     fn turn(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         check: &Check,
         one: &Owed,
         before: Option<&Value>,
@@ -371,14 +366,7 @@ impl Moves<'_> {
         }
     }
 
-    fn learn(
-        &self,
-        conn: &mut Connection,
-        check: &Check,
-        owing: &Owing,
-        need: Need,
-        known: &mut Known,
-    ) {
+    fn learn(&self, conn: &mut Db, check: &Check, owing: &Owing, need: Need, known: &mut Known) {
         let Check {
             board, round, now, ..
         } = *check;
@@ -422,7 +410,7 @@ impl Moves<'_> {
         }
     }
 
-    fn carries(&self, conn: &Connection, round: &Round, key: &str) -> bool {
+    fn carries(&self, conn: &Db, round: &Round, key: &str) -> bool {
         let block = Settings::of(self.state_dir).setting("tickets");
         round.story_of(key).is_some()
             && block["jira_moves"]["hand"]["subtask"] != "row"
@@ -431,7 +419,7 @@ impl Moves<'_> {
 
     fn hand_over(
         &self,
-        conn: &Connection,
+        conn: &Db,
         board: &dyn TicketBoard,
         round: &Round,
         key: &str,
@@ -452,7 +440,7 @@ impl Moves<'_> {
 
     fn make(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         check: &Check,
         owing: &Owing,
         status: &str,
@@ -487,7 +475,7 @@ impl Moves<'_> {
         Ok(said)
     }
 
-    fn owes_one(&self, conn: &Connection, key: &str) -> bool {
+    fn owes_one(&self, conn: &Db, key: &str) -> bool {
         let read = Read::kept(conn);
         let round = Round {
             rows: read::all(&read),
@@ -500,7 +488,7 @@ impl Moves<'_> {
     pub(crate) fn answer(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         claims: &Claims<'_>,
         slot: Slot<'_>,
@@ -593,7 +581,7 @@ impl Moves<'_> {
         }
     }
 
-    pub fn line(conn: &Connection, key: &str, step: Option<Step>) -> Option<Value> {
+    pub fn line(conn: &Db, key: &str, step: Option<Step>) -> Option<Value> {
         let flag = Self::flag(conn, key)?;
         let column = match step {
             Some(Step::Done) | None => Column::Merged,

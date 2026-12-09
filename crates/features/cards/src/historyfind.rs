@@ -2,7 +2,7 @@ use prw_core::githost::EndedPr;
 use prw_core::githost::GitHost;
 use prw_pr::read::Node;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -14,7 +14,7 @@ pub const FOUND_KEY: &str = "history-found";
 const LATE_LISTING: i64 = clock::DAY;
 
 pub struct HistoryFind<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
     pub account: &'a dyn GitHost,
     pub hosts: &'a [String],
     pub round: i64,
@@ -22,7 +22,7 @@ pub struct HistoryFind<'a> {
 }
 
 impl HistoryFind<'_> {
-    pub fn kept(conn: &Connection) -> Value {
+    pub fn kept(conn: &Db) -> Value {
         let parsed = keep::Keep::on(conn)
             .serve_get(FOUND_KEY)
             .ok()

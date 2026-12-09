@@ -10,7 +10,7 @@ use prw_core::session::ClientError;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
 
@@ -99,14 +99,14 @@ impl<'a> End<'a> {
         }
     }
 
-    pub fn close(&self, conn: &mut Connection, session: &Record) -> Result<(), Error> {
+    pub fn close(&self, conn: &mut Db, session: &Record) -> Result<(), Error> {
         crate::event::Event::clear_asking(conn, &session.id);
         Record::set_state(conn, &session.id, Session::Ended)?;
         self.finish(conn, session);
         Ok(())
     }
 
-    pub fn finish(&self, conn: &mut Connection, session: &Record) {
+    pub fn finish(&self, conn: &mut Db, session: &Record) {
         let _span = tracing::info_span!(target: "spans", "session.end").entered();
         if let Some(ref sid) = session.host {
             let _ = self.sessions.end(sid);
@@ -124,11 +124,11 @@ impl<'a> End<'a> {
         }
     }
 
-    pub fn reap(&self, conn: &mut Connection) -> Result<(), Error> {
+    pub fn reap(&self, conn: &mut Db) -> Result<(), Error> {
         self.reap_with(conn, &RealHost(self))
     }
 
-    fn trust_check(conn: &mut Connection, session: &Record, host: &dyn Host) -> bool {
+    fn trust_check(conn: &mut Db, session: &Record, host: &dyn Host) -> bool {
         let Some(ref sid) = session.host else {
             return false;
         };
@@ -185,7 +185,7 @@ impl<'a> End<'a> {
         false
     }
 
-    pub(crate) fn reap_with(&self, conn: &mut Connection, host: &dyn Host) -> Result<(), Error> {
+    pub(crate) fn reap_with(&self, conn: &mut Db, host: &dyn Host) -> Result<(), Error> {
         let now = clock::now();
         let settings = Settings::of(self.state_dir);
         for session in Record::live(conn)? {

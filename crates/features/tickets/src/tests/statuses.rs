@@ -9,9 +9,7 @@ use super::*;
 
 #[test]
 fn categories_kept() {
-    let conn = Connection::open_in_memory().unwrap();
-    conn.execute("CREATE TABLE serve (name TEXT PRIMARY KEY, value TEXT)", [])
-        .unwrap();
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let found = json!({"cats": {"Closed": "done"}, "ids": {}});
     keep::Keep::on(&conn)
         .serve_put(KEY, &found.to_string())
@@ -47,9 +45,7 @@ fn a_failed_read_says_why_and_whether_the_lists_keep_the_last_read() {
 
 #[test]
 fn the_kept_names_come_with_no_call_to_jira_and_none_before_a_read() {
-    let conn = Connection::open_in_memory().unwrap();
-    conn.execute("CREATE TABLE serve (name TEXT PRIMARY KEY, value TEXT)", [])
-        .unwrap();
+    let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     assert_eq!(Statuses::kept_names(&conn), Vec::<String>::new());
     let found = json!({"names": ["Open", "Done"], "cats": {}, "ids": {}});
     keep::Keep::on(&conn)

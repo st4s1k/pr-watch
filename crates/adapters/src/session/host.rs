@@ -6,7 +6,7 @@ use std::time::Duration;
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde_json::json;
 use tokio::io::{split, AsyncWriteExt};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedSender};
+use tokio::sync::mpsc::{channel, Sender};
 
 use super::endpoint::{Duplex, Listener};
 use super::frame::{Frame, Kind, PROTOCOL};
@@ -37,7 +37,7 @@ struct Terminal {
     killer: Box<dyn ChildKiller + Send + Sync>,
     keys: Box<dyn Write + Send>,
     screen: TermScreen,
-    watchers: Vec<(u64, UnboundedSender<Frame>)>,
+    watchers: Vec<(u64, Sender<Frame>)>,
     count: u64,
 }
 
@@ -69,8 +69,7 @@ impl Terminal {
     }
 
     fn tell(&mut self, frame: &Frame) {
-        self.watchers
-            .retain(|(_, to)| to.send(Frame::new(frame.kind, frame.body.clone())).is_ok());
+        tell_each(&mut self.watchers, frame);
     }
 }
 
@@ -165,7 +164,7 @@ impl<'a> Host<'a> {
                 why,
             })?;
 
-        let (ended, mut ends) = unbounded_channel::<()>();
+        let (ended, mut ends) = channel::<()>(1);
         let drawn = Arc::clone(&terminal);
         std::thread::spawn(move || {
             let mut chunk = [0u8; 8192];
@@ -177,7 +176,7 @@ impl<'a> Host<'a> {
                 terminal.screen.process(&chunk[..n]);
                 terminal.tell(&Frame::new(Kind::Output, &chunk[..n]));
             }
-            let _ = ended.send(());
+            let _ = ended.blocking_send(());
         });
 
         loop {
@@ -294,11 +293,11 @@ async fn message(terminal: &Shared, text: &[u8]) {
 
 async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) {
     let (mut from, mut to) = split(conn);
-    let (live, mut frames) = unbounded_channel::<Frame>();
+    let (live, mut frames) = channel::<Frame>(256);
     let id = {
         let mut terminal = lock(terminal);
         terminal.resize(cols, rows);
-        let _ = live.send(Frame::new(Kind::Replay, terminal.screen.replay()));
+        let _ = live.try_send(Frame::new(Kind::Replay, terminal.screen.replay()));
         terminal.count += 1;
         let id = terminal.count;
         terminal.watchers.push((id, live));
@@ -310,6 +309,7 @@ async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) 
                 break;
             }
         }
+        let _ = to.shutdown().await;
     });
     while let Ok(Some(frame)) = Frame::read_async(&mut from).await {
         match frame.kind {
@@ -328,3 +328,14 @@ async fn attach(conn: Box<dyn Duplex>, terminal: &Shared, cols: u16, rows: u16) 
         .retain(|(watcher, _)| *watcher != id);
     writing.abort();
 }
+
+fn tell_each(watchers: &mut Vec<(u64, Sender<Frame>)>, frame: &Frame) {
+    watchers.retain(|(_, to)| {
+        to.try_send(Frame::new(frame.kind, frame.body.clone()))
+            .is_ok()
+    });
+}
+
+#[cfg(test)]
+#[path = "tests/host.rs"]
+mod tests;

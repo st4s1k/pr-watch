@@ -259,7 +259,7 @@ impl View {
         Ok(())
     }
 
-    pub fn held_prompt(conn: &prw_store::store::Connection, key: &str) -> Option<String> {
+    pub fn held_prompt(conn: &prw_store::store::Db, key: &str) -> Option<String> {
         let card: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(CARD, key).ok()??).ok()?;
         card["queued"]["usageWait"]["prompt"]
@@ -267,7 +267,7 @@ impl View {
             .map(String::from)
     }
 
-    pub fn background(conn: &prw_store::store::Connection, state_dir: &StateDir) -> Value {
+    pub fn background(conn: &prw_store::store::Db, state_dir: &StateDir) -> Value {
         let kept: Value = keep::Keep::on(conn)
             .note_get(RUNNING, "all")
             .ok()

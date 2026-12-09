@@ -1,4 +1,4 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -11,7 +11,7 @@ use crate::ticket::Ticket;
 const NAMES: [&str; 5] = ["Read", "Plan", "Build", "Test", "PR"];
 
 pub struct WorkBar<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
     pub state_dir: &'a StateDir,
 }
 

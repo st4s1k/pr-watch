@@ -1,14 +1,14 @@
 use prw_types::statedir::StateDir;
 
 use tokio::io::{split, AsyncWriteExt};
-use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::{channel, Receiver, Sender};
 
 use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
 use prw_core::session::{Attached, ClientError};
 
 pub struct Relay {
-    up: UnboundedSender<Frame>,
+    up: Sender<Frame>,
 }
 
 impl Relay {
@@ -17,7 +17,7 @@ impl Relay {
         id: &str,
         cols: u16,
         rows: u16,
-    ) -> Result<(Relay, UnboundedReceiver<Vec<u8>>), ClientError> {
+    ) -> Result<(Relay, Receiver<Vec<u8>>), ClientError> {
         let mut conn = Connector::new(state_dir)
             .connect_async(id)
             .await
@@ -34,7 +34,7 @@ impl Relay {
             .await
             .map_err(broken)?;
         let (mut from, mut to) = split(conn);
-        let (up, mut outgoing) = unbounded_channel::<Frame>();
+        let (up, mut outgoing) = channel::<Frame>(256);
         tokio::spawn(async move {
             while let Some(frame) = outgoing.recv().await {
                 if to.write_all(&frame.bytes()).await.is_err() {
@@ -42,12 +42,12 @@ impl Relay {
                 }
             }
         });
-        let (drawn, out) = unbounded_channel();
+        let (drawn, out) = channel(256);
         tokio::spawn(async move {
             while let Ok(Some(frame)) = Frame::read_async(&mut from).await {
                 match frame.kind {
                     Kind::Replay | Kind::Output => {
-                        if drawn.send(frame.body).is_err() {
+                        if drawn.send(frame.body).await.is_err() {
                             break;
                         }
                     }
@@ -60,15 +60,15 @@ impl Relay {
     }
 
     pub fn keys(&self, bytes: Vec<u8>) -> bool {
-        self.up.send(Frame::new(Kind::Keys, bytes)).is_ok()
+        self.up.try_send(Frame::new(Kind::Keys, bytes)).is_ok()
     }
 
     pub fn resize(&self, cols: u16, rows: u16) {
-        let _ = self.up.send(Frame::size(Kind::Resize, cols, rows));
+        let _ = self.up.try_send(Frame::size(Kind::Resize, cols, rows));
     }
 
     pub fn close(&self) {
-        let _ = self.up.send(Frame::new(Kind::Detach, Vec::new()));
+        let _ = self.up.try_send(Frame::new(Kind::Detach, Vec::new()));
     }
 }
 

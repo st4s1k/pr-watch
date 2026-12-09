@@ -1,11 +1,11 @@
 use prw_chat::card::Card;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 
 pub struct ChatCard;
 
 impl ChatCard {
-    pub fn of(conn: &Connection, chat: &Chat) -> Card {
+    pub fn of(conn: &Db, chat: &Chat) -> Card {
         if let Some(key) = chat.args["key"].as_str() {
             let (keys, prs) = prw_tickets::Others { key }.card(conn);
             return Card {

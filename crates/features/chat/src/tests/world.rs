@@ -4,7 +4,7 @@ use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_sessions::record::Record;
 use prw_store::chat::Chat;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -14,7 +14,7 @@ pub(crate) const MINE: &str = "chat-1";
 pub(crate) struct World {
     pub dir: PathBuf,
     pub state_dir: StateDir,
-    pub conn: Connection,
+    pub conn: Db,
     pub chat: Chat,
 }
 
@@ -36,11 +36,11 @@ impl World {
 
     pub fn session(&mut self, id: &str, kind: &str, state: &str) -> Record {
         self.conn
-            .execute(
+            .write(|tx| tx.exec(
                 "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
                  VALUES (?1, ?2, '', '', ?2, ?1, '', ?3, ?4, '', ?3, '')",
-                rusqlite::params![id, kind, NOW, state],
-            )
+                prw_store::store::params![id, kind, NOW, state],
+            ))
             .unwrap();
         self.record(id)
     }

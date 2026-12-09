@@ -46,12 +46,9 @@ fn changed_keys_are_kept_and_read_back() {
 
 #[test]
 fn a_failed_read_of_the_keys_is_an_error_and_not_no_keys() {
-    let conn = store::open(Path::new(":memory:")).expect("an in-memory db");
+    let conn = super::super::store::Db::empty_in_memory();
     let memory = Memory::on(&conn);
-    let kept = KeyMap::parse(&json!({"check-now": "Cmd+K"})).unwrap();
-    memory.keep_keys(&kept, 100).unwrap();
 
-    conn.execute("DROP TABLE memory", []).unwrap();
     assert!(
         memory.kept_keys().is_err(),
         "a read that failed must not read as every key at its default"

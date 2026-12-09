@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use std::collections::HashMap;
 
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{Map, Value};
 
@@ -35,7 +35,7 @@ impl Folds {
         }
     }
 
-    pub(crate) fn kept(state_dir: &StateDir, conn: &Connection, read: &Value) -> Self {
+    pub(crate) fn kept(state_dir: &StateDir, conn: &Db, read: &Value) -> Self {
         let mut boards = HashMap::new();
         for row in read::all(read) {
             let sprint = &row["sprint"];

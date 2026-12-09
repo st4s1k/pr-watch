@@ -1,6 +1,5 @@
-use prw_store::store::Connection;
+use prw_store::store::{params, AsRx, Db};
 use prw_types::failure::Failure;
-use rusqlite::{params, OptionalExtension};
 use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -25,12 +24,13 @@ impl SprintPick {
     }
 }
 
-pub struct PrLinks<'a>(pub &'a Connection);
+pub struct PrLinks<'a>(pub &'a Db);
 
 impl PrLinks<'_> {
     pub fn get(&self, pr: &str) -> Result<Option<Link>, Failure> {
         self.0
-            .query_row(
+            .as_rx()
+            .query_opt(
                 "SELECT pr, ticket, story, sprint FROM pr_links WHERE pr = ?1",
                 [pr],
                 |row| {
@@ -42,46 +42,49 @@ impl PrLinks<'_> {
                     })
                 },
             )
-            .optional()
             .map_err(Failure::from)
     }
 
     pub fn all(&self) -> Result<Vec<Link>, Failure> {
-        let mut stmt = self
-            .0
-            .prepare("SELECT pr, ticket, story, sprint FROM pr_links ORDER BY pr")
-            .map_err(Failure::from)?;
-        let rows = stmt
-            .query_map([], |row| {
-                Ok(Link {
-                    pr: row.get(0)?,
-                    ticket: row.get(1)?,
-                    story: row.get(2)?,
-                    sprint: row.get(3)?,
-                })
-            })
-            .map_err(Failure::from)?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Failure::from)
+        self.0
+            .as_rx()
+            .query_map(
+                "SELECT pr, ticket, story, sprint FROM pr_links ORDER BY pr",
+                [],
+                |row| {
+                    Ok(Link {
+                        pr: row.get(0)?,
+                        ticket: row.get(1)?,
+                        story: row.get(2)?,
+                        sprint: row.get(3)?,
+                    })
+                },
+            )
+            .map_err(Failure::from)
     }
 
     pub fn put(&self, link: &Link) -> Result<(), Failure> {
         self.0
-            .execute(
-                "INSERT OR IGNORE INTO pr_links (pr, ticket, story, sprint) VALUES (?1, ?2, ?3, ?4)",
-                params![link.pr, link.ticket, link.story, link.sprint],
-            )
+            .write(|tx| {
+                tx.exec(
+                    "INSERT OR IGNORE INTO pr_links (pr, ticket, story, sprint) VALUES (?1, ?2, ?3, ?4)",
+                    params![link.pr, link.ticket, link.story, link.sprint],
+                )
+            })
             .map(drop)
             .map_err(Failure::from)
     }
 
     pub fn fill(&self, pr: &str, story: &str, sprint: &str) -> Result<(), Failure> {
         self.0
-            .execute(
-                "UPDATE pr_links
-                 SET story = CASE WHEN story = '' THEN ?2 ELSE story END, sprint = ?3
-                 WHERE pr = ?1 AND sprint = ''",
-                params![pr, story, sprint],
-            )
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE pr_links
+                     SET story = CASE WHEN story = '' THEN ?2 ELSE story END, sprint = ?3
+                     WHERE pr = ?1 AND sprint = ''",
+                    params![pr, story, sprint],
+                )
+            })
             .map(drop)
             .map_err(Failure::from)
     }

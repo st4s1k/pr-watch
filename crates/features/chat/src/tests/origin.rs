@@ -3,7 +3,7 @@ use serde_json::json;
 
 struct World {
     state_dir: StateDir,
-    conn: Connection,
+    conn: Db,
     orders: PathBuf,
 }
 

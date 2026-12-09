@@ -7,7 +7,7 @@ use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notify::Notice;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::settings::Repo;
 use serde_json::Value;
@@ -29,21 +29,21 @@ impl<'a> Main<'a> {
         Main { repo }
     }
 
-    fn note(&self, conn: &Connection, kind: &str) -> Option<Value> {
+    fn note(&self, conn: &Db, kind: &str) -> Option<Value> {
         let text = keep::Keep::on(conn).note_get(kind, self.repo).ok()??;
         serde_json::from_str(&text).ok()
     }
 
-    pub fn ci(&self, conn: &Connection) -> Option<Value> {
+    pub fn ci(&self, conn: &Db) -> Option<Value> {
         self.note(conn, CI)
     }
 
-    pub fn red(&self, conn: &Connection) -> Option<bool> {
+    pub fn red(&self, conn: &Db) -> Option<bool> {
         let state = self.ci(conn)?["state"].as_str()?.to_string();
         (state != "unknown").then_some(state == "red")
     }
 
-    pub fn turn(&self, conn: &mut Connection, repo: &Repo, ci: &Value, at: &str) -> Option<Notice> {
+    pub fn turn(&self, conn: &mut Db, repo: &Repo, ci: &Value, at: &str) -> Option<Notice> {
         if !self.keep_note(conn, CI, ci) {
             return None;
         }
@@ -55,7 +55,7 @@ impl<'a> Main<'a> {
         notice
     }
 
-    fn keep_note(&self, conn: &mut Connection, kind: &str, value: &Value) -> bool {
+    fn keep_note(&self, conn: &mut Db, kind: &str, value: &Value) -> bool {
         match keep::Keep::on(conn).note_put(kind, self.repo, &value.to_string()) {
             Ok(()) => true,
             Err(why) => {
@@ -70,7 +70,7 @@ pub fn run_of(reads: &dyn GitHost, repo: &Repo, sha: &str, at: &str) -> Value {
     Ci::at(None, at).read(reads, repo, sha)
 }
 
-pub fn check(reads: &dyn GitHost, conn: &mut Connection, repos: &[Repo], now: i64) -> Vec<Notice> {
+pub fn check(reads: &dyn GitHost, conn: &mut Db, repos: &[Repo], now: i64) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos

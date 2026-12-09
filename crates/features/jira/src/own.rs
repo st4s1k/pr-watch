@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use prw_core::jira::ticket::Comment;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::OWN;
@@ -13,7 +13,7 @@ pub struct OwnComments {
 }
 
 impl OwnComments {
-    pub fn of(conn: &Connection, me: &str) -> Self {
+    pub fn of(conn: &Db, me: &str) -> Self {
         let ids = keep::Keep::on(conn)
             .notes(OWN)
             .unwrap_or_default()

@@ -117,7 +117,7 @@ mod door_guards {
     const KEY: &str = "PRJ-2121";
     const T0: i64 = 1_762_074_000;
 
-    fn setup() -> (Connection, Registry) {
+    fn setup() -> (Db, Registry) {
         let conn = store::open(std::path::Path::new(":memory:")).unwrap();
         let mut reg = Registry::default();
         crate::register(&mut reg);
@@ -125,7 +125,7 @@ mod door_guards {
     }
 
     fn send(
-        conn: &mut Connection,
+        conn: &mut Db,
         reg: &Registry,
         event: &str,
         by: &str,
@@ -142,7 +142,7 @@ mod door_guards {
         .send(conn, reg, T0)
     }
 
-    fn put_open_pr(conn: &Connection) {
+    fn put_open_pr(conn: &Db) {
         let picture = Picture {
             mine: true,
             ticket: KEY.parse().ok(),
@@ -158,7 +158,7 @@ mod door_guards {
             .unwrap();
     }
 
-    fn claim_by_board(conn: &Connection) {
+    fn claim_by_board(conn: &Db) {
         let claim = Claim {
             holder: Holder::Tool("the board".into()),
             at: "2026-11-02T09:00:00Z".into(),

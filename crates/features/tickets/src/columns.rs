@@ -1,6 +1,6 @@
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -34,7 +34,7 @@ impl FromIterator<Vec<String>> for Columns {
 }
 
 impl Columns {
-    fn kept(conn: &Connection) -> Value {
+    fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
             .ok()
@@ -45,7 +45,7 @@ impl Columns {
 
     fn read(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         sprint: i64,
         now: i64,
@@ -73,7 +73,7 @@ impl Columns {
 
     pub(crate) fn of_sprint(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         sprint: i64,
         now: i64,
@@ -92,7 +92,7 @@ impl Columns {
         Some(columns)
     }
 
-    pub(crate) fn kept_of(conn: &Connection, sprint: &str) -> Option<Self> {
+    pub(crate) fn kept_of(conn: &Db, sprint: &str) -> Option<Self> {
         serde_json::from_value(Self::kept(conn)[sprint]["columns"].clone())
             .ok()
             .map(Self)
@@ -100,7 +100,7 @@ impl Columns {
 
     pub(crate) fn follow(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         read: &Value,
         now: i64,
@@ -121,7 +121,7 @@ impl Columns {
 
     pub(crate) fn for_key(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         read: &Value,
         key: &str,
@@ -179,7 +179,7 @@ impl Columns {
         }
     }
 
-    pub(crate) fn in_order(conn: &Connection, names: Vec<String>) -> Vec<String> {
+    pub(crate) fn in_order(conn: &Db, names: Vec<String>) -> Vec<String> {
         let all = Self::kept(conn);
         let newest = all
             .as_object()

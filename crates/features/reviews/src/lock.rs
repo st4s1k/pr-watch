@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
@@ -39,11 +39,11 @@ pub struct Lock {
 }
 
 impl Lock {
-    pub fn get(conn: &Connection, key: &str) -> Result<Option<Lock>, Failure> {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<Lock>, Failure> {
         Note::read(conn, LOCK, key)
     }
 
-    pub fn all(conn: &Connection) -> Result<Vec<(String, Lock)>, Failure> {
+    pub fn all(conn: &Db) -> Result<Vec<(String, Lock)>, Failure> {
         Ok(keep::Keep::on(conn)
             .notes(LOCK)?
             .into_iter()
@@ -51,15 +51,15 @@ impl Lock {
             .collect())
     }
 
-    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn put(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
         Note::write(conn, LOCK, key, self)
     }
 
-    pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn del(conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(LOCK, key)
     }
 
-    pub fn record_stop(conn: &mut Connection, key: &str, cause: StopCause) -> Result<(), Failure> {
+    pub fn record_stop(conn: &mut Db, key: &str, cause: StopCause) -> Result<(), Failure> {
         if let Some(mut lock) = Self::get(conn, key)? {
             lock.stop = Some(cause);
             lock.put(conn, key)?;
@@ -69,7 +69,7 @@ impl Lock {
 
     pub(crate) fn running(
         &self,
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         now: i64,
         state_dir: &StateDir,
@@ -115,7 +115,7 @@ impl Lock {
 
     pub(crate) fn finished(
         &self,
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         now: i64,
         state_dir: &StateDir,

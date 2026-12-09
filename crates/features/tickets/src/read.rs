@@ -2,7 +2,7 @@ use prw_core::jira::ticket::{LinkSide, Sprint, Ticket};
 use prw_core::jira::Fail;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::{clock, TicketKey};
 
 use crate::testing::Testing;
@@ -171,7 +171,7 @@ impl Read {
         }))
     }
 
-    pub fn kept(conn: &Connection) -> Value {
+    pub fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
             .ok()
@@ -180,7 +180,7 @@ impl Read {
             .unwrap_or_else(|| json!({}))
     }
 
-    pub fn keep(conn: &mut Connection, read: &Value) {
+    pub fn keep(conn: &mut Db, read: &Value) {
         let _ = prw_store::claimed::Claims(conn).keep_read(read);
     }
 }

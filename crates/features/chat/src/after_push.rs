@@ -1,6 +1,6 @@
 use prw_store::chat::Chat;
 use prw_store::pushoutcome::PushOutcome;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 pub(crate) const AFTER_PUSH: &str = "after_push";
@@ -17,14 +17,14 @@ pub(crate) struct Due {
 pub(crate) struct AfterPush;
 
 impl AfterPush {
-    pub(crate) fn due(conn: &Connection, chat: &Chat) -> Vec<Due> {
+    pub(crate) fn due(conn: &Db, chat: &Chat) -> Vec<Due> {
         Chat::messages(conn, &chat.id, 0)
             .iter()
             .filter_map(|message| Self::of(conn, message))
             .collect()
     }
 
-    fn of(conn: &Connection, message: &Value) -> Option<Due> {
+    fn of(conn: &Db, message: &Value) -> Option<Due> {
         let left = &message["fields"][AFTER_PUSH];
         let (pr, since) = (left["pr"].as_str()?, left["since"].as_i64()?);
         let outcome = PushOutcome::of(conn, pr).filter(|outcome| outcome.at >= since)?;

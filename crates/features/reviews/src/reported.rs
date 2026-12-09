@@ -7,7 +7,7 @@ use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
@@ -18,7 +18,7 @@ struct Reviewed {
 }
 
 impl Reviewed {
-    fn of(conn: &Connection, session: &str) -> Option<Self> {
+    fn of(conn: &Db, session: &str) -> Option<Self> {
         let sid = session.parse().ok()?;
         let review: Record = Record::get(conn, &sid).ok()??;
         if review.kind != Kind::Review {
@@ -61,7 +61,7 @@ impl<'a> Reported<'a> {
         error.send(self.state_dir);
     }
 
-    pub fn told(&self, conn: &Connection, reporter: &str, id: &str, text: &str) -> Option<String> {
+    pub fn told(&self, conn: &Db, reporter: &str, id: &str, text: &str) -> Option<String> {
         let review = Reviewed::of(conn, reporter)?;
         let ticket = review.ticket.as_ref()?;
         let session = Record::story_of(conn, ticket).ok()??;

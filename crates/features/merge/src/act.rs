@@ -1,4 +1,3 @@
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -8,6 +7,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
+use prw_store::check::Round;
 
 use crate::ask::Ask;
 use crate::checks::{CheckParts, Checks};

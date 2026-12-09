@@ -7,7 +7,7 @@ use prw_pr::refusal::Refusal;
 use prw_pr::rerun::Rerun;
 use prw_pr::waits::{Held, Mark};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
@@ -34,7 +34,7 @@ pub struct MergeNotes {
 }
 
 impl MergeNotes {
-    pub(crate) fn of(conn: &Connection, key: &str, pic: &Picture) -> Result<Self, Failure> {
+    pub(crate) fn of(conn: &Db, key: &str, pic: &Picture) -> Result<Self, Failure> {
         let refusal = Refusal::of(conn, key)?;
         let held = Held::of(conn, pic)?;
         Ok(Self {
@@ -64,7 +64,7 @@ impl MergeNotes {
         })
     }
 
-    pub fn ticked(conn: &Connection, key: &str) -> Result<Vec<String>, Failure> {
+    pub fn ticked(conn: &Db, key: &str) -> Result<Vec<String>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(HAND_TICKED, key)?
             .and_then(|kept| serde_json::from_str(&kept).ok())

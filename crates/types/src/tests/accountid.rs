@@ -28,12 +28,6 @@ fn account_id_roundtrips_json_and_sqlite() {
     assert!(serde_json::from_str::<AccountId>("\"a/b\"").is_err());
 
     let conn = rusqlite::Connection::open_in_memory().unwrap();
-    conn.execute("CREATE TABLE t (id TEXT NOT NULL)", [])
-        .unwrap();
-    conn.execute("INSERT INTO t (id) VALUES (?1)", [&id])
-        .unwrap();
-    let got: AccountId = conn
-        .query_row("SELECT id FROM t", [], |r| r.get(0))
-        .unwrap();
+    let got: AccountId = conn.query_row("SELECT ?1", [&id], |r| r.get(0)).unwrap();
     assert_eq!(got, id);
 }

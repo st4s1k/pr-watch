@@ -2,7 +2,7 @@ use prw_pr::engine::{Ctx, PrivateHead};
 use prw_pr::items::ItemRow;
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
@@ -27,11 +27,11 @@ impl TextPass {
         TicketPrint::short_hash(&json!([picture.title, picture.description]))
     }
 
-    pub fn marked(conn: &Connection, key: &str) -> Option<String> {
+    pub fn marked(conn: &Db, key: &str) -> Option<String> {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 
-    fn read_of(conn: &Connection, key: &str) -> Option<(String, String)> {
+    fn read_of(conn: &Db, key: &str) -> Option<(String, String)> {
         let value = keep::Keep::on(conn)
             .note_get(READ, key)
             .ok()
@@ -43,7 +43,7 @@ impl TextPass {
         ))
     }
 
-    pub fn text_only(conn: &Connection, key: &str, head: &str, other: bool) -> bool {
+    pub fn text_only(conn: &Db, key: &str, head: &str, other: bool) -> bool {
         Self::marked(conn, key).is_some()
             && !other
             && Self::read_of(conn, key).is_some_and(|(read, _)| read == head)

@@ -1,7 +1,7 @@
 use prw_core::session::Kind;
 use prw_sessions::record::Record;
 use prw_store::claimed;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -14,7 +14,7 @@ use crate::ticket::Ticket;
 use crate::who::OnTicket;
 
 pub struct Button<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
     pub key: &'a str,
 }
 

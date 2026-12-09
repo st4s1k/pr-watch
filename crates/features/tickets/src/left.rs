@@ -1,7 +1,7 @@
 use prw_core::jira::ticket::Sprint;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -17,7 +17,7 @@ pub struct Left<'a> {
 }
 
 impl Left<'_> {
-    pub fn keep_sprint(conn: &mut Connection, row: &Value) {
+    pub fn keep_sprint(conn: &mut Db, row: &Value) {
         let key = row["key"].as_str().unwrap_or("");
         match row["sprint"]["name"].as_str() {
             Some(name) if row["sprint"]["state"] == "active" => {
@@ -29,7 +29,7 @@ impl Left<'_> {
         }
     }
 
-    pub fn stop(&self, conn: &Connection, key: &str) -> Option<String> {
+    pub fn stop(&self, conn: &Db, key: &str) -> Option<String> {
         let (ticket_key, _) = TicketKey::parse_unit(key).ok()?;
         let board = self.board?;
         let me = board.me().ok()?;

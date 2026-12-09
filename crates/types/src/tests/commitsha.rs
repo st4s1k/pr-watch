@@ -39,12 +39,6 @@ fn commit_sha_roundtrips_json_and_sqlite() {
     assert!(serde_json::from_str::<CommitSha>("\"bad\"").is_err());
 
     let conn = rusqlite::Connection::open_in_memory().unwrap();
-    conn.execute("CREATE TABLE t (sha TEXT NOT NULL)", [])
-        .unwrap();
-    conn.execute("INSERT INTO t (sha) VALUES (?1)", [&sha])
-        .unwrap();
-    let got: CommitSha = conn
-        .query_row("SELECT sha FROM t", [], |r| r.get(0))
-        .unwrap();
+    let got: CommitSha = conn.query_row("SELECT ?1", [&sha], |r| r.get(0)).unwrap();
     assert_eq!(got, sha);
 }

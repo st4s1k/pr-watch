@@ -567,13 +567,14 @@ pub(crate) mod pr_merge {
     }
 
     fn met_kept(s: &Sandbox) -> i64 {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT count(*) FROM serve WHERE name LIKE 'note:met:%'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT count(*) FROM serve WHERE name LIKE 'note:met:%'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     fn hold(s: &Sandbox) {
@@ -978,11 +979,13 @@ mod act_merge {
         );
         check(&s);
         assert_eq!(state(&s), "merging");
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
             "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:watchlooks:orders#167', ?1)",
             [json!([1_893_423_200i64, 1_893_433_200i64, 1_893_443_200i64]).to_string()],
         )
+        })
         .unwrap();
         drop(db);
         let late = s.prw_with(
@@ -1420,13 +1423,14 @@ mod merge_after {
     }
 
     fn kept(w: &World) -> i64 {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT count(*) FROM serve WHERE name LIKE 'note:merge-after:%'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT count(*) FROM serve WHERE name LIKE 'note:merge-after:%'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     fn reads(jira: &FakeJira) -> usize {
@@ -1512,16 +1516,18 @@ mod merge_after {
         let (w, _jira) = world_reading(&[]);
         let review = session_id(Kind::Review, "PRJ-3", "orders", "220");
         let build = session_id(Kind::Build, "PRJ-2", "orders", "");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         for (id, kind, key, pr) in [
             (review, "review", "PRJ-3", "orders#220"),
             (build, "build", "PRJ-2", ""),
         ] {
-            db.execute(
-                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
              VALUES (?1, ?2, ?3, ?4, '', '', '', 1, 'running')",
-                [id, kind, key, pr],
-            )
+                    [id, kind, key, pr],
+                )
+            })
             .unwrap();
         }
         let as_session = |id: &str, number: &str| {

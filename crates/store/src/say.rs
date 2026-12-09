@@ -1,9 +1,10 @@
 use crate::door::{Call, Kept, Sent};
-use crate::store::{Connection, Store};
+use crate::registry::Registry;
+use crate::store::{AsRx, Db, Tx};
 use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
 use prw_types::failure::Failure;
 
 states!(Say {
@@ -43,7 +44,7 @@ const ANY_POSTER: &[Who] = &[Who::App, Who::You, Who::ANY_SESSION];
 const APP_OR_CHECK: &[Who] = &[Who::App, Who::Check];
 
 impl Say {
-    pub fn kept(conn: &Connection, key: &str) -> Result<Option<Say>, Failure> {
+    pub fn kept(conn: &impl AsRx, key: &str) -> Result<Option<Say>, Failure> {
         Ok(Kept::read(conn, Say::TABLE, key)?.and_then(|kept| Say::parse(&kept.state)))
     }
 
@@ -175,20 +176,14 @@ pub struct SayMove<'a> {
 }
 
 impl SayMove<'_> {
-    pub fn send(
-        &self,
-        conn: &Connection,
-        reg: &Registry,
-        key: &str,
-        now: i64,
-    ) -> Result<bool, Failure> {
-        let sent = Store::shared(conn, |tx| self.apply(tx, reg, key, now))?;
+    pub fn send(&self, conn: &Db, reg: &Registry, key: &str, now: i64) -> Result<bool, Failure> {
+        let sent = conn.write(|tx| self.apply(tx, reg, key, now))?;
         sent.map_or(Ok(false), |sent| sent.told().map(|_| true))
     }
 
     pub(crate) fn apply(
         &self,
-        tx: &rusqlite::Transaction,
+        tx: &Tx<'_>,
         reg: &Registry,
         key: &str,
         now: i64,

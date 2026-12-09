@@ -2,7 +2,7 @@ use super::*;
 use prw_store::store;
 use serde_json::json;
 
-fn keys(conn: &Connection, pr: &str) -> Vec<String> {
+fn keys(conn: &Db, pr: &str) -> Vec<String> {
     MergeAfter::of(conn, pr)
         .iter()
         .filter_map(|one| one["key"].as_str().map(String::from))

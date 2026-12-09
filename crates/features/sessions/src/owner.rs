@@ -6,7 +6,7 @@ use prw_core::git::Git;
 use prw_pr::autofix;
 use prw_store::claimed;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{SessionId, TicketKey};
@@ -28,7 +28,7 @@ pub struct Looked {
 }
 
 impl Looked {
-    fn sessions(&self, conn: &Connection) -> &[Listed] {
+    fn sessions(&self, conn: &Db) -> &[Listed] {
         self.sessions.get_or_init(|| {
             Record::all(conn).map_or_else(|_| Vec::new(), |ours| Listed::yours(&ours))
         })
@@ -102,7 +102,7 @@ impl<'a> Owner<'a> {
         })
     }
 
-    fn found(&self, looked: &Looked, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
+    fn found(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
         if autofix::FixOwner::took_ticket(conn, self.ticket) {
             return None;
         }
@@ -140,7 +140,7 @@ impl<'a> Owner<'a> {
         }
     }
 
-    fn claim(&self, conn: &Connection) -> Option<String> {
+    fn claim(&self, conn: &Db) -> Option<String> {
         let who = keep::Keep::on(conn)
             .note_get(autofix::CLAIMED, self.key)
             .ok()??;
@@ -150,7 +150,7 @@ impl<'a> Owner<'a> {
         }
     }
 
-    pub fn held(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
+    pub fn held(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
         if let Some(claim) = self
             .ticket
             .and_then(|ticket| claimed::Claims(conn).held(ticket))
@@ -172,17 +172,12 @@ impl<'a> Owner<'a> {
         ))
     }
 
-    pub fn nothing_to(
-        &self,
-        conn: &Connection,
-        state_dir: &StateDir,
-        what: &str,
-    ) -> Option<String> {
+    pub fn nothing_to(&self, conn: &Db, state_dir: &StateDir, what: &str) -> Option<String> {
         let name = self.by(conn, state_dir)?;
         Some(format!("held by {name}, nothing to {what}"))
     }
 
-    pub fn by(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
+    pub fn by(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
         self.session(conn, state_dir)
             .or_else(|| self.claim(conn))
             .or_else(|| {
@@ -191,21 +186,16 @@ impl<'a> Owner<'a> {
             })
     }
 
-    pub fn session(&self, conn: &Connection, state_dir: &StateDir) -> Option<String> {
+    pub fn session(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
         self.session_in(&Looked::default(), conn, state_dir)
     }
 
-    pub fn session_in(
-        &self,
-        looked: &Looked,
-        conn: &Connection,
-        state_dir: &StateDir,
-    ) -> Option<String> {
+    pub fn session_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<String> {
         self.found(looked, conn, state_dir)
             .map(|one| Self::called(&one).to_string())
     }
 
-    pub fn holder(&self, conn: &Connection, state_dir: &StateDir) -> Option<Listed> {
+    pub fn holder(&self, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
         self.found(&Looked::default(), conn, state_dir)
     }
 }

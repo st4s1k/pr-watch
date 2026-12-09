@@ -1,4 +1,4 @@
-use prw_core::table::Registry;
+use prw_store::registry::Registry;
 use serde_json::{json, Value};
 
 use crate::picture::Part;

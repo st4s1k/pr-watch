@@ -2,13 +2,14 @@ use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_sessions::end::End;
 use prw_store::door::{self, Moved};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 
@@ -35,7 +36,7 @@ pub(crate) struct FinishLate<'a> {
 }
 
 impl FinishLate<'_> {
-    fn reported(conn: &Connection, key: &str) -> Option<i64> {
+    fn reported(conn: &Db, key: &str) -> Option<i64> {
         keep::Keep::on(conn)
             .note_get(LATE_KIND, key)
             .ok()
@@ -44,7 +45,7 @@ impl FinishLate<'_> {
             .ok()
     }
 
-    fn report_late(&self, conn: &mut Connection, key: &str, since: i64, limit: i64) -> String {
+    fn report_late(&self, conn: &mut Db, key: &str, since: i64, limit: i64) -> String {
         let number = Pr::merged_number(conn, key);
         let what =
             format!("{key}: its session did not finish the delivery after PR #{number} merged");
@@ -59,7 +60,7 @@ impl FinishLate<'_> {
         what
     }
 
-    pub(crate) fn run(&self, reg: &Registry, conn: &mut Connection) -> Vec<String> {
+    pub(crate) fn run(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
         let Self {
             state_dir,
             sessions,

@@ -4,7 +4,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::claimed::story_in;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::prs::Pr;
@@ -108,7 +108,7 @@ impl<'a> Story<'a> {
     }
 }
 
-pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
+pub fn qa_waits(key: &str, conn: &Db) -> Option<String> {
     let read = Read::kept(conn);
     let all = read::all(&read);
     all.iter().find(|row| row["key"] == key)?;
@@ -123,7 +123,7 @@ pub fn qa_waits(key: &str, conn: &Connection) -> Option<String> {
 pub(crate) struct Points;
 
 impl Points {
-    pub(crate) fn pictures(conn: &Connection) -> Vec<Picture> {
+    pub(crate) fn pictures(conn: &Db) -> Vec<Picture> {
         keep::Keep::on(conn)
             .picture_keys(PR)
             .unwrap_or_default()

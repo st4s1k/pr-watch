@@ -31,7 +31,7 @@ mod tables {
 
     struct World {
         state_dir: StateDir,
-        conn: Connection,
+        conn: Db,
         reg: Registry,
         notifier: prw_core::notifier::MockNotifier,
         notices: Arc<Mutex<Vec<Notice>>>,
@@ -65,10 +65,10 @@ mod tables {
 
         fn keep(&self, tbl: &str, key: &str, state: &str) {
             self.conn
-                .execute(
+                .write(|tx| tx.exec(
                     "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES (?1, ?2, ?3, 1, ?4, 'app', 'x')",
-                    rusqlite::params![tbl, key, state, SINCE],
-                )
+                    prw_store::store::params![tbl, key, state, SINCE],
+                ))
                 .unwrap();
         }
 

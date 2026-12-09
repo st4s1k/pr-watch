@@ -6,7 +6,7 @@ use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::{Kind, Reads, RefRepos};
 use prw_settings::refsread::RefRead;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -33,7 +33,7 @@ impl RefsChange {
         }
     }
 
-    fn kept_reads(conn: &Connection, key: &str) -> (String, Reads) {
+    fn kept_reads(conn: &Db, key: &str) -> (String, Reads) {
         let Some(value) = keep::Keep::on(conn)
             .note_get(READ, key)
             .ok()
@@ -47,7 +47,7 @@ impl RefsChange {
         (head, reads)
     }
 
-    fn marked_repos(conn: &Connection, key: &str) -> BTreeMap<String, String> {
+    fn marked_repos(conn: &Db, key: &str) -> BTreeMap<String, String> {
         keep::Keep::on(conn)
             .note_get(REPOS, key)
             .ok()
@@ -56,7 +56,7 @@ impl RefsChange {
             .unwrap_or_default()
     }
 
-    pub fn marked(conn: &Connection, key: &str) -> Option<String> {
+    pub fn marked(conn: &Db, key: &str) -> Option<String> {
         keep::Keep::on(conn).note_get(CHANGED, key).ok().flatten()
     }
 

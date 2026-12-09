@@ -2,11 +2,12 @@ use crate::Error;
 use prw_core::events;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
 use prw_pr::engine::QUESTIONS;
 use prw_store::door::{self, Machine};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -74,13 +75,13 @@ impl Question {
     pub(crate) const ASKED: &'static str = "ticket-ask";
     pub(crate) const REPLY: &'static str = "ticket-reply";
 
-    pub fn of(conn: &Connection, key: &str) -> Machine<Question> {
+    pub fn of(conn: &Db, key: &str) -> Machine<Question> {
         Machine::of(key, door::Kept::read(conn, Self::TABLE, key).ok().flatten())
     }
 }
 
 impl Question {
-    pub fn answered_last(conn: &Connection, key: &str) -> bool {
+    pub fn answered_last(conn: &Db, key: &str) -> bool {
         let Ok(Some(asked)) = door::MoveRow::last(conn, Self::TABLE, key) else {
             return false;
         };
@@ -93,7 +94,7 @@ impl Question {
         stepped.is_none_or(|step| step.id < asked.id)
     }
 
-    pub fn replied(conn: &Connection, key: &str) -> Option<String> {
+    pub fn replied(conn: &Db, key: &str) -> Option<String> {
         Self::asked(conn, key)?;
         keep::Keep::on(conn)
             .note_get(Self::REPLY, key)
@@ -101,7 +102,7 @@ impl Question {
             .flatten()
     }
 
-    pub fn asked(conn: &Connection, key: &str) -> Option<String> {
+    pub fn asked(conn: &Db, key: &str) -> Option<String> {
         let open = Self::of(conn, key).state() == Some(Question::Asked);
         open.then(|| {
             keep::Keep::on(conn)
@@ -112,12 +113,7 @@ impl Question {
         .flatten()
     }
 
-    pub fn answered(
-        reg: &Registry,
-        conn: &mut Connection,
-        key: &str,
-        now: i64,
-    ) -> Result<(), Error> {
+    pub fn answered(reg: &Registry, conn: &mut Db, key: &str, now: i64) -> Result<(), Error> {
         Self::advance(reg, conn, key, QuestionEvent::Answer, Who::You, now)?;
         keep::Keep::on(conn).note_del(Self::REPLY, key)?;
         Ok(())
@@ -125,7 +121,7 @@ impl Question {
 
     pub fn advance(
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         event: QuestionEvent,
         who: Who,
@@ -139,7 +135,7 @@ impl Question {
             .map_err(Error::from)
     }
 
-    pub fn all(conn: &Connection, key: &str) -> Vec<Value> {
+    pub fn all(conn: &Db, key: &str) -> Vec<Value> {
         keep::Keep::on(conn)
             .note_get(QUESTIONS, key)
             .ok()
@@ -148,7 +144,7 @@ impl Question {
             .unwrap_or_default()
     }
 
-    pub fn keep_all(conn: &mut Connection, key: &str, all: &[Value]) -> Result<(), Error> {
+    pub fn keep_all(conn: &mut Db, key: &str, all: &[Value]) -> Result<(), Error> {
         keep::Keep::on(conn)
             .note_put(QUESTIONS, key, &Value::Array(all.to_vec()).to_string())
             .map_err(Error::from)
@@ -168,7 +164,7 @@ impl Question {
     }
 
     pub(crate) fn add(
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         new: &NewQuestion,
         now: i64,

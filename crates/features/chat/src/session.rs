@@ -1,6 +1,5 @@
 use crate::Error;
 use prw_action::a2ui::UserAction;
-use prw_core::check::Round;
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
 use prw_core::cli::provider::Provider;
@@ -19,7 +18,8 @@ use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use prw_store::chat::{Chat, ENDED};
-use prw_store::store::{self, Connection};
+use prw_store::check::Round;
+use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -82,14 +82,14 @@ impl<'a> ChatSession<'a> {
         Self { card, ..self }
     }
 
-    pub fn found(conn: &Connection, chat: &Chat) -> Result<Option<Record>, Error> {
+    pub fn found(conn: &Db, chat: &Chat) -> Result<Option<Record>, Error> {
         let Ok(sid) = chat.session.parse() else {
             return Ok(None);
         };
         Ok(Record::get(conn, &sid)?)
     }
 
-    pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
+    pub fn live(conn: &Db, chat: &Chat) -> Option<Record> {
         Self::found(conn, chat)
             .ok()
             .flatten()
@@ -100,7 +100,7 @@ impl<'a> ChatSession<'a> {
         now - last >= IDLE
     }
 
-    fn deliver(&self, conn: &Connection, line: &str) -> Result<(), ClientError> {
+    fn deliver(&self, conn: &Db, line: &str) -> Result<(), ClientError> {
         let Some(record) = Self::live(conn, self.chat) else {
             return Ok(());
         };
@@ -111,7 +111,7 @@ impl<'a> ChatSession<'a> {
         self.sessions.send(host, line)
     }
 
-    pub fn hear(&self, conn: &mut Connection, key: &str, n: i64, line: &str, now: i64) {
+    pub fn hear(&self, conn: &mut Db, key: &str, n: i64, line: &str, now: i64) {
         if let Err(why) = self.deliver(conn, line) {
             Chat::mark(conn, &self.chat.id, n, UNTOLD, json!(line));
             Chat::status(
@@ -123,7 +123,7 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    fn hear_again(&self, conn: &mut Connection) {
+    fn hear_again(&self, conn: &mut Db) {
         let id = &self.chat.id;
         if Self::live(conn, self.chat).is_none() {
             return;
@@ -140,7 +140,7 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    fn wake(&self, conn: &mut Connection, due: &Due, now: i64) -> Result<(), Error> {
+    fn wake(&self, conn: &mut Db, due: &Due, now: i64) -> Result<(), Error> {
         let id = &self.chat.id;
         if let Some(said) = &due.unsaid {
             Chat::status(conn, id, &due.thread_line, now);
@@ -168,7 +168,7 @@ impl<'a> ChatSession<'a> {
         Ok(())
     }
 
-    fn did_not_start(&self, conn: &mut Connection, why: &Error, now: i64) {
+    fn did_not_start(&self, conn: &mut Db, why: &Error, now: i64) {
         let line = format!("{NOT_STARTED}{why}");
         Chat::status(conn, &self.chat.id, &line, now);
     }
@@ -180,7 +180,7 @@ impl<'a> ChatSession<'a> {
             .filter_map(|message| message["n"].as_i64())
     }
 
-    fn first_words(&self, conn: &Connection, origin: &Origin, quiet: bool, then: &str) -> String {
+    fn first_words(&self, conn: &Db, origin: &Origin, quiet: bool, then: &str) -> String {
         let resumable = self
             .own_ended(conn)
             .is_some_and(|record| record.has_conversation(&origin.folder));
@@ -199,12 +199,12 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    pub fn start(&self, conn: &mut Connection, now: i64) -> Result<bool, Error> {
+    pub fn start(&self, conn: &mut Db, now: i64) -> Result<bool, Error> {
         self.launch(conn, false, "")
             .inspect_err(|why| self.did_not_start(conn, why, now))
     }
 
-    fn launch(&self, conn: &mut Connection, quiet: bool, then: &str) -> Result<bool, Error> {
+    fn launch(&self, conn: &mut Db, quiet: bool, then: &str) -> Result<bool, Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
         let origin = Origin::of(state_dir, conn, chat);
         let input = self.first_words(conn, &origin, quiet, then);
@@ -259,7 +259,7 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    fn pick(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> Pick {
+    fn pick(state_dir: &StateDir, conn: &Db, chat: &Chat) -> Pick {
         let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Chat);
         let kept = Self::found(conn, chat)
             .ok()
@@ -276,7 +276,7 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    pub fn model(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> (Cli, RunsOn) {
+    pub fn model(state_dir: &StateDir, conn: &Db, chat: &Chat) -> (Cli, RunsOn) {
         let pick = Self::pick(state_dir, conn, chat);
         let job = Job {
             kind: Kind::Chat,
@@ -302,13 +302,7 @@ impl<'a> ChatSession<'a> {
         format!("{name} \u{b7} {effort}")
     }
 
-    pub fn choose(
-        &self,
-        conn: &mut Connection,
-        model: &str,
-        effort: &str,
-        now: i64,
-    ) -> Result<(), Error> {
+    pub fn choose(&self, conn: &mut Db, model: &str, effort: &str, now: i64) -> Result<(), Error> {
         let chat = self.chat;
         if chat.model == model && chat.effort == effort {
             return Ok(());
@@ -325,7 +319,7 @@ impl<'a> ChatSession<'a> {
         self.restart_if_due(conn, now)
     }
 
-    fn restart_if_due(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+    fn restart_if_due(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
         let chat = Chat::get(conn, &self.chat.id).ok_or(Error::Gone)?;
         let Some(record) =
             Self::live(conn, &chat).filter(|record| chat.restart && record.state == "idle")
@@ -359,7 +353,7 @@ impl<'a> ChatSession<'a> {
             })
     }
 
-    pub fn name(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> String {
+    pub fn name(state_dir: &StateDir, conn: &Db, chat: &Chat) -> String {
         match Self::named(chat) {
             "" => Self::job(&Origin::of(state_dir, conn, chat), "").name(),
             named => named.into(),
@@ -370,14 +364,14 @@ impl<'a> ChatSession<'a> {
         chat.args["name"].as_str().unwrap_or("")
     }
 
-    fn own_ended(&self, conn: &Connection) -> Option<Record> {
+    fn own_ended(&self, conn: &Db) -> Option<Record> {
         Self::found(conn, self.chat)
             .ok()
             .flatten()
             .filter(|record| record.kind == Kind::Chat && record.state == "ended")
     }
 
-    pub fn unfinished(&self, conn: &Connection) -> Option<Record> {
+    pub fn unfinished(&self, conn: &Db) -> Option<Record> {
         self.own_ended(conn).filter(|record| {
             record
                 .host
@@ -413,7 +407,7 @@ impl<'a> ChatSession<'a> {
         }
     }
 
-    pub fn ensure(&self, conn: &mut Connection, now: i64) -> Result<(Record, bool), Error> {
+    pub fn ensure(&self, conn: &mut Db, now: i64) -> Result<(Record, bool), Error> {
         if let Some(record) = Self::live(conn, self.chat) {
             return Ok((record, false));
         }
@@ -424,7 +418,7 @@ impl<'a> ChatSession<'a> {
 
     pub fn store(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         text: &str,
         offered: &Offered,
         now: i64,
@@ -455,12 +449,7 @@ impl<'a> ChatSession<'a> {
         Ok((stored, Typing { n, told, typed }))
     }
 
-    pub fn type_after(
-        &self,
-        conn: &mut Connection,
-        typing: &Typing,
-        now: i64,
-    ) -> Result<(), Error> {
+    pub fn type_after(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
         let before = Chat::messages(conn, &self.chat.id, typing.n - 1)
             .last()
             .and_then(|one| one["n"].as_i64())
@@ -472,7 +461,7 @@ impl<'a> ChatSession<'a> {
         })
     }
 
-    fn type_stored(&self, conn: &mut Connection, typing: &Typing, now: i64) -> Result<(), Error> {
+    fn type_stored(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
         let chat = self.chat;
         let waiting = Ask::waiting(conn, &chat.id);
         if let Some(sent) =
@@ -483,7 +472,7 @@ impl<'a> ChatSession<'a> {
         self.type_in(conn, typing.n, &typing.typed, now).map(|_| ())
     }
 
-    fn said_why(&self, conn: &Connection, after: i64) -> bool {
+    fn said_why(&self, conn: &Db, after: i64) -> bool {
         Chat::messages(conn, &self.chat.id, after)
             .iter()
             .filter(|one| one["who"] == "app")
@@ -491,13 +480,13 @@ impl<'a> ChatSession<'a> {
             .any(|text| text.starts_with(NOT_STARTED) || text.starts_with(NOT_TAKEN))
     }
 
-    pub fn not_taken(conn: &mut Connection, id: &str, why: &dyn std::fmt::Display, now: i64) {
+    pub fn not_taken(conn: &mut Db, id: &str, why: &dyn std::fmt::Display, now: i64) {
         Chat::status(conn, id, &format!("{NOT_TAKEN}{why}"), now);
     }
 
     pub fn act(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         label: &str,
         action: &UserAction,
         now: i64,
@@ -514,13 +503,7 @@ impl<'a> ChatSession<'a> {
         self.type_in(conn, n, &action.line(), now)
     }
 
-    fn type_in(
-        &self,
-        conn: &mut Connection,
-        n: i64,
-        typed: &str,
-        now: i64,
-    ) -> Result<Vec<Value>, Error> {
+    fn type_in(&self, conn: &mut Db, n: i64, typed: &str, now: i64) -> Result<Vec<Value>, Error> {
         let chat = self.chat;
         let (record, in_prompt) = match self.ensure(conn, now) {
             Ok(found) => found,
@@ -550,13 +533,13 @@ impl<'a> ChatSession<'a> {
         Ok(Chat::messages(conn, &chat.id, n - 1))
     }
 
-    pub fn end(&self, conn: &mut Connection, why: &str, now: i64) -> Result<(), Error> {
+    pub fn end(&self, conn: &mut Db, why: &str, now: i64) -> Result<(), Error> {
         self.stopped(conn)?;
         Chat::status(conn, &self.chat.id, &Self::said(why), now);
         Ok(())
     }
 
-    fn stopped(&self, conn: &mut Connection) -> Result<(), Error> {
+    fn stopped(&self, conn: &mut Db) -> Result<(), Error> {
         let chat = self.chat;
         if let Some(record) = Self::live(conn, chat) {
             Record::set_state(conn, &record.id, Session::Ended)?;
@@ -607,7 +590,7 @@ impl<'a> ChatSession<'a> {
         marked["n"].as_i64()
     }
 
-    fn cut(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+    fn cut(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
         let id = &self.chat.id;
         let why = self
             .own_ended(conn)
@@ -639,7 +622,7 @@ impl<'a> ChatSession<'a> {
         })
     }
 
-    pub fn close(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+    pub fn close(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
         if self.chat.state == ENDED {
             return Ok(());
         }
@@ -647,7 +630,7 @@ impl<'a> ChatSession<'a> {
         Ok(Chat::set(conn, &self.chat.id, None, ENDED, "")?)
     }
 
-    pub fn stop(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+    pub fn stop(&self, conn: &mut Db, now: i64) -> Result<(), Error> {
         let chat = self.chat;
         let Some(record) = Self::live(conn, chat) else {
             return Ok(());
@@ -669,7 +652,7 @@ impl<'a> ChatSession<'a> {
         programs: &dyn Programs,
         claude: &dyn Provider,
         notifier: &dyn Notifier,
-        conn: &mut Connection,
+        conn: &mut Db,
         now: i64,
     ) {
         for chat in Chat::all(conn) {

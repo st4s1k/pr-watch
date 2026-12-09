@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
@@ -9,6 +8,7 @@ use prw_pr::engine::{pass_active, Ctx, PrivateHead, CARRIED};
 use prw_pr::items::DETAIL;
 use prw_pr::pictures::Pictures;
 use prw_pr::rangediff::{Compared, Span};
+use prw_store::check::Round;
 use prw_store::checkouts::Checkouts;
 use prw_store::keep;
 use prw_types::failure::Failure;

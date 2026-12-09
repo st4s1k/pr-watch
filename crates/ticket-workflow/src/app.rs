@@ -5,18 +5,19 @@ use crate::buildwords::BuildWait;
 use crate::buttonwords::ButtonWords;
 use prw_action::action::Action;
 use prw_action::wire::{self, Args};
-use prw_core::check::{Place, Round};
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_core::table::Registry;
 use prw_pr::check::{Check, Progress, Report, Said};
 use prw_pr::engine::{Answer, Ctx};
 use prw_pr::pictures::Pictures;
 use prw_pr::read::Repos;
 use prw_push::checkout::Press;
+use prw_store::check::{Place, Round};
 use prw_store::daily::Daily;
 use prw_store::keep;
-use prw_store::store::{Connection, Store};
+use prw_store::registry::Registry;
+use prw_store::store::{Db, Store};
+use prw_store::Role;
 use prw_switch::{OldFiles, Switch};
 use prw_tickets::ticket::Ticket;
 use prw_types::failure::{refused, usage, Failure, Reply};
@@ -47,8 +48,7 @@ use crate::windowwords::WindowWords;
 use crate::words::Words;
 
 pub struct App {
-    state_dir: StateDir,
-    store: Store,
+    pub(crate) state_dir: StateDir,
     registry: Arc<Registry>,
     adapters: Arc<AppAdapters>,
 }
@@ -93,7 +93,6 @@ impl App {
         prw_reviews::register(&mut registry);
         Self::register_steps(&mut registry, &adapters);
         App {
-            store: Store::of(&state_dir),
             state_dir,
             registry: Arc::new(registry),
             adapters,
@@ -258,15 +257,20 @@ impl App {
         &self.state_dir
     }
 
-    pub fn open(&self) -> Result<Connection, Failure> {
-        self.store.open().map_err(usage)
+    pub fn open(&self) -> Result<Db, Failure> {
+        match Store::process_role() {
+            Some(Role::App) => Store::open_app(&self.state_dir),
+            Some(role) => Store::open_cli(&self.state_dir, role),
+            None => Store::open_cli(&self.state_dir, Role::TicketWorkflow),
+        }
+        .map_err(usage)
     }
 
     pub fn registry(&self) -> &Registry {
         &self.registry
     }
 
-    pub fn ctx<'a>(&'a self, conn: &'a mut Connection) -> Ctx<'a> {
+    pub fn ctx<'a>(&'a self, conn: &'a mut Db) -> Ctx<'a> {
         Ctx::new(
             conn,
             &self.registry,

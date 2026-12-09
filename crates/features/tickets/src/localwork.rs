@@ -6,7 +6,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::launch::Launcher;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -136,7 +136,7 @@ impl LocalWork {
         Ok(Self { parts })
     }
 
-    pub(crate) fn clear(state_dir: &StateDir, conn: &Connection, key: &str) {
+    pub(crate) fn clear(state_dir: &StateDir, conn: &Db, key: &str) {
         let _ = std::fs::remove_file(Self::file(state_dir, key));
         let _ = keep::Keep::on(conn).note_del(NOTE, key);
     }
@@ -178,7 +178,7 @@ impl LocalWork {
         (!words.is_empty()).then(|| words.join("; "))
     }
 
-    pub(crate) fn waiting_skill(conn: &Connection, key: &str) -> Option<String> {
+    pub(crate) fn waiting_skill(conn: &Db, key: &str) -> Option<String> {
         let raw = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?;
         let kept: Value = serde_json::from_str(&raw).ok()?;
         kept["skill"]
@@ -209,7 +209,7 @@ impl LocalWork {
         items.join("|")
     }
 
-    fn note_blocks(conn: &Connection, key: &str, folder_state: &str) -> bool {
+    fn note_blocks(conn: &Db, key: &str, folder_state: &str) -> bool {
         let Some(raw) = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten() else {
             return false;
         };
@@ -228,7 +228,7 @@ impl LocalWork {
 
     pub(crate) fn start_all(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         rows: &[&Value],
         launcher: &dyn Launches,
     ) -> Vec<String> {

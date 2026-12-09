@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 
 const KIND: &str = keep::READ_FAILING;
@@ -14,7 +14,7 @@ impl<'a> Faillog<'a> {
         Faillog { repo }
     }
 
-    fn kept(&self, conn: &Connection) -> Option<(i64, i64, String)> {
+    fn kept(&self, conn: &Db) -> Option<(i64, i64, String)> {
         let text = keep::Keep::on(conn)
             .note_get(KIND, self.repo)
             .ok()
@@ -28,7 +28,7 @@ impl<'a> Faillog<'a> {
         clock::stamp(at)[11..16].to_string()
     }
 
-    pub fn failed(&self, conn: &mut Connection, why: &str, now: i64) -> Option<(String, bool)> {
+    pub fn failed(&self, conn: &mut Db, why: &str, now: i64) -> Option<(String, bool)> {
         let repo = self.repo;
         let _ = keep::Keep::on(conn).note_put(keep::READ_TRIED, repo, &now.to_string());
         let (since, said) = match self.kept(conn) {
@@ -52,7 +52,7 @@ impl<'a> Faillog<'a> {
         Some((line, said))
     }
 
-    pub fn worked(&self, conn: &mut Connection) -> Option<String> {
+    pub fn worked(&self, conn: &mut Db) -> Option<String> {
         let repo = self.repo;
         let (since, _, _) = self.kept(conn)?;
         let _ = keep::Keep::on(conn).note_del(KIND, repo);

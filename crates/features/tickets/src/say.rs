@@ -1,5 +1,5 @@
 use prw_core::state::State;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -68,7 +68,7 @@ impl OwnerLine<'_> {
             })
     }
 
-    fn finishing(conn: &Connection, key: &str, prs: &[Pr]) -> String {
+    fn finishing(conn: &Db, key: &str, prs: &[Pr]) -> String {
         let session = Ticket::of(conn, key)
             .sessions(conn)
             .into_iter()
@@ -80,7 +80,7 @@ impl OwnerLine<'_> {
         }
     }
 
-    fn moving(conn: &Connection, key: &str, step: Step) -> (String, bool) {
+    fn moving(conn: &Db, key: &str, step: Step) -> (String, bool) {
         let word = lowered(step.def().word);
         let Some(flag) = Moves::line(conn, key, Some(step)) else {
             return (format!("{word}."), step == Step::YourCall);
@@ -92,13 +92,13 @@ impl OwnerLine<'_> {
         )
     }
 
-    fn own_task_of(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
+    fn own_task_of(conn: &Db, key: &str, step: Option<&str>) -> Option<String> {
         matches!(step, Some("not_yours" | "moving_jira" | "done"))
             .then(|| Claims::own_task(conn, key))
             .flatten()
     }
 
-    pub fn of(&self, conn: &Connection) -> Value {
+    pub fn of(&self, conn: &Db) -> Value {
         let Self {
             state_dir,
             key,

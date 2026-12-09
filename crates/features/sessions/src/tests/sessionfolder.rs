@@ -253,7 +253,13 @@ fn a_failed_session_read_sweeps_no_folder() {
     let conn = prw_store::store::open(&state.db()).unwrap();
     let sid: prw_types::SessionId = "live-2".parse().unwrap();
     fs::create_dir_all(state.session_agents(&sid)).unwrap();
-    conn.execute("DROP TABLE sessions", []).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began) VALUES ('live-2', 'broken', '', '', '', '', '', 0, 'working', 0)",
+            [],
+        )
+    })
+    .unwrap();
 
     SessionFolder::sweep(&state, &conn);
 

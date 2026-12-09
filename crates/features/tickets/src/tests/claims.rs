@@ -150,7 +150,7 @@ mod own_task {
     use super::*;
     use prw_store::store;
 
-    fn kept_as(holder: Holder) -> Connection {
+    fn kept_as(holder: Holder) -> Db {
         let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
         let claim = Claim {
             holder,
@@ -169,7 +169,7 @@ mod own_task {
             why: "needs a DBA".into(),
         });
         let row = json!({"key": "ABC-101", "mine": true, "category": "indeterminate"});
-        let button = |conn: &Connection| {
+        let button = |conn: &Db| {
             crate::button::Button {
                 conn,
                 key: "ABC-101",
@@ -202,7 +202,7 @@ mod siblings {
     use prw_store::door::Call;
     use serde_json::json;
 
-    fn go(conn: &mut Connection, reg: &Registry, key: &str, events: &[&str]) {
+    fn go(conn: &mut Db, reg: &Registry, key: &str, events: &[&str]) {
         for event in events {
             Call {
                 tbl: crate::flow::TABLE,
@@ -226,7 +226,7 @@ mod siblings {
         json!({"key": key, "mine": true, "components": [], "parent": {"key": parent}})
     }
 
-    fn world() -> (std::path::PathBuf, StateDir, Connection, Registry) {
+    fn world() -> (std::path::PathBuf, StateDir, Db, Registry) {
         let path = std::env::temp_dir().join(format!("prw-claims-sib-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
@@ -400,6 +400,7 @@ mod siblings {
         assert_eq!(done_after.version, done_before.version);
         assert!(!done_after.parked);
         let refused: i64 = conn
+            .rx()
             .query_row("SELECT count(*) FROM moves WHERE refused = 1", [], |row| {
                 row.get(0)
             })
@@ -432,10 +433,10 @@ mod siblings {
                 &serde_json::to_string(&picture).unwrap(),
             )
             .unwrap();
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO states (tbl, key, state, version, since, by, why, owner_job) VALUES (?1, ?2, 'fixing', 1, 1000000, 'app', 'finding', 'fix-1')",
-            rusqlite::params![prw_pr::engine::PR, "orders#167"],
-        )
+            prw_store::store::params![prw_pr::engine::PR, "orders#167"],
+        ))
         .unwrap();
 
         let sessions = MockSessions::new();
@@ -489,7 +490,7 @@ mod own_and_give_back {
 
     const T0: i64 = 1_762_074_000;
 
-    fn env(name: &str, rows: &Value) -> (PathBuf, StateDir, Connection, Registry) {
+    fn env(name: &str, rows: &Value) -> (PathBuf, StateDir, Db, Registry) {
         let path =
             std::env::temp_dir().join(format!("prw-claims-gb-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
@@ -511,7 +512,7 @@ mod own_and_give_back {
         (path, dir, conn, reg)
     }
 
-    fn plan_ticket(conn: &mut Connection, reg: &Registry, key: &str) {
+    fn plan_ticket(conn: &mut Db, reg: &Registry, key: &str) {
         for (event, by) in [("read", "you"), ("plan", "session:p")] {
             Call {
                 tbl: TABLE,
@@ -527,14 +528,7 @@ mod own_and_give_back {
         }
     }
 
-    fn put_pr(
-        conn: &Connection,
-        pr_key: &str,
-        ticket: &str,
-        mine: bool,
-        author: &str,
-        merged: bool,
-    ) {
+    fn put_pr(conn: &Db, pr_key: &str, ticket: &str, mine: bool, author: &str, merged: bool) {
         let picture = Picture {
             mine,
             author: author.into(),
@@ -799,9 +793,9 @@ mod own_and_give_back {
         let state = Kept::read(&conn, TABLE, "PRJ-2121").unwrap().unwrap();
         assert_eq!(state.state, "pr");
         let by: String = conn
-            .query_row(
+            .rx().query_row(
                 "SELECT by FROM moves WHERE tbl = ?1 AND key = ?2 AND event = 'pr_opened' AND refused = 0",
-                rusqlite::params![TABLE, "PRJ-2121"],
+                prw_store::store::params![TABLE, "PRJ-2121"],
                 |row| row.get(0),
             )
             .unwrap();
@@ -899,10 +893,12 @@ mod own_and_give_back {
             ..Record::new(ended_id)
         };
         Record::claim(&mut conn, &ended, false).unwrap();
-        conn.execute(
-            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
-            ["PRJ-2121-orders-plan"],
-        )
+        conn.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+                ["PRJ-2121-orders-plan"],
+            )
+        })
         .unwrap();
 
         let mut sessions = MockSessions::new();

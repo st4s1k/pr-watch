@@ -12,7 +12,7 @@ use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use prw_store::fable::{self, Fable};
 use prw_store::pass::PassEvent;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::clock::{self, Civil};
 use prw_types::failure::Failure;
@@ -44,7 +44,7 @@ impl PlanLimit {
         cli.provider().info().log_source(SOURCE)
     }
 
-    pub fn until(conn: &Connection, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
+    pub fn until(conn: &Db, cli: Cli, now: i64) -> Result<Option<i64>, Failure> {
         let keep = keep::Keep::on(conn);
         let kept = keep.note_get(HOLD, cli.word())?.or_else(|| {
             cli.provider()
@@ -58,7 +58,7 @@ impl PlanLimit {
             .filter(|until| *until > now))
     }
 
-    pub fn stopped_until(conn: &Connection, key: &str) -> Option<i64> {
+    pub fn stopped_until(conn: &Db, key: &str) -> Option<i64> {
         keep::Keep::on(conn)
             .note_get(STOPPED, key)
             .ok()
@@ -66,7 +66,7 @@ impl PlanLimit {
             .and_then(|text| text.parse().ok())
     }
 
-    pub fn forget(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn forget(conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(STOPPED, key)
     }
 

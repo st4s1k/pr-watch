@@ -1,5 +1,5 @@
 use mockall::predicate::eq;
-use prw_core::table::Registry;
+use prw_store::registry::Registry;
 
 use super::{Switch, TIME, TMUX};
 use crate::world::World;

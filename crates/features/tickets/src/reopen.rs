@@ -1,5 +1,6 @@
-use prw_core::table::{Registry, Who};
-use prw_store::store::Connection;
+use prw_core::table::Who;
+use prw_store::registry::Registry;
+use prw_store::store::{AsRx, Db};
 use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;
@@ -35,7 +36,7 @@ impl Reopen<'_> {
         })
     }
 
-    pub fn waits(&self, conn: &Connection) -> bool {
+    pub fn waits(&self, conn: &Db) -> bool {
         let key = self.key;
         let ticket = Ticket::of(conn, key);
         ticket.step() == Some(Step::Plan)
@@ -46,11 +47,11 @@ impl Reopen<'_> {
             && ticket.sessions(conn).is_empty()
     }
 
-    pub fn fixing(conn: &Connection, key: &str) -> bool {
+    pub fn fixing(conn: &impl AsRx, key: &str) -> bool {
         Work::of(conn, key).is_some_and(|work| !work.branch.is_empty())
     }
 
-    pub fn restart(&self, conn: &mut Connection) -> Result<(), Error> {
+    pub fn restart(&self, conn: &mut Db) -> Result<(), Error> {
         let key = self.key;
         LocalWork::clear(self.state_dir, conn, key);
         Steps::undone(conn, key)?;
@@ -67,7 +68,7 @@ impl Reopen<'_> {
 
     pub fn back(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         reg: &Registry,
         who: Who,
         why: &str,
@@ -82,13 +83,13 @@ impl Reopen<'_> {
         self.restart(conn)
     }
 
-    fn free(&self, conn: &Connection) -> Result<(), Error> {
+    fn free(&self, conn: &Db) -> Result<(), Error> {
         let key = self.key;
         let on_it = Claims::held(conn, key).or_else(|| Ticket::of(conn, key).on_it_now(conn));
         on_it.map_or(Ok(()), |line| Err(Error::Refused(line)))
     }
 
-    pub fn start(&self, conn: &mut Connection, run: &TicketRun<'_>) -> Result<String, Error> {
+    pub fn start(&self, conn: &mut Db, run: &TicketRun<'_>) -> Result<String, Error> {
         let (state_dir, key) = (self.state_dir, self.key);
         self.free(conn)?;
         let ticket = Ticket::of(conn, key);
@@ -124,7 +125,7 @@ impl Reopen<'_> {
 
     pub fn asked(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         reg: &Registry,
         run: &TicketRun<'_>,
         now: i64,
@@ -136,7 +137,7 @@ impl Reopen<'_> {
         self.start(conn, run)
     }
 
-    pub(crate) fn delivered(conn: &Connection, ticket: &Ticket) -> bool {
+    pub(crate) fn delivered(conn: &impl AsRx, ticket: &Ticket) -> bool {
         match ticket.step() {
             Some(step) => step == Step::Done,
             None => Pr::delivered(conn, ticket.key()),

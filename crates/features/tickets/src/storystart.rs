@@ -9,9 +9,10 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::state::State;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -81,7 +82,7 @@ impl StoryStart<'_> {
 
     pub fn start(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         version: &Value,
         full: Option<bool>,
@@ -117,7 +118,7 @@ impl StoryStart<'_> {
         Ok(said)
     }
 
-    pub fn stop(&self, conn: &mut Connection, key: &str, version: &Value) -> Result<String, Error> {
+    pub fn stop(&self, conn: &mut Db, key: &str, version: &Value) -> Result<String, Error> {
         let Self { reg, now, .. } = *self;
         let run = self.runner();
         let data = Read::kept(conn);
@@ -144,12 +145,7 @@ impl StoryStart<'_> {
         Ok(format!("{key}: stopped, {stopped} subtask(s)"))
     }
 
-    pub fn build_it(
-        &self,
-        conn: &mut Connection,
-        key: &str,
-        version: &Value,
-    ) -> Result<String, Error> {
+    pub fn build_it(&self, conn: &mut Db, key: &str, version: &Value) -> Result<String, Error> {
         let Self { reg, now, .. } = *self;
         let ticket = Ticket::of(conn, key);
         if !ticket.takes(reg, event::StepEvent::BuildIt, Who::You) {
@@ -164,7 +160,7 @@ impl StoryStart<'_> {
     }
 
     pub(crate) fn shown(
-        conn: &Connection,
+        conn: &Db,
         rows: &[&Value],
         steps: &HashMap<String, Ticket>,
         needs: &Needs,

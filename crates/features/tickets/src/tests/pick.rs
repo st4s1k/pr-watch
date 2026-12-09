@@ -144,7 +144,7 @@ fn setup_work_env(
 ) -> (
     std::path::PathBuf,
     prw_types::statedir::StateDir,
-    prw_store::store::Connection,
+    prw_store::store::Db,
 ) {
     let path = std::env::temp_dir().join(format!("prw-pick-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);

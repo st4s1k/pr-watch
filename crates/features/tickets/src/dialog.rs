@@ -7,7 +7,7 @@ use prw_core::cli::Cli;
 use prw_core::log;
 use prw_core::sessions::Sessions;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 use crate::ticket::Ticket;
@@ -83,7 +83,7 @@ impl Dialog {
         Self::open_in_entries(log.tail_entries(TAIL))
     }
 
-    fn from_note(conn: &Connection, session_id: &str) -> Option<Self> {
+    fn from_note(conn: &Db, session_id: &str) -> Option<Self> {
         let raw = keep::Keep::on(conn)
             .note_get(prw_sessions::event::ASKING, session_id)
             .ok()
@@ -93,7 +93,7 @@ impl Dialog {
         Self::from_ask(id, &parsed["args"])
     }
 
-    fn clicked(conn: &Connection, key: &str, id: &str) -> usize {
+    fn clicked(conn: &Db, key: &str, id: &str) -> usize {
         let kept = keep::Keep::on(conn).note_get(NOTE, key).ok().flatten();
         kept.as_deref()
             .and_then(|text| text.split_once('\t'))
@@ -102,7 +102,7 @@ impl Dialog {
             .unwrap_or(0)
     }
 
-    pub fn of(conn: &Connection, key: &str) -> Option<Value> {
+    pub fn of(conn: &Db, key: &str) -> Option<Value> {
         let ticket = Ticket::of(conn, key);
         let session = ticket.last_session(conn)?;
         ticket
@@ -143,7 +143,7 @@ impl Dialog {
 
     pub fn choose(
         sessions: &dyn Sessions,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         asked: &Value,
     ) -> Result<String, Error> {

@@ -159,9 +159,9 @@ mod jira_time {
         w.s.prw(&["errors", "--json"]).json()["errors"].to_string()
     }
 
-    fn db(w: &World) -> rusqlite::Connection {
+    fn db(w: &World) -> prw_store::store::Db {
         w.s.prw(&["state", "list", "pr", "--json"]);
-        rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap()
+        prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap()
     }
 
     #[test]
@@ -200,10 +200,12 @@ mod jira_time {
             let what = format!("{ticket}: its time in Jira failed");
             let run = w.s.prw(&["report", &what]);
             assert_eq!(run.code, 0, "{}", run.err);
-            let named = db(&w).execute(
-                "update errors set source = ?1 where source = 'report'",
-                [&source],
-            );
+            let named = db(&w).write(|tx| {
+                tx.exec(
+                    "update errors set source = ?1 where source = 'report'",
+                    [&source],
+                )
+            });
             assert_eq!(named.unwrap(), 1);
             id
         });
@@ -216,6 +218,7 @@ mod jira_time {
             .collect();
         assert_eq!(times, vec![("PRJ-2".to_string(), 900); 2]);
         let open: i64 = db(&w)
+            .rx()
             .query_row(
                 "select count(*) from errors where recovered_at is null",
                 [],
@@ -359,18 +362,22 @@ mod jira_time {
         let id = start(&w, "f", "fix", "PRJ-1843", Some("167"));
         let conn = db(&w);
         for (pr, ticket) in [("orders#167", "PRJ-1843"), ("orders#168", "PRJ-1844")] {
-            conn.execute(
-                "INSERT INTO pictures (tbl, key, at, facts) VALUES ('pr', ?1, 0, ?2)",
-                rusqlite::params![pr, json!({"key": pr, "ticket": ticket}).to_string()],
-            )
+            conn.write(|tx| {
+                tx.exec(
+                    "INSERT INTO pictures (tbl, key, at, facts) VALUES ('pr', ?1, 0, ?2)",
+                    prw_store::store::params![pr, json!({"key": pr, "ticket": ticket}).to_string()],
+                )
+            })
             .unwrap();
-            conn.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
-                rusqlite::params![
-                    format!("note:pushed:{pr}"),
-                    json!({"sha": "abc", "ids": [], "own": id}).to_string()
-                ],
-            )
+            conn.write(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    prw_store::store::params![
+                        format!("note:pushed:{pr}"),
+                        json!({"sha": "abc", "ids": [], "own": id}).to_string()
+                    ],
+                )
+            })
             .unwrap();
         }
         log_at(&w, &id, &["10:00", "10:05", "10:30", "10:40"]);
@@ -456,6 +463,7 @@ mod jira_time {
         w.sheet();
         assert_eq!(logged(&jira), []);
         let marks: String = db(&w)
+            .rx()
             .query_row(
                 "select value from serve where name like 'note:worklog:%'",
                 [],
@@ -1065,8 +1073,9 @@ mod jira_words {
             serde_json::from_str::<Value>(&last.body).unwrap()["parentId"],
             70
         );
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let kept: i64 = db
+            .rx()
             .query_row(
                 "SELECT count(*) FROM serve WHERE name = 'note:jira-own:PRJ-1 77'",
                 [],
@@ -1556,12 +1565,14 @@ mod act_jira_qa {
 
     fn keep_read(s: &Sandbox, rows: &[Value]) {
         s.prw(&["state", "list", "pr", "--json"]);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let read = json!({"rows": rows, "family": []});
-        db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
-            [read.to_string()],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
+                [read.to_string()],
+            )
+        })
         .unwrap();
     }
 

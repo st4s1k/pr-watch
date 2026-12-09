@@ -430,12 +430,12 @@ fn the_panel_line_leaves_your_turn_to_its_tile() {
 #[test]
 fn the_counts_agree() {
     use prw_core::githost::MockGitHost;
-    use prw_core::table::Registry;
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::event::PrEvent;
     use prw_pr::picture::{Picture, Review};
     use prw_pr::pr::Pr;
     use prw_pr::request::PullRequest;
+    use prw_store::registry::Registry;
     use prw_store::{keep, store};
 
     let dir = std::env::temp_dir().join(format!("prw-cards-counts-{}", std::process::id()));
@@ -454,7 +454,7 @@ fn the_counts_agree() {
     let now_ts = now();
     let head = "a".repeat(40);
 
-    let seed = |conn: &mut prw_store::store::Connection, key: &str, mut pic: Picture| {
+    let seed = |conn: &mut prw_store::store::Db, key: &str, mut pic: Picture| {
         pic.key = key.into();
         pic.mine = false;
         keep::Keep::on(conn)
@@ -465,8 +465,8 @@ fn the_counts_agree() {
             state_dir: &state_dir,
             reg: &reg,
             now: now_ts,
-            auto_work: prw_core::check::AutoWork::default(),
-            auto_branch: prw_core::check::AutoBranch::default(),
+            auto_work: prw_store::check::AutoWork::default(),
+            auto_branch: prw_store::check::AutoBranch::default(),
         };
         PullRequest::first_seen(&mut ctx, key, PrEvent::SeenDraft, Pr::Draft).unwrap();
         let loaded = PullRequest::load(&ctx, key).unwrap();

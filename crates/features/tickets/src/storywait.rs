@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -36,7 +36,7 @@ fn short(sha: &str) -> &str {
 impl Wait {
     pub(crate) fn of(
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         reads: Option<&dyn GitHost>,
         read: &Value,
         key: &str,

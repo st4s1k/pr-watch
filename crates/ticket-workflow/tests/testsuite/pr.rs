@@ -292,17 +292,19 @@ mod pr_edit {
         );
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         for (id, kind, key, pr) in [
             (build_id(), "build", "ORD-5", "orders#168"),
             (fix_id(), "fix", "ORD-5", "orders#168"),
             (other_id(), "build", "ORD-9", "orders#190"),
         ] {
-            db.execute(
-                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
              VALUES (?1, ?2, ?3, ?4, '', '', '', 1, 'running')",
-                [id, kind, key, pr],
-            )
+                    [id, kind, key, pr],
+                )
+            })
             .unwrap();
         }
         s
@@ -537,13 +539,15 @@ mod pr_edit {
     #[test]
     fn a_pr_of_the_sessions_ticket_is_edited_but_one_of_a_longer_key_is_not() {
         let s = world("[]");
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute("UPDATE sessions SET pr = '' WHERE id = ?1", [build_id()])
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec("UPDATE sessions SET pr = '' WHERE id = ?1", [build_id()]))
             .unwrap();
-        db.execute(
-            "UPDATE sessions SET pr = '', key = 'ORD-50' WHERE id = ?1",
-            [other_id()],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET pr = '', key = 'ORD-50' WHERE id = ?1",
+                [other_id()],
+            )
+        })
         .unwrap();
         let run = ask(&s, build_id(), &["--title", "ORD-5 New"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -555,8 +559,9 @@ mod pr_edit {
     fn a_build_sessions_edit_leaves_no_note_for_a_fix_sessions_description_reply() {
         let s = world("[]");
         assert_eq!(ask(&s, build_id(), &["--title", "ORD-5 New"]).code, 0);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let notes: i64 = db
+            .rx()
             .query_row(
                 "SELECT count(*) FROM serve WHERE name LIKE 'note:description_edited:%'",
                 [],
@@ -627,11 +632,13 @@ mod pr_reopened {
         let s = world();
         let remote = remote(&s);
         send(&s, &[picture(&remote.head, &json!({}))]);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO items (pr, item, kind) VALUES (?1, 'f1', 'finding')",
-            [KEY],
-        )
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO items (pr, item, kind) VALUES (?1, 'f1', 'finding')",
+                [KEY],
+            )
+        })
         .unwrap();
         for (event, by) in [("found", "app"), ("your_call", "you")] {
             let moved = s.prw(&["state", "move", "item", "orders#167/f1", event, "--by", by]);
@@ -1305,10 +1312,10 @@ mod pr_type {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use prw_core::table::Registry;
     use prw_pr::engine::Ctx;
     use prw_pr::pr::Pr;
     use prw_pr::request::PullRequest;
+    use prw_store::registry::Registry;
     use prw_store::store;
     use prw_types::statedir::StateDir;
     use serde_json::json;
@@ -1344,11 +1351,11 @@ mod pr_type {
             state_dir: &state_dir,
             reg: &reg,
             now: 0,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

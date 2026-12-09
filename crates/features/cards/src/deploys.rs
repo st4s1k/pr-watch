@@ -4,7 +4,7 @@ use prw_core::environment::Environment;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_store::memory::Memory;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::reponame::RepoName;
 use prw_types::reposlug::RepoSlug;
@@ -55,7 +55,7 @@ impl FileRead {
 }
 
 impl Deploys {
-    pub fn of(conn: &Connection) -> Deploys {
+    pub fn of(conn: &Db) -> Deploys {
         let kept = Memory::on(conn).get(KEY).ok().flatten();
         let value = kept
             .and_then(|text| serde_json::from_str(&text).ok())
@@ -63,7 +63,7 @@ impl Deploys {
         Deploys(value)
     }
 
-    pub fn keep(&self, conn: &Connection, now: i64) -> Result<(), Failure> {
+    pub fn keep(&self, conn: &Db, now: i64) -> Result<(), Failure> {
         let text = self.0.to_string();
         if Memory::on(conn).get(KEY)?.as_deref() == Some(text.as_str()) {
             return Ok(());

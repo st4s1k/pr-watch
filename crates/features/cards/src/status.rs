@@ -1,11 +1,12 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
-use prw_core::table::{Owner, Registry};
+use prw_core::table::Owner;
 use prw_pr::picture::Picture;
 use prw_pr::pr::def;
 use prw_settings::actions::interval_text;
 use prw_settings::file::ConfigFile;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::clock;
 use prw_types::failure::Failure;
@@ -46,7 +47,7 @@ struct Timeline;
 
 impl Timeline {
     fn of(
-        conn: &Connection,
+        conn: &Db,
         reg: &Registry,
         cards: &[Card],
         watched: &[prw_types::settings::Repo],
@@ -101,7 +102,7 @@ impl<'a> Shown<'a> {
     }
 
     fn steps(
-        conn: &Connection,
+        conn: &Db,
         reg: &Registry,
         ticket: Option<&prw_types::TicketKey>,
     ) -> Result<Vec<Value>, Failure> {
@@ -250,16 +251,12 @@ fn host_of(host: &str) -> &str {
 
 pub struct Status<'a> {
     state_dir: &'a StateDir,
-    conn: &'a prw_store::store::Connection,
+    conn: &'a prw_store::store::Db,
     reg: &'a Registry,
 }
 
 impl<'a> Status<'a> {
-    pub fn of(
-        state_dir: &'a StateDir,
-        conn: &'a prw_store::store::Connection,
-        reg: &'a Registry,
-    ) -> Self {
+    pub fn of(state_dir: &'a StateDir, conn: &'a prw_store::store::Db, reg: &'a Registry) -> Self {
         Self {
             state_dir,
             conn,

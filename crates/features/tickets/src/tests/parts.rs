@@ -7,15 +7,15 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 
 use super::*;
 use crate::flow::TABLE;
 use crate::step::Step;
 
-fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Connection, Registry) {
+fn setup(name: &str, events: &[&str]) -> (PathBuf, StateDir, Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-parts-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();

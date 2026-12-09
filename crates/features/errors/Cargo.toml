@@ -13,7 +13,6 @@ workspace = true
 prw-core.workspace = true
 prw-store.workspace = true
 prw-types.workspace = true
-rusqlite.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

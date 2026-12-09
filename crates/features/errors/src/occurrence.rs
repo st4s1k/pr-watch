@@ -1,7 +1,6 @@
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, params, AsRx, SqlResult};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use rusqlite::params;
 use serde_json::{json, Value};
 
 use crate::Error;
@@ -18,33 +17,35 @@ pub struct Occurrence {
 }
 
 impl Occurrence {
-    pub fn history(conn: &Connection, after: i64, limit: usize) -> Result<Vec<Occurrence>, Error> {
-        let mut statement = conn
-            .prepare("SELECT id, at, error_id, source, severity, repo, message, detail FROM error_history WHERE id > ?1 ORDER BY id LIMIT ?2")?;
-        let rows = statement.query_map(
-            params![after, i64::try_from(limit).unwrap_or(i64::MAX)],
-            |row| {
-                Ok(Occurrence {
-                    n: row.get(0)?,
-                    at: row.get(1)?,
-                    id: row.get(2)?,
-                    source: row.get(3)?,
-                    severity: row.get(4)?,
-                    repo: row.get(5)?,
-                    message: row.get(6)?,
-                    detail: row.get(7)?,
-                })
-            },
-        )?;
-        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    pub fn history(conn: &impl AsRx, after: i64, limit: usize) -> Result<Vec<Occurrence>, Error> {
+        conn.as_rx()
+            .query_map(
+                "SELECT id, at, error_id, source, severity, repo, message, detail FROM error_history WHERE id > ?1 ORDER BY id LIMIT ?2",
+                params![after, i64::try_from(limit).unwrap_or(i64::MAX)],
+                |row| {
+                    Ok(Occurrence {
+                        n: row.get(0)?,
+                        at: row.get(1)?,
+                        id: row.get(2)?,
+                        source: row.get(3)?,
+                        severity: row.get(4)?,
+                        repo: row.get(5)?,
+                        message: row.get(6)?,
+                        detail: row.get(7)?,
+                    })
+                },
+            )
+            .map_err(Error::from)
     }
 
     pub fn forget_old(state_dir: &StateDir, days: u32) {
         if let Ok(conn) = store::open(&state_dir.db()) {
-            let _ = conn.execute(
-                "DELETE FROM error_history WHERE at < ?1",
-                [clock::now() - i64::from(days) * clock::DAY],
-            );
+            let _ = conn.write(|tx| -> SqlResult<_> {
+                tx.exec(
+                    "DELETE FROM error_history WHERE at < ?1",
+                    [clock::now() - i64::from(days) * clock::DAY],
+                )
+            });
         }
     }
 

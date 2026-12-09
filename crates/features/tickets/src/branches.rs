@@ -4,7 +4,7 @@ use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_errors::{Message, Report};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
@@ -48,7 +48,7 @@ impl Branches<'_> {
         Ok(found)
     }
 
-    pub fn kept(conn: &Connection) -> Value {
+    pub fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
             .note_get(NOTE, "all")
             .ok()
@@ -57,7 +57,7 @@ impl Branches<'_> {
             .unwrap_or_else(|| json!({}))
     }
 
-    pub fn kept_for(conn: &Connection, key: &str) -> Vec<String> {
+    pub fn kept_for(conn: &Db, key: &str) -> Vec<String> {
         Self::kept(conn)[key]
             .as_array()
             .into_iter()
@@ -66,7 +66,7 @@ impl Branches<'_> {
             .collect()
     }
 
-    pub fn look(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+    pub fn look(&self, conn: &mut Db, data: &Value) -> Vec<String> {
         let state_dir = self.state_dir;
         let keys: Vec<&str> = read::all(data)
             .into_iter()

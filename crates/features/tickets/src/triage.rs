@@ -14,7 +14,7 @@ use prw_core::turn::Turn;
 use prw_errors::Report;
 use prw_jira::Filing;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
 use serde_json::{json, Value};
@@ -139,7 +139,7 @@ fn said(key: &str, answer: &Value) -> String {
 pub struct Triage;
 
 impl Triage {
-    fn kept(conn: &Connection) -> Value {
+    fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
             .ok()
@@ -148,7 +148,7 @@ impl Triage {
             .unwrap_or_else(|| json!({}))
     }
 
-    pub fn after(conn: &Connection) -> HashMap<String, Vec<String>> {
+    pub fn after(conn: &Db) -> HashMap<String, Vec<String>> {
         Self::kept(conn)
             .as_object()
             .into_iter()
@@ -165,11 +165,11 @@ impl Triage {
             .collect()
     }
 
-    fn put(conn: &mut Connection, answers: &Value) {
+    fn put(conn: &mut Db, answers: &Value) {
         let _ = keep::Keep::on(conn).serve_put(KEY, &answers.to_string());
     }
 
-    fn untouched<'a>(conn: &Connection, rows: &[&'a Value]) -> Vec<Story<'a>> {
+    fn untouched<'a>(conn: &Db, rows: &[&'a Value]) -> Vec<Story<'a>> {
         let steps = Ticket::with_steps(conn, rows);
         let nobody = |row: &Value| {
             let one = key(row);
@@ -199,7 +199,7 @@ impl Triage {
 
     fn sort(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         claude: &dyn Provider,
         story: &Story,
         due: &[&Value],
@@ -262,7 +262,7 @@ impl Triage {
     }
 
     fn assign(
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         data: &Value,
         now: i64,
@@ -300,7 +300,7 @@ impl Triage {
 
     pub fn follow(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         claude: &dyn Provider,
         notifier: &dyn Notifier,
@@ -352,7 +352,7 @@ impl Triage {
         lines
     }
 
-    pub fn words(conn: &Connection, data: &Value) -> HashMap<String, String> {
+    pub fn words(conn: &Db, data: &Value) -> HashMap<String, String> {
         let answers = Self::kept(conn);
         let rows = read::all(data);
         let mut shown = HashMap::new();

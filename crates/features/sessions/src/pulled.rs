@@ -2,7 +2,7 @@ use std::path::Path;
 
 use prw_core::git::Git;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::SessionId;
 use serde_json::Value;
 
@@ -21,7 +21,7 @@ impl Pulled<'_> {
         self.git.is_ancestor(Path::new(self.folder), sha, "HEAD")
     }
 
-    pub fn note(&self, conn: &mut Connection, prs: &[OpenPr]) -> String {
+    pub fn note(&self, conn: &mut Db, prs: &[OpenPr]) -> String {
         let session = self.session;
         let Some(branch) = self.git.current_branch(Path::new(self.folder)) else {
             return String::new();

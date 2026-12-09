@@ -3,7 +3,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -97,7 +97,7 @@ impl<'a> Hold<'a> {
 
     fn periods(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         now: i64,
         kind: &str,
         passes: &Passes,
@@ -127,7 +127,7 @@ impl<'a> Hold<'a> {
     }
 
     fn budget_hold(
-        conn: &mut Connection,
+        conn: &mut Db,
         limits: &Limits,
         week: &Period,
         now: i64,
@@ -169,7 +169,7 @@ impl<'a> Hold<'a> {
 
     fn decide(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         kind: &str,
         now: i64,
         passes: &Passes,
@@ -212,7 +212,7 @@ impl<'a> Hold<'a> {
 
     pub fn check(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         kind: &str,
         now: i64,
         passes: &[Pass],
@@ -236,7 +236,7 @@ impl<'a> Hold<'a> {
         Ok(answer)
     }
 
-    fn tell(&self, conn: &mut Connection, held: &Held, now: i64) -> Result<(), Failure> {
+    fn tell(&self, conn: &mut Db, held: &Held, now: i64) -> Result<(), Failure> {
         let day = clock::day(now);
         if TOLD_DAY.get(conn)? == json!(day) {
             return Ok(());

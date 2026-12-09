@@ -12,7 +12,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::PR;
 use prw_pr::reread::Reread;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, SessionId};
@@ -96,7 +96,7 @@ pub struct Judge<'a> {
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
-    pub conn: &'a mut Connection,
+    pub conn: &'a mut Db,
 }
 
 impl Judge<'_> {
@@ -104,7 +104,7 @@ impl Judge<'_> {
         Self::looks_of(self.conn, id, now)
     }
 
-    fn looks_of(conn: &Connection, id: &str, now: i64) -> Vec<i64> {
+    fn looks_of(conn: &Db, id: &str, now: i64) -> Vec<i64> {
         let kept: Vec<i64> = keep::Keep::on(conn)
             .note_get(LOOKS, id)
             .ok()
@@ -114,7 +114,7 @@ impl Judge<'_> {
         kept.into_iter().filter(|at| now - at < WINDOW).collect()
     }
 
-    pub fn spent(conn: &Connection, id: &str, now: i64) -> bool {
+    pub fn spent(conn: &Db, id: &str, now: i64) -> bool {
         Self::looks_of(conn, id, now).len() >= LIMIT
     }
 
@@ -122,7 +122,7 @@ impl Judge<'_> {
         format!("{LIMIT} times in {} hours", WINDOW / 3600)
     }
 
-    pub fn watching(conn: &Connection, key: &str) -> bool {
+    pub fn watching(conn: &Db, key: &str) -> bool {
         Record::live(conn).is_ok_and(|live| {
             live.iter()
                 .any(|one| one.kind == Kind::Watch && one.key.to_string() == key)

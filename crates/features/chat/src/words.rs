@@ -1,6 +1,6 @@
 use prw_action::action::{ChatPost, ChatTool, Parsed};
 use prw_store::chat::{Chat, ENDED};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde_json::{json, Map, Value};
@@ -81,12 +81,7 @@ impl<'a> ChatWord<'a> {
         out
     }
 
-    fn widget(
-        &self,
-        conn: &mut Connection,
-        chat: &Chat,
-        text: Option<&str>,
-    ) -> Result<String, Failure> {
+    fn widget(&self, conn: &mut Db, chat: &Chat, text: Option<&str>) -> Result<String, Failure> {
         if self.flags.catalog {
             return Widget::catalog();
         }
@@ -118,7 +113,7 @@ impl<'a> ChatWord<'a> {
         Ok(Some(json!({"pr": key.to_string(), "since": self.now})))
     }
 
-    pub fn run(&self, conn: &mut Connection, said: Parsed<ChatPost>) -> Result<String, Failure> {
+    pub fn run(&self, conn: &mut Db, said: Parsed<ChatPost>) -> Result<String, Failure> {
         let (me, now) = (self.me, self.now);
         let ChatPost {
             chat: id,

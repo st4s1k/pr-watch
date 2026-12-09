@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::config::Settings;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::prs::Pr;
@@ -16,7 +16,7 @@ pub struct AutoFix<'a> {
 }
 
 impl AutoFix<'_> {
-    fn own(conn: &Connection, key: &str) -> Option<bool> {
+    fn own(conn: &Db, key: &str) -> Option<bool> {
         match keep::Keep::on(conn)
             .note_get(NOTE, key)
             .ok()
@@ -33,13 +33,13 @@ impl AutoFix<'_> {
         Settings::of(self.state_dir).setting("tickets")["auto_full"] == true
     }
 
-    pub fn chosen(&self, conn: &Connection, key: &str) -> bool {
+    pub fn chosen(&self, conn: &Db, key: &str) -> bool {
         Self::own(conn, key).unwrap_or_else(|| self.top())
     }
 
     pub fn start_choice(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         picked: Option<bool>,
     ) -> Result<(), Error> {
@@ -49,7 +49,7 @@ impl AutoFix<'_> {
         }
     }
 
-    pub fn flip(conn: &mut Connection, key: &str, on: bool) -> Result<String, Error> {
+    pub fn flip(conn: &mut Db, key: &str, on: bool) -> Result<String, Error> {
         if Work::of(conn, key).is_none() {
             return Err(Error::Refused(format!(
                 "no session of PR Watch's is on {key}"
@@ -75,7 +75,7 @@ impl AutoFix<'_> {
         ))
     }
 
-    fn top_flipped(&self, conn: &mut Connection) -> Vec<String> {
+    fn top_flipped(&self, conn: &mut Db) -> Vec<String> {
         let on = self.top();
         let word = if on { "on" } else { "off" };
         let before = keep::Keep::on(conn).note_get(TOP, "all").ok().flatten();
@@ -106,7 +106,7 @@ impl AutoFix<'_> {
         lines
     }
 
-    pub fn switches(&self, conn: &mut Connection) -> Vec<String> {
+    pub fn switches(&self, conn: &mut Db) -> Vec<String> {
         let mut lines = self.top_flipped(conn);
         for (ticket, prs) in Pr::by_ticket(conn) {
             if Work::of(conn, &ticket).is_none() {

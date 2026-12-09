@@ -3,7 +3,7 @@ use prw_core::config::Settings;
 use prw_core::filelock::FileLock;
 use prw_core::sessions::Sessions;
 use prw_sessions::sender::Sender;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -142,7 +142,7 @@ impl Press {
         })
     }
 
-    pub fn flips(conn: &Connection, button: &Button) -> bool {
+    pub fn flips(conn: &Db, button: &Button) -> bool {
         let Button::Fix(button) = button else {
             return false;
         };

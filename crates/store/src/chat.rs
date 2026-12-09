@@ -1,11 +1,9 @@
-use rusqlite::{params, OptionalExtension, Row};
-use serde_json::{json, Value};
-use std::fmt::Write as _;
-
-use crate::store::{Connection, Store};
+use crate::store::{params, AsRx, Db, Row, SqlResult};
 use crate::ChatError;
 use prw_types::chatid::ChatId;
 use prw_types::clock;
+use serde_json::{json, Value};
+use std::fmt::Write as _;
 
 pub const ENDED: &str = "ended";
 pub const CHAT: &str = "Chat";
@@ -29,7 +27,7 @@ pub struct Chat {
 const COLUMNS: &str =
     "id, spec, args, session, state, hold, at, last, seen, model, effort, restart";
 
-fn read(row: &Row) -> rusqlite::Result<Chat> {
+fn read(row: &Row) -> SqlResult<Chat> {
     let args: String = row.get(2)?;
     Ok(Chat {
         id: row.get(0)?,
@@ -48,26 +46,25 @@ fn read(row: &Row) -> rusqlite::Result<Chat> {
 }
 
 impl Chat {
-    pub fn get(conn: &Connection, id: &str) -> Option<Chat> {
+    pub fn get(conn: &impl AsRx, id: &str) -> Option<Chat> {
         ChatId::parse(id)?;
-        conn.query_row(
-            &format!("SELECT {COLUMNS} FROM chats WHERE id = ?1"),
-            [id],
-            read,
-        )
-        .optional()
-        .ok()
-        .flatten()
+        conn.as_rx()
+            .query_opt(
+                &format!("SELECT {COLUMNS} FROM chats WHERE id = ?1"),
+                [id],
+                read,
+            )
+            .ok()
+            .flatten()
     }
 
-    pub fn all(conn: &Connection) -> Vec<Chat> {
-        let Ok(mut query) = conn.prepare(&format!("SELECT {COLUMNS} FROM chats ORDER BY at, id"))
-        else {
-            return Vec::new();
-        };
-        query
-            .query_map([], read)
-            .map(|rows| rows.flatten().collect())
+    pub fn all(conn: &impl AsRx) -> Vec<Chat> {
+        conn.as_rx()
+            .query_map(
+                &format!("SELECT {COLUMNS} FROM chats ORDER BY at, id"),
+                [],
+                read,
+            )
             .unwrap_or_default()
     }
 
@@ -83,7 +80,7 @@ impl Chat {
             .or_else(|| self.args["key"].as_str())
     }
 
-    pub fn find_open(conn: &Connection, args: &Value) -> Option<Chat> {
+    pub fn find_open(conn: &impl AsRx, args: &Value) -> Option<Chat> {
         let begun = args.as_object().is_some_and(|args| !args.is_empty());
         if !begun {
             return None;
@@ -93,45 +90,45 @@ impl Chat {
             .find(|chat| chat.args == *args && chat.state != ENDED)
     }
 
-    pub fn for_session(conn: &Connection, session: &str) -> Option<Chat> {
+    pub fn for_session(conn: &impl AsRx, session: &str) -> Option<Chat> {
         if session.is_empty() {
             return None;
         }
-        conn.query_row(
-            &format!(
-                "SELECT {COLUMNS} FROM chats WHERE session = ?1 AND state != 'ended' ORDER BY at DESC, id LIMIT 1"
-            ),
-            [session],
-            read,
-        )
-        .optional()
-        .ok()
-        .flatten()
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM chats WHERE session = ?1 AND state != 'ended' ORDER BY at DESC, id LIMIT 1"
+                ),
+                [session],
+                read,
+            )
+            .ok()
+            .flatten()
     }
 
-    pub fn open_record(conn: &mut Connection, args: &Value, now: i64) -> Result<Chat, ChatError> {
+    pub fn open_record(conn: &mut Db, args: &Value, now: i64) -> Result<Chat, ChatError> {
         if let Some(chat) = Self::find_open(conn, args) {
             return Ok(chat);
         }
         let id = new_id()?;
-        Store::write(conn, |tx| {
-            tx.execute(
+        conn.write(|tx| {
+            tx.exec(
                 "INSERT INTO chats (id, spec, args, state, at, last) VALUES (?1, ?2, ?3, 'stopped', ?4, ?4)",
-            params![id, CHAT, args.to_string(), now],
+                params![id, CHAT, args.to_string(), now],
             )
         })?;
         Self::get(conn, &id).ok_or(ChatError::ChatNotKept)
     }
 
     pub fn set(
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &str,
         session: Option<&str>,
         state: &str,
         hold: &str,
     ) -> Result<(), ChatError> {
-        Store::write(conn, |tx| {
-            tx.execute(
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE chats SET session = COALESCE(?2, session), state = ?3, hold = ?4 WHERE id = ?1",
                 params![id, session, state, hold],
             )
@@ -140,14 +137,14 @@ impl Chat {
     }
 
     pub fn choose(
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &str,
         model: &str,
         effort: &str,
         restart: bool,
     ) -> Result<(), ChatError> {
-        Store::write(conn, |tx| {
-            tx.execute(
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE chats SET model = ?2, effort = ?3, restart = ?4 WHERE id = ?1",
                 params![id, model, effort, restart],
             )
@@ -155,10 +152,10 @@ impl Chat {
         Ok(())
     }
 
-    pub fn see(conn: &mut Connection, id: &str, n: i64) -> Result<i64, ChatError> {
-        let last = Self::last_n(conn, id);
-        Store::write(conn, |tx| {
-            tx.execute(
+    pub fn see(conn: &mut Db, id: &str, n: i64) -> Result<i64, ChatError> {
+        conn.write(|tx| {
+            let last = Self::last_n(tx, id);
+            tx.exec(
                 "UPDATE chats SET seen = MAX(seen, MIN(?2, ?3)) WHERE id = ?1",
                 params![id, n, last],
             )
@@ -168,35 +165,34 @@ impl Chat {
 }
 
 impl Chat {
-    pub fn messages(conn: &Connection, id: &str, since: i64) -> Vec<Value> {
-        let Ok(mut query) = conn.prepare(
-            "SELECT n, at, who, kind, text, 0, fields FROM chat_messages WHERE chat = ?1 AND n > ?2 ORDER BY n",
-        ) else {
-            return Vec::new();
-        };
-        query
-            .query_map(params![id, since], json_of)
-            .map(|rows| rows.flatten().collect())
+    pub fn messages(conn: &impl AsRx, id: &str, since: i64) -> Vec<Value> {
+        conn.as_rx()
+            .query_map(
+                "SELECT n, at, who, kind, text, 0, fields FROM chat_messages WHERE chat = ?1 AND n > ?2 ORDER BY n",
+                params![id, since],
+                json_of,
+            )
             .unwrap_or_default()
     }
 
-    pub fn newest(conn: &Connection, id: &str, kind: &str) -> Option<Value> {
+    pub fn newest(conn: &impl AsRx, id: &str, kind: &str) -> Option<Value> {
         Self::messages(conn, id, 0)
             .into_iter()
             .rfind(|one| one["kind"] == kind)
     }
 
-    pub fn last_n(conn: &Connection, id: &str) -> i64 {
-        conn.query_row(
-            "SELECT COALESCE(MAX(n), 0) FROM chat_messages WHERE chat = ?1",
-            [id],
-            |row| row.get(0),
-        )
-        .unwrap_or(0)
+    pub fn last_n(conn: &impl AsRx, id: &str) -> i64 {
+        conn.as_rx()
+            .query_row(
+                "SELECT COALESCE(MAX(n), 0) FROM chat_messages WHERE chat = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap_or(0)
     }
 
     pub fn add(
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &str,
         who: &str,
         kind: &str,
@@ -204,9 +200,9 @@ impl Chat {
         fields: &Value,
         now: i64,
     ) -> Result<i64, ChatError> {
-        Store::write(conn, |tx| {
+        conn.write(|tx| {
             if kind == "working" {
-                tx.execute(
+                tx.exec(
                     "DELETE FROM chat_messages WHERE chat = ?1 AND kind = 'working'",
                     [id],
                 )?;
@@ -216,22 +212,21 @@ impl Chat {
                 [id],
                 |row| row.get(0),
             )?;
-            tx.execute(
+            tx.exec(
                 "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![id, n, now, who, kind, text, fields.to_string()],
-            )
-            ?;
-            tx.execute("UPDATE chats SET last = ?2 WHERE id = ?1", params![id, now])?;
+            )?;
+            tx.exec("UPDATE chats SET last = ?2 WHERE id = ?1", params![id, now])?;
             Ok(n)
         })
     }
 
-    pub fn status(conn: &mut Connection, id: &str, text: &str, now: i64) {
+    pub fn status(conn: &mut Db, id: &str, text: &str, now: i64) {
         let _ = Self::add(conn, id, "app", "status", text, &json!({}), now);
     }
 
-    pub fn claim_undo(conn: &mut Connection, id: &str, n: i64) -> Option<String> {
-        Store::write(conn, |tx| -> rusqlite::Result<Option<String>> {
+    pub fn claim_undo(conn: &mut Db, id: &str, n: i64) -> Option<String> {
+        conn.write(|tx| -> SqlResult<Option<String>> {
             let fields: String = tx.query_row(
                 "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
                 params![id, n],
@@ -248,7 +243,7 @@ impl Chat {
                 return Ok(None);
             };
             fields["undone"] = json!(true);
-            tx.execute(
+            tx.exec(
                 "UPDATE chat_messages SET fields = ?3 WHERE chat = ?1 AND n = ?2",
                 params![id, n, fields.to_string()],
             )?;
@@ -258,20 +253,18 @@ impl Chat {
         .flatten()
     }
 
-    pub fn mark(conn: &mut Connection, id: &str, n: i64, name: &str, value: Value) {
-        let _ = Store::write(conn, |tx| {
-            let fields: Option<String> = tx
-                .query_row(
-                    "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
-                    params![id, n],
-                    |row| row.get(0),
-                )
-                .ok();
+    pub fn mark(conn: &mut Db, id: &str, n: i64, name: &str, value: Value) {
+        let _ = conn.write(|tx| {
+            let fields: Option<String> = tx.query_opt(
+                "SELECT fields FROM chat_messages WHERE chat = ?1 AND n = ?2",
+                params![id, n],
+                |row| row.get(0),
+            )?;
             let mut fields: Value = fields
                 .and_then(|text| serde_json::from_str(&text).ok())
                 .unwrap_or_else(|| json!({}));
             fields[name] = value;
-            tx.execute(
+            tx.exec(
                 "UPDATE chat_messages SET fields = ?3 WHERE chat = ?1 AND n = ?2",
                 params![id, n, fields.to_string()],
             )
@@ -288,7 +281,7 @@ fn new_id() -> Result<String, ChatError> {
     }))
 }
 
-fn json_of(row: &Row) -> rusqlite::Result<Value> {
+fn json_of(row: &Row) -> SqlResult<Value> {
     let fields: String = row.get(6)?;
     Ok(json!({
         "n": row.get::<_, i64>(0)?, "at": clock::stamp(row.get(1)?), "who": row.get::<_, String>(2)?,

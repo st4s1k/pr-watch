@@ -17,7 +17,7 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
 use prw_sessions::{end::End, launch};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -80,7 +80,7 @@ pub struct Parts<'a> {
 }
 
 impl Parts<'_> {
-    fn kept(conn: &Connection, unit: &str) -> Option<Kept> {
+    fn kept(conn: &Db, unit: &str) -> Option<Kept> {
         let text = keep::Keep::on(conn).note_get(NOTE, unit).ok().flatten()?;
         let value: Value = serde_json::from_str(&text).ok()?;
         Some(Kept {
@@ -89,7 +89,7 @@ impl Parts<'_> {
         })
     }
 
-    fn keep_it(conn: &mut Connection, unit: &str, now: &Kept) {
+    fn keep_it(conn: &mut Db, unit: &str, now: &Kept) {
         let _ = keep::Keep::on(conn).note_put(
             NOTE,
             unit,
@@ -97,7 +97,7 @@ impl Parts<'_> {
         );
     }
 
-    fn live_parts(conn: &Connection) -> Vec<(String, String, Record)> {
+    fn live_parts(conn: &Db) -> Vec<(String, String, Record)> {
         Record::live(conn)
             .unwrap_or_default()
             .into_iter()
@@ -110,7 +110,7 @@ impl Parts<'_> {
             .collect()
     }
 
-    fn ends(conn: &Connection, ticket: &str, repo: &str, found: &[Pr]) -> String {
+    fn ends(conn: &Db, ticket: &str, repo: &str, found: &[Pr]) -> String {
         let step = Ticket::of(conn, ticket).step_word().unwrap_or_default();
         if !GO_ON.contains(&step.as_str()) {
             return format!(
@@ -128,7 +128,7 @@ impl Parts<'_> {
         }
     }
 
-    fn end_parts(&self, conn: &mut Connection) -> Vec<String> {
+    fn end_parts(&self, conn: &mut Db) -> Vec<String> {
         let all = Pr::by_ticket(conn);
         let mut lines = Vec::new();
         for (ticket, repo, session) in Self::live_parts(conn) {
@@ -159,7 +159,7 @@ impl Parts<'_> {
 
     fn begin_one(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         repo: &str,
         change: &str,
@@ -229,7 +229,7 @@ impl Parts<'_> {
         }
     }
 
-    fn begin_parts(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+    fn begin_parts(&self, conn: &mut Db, data: &Value) -> Vec<String> {
         let state_dir = self.state_dir;
         let all = Pr::by_ticket(conn);
         let settings = Settings::of(state_dir);
@@ -264,7 +264,7 @@ impl Parts<'_> {
         lines
     }
 
-    fn tell_parts(&self, conn: &mut Connection) -> Vec<String> {
+    fn tell_parts(&self, conn: &mut Db) -> Vec<String> {
         let mut lines = Vec::new();
         for (ticket, repo, session) in Self::live_parts(conn) {
             let session_key = session.key.to_string();
@@ -299,7 +299,7 @@ impl Parts<'_> {
         lines
     }
 
-    fn order(&self, conn: &mut Connection, ticket: &str) -> Vec<String> {
+    fn order(&self, conn: &mut Db, ticket: &str) -> Vec<String> {
         let Some(first) = Plan::of(self.state_dir, ticket).first else {
             return Vec::new();
         };
@@ -331,7 +331,7 @@ impl Parts<'_> {
         lines
     }
 
-    pub(crate) fn has(conn: &Connection, ticket: &str) -> bool {
+    pub(crate) fn has(conn: &Db, ticket: &str) -> bool {
         keep::Keep::on(conn)
             .notes(NOTE)
             .unwrap_or_default()
@@ -342,7 +342,7 @@ impl Parts<'_> {
             })
     }
 
-    pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+    pub fn follow(&self, conn: &mut Db, data: &Value) -> Vec<String> {
         let mut lines = self.end_parts(conn);
         lines.extend(self.begin_parts(conn, data));
         lines.extend(self.tell_parts(conn));

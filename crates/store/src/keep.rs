@@ -1,8 +1,8 @@
-use rusqlite::{params, Connection, OptionalExtension, Transaction};
+use crate::store::{broken, params, AsRx, Db, SqlError, SqlResult, Tx};
+use rusqlite::types::Type;
 
 pub use crate::keepreply::{Replies, Reply, Standing};
 pub use crate::say::{table as say_table, Say, SayEvent, SayMove};
-use crate::store::{broken, Store};
 use prw_types::clock;
 use prw_types::commitsha::CommitSha;
 use prw_types::failure::Failure;
@@ -39,8 +39,8 @@ fn note_name(kind: &str, key: &str) -> String {
     format!("note:{kind}:{key}")
 }
 
-fn put_serve(tx: &Transaction, name: &str, value: &str) -> Result<(), Failure> {
-    tx.execute(
+fn put_serve(tx: &Tx<'_>, name: &str, value: &str) -> Result<(), Failure> {
+    tx.exec(
         "INSERT INTO serve (name, value) VALUES (?1, ?2)
          ON CONFLICT (name) DO UPDATE SET value = excluded.value",
         params![name, value],
@@ -49,91 +49,312 @@ fn put_serve(tx: &Transaction, name: &str, value: &str) -> Result<(), Failure> {
     .map_err(broken)
 }
 
-pub fn put_note(tx: &Transaction, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
+pub fn put_note(tx: &Tx<'_>, kind: &str, key: &str, value: &str) -> Result<(), Failure> {
     put_serve(tx, &note_name(kind, key), value)
 }
 
-pub fn clear_note(tx: &Transaction, kind: &str, key: &str) -> Result<(), Failure> {
-    Keep::on(tx).note_del(kind, key)
+pub fn clear_note(tx: &Tx<'_>, kind: &str, key: &str) -> Result<(), Failure> {
+    tx.exec("DELETE FROM serve WHERE name = ?1", [note_name(kind, key)])
+        .map(|_| ())
+        .map_err(broken)
+}
+
+pub(crate) fn note_get_rx(
+    rx: &impl AsRx,
+    kind: &str,
+    key: &str,
+) -> Result<Option<String>, Failure> {
+    serve_get_rx(rx, &note_name(kind, key))
+}
+
+pub(crate) fn serve_get_rx(rx: &impl AsRx, name: &str) -> Result<Option<String>, Failure> {
+    rx.as_rx()
+        .query_opt("SELECT value FROM serve WHERE name = ?1", [name], |row| {
+            row.get(0)
+        })
+        .map_err(broken)
+}
+
+pub(crate) fn notes_rx(rx: &impl AsRx, kind: &str) -> Result<Vec<(String, String)>, Failure> {
+    let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, ""));
+    let found: Vec<(String, String)> = rx
+        .as_rx()
+        .query_map_cached(NOTES_UNDER, [prefix], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .map_err(broken)?;
+    Ok(found
+        .into_iter()
+        .map(|(name, value)| (name[kind_len..].to_string(), value))
+        .collect())
 }
 
 pub const READ_FAILING: &str = "read-failing";
 pub const AUTO_REVIEW: &str = "auto_review";
 pub const READ_TRIED: &str = "read-tried";
 
-pub struct Keep<'a> {
-    conn: &'a Connection,
+pub struct Keep<'a, C: AsRx = Db> {
+    db: &'a C,
 }
 
-impl<'a> Keep<'a> {
-    pub fn on(conn: &'a Connection) -> Self {
-        Keep { conn }
+impl<'a, C: AsRx> Keep<'a, C> {
+    pub fn on(db: &'a C) -> Self {
+        Keep { db }
     }
 
-    fn write<T>(
+    pub fn picture(&self, tbl: &str, key: &str) -> Result<Option<String>, Failure> {
+        self.db
+            .as_rx()
+            .query_opt(
+                "SELECT facts FROM pictures WHERE tbl = ?1 AND key = ?2",
+                params![tbl, key],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn picture_keys(&self, tbl: &str) -> Result<Vec<String>, Failure> {
+        self.db
+            .as_rx()
+            .query_map(
+                "SELECT key FROM pictures WHERE tbl = ?1 ORDER BY key",
+                [tbl],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn picture_at(&self, tbl: &str, key: &str) -> Result<Option<i64>, Failure> {
+        self.db
+            .as_rx()
+            .query_opt(
+                "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
+                params![tbl, key],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn done_state(&self, key: &str, job: &str) -> Result<Done, Failure> {
+        let taken: Option<i64> = self
+            .db
+            .as_rx()
+            .query_opt(
+                "SELECT taken FROM dones WHERE key = ?1 AND job = ?2",
+                params![key, job],
+                |row| row.get(0),
+            )
+            .map_err(broken)?;
+        Ok(match taken {
+            None => Done::New,
+            Some(0) => Done::Waiting,
+            Some(_) => Done::Taken,
+        })
+    }
+
+    pub fn waiting_done(&self, key: &str, job: &str) -> Result<Option<String>, Failure> {
+        self.db
+            .as_rx()
+            .query_opt(
+                "SELECT outcome FROM dones WHERE key = ?1 AND job = ?2 AND taken = 0",
+                params![key, job],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn change_open(&self, key: &str) -> Result<bool, Failure> {
+        self.db
+            .as_rx()
+            .query_opt("SELECT 1 FROM changes WHERE key = ?1", [key], |_| Ok(()))
+            .map(|found| found.is_some())
+            .map_err(broken)
+    }
+
+    pub fn item_owners(&self, item: &str) -> Result<Vec<String>, Failure> {
+        self.db
+            .as_rx()
+            .query_map(
+                "SELECT pr FROM items WHERE item = ?1 ORDER BY pr",
+                [item],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn items_of(&self, pr: &str) -> Result<Vec<(String, String)>, Failure> {
+        self.db
+            .as_rx()
+            .query_map(
+                "SELECT item, kind FROM items WHERE pr = ?1 ORDER BY rowid",
+                [pr],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(broken)
+    }
+
+    pub fn items_in(&self, pr: &str, state: &str) -> Result<usize, Failure> {
+        self.db
+            .as_rx()
+            .query_row(
+                "SELECT COUNT(*) FROM states WHERE tbl = 'item' AND key LIKE ?1 ESCAPE '\\' AND state = ?2",
+                params![items_like(pr), state],
+                |row| row.get::<_, i64>(0),
+            )
+            .map(|count| usize::try_from(count).unwrap_or(0))
+            .map_err(broken)
+    }
+
+    pub fn name_of(
         &self,
-        work: impl FnOnce(&Transaction) -> Result<T, Failure>,
-    ) -> Result<T, Failure> {
-        Store::shared(self.conn, work)
+        login: &prw_types::gitlogin::GitLogin,
+    ) -> Result<Option<String>, Failure> {
+        self.db
+            .as_rx()
+            .query_opt("SELECT name FROM names WHERE login = ?1", [login], |row| {
+                row.get(0)
+            })
+            .map_err(broken)
+    }
+
+    pub fn serve_get(&self, name: &str) -> Result<Option<String>, Failure> {
+        serve_get_rx(self.db, name)
+    }
+
+    pub fn staged(&self, key: &str) -> Result<Option<Staged>, Failure> {
+        let parse = |text: String, col: usize| -> SqlResult<Option<CommitSha>> {
+            if text.is_empty() {
+                Ok(None)
+            } else {
+                text.parse().map(Some).map_err(|why| {
+                    SqlError::FromSqlConversionFailure(col, Type::Text, Box::new(why))
+                })
+            }
+        };
+        self.db
+            .as_rx()
+            .query_opt(
+                "SELECT folder, head, read FROM staged WHERE key = ?1",
+                [key],
+                |row| {
+                    let head = parse(row.get(1)?, 1)?;
+                    let read = parse(row.get(2)?, 2)?;
+                    Ok(Staged {
+                        folder: row.get(0)?,
+                        read: read.or_else(|| head.clone()),
+                        head,
+                    })
+                },
+            )
+            .map_err(broken)
+    }
+
+    pub fn ended_fixes(&self, pr: &str) -> Result<Vec<(SessionId, i64)>, Failure> {
+        self.db
+            .as_rx()
+            .query_map(
+                "SELECT id, MAX(event_at, began) FROM sessions
+                 WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id",
+                [pr],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(broken)
+    }
+
+    pub fn session_lives(&self, kind: &str, ticket: &str, pr: &str) -> Result<bool, Failure> {
+        self.db
+            .as_rx()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE state != 'ended' AND kind = ?1
+                 AND CASE WHEN kind = 'build' THEN ?2 != '' AND key = ?2 ELSE pr = ?3 END)",
+                params![kind, ticket, pr],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn session_began(
+        &self,
+        kind: &str,
+        ticket: &str,
+        pr: &str,
+        since: i64,
+    ) -> Result<bool, Failure> {
+        self.db
+            .as_rx()
+            .query_row(
+                "SELECT EXISTS (SELECT 1 FROM sessions WHERE kind = ?1
+                 AND CASE WHEN kind = 'build' THEN ?2 != '' AND key = ?2 ELSE pr = ?3 END
+                 AND began >= ?4)",
+                params![kind, ticket, pr, since],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn keys_with_unsent(&self) -> Result<Vec<String>, Failure> {
+        self.db
+            .as_rx()
+            .query_map(
+                "SELECT substr(key, 1, instr(key, '/') - 1) FROM states
+                     WHERE tbl = 'say' AND state NOT IN ('posted', 'dropped')
+                 UNION SELECT key FROM staged ORDER BY 1",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(broken)
+    }
+
+    pub fn switch(&self, key: &str, name: &str) -> Result<Option<bool>, Failure> {
+        self.db
+            .as_rx()
+            .query_opt(
+                "SELECT value FROM switches WHERE key = ?1 AND name = ?2",
+                params![key, name],
+                |row| row.get::<_, i64>(0),
+            )
+            .map(|found| found.map(|value| value != 0))
+            .map_err(broken)
+    }
+
+    pub fn note_get(&self, kind: &str, key: &str) -> Result<Option<String>, Failure> {
+        self.serve_get(&note_name(kind, key))
+    }
+
+    pub fn notes(&self, kind: &str) -> Result<Vec<(String, String)>, Failure> {
+        self.notes_under(kind, "")
+    }
+
+    pub fn notes_under(&self, kind: &str, under: &str) -> Result<Vec<(String, String)>, Failure> {
+        let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, under));
+        let found: Vec<(String, String)> = self
+            .db
+            .as_rx()
+            .query_map_cached(NOTES_UNDER, [prefix], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(broken)?;
+        Ok(found
+            .into_iter()
+            .map(|(name, value)| (name[kind_len..].to_string(), value))
+            .collect())
+    }
+}
+
+impl Keep<'_, Db> {
+    fn write<T>(&self, work: impl FnOnce(&Tx<'_>) -> Result<T, Failure>) -> Result<T, Failure> {
+        self.db.write(work)
     }
 
     pub fn put_picture(&self, tbl: &str, key: &str, now: i64, facts: &str) -> Result<(), Failure> {
         self.write(|tx| {
-            tx.execute(
+            tx.exec(
                 "INSERT INTO pictures (tbl, key, at, facts) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT (tbl, key) DO UPDATE SET at = excluded.at, facts = excluded.facts",
                 params![tbl, key, now, facts],
             )
             .map_err(broken)?;
             Ok(())
-        })
-    }
-
-    pub fn picture(&self, tbl: &str, key: &str) -> Result<Option<String>, Failure> {
-        self.conn
-            .query_row(
-                "SELECT facts FROM pictures WHERE tbl = ?1 AND key = ?2",
-                params![tbl, key],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(broken)
-    }
-
-    pub fn picture_keys(&self, tbl: &str) -> Result<Vec<String>, Failure> {
-        let mut query = self
-            .conn
-            .prepare("SELECT key FROM pictures WHERE tbl = ?1 ORDER BY key")
-            .map_err(broken)?;
-        let rows = query.query_map([tbl], |row| row.get(0)).map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
-    }
-
-    pub fn picture_at(&self, tbl: &str, key: &str) -> Result<Option<i64>, Failure> {
-        self.conn
-            .query_row(
-                "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
-                params![tbl, key],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(broken)
-    }
-
-    pub fn done_state(&self, key: &str, job: &str) -> Result<Done, Failure> {
-        let taken: Option<i64> = self
-            .conn
-            .query_row(
-                "SELECT taken FROM dones WHERE key = ?1 AND job = ?2",
-                params![key, job],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(broken)?;
-        Ok(match taken {
-            None => Done::New,
-            Some(0) => Done::Waiting,
-            Some(_) => Done::Taken,
         })
     }
 
@@ -146,7 +367,7 @@ impl<'a> Keep<'a> {
         now: i64,
     ) -> Result<(), Failure> {
         self.write(|tx| {
-            tx.execute(
+            tx.exec(
                 "INSERT INTO dones (key, job, outcome, at, taken) VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT (key, job) DO UPDATE SET taken = excluded.taken",
                 params![key, job, outcome, now, taken],
@@ -156,20 +377,9 @@ impl<'a> Keep<'a> {
         })
     }
 
-    pub fn waiting_done(&self, key: &str, job: &str) -> Result<Option<String>, Failure> {
-        self.conn
-            .query_row(
-                "SELECT outcome FROM dones WHERE key = ?1 AND job = ?2 AND taken = 0",
-                params![key, job],
-                |row| row.get(0),
-            )
-            .optional()
-            .map_err(broken)
-    }
-
     pub fn put_change(&self, key: &str, why: &str, now: i64) -> Result<(), Failure> {
         self.write(|tx| {
-            tx.execute(
+            tx.exec(
                 "INSERT INTO changes (key, why, at) VALUES (?1, ?2, ?3) ON CONFLICT (key) DO NOTHING",
                 params![key, why, now],
             )
@@ -178,60 +388,23 @@ impl<'a> Keep<'a> {
         })
     }
 
-    pub fn change_open(&self, key: &str) -> Result<bool, Failure> {
-        self.conn
-            .query_row("SELECT 1 FROM changes WHERE key = ?1", [key], |_| Ok(()))
-            .optional()
-            .map(|found| found.is_some())
-            .map_err(broken)
-    }
-
     pub fn clear_change(&self, key: &str) -> Result<(), Failure> {
-        self.conn
-            .execute("DELETE FROM changes WHERE key = ?1", [key])
-            .map(|_| ())
-            .map_err(broken)
+        self.write(|tx| {
+            tx.exec("DELETE FROM changes WHERE key = ?1", [key])
+                .map(|_| ())
+                .map_err(broken)
+        })
     }
 
     pub fn put_item(&self, pr: &str, item: &str, kind: &str) -> Result<(), Failure> {
-        self.conn
-            .execute(
+        self.write(|tx| {
+            tx.exec(
                 "INSERT INTO items (pr, item, kind) VALUES (?1, ?2, ?3) ON CONFLICT (pr, item) DO NOTHING",
                 params![pr, item, kind],
             )
             .map(|_| ())
             .map_err(broken)
-    }
-
-    pub fn item_owners(&self, item: &str) -> Result<Vec<String>, Failure> {
-        let mut query = self
-            .conn
-            .prepare("SELECT pr FROM items WHERE item = ?1 ORDER BY pr")
-            .map_err(broken)?;
-        let owners = query.query_map([item], |row| row.get(0)).map_err(broken)?;
-        owners.collect::<Result<_, _>>().map_err(broken)
-    }
-
-    pub fn items_of(&self, pr: &str) -> Result<Vec<(String, String)>, Failure> {
-        let mut query = self
-            .conn
-            .prepare("SELECT item, kind FROM items WHERE pr = ?1 ORDER BY rowid")
-            .map_err(broken)?;
-        let rows = query
-            .query_map([pr], |row| Ok((row.get(0)?, row.get(1)?)))
-            .map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
-    }
-
-    pub fn items_in(&self, pr: &str, state: &str) -> Result<usize, Failure> {
-        self.conn
-            .query_row(
-                "SELECT COUNT(*) FROM states WHERE tbl = 'item' AND key LIKE ?1 ESCAPE '\\' AND state = ?2",
-                params![items_like(pr), state],
-                |row| row.get::<_, i64>(0),
-            )
-            .map(|count| usize::try_from(count).unwrap_or(0))
-            .map_err(broken)
+        })
     }
 
     pub fn put_names(
@@ -241,41 +414,20 @@ impl<'a> Keep<'a> {
     ) -> Result<usize, Failure> {
         self.write(|tx| {
             for (login, name) in names {
-                tx.execute(
+                tx.exec(
                     "INSERT INTO names (login, name, at) VALUES (?1, ?2, ?3)
                      ON CONFLICT (login) DO UPDATE SET name = excluded.name, at = excluded.at",
                     params![login, name, now],
                 )
                 .map_err(broken)?;
             }
-            tx.execute("DELETE FROM names WHERE at < ?1", [now - NAMES_KEPT])
+            tx.exec("DELETE FROM names WHERE at < ?1", [now - NAMES_KEPT])
                 .map_err(broken)?;
             let kept = tx
                 .query_row("SELECT COUNT(*) FROM names", [], |row| row.get::<_, i64>(0))
                 .map_err(broken)?;
             Ok(usize::try_from(kept).unwrap_or(0))
         })
-    }
-
-    pub fn name_of(
-        &self,
-        login: &prw_types::gitlogin::GitLogin,
-    ) -> Result<Option<String>, Failure> {
-        self.conn
-            .query_row("SELECT name FROM names WHERE login = ?1", [login], |row| {
-                row.get(0)
-            })
-            .optional()
-            .map_err(broken)
-    }
-
-    pub fn serve_get(&self, name: &str) -> Result<Option<String>, Failure> {
-        self.conn
-            .query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
-                row.get(0)
-            })
-            .optional()
-            .map_err(broken)
     }
 
     pub fn serve_put(&self, name: &str, value: &str) -> Result<(), Failure> {
@@ -295,7 +447,7 @@ impl<'a> Keep<'a> {
         let head = staged.head.as_ref().map_or("", CommitSha::as_str);
         let read = staged.read.as_ref().map_or("", CommitSha::as_str);
         self.write(|tx| {
-            tx.execute(
+            tx.exec(
                 "INSERT INTO staged (key, folder, head, read, at) VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT (key) DO UPDATE SET folder = excluded.folder, head = excluded.head, read = excluded.read,
                  at = excluded.at",
@@ -306,116 +458,17 @@ impl<'a> Keep<'a> {
         })
     }
 
-    pub fn staged(&self, key: &str) -> Result<Option<Staged>, Failure> {
-        let parse = |text: String, col: usize| -> rusqlite::Result<Option<CommitSha>> {
-            if text.is_empty() {
-                Ok(None)
-            } else {
-                text.parse().map(Some).map_err(|why| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        col,
-                        rusqlite::types::Type::Text,
-                        Box::new(why),
-                    )
-                })
-            }
-        };
-        self.conn
-            .query_row(
-                "SELECT folder, head, read FROM staged WHERE key = ?1",
-                [key],
-                |row| {
-                    let head = parse(row.get(1)?, 1)?;
-                    let read = parse(row.get(2)?, 2)?;
-                    Ok(Staged {
-                        folder: row.get(0)?,
-                        read: read.or_else(|| head.clone()),
-                        head,
-                    })
-                },
-            )
-            .optional()
-            .map_err(broken)
-    }
-
-    pub fn ended_fixes(&self, pr: &str) -> Result<Vec<(SessionId, i64)>, Failure> {
-        let mut query = self
-            .conn
-            .prepare(
-                "SELECT id, MAX(event_at, began) FROM sessions
-                 WHERE state = 'ended' AND kind = 'fix' AND pr = ?1 ORDER BY began DESC, id",
-            )
-            .map_err(broken)?;
-        let rows = query
-            .query_map([pr], |row| Ok((row.get(0)?, row.get(1)?)))
-            .map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
-    }
-
-    pub fn session_lives(&self, kind: &str, ticket: &str, pr: &str) -> Result<bool, Failure> {
-        self.conn
-            .query_row(
-                "SELECT EXISTS (SELECT 1 FROM sessions WHERE state != 'ended' AND kind = ?1
-                 AND CASE WHEN kind = 'build' THEN ?2 != '' AND key = ?2 ELSE pr = ?3 END)",
-                params![kind, ticket, pr],
-                |row| row.get(0),
-            )
-            .map_err(broken)
-    }
-
-    pub fn session_began(
-        &self,
-        kind: &str,
-        ticket: &str,
-        pr: &str,
-        since: i64,
-    ) -> Result<bool, Failure> {
-        self.conn
-            .query_row(
-                "SELECT EXISTS (SELECT 1 FROM sessions WHERE kind = ?1
-                 AND CASE WHEN kind = 'build' THEN ?2 != '' AND key = ?2 ELSE pr = ?3 END
-                 AND began >= ?4)",
-                params![kind, ticket, pr, since],
-                |row| row.get(0),
-            )
-            .map_err(broken)
-    }
-
     pub fn clear_staged(&self, key: &str) -> Result<(), Failure> {
-        self.conn
-            .execute("DELETE FROM staged WHERE key = ?1", [key])
-            .map(|_| ())
-            .map_err(broken)
-    }
-
-    pub fn keys_with_unsent(&self) -> Result<Vec<String>, Failure> {
-        let mut query = self
-            .conn
-            .prepare(
-                "SELECT substr(key, 1, instr(key, '/') - 1) FROM states
-                     WHERE tbl = 'say' AND state NOT IN ('posted', 'dropped')
-                 UNION SELECT key FROM staged ORDER BY 1",
-            )
-            .map_err(broken)?;
-        let rows = query.query_map([], |row| row.get(0)).map_err(broken)?;
-        rows.collect::<Result<_, _>>().map_err(broken)
-    }
-
-    pub fn switch(&self, key: &str, name: &str) -> Result<Option<bool>, Failure> {
-        self.conn
-            .query_row(
-                "SELECT value FROM switches WHERE key = ?1 AND name = ?2",
-                params![key, name],
-                |row| row.get::<_, i64>(0),
-            )
-            .optional()
-            .map(|found| found.map(|value| value != 0))
-            .map_err(broken)
+        self.write(|tx| {
+            tx.exec("DELETE FROM staged WHERE key = ?1", [key])
+                .map(|_| ())
+                .map_err(broken)
+        })
     }
 
     pub fn put_switch(&self, key: &str, name: &str, on: bool) -> Result<(), Failure> {
         self.write(|tx| {
-            tx.execute(
+            tx.exec(
                 "INSERT INTO switches (key, name, value) VALUES (?1, ?2, ?3)
                  ON CONFLICT (key, name) DO UPDATE SET value = excluded.value",
                 params![key, name, on],
@@ -437,7 +490,7 @@ impl<'a> Keep<'a> {
     ) -> Result<Option<Option<String>>, Failure> {
         let name = note_name(kind, key);
         self.write(|tx| {
-            let before = self.serve_get(&name)?;
+            let before = serve_get_rx(tx, &name)?;
             if before.as_deref() == Some(value) {
                 return Ok(None);
             }
@@ -449,8 +502,7 @@ impl<'a> Keep<'a> {
     pub fn note_lease(&self, kind: &str, key: &str, now: i64, lasts: i64) -> Result<bool, Failure> {
         let name = note_name(kind, key);
         self.write(|tx| {
-            let held = self
-                .serve_get(&name)?
+            let held = serve_get_rx(tx, &name)?
                 .and_then(|since| since.parse::<i64>().ok())
                 .is_some_and(|since| (now - since).abs() < lasts);
             if held {
@@ -461,41 +513,20 @@ impl<'a> Keep<'a> {
         })
     }
 
-    pub fn note_get(&self, kind: &str, key: &str) -> Result<Option<String>, Failure> {
-        self.serve_get(&note_name(kind, key))
-    }
-
     pub fn note_del(&self, kind: &str, key: &str) -> Result<(), Failure> {
-        self.conn
-            .execute("DELETE FROM serve WHERE name = ?1", [note_name(kind, key)])
-            .map(|_| ())
-            .map_err(broken)
-    }
-
-    pub fn notes(&self, kind: &str) -> Result<Vec<(String, String)>, Failure> {
-        self.notes_under(kind, "")
-    }
-
-    pub fn notes_under(&self, kind: &str, under: &str) -> Result<Vec<(String, String)>, Failure> {
-        let (kind_len, prefix) = (note_name(kind, "").len(), note_name(kind, under));
-        let mut query = self.conn.prepare_cached(NOTES_UNDER).map_err(broken)?;
-        let rows = query
-            .query_map([prefix], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-            })
-            .map_err(broken)?;
-        let found: Vec<(String, String)> = rows.collect::<Result<_, _>>().map_err(broken)?;
-        Ok(found
-            .into_iter()
-            .map(|(name, value)| (name[kind_len..].to_string(), value))
-            .collect())
+        self.write(|tx| {
+            tx.exec("DELETE FROM serve WHERE name = ?1", [note_name(kind, key)])
+                .map(|_| ())
+                .map_err(broken)
+        })
     }
 
     pub fn note_del_under(&self, kind: &str, under: &str) -> Result<(), Failure> {
-        self.conn
-            .execute(NOTE_DEL_UNDER, [note_name(kind, under)])
-            .map(|_| ())
-            .map_err(broken)
+        self.write(|tx| {
+            tx.exec(NOTE_DEL_UNDER, [note_name(kind, under)])
+                .map(|_| ())
+                .map_err(broken)
+        })
     }
 }
 

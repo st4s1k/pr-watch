@@ -1,18 +1,186 @@
+use crate::authorizer::{Authorizer, Role};
 use crate::StoreError;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use std::fs;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 use std::time::Duration;
 
-pub use rusqlite::Connection;
-use rusqlite::{OpenFlags, Transaction, TransactionBehavior};
+use rusqlite::config::DbConfig;
+pub use rusqlite::types::Type as SqlType;
+pub use rusqlite::{
+    params, Error as SqlError, OptionalExtension, Params, Result as SqlResult, Row,
+};
+use rusqlite::{Connection, OpenFlags, Transaction, TransactionBehavior};
+
+static PROCESS_ROLE: OnceLock<Role> = OnceLock::new();
+
+pub struct Db(pub(crate) Connection);
+
+pub struct Rx<'a>(&'a Connection);
+
+pub struct Tx<'a>(Transaction<'a>);
+
+pub trait AsRx {
+    fn as_rx(&self) -> Rx<'_>;
+}
+
+impl AsRx for Db {
+    fn as_rx(&self) -> Rx<'_> {
+        self.rx()
+    }
+}
+
+impl AsRx for Rx<'_> {
+    fn as_rx(&self) -> Rx<'_> {
+        Rx(self.0)
+    }
+}
+
+impl AsRx for Tx<'_> {
+    fn as_rx(&self) -> Rx<'_> {
+        self.rx()
+    }
+}
+
+impl Rx<'_> {
+    pub fn query_row<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<T> {
+        self.0.query_row(sql, params, f)
+    }
+
+    pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<Option<T>> {
+        self.0.query_row(sql, params, f).optional()
+    }
+
+    pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<Vec<T>> {
+        let mut statement = self.0.prepare(sql)?;
+        let rows = statement.query_map(params, f)?;
+        rows.collect()
+    }
+
+    pub fn query_map_cached<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<Vec<T>> {
+        let mut statement = self.0.prepare_cached(sql)?;
+        let rows = statement.query_map(params, f)?;
+        rows.collect()
+    }
+
+    pub fn data_version(&self) -> SqlResult<i64> {
+        self.0
+            .query_row("PRAGMA data_version", [], |row| row.get(0))
+    }
+}
+
+impl Tx<'_> {
+    pub fn exec<P: Params>(&self, sql: &str, params: P) -> SqlResult<usize> {
+        self.0.execute(sql, params)
+    }
+
+    pub fn last_insert_rowid(&self) -> i64 {
+        self.0.last_insert_rowid()
+    }
+
+    pub fn rx(&self) -> Rx<'_> {
+        Rx(&self.0)
+    }
+
+    pub fn query_row<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<T> {
+        self.0.query_row(sql, params, f)
+    }
+
+    pub fn query_opt<T, P: Params, F: FnOnce(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<Option<T>> {
+        self.0.query_row(sql, params, f).optional()
+    }
+
+    pub fn query_map<T, P: Params, F: FnMut(&Row<'_>) -> SqlResult<T>>(
+        &self,
+        sql: &str,
+        params: P,
+        f: F,
+    ) -> SqlResult<Vec<T>> {
+        self.rx().query_map(sql, params, f)
+    }
+}
+
+impl Db {
+    pub fn write<T, E: From<SqlError>>(
+        &self,
+        work: impl FnOnce(&Tx<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
+        let tx = Tx(Transaction::new_unchecked(
+            &self.0,
+            TransactionBehavior::Immediate,
+        )?);
+        let done = work(&tx)?;
+        tx.0.commit()?;
+        Ok(done)
+    }
+
+    pub fn read<T, E>(&self, work: impl FnOnce(&Rx<'_>) -> Result<T, E>) -> Result<T, E> {
+        work(&Rx(&self.0))
+    }
+
+    pub fn rx(&self) -> Rx<'_> {
+        Rx(&self.0)
+    }
+
+    pub fn path(&self) -> Option<&str> {
+        self.0.path()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn raw(&self) -> &Connection {
+        &self.0
+    }
+
+    #[cfg(test)]
+    pub(crate) fn raw_mut(&mut self) -> &mut Connection {
+        &mut self.0
+    }
+
+    #[cfg(test)]
+    pub(crate) fn empty_in_memory() -> Db {
+        Db(Connection::open_in_memory().expect("an in-memory db"))
+    }
+}
 
 pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-const STEPS: [&str; 23] = ["
+pub(crate) const STEPS: [&str; 23] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -153,40 +321,35 @@ impl Store {
         }
     }
 
-    pub fn open(&self) -> Result<Connection, StoreError> {
+    pub fn set_process_role(role: Role) {
+        let _ = PROCESS_ROLE.set(role);
+    }
+
+    pub fn process_role() -> Option<Role> {
+        PROCESS_ROLE.get().copied()
+    }
+
+    pub fn open(&self) -> Result<Db, StoreError> {
         open(&self.path)
     }
 
-    pub fn write<T, E: From<rusqlite::Error>>(
-        conn: &mut Connection,
-        work: impl FnOnce(&Transaction) -> Result<T, E>,
-    ) -> Result<T, E> {
-        Self::shared(conn, work)
+    pub fn open_app(state_dir: &StateDir) -> Result<Db, StoreError> {
+        open_app_at(&state_dir.db())
     }
 
-    pub(crate) fn shared<T, E: From<rusqlite::Error>>(
-        conn: &Connection,
-        work: impl FnOnce(&Transaction) -> Result<T, E>,
-    ) -> Result<T, E> {
-        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
-        let schema = Self::schema(&tx)? as usize;
-        if schema != SCHEMA && schema != 0 {
-            let behind = StoreError::Behind {
-                schema,
-                known: SCHEMA,
-            };
-            return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(behind)).into());
-        }
-        let done = work(&tx)?;
-        tx.commit()?;
-        Ok(done)
+    pub fn open_cli(state_dir: &StateDir, role: Role) -> Result<Db, StoreError> {
+        open_cli_at(&state_dir.db(), role)
     }
 
-    fn schema(conn: &Connection) -> rusqlite::Result<u32> {
+    pub fn open_read(path: &Path) -> Result<Db, StoreError> {
+        read(path)
+    }
+
+    fn schema(conn: &Connection) -> SqlResult<u32> {
         conn.query_row("PRAGMA user_version", [], |row| row.get(0))
     }
 
-    fn migrate(conn: &mut Connection) -> rusqlite::Result<()> {
+    fn migrate(conn: &mut Connection) -> SqlResult<()> {
         if Self::schema(conn)? as usize >= STEPS.len() {
             return Ok(());
         }
@@ -200,28 +363,33 @@ impl Store {
     }
 }
 
-pub fn open(path: &Path) -> Result<Connection, StoreError> {
-    open_as(path, false)
+pub fn open(path: &Path) -> Result<Db, StoreError> {
+    if path != Path::new(":memory:") {
+        if let Some(role @ (Role::PrWatch | Role::TicketWorkflow)) = PROCESS_ROLE.get() {
+            return open_cli_at(path, *role);
+        }
+    }
+    open_app_at(path)
 }
 
-pub fn open_migrating(path: &Path) -> Result<Connection, StoreError> {
-    open_as(path, true)
-}
-
-fn open_as(path: &Path, moves_older: bool) -> Result<Connection, StoreError> {
+pub fn read(path: &Path) -> Result<Db, StoreError> {
     let broken = |why| StoreError::NotOpened {
         path: path.to_path_buf(),
         why,
     };
-    let flags = OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW;
-    let mut conn = Connection::open_with_flags(real_path(path)?, flags).map_err(broken)?;
-    conn.busy_timeout(Duration::from_secs(5)).map_err(broken)?;
-    conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
+    let mut conn = open_raw(path, path == Path::new(":memory:"))?;
+    conn.execute_batch("PRAGMA query_only = ON;")
         .map_err(broken)?;
-    conn.execute_batch(
-        "PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF;",
-    )
-    .map_err(broken)?;
+    Authorizer::install(&mut conn, Role::App);
+    Ok(Db(conn))
+}
+
+fn open_app_at(path: &Path) -> Result<Db, StoreError> {
+    let broken = |why| StoreError::NotOpened {
+        path: path.to_path_buf(),
+        why,
+    };
+    let mut conn = open_raw(path, true)?;
     let schema = Store::schema(&conn).map_err(broken)? as usize;
     if schema > SCHEMA {
         return Err(StoreError::Newer {
@@ -230,23 +398,81 @@ fn open_as(path: &Path, moves_older: bool) -> Result<Connection, StoreError> {
             known: SCHEMA,
         });
     }
-    if moves_older || schema == 0 {
-        Store::migrate(&mut conn).map_err(broken)?;
+    Store::migrate(&mut conn).map_err(broken)?;
+    Authorizer::install(&mut conn, Role::App);
+    Ok(Db(conn))
+}
+
+fn open_cli_at(path: &Path, role: Role) -> Result<Db, StoreError> {
+    if path != Path::new(":memory:") {
+        if let Err(why) = fs::symlink_metadata(path) {
+            if why.kind() == std::io::ErrorKind::NotFound {
+                return Err(StoreError::VersionMismatch {
+                    found: 0,
+                    expected: u32::try_from(SCHEMA).unwrap_or(u32::MAX),
+                });
+            }
+        }
     }
+    let broken = |why| StoreError::NotOpened {
+        path: path.to_path_buf(),
+        why,
+    };
+    let mut conn = open_raw(path, false)?;
+    let found = Store::schema(&conn).map_err(broken)?;
+    if found as usize != SCHEMA {
+        return Err(StoreError::VersionMismatch {
+            found,
+            expected: u32::try_from(SCHEMA).unwrap_or(u32::MAX),
+        });
+    }
+    Authorizer::install(&mut conn, role);
+    Ok(Db(conn))
+}
+
+fn open_raw(path: &Path, create: bool) -> Result<Connection, StoreError> {
+    let broken = |why| StoreError::NotOpened {
+        path: path.to_path_buf(),
+        why,
+    };
+    let conn = if path == Path::new(":memory:") {
+        Connection::open_in_memory().map_err(broken)?
+    } else {
+        let target = real_path(path, create)?;
+        let mut flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NOFOLLOW;
+        if create {
+            flags |= OpenFlags::SQLITE_OPEN_CREATE;
+        }
+        let conn = Connection::open_with_flags(&target, flags).map_err(broken)?;
+        #[cfg(unix)]
+        if create {
+            fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).map_err(|why| {
+                StoreError::NotMade {
+                    folder: target.clone(),
+                    why,
+                }
+            })?;
+        }
+        conn
+    };
+    conn.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)
+        .map_err(broken)?;
+    conn.busy_timeout(Duration::from_secs(5)).map_err(broken)?;
+    let mode: String = conn
+        .query_row("PRAGMA journal_mode", [], |row| row.get(0))
+        .map_err(broken)?;
+    if !mode.eq_ignore_ascii_case("wal") {
+        conn.query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
+            .map_err(broken)?;
+    }
+    conn.execute_batch(
+        "PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF; PRAGMA cell_size_check = ON;",
+    )
+    .map_err(broken)?;
     Ok(conn)
 }
 
-pub fn read(path: &Path) -> Result<Connection, StoreError> {
-    let conn = open(path)?;
-    conn.execute_batch("PRAGMA query_only = ON;")
-        .map_err(|why| StoreError::NotOpened {
-            path: path.to_path_buf(),
-            why,
-        })?;
-    Ok(conn)
-}
-
-fn real_path(path: &Path) -> Result<PathBuf, StoreError> {
+fn real_path(path: &Path, create: bool) -> Result<PathBuf, StoreError> {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
         return Ok(path.to_path_buf());
     };
@@ -257,21 +483,49 @@ fn real_path(path: &Path) -> Result<PathBuf, StoreError> {
         folder: folder.to_path_buf(),
         why,
     };
-    fs::create_dir_all(folder).map_err(not_made)?;
+    if create {
+        create_private_dir(folder).map_err(not_made)?;
+    } else if !folder.exists() {
+        return Ok(path.to_path_buf());
+    }
     Ok(fs::canonicalize(folder).map_err(not_made)?.join(name))
 }
 
+fn create_private_dir(folder: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(folder)?;
+        let real = fs::canonicalize(folder)?;
+        let temp = fs::canonicalize(std::env::temp_dir()).unwrap_or_else(|_| std::env::temp_dir());
+        if real != temp {
+            fs::set_permissions(&real, fs::Permissions::from_mode(0o700))?;
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir_all(folder)
+    }
+}
+
 impl Info {
-    pub fn of(conn: &Connection, path: &Path) -> Result<Info, StoreError> {
+    pub fn of(db: &Db, path: &Path) -> Result<Info, StoreError> {
         let broken = |why| StoreError::NotRead {
             path: path.to_path_buf(),
             why,
         };
+        let rx = db.rx();
         Ok(Info {
-            journal_mode: conn
+            journal_mode: rx
                 .query_row("PRAGMA journal_mode", [], |row| row.get(0))
                 .map_err(broken)?,
-            schema: Store::schema(conn).map_err(broken)?,
+            schema: rx
+                .query_row("PRAGMA user_version", [], |row| row.get(0))
+                .map_err(broken)?,
             size: fs::metadata(path).map_or(0, |meta| meta.len()),
         })
     }

@@ -3,8 +3,9 @@ use prw_core::githost::GitHost;
 use std::collections::HashMap;
 
 use prw_core::log;
-use prw_core::table::{Registry, Who};
-use prw_store::store::Connection;
+use prw_core::table::Who;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -76,7 +77,7 @@ fn plannable(row: &Value, parents: &HashMap<&str, &str>) -> bool {
 }
 
 impl Auto<'_> {
-    fn fresh(conn: &Connection, steps: &HashMap<String, Ticket>, key: &str) -> bool {
+    fn fresh(conn: &Db, steps: &HashMap<String, Ticket>, key: &str) -> bool {
         !steps.contains_key(key) && Claims::held(conn, key).is_none() && !Pr::has_any(conn, key)
     }
 
@@ -95,7 +96,7 @@ impl Auto<'_> {
             .clamp(1, 4) as usize
     }
 
-    fn idle(&self, conn: &Connection, branches: Option<&dyn GitHost>, key: &str) -> bool {
+    fn idle(&self, conn: &Db, branches: Option<&dyn GitHost>, key: &str) -> bool {
         !Pr::has_any(conn, key)
             && OnTicket { conn, key }.teammate_pr().is_none()
             && Button { conn, key }.no_session()
@@ -107,7 +108,7 @@ impl Auto<'_> {
             .is_ok_and(|found| found.is_empty())
     }
 
-    pub fn queue(&self, conn: &Connection, data: &Value) -> Vec<String> {
+    pub fn queue(&self, conn: &Db, data: &Value) -> Vec<String> {
         if !self.switch("auto_plan") || !data["failedAt"].is_null() {
             return Vec::new();
         }
@@ -130,7 +131,7 @@ impl Auto<'_> {
     fn plan(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,
@@ -192,7 +193,7 @@ impl Auto<'_> {
 
     fn build(
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,
@@ -234,7 +235,7 @@ impl Auto<'_> {
     pub fn follow(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,

@@ -414,14 +414,32 @@ fn a_push_that_lands_keeps_its_outcome_with_the_head() {
 
 #[test]
 fn a_push_whose_outcome_is_not_kept_still_ends() {
+    let dir = std::env::temp_dir().join(format!("prw-push-outcome-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state_dir = prw_types::statedir::StateDir::new(dir.clone());
+    drop(prw_store::store::Store::open_app(&state_dir).unwrap());
+    let mut readonly = prw_store::store::Store::open_read(&state_dir.db()).unwrap();
+    let reg = prw_store::registry::Registry::default();
+    let ctx = prw_pr::engine::Ctx {
+        conn: &mut readonly,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: NOW,
+        auto_work: prw_store::check::AutoWork {
+            fix: true,
+            push: true,
+        },
+        auto_branch: prw_store::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    Push::keep_outcome(&ctx, KEY, "pushed", "", "bbbb222".into());
+    assert_eq!(PushOutcome::of(&readonly, KEY), None);
+    drop(readonly);
+    let _ = std::fs::remove_dir_all(&dir);
+
     let mut world = pushing("outcome-unwritten");
-    world
-        .conn
-        .execute_batch(
-            "CREATE TRIGGER no_outcome BEFORE INSERT ON serve WHEN NEW.name LIKE '%push-outcome%'
-             BEGIN SELECT RAISE(FAIL, 'disk full'); END;",
-        )
-        .unwrap();
     let git = lands(world.worktree());
     quietly(&mut world, &git).unwrap();
     assert_eq!(world.state(KEY), Pr::InReview);

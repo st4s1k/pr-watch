@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
@@ -33,12 +33,12 @@ impl CommentBefore<'_> {
         format!("{}/{}", self.pr, self.id)
     }
 
-    pub fn keep(&self, conn: &Connection, kept: &Kept) -> Result<(), Failure> {
+    pub fn keep(&self, conn: &Db, kept: &Kept) -> Result<(), Failure> {
         let text = serde_json::to_string(kept).map_err(|why| usage(format!("{KIND}: {why}")))?;
         keep::Keep::on(conn).note_put(KIND, &self.name(), &text)
     }
 
-    pub fn get(&self, conn: &Connection) -> Result<Kept, Failure> {
+    pub fn get(&self, conn: &Db) -> Result<Kept, Failure> {
         keep::Keep::on(conn)
             .note_get(KIND, &self.name())?
             .map_or_else(
@@ -50,7 +50,7 @@ impl CommentBefore<'_> {
             )
     }
 
-    pub fn shown(&self, conn: &Connection, mark: u32) -> Result<(), Failure> {
+    pub fn shown(&self, conn: &Db, mark: u32) -> Result<(), Failure> {
         let mut kept = self.get(conn)?;
         for edit in kept.edits.iter_mut().filter(|edit| edit.mark == mark) {
             edit.shown = true;
@@ -58,7 +58,7 @@ impl CommentBefore<'_> {
         self.keep(conn, &kept)
     }
 
-    pub fn forget_closed(conn: &Connection, picture: &Picture) -> Result<(), Failure> {
+    pub fn forget_closed(conn: &Db, picture: &Picture) -> Result<(), Failure> {
         if !(picture.merged || picture.closed) {
             return Ok(());
         }

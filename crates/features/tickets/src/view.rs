@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::blockers::Blockers;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -96,7 +96,7 @@ struct Kept<'a> {
     head: bool,
     nested: bool,
     state_dir: &'a StateDir,
-    conn: &'a Connection,
+    conn: &'a Db,
     me: &'a str,
     prs: &'a [Pr],
     blocker: Option<&'a str>,
@@ -108,7 +108,7 @@ struct Kept<'a> {
 }
 
 pub(crate) struct PrRows<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
     pub prs: &'a [Pr],
 }
 
@@ -755,7 +755,7 @@ fn sort_group_rows(group: &mut Value) {
 pub struct Tab;
 
 impl Tab {
-    pub fn answer(state_dir: &StateDir, conn: &Connection, board: &dyn TicketBoard) -> Value {
+    pub fn answer(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Value {
         let site = board.site();
         let signed = board.signed_in();
         let mut data = Read::kept(conn);
@@ -870,7 +870,7 @@ impl Tab {
 
     pub fn groups_of(
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         board: &dyn TicketBoard,
         asked: &[&str],
     ) -> Value {

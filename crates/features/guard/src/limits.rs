@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
 
@@ -136,6 +137,12 @@ impl Limits {
         inside(&resolved, &self.folders)
     }
 
+    pub fn owns_folder_under(&self, base: &Path, path: &Path) -> bool {
+        self.folders
+            .iter()
+            .any(|folder| folder.starts_with(base) && folder != base && path.starts_with(folder))
+    }
+
     pub fn is_tracked(&self, path: &str, cwd: &Path) -> bool {
         (self.tracked)(&resolve(&expand(path), cwd))
     }
@@ -179,7 +186,7 @@ impl Limits {
         let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
         if kinds::has_word(self.kind, Word::Libfile) {
             if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
-                let _ = write!(line, "; it is in a package cache: {usage}");
+                let _ = write!(line, "; it is in a package cache: {}", Binary::said(usage));
                 return Error::NoGap(line);
             }
         }

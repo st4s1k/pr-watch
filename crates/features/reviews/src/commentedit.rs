@@ -4,7 +4,7 @@ use prw_core::HostError;
 use prw_pr::commentbefore::{Before, CommentBefore};
 use prw_store::caller::Caller;
 use prw_store::changed::Changed;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
@@ -14,7 +14,7 @@ use prw_types::statedir::StateDir;
 use crate::lock::Lock;
 
 pub struct CommentEdit<'a> {
-    pub conn: &'a mut Connection,
+    pub conn: &'a mut Db,
     pub repo: &'a Repo,
     pub pr: &'a PrKey,
     pub id: &'a str,
@@ -37,7 +37,7 @@ pub struct CommentDone {
 impl CommentDone {
     pub fn show(
         self,
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         caller: &Caller,
     ) -> Result<String, Failure> {

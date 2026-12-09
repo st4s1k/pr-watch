@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::optid::OptionId;
 use prw_types::{CommitSha, TicketKey};
@@ -217,17 +217,17 @@ impl Thread {
                 .is_ok_and(|n| n != 0 && self.comments.iter().any(|say| say.id == n))
     }
 
-    fn noted(conn: &Connection, kind: &str, key: &str) -> bool {
+    fn noted(conn: &Db, kind: &str, key: &str) -> bool {
         keep::Keep::on(conn)
             .note_get(kind, key)
             .is_ok_and(|kept| kept.is_some())
     }
 
-    pub fn is_read(&self, conn: &Connection, key: &str) -> bool {
+    pub fn is_read(&self, conn: &Db, key: &str) -> bool {
         self.newest() == 0 || Self::noted(conn, Self::READ, &format!("{key}/{}", self.mark()))
     }
 
-    pub fn said_holds(&self, conn: &Connection, key: &str) -> bool {
+    pub fn said_holds(&self, conn: &Db, key: &str) -> bool {
         let note = format!("{key}/{}", self.id);
         if !Self::noted(conn, "said", &note) {
             return false;
@@ -239,7 +239,7 @@ impl Thread {
         }
     }
 
-    pub fn keep_said_for(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn keep_said_for(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(Self::SAID_FOR, &format!("{key}/{}", self.id), &self.mark())
     }
 
@@ -254,7 +254,7 @@ impl Thread {
         )
     }
 
-    fn answered_no(&self, conn: &Connection, key: &str) -> bool {
+    fn answered_no(&self, conn: &Db, key: &str) -> bool {
         keep::Keep::on(conn)
             .note_get("said", &format!("{key}/{}", self.id))
             .ok()
@@ -479,12 +479,12 @@ impl Picture {
             .is_some_and(|stale| stale.state == "red")
     }
 
-    pub fn fix_staged(conn: &Connection, key: &str) -> Result<bool, Failure> {
+    pub fn fix_staged(conn: &Db, key: &str) -> Result<bool, Failure> {
         Ok(keep::Keep::on(conn).items_in(key, "staged")? > 0
             || keep::Keep::on(conn).staged(key)?.is_some())
     }
 
-    pub fn read_app_draft(&mut self, conn: &Connection) {
+    pub fn read_app_draft(&mut self, conn: &Db) {
         let kept = keep::Keep::on(conn)
             .note_get(APP_DRAFT, &self.key)
             .ok()
@@ -504,7 +504,7 @@ impl Picture {
         self.flags.draft && !self.by_app()
     }
 
-    pub fn settle_closed(&mut self, conn: &Connection) {
+    pub fn settle_closed(&mut self, conn: &Db) {
         let key = self.key.clone();
         let mut open = i64::from(self.teammate_comments);
         for thread in &mut self.threads {
@@ -524,11 +524,11 @@ impl Picture {
         self.teammate_comments = u32::try_from(open.max(0)).unwrap_or(0);
     }
 
-    pub fn is_mine_at(conn: &prw_store::store::Connection, key: &str) -> bool {
+    pub fn is_mine_at(conn: &prw_store::store::Db, key: &str) -> bool {
         Self::kept(conn, key).is_none_or(|picture| picture.mine)
     }
 
-    pub fn kept(conn: &prw_store::store::Connection, key: &str) -> Option<Picture> {
+    pub fn kept(conn: &prw_store::store::Db, key: &str) -> Option<Picture> {
         prw_store::keep::Keep::on(conn)
             .picture(crate::engine::PR, key)
             .ok()
@@ -573,7 +573,7 @@ impl Picture {
         })
     }
 
-    pub fn end_app_draft(conn: &Connection, key: &str, ready: bool) -> Result<(), Failure> {
+    pub fn end_app_draft(conn: &Db, key: &str, ready: bool) -> Result<(), Failure> {
         let kept = keep::Keep::on(conn);
         if kept.note_get(APP_DRAFT, key)?.is_some() {
             kept.note_del(APP_DRAFT, key)?;
@@ -619,7 +619,7 @@ impl Picture {
     }
 
     pub fn opened(
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         ticket: &TicketKey,
         now: i64,

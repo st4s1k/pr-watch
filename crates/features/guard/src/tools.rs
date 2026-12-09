@@ -124,10 +124,34 @@ impl<'a> ToolCall<'a> {
 
     fn write(&self, path: &str) -> Result<(), Error> {
         let (limits, cwd) = (self.limits, &self.cwd);
-        if !path.is_empty()
-            && (limits.may_write(path, cwd)
-                || limits.is_own_scratchpad(path, cwd, self.session.as_ref())
-                || limits.is_own_memory(path, cwd))
+        if path.is_empty() {
+            return Err(Error::Refused(format!(
+                "{path} is outside your folders; write only inside them"
+            )));
+        }
+        if let Some(state_dir) = self.state_dir {
+            let root = crate::limits::resolve(&state_dir.join(""), cwd);
+            let target = crate::limits::resolve(&crate::limits::expand(path), cwd);
+            if let Ok(rest) = target.strip_prefix(&root) {
+                let allowed = match rest
+                    .components()
+                    .next()
+                    .and_then(|part| part.as_os_str().to_str())
+                {
+                    Some("checkouts" | "tickets" | "chats") => true,
+                    Some("jobs") => limits.owns_folder_under(&root.join("jobs"), &target),
+                    _ => false,
+                };
+                if !allowed {
+                    return Err(Error::KeptOff(format!(
+                        "{path} is inside PR Watch's state folder; sessions may write only inside checkouts/, tickets/, chats/ or their own jobs/<session>/"
+                    )));
+                }
+            }
+        }
+        if limits.may_write(path, cwd)
+            || limits.is_own_scratchpad(path, cwd, self.session.as_ref())
+            || limits.is_own_memory(path, cwd)
         {
             Ok(())
         } else {

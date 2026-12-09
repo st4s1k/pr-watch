@@ -5,7 +5,7 @@ use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::ThreadTalk;
 use prw_core::session::Kind;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::item::ItemEvent;
@@ -15,7 +15,8 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::keep::{self, Reply, SayEvent, SayMove};
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -50,7 +51,7 @@ pub(crate) fn quiet_thread() -> MockGitHost {
 pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
-    pub conn: Connection,
+    pub conn: Db,
     reg: Registry,
 }
 
@@ -142,7 +143,7 @@ impl World {
 
     pub fn end(&self, id: &str) {
         self.conn
-            .execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [id])
+            .write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [id]))
             .unwrap();
     }
 
@@ -207,11 +208,11 @@ impl World {
             state_dir: &self.state_dir,
             reg: &self.reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 rebase: false,
                 merge: false,
             },

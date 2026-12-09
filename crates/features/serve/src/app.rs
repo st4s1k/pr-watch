@@ -13,11 +13,11 @@ use axum::Json;
 use prw_action::wire::Args;
 use prw_core::laststatus::LastStatus;
 use prw_core::log;
-use prw_core::table::Registry;
 use prw_firstrun::login::CliLogin;
 use prw_loop::Watcher;
 use prw_pr::check::Check;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{Db, Store};
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
@@ -40,7 +40,7 @@ const TYPED: Duration = Duration::from_secs(20);
 pub struct Shared {
     pub token: String,
     pub state_dir: StateDir,
-    pub db: Mutex<Connection>,
+    pub db: Mutex<Db>,
     pub hub: broadcast::Sender<String>,
     pub terminals: Terminals,
     pub registry: Arc<Registry>,
@@ -68,8 +68,7 @@ impl App {
         app: Arc<crate::appwatch::AppWatch>,
         after_listen: Box<dyn FnOnce() + Send>,
     ) -> Result<(), prw_types::failure::Failure> {
-        let db = state_dir.db();
-        let mut conn = store::open_migrating(&db).map_err(usage)?;
+        let mut conn = Store::open_app(state_dir).map_err(usage)?;
         let mut address = Address::of(&mut conn);
         let token = address.token()?;
         let listener = address.bind().await?;
@@ -199,7 +198,7 @@ impl App {
     #[track_caller]
     pub fn on_db(
         self,
-        act: impl FnOnce(&Shared, &mut Connection) -> (u16, Value) + Send + 'static,
+        act: impl FnOnce(&Shared, &mut Db) -> (u16, Value) + Send + 'static,
     ) -> impl Future<Output = Response> {
         let at = Location::caller();
         self.work(move |shared| shared.with_db_at(at, |conn| act(shared, conn)))
@@ -220,20 +219,16 @@ impl Shared {
         }
     }
 
-    pub fn reader(&self) -> Result<Connection, Read> {
-        Ok(store::open(&self.state_dir.db())?)
+    pub fn reader(&self) -> Result<Db, Read> {
+        Ok(Store::open_read(&self.state_dir.db())?)
     }
 
     #[track_caller]
-    pub fn with_db<T>(&self, work: impl FnOnce(&mut Connection) -> T) -> T {
+    pub fn with_db<T>(&self, work: impl FnOnce(&mut Db) -> T) -> T {
         self.with_db_at(Location::caller(), work)
     }
 
-    fn with_db_at<T>(
-        &self,
-        at: &'static Location<'static>,
-        work: impl FnOnce(&mut Connection) -> T,
-    ) -> T {
+    fn with_db_at<T>(&self, at: &'static Location<'static>, work: impl FnOnce(&mut Db) -> T) -> T {
         tokio::task::block_in_place(|| {
             let mut db = self
                 .db

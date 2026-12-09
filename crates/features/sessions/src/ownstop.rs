@@ -1,5 +1,5 @@
 use prw_store::keep::Keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 
@@ -15,7 +15,7 @@ pub struct OwnStopMark {
 }
 
 pub struct OwnStop<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
     id: &'a str,
 }
 
@@ -26,7 +26,7 @@ impl<'a> OwnStop<'a> {
     pub const BACK: &'static str = "back";
     pub const COOLDOWN: i64 = 30 * 60;
 
-    pub fn of(conn: &'a Connection, id: &'a str) -> Self {
+    pub fn of(conn: &'a Db, id: &'a str) -> Self {
         Self { conn, id }
     }
 

@@ -1,6 +1,7 @@
-use prw_core::table::{Owner, Registry, TableDef};
+use prw_core::table::{Owner, TableDef};
 use prw_store::door;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use serde_json::{json, Value};
@@ -63,7 +64,7 @@ pub fn ticket_prs(cards: &[Card], ticket: &str) -> Vec<Value> {
 impl Which {
     pub fn map(
         &self,
-        conn: &Connection,
+        conn: &Db,
         reg: &Registry,
         key: &str,
         stopped: bool,

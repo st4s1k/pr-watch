@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
@@ -26,13 +26,13 @@ pub struct Mark {
 }
 
 impl Mark {
-    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn put(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(why.to_string()))?;
         keep::Keep::on(conn).note_del_under(MET, &format!("{key}/"))?;
         keep::Keep::on(conn).note_put(MARK, key, &text)
     }
 
-    pub fn clear(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
+    pub fn clear(conn: &mut Db, key: &str) -> Result<bool, Failure> {
         let had = keep::Keep::on(conn).note_get(MARK, key)?.is_some();
         keep::Keep::on(conn).note_del(MARK, key)?;
         keep::Keep::on(conn).note_del_under(MET, &format!("{key}/"))?;
@@ -43,12 +43,12 @@ impl Mark {
         Condition::all_in(&self.what)
     }
 
-    pub fn put_met(conn: &mut Connection, place: &str, met: &Met) -> Result<(), Failure> {
+    pub fn put_met(conn: &mut Db, place: &str, met: &Met) -> Result<(), Failure> {
         let text = serde_json::to_string(met).map_err(|why| usage(why.to_string()))?;
         keep::Keep::on(conn).note_put(MET, &format!("{place}/{}", met.text), &text)
     }
 
-    pub fn met_of(conn: &Connection, place: &str) -> Result<Vec<Met>, Failure> {
+    pub fn met_of(conn: &Db, place: &str) -> Result<Vec<Met>, Failure> {
         let under = format!("{place}/");
         Ok(keep::Keep::on(conn)
             .notes_under(MET, &under)?
@@ -61,17 +61,17 @@ impl Mark {
             .collect())
     }
 
-    pub fn put_after(conn: &mut Connection, key: &str, other: &str) -> Result<(), Failure> {
+    pub fn put_after(conn: &mut Db, key: &str, other: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(AFTER, key, other)
     }
 
-    pub fn clear_after(conn: &mut Connection, key: &str) -> Result<bool, Failure> {
+    pub fn clear_after(conn: &mut Db, key: &str) -> Result<bool, Failure> {
         let had = keep::Keep::on(conn).note_get(AFTER, key)?.is_some();
         keep::Keep::on(conn).note_del(AFTER, key)?;
         Ok(had)
     }
 
-    fn is_you(&self, conn: &Connection, picture: &Picture) -> bool {
+    fn is_you(&self, conn: &Db, picture: &Picture) -> bool {
         let who = self.who.trim();
         if who.eq_ignore_ascii_case("you") {
             return true;
@@ -91,7 +91,7 @@ impl Mark {
             .any(|yours| !yours.is_empty() && yours.eq_ignore_ascii_case(who))
     }
 
-    fn words(&self, conn: &Connection, picture: &Picture) -> String {
+    fn words(&self, conn: &Db, picture: &Picture) -> String {
         if self.is_you(conn, picture) {
             "held: your go".into()
         } else {
@@ -99,7 +99,7 @@ impl Mark {
         }
     }
 
-    pub fn clear_closed(conn: &mut Connection, picture: &Picture) -> Result<(), Failure> {
+    pub fn clear_closed(conn: &mut Db, picture: &Picture) -> Result<(), Failure> {
         if !(picture.merged || picture.closed) {
             return Ok(());
         }
@@ -142,7 +142,7 @@ pub struct Held {
 }
 
 impl Held {
-    pub fn of(conn: &Connection, picture: &Picture) -> Result<Option<Held>, Failure> {
+    pub fn of(conn: &Db, picture: &Picture) -> Result<Option<Held>, Failure> {
         if let Some((place, mark)) = Self::marked(conn, picture)? {
             return Ok(Some(Held {
                 text: mark.words(conn, picture),
@@ -172,7 +172,7 @@ impl Held {
         }))
     }
 
-    fn marked(conn: &Connection, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
+    fn marked(conn: &Db, picture: &Picture) -> Result<Option<(String, Mark)>, Failure> {
         let marks = keep::Keep::on(conn).notes(MARK)?;
         if marks.is_empty() {
             return Ok(None);

@@ -4,10 +4,9 @@ use prw_core::budget::Over;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_store::power::Power;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, params, Db, SqlResult};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use rusqlite::params;
 
 use crate::record::{Record, COLUMNS};
 use crate::rules::{self, SEVERITIES};
@@ -126,7 +125,7 @@ impl Report {
 
     fn keep(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         now: i64,
         every: i64,
         silent: bool,
@@ -148,18 +147,17 @@ impl Report {
             .link
             .as_deref()
             .filter(|link| link.starts_with("http"));
-        store::Store::write(conn, |tx| -> rusqlite::Result<(Record, bool, bool)> {
-            tx.execute(
+        conn.write(|tx| -> SqlResult<(Record, bool, bool)> {
+            tx.exec(
                 "INSERT INTO error_history (at, error_id, source, severity, repo, message, detail) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
                 params![now, id, given.source, severity, given.repo, message, detail],
             )?;
             let found = tx
-                .query_row(
+                .query_opt(
                     &format!("SELECT {COLUMNS} FROM errors WHERE key = ?1"),
                     [&key],
                     Record::read,
-                )
-                .ok();
+                )?;
             let mut record = found.clone().unwrap_or_else(|| Record {
                 id: id.clone(),
                 key: key.clone(),

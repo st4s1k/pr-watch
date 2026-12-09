@@ -6,7 +6,7 @@ use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 
@@ -15,7 +15,7 @@ const TERMINAL: &str = "a terminal";
 pub struct Claim;
 
 impl Claim {
-    pub fn held(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    pub fn held(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(KIND, key)
     }
 
@@ -49,12 +49,12 @@ impl Claim {
         Ok(format!("{key}: not claimed\n"))
     }
 
-    fn drop(conn: &Connection, key: &str) -> Result<(), Failure> {
+    fn drop(conn: &Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(KIND, key)?;
         keep::Keep::on(conn).note_del(SESSION, key)
     }
 
-    pub fn clear_gone(conn: &mut Connection, open: &[String]) -> Result<(), Failure> {
+    pub fn clear_gone(conn: &mut Db, open: &[String]) -> Result<(), Failure> {
         let ours = Record::all(conn).map_err(usage)?;
         let yours = Listed::yours(&ours);
         for (key, who) in keep::Keep::on(conn).notes(KIND)? {

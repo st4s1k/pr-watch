@@ -10,10 +10,10 @@ use super::*;
 #[test]
 fn an_idle_stray_fix_session_whose_ticket_and_pr_ended_is_ended_once() {
     let mut conn = store::open(std::path::Path::new(":memory:")).unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, 1000000, 'check', 'merged')",
-        rusqlite::params![PR, "orders#167"],
-    )
+        prw_store::store::params![PR, "orders#167"],
+    ))
     .unwrap();
     let sid: prw_types::SessionId = "PRJ-1-orders-167-fix-owned".parse().unwrap();
     let owned = Record {

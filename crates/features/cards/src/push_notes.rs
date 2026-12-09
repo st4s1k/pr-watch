@@ -1,7 +1,7 @@
 use prw_pr::engine::CARRIED;
 use prw_pr::pr::Pr;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde_json::{json, Value};
 
@@ -15,7 +15,7 @@ pub struct PushNotes {
 }
 
 impl PushNotes {
-    pub(crate) fn of(conn: &Connection, key: &str) -> Result<Self, Failure> {
+    pub(crate) fn of(conn: &Db, key: &str) -> Result<Self, Failure> {
         Ok(Self {
             auto: keep::Keep::on(conn)
                 .switch(key, "auto_push")?

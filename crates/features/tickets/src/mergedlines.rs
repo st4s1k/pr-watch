@@ -1,7 +1,7 @@
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_jira::MergedSubtask;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::{claimed, keep};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -19,12 +19,7 @@ pub(crate) struct MergedLines<'a> {
 }
 
 impl MergedLines<'_> {
-    pub(crate) fn follow(
-        &self,
-        conn: &Connection,
-        board: &dyn TicketBoard,
-        read: &Value,
-    ) -> Vec<String> {
+    pub(crate) fn follow(&self, conn: &Db, board: &dyn TicketBoard, read: &Value) -> Vec<String> {
         let theirs = points::foreign(read);
         let all = Pr::by_ticket_as(conn, false);
         let mut lines = Vec::new();
@@ -54,7 +49,7 @@ impl MergedLines<'_> {
         lines
     }
 
-    fn forget_failures(&self, conn: &Connection, tried: &[String]) {
+    fn forget_failures(&self, conn: &Db, tried: &[String]) {
         let prefix = format!("{KIND}:");
         for record in prw_errors::Record::list(conn, false).unwrap_or_default() {
             if record.source.starts_with(&prefix) && !tried.contains(&record.source) {
@@ -65,7 +60,7 @@ impl MergedLines<'_> {
 
     fn take(
         &self,
-        conn: &Connection,
+        conn: &Db,
         board: &dyn TicketBoard,
         key: &str,
         story: &str,

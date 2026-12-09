@@ -5,7 +5,7 @@ use prw_core::sessions::MockSessions;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 
-fn world(name: &str) -> (Connection, std::path::PathBuf) {
+fn world(name: &str) -> (Db, std::path::PathBuf) {
     let path = std::env::temp_dir().join(format!("prw-told-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);

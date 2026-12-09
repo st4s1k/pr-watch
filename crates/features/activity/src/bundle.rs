@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::PathBuf;
 
 use prw_errors::{Message, Record};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -13,7 +13,7 @@ use crate::Error;
 
 pub struct Bundle<'a> {
     pub state_dir: &'a StateDir,
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
 }
 
 impl Bundle<'_> {

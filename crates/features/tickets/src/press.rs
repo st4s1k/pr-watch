@@ -5,9 +5,9 @@ use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::Registry;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -35,7 +35,7 @@ pub struct Press<'a> {
 impl Press<'_> {
     pub fn run(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         button: TicketButton,
         version: &Value,

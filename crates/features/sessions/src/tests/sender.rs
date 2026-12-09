@@ -4,7 +4,7 @@ use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_store::store;
 
-fn world(name: &str) -> (StateDir, Connection, Record) {
+fn world(name: &str) -> (StateDir, Db, Record) {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-sender-{}-{name}", std::process::id())),
     );

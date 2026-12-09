@@ -295,6 +295,7 @@ impl PrwCall<'_> {
         let id = std::env::var("PR_WATCH_BACKGROUND").ok()?;
         let db = prw_store::store::open(&self.call.state_dir?.db()).ok()?;
         let pr: String = db
+            .rx()
             .query_row("SELECT pr FROM sessions WHERE id = ?1", [&id], |row| {
                 row.get(0)
             })

@@ -7,7 +7,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_jira::{Match, Unnamed};
 use prw_store::chat::{Chat, ENDED};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
@@ -27,7 +27,7 @@ pub struct DraftWords<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
-    pub conn: &'a mut Connection,
+    pub conn: &'a mut Db,
     pub now: i64,
     pub board: &'a dyn TicketBoard,
 }

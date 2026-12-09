@@ -12,7 +12,7 @@ use prw_errors::Report;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::ticketkey::TicketKey;
 
@@ -49,7 +49,7 @@ impl<'a> Worked<'a> {
         log.entries().into_iter().filter_map(|e| e.at).collect()
     }
 
-    fn tickets_of(conn: &Connection, session: &Record) -> Vec<String> {
+    fn tickets_of(conn: &Db, session: &Record) -> Vec<String> {
         if !LOGS.contains(&session.kind) {
             return Vec::new();
         }
@@ -82,7 +82,7 @@ impl<'a> Worked<'a> {
         format!("{}:{key}", session.id)
     }
 
-    fn marks(conn: &Connection, session: &Record) -> Vec<(String, i64)> {
+    fn marks(conn: &Db, session: &Record) -> Vec<(String, i64)> {
         let under = format!("{}:", session.id);
         keep::Keep::on(conn)
             .notes_under(NOTE, &under)
@@ -147,7 +147,7 @@ impl<'a> Worked<'a> {
     }
 
     fn keep_mark(
-        conn: &mut Connection,
+        conn: &mut Db,
         session: &Record,
         key: &str,
         share: i64,
@@ -168,7 +168,7 @@ impl<'a> Worked<'a> {
 
     pub fn log_with(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: &dyn TicketBoard,
         session: &Record,
         only: Option<&str>,
@@ -218,7 +218,7 @@ impl<'a> Worked<'a> {
 
     pub fn log(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         board: Option<&dyn TicketBoard>,
         session: &Record,
         only: Option<&str>,
@@ -231,7 +231,7 @@ impl<'a> Worked<'a> {
         }
     }
 
-    pub fn log_live(&self, conn: &mut Connection, board: &dyn TicketBoard, key: &str) {
+    pub fn log_live(&self, conn: &mut Db, board: &dyn TicketBoard, key: &str) {
         for session in Record::live(conn).unwrap_or_default() {
             if Self::tickets_of(conn, &session)
                 .iter()

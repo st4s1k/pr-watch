@@ -1,6 +1,6 @@
 use crate::read::Read;
 use crate::Error;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::story::{Decision, Story};
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -22,7 +22,7 @@ pub struct Others<'a> {
 impl Others<'_> {
     pub(crate) const LONGEST: usize = 20000;
 
-    pub fn card(&self, conn: &Connection) -> (Vec<String>, Vec<String>) {
+    pub fn card(&self, conn: &Db) -> (Vec<String>, Vec<String>) {
         let story = self.key;
         let data = Read::kept(conn);
         let mut keys = vec![story.to_string()];
@@ -40,7 +40,7 @@ impl Others<'_> {
         (keys, prs)
     }
 
-    pub fn shown(&self, conn: &Connection) -> Vec<Value> {
+    pub fn shown(&self, conn: &Db) -> Vec<Value> {
         let Ok(story) = self.key.parse::<prw_types::TicketKey>() else {
             return Vec::new();
         };
@@ -64,7 +64,7 @@ impl Others<'_> {
         one
     }
 
-    pub fn question_text(conn: &Connection, key: &str, id: &str) -> Option<String> {
+    pub fn question_text(conn: &Db, key: &str, id: &str) -> Option<String> {
         let mut one = Question::all(conn, key)
             .into_iter()
             .find(|one| one["id"] == id)?;
@@ -72,7 +72,7 @@ impl Others<'_> {
         Some(QuestionCopy::of(&one).text())
     }
 
-    pub fn waits(conn: &Connection, key: &str, id: Option<&str>) -> bool {
+    pub fn waits(conn: &Db, key: &str, id: Option<&str>) -> bool {
         match id {
             Some(id) => Question::all(conn, key)
                 .iter()
@@ -81,7 +81,7 @@ impl Others<'_> {
         }
     }
 
-    pub fn questions(conn: &Connection, keys: &[&str]) -> Vec<Value> {
+    pub fn questions(conn: &Db, keys: &[&str]) -> Vec<Value> {
         let mut found: Vec<Value> = keys
             .iter()
             .flat_map(|key| {
@@ -124,7 +124,7 @@ impl Others<'_> {
 
     pub fn decision(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         text: &str,
         link: &str,
         now: i64,
@@ -133,13 +133,7 @@ impl Others<'_> {
         self.keep(conn, &text, &link, now)
     }
 
-    fn keep(
-        &self,
-        conn: &mut Connection,
-        text: &str,
-        link: &str,
-        now: i64,
-    ) -> Result<String, Error> {
+    fn keep(&self, conn: &mut Db, text: &str, link: &str, now: i64) -> Result<String, Error> {
         let key = self.key;
         let ticket: prw_types::TicketKey =
             key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
@@ -155,7 +149,7 @@ impl Others<'_> {
 
     pub fn answer(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         id: &str,
         text: &str,

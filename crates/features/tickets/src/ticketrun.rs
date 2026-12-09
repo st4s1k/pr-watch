@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use prw_core::check::{AutoBranch, AutoWork};
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::git::Git;
@@ -9,7 +8,7 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::{log, GitError};
 use prw_pr::engine::{Ctx, PR};
@@ -20,8 +19,10 @@ use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::record::Record;
+use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_store::story::Story;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -83,7 +84,7 @@ impl TicketRun<'_> {
     pub fn start(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         version: &Value,
         now: i64,
@@ -94,7 +95,7 @@ impl TicketRun<'_> {
     pub fn start_by(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         version: &Value,
         who: Who,
@@ -160,12 +161,7 @@ impl TicketRun<'_> {
         }
     }
 
-    pub fn begin_plan(
-        &self,
-        conn: &mut Connection,
-        key: &str,
-        row: &Value,
-    ) -> Result<String, Error> {
+    pub fn begin_plan(&self, conn: &mut Db, key: &str, row: &Value) -> Result<String, Error> {
         let state_dir = self.state_dir;
         let ticket = Ticket::of(conn, key);
         if !ticket.sessions(conn).is_empty() {
@@ -188,7 +184,7 @@ impl TicketRun<'_> {
         Ok(work.launch_plan(&launcher, state_dir, conn, row, true)?)
     }
 
-    fn work_for(&self, conn: &mut Connection, key: &str, row: &Value) -> Result<Work, Error> {
+    fn work_for(&self, conn: &mut Db, key: &str, row: &Value) -> Result<Work, Error> {
         if let Some(work) = Work::of(conn, key) {
             return Ok(work);
         }
@@ -205,7 +201,7 @@ impl TicketRun<'_> {
         Ok(work)
     }
 
-    pub(crate) fn fresh_plan(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
+    pub(crate) fn fresh_plan(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
         let state_dir = self.state_dir;
         let data = Read::kept(conn);
         let row = read::all(&data)
@@ -225,12 +221,7 @@ impl TicketRun<'_> {
         Ok(work.launch_plan(&launcher, state_dir, conn, row, at_plan)?)
     }
 
-    pub(crate) fn pick_up(
-        &self,
-        conn: &mut Connection,
-        key: &str,
-        last: &Record,
-    ) -> Result<String, Error> {
+    pub(crate) fn pick_up(&self, conn: &mut Db, key: &str, last: &Record) -> Result<String, Error> {
         let ticket = Ticket::of(conn, key);
         if last.kind == Kind::Plan && matches!(ticket.step(), Some(Step::Build | Step::Test)) {
             let input = self.build_input(conn, key, last);
@@ -242,7 +233,7 @@ impl TicketRun<'_> {
 
     pub(crate) fn go_on(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         ticket: &Ticket,
         session: &Record,
         text: &str,
@@ -283,7 +274,7 @@ impl TicketRun<'_> {
     pub fn stop(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         version: &Value,
         now: i64,
@@ -317,7 +308,7 @@ impl TicketRun<'_> {
     fn pr_ctx<'a>(
         state_dir: &'a StateDir,
         reg: &'a Registry,
-        conn: &'a mut Connection,
+        conn: &'a mut Db,
         now: i64,
     ) -> Ctx<'a> {
         Ctx {
@@ -337,7 +328,7 @@ impl TicketRun<'_> {
     }
 
     fn rework_session(
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         ticket: Option<&prw_types::TicketKey>,
     ) -> Result<Option<Record>, Error> {
@@ -424,7 +415,7 @@ impl TicketRun<'_> {
     pub fn resume(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         version: &Value,
         now: i64,
@@ -464,7 +455,7 @@ impl TicketRun<'_> {
         resumed
     }
 
-    pub fn build_session(&self, conn: &mut Connection, key: &str) -> Result<String, Error> {
+    pub fn build_session(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
         let state_dir = self.state_dir;
         let ticket = Ticket::of(conn, key);
         let Some(session) = ticket.last_session(conn) else {
@@ -495,7 +486,7 @@ impl TicketRun<'_> {
         ))
     }
 
-    fn build_input(&self, conn: &mut Connection, key: &str, session: &Record) -> String {
+    fn build_input(&self, conn: &mut Db, key: &str, session: &Record) -> String {
         let state_dir = self.state_dir;
         let build_cli = if session.kind == Kind::Build {
             session.cli
@@ -534,7 +525,7 @@ impl TicketRun<'_> {
         Ok(id.to_string())
     }
 
-    pub fn tell(&self, conn: &mut Connection, key: &str, text: &str) -> Result<String, Error> {
+    pub fn tell(&self, conn: &mut Db, key: &str, text: &str) -> Result<String, Error> {
         let ticket = Ticket::of(conn, key);
         let session = ticket
             .last_session(conn)
@@ -546,12 +537,7 @@ impl TicketRun<'_> {
         self.tell_session(conn, &session, text)
     }
 
-    pub fn tell_merged(
-        &self,
-        conn: &mut Connection,
-        key: &str,
-        text: &str,
-    ) -> Result<String, Error> {
+    pub fn tell_merged(&self, conn: &mut Db, key: &str, text: &str) -> Result<String, Error> {
         let ticket = Ticket::of(conn, key);
         match ticket
             .merged_hearer(conn)
@@ -567,7 +553,7 @@ impl TicketRun<'_> {
 
     pub(crate) fn tell_session(
         &self,
-        conn: &Connection,
+        conn: &Db,
         session: &Record,
         text: &str,
     ) -> Result<String, Error> {
@@ -595,7 +581,7 @@ impl TicketRun<'_> {
         Ok(session.id.to_string())
     }
 
-    pub(crate) fn tell_to_finish(&self, conn: &mut Connection, key: &str) -> Option<String> {
+    pub(crate) fn tell_to_finish(&self, conn: &mut Db, key: &str) -> Option<String> {
         if !Ticket::of(conn, key).told(conn, self.state_dir) {
             return None;
         }

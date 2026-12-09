@@ -9,7 +9,7 @@ use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
 use prw_store::checkouts::Checkouts;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock::stamp;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -49,7 +49,7 @@ struct Told<'a> {
 }
 
 impl<'a> Told<'a> {
-    pub fn of(conn: &Connection, key: &str, session: &'a Record) -> Told<'a> {
+    pub fn of(conn: &Db, key: &str, session: &'a Record) -> Told<'a> {
         let note = format!("{}/{key}", session.id);
         let get = |kind: &str| keep::Keep::on(conn).note_get(kind, &note).ok().flatten();
         Told {
@@ -106,7 +106,7 @@ impl Lines {
     }
 
     fn owner(
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         now: i64,
         told: Option<&Told>,
@@ -204,7 +204,7 @@ impl Lines {
         checkouts.leftovers(&pr_key, head.parse().ok().as_ref())
     }
 
-    fn check_words(conn: &Connection, key: &str, who: &str) -> Value {
+    fn check_words(conn: &Db, key: &str, who: &str) -> Value {
         let words: BTreeMap<String, Value> = keep::Keep::on(conn)
             .items_of(key)
             .unwrap_or_default()
@@ -225,7 +225,7 @@ impl Lines {
     }
 
     fn thread(
-        conn: &Connection,
+        conn: &Db,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
         checkouts: Option<&Checkouts>,
@@ -317,7 +317,7 @@ impl Lines {
     }
 
     pub fn on_cards(
-        conn: &Connection,
+        conn: &Db,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
         branches: Option<&dyn GitHost>,

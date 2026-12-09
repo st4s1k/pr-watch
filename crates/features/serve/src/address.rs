@@ -3,11 +3,11 @@ use std::net::SocketAddr;
 use std::time::Duration;
 
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use tokio::net::TcpListener;
 
-pub struct Address<'a>(&'a mut Connection);
+pub struct Address<'a>(&'a mut Db);
 
 const WAIT_SECS: u64 = 10;
 
@@ -19,7 +19,7 @@ fn wait() -> Duration {
 }
 
 impl<'a> Address<'a> {
-    pub fn of(conn: &'a mut Connection) -> Self {
+    pub fn of(conn: &'a mut Db) -> Self {
         Self(conn)
     }
 

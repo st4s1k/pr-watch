@@ -629,7 +629,7 @@ mod errors_error_words {
     fn the_errors_and_activity_errors_keep_their_words() {
         use prw_activity::Error;
         use std::path::PathBuf;
-        let rows = prw_errors::Error::from(rusqlite::Error::QueryReturnedNoRows);
+        let rows = prw_errors::Error::from(prw_store::store::SqlError::QueryReturnedNoRows);
         assert_eq!(rows.to_string(), "pr-watch.db: Query returned no rows");
         let said = |error: Error| error.to_string();
         assert_eq!(

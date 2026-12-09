@@ -834,12 +834,14 @@ fn review_says(s: &Sandbox, folder: &str, command: &str) -> Run {
     let run = s.prw(&["state", "list", "pr", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
     let id = session_id(Kind::Review, "", "orders", "12");
-    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-    db.execute(
-        "INSERT OR IGNORE INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+    db.write(|tx| {
+        tx.exec(
+            "INSERT OR IGNORE INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, 'review', '', 'orders#12', '', '', '', 1, 'live')",
-        [id],
-    )
+            [id],
+        )
+    })
     .unwrap();
     let call = json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": folder});
     s.prw_with(

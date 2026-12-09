@@ -5,10 +5,11 @@ use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -34,7 +35,7 @@ pub(crate) struct OwnDone<'a> {
 }
 
 impl OwnDone<'_> {
-    fn ended(&self, conn: &Connection) -> Vec<String> {
+    fn ended(&self, conn: &Db) -> Vec<String> {
         let steps = Ticket::with_steps(conn, self.rows);
         let prs = Pr::by_ticket(conn);
         self.rows
@@ -48,7 +49,7 @@ impl OwnDone<'_> {
             .collect()
     }
 
-    pub(crate) fn run(&self, conn: &mut Connection) -> Vec<String> {
+    pub(crate) fn run(&self, conn: &mut Db) -> Vec<String> {
         let back = GiveBack {
             state_dir: self.state_dir,
             sessions: self.sessions,

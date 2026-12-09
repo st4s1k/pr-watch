@@ -1,7 +1,7 @@
 use prw_core::log;
-use prw_core::table::Registry;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::claims::Claims;
@@ -19,7 +19,7 @@ pub(crate) struct LeftByHand<'a> {
 }
 
 impl LeftByHand<'_> {
-    pub(crate) fn task(conn: &Connection, key: &str, step: Option<&str>) -> Option<String> {
+    pub(crate) fn task(conn: &Db, key: &str, step: Option<&str>) -> Option<String> {
         if !matches!(step, Some("not_yours" | "moving_jira" | "done")) {
             return None;
         }
@@ -28,7 +28,7 @@ impl LeftByHand<'_> {
         Some(format!("Yours: {what}. Then close {key} in Jira."))
     }
 
-    pub(crate) fn left(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<String> {
+    pub(crate) fn left(state_dir: &StateDir, conn: &Db, key: &str) -> Option<String> {
         let hand = Steps::of(state_dir, conn, key).hand()?;
         match LocalWork::of(state_dir, key) {
             Some(local) => local.yours(),
@@ -36,13 +36,7 @@ impl LeftByHand<'_> {
         }
     }
 
-    pub(crate) fn clear(
-        claims: &Claims<'_>,
-        reg: &Registry,
-        conn: &mut Connection,
-        key: &str,
-        now: i64,
-    ) {
+    pub(crate) fn clear(claims: &Claims<'_>, reg: &Registry, conn: &mut Db, key: &str, now: i64) {
         let kept = keep::Keep::on(conn).note_get(KIND, key).ok().flatten();
         if kept.is_some() {
             let _ = keep::Keep::on(conn).note_del(KIND, key);
@@ -54,7 +48,7 @@ impl LeftByHand<'_> {
         &self,
         claims: &Claims<'_>,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         status: &str,
         now: i64,
     ) -> Option<String> {

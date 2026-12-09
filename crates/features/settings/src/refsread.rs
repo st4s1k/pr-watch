@@ -6,7 +6,7 @@ use std::path::Path;
 use prw_action::action::{GrepWords, Refs};
 use prw_core::git::{self, Git};
 use prw_core::GitError;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::{keep, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -356,7 +356,7 @@ impl<'a> RefRead<'a> {
         }
     }
 
-    pub fn reads_of(conn: &Connection, session: &str) -> Reads {
+    pub fn reads_of(conn: &Db, session: &str) -> Reads {
         keep::Keep::on(conn)
             .note_get(SESSION_READS, session)
             .ok()
@@ -365,7 +365,7 @@ impl<'a> RefRead<'a> {
             .unwrap_or_default()
     }
 
-    pub fn forget_reads(conn: &mut Connection, session: &str) {
+    pub fn forget_reads(conn: &mut Db, session: &str) {
         let _ = keep::Keep::on(conn).note_del(SESSION_READS, session);
     }
 

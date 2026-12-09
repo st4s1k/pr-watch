@@ -1,7 +1,7 @@
 use super::*;
 
-fn history(steps: &[(&str, &str, i64)]) -> (Connection, Kept) {
-    let conn = Connection::open_in_memory().expect("memory db");
+fn history(steps: &[(&str, &str, i64)]) -> (Db, Kept) {
+    let conn = rusqlite::Connection::open_in_memory().expect("memory db");
     conn.execute(
             "CREATE TABLE moves (id INTEGER PRIMARY KEY, tbl TEXT, key TEXT, frm TEXT, \"to\" TEXT, at INTEGER,
              version INTEGER, refused INTEGER)",
@@ -25,7 +25,7 @@ fn history(steps: &[(&str, &str, i64)]) -> (Connection, Kept) {
         parked_at: 0,
         why: String::new(),
     };
-    (conn, kept)
+    (Db(conn), kept)
 }
 
 #[test]
@@ -54,8 +54,8 @@ fn a_trip_through_another_state_starts_again() {
     );
 }
 
-fn step_row(moves: &[(&str, &str, &str, &str, bool)], parked: bool, why: &str) -> Connection {
-    let conn = Connection::open_in_memory().expect("memory db");
+fn step_row(moves: &[(&str, &str, &str, &str, bool)], parked: bool, why: &str) -> Db {
+    let conn = rusqlite::Connection::open_in_memory().expect("memory db");
     conn.execute_batch(
             "CREATE TABLE states (tbl TEXT, key TEXT, state TEXT, version INTEGER, why TEXT, parked INTEGER,
              parked_at INTEGER, PRIMARY KEY (tbl, key));
@@ -75,16 +75,17 @@ fn step_row(moves: &[(&str, &str, &str, &str, bool)], parked: bool, why: &str) -
         params![why, parked, if parked { 500 } else { 0 }],
     )
     .expect("state");
-    conn
+    Db(conn)
 }
 
-fn park_and_why(conn: &Connection) -> (bool, String) {
-    conn.query_row(
-        "SELECT parked + parked_at, why FROM states WHERE key = 'SHOP-12'",
-        [],
-        |row| Ok((row.get::<_, i64>(0)? != 0, row.get(1)?)),
-    )
-    .expect("row")
+fn park_and_why(conn: &Db) -> (bool, String) {
+    conn.rx()
+        .query_row(
+            "SELECT parked + parked_at, why FROM states WHERE key = 'SHOP-12'",
+            [],
+            |row| Ok((row.get::<_, i64>(0)? != 0, row.get(1)?)),
+        )
+        .expect("row")
 }
 
 const REFUSAL: &str = "SHOP-12 is Done: claimed by you is not a next step from there";

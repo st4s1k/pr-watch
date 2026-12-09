@@ -2,14 +2,14 @@ use super::*;
 use crate::store;
 use std::path::Path;
 
-fn session(conn: &store::Connection, kind: &str, key: &str, pr: &str, began: i64) {
-    conn.execute(
-        &format!(
+fn session(conn: &store::Db, kind: &str, key: &str, pr: &str, began: i64) {
+    conn.write(|tx| {
+        tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
-             VALUES ('{kind}-{key}-{pr}-{began}', '{kind}', '{key}', '{pr}', 'j', 'h', '', 1, 'ended', {began})"
-        ),
-        [],
-    )
+             VALUES (?1, ?2, ?3, ?4, 'j', 'h', '', 1, 'ended', ?5)",
+            store::params![format!("{kind}-{key}-{pr}-{began}"), kind, key, pr, began],
+        )
+    })
     .unwrap();
 }
 
@@ -42,20 +42,20 @@ fn session_began_for_a_build_matches_the_ticket_since_the_card_entered() {
 fn staged_rows_roundtrip_commit_shas_and_empty_read_falls_back_to_head() {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let keep = Keep::on(&conn);
-    conn.execute(
-        "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#1', '/w1', '', '', 1)",
-        [],
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#2', '/w2', 'aaaa111', '', 2)",
-        [],
-    )
-    .unwrap();
-    conn.execute(
-        "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#3', '/w3', 'aaaa111', 'bbbb222', 3)",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#1', '/w1', '', '', 1)",
+            [],
+        )?;
+        tx.exec(
+            "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#2', '/w2', 'aaaa111', '', 2)",
+            [],
+        )?;
+        tx.exec(
+            "INSERT INTO staged (key, folder, head, read, at) VALUES ('o#3', '/w3', 'aaaa111', 'bbbb222', 3)",
+            [],
+        )
+    })
     .unwrap();
     let s1 = keep.staged("o#1").unwrap().unwrap();
     assert_eq!((&s1.head, &s1.read), (&None, &None));
@@ -88,10 +88,12 @@ fn staged_rows_roundtrip_commit_shas_and_empty_read_falls_back_to_head() {
 #[test]
 fn names_table_roundtrips_git_logins() {
     let conn = store::open(Path::new(":memory:")).unwrap();
-    conn.execute(
-        "INSERT INTO names (login, name, at) VALUES ('ann-dev', 'Ann Dev', 100)",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "INSERT INTO names (login, name, at) VALUES ('ann-dev', 'Ann Dev', 100)",
+            [],
+        )
+    })
     .unwrap();
     let keep = Keep::on(&conn);
     let ann: prw_types::gitlogin::GitLogin = "ann-dev".parse().unwrap();
@@ -111,7 +113,7 @@ fn names_table_roundtrips_git_logins() {
     assert_eq!(keep.name_of(&bob).unwrap().as_deref(), Some("Bob Bot"));
 }
 
-fn noted() -> store::Connection {
+fn noted() -> store::Db {
     let conn = store::open(Path::new(":memory:")).unwrap();
     let keep = Keep::on(&conn);
     for other in 0..500 {
@@ -123,8 +125,9 @@ fn noted() -> store::Connection {
     conn
 }
 
-fn stepped_over(conn: &store::Connection) -> i32 {
-    conn.prepare_cached(NOTES_UNDER)
+fn stepped_over(conn: &store::Db) -> i32 {
+    conn.raw()
+        .prepare_cached(NOTES_UNDER)
         .unwrap()
         .get_status(rusqlite::StatementStatus::FullscanStep)
 }

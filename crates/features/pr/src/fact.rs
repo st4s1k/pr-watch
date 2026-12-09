@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 use crate::picture::Picture;
@@ -127,12 +127,7 @@ impl Fact {
             .find(|fact| format!("{fact:?}") == word)
     }
 
-    pub fn noted(
-        conn: &Connection,
-        kind: &str,
-        key: &str,
-        since: i64,
-    ) -> Result<Option<Fact>, Failure> {
+    pub fn noted(conn: &Db, kind: &str, key: &str, since: i64) -> Result<Option<Fact>, Failure> {
         let kept = keep::Keep::on(conn).note_get(kind, key)?;
         Ok(kept.and_then(|note| {
             let (at, word) = note.split_once(' ')?;
@@ -142,12 +137,7 @@ impl Fact {
         }))
     }
 
-    pub fn checked(
-        self,
-        conn: &Connection,
-        key: &str,
-        since: i64,
-    ) -> Result<Option<Fact>, Failure> {
+    pub fn checked(self, conn: &Db, key: &str, since: i64) -> Result<Option<Fact>, Failure> {
         let before = Fact::noted(conn, LAST_FACT, key, since)?;
         match before {
             Some(fact) => fact.note(conn, BEFORE_FACT, key, since)?,
@@ -157,7 +147,7 @@ impl Fact {
         Ok(before)
     }
 
-    pub fn note(self, conn: &Connection, kind: &str, key: &str, since: i64) -> Result<(), Failure> {
+    pub fn note(self, conn: &Db, kind: &str, key: &str, since: i64) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(kind, key, &format!("{since} {self:?}"))
     }
 

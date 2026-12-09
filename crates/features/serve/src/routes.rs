@@ -77,7 +77,7 @@ impl Routes {
             .layer(axum::middleware::from_fn(crate::slow::Slow::request))
     }
 
-    pub fn look_on(conn: &prw_store::store::Connection) -> Value {
+    pub fn look_on(conn: &prw_store::store::Db) -> Value {
         let kept = keep::Keep::on(conn).serve_get("ui").ok().flatten();
         let saved: Value = kept
             .and_then(|text| serde_json::from_str(&text).ok())

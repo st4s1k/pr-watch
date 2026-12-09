@@ -16,11 +16,7 @@ use crate::step::Step;
 const BEGAN: i64 = 1_000_000;
 const KEY: &str = "PRJ-1";
 
-fn setup(
-    name: &str,
-    state: Step,
-    session: Option<&str>,
-) -> (PathBuf, StateDir, Connection, Registry) {
+fn setup(name: &str, state: Step, session: Option<&str>) -> (PathBuf, StateDir, Db, Registry) {
     std::env::set_var("PRW_RELEASE_DIR", "/prw-no-such-release-folder");
     let path = std::env::temp_dir().join(format!("prw-step-reread-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -39,7 +35,7 @@ fn setup(
         };
         Record::claim(&mut conn, &record, false).unwrap();
         if state == "ended" {
-            conn.execute("UPDATE sessions SET state = 'ended'", [])
+            conn.write(|tx| tx.exec("UPDATE sessions SET state = 'ended'", []))
                 .unwrap();
         }
     }
@@ -185,7 +181,7 @@ fn a_late_step_whose_session_ended_gets_one_look() {
     }
     .run(&reg, &mut conn);
     assert!(first[0].contains("the watch looks at it"), "{first:?}");
-    let watches = |conn: &Connection| {
+    let watches = |conn: &Db| {
         Record::all(conn)
             .unwrap()
             .into_iter()

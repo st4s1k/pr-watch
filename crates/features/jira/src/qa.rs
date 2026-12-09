@@ -1,6 +1,6 @@
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::failure::{usage, Reply};
 use serde_json::Value;
 
@@ -16,7 +16,7 @@ pub const NOT_YET: &str = "No: not yet";
 
 pub(crate) struct Qa<'a> {
     board: &'a dyn TicketBoard,
-    conn: &'a Connection,
+    conn: &'a Db,
     key: &'a str,
     dry_run: bool,
 }

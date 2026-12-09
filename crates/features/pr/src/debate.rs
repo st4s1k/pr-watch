@@ -1,6 +1,6 @@
 use prw_core::table::Who;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 
@@ -72,11 +72,11 @@ impl<'a> Debate<'a> {
         Ok(Some(why))
     }
 
-    pub fn read(&self, conn: &mut Connection, item: &str) -> Result<(), Failure> {
+    pub fn read(&self, conn: &mut Db, item: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(UNREAD, &format!("{}/{item}", self.pr))
     }
 
-    pub fn pass_ended(&self, conn: &mut Connection, started: Option<&str>) -> Result<(), Failure> {
+    pub fn pass_ended(&self, conn: &mut Db, started: Option<&str>) -> Result<(), Failure> {
         for (at, given) in keep::Keep::on(conn).notes_under(UNREAD, &format!("{}/", self.pr))? {
             if started.is_none_or(|started| given.as_str() <= started) {
                 keep::Keep::on(conn).note_del(UNREAD, &at)?;
@@ -85,7 +85,7 @@ impl<'a> Debate<'a> {
         Ok(())
     }
 
-    pub fn forget(&self, conn: &mut Connection) -> Result<(), Failure> {
+    pub fn forget(&self, conn: &mut Db) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del_under(UNREAD, &format!("{}/", self.pr))
     }
 

@@ -1,4 +1,3 @@
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
@@ -10,9 +9,10 @@ use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::once::{self, Once};
 use prw_sessions::owner::Owner;
+use prw_store::check::Round;
 use prw_store::claimed;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 
@@ -26,7 +26,7 @@ pub const SINCE: &str = autofix::HELD_SINCE;
 const COMMANDS: &str = ", one command each: `ticket-workflow ack`, or `ticket-workflow settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
 
 pub struct Held<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
     pub key: &'a str,
     pub ticket: Option<&'a prw_types::TicketKey>,
 }
@@ -40,20 +40,20 @@ impl Held<'_> {
         }
     }
 
-    fn at(conn: &Connection, kind: &str, key: &str) -> Option<i64> {
+    fn at(conn: &Db, kind: &str, key: &str) -> Option<i64> {
         keep::Keep::on(conn).note_get(kind, key).ok()??.parse().ok()
     }
 
-    pub fn told(conn: &Connection, key: &str, id: &str) -> Option<i64> {
+    pub fn told(conn: &Db, key: &str, id: &str) -> Option<i64> {
         let at = Once::at(conn, key, id)?;
         (at >= Self::since(conn, key)?).then_some(at)
     }
 
-    pub fn since(conn: &Connection, key: &str) -> Option<i64> {
+    pub fn since(conn: &Db, key: &str) -> Option<i64> {
         Self::at(conn, SINCE, key)
     }
 
-    pub fn answered(conn: &Connection, key: &str, id: &str) -> bool {
+    pub fn answered(conn: &Db, key: &str, id: &str) -> bool {
         let read = Self::at(conn, "read", &format!("{key}/{id}"));
         read.zip(Self::told(conn, key, id))
             .is_some_and(|(read, told)| read >= told)

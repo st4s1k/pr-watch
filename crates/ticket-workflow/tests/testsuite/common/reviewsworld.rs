@@ -114,19 +114,20 @@ pub fn prompted(w: &World, id: &str) {
 }
 
 pub fn watch_looked(w: &World, id: &str) {
-    let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+    let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
     let began: i64 = db
+        .rx()
         .query_row("SELECT began FROM sessions WHERE id = ?1", [id], |row| {
             row.get(0)
         })
         .unwrap();
-    db.execute(
+    db.write(|tx| tx.exec(
         "INSERT INTO serve (name, value) VALUES (?1, ?2) ON CONFLICT (name) DO UPDATE SET value = excluded.value",
         [
             format!("note:watchsign:{id}"),
             format!("{began}:idle-open:{began}:looked"),
         ],
-    )
+    ))
     .unwrap();
 }
 

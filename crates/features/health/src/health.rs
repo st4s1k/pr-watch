@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use prw_core::githost::GitHost;
 use prw_core::sessions::Sessions;
-use prw_core::table::Registry;
+use prw_store::registry::Registry;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};

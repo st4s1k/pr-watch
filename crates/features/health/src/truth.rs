@@ -1,6 +1,6 @@
-use prw_core::table::Registry;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_store::{claimed, door, store};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -16,7 +16,7 @@ struct Said {
 }
 
 impl Said {
-    fn of_pr(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
+    fn of_pr(conn: &Db, key: &str, now: i64) -> Option<(&'static str, Said)> {
         let at = keep::Keep::on(conn).picture_at("pr", key).ok().flatten()?;
         let pic: Value =
             serde_json::from_str(&keep::Keep::on(conn).picture("pr", key).ok().flatten()?).ok()?;
@@ -49,7 +49,7 @@ impl Said {
         ))
     }
 
-    fn of_step(conn: &Connection, key: &str, now: i64) -> Option<(&'static str, Said)> {
+    fn of_step(conn: &Db, key: &str, now: i64) -> Option<(&'static str, Said)> {
         let read: Value = serde_json::from_str(
             &keep::Keep::on(conn)
                 .serve_get(claimed::READ)
@@ -76,7 +76,7 @@ impl Said {
     }
 }
 
-type Facts = fn(&Connection, &str, i64) -> Option<(&'static str, Said)>;
+type Facts = fn(&Db, &str, i64) -> Option<(&'static str, Said)>;
 
 const SOURCES: [(&str, Facts); 2] = [("pr", Said::of_pr), ("step", Said::of_step)];
 

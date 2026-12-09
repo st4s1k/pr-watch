@@ -115,7 +115,7 @@ impl<'a> Event<'a> {
     }
 
     fn remember_conversation(
-        conn: &mut store::Connection,
+        conn: &mut store::Db,
         session: &Record,
         payload: &HookPayload,
     ) -> Result<(), Error> {
@@ -127,7 +127,7 @@ impl<'a> Event<'a> {
         Ok(())
     }
 
-    pub(crate) fn clear_asking(conn: &store::Connection, id: &SessionId) {
+    pub(crate) fn clear_asking(conn: &store::Db, id: &SessionId) {
         let _ = keep::Keep::on(conn).note_del(ASKING, id.as_str());
     }
 
@@ -363,7 +363,7 @@ impl<'a> Event<'a> {
             .unwrap_or_default())
     }
 
-    fn ended(&self, conn: &mut store::Connection, session: &Record, at: i64) -> Result<(), Error> {
+    fn ended(&self, conn: &mut store::Db, session: &Record, at: i64) -> Result<(), Error> {
         let gone = Change {
             event: "end",
             ..Change::default()

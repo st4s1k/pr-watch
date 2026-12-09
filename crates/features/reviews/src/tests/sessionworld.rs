@@ -3,14 +3,15 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_store::door::Call;
 use prw_store::keep;
 use prw_store::pass::PassEvent;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -25,7 +26,7 @@ pub(crate) const NOW: i64 = 1_000_000;
 
 pub(crate) struct World {
     pub(crate) dir: PathBuf,
-    pub(crate) conn: Connection,
+    pub(crate) conn: Db,
     pub(crate) reg: Registry,
     pub(crate) sessions: MockSessions,
     pub(crate) programs: MockPrograms,
@@ -76,12 +77,14 @@ impl World {
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
         self.conn
-            .execute(
-                &format!(
+            .write(|tx| {
+                tx.exec(
+                    &format!(
                     "UPDATE sessions SET state = '{state}', event_at = {event_at} WHERE id = '{id}'"
                 ),
-                [],
-            )
+                    [],
+                )
+            })
             .unwrap();
         Record::get(&self.conn, &sid).unwrap().unwrap()
     }
@@ -189,11 +192,11 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: NOW,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

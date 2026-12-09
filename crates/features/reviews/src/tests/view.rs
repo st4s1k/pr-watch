@@ -1,5 +1,5 @@
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 
 use super::*;
@@ -7,7 +7,7 @@ use super::*;
 const PR_KEY: &str = "acme-orders#171";
 const BEGAN: i64 = 1_000_000;
 
-fn send(conn: &mut store::Connection, reg: &Registry, event: &str, by: &str, now: i64) {
+fn send(conn: &mut store::Db, reg: &Registry, event: &str, by: &str, now: i64) {
     let call = Call {
         tbl: "pass",
         key: PR_KEY,
@@ -20,18 +20,18 @@ fn send(conn: &mut store::Connection, reg: &Registry, event: &str, by: &str, now
     call.send(conn, reg, now).unwrap();
 }
 
-fn background(conn: &mut store::Connection, reg: &Registry, dir: &std::path::Path) -> Value {
+fn background(conn: &mut store::Db, reg: &Registry, dir: &std::path::Path) -> Value {
     let state_dir = StateDir::new(dir);
     let mut ctx = Ctx {
         conn,
         state_dir: &state_dir,
         reg,
         now: BEGAN,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

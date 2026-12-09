@@ -1,4 +1,4 @@
-use prw_core::check::Place;
+use prw_store::check::Place;
 
 use super::*;
 
@@ -45,8 +45,8 @@ fn the_app_reads_a_state_folder_with_nothing_in_it_as_no_repos_push_and_fix_on_m
 #[test]
 fn the_app_opens_its_database_in_its_state_folder_and_makes_the_folder() {
     let folder = std::env::temp_dir().join(format!("prw-app-store-{}", std::process::id()));
-    let app = App::new(StateDir::new(folder.clone()));
-    app.store.open().unwrap();
+    let state_dir = StateDir::new(folder.clone());
+    Store::open_app(&state_dir).unwrap();
     assert!(folder.join("pr-watch.db").is_file());
     std::fs::remove_dir_all(&folder).unwrap();
 }
@@ -67,7 +67,9 @@ fn the_app_finds_a_watched_repo_by_name_and_gives_each_call_the_switches_of_its_
         r#"{"repos":[{"repo":"acme/orders"}],"auto_merge":{"on":true},"auto_push":{"on":false}}"#,
     )
     .unwrap();
-    let app = App::new(StateDir::new(folder.clone()));
+    let state_dir = StateDir::new(folder.clone());
+    drop(Store::open_app(&state_dir).unwrap());
+    let app = App::new(state_dir);
     assert_eq!(app.watched("orders").unwrap().repo.as_str(), "acme/orders");
     let mut conn = app.open().unwrap();
     let ctx = app.ctx(&mut conn);

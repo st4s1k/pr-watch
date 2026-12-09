@@ -1,8 +1,9 @@
 use crate::Error;
 use prw_core::config::Settings;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_store::story::Story;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -51,7 +52,7 @@ impl Words<'_> {
     pub fn step(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         word: &str,
         now: i64,
@@ -90,7 +91,7 @@ impl Words<'_> {
     fn worked(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         now: i64,
     ) -> Result<String, Error> {
@@ -115,7 +116,7 @@ impl Words<'_> {
     pub(crate) fn reached(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         word: &str,
         now: i64,
     ) -> Result<String, Error> {
@@ -169,7 +170,7 @@ impl Words<'_> {
     pub fn ask(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         text: &str,
         questions: &[Value],
         now: i64,
@@ -198,7 +199,7 @@ impl Words<'_> {
     pub fn ask_again(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         reply: &str,
         now: i64,
     ) -> Result<String, Error> {
@@ -240,7 +241,7 @@ impl Words<'_> {
     pub fn unask(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         why: &str,
         now: i64,
     ) -> Result<String, Error> {
@@ -265,7 +266,7 @@ impl Words<'_> {
 
     pub fn question(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         given: &[(&str, Option<&str>)],
         note: bool,
         now: i64,
@@ -317,7 +318,7 @@ impl Words<'_> {
         ))
     }
 
-    pub fn decided(&self, conn: &mut Connection, id: &str, read: &str) -> Result<String, Error> {
+    pub fn decided(&self, conn: &mut Db, id: &str, read: &str) -> Result<String, Error> {
         let key = self.key;
         let mut all = Question::all(conn, key);
         let one = all
@@ -334,7 +335,7 @@ impl Words<'_> {
 
     pub fn ticket_needed(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         what: &str,
         why: &str,
         now: i64,
@@ -371,7 +372,7 @@ impl Words<'_> {
 
     pub fn ticket_needed_done(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &str,
         why: &str,
         now: i64,
@@ -399,12 +400,7 @@ impl Words<'_> {
         Ok(format!("{key}: ask {id} closed; it left My tickets."))
     }
 
-    pub fn move_check(
-        &self,
-        state_dir: &StateDir,
-        conn: &Connection,
-        name: &str,
-    ) -> Result<Work, Error> {
+    pub fn move_check(&self, state_dir: &StateDir, conn: &Db, name: &str) -> Result<Work, Error> {
         let key = self.key;
         let now = Work::of(conn, key).ok_or_else(|| Error::NoSessionWorks(key.to_string()))?;
         let watched: Vec<String> = Settings::of(state_dir)

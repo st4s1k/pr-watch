@@ -1,8 +1,3 @@
-use std::sync::Arc;
-
-use rusqlite::Connection;
-
-use crate::check::{Place, Round, Step};
 use crate::config::Settings;
 use crate::session::Kind;
 use crate::TableError;
@@ -233,12 +228,6 @@ pub struct Expect {
     pub minutes: u32,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct Rule {
-    pub name: &'static str,
-    pub check: fn(&Connection, &str) -> Result<(), String>,
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct TableDef {
     pub name: &'static str,
@@ -246,7 +235,6 @@ pub struct TableDef {
     pub rows: Vec<Row>,
     pub expects: Vec<(&'static str, Expect)>,
     pub truth: Vec<(&'static str, &'static [&'static str])>,
-    pub rules: Vec<(&'static str, Rule)>,
 }
 
 pub type First<S> = (&'static str, S, &'static [Who<'static>]);
@@ -313,24 +301,6 @@ impl TableDef {
         self.truth
             .extend(states.iter().map(|&state| (state, facts)));
         self
-    }
-
-    #[must_use]
-    pub fn rule(mut self, states: &[&'static str], rule: Rule) -> TableDef {
-        self.rules.extend(states.iter().map(|&state| (state, rule)));
-        self
-    }
-
-    pub fn broken_rule(
-        &self,
-        conn: &Connection,
-        state: &str,
-        key: &str,
-    ) -> Option<(&'static str, String)> {
-        self.rules
-            .iter()
-            .filter(|(id, _)| *id == state)
-            .find_map(|(_, rule)| (rule.check)(conn, key).err().map(|why| (rule.name, why)))
     }
 
     pub fn expected(&self, state: &str) -> impl Iterator<Item = &Expect> {
@@ -435,41 +405,6 @@ impl TableDef {
             }
         }
         Ok(())
-    }
-}
-
-#[derive(Default)]
-pub struct Registry {
-    tables: Vec<TableDef>,
-    steps: Vec<(Place, Step)>,
-}
-
-impl Registry {
-    pub fn add(&mut self, table: TableDef) {
-        self.tables.push(table);
-    }
-
-    pub fn add_step(&mut self, place: Place, step: impl Fn(&mut Round) + Send + Sync + 'static) {
-        self.steps.push((place, Arc::new(step)));
-    }
-
-    pub fn steps(&self, place: Place) -> impl Iterator<Item = Step> + '_ {
-        self.steps
-            .iter()
-            .filter(move |(at, _)| *at == place)
-            .map(|(_, step)| Arc::clone(step))
-    }
-
-    pub fn table(&self, name: &str) -> Option<&TableDef> {
-        self.tables.iter().find(|table| table.name == name)
-    }
-
-    pub fn tables(&self) -> &[TableDef] {
-        &self.tables
-    }
-
-    pub fn names(&self) -> Vec<&'static str> {
-        self.tables.iter().map(|table| table.name).collect()
     }
 }
 

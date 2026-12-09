@@ -1587,6 +1587,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
     Served::record_draw_lag(&state_dir, "auth#276", "reviewing", 2);
     let conn = prw_store::store::open(&state_dir.db()).unwrap();
     let count: i64 = conn
+        .rx()
         .query_row(
             "SELECT COUNT(*) FROM errors WHERE source = 'draw lag'",
             [],
@@ -1603,6 +1604,7 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
     );
     assert!(logged.contains("draw lag: auth#276 ended 3 s"), "{logged}");
     let (severity, message): (String, String) = conn
+        .rx()
         .query_row(
             "SELECT severity, message FROM errors WHERE source = 'draw lag'",
             [],

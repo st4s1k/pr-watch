@@ -1,7 +1,7 @@
 use super::*;
 use prw_store::store;
 
-fn conn(name: &str) -> (Connection, std::path::PathBuf) {
+fn conn(name: &str) -> (Db, std::path::PathBuf) {
     let dir = std::env::temp_dir().join(format!("prw-watchlog-{}-{name}", std::process::id()));
     (store::open(&dir.join("pr-watch.db")).unwrap(), dir)
 }

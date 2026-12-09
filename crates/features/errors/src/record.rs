@@ -1,10 +1,9 @@
 use prw_core::config::Settings;
 use prw_core::notify::Notice;
 use prw_store::power::Power;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, params, AsRx, Db, Row, SqlResult, Tx};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
-use rusqlite::{params, Row};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -44,7 +43,7 @@ pub struct Record {
 }
 
 impl Record {
-    pub(crate) fn read(row: &Row) -> rusqlite::Result<Record> {
+    pub(crate) fn read(row: &Row) -> SqlResult<Record> {
         Ok(Record {
             id: row.get(0)?,
             key: row.get(1)?,
@@ -116,11 +115,11 @@ impl Record {
     }
 
     fn recovered_where(state_dir: &StateDir, source: &str, mode: i64, repo: &str) {
-        let Ok(mut conn) = store::open(&state_dir.db()) else {
+        let Ok(conn) = store::open(&state_dir.db()) else {
             return;
         };
-        let _ = store::Store::write(&mut conn, |tx| {
-            tx.execute(
+        let _ = conn.write(|tx| {
+            tx.exec(
                 "UPDATE errors SET recovered_at = ?1 WHERE source = ?2 AND recovered_at IS NULL \
                 AND (?3 = 0 OR (?3 = 1 AND repo = ?4) OR (?3 = 2 AND repo IS NULL))",
                 params![clock::now(), source, mode, repo],
@@ -129,12 +128,12 @@ impl Record {
     }
 
     pub fn superseded(state_dir: &StateDir, source: &str, message: Option<&str>) {
-        let Ok(mut conn) = store::open(&state_dir.db()) else {
+        let Ok(conn) = store::open(&state_dir.db()) else {
             return;
         };
         let kept = message.map(|message| Message(message).key(source, None));
-        let _ = store::Store::write(&mut conn, |tx| {
-            tx.execute(
+        let _ = conn.write(|tx| {
+            tx.exec(
                 "UPDATE errors SET recovered_at = ?1 WHERE (source = ?2 OR instr(source, ?2 || ':') = 1) \
                  AND key IS NOT ?3 AND recovered_at IS NULL",
                 params![clock::now(), source, kept],
@@ -142,11 +141,11 @@ impl Record {
         });
     }
     pub fn announce_recovered(state_dir: &StateDir) {
-        let Ok(mut conn) = store::open(&state_dir.db()) else {
+        let Ok(conn) = store::open(&state_dir.db()) else {
             return;
         };
         let now = clock::now();
-        let Ok(told) = store::Store::write(&mut conn, |tx| {
+        let Ok(told) = conn.write(|tx| {
             let mut told = Vec::new();
             let all = Self::list_in(tx, true).unwrap_or_default();
             for mut record in all {
@@ -161,7 +160,7 @@ impl Record {
                     }
                 }
             }
-            Ok::<_, rusqlite::Error>(told)
+            Ok::<_, prw_store::store::SqlError>(told)
         }) else {
             return;
         };
@@ -171,16 +170,12 @@ impl Record {
             }
         }
     }
-    pub fn acknowledge(
-        conn: &mut Connection,
-        ids: Option<&[String]>,
-        now: i64,
-    ) -> rusqlite::Result<usize> {
-        store::Store::write(conn, |tx| {
+    pub fn acknowledge(conn: &mut Db, ids: Option<&[String]>, now: i64) -> SqlResult<usize> {
+        conn.write(|tx| {
             let mut done = 0;
             for record in Self::list_in(tx, true)? {
                 if !record.acknowledged() && ids.is_none_or(|ids| ids.contains(&record.id)) {
-                    done += tx.execute(
+                    done += tx.exec(
                         "UPDATE errors SET acknowledged_at = ?1, back = 0 WHERE id = ?2",
                         params![now, record.id],
                     )?;
@@ -189,19 +184,18 @@ impl Record {
             Ok(done)
         })
     }
-    fn list_in(conn: &Connection, all: bool) -> rusqlite::Result<Vec<Record>> {
-        let mut statement = conn.prepare(&format!(
-            "SELECT {COLUMNS} FROM errors ORDER BY last_seen DESC, rowid DESC"
-        ))?;
-        let rows = statement
-            .query_map([], Record::read)?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+    fn list_in(conn: &impl AsRx, all: bool) -> SqlResult<Vec<Record>> {
+        let rows = conn.as_rx().query_map(
+            &format!("SELECT {COLUMNS} FROM errors ORDER BY last_seen DESC, rowid DESC"),
+            [],
+            Record::read,
+        )?;
         Ok(rows
             .into_iter()
             .filter(|record| all || !record.resolved())
             .collect())
     }
-    pub fn list(conn: &Connection, all: bool) -> Result<Vec<Record>, Error> {
+    pub fn list(conn: &impl AsRx, all: bool) -> Result<Vec<Record>, Error> {
         Ok(Self::list_in(conn, all)?)
     }
     pub fn summary(records: &[Record]) -> (usize, Option<&'static str>) {
@@ -220,9 +214,9 @@ impl Record {
             ranks.iter().max().map(|rank| SEVERITIES[*rank]),
         )
     }
-    pub(crate) fn save(&self, tx: &rusqlite::Transaction) -> rusqlite::Result<()> {
+    pub(crate) fn save(&self, tx: &Tx<'_>) -> SqlResult<()> {
         let record = self;
-        tx.execute(
+        tx.exec(
             &format!(
                 "INSERT OR REPLACE INTO errors ({COLUMNS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)"
             ),
@@ -264,20 +258,16 @@ impl Record {
             },
         );
     }
-    pub(crate) fn shared_notice(&self, conn: &Connection) -> bool {
+    pub(crate) fn shared_notice(&self, conn: &impl AsRx) -> bool {
         let record = self;
         let Some(at) = record.notice_at else {
             return false;
         };
         let cause = rules::cause(&record.message);
-        let Ok(mut found) = conn.prepare(
-            "SELECT message FROM errors WHERE id != ?1 AND severity = ?2 AND notice = ?3 \
-             AND notice_at BETWEEN ?4 AND ?5",
-        ) else {
-            return false;
-        };
-        found
+        conn.as_rx()
             .query_map(
+                "SELECT message FROM errors WHERE id != ?1 AND severity = ?2 AND notice = ?3 \
+                 AND notice_at BETWEEN ?4 AND ?5",
                 params![
                     record.id,
                     record.severity,
@@ -288,7 +278,7 @@ impl Record {
                 |row| row.get::<_, String>(0),
             )
             .is_ok_and(|rows| {
-                rows.flatten()
+                rows.into_iter()
                     .any(|message| rules::cause(&message) == cause)
             })
     }

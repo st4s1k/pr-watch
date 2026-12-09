@@ -63,29 +63,16 @@ impl<'a> PassWord<'a> {
     ) -> Result<SessionWords<'g>, Failure> {
         let p = &self.parts;
         let host = p.host.map_err(refused)?;
-        Ok(SessionWords::new(
-            p.state_dir,
-            host,
-            host,
-            host,
-            git,
-            p.programs,
-            close,
+        Ok(
+            SessionWords::new(p.state_dir, host, host, host, git, p.programs, close)
+                .with_account(p.host.ok()),
         )
-        .with_account(p.host.ok()))
     }
 
     fn end<'g>(&'g self, close: &'g Close<'g>) -> Result<EndPass<'g>, Failure> {
         let p = &self.parts;
         let host = p.host.map_err(refused)?;
-        Ok(EndPass::new(
-            p.state_dir,
-            host,
-            host,
-            p.programs,
-            close,
-        )
-        .with_account(p.host.ok()))
+        Ok(EndPass::new(p.state_dir, host, host, p.programs, close).with_account(p.host.ok()))
     }
 
     fn short_post<'g>(&'g self, close: &'g Close<'g>) -> ShortPost<'g> {

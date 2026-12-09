@@ -1,10 +1,10 @@
 use prw_core::config::Settings;
 use std::collections::HashMap;
 
-use prw_core::table::Registry;
 use prw_pr::engine::PR;
 use prw_pr::late::Late;
 use prw_sessions::judge::Judge;
+use prw_store::registry::Registry;
 use prw_store::{door, store};
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
@@ -107,7 +107,7 @@ pub(crate) struct Flow<'a> {
 }
 
 impl Flow<'_> {
-    fn parked_words(conn: &store::Connection, table: &str, key: &str) -> String {
+    fn parked_words(conn: &store::Db, table: &str, key: &str) -> String {
         match door::Kept::read(conn, table, key) {
             Ok(Some(kept)) if kept.parked && kept.parked_at > 0 => {
                 format!(", parked {}", since_words(kept.parked_at))
@@ -117,7 +117,7 @@ impl Flow<'_> {
         }
     }
 
-    fn watched_words(conn: &store::Connection, key: &str, now: i64) -> String {
+    fn watched_words(conn: &store::Db, key: &str, now: i64) -> String {
         if Judge::spent(conn, key, now) {
             format!(
                 ". The watch looked {}: an app bug, for the triage",

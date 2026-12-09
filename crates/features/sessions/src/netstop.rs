@@ -1,11 +1,11 @@
 use prw_store::keep::Keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 const ERROR: &str = "Can't reach the API server";
 
 pub struct NetStop<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
     id: &'a str,
 }
 
@@ -16,7 +16,7 @@ impl<'a> NetStop<'a> {
     pub const WAITS: &'static str = "waits";
     pub const BACK: &'static str = "back";
 
-    pub fn of(conn: &'a Connection, id: &'a str) -> Self {
+    pub fn of(conn: &'a Db, id: &'a str) -> Self {
         Self { conn, id }
     }
 

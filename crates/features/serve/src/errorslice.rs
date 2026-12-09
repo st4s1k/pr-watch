@@ -1,12 +1,12 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 const TOASTS: i64 = 15 * 60;
 
-pub struct ErrorSlice<'a>(&'a Connection);
+pub struct ErrorSlice<'a>(&'a Db);
 
 impl<'a> ErrorSlice<'a> {
-    pub fn of(conn: &'a Connection) -> Self {
+    pub fn of(conn: &'a Db) -> Self {
         Self(conn)
     }
 

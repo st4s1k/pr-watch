@@ -26,7 +26,7 @@ impl PrAuto {
     pub const SWITCH: &'static str = keep::AUTO_REVIEW;
 
     pub fn of(
-        conn: &store::Connection,
+        conn: &store::Db,
         state_dir: &StateDir,
         key: &str,
         author: &str,

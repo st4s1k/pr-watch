@@ -1,5 +1,5 @@
 use prw_store::keep::Keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -12,7 +12,7 @@ pub(crate) struct NotMine;
 
 impl NotMine {
     pub(crate) fn read(
-        conn: &Connection,
+        conn: &Db,
         rows: &[&Value],
         steps: &HashMap<String, Ticket>,
     ) -> HashSet<String> {

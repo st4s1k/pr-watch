@@ -131,15 +131,15 @@ fn agy_stop_with_reply_owed_returns_continue_and_respects_continuation_active() 
     let state_dir = StateDir::new(&dir.0);
     insert_agy(&state_dir, "chat-1", Kind::Chat, "c1", "/work");
     let conn = store::open(&state_dir.db()).unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES ('c1', 'Chat', '{}', 'chat-1', 'started', 0, 0)",
         [],
-    )
+    ))
     .unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES ('c1', 1, 1, 'you', 'say', 'hi', '{}')",
         [],
-    )
+    ))
     .unwrap();
     drop(conn);
 
@@ -488,15 +488,15 @@ fn hook_stop_replies_for_both_providers() {
     {
         let conn = store::open(&state_dir.db()).unwrap();
         for (chat_id, session_id) in [("c1", "c-owed"), ("c2", "a-owed")] {
-            conn.execute(
+            conn.write(|tx| tx.exec(
                 "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES (?1, 'Chat', '{}', ?2, 'started', 0, 0)",
                 [chat_id, session_id],
-            )
+            ))
             .unwrap();
-            conn.execute(
+            conn.write(|tx| tx.exec(
                 "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES (?1, 1, 1, 'you', 'say', 'hi', '{}')",
                 [chat_id],
-            )
+            ))
             .unwrap();
         }
     }

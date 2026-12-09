@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
 use prw_core::config::Settings;
-use prw_core::table::Registry;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 
@@ -28,7 +28,7 @@ struct Note {
 }
 
 impl Note {
-    fn of(conn: &Connection, key: &str) -> Self {
+    fn of(conn: &Db, key: &str) -> Self {
         let value: Value = keep::Keep::on(conn)
             .note_get(KIND, key)
             .ok()
@@ -53,7 +53,7 @@ impl Note {
         }
     }
 
-    fn save(&self, conn: &Connection, key: &str) -> Result<(), Error> {
+    fn save(&self, conn: &Db, key: &str) -> Result<(), Error> {
         let owners: Map<String, Value> = self
             .owners
             .iter()
@@ -81,7 +81,7 @@ pub struct Steps {
 }
 
 impl Steps {
-    pub fn of(state_dir: &StateDir, conn: &Connection, key: &str) -> Self {
+    pub fn of(state_dir: &StateDir, conn: &Db, key: &str) -> Self {
         let note = Note::of(conn, key);
         let plan = Plan::of(state_dir, key);
         let code = !plan.listed && !plan.criteria.is_empty();
@@ -123,7 +123,7 @@ impl Steps {
         !self.code && !self.list.is_empty() && self.list.iter().all(|step| step.by == By::You)
     }
 
-    pub fn builds(state_dir: &StateDir, conn: &Connection, key: &str) -> Result<(), Error> {
+    pub fn builds(state_dir: &StateDir, conn: &Db, key: &str) -> Result<(), Error> {
         if Self::of(state_dir, conn, key).yours_only() {
             return Err(Error::Refused(format!(
                 "{key}: its plan has no Agent step, so nothing is built"
@@ -144,14 +144,14 @@ impl Steps {
         }
     }
 
-    pub fn left_line(state_dir: &StateDir, conn: &Connection, key: &str) -> Option<String> {
+    pub fn left_line(state_dir: &StateDir, conn: &Db, key: &str) -> Option<String> {
         LocalWork::of(state_dir, key)
             .is_none()
             .then(|| Self::of(state_dir, conn, key).line())
             .flatten()
     }
 
-    pub fn tick(conn: &Connection, key: &str, words: &str, on: bool) -> Result<(), Error> {
+    pub fn tick(conn: &Db, key: &str, words: &str, on: bool) -> Result<(), Error> {
         let mut note = Note::of(conn, key);
         note.ticked.retain(|one| one != words);
         if on {
@@ -165,7 +165,7 @@ impl Steps {
     pub fn give(
         claims: &Claims<'_>,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         words: &str,
         now: i64,
@@ -191,7 +191,7 @@ impl Steps {
         Ok(Self::own_if_yours(claims, reg, conn, key, now).unwrap_or(line))
     }
 
-    fn state(step: &TicketStep, conn: &Connection, key: &str, prs: &[Pr]) -> &'static str {
+    fn state(step: &TicketStep, conn: &Db, key: &str, prs: &[Pr]) -> &'static str {
         match step.by {
             By::Agent if points::finished(prs) => "done",
             By::Agent if !Ticket::of(conn, key).sessions(conn).is_empty() => "working",
@@ -201,7 +201,7 @@ impl Steps {
         }
     }
 
-    pub fn shown(&self, state_dir: &StateDir, conn: &Connection, key: &str, prs: &[Pr]) -> Value {
+    pub fn shown(&self, state_dir: &StateDir, conn: &Db, key: &str, prs: &[Pr]) -> Value {
         let list: Vec<Value> = self
             .list
             .iter()
@@ -220,11 +220,11 @@ impl Steps {
         json!({"list": list, "mixed": mixed, "pr": pr, "done": self.done_word(conn, key)})
     }
 
-    fn done_asked(&self, conn: &Connection, key: &str) -> bool {
+    fn done_asked(&self, conn: &Db, key: &str) -> bool {
         Claims::own_task(conn, key).is_some() && self.yours().next().is_some()
     }
 
-    fn done_word(&self, conn: &Connection, key: &str) -> &'static str {
+    fn done_word(&self, conn: &Db, key: &str) -> &'static str {
         match (
             self.done_asked(conn, key) && !self.done,
             self.left().is_empty(),
@@ -235,7 +235,7 @@ impl Steps {
         }
     }
 
-    pub fn press_done(state_dir: &StateDir, conn: &Connection, key: &str) -> Result<String, Error> {
+    pub fn press_done(state_dir: &StateDir, conn: &Db, key: &str) -> Result<String, Error> {
         let steps = Self::of(state_dir, conn, key);
         if !steps.done_asked(conn, key) || !steps.left().is_empty() {
             return Err(Error::Refused("Tick every step first.".into()));
@@ -248,11 +248,11 @@ impl Steps {
         ))
     }
 
-    pub fn pressed(conn: &Connection, key: &str) -> bool {
+    pub fn pressed(conn: &Db, key: &str) -> bool {
         Note::of(conn, key).done
     }
 
-    pub fn undone(conn: &Connection, key: &str) -> Result<(), Error> {
+    pub fn undone(conn: &Db, key: &str) -> Result<(), Error> {
         let mut note = Note::of(conn, key);
         if !note.done {
             return Ok(());
@@ -264,7 +264,7 @@ impl Steps {
     pub fn planned(
         claims: &Claims<'_>,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         now: i64,
     ) -> Result<Option<String>, Error> {
@@ -290,7 +290,7 @@ impl Steps {
     pub fn own_if_yours(
         claims: &Claims<'_>,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         now: i64,
     ) -> Option<String> {

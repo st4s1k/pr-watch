@@ -1,7 +1,7 @@
 use prw_core::cli::providers::Providers;
 use prw_core::table::Who;
 use prw_sessions::record::Record;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::inline::inline;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -43,7 +43,7 @@ fn merged_of(prs: &[Pr], step: Option<Step>) -> usize {
 }
 
 impl Card<'_> {
-    pub fn on_prs(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
+    pub fn on_prs(conn: &Db, key: &str, story: Option<&str>) -> Option<String> {
         Ticket::of(conn, key)
             .on_prs_card()
             .then(|| format!("#my-prs/ticket/{}", story.unwrap_or(key)))
@@ -66,7 +66,7 @@ impl Card<'_> {
             .collect()
     }
 
-    fn question_of(&self, conn: &Connection, key: &str) -> Option<Value> {
+    fn question_of(&self, conn: &Db, key: &str) -> Option<Value> {
         let text = Question::asked(conn, key)?;
         let drafts = Drafts {
             state_dir: self.state_dir,
@@ -107,7 +107,7 @@ impl Card<'_> {
         })
     }
 
-    pub fn of(&self, conn: &Connection) -> Value {
+    pub fn of(&self, conn: &Db) -> Value {
         let Self {
             state_dir,
             family,
@@ -170,7 +170,7 @@ impl Card<'_> {
     }
 
     fn session_chain(
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         live: Option<&Record>,
         last: Option<Record>,

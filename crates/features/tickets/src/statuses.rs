@@ -2,7 +2,7 @@ use prw_core::config::Settings;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::claimed::projects;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -19,7 +19,7 @@ pub struct Statuses<'a> {
 }
 
 impl Statuses<'_> {
-    fn kept(conn: &Connection) -> Value {
+    fn kept(conn: &Db) -> Value {
         keep::Keep::on(conn)
             .serve_get(KEY)
             .ok()
@@ -28,7 +28,7 @@ impl Statuses<'_> {
             .unwrap_or_else(|| json!({}))
     }
 
-    fn statuses(&self, conn: &mut Connection, fresh: bool, now: i64) -> Value {
+    fn statuses(&self, conn: &mut Db, fresh: bool, now: i64) -> Value {
         let state_dir = self.state_dir;
         let site = Settings::of(state_dir)
             .setting("jira_site")
@@ -86,25 +86,21 @@ impl Statuses<'_> {
         found
     }
 
-    pub(crate) fn names_by_id(
-        &self,
-        conn: &mut Connection,
-        now: i64,
-    ) -> serde_json::Map<String, Value> {
+    pub(crate) fn names_by_id(&self, conn: &mut Db, now: i64) -> serde_json::Map<String, Value> {
         self.statuses(conn, false, now)["ids"]
             .as_object()
             .cloned()
             .unwrap_or_default()
     }
 
-    pub(crate) fn categories(conn: &Connection) -> serde_json::Map<String, Value> {
+    pub(crate) fn categories(conn: &Db) -> serde_json::Map<String, Value> {
         Self::kept(conn)["cats"]
             .as_object()
             .cloned()
             .unwrap_or_default()
     }
 
-    pub fn kept_names(conn: &Connection) -> Vec<String> {
+    pub fn kept_names(conn: &Db) -> Vec<String> {
         let names: Vec<String> =
             serde_json::from_value(Self::kept(conn)["names"].clone()).unwrap_or_default();
         Columns::in_order(conn, names)
@@ -131,7 +127,7 @@ impl Statuses<'_> {
         (line, error)
     }
 
-    pub fn shown(&self, conn: &mut Connection, fresh: bool) -> Value {
+    pub fn shown(&self, conn: &mut Db, fresh: bool) -> Value {
         let found = self.statuses(conn, fresh, clock::now());
         let rows: serde_json::Map<String, Value> = Moves {
             state_dir: self.state_dir,

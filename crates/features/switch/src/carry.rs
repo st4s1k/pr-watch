@@ -1,12 +1,14 @@
 use std::fs;
 use std::path::Path;
 
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
+
 use prw_pr::item::ItemEvent;
 use prw_pr::items::{PrItem, DETAIL};
 use prw_pr::waits::Mark;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -184,7 +186,7 @@ impl Plan {
         }
     }
 
-    pub fn apply(&self, reg: &Registry, conn: &mut Connection, now: i64) -> Result<(), Error> {
+    pub fn apply(&self, reg: &Registry, conn: &mut Db, now: i64) -> Result<(), Error> {
         for (key, mark) in &self.waits {
             mark.put(conn, key)?;
         }
@@ -205,7 +207,7 @@ impl Final {
     fn close(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         now: i64,
     ) -> Result<(), prw_types::failure::Failure> {
         let item = PrItem::of(&self.pr, &self.id).machine(conn)?;

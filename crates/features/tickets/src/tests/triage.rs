@@ -10,7 +10,7 @@ use prw_core::ticketboard::{MockTicketBoard, TicketScope};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -19,7 +19,7 @@ use super::Triage;
 static RUN: AtomicU32 = AtomicU32::new(0);
 const NOW: i64 = 1_762_074_000;
 
-fn world(name: &str) -> (StateDir, Connection) {
+fn world(name: &str) -> (StateDir, Db) {
     let dir = std::env::temp_dir().join(format!(
         "prw-triage-{}-{}-{name}",
         std::process::id(),

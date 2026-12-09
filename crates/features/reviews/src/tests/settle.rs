@@ -1,9 +1,9 @@
 use super::*;
 use crate::runs::Runs;
 use prw_core::session::Kind;
-use prw_core::table::Registry;
 use prw_store::door::Call;
 use prw_store::pass::Pass;
+use prw_store::registry::Registry;
 use prw_store::store;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -15,7 +15,7 @@ const SESSION_ID: &str = "orders-201-review";
 const BEGAN: i64 = 1_000_000;
 
 struct World {
-    conn: prw_store::store::Connection,
+    conn: prw_store::store::Db,
     reg: Registry,
     dir: PathBuf,
 }
@@ -57,11 +57,11 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: BEGAN,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },
@@ -85,18 +85,18 @@ impl World {
         };
         Record::claim(&mut self.conn, &record, false).unwrap();
         self.conn
-            .execute(
+            .write(|tx| tx.exec(
                 &format!(
                     "UPDATE sessions SET state = 'ended', event_at = {event_at} WHERE id = '{SESSION_ID}'"
                 ),
                 [],
-            )
+            ))
             .unwrap();
     }
 
     fn last_pass_move(&self) -> (String, String) {
         self.conn
-            .query_row(
+            .rx().query_row(
                 "SELECT event, \"by\" FROM moves WHERE tbl = 'pass' AND key = ?1 ORDER BY version DESC LIMIT 1",
                 [PR_KEY],
                 |row| Ok((row.get(0)?, row.get(1)?)),
@@ -121,11 +121,11 @@ fn a_review_pass_whose_session_closed_before_beginning_ends_stopped_not_done() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: BEGAN + 601,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },
@@ -159,11 +159,11 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: BEGAN + 60,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },
@@ -189,13 +189,13 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
 #[test]
 fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use crate::sessionworld::{World as ReviewWorld, KEY, NOW};
-    use prw_core::check::{AutoBranch, AutoWork, Round};
     use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
     use prw_core::githost::MockGitHost;
     use prw_core::githost::{Facts, ReviewEvent, Wrote};
     use prw_core::notifier::MockNotifier;
     use prw_pr::picture::Picture;
+    use prw_store::check::{AutoBranch, AutoWork, Round};
     use std::sync::{Arc, Mutex};
 
     const ID: &str = "orders-301-review";

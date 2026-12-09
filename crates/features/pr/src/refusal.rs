@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +16,7 @@ pub struct Refusal {
 }
 
 impl Refusal {
-    pub fn of(conn: &Connection, key: &str) -> Result<Option<Self>, Failure> {
+    pub fn of(conn: &Db, key: &str) -> Result<Option<Self>, Failure> {
         Ok(keep::Keep::on(conn).note_get(REFUSED, key)?.map(|text| {
             if text.starts_with('{') {
                 serde_json::from_str(&text).unwrap_or_default()
@@ -29,7 +29,7 @@ impl Refusal {
         }))
     }
 
-    pub fn count(conn: &mut Connection, key: &str, head: &str, why: &str) -> Result<Self, Failure> {
+    pub fn count(conn: &mut Db, key: &str, head: &str, why: &str) -> Result<Self, Failure> {
         let before = Self::of(conn, key)?.filter(|kept| kept.head == head);
         let now = Self {
             why: why.to_string(),
@@ -41,7 +41,7 @@ impl Refusal {
         Ok(now)
     }
 
-    pub fn forget(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn forget(conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(REFUSED, key)
     }
 

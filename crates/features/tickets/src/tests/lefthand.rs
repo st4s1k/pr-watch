@@ -1,7 +1,7 @@
 use super::*;
 use prw_store::store;
 
-fn kept(said: Option<&str>) -> Connection {
+fn kept(said: Option<&str>) -> Db {
     let conn = store::open(std::path::Path::new(":memory:")).expect("an in-memory db");
     if let Some(said) = said {
         keep::Keep::on(&conn)

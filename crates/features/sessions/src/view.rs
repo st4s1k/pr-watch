@@ -1,6 +1,6 @@
 use crate::Error;
 use prw_core::sessions::Sessions;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -8,11 +8,11 @@ use crate::record::Record;
 
 pub struct View<'a> {
     sessions: &'a dyn Sessions,
-    conn: &'a Connection,
+    conn: &'a Db,
 }
 
 impl<'a> View<'a> {
-    pub fn of(sessions: &'a dyn Sessions, conn: &'a Connection) -> Self {
+    pub fn of(sessions: &'a dyn Sessions, conn: &'a Db) -> Self {
         Self { sessions, conn }
     }
 

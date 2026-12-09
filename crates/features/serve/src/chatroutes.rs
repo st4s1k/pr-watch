@@ -12,7 +12,7 @@ use prw_core::log;
 use prw_newticket::api::NewTicketApi;
 use prw_reads::cardtext::CardText;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::{Db, Store};
 use prw_tickets::{CommentSeen, Others};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
@@ -138,7 +138,7 @@ impl ChatRoutes {
             .unwrap_or_default()
     }
 
-    fn api<'a>(shared: &'a Shared, conn: &'a mut Connection, now: i64) -> Api<'a> {
+    fn api<'a>(shared: &'a Shared, conn: &'a mut Db, now: i64) -> Api<'a> {
         Api::new(
             &shared.state_dir,
             shared.parts.sessions(),
@@ -150,7 +150,7 @@ impl ChatRoutes {
         )
     }
 
-    fn new_ticket<'a>(shared: &'a Shared, conn: &'a mut Connection) -> NewTicketApi<'a> {
+    fn new_ticket<'a>(shared: &'a Shared, conn: &'a mut Db) -> NewTicketApi<'a> {
         NewTicketApi::new(
             &shared.state_dir,
             shared.parts.sessions(),
@@ -177,15 +177,9 @@ impl ChatRoutes {
             .await
     }
 
-    fn type_after(
-        shared: &Shared,
-        conn: &mut Connection,
-        request: &Value,
-        card: String,
-        typing: Typing,
-    ) {
+    fn type_after(shared: &Shared, conn: &mut Db, request: &Value, card: String, typing: Typing) {
         let id = request["id"].as_str().unwrap_or("").to_string();
-        let mut own = match shared.reader() {
+        let mut own = match Store::open_app(&shared.state_dir) {
             Ok(own) => own,
             Err(why) => return Self::not_typed(conn, &id, &why),
         };
@@ -204,7 +198,7 @@ impl ChatRoutes {
         });
     }
 
-    fn not_typed(conn: &mut Connection, id: &str, why: &dyn std::fmt::Display) {
+    fn not_typed(conn: &mut Db, id: &str, why: &dyn std::fmt::Display) {
         log::action(&format!("chat {id}: {why}"));
         ChatSession::not_taken(conn, id, why, clock::now());
     }
@@ -241,7 +235,7 @@ impl ChatRoutes {
             .await
     }
 
-    fn finish(shared: &Shared, conn: &Connection, request: &Value) {
+    fn finish(shared: &Shared, conn: &Db, request: &Value) {
         let Some(chat) = request["id"].as_str().and_then(|id| Chat::get(conn, id)) else {
             return;
         };

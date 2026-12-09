@@ -4,12 +4,12 @@ use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
-use prw_core::table::Registry;
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
 use prw_store::door;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::whole::Whole;
@@ -65,7 +65,7 @@ impl Remind<'_> {
             })
     }
 
-    fn reminded(conn: &Connection, tbl: &str, key: &str) -> Option<(i64, i64)> {
+    fn reminded(conn: &Db, tbl: &str, key: &str) -> Option<(i64, i64)> {
         let text = keep::Keep::on(conn)
             .note_get(KIND, &slot(tbl, key))
             .ok()
@@ -74,7 +74,7 @@ impl Remind<'_> {
         Some((kept["since"].as_i64()?, kept["at"].as_i64()?))
     }
 
-    pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> String {
+    pub fn said(conn: &Db, tbl: &str, key: &str, since: i64) -> String {
         match Self::reminded(conn, tbl, key) {
             Some((stay, at)) if stay == since => {
                 let minutes = clock::local_minutes(at);
@@ -84,7 +84,7 @@ impl Remind<'_> {
         }
     }
 
-    fn waiting(reg: &Registry, conn: &Connection, settings: &Settings) -> Vec<Waiting> {
+    fn waiting(reg: &Registry, conn: &Db, settings: &Settings) -> Vec<Waiting> {
         let fix = FixOwner::of(conn, settings.auto_fix());
         let kind =
             |tbl: &str, state: &str| reg.table(tbl).and_then(|table| table.state(state)).copied();
@@ -126,7 +126,7 @@ impl Remind<'_> {
         waiting
     }
 
-    pub fn run(&self, reg: &Registry, conn: &mut Connection, now: i64) -> Vec<String> {
+    pub fn run(&self, reg: &Registry, conn: &mut Db, now: i64) -> Vec<String> {
         let after = self.hours();
         let settings = Settings::of(self.state_dir);
         let title = settings.setting("title");

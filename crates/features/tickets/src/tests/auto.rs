@@ -234,7 +234,7 @@ mod plan_by_itself {
         at_once: u64,
         hours: bool,
         data: &Value,
-    ) -> (PathBuf, StateDir, Connection, Registry) {
+    ) -> (PathBuf, StateDir, Db, Registry) {
         let path =
             std::env::temp_dir().join(format!("prw-auto-plan-{}-{name}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
@@ -275,7 +275,7 @@ mod plan_by_itself {
         git
     }
 
-    fn put_pr(conn: &Connection, pr_key: &str, ticket: &str, merged: bool, closed: bool) {
+    fn put_pr(conn: &Db, pr_key: &str, ticket: &str, merged: bool, closed: bool) {
         let picture = Picture {
             mine: true,
             ticket: ticket.parse().ok(),

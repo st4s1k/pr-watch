@@ -354,18 +354,18 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
     keep::Keep::on(&conn)
         .put_picture(PR, key, 0, &serde_json::to_string(&approved_green).unwrap())
         .unwrap();
-    let reg = prw_core::table::Registry::default();
+    let reg = prw_store::registry::Registry::default();
     let state_dir = prw_types::statedir::StateDir::new(path.clone());
     let mut ctx = Ctx {
         conn: &mut conn,
         state_dir: &state_dir,
         reg: &reg,
         now: 1,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: true,
             rebase: false,
         },
@@ -390,7 +390,7 @@ fn moved_marks_the_new_heads_checks_and_approval_unread() {
 
 struct Left {
     picture: Picture,
-    conn: Connection,
+    conn: Db,
     folder: std::path::PathBuf,
 }
 

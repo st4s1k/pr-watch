@@ -1,8 +1,7 @@
 use crate::Error;
 use prw_store::chat::Chat;
-use prw_store::store::{self, Connection};
+use prw_store::store::{params, Db};
 use prw_types::TicketKey;
-use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -12,7 +11,7 @@ const HISTORY: usize = 50;
 const SHORT: usize = 70;
 
 pub struct Draft<'a> {
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     chat: &'a str,
 }
 
@@ -30,7 +29,7 @@ impl<'a> Draft<'a> {
         "looks-like",
     ];
 
-    pub fn new(conn: &'a mut Connection, chat: &'a str) -> Self {
+    pub fn new(conn: &'a mut Db, chat: &'a str) -> Self {
         Self { conn, chat }
     }
 
@@ -69,39 +68,38 @@ impl<'a> Draft<'a> {
     pub fn load(&self) -> Option<Value> {
         let data: String = self
             .conn
-            .query_row(
+            .rx()
+            .query_opt(
                 "SELECT data FROM drafts WHERE chat = ?1",
                 [self.chat],
                 |row| row.get(0),
             )
-            .optional()
             .ok()??;
         serde_json::from_str(&data).ok()
     }
 
     pub fn remove(&mut self) {
         let chat = self.chat;
-        let _ = store::Store::write(self.conn, |tx| {
-            tx.execute("DELETE FROM drafts WHERE chat = ?1", [chat])
-        });
+        let _ = self
+            .conn
+            .write(|tx| tx.exec("DELETE FROM drafts WHERE chat = ?1", [chat]));
     }
 
     pub fn update<T>(&mut self, change: impl FnOnce(&mut Value) -> T) -> Result<(Value, T), Error> {
         let chat = self.chat;
-        store::Store::write(self.conn, |tx| {
-            let kept: Option<String> = tx
-                .query_row("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
+        self.conn.write(|tx| {
+            let kept: Option<String> =
+                tx.query_opt("SELECT data FROM drafts WHERE chat = ?1", [chat], |row| {
                     row.get(0)
-                })
-                .optional()?;
+                })?;
             let mut draft = kept
                 .and_then(|data| serde_json::from_str(&data).ok())
                 .unwrap_or_else(Self::fresh);
             let answer = change(&mut draft);
-            tx.execute(
-            "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
-            params![chat, draft.to_string()],
-        )?;
+            tx.exec(
+                "INSERT INTO drafts (chat, data) VALUES (?1, ?2) ON CONFLICT(chat) DO UPDATE SET data = ?2",
+                params![chat, draft.to_string()],
+            )?;
             Ok((draft, answer))
         })
     }

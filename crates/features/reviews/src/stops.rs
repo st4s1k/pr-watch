@@ -1,7 +1,7 @@
 use prw_pr::engine::Ctx;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 use crate::act::Act;
@@ -81,19 +81,19 @@ impl Stops {
         ReviewPass::of(key).stopped_on(ctx)
     }
 
-    pub fn hold(conn: &Connection, key: &str, head: &str) -> Result<(), Failure> {
+    pub fn hold(conn: &Db, key: &str, head: &str) -> Result<(), Failure> {
         if head.is_empty() {
             return Ok(());
         }
         keep::Keep::on(conn).note_put(STOP_WAITS, key, head)
     }
 
-    pub fn waits(conn: &Connection, key: &str, head: &str) -> Result<bool, Failure> {
+    pub fn waits(conn: &Db, key: &str, head: &str) -> Result<bool, Failure> {
         Ok(!head.is_empty()
             && keep::Keep::on(conn).note_get(STOP_WAITS, key)?.as_deref() == Some(head))
     }
 
-    pub fn clear(conn: &Connection, key: &str) -> Result<(), Failure> {
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(LIMIT_STOP, key)?;
         keep::Keep::on(conn).note_del(STOP_WAITS, key)
     }

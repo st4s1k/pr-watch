@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
 use prw_core::githost::Wrote;
-use prw_core::table::Registry;
 use prw_core::{log, GitError, HostError};
 use prw_pr::picture::Picture;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{settings, RepoName, TicketKey};
@@ -72,7 +72,7 @@ impl FirstPr<'_> {
         }
     }
 
-    pub(crate) fn open_one(conn: &Connection, key: &str, repo: &str) -> Option<String> {
+    pub(crate) fn open_one(conn: &Db, key: &str, repo: &str) -> Option<String> {
         Pr::by_ticket(conn)
             .get(key)?
             .iter()
@@ -171,7 +171,7 @@ impl FirstPr<'_> {
     }
 
     fn keep_opened(
-        conn: &mut Connection,
+        conn: &mut Db,
         repo: &str,
         address: &str,
         ticket: &TicketKey,
@@ -213,7 +213,7 @@ impl FirstPr<'_> {
         &self,
         state_dir: &StateDir,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         session: &str,
         now: i64,

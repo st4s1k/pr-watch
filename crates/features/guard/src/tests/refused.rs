@@ -221,7 +221,7 @@ fn a_refused_ticket_start_names_the_tickets_chat_and_is_info() {
     assert!(refused(&start), "{}", start.err);
     assert!(
         start.err.contains(
-            "prw ticket-start runs only in API-1's chat, when the user asks. Ask there with ticket-workflow chat"
+            "ticket-workflow ticket-start runs only in API-1's chat, when the user asks. Ask there with ticket-workflow chat"
         ),
         "{}",
         start.err
@@ -528,4 +528,95 @@ fn a_refused_git_option_before_the_command_is_info_with_nothing_to_add() {
         let hint = nothing_to_add(&s, command);
         assert!(hint.contains("kept off on purpose"), "{hint}");
     }
+}
+
+#[test]
+fn sqlite3_is_refused_by_the_guard() {
+    let (s, folder) = world();
+    let build = limits("build", &folder, &[]);
+
+    let run = bash(&s, &build, &folder, "sqlite3 pr-watch.db 'SELECT 1'");
+    assert!(refused(&run), "{}", run.err);
+    assert!(run.err.contains("sqlite3 stays off"), "{}", run.err);
+    let hint = nothing_to_add(&s, "sqlite3 pr-watch.db");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
+fn writes_to_state_dir_outside_work_folders_are_refused() {
+    let (s, folder) = world();
+    let state_root = s.state_dir.join("").to_string_lossy().into_owned();
+    let permissive = json!({
+        "kind": "build",
+        "folders": [folder, state_root],
+        "jira_keys": []
+    })
+    .to_string();
+
+    for blocked in [
+        s.state_dir.db().to_string_lossy().into_owned(),
+        s.state_dir.config().to_string_lossy().into_owned(),
+        s.state_dir
+            .checkouts()
+            .join("../pr-watch.db")
+            .to_string_lossy()
+            .into_owned(),
+    ] {
+        let out = hook(
+            &s,
+            &permissive,
+            &json!({"tool_name": "Write", "tool_input": {"file_path": blocked}, "cwd": folder}),
+        );
+        assert!(refused(&out), "{blocked}: {}", out.err);
+        assert!(out.err.contains("state folder"), "{blocked}: {}", out.err);
+    }
+
+    for allowed in [
+        s.state_dir.checkouts().join("r/a.rs"),
+        s.state_dir.tickets().join("T-1/notes.md"),
+        s.state_dir.join("chats/c/a.txt"),
+    ] {
+        let out = hook(
+            &s,
+            &permissive,
+            &json!({"tool_name": "Edit", "tool_input": {"file_path": allowed}, "cwd": folder}),
+        );
+        assert_eq!(out.code, 0, "{}: {}", allowed.display(), out.err);
+    }
+}
+
+#[test]
+fn a_session_writes_its_findings_in_its_own_jobs_folder_only() {
+    let (s, folder) = world();
+    let own = s.state_dir.join("jobs").join("review-mine-1");
+    let limits = json!({
+        "kind": "review",
+        "folders": [own.to_string_lossy()],
+        "jira_keys": []
+    })
+    .to_string();
+
+    let findings = hook(
+        &s,
+        &limits,
+        &json!({"tool_name": "Write", "tool_input": {"file_path": own.join("findings.json")}, "cwd": folder}),
+    );
+    assert_eq!(findings.code, 0, "{}", findings.err);
+
+    let other = s
+        .state_dir
+        .join("jobs")
+        .join("review-other-2")
+        .join("findings.json");
+    let refused_write = hook(
+        &s,
+        &limits,
+        &json!({"tool_name": "Write", "tool_input": {"file_path": other}, "cwd": folder}),
+    );
+    assert!(refused(&refused_write), "{}", refused_write.err);
+    assert!(
+        refused_write.err.contains("state folder"),
+        "{}",
+        refused_write.err
+    );
 }

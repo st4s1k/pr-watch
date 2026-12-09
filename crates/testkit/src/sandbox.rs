@@ -56,6 +56,15 @@ pub struct Sandbox {
 
 impl Sandbox {
     pub fn new(prw: &str) -> Sandbox {
+        let sandbox = Self::without_db(prw);
+        drop(
+            prw_store::store::Store::open_app(&prw_types::statedir::StateDir::new(sandbox.state()))
+                .unwrap_or_else(|why| panic!("sandbox db: {why}")),
+        );
+        sandbox
+    }
+
+    pub fn without_db(prw: &str) -> Sandbox {
         let root = env::temp_dir().join(format!(
             "prw-sandbox-{}-{}",
             std::process::id(),

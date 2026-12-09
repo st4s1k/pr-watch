@@ -9,7 +9,7 @@ use prw_reviews::CommentEdit;
 use prw_store::caller::Caller;
 use prw_store::changed::Changed;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 
 use crate::app::Shared;
@@ -24,7 +24,7 @@ pub(crate) struct ChatUndo;
 impl ChatUndo {
     pub(crate) fn run(
         shared: &Shared,
-        conn: &mut Connection,
+        conn: &mut Db,
         chat: &Chat,
         token: &str,
     ) -> Result<String, Undo> {
@@ -41,7 +41,7 @@ impl ChatUndo {
         Args::parse(&raw).map_err(|_| Undo::Gone)
     }
 
-    fn press(shared: &Shared, conn: &mut Connection, token: &str) -> Result<String, Undo> {
+    fn press(shared: &Shared, conn: &mut Db, token: &str) -> Result<String, Undo> {
         let args = Self::args(token)?;
         let words = args.words();
         let Some(Action::Button(Ok(button))) = Action::parse(&words, &args) else {
@@ -69,7 +69,7 @@ impl ChatUndo {
         }
     }
 
-    fn pr_edit(shared: &Shared, conn: &mut Connection, token: &str) -> Result<String, Undo> {
+    fn pr_edit(shared: &Shared, conn: &mut Db, token: &str) -> Result<String, Undo> {
         let args = Self::args(token)?;
         let words = args.words();
         let Some(Action::PrEdit(Ok(pr))) = Action::parse(&words, &args) else {
@@ -106,7 +106,7 @@ impl ChatUndo {
         Ok(said)
     }
 
-    fn comment(shared: &Shared, conn: &mut Connection, which: &str) -> Result<String, Undo> {
+    fn comment(shared: &Shared, conn: &mut Db, which: &str) -> Result<String, Undo> {
         let [key, id, mark] = which.split(' ').collect::<Vec<_>>()[..] else {
             return Err(Undo::Gone);
         };
@@ -142,7 +142,7 @@ impl ChatUndo {
         Ok(said.trim_end().to_string())
     }
 
-    fn shown(shared: &Shared, conn: &mut Connection, changed: Changed) -> Result<(), Undo> {
+    fn shown(shared: &Shared, conn: &mut Db, changed: Changed) -> Result<(), Undo> {
         let by = Caller::of(conn);
         changed
             .show(conn, &shared.state_dir, &by)

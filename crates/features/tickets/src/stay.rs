@@ -4,7 +4,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::end::End;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -28,7 +28,7 @@ fn stayed(merged: i64, stay_minutes: i64, now: i64) -> bool {
 }
 
 impl Stay<'_> {
-    pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
+    pub fn run(&self, conn: &mut Db, rows: &[&Value]) -> Vec<String> {
         let (state_dir, now) = (self.state_dir, self.now);
         let (finish_on, stay) = (
             Ticket::finishes(state_dir),

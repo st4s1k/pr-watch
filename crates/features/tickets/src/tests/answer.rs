@@ -15,7 +15,7 @@ use crate::words::Words;
 const KEY: &str = "PRJ-7199";
 const SESSION: &str = "PRJ-7199-plan";
 
-fn world(name: &str) -> (PathBuf, StateDir, Connection, Registry) {
+fn world(name: &str) -> (PathBuf, StateDir, Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-answer-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();

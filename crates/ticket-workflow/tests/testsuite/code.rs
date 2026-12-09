@@ -19,8 +19,9 @@ mod app_root {
         assert_eq!(report["prs"], json!([]));
         assert_eq!(report["failed"], json!([]));
         assert_eq!(s.gh_calls(), Vec::<Vec<String>>::new());
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let moves: i64 = db
+            .rx()
             .query_row("SELECT count(*) FROM moves", [], |row| row.get(0))
             .unwrap();
         assert_eq!(moves, 0, "a check with no repo moves nothing");
@@ -680,7 +681,7 @@ mod code_shape {
             .unwrap_or("");
         match last {
             "Ctx" => true,
-            "Connection" | "Repo" | "Git" | "Jira" | "Card" | "StateDir" => by_ref,
+            "Db" | "Repo" | "Git" | "Jira" | "Card" | "StateDir" => by_ref,
             "Path" | "PathBuf" => bare(pattern).1 == "state_dir",
             _ => false,
         }
@@ -2318,7 +2319,7 @@ mod layers {
         let ported: Vec<&str> = rules
             .iter()
             .filter(|(_, text)| {
-                ["Mock", "Connection", "StateDir", "dyn "]
+                ["Mock", "Db", "StateDir", "dyn "]
                     .iter()
                     .any(|word| text.contains(word))
             })
@@ -2870,10 +2871,11 @@ mod table_senders {
     use std::path::{Path, PathBuf};
 
     use prw_core::state::{Event, State};
-    use prw_core::table::{Registry, TableDef, Who};
+    use prw_core::table::{TableDef, Who};
     use prw_pr::event::PrEvent;
     use prw_pr::item::ItemEvent;
     use prw_pr::pr::Pr;
+    use prw_store::registry::Registry;
     use prw_tickets::event::StepEvent;
     use prw_tickets::question::QuestionEvent;
     use prw_tickets::CommentEvent;
@@ -3195,7 +3197,9 @@ mod table_walk {
     use std::fs;
     use std::path::Path;
 
-    use prw_core::table::{Owner, Registry, Row, StateDef, TableDef, Who};
+    use prw_core::table::{Owner, Row, StateDef, TableDef, Who};
+
+    use prw_store::registry::Registry;
     use stateright::{Checker, Model, Property};
 
     const LOOPS: &[(&str, &str)] = &[];

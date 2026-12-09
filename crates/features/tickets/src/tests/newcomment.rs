@@ -1,8 +1,8 @@
 use prw_core::jira::ticket::Comment;
-use prw_core::table::Registry;
 use prw_core::ticketboard::{BatchItem, MockTicketBoard};
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -19,7 +19,7 @@ const T1: i64 = T0 + 600;
 const T2: i64 = T0 + 3600;
 const T3: i64 = T0 + 5400;
 
-fn db() -> (Connection, Registry) {
+fn db() -> (Db, Registry) {
     let conn = store::open(std::path::Path::new(":memory:")).unwrap();
     let mut reg = Registry::default();
     step::register(&mut reg);

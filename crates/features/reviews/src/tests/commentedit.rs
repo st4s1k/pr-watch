@@ -13,18 +13,18 @@ fn folder(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("prw-commentedit-{name}-{}", std::process::id()))
 }
 
-fn db(name: &str) -> Connection {
+fn db(name: &str) -> Db {
     let dir = folder(name);
     let _ = std::fs::remove_dir_all(&dir);
     store::open(&dir.join("pr-watch.db")).unwrap()
 }
 
-fn show(conn: &mut Connection, name: &str, done: CommentDone) {
+fn show(conn: &mut Db, name: &str, done: CommentDone) {
     done.show(conn, &StateDir::new(folder(name)), &Caller::You)
         .unwrap();
 }
 
-fn edited(conn: &mut Connection, from: &str, to: &str) -> CommentDone {
+fn edited(conn: &mut Db, from: &str, to: &str) -> CommentDone {
     let (repo, pr) = (repo(), pr());
     let writes = answering(Wrote::Done(String::new()));
     on(conn, (&repo, &pr, "55"), &comments(55, from), &writes)
@@ -42,7 +42,7 @@ fn mark(token: &str) -> u32 {
     mark.parse().expect("a number")
 }
 
-fn bodies(conn: &Connection) -> Vec<String> {
+fn bodies(conn: &Db) -> Vec<String> {
     let pr = pr();
     let kept = CommentBefore { pr: &pr, id: "55" }.get(conn).unwrap();
     kept.edits.into_iter().map(|before| before.body).collect()
@@ -63,7 +63,7 @@ fn pr() -> PrKey {
 }
 
 fn on<'a>(
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     (repo, pr, id): (&'a Repo, &'a PrKey, &'a str),
     reads: &'a MockGitHost,
     writes: &'a MockGitHost,

@@ -20,7 +20,7 @@ fn setup(
     name: &str,
     holder: Holder,
     prs: &[(&str, bool, &str)],
-) -> (std::path::PathBuf, StateDir, Connection, Registry, Value) {
+) -> (std::path::PathBuf, StateDir, Db, Registry, Value) {
     let path = std::env::temp_dir().join(format!("prw-owndone-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
@@ -72,10 +72,10 @@ fn setup(
     (path, dir, conn, reg, data)
 }
 
-fn pr_opened_moves(conn: &Connection) -> i64 {
-    conn.query_row(
+fn pr_opened_moves(conn: &Db) -> i64 {
+    conn.rx().query_row(
         "SELECT count(*) FROM moves WHERE tbl = ?1 AND key = ?2 AND event = 'pr_opened' AND refused = 0",
-        rusqlite::params![TABLE, KEY],
+        prw_store::store::params![TABLE, KEY],
         |row| row.get(0),
     )
     .unwrap()
@@ -116,9 +116,9 @@ fn an_own_task_ends_at_the_check_when_a_pr_of_yours_is_open_on_it() {
     assert_eq!(state.state, "pr");
     assert_eq!(state.why, "a PR of yours opened: #138");
     let by: String = conn
-        .query_row(
+        .rx().query_row(
             "SELECT by FROM moves WHERE tbl = ?1 AND key = ?2 AND event = 'pr_opened' AND refused = 0",
-            rusqlite::params![TABLE, KEY],
+            prw_store::store::params![TABLE, KEY],
             |row| row.get(0),
         )
         .unwrap();

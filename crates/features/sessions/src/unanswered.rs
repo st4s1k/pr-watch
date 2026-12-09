@@ -1,18 +1,18 @@
 use prw_core::cli::hookpayload::HookPayload;
 use prw_core::session::Kind;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 
 use crate::record::Record;
 
 pub struct Unanswered<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
     session: &'a Record,
     payload: &'a HookPayload,
 }
 
 impl<'a> Unanswered<'a> {
-    pub fn new(conn: &'a Connection, session: &'a Record, payload: &'a HookPayload) -> Self {
+    pub fn new(conn: &'a Db, session: &'a Record, payload: &'a HookPayload) -> Self {
         Self {
             conn,
             session,

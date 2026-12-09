@@ -9,7 +9,7 @@ use prw_core::state::State;
 use prw_pr::pr::Pr;
 use prw_store::door;
 use prw_store::pass::Pass;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -96,7 +96,7 @@ impl Page {
             .join(" · ")
     }
 
-    fn pr_is(conn: &Connection, pr: &str, expected: Pr) -> bool {
+    fn pr_is(conn: &Db, pr: &str, expected: Pr) -> bool {
         door::Kept::read(conn, "pr", pr)
             .ok()
             .flatten()
@@ -104,7 +104,7 @@ impl Page {
             == Some(expected)
     }
 
-    pub fn job_open(conn: &Connection, record: &Record) -> bool {
+    pub fn job_open(conn: &Db, record: &Record) -> bool {
         match record.kind {
             Kind::Review => {
                 let pr_ended = door::Kept::read(conn, "pr", &record.pr)
@@ -422,7 +422,7 @@ impl Page {
     pub fn sheet(
         state_dir: &StateDir,
         sessions: &dyn Sessions,
-        conn: &Connection,
+        conn: &Db,
         page: usize,
     ) -> Result<Value, Error> {
         let hosts = sessions.list();
@@ -560,7 +560,7 @@ impl Page {
         }
     }
 
-    pub fn solving(conn: &Connection) -> Result<HashMap<String, (String, i64)>, Error> {
+    pub fn solving(conn: &Db) -> Result<HashMap<String, (String, i64)>, Error> {
         Ok(Record::all(conn)?
             .into_iter()
             .filter(|record| {
@@ -586,7 +586,7 @@ impl Page {
         name(&mut card["ready"]["line"]["items"]);
     }
 
-    pub fn on_cards(conn: &Connection, state: &mut Value) -> Result<(), Error> {
+    pub fn on_cards(conn: &Db, state: &mut Value) -> Result<(), Error> {
         let solving = Self::solving(conn)?;
         let records = Record::all(conn)?;
         let mut lines: HashMap<String, Vec<(i64, Value)>> = HashMap::new();

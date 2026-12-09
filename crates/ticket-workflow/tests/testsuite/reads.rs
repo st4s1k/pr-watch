@@ -76,12 +76,14 @@ mod read_usage {
     fn usage_under(s: &Sandbox, id: &str, row: &str, guarded: &str) -> String {
         let run = s.prw(&["state", "list", "pr", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, ?2, '', '', '', '', '', 1, 'live')",
-            [id, row],
-        )
+                [id, row],
+            )
+        })
         .unwrap();
         let env = [("PR_WATCH_BACKGROUND", id), ("PRW_SESSION_KIND", guarded)];
         let run = s.prw_with(&env, "", &["read", "pr"]);
@@ -391,12 +393,14 @@ mod read_session {
     fn keep(s: &Sandbox, id: &str, claude: &str, state: &str) {
         let run = s.prw(&["state", "list", "pr", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, 'build', '', '', '', '', ?2, 1, ?3)",
-            [id, claude, state],
-        )
+                [id, claude, state],
+            )
+        })
         .unwrap();
         let folder = s.home().join(".claude/projects/x");
         std::fs::create_dir_all(&folder).unwrap();

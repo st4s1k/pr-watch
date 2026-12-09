@@ -1,7 +1,7 @@
 use super::*;
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 
 fn word(value: &Value) -> Vec<(&str, &str)> {
     value
@@ -59,7 +59,7 @@ fn pr_done_and_stopped_give_no_bar() {
     }
 }
 
-fn kept(name: &str) -> (std::path::PathBuf, StateDir, Connection) {
+fn kept(name: &str) -> (std::path::PathBuf, StateDir, Db) {
     let path = std::env::temp_dir().join(format!("prw-workbar-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let dir = StateDir::new(&path);
@@ -67,7 +67,7 @@ fn kept(name: &str) -> (std::path::PathBuf, StateDir, Connection) {
     (path, dir, conn)
 }
 
-fn go(conn: &mut Connection, key: &str, events: &[&str]) {
+fn go(conn: &mut Db, key: &str, events: &[&str]) {
     let mut reg = Registry::default();
     reg.add(table_of::<Step>());
     for event in events {
@@ -121,7 +121,7 @@ fn a_ticket_with_no_subtask_shows_its_own_bar_and_none_after_its_pr() {
     let (path, dir, mut conn) = kept("alone");
     go(&mut conn, "T-1", &["plan", "written"]);
     let family = Family::new("T-1", &[]);
-    let bar = |conn: &Connection| {
+    let bar = |conn: &Db| {
         WorkBar {
             conn,
             state_dir: &dir,

@@ -2,7 +2,7 @@ use std::fmt::Write as _;
 
 use prw_action::a2ui::{Fault, Message, Surface, UserAction};
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::{refused, Failure};
 use serde_json::{json, Value};
@@ -29,13 +29,13 @@ struct Kept {
 }
 
 pub struct Widget<'a> {
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     chat: &'a Chat,
     now: i64,
 }
 
 impl<'a> Widget<'a> {
-    pub fn new(conn: &'a mut Connection, chat: &'a Chat, now: i64) -> Self {
+    pub fn new(conn: &'a mut Db, chat: &'a Chat, now: i64) -> Self {
         Self { conn, chat, now }
     }
 

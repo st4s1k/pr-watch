@@ -1,4 +1,3 @@
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -12,6 +11,7 @@ use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
 use prw_sessions::owner::Owner;
+use prw_store::check::Round;
 use prw_store::checkouts::Refused;
 use prw_store::keep;
 use prw_types::failure::Failure;

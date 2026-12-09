@@ -1,9 +1,10 @@
 use crate::door::{self, Machine, Moved};
-use crate::store::{self, Connection};
+use crate::registry::Registry;
+use crate::store::{self, Db};
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Event, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, Registry, StateDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, Who};
 use prw_types::failure::Failure;
 
 states!(Light { Off, On, Broken });
@@ -80,9 +81,8 @@ fn a_machine_advances_through_the_door_as_the_typed_sender() {
     let mut conn = store::open(&folder.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     reg.add(table_of::<Light>());
-    let read = |conn: &Connection| {
-        Machine::<Light>::of("hall", door::Kept::read(conn, "light", "hall").unwrap())
-    };
+    let read =
+        |conn: &Db| Machine::<Light>::of("hall", door::Kept::read(conn, "light", "hall").unwrap());
 
     let fresh = read(&conn);
     assert_eq!(
@@ -125,6 +125,7 @@ fn a_machine_advances_through_the_door_as_the_typed_sender() {
         ("on", "the switch", 103)
     );
     let by: String = conn
+        .rx()
         .query_row(
             "SELECT \"by\" FROM moves WHERE tbl = 'light' AND refused = 1 ORDER BY id LIMIT 1",
             [],
@@ -142,7 +143,7 @@ fn an_automated_move_with_an_old_version_writes_nothing() {
     let mut conn = store::open(&folder.join("pr-watch.db")).unwrap();
     let mut reg = Registry::default();
     reg.add(table_of::<Light>());
-    let read = |conn: &Connection| Machine::<Light>::read(conn, "porch").unwrap();
+    let read = |conn: &Db| Machine::<Light>::read(conn, "porch").unwrap();
     read(&conn)
         .advance(Flip::Plug, Who::App)
         .send(&mut conn, &reg, 100)
@@ -153,8 +154,9 @@ fn an_automated_move_with_an_old_version_writes_nothing() {
         .advance(Flip::Smash, Who::You)
         .send(&mut conn, &reg, 101)
         .unwrap();
-    let moves = |conn: &Connection| -> i64 {
-        conn.query_row("SELECT COUNT(*) FROM moves", [], |row| row.get(0))
+    let moves = |conn: &Db| -> i64 {
+        conn.rx()
+            .query_row("SELECT COUNT(*) FROM moves", [], |row| row.get(0))
             .unwrap()
     };
     let before = moves(&conn);

@@ -16,7 +16,7 @@ struct Seeing {
 }
 
 impl Act for Seeing {
-    fn act(&self, conn: &mut Connection, _: &Action) -> Vec<String> {
+    fn act(&self, conn: &mut Db, _: &Action) -> Vec<String> {
         self.saw.borrow_mut().push((
             NewComment::of(conn, KEY).state(),
             NewComment::note(conn, "shell-test", KEY),
@@ -25,7 +25,7 @@ impl Act for Seeing {
     }
 }
 
-fn db() -> (Connection, Registry) {
+fn db() -> (Db, Registry) {
     let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
     let mut reg = Registry::default();
     crate::step::register(&mut reg);

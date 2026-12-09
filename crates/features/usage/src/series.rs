@@ -1,4 +1,4 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -25,7 +25,7 @@ impl std::ops::Deref for Series {
 }
 
 impl Series {
-    pub fn read(conn: &Connection) -> Result<Series, Failure> {
+    pub fn read(conn: &Db) -> Result<Series, Failure> {
         let kept = WEEK.get(conn)?;
         Ok(Series(kept.as_array().map_or_else(Vec::new, |points| {
             points
@@ -43,7 +43,7 @@ impl Series {
     }
 
     pub fn keep(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         now: i64,
         passes: &[Pass],

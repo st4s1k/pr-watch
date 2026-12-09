@@ -4,12 +4,13 @@ use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
 use prw_store::door::{self, Moved};
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 
@@ -28,7 +29,7 @@ pub(crate) struct Reread<'a> {
 }
 
 impl Reread<'_> {
-    pub(crate) fn run(&self, reg: &Registry, conn: &mut Connection) -> Vec<String> {
+    pub(crate) fn run(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
         let Self { state_dir, now, .. } = *self;
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
@@ -102,7 +103,7 @@ impl Reread<'_> {
 }
 
 impl Reread<'_> {
-    fn look(&self, conn: &mut Connection, look: &KeyLook) -> (String, bool) {
+    fn look(&self, conn: &mut Db, look: &KeyLook) -> (String, bool) {
         let started = Judge {
             state_dir: self.state_dir,
             sessions: self.sessions,

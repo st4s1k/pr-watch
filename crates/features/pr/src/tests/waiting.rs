@@ -1,6 +1,7 @@
 use crate::engine::PR;
 use prw_core::config::Settings;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
+use prw_store::registry::Registry;
 use prw_store::{keep, store};
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -54,11 +55,11 @@ fn a_not_changed_reply_with_no_push_due_says_it_posts_at_the_next_check() {
             state_dir: &state_dir,
             reg: &reg,
             now: NOW,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

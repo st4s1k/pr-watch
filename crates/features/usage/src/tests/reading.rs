@@ -81,7 +81,7 @@ mod waiting {
         }
     }
 
-    fn world(name: &str, reading_age: Option<i64>) -> (Connection, StateDir) {
+    fn world(name: &str, reading_age: Option<i64>) -> (Db, StateDir) {
         let dir = std::env::temp_dir().join(format!("prw-usage-{name}-{}", std::process::id()));
         std::fs::remove_dir_all(&dir).ok();
         std::fs::create_dir_all(&dir).unwrap();
@@ -99,7 +99,7 @@ mod waiting {
         (conn, state_dir)
     }
 
-    fn reports(conn: &Connection) -> Vec<String> {
+    fn reports(conn: &Db) -> Vec<String> {
         prw_errors::Record::list(conn, true)
             .unwrap()
             .into_iter()
@@ -107,7 +107,7 @@ mod waiting {
             .collect()
     }
 
-    fn at(conn: &mut Connection, state_dir: &StateDir, link: &MockProvider, now: i64) -> Current {
+    fn at(conn: &mut Db, state_dir: &StateDir, link: &MockProvider, now: i64) -> Current {
         Current::now(conn, state_dir, link, now, &Passes::of(&[])).unwrap()
     }
 

@@ -1,5 +1,5 @@
 use crate::chat::Chat;
-use crate::store::Connection;
+use crate::store::AsRx;
 
 const LONGEST_DEED: usize = 160;
 
@@ -10,14 +10,14 @@ pub enum Caller {
 }
 
 impl Caller {
-    pub fn of(conn: &Connection) -> Self {
+    pub fn of(conn: &impl AsRx) -> Self {
         Self::named(
             conn,
             &std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default(),
         )
     }
 
-    pub fn named(conn: &Connection, id: &str) -> Self {
+    pub fn named(conn: &impl AsRx, id: &str) -> Self {
         if id.is_empty() {
             return Self::You;
         }

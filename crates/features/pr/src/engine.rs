@@ -1,12 +1,13 @@
-use prw_core::check::{AutoBranch, AutoWork, Round};
 use prw_core::config::Settings;
 use prw_core::state::State;
-use prw_core::table::{Registry, TableDef};
+use prw_core::table::TableDef;
+use prw_store::check::{AutoBranch, AutoWork, Round};
 use prw_store::door;
 use prw_store::fold::Fold;
 use prw_store::keep;
 use prw_store::pass::Pass;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
@@ -31,15 +32,15 @@ const PRIVATE: &str = "privreviewed";
 pub struct PrivateHead;
 
 impl PrivateHead {
-    pub fn get(conn: &Connection, key: &str) -> Result<Option<String>, Failure> {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(PRIVATE, key)
     }
 
-    pub fn set(conn: &Connection, key: &str, head: &str) -> Result<(), Failure> {
+    pub fn set(conn: &Db, key: &str, head: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(PRIVATE, key, head)
     }
 
-    pub fn clear(conn: &Connection, key: &str) -> Result<(), Failure> {
+    pub fn clear(conn: &Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(PRIVATE, key)
     }
 }
@@ -55,18 +56,18 @@ pub const PASS_SESSION: &str = "pass-session";
 pub const PASS_SHORT: &str = "pass-short";
 pub const PASS: &str = <Pass as State>::TABLE;
 
-pub fn pass_active(conn: &Connection, key: &str) -> Result<bool, Failure> {
+pub fn pass_active(conn: &Db, key: &str) -> Result<bool, Failure> {
     Ok(door::Kept::read(conn, PASS, key)?
         .and_then(|kept| Pass::parse(&kept.state))
         .is_some_and(Pass::is_coming))
 }
 
 pub struct Beats<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
 }
 
 impl<'a> Beats<'a> {
-    pub fn new(conn: &'a Connection) -> Self {
+    pub fn new(conn: &'a Db) -> Self {
         Self { conn }
     }
 
@@ -97,7 +98,7 @@ pub const PASS_ENDED_AT: &str = "pass-ended-at";
 pub struct PassEnded;
 
 impl PassEnded {
-    pub fn keep(conn: &Connection, key: &str, head: &str, now: i64) -> Result<(), Failure> {
+    pub fn keep(conn: &Db, key: &str, head: &str, now: i64) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(PASS_ENDED, key, head)?;
         keep::Keep::on(conn).note_put(PASS_ENDED_AT, key, &clock::stamp(now))
     }
@@ -120,7 +121,7 @@ pub fn main_key(pr_key: &str, base: &str) -> String {
 }
 
 pub struct Ctx<'a> {
-    pub conn: &'a mut Connection,
+    pub conn: &'a mut Db,
     pub state_dir: &'a StateDir,
     pub reg: &'a Registry,
     pub now: i64,
@@ -195,7 +196,7 @@ impl Answer {
 
 impl<'a> Ctx<'a> {
     pub fn new(
-        conn: &'a mut Connection,
+        conn: &'a mut Db,
         reg: &'a Registry,
         state_dir: &'a StateDir,
         settings: &Settings,

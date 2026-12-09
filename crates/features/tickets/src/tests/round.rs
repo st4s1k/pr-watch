@@ -26,7 +26,7 @@ fn asked(texts: &[&str]) -> Vec<One> {
         .collect()
 }
 
-fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Connection, Registry) {
+fn world(name: &str, with_session: bool) -> (PathBuf, StateDir, Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-round-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();

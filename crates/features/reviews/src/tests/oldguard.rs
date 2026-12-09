@@ -1,9 +1,9 @@
 use super::*;
 use crate::sessionworld::{World, NOW};
-use prw_core::check::Round;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, Post, Posted, Wrote};
 use prw_pr::picture::{Picture, Review};
+use prw_store::check::Round;
 
 const STALE: &str = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again.";
 const FINDING: &str = "The total is wrong. Please add a test.";
@@ -89,11 +89,11 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
         conn: &mut world.conn,
         registry: &world.reg,
         now: NOW,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

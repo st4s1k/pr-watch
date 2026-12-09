@@ -2,7 +2,7 @@ use prw_pr::engine::{PASS, PASS_ENDED, PASS_ENDED_AT};
 use prw_pr::items::{CRITERIA, SUMMARY};
 use prw_store::door;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use serde_json::Value;
@@ -40,7 +40,7 @@ pub struct ReviewNotes {
 
 impl ReviewNotes {
     pub(crate) fn of(
-        conn: &Connection,
+        conn: &Db,
         key: &str,
         ticket: Option<&prw_types::TicketKey>,
         head: &str,

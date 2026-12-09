@@ -1,4 +1,4 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::decision::Action;
@@ -13,7 +13,7 @@ pub struct FlowAct<'a> {
 }
 
 impl Act for FlowAct<'_> {
-    fn act(&self, conn: &mut Connection, action: &Action) -> Vec<String> {
+    fn act(&self, conn: &mut Db, action: &Action) -> Vec<String> {
         let key = self.key;
         match action {
             Action::TellToFinish => self.run.tell_to_finish(conn, key).into_iter().collect(),

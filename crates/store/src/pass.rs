@@ -1,5 +1,5 @@
 use crate::door;
-use crate::store::Connection;
+use crate::store::AsRx;
 use prw_core::events;
 use prw_core::session::Kind;
 use prw_core::state::{link, Link, State};
@@ -44,7 +44,7 @@ pub const PRIVATE: [(usize, &str); 3] = [
 ];
 
 impl Pass {
-    pub fn kept(conn: &Connection, key: &str) -> Result<Option<Pass>, Failure> {
+    pub fn kept(conn: &impl AsRx, key: &str) -> Result<Option<Pass>, Failure> {
         Ok(door::Kept::read(conn, Pass::TABLE, key)?.and_then(|kept| Pass::parse(&kept.state)))
     }
 

@@ -1,6 +1,5 @@
 use prw_core::config::Settings;
 use prw_core::state::State;
-use prw_core::table::Registry;
 use prw_pr::autofix::FixOwner;
 use prw_pr::call::Call;
 use prw_pr::engine::{PrivateHead, PASS_MARK, QUESTIONS, STOPPED_FROM};
@@ -9,7 +8,8 @@ use prw_pr::picture::{Mark, Picture, Thread};
 use prw_pr::pr::Pr;
 use prw_settings::prauto::PrAuto;
 use prw_store::checkouts::FIX_STARTED;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_store::{door, keep};
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
@@ -165,7 +165,7 @@ impl Card {
             .collect()
     }
 
-    pub fn all(conn: &Connection, reg: &Registry) -> Result<Vec<Card>, Failure> {
+    pub fn all(conn: &Db, reg: &Registry) -> Result<Vec<Card>, Failure> {
         let table = reg.table(PR);
         let listed = door::KeyState::list(conn, reg, Some(ITEM))?;
         let mut cards = Vec::new();
@@ -249,11 +249,7 @@ impl Card {
         Ok(cards)
     }
 
-    pub fn all_in(
-        conn: &Connection,
-        reg: &Registry,
-        state_dir: &StateDir,
-    ) -> Result<Vec<Card>, Failure> {
+    pub fn all_in(conn: &Db, reg: &Registry, state_dir: &StateDir) -> Result<Vec<Card>, Failure> {
         let mut cards = Self::all(conn, reg)?;
         let settings = Settings::of(state_dir);
         let auto_fix = settings.auto_fix();
@@ -291,7 +287,7 @@ impl Card {
                 .is_none_or(|max| pic.size <= max)
     }
 
-    fn ended_fixes(conn: &Connection, key: &str) -> Result<Vec<EndedFix>, Failure> {
+    fn ended_fixes(conn: &Db, key: &str) -> Result<Vec<EndedFix>, Failure> {
         Ok(keep::Keep::on(conn)
             .ended_fixes(key)?
             .into_iter()
@@ -302,7 +298,7 @@ impl Card {
             .collect())
     }
 
-    fn fix_starts(conn: &Connection, key: &str) -> Result<Option<u32>, Failure> {
+    fn fix_starts(conn: &Db, key: &str) -> Result<Option<u32>, Failure> {
         let under = format!("fix-{key}-");
         Ok(keep::Keep::on(conn)
             .notes_under(FIX_STARTED, &under)?
@@ -317,21 +313,15 @@ impl Card {
             .map(|(_, count)| count))
     }
 
-    fn picture_at(conn: &Connection, key: &str) -> i64 {
-        conn.query_row(
-            "SELECT at FROM pictures WHERE tbl = ?1 AND key = ?2",
-            [PR, key],
-            |row| row.get(0),
-        )
-        .unwrap_or(0)
+    fn picture_at(conn: &Db, key: &str) -> i64 {
+        keep::Keep::on(conn)
+            .picture_at(PR, key)
+            .ok()
+            .flatten()
+            .unwrap_or(0)
     }
 
-    fn said(
-        conn: &Connection,
-        key: &str,
-        threads: &[Thread],
-        pushed: &Value,
-    ) -> Result<Value, Failure> {
+    fn said(conn: &Db, key: &str, threads: &[Thread], pushed: &Value) -> Result<Value, Failure> {
         let mut found = Map::new();
         for thread in threads {
             let at = format!("{key}/{}", thread.id);
@@ -360,7 +350,7 @@ impl Card {
         Ok(Value::Object(found))
     }
 
-    fn blocking_questions(conn: &Connection, ticket: Option<&TicketKey>) -> Vec<String> {
+    fn blocking_questions(conn: &Db, ticket: Option<&TicketKey>) -> Vec<String> {
         let Some(ticket) = ticket else {
             return Vec::new();
         };

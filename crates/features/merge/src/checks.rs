@@ -1,4 +1,3 @@
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -19,6 +18,7 @@ use prw_push::checkout::Checkout;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
+use prw_store::check::Round;
 use prw_store::keep;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};

@@ -5,8 +5,8 @@ use prw_core::git::{Failed, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 use serde_json::json;
 
@@ -17,7 +17,7 @@ use crate::step::Step;
 struct Env {
     root: PathBuf,
     dir: StateDir,
-    conn: Connection,
+    conn: Db,
     reg: Registry,
     folder: PathBuf,
     message: PathBuf,
@@ -122,7 +122,7 @@ impl Drop for Env {
     }
 }
 
-fn app_drafted(conn: &Connection, key: &str) -> bool {
+fn app_drafted(conn: &Db, key: &str) -> bool {
     prw_store::keep::Keep::on(conn)
         .note_get(prw_pr::engine::APP_DRAFT, key)
         .unwrap()

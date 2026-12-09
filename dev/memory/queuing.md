@@ -35,7 +35,7 @@ How: mockup/lines go in the reply that proposes the item; the item file comes th
 - Plan line "queued at a later event" → queued now w/ `Needs:` on that event's item (2026-11-03 migration spec).
 - An item builds what the quiz picked; a change to the pick is asked first (2026-11-03 copied-text warning). Every pick on a proposal page reaches the quiz or DECISIONS names it dropped.
 - Queue brief carries a Confirmed line (words + time) or "dev chat pick, maintainer away" (2026-11-08 target-sweep). A dev chat pick's Confirmed carries no guessed time: "04:30" at ~04:25 went in; the item's writer put the real 04:26. Time from `date`.
-- Write the topic file before the item agent starts: queue-add takes the item's priority from it (2026-12-07 settle-anywhere file came 1 min after its agent started; agent found no topic).
+- Write the topic file before the item agent starts: queue-add takes the item's priority from it (2026-12-07 settle-anywhere file came 1 min after its agent started; agent found no topic). It reads high only from "in flight, high", once tools a-topic-whose-state-is-in-flight-high-gi lands: set that State before the agent starts; until then the brief says high and the agent sets it (2026-12-09 trace-tests-red + pace-every-source items, topics still "waiting, high", both stamped medium).
 - Wait for the topic's dig before queuing its item (queued item 1 before the dig; dig found the missing retry part → removed + re-added).
 
 ## Decisions go into DECISIONS.md

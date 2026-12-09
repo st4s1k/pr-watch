@@ -138,7 +138,7 @@ level() {   # fetches the upstream branch and the release tags; true when this c
 level || { [ $AT_HEAD = 1 ] && git merge-base --is-ancestor HEAD "$upstream"; } \
   || fail "this copy is not level with $upstream: a release is cut from what is pushed (push, or git pull --ff-only)"
 
-NOTES=$(mktemp -t pr-watch-release)
+NOTES=$(mktemp "${TMPDIR:-/tmp}/pr-watch-release.XXXXXX")
 trap 'rm -f "$NOTES"' EXIT
 check_version
 unreleased > "$NOTES"                                      # the version and the changelog section

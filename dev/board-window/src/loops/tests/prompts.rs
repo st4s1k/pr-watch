@@ -305,6 +305,8 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
     assert!(task.contains("last line is `READY`"), "{task}");
     assert!(task.contains("last line is `FAILED <why>`"), "{task}");
     assert!(task.contains("Ask no questions"), "{task}");
+    let nextest = format!("get.nexte.st/{}/linux", crate::cmds::devsetup::NEXTEST);
+    assert!(task.contains(&nextest), "{nextest}: {task}");
     for mac in [
         "$HOME/.cargo/bin",
         "linux-test",

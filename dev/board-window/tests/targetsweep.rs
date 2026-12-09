@@ -246,6 +246,10 @@ fn app(ws: &Path, gone: bool) {
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "macOS only: cargo-sweep is installed on the Mac only"
+)]
 fn a_dependency_three_builds_used_stays_and_a_dropped_one_goes() {
     let home = PathBuf::from(std::env::var("HOME").unwrap());
     assert!(
@@ -384,6 +388,10 @@ fn a_build_that_starts_while_the_net_deletes_keeps_its_folder() {
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "macOS only: the builds disk is the Mac's"
+)]
 fn the_net_deletes_by_idle_time_and_free_disk() {
     let dir = temp("net");
     let tools = dir.join("clone/dev");
@@ -435,6 +443,7 @@ fn the_net_deletes_by_idle_time_and_free_disk() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "needs a user that is not root")]
 fn a_check_that_fails_keeps_the_folder() {
     let dir = temp("inuse");
     let tools = dir.join("clone/dev");

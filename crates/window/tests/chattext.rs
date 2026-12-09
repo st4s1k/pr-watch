@@ -440,6 +440,7 @@ fn a_fenced_code_block_in_claudes_bubble_has_a_copy_button_that_copies_without_f
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn code_background_differs_from_claudes_and_your_bubbles() {
     for palette in [&SPRING_NIGHT, &SPRING] {
         let mut harness = bubble_harness("session", "Look:\n```rust\nlet x = 1;\n```", palette);
@@ -467,6 +468,7 @@ fn code_background_differs_from_claudes_and_your_bubbles() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn inline_code_renders_on_a_background_different_from_the_bubble() {
     let spans = ChatText::spans("Run `cargo test` now.");
     assert!(spans

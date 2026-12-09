@@ -610,6 +610,7 @@ fn move_refuses_its_own_lane_and_a_taken_one() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "needs a user that is not root")]
 fn a_failed_move_rolls_back() {
     use std::os::unix::fs::PermissionsExt;
     let w = ready("failed-move");

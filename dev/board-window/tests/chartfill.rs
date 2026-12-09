@@ -58,11 +58,13 @@ fn whole_when_scrolled(mut h: H, key: &str, lift: f32) {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn the_week_chart_keeps_its_area_when_scrolled_partly_out_of_view() {
     whole_when_scrolled(board(), "WEEK CHART", 10.0);
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn the_day_chart_keeps_its_bands_when_scrolled_partly_out_of_view() {
     let mut h = board();
     h.get_by_label("chart").click();

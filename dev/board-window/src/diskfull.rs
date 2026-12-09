@@ -32,6 +32,7 @@ impl DiskFull {
         Duration::from_nanos(bytes).as_secs_f64()
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(clippy::useless_conversion))]
     pub fn free_gb(at: &Path) -> f64 {
         Self::stat(at).map_or(100.0, |disk| {
             Self::gb(u64::from(disk.f_bavail) * disk.f_frsize)
@@ -42,6 +43,12 @@ impl DiskFull {
         Self::volume_used(at).map_or(0.0, Self::gb)
     }
 
+    #[cfg(not(target_os = "macos"))]
+    fn volume_used(at: &Path) -> Option<u64> {
+        Self::stat(at).map(|disk| (disk.f_blocks - disk.f_bfree) * disk.f_frsize)
+    }
+
+    #[cfg(target_os = "macos")]
     fn volume_used(at: &Path) -> Option<u64> {
         #[repr(C, packed(4))]
         struct Answer {

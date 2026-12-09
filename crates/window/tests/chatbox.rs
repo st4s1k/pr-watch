@@ -70,6 +70,7 @@ fn well_height(harness: &mut Harness<'static, App>, chat_rect: egui::Rect) -> f3
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn height_starts_at_three_rows_grows_with_lines_and_scrolls_past_ten() {
     let (prw, _) = Watching::new();
     let mut harness = chat_dock("chatbox-height.json", prw);
@@ -117,6 +118,7 @@ fn height_starts_at_three_rows_grows_with_lines_and_scrolls_past_ten() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn bottom_section_spans_the_chat_width_with_no_text_border() {
     let (prw, _) = Watching::new();
     let mut harness = chat_dock("chatbox-section.json", prw);
@@ -211,6 +213,7 @@ fn placeholder_reads_message_with_no_session_id_and_reason_when_off() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn send_is_a_32px_icon_button_faint_when_empty_and_attach_sits_at_the_left() {
     let (prw, seen) = Watching::new();
     let mut harness = chat_dock("chatbox-send.json", prw);

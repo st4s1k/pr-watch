@@ -85,6 +85,7 @@ impl LaunchAgent {
         }
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn reload_with(file: &Path, domain: &str, mut run: impl FnMut(&[&str]) -> bool) {
         let target = format!("{domain}/{LABEL}");
         if !file.is_file() || !run(&["print", &target]) {
@@ -100,6 +101,7 @@ impl LaunchAgent {
         }
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn trays_for(table: &[Proc], prw_dev: &str, dev_app: &str, skip_pid: i32) -> Vec<i32> {
         let tray_start = format!("{prw_dev} tray");
         table
@@ -123,6 +125,7 @@ impl LaunchAgent {
             .spawn();
     }
 
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fn again(tools: &Path) {
         let prw_dev = Program::of(tools).display().to_string();
         let own = i32::try_from(std::process::id()).unwrap_or(0);

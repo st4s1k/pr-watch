@@ -1,5 +1,7 @@
 use prw_dev::cmds::limited::Ended;
-use prw_dev::cmds::linuxtest::{container_name, linux_test, LinuxWorld};
+use prw_dev::cmds::linuxtest::{
+    awaited, container_name, linux_test, log_path, zone_of, LinuxJob, LinuxWorld, SCRIPT,
+};
 use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -16,6 +18,7 @@ struct Made {
     live: BTreeSet<String>,
     built: u32,
     name: String,
+    log: String,
 }
 
 fn made() -> Made {
@@ -28,6 +31,7 @@ fn made() -> Made {
         live: BTreeSet::new(),
         built: 0,
         name: String::new(),
+        log: "a\nb".into(),
     }
 }
 
@@ -52,7 +56,7 @@ impl LinuxWorld for Made {
             status: self.status,
             timed_out: self.timed_out,
             stopped: false,
-            log: "a\nb".into(),
+            log: self.log.clone(),
         }
     }
     fn say(&mut self, line: &str) {
@@ -60,19 +64,151 @@ impl LinuxWorld for Made {
     }
 }
 
+#[derive(Default)]
+struct Job {
+    running: bool,
+    ends: bool,
+    log: Option<String>,
+    starts: u32,
+    forgets: u32,
+    lines: Vec<String>,
+}
+
+impl LinuxJob for Job {
+    fn running(&mut self) -> bool {
+        self.running
+    }
+    fn start(&mut self) {
+        self.starts += 1;
+        self.running = true;
+    }
+    fn wait(&mut self) -> bool {
+        self.running = !self.ends;
+        self.ends
+    }
+    fn log(&mut self) -> Option<String> {
+        self.log.clone()
+    }
+    fn forget(&mut self) {
+        self.forgets += 1;
+        self.log = None;
+    }
+    fn say(&mut self, line: &str) {
+        self.lines.push(line.into());
+    }
+}
+
+#[test]
+fn a_first_call_starts_the_run_and_says_it_still_runs() {
+    let mut j = Job::default();
+    assert_eq!(awaited(&mut j), 3);
+    assert_eq!(j.starts, 1);
+    let last = j.lines.last().unwrap();
+    assert!(last.starts_with("Linux: still running"), "{last}");
+}
+
+#[test]
+fn a_call_while_the_run_runs_starts_nothing_and_reports_its_end() {
+    let mut j = Job {
+        running: true,
+        ends: true,
+        log: Some("a\nLinux: green\n".into()),
+        ..Job::default()
+    };
+    assert_eq!(awaited(&mut j), 0);
+    assert_eq!(j.starts, 0);
+    assert_eq!(j.lines, ["a", "Linux: green"]);
+    assert_eq!(j.log, None);
+}
+
+#[test]
+fn a_call_after_the_run_ended_reports_its_log_once() {
+    let mut j = Job {
+        ends: true,
+        log: Some("a\nb\nLinux: fails\n".into()),
+        ..Job::default()
+    };
+    assert_eq!(awaited(&mut j), 1);
+    assert_eq!(j.starts, 0);
+    assert_eq!(j.lines, ["a", "b", "Linux: fails"]);
+    assert_eq!(j.log, None);
+}
+
+#[test]
+fn a_log_with_no_result_starts_a_new_run() {
+    let mut j = Job {
+        log: Some("Compiling prw\n".into()),
+        ..Job::default()
+    };
+    assert_eq!(awaited(&mut j), 3);
+    assert_eq!((j.forgets, j.starts), (1, 1));
+}
+
+#[test]
+fn a_run_that_ends_with_no_result_is_never_green() {
+    let mut j = Job {
+        ends: true,
+        ..Job::default()
+    };
+    assert_eq!(awaited(&mut j), 1);
+    let last = j.lines.last().unwrap();
+    assert!(last.starts_with("Linux: skipped"), "{last}");
+}
+
+#[test]
+fn the_copy_gets_a_git_index_and_the_zone_is_the_macs() {
+    assert!(SCRIPT.contains("git init -q . && git add -A"), "{SCRIPT}");
+    assert_eq!(
+        zone_of(Path::new("/var/db/timezone/zoneinfo/Europe/Chisinau")).as_deref(),
+        Some("Europe/Chisinau")
+    );
+    assert_eq!(zone_of(Path::new("/etc/UTC")), None);
+}
+
+#[test]
+fn the_run_checks_the_devboard_and_the_window_dev_feature() {
+    for line in [
+        "cargo clippy -p prw-window --features dev --all-targets",
+        "cargo nextest run --no-fail-fast -p prw-window --features dev",
+        "cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets",
+        "cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml",
+    ] {
+        assert!(SCRIPT.contains(line), "{line} not in {SCRIPT}");
+    }
+}
+
+#[test]
+fn a_red_run_names_each_failed_test() {
+    let mut w = Made {
+        status: 1,
+        log: "        FAIL [   0.1s] prw-dev::all x::y\n        FAIL [   0.1s] prw-dev::all x::z\n"
+            .into(),
+        ..made()
+    };
+    let folder = Path::new("/w/work");
+    assert_eq!(linux_test(&mut w, "refactor", folder), "Linux: fails");
+    for line in [
+        "Linux red: prw-dev::all x::y",
+        "Linux red: prw-dev::all x::z",
+    ] {
+        assert!(w.lines.iter().any(|l| l == line), "{line}: {:?}", w.lines);
+    }
+}
+
 #[test]
 fn green_fails_and_timed_out_leave_no_container() {
+    let folder = Path::new("/w/work");
     let mut w = made();
-    assert_eq!(linux_test(&mut w, "refactor"), "Linux: green");
+    assert_eq!(linux_test(&mut w, "refactor", folder), "Linux: green");
     assert_eq!(w.lines, ["a", "b", "Linux: green"]);
-    assert_eq!(w.name, "prw-linux-test-refactor");
+    assert_eq!(w.name, container_name("refactor", folder));
     assert!(w.live.is_empty());
 
     let mut bad = Made {
         status: 101,
         ..made()
     };
-    assert_eq!(linux_test(&mut bad, "refactor"), "Linux: fails");
+    assert_eq!(linux_test(&mut bad, "refactor", folder), "Linux: fails");
     assert!(bad.live.is_empty());
 
     let mut slow = Made {
@@ -80,27 +216,31 @@ fn green_fails_and_timed_out_leave_no_container() {
         status: 137,
         ..made()
     };
-    assert_eq!(linux_test(&mut slow, "refactor"), "Linux: timed out");
+    assert_eq!(
+        linux_test(&mut slow, "refactor", folder),
+        "Linux: timed out"
+    );
     assert!(slow.live.is_empty());
 }
 
 #[test]
 fn the_image_is_built_once_and_docker_down_skips() {
+    let folder = Path::new("/w/work");
     let mut w = Made {
         image: false,
         ..made()
     };
-    linux_test(&mut w, "refactor");
+    linux_test(&mut w, "refactor", folder);
     assert_eq!(w.built, 1);
     let mut there = made();
-    linux_test(&mut there, "refactor");
+    linux_test(&mut there, "refactor", folder);
     assert_eq!(there.built, 0);
     let mut down = Made {
         up: false,
         ..made()
     };
     assert_eq!(
-        linux_test(&mut down, "refactor"),
+        linux_test(&mut down, "refactor", folder),
         "Linux: skipped, Docker not running"
     );
     assert_eq!(down.name, "");
@@ -108,8 +248,29 @@ fn the_image_is_built_once_and_docker_down_skips() {
 
 #[test]
 fn container_name_of_a_lane() {
-    assert_eq!(container_name("Ru st/1"), "prw-linux-test-Ru-st-1");
-    assert_eq!(container_name(""), "prw-linux-test-dev");
+    let clean = container_name("Ru.st:1", Path::new("/w/tools.1"));
+    assert!(
+        clean.starts_with("prw-linux-test-Ru-st-1-tools-1-"),
+        "{clean}"
+    );
+    assert!(!clean.contains('.') && !clean.contains(':'), "{clean}");
+    let dev = container_name("", Path::new("/w/work"));
+    assert!(dev.starts_with("prw-linux-test-dev-work-"), "{dev}");
+}
+
+#[test]
+fn two_folders_on_the_same_lane_get_separate_sessions_and_logs() {
+    let tools_2 = container_name("tools", Path::new("/w/tools-2"));
+    let tools_3 = container_name("tools", Path::new("/w/tools-3"));
+    assert_ne!(tools_2, tools_3);
+    assert_ne!(
+        container_name("tools", Path::new("/a/work")),
+        container_name("tools", Path::new("/b/work"))
+    );
+    assert_ne!(
+        log_path(Path::new("/t"), &tools_2),
+        log_path(Path::new("/t"), &tools_3)
+    );
 }
 
 struct StandIn {
@@ -138,15 +299,26 @@ impl StandIn {
         Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["run", "linux-test"])
             .arg(self.root.join("work"))
+            .arg("--here")
+            .arg(self.log())
             .env("PRW_DOCKER", self.root.join("bin/docker"))
             .env("HOME", &self.root)
             .env("LANE", "refactor")
             .env("PR_WATCH_TOOLS", self.root.join("tools"))
             .stdin(Stdio::null())
-            .stdout(Stdio::piped())
+            .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .unwrap()
+    }
+
+    fn log(&self) -> PathBuf {
+        self.root.join("linux.log")
+    }
+
+    fn ended(&self) -> (Option<i32>, String) {
+        let status = self.start().wait().unwrap();
+        (status.code(), fs::read_to_string(self.log()).unwrap())
     }
 
     fn live(&self) -> Vec<String> {
@@ -166,9 +338,8 @@ impl Drop for StandIn {
 #[test]
 fn the_command_ends_green_or_fails_with_no_container_left() {
     let green = StandIn::new("green", "echo test ok; exit 0");
-    let out = green.start().wait_with_output().unwrap();
-    let said = String::from_utf8_lossy(&out.stdout).to_string();
-    assert_eq!(out.status.code(), Some(0), "{said}");
+    let (code, said) = green.ended();
+    assert_eq!(code, Some(0), "{said}");
     assert!(said.ends_with("test ok\nLinux: green\n"), "{said}");
     assert_eq!(green.live(), Vec::<String>::new());
     assert!(
@@ -177,11 +348,12 @@ fn the_command_ends_green_or_fails_with_no_container_left() {
     );
 
     let fails = StandIn::new("fails", "echo boom; exit 101");
-    let out = fails.start().wait_with_output().unwrap();
-    let said = String::from_utf8_lossy(&out.stdout).to_string();
-    assert_eq!(out.status.code(), Some(1), "{said}");
+    let (code, said) = fails.ended();
+    assert_eq!(code, Some(1), "{said}");
     assert!(said.ends_with("boom\nLinux: fails\n"), "{said}");
     assert_eq!(fails.live(), Vec::<String>::new());
+    let whole = fs::read_to_string(fails.log().with_extension("out")).unwrap();
+    assert_eq!(whole, "boom\n", "the whole output is kept");
 }
 
 struct Kept(Child);
@@ -197,7 +369,8 @@ impl Drop for Kept {
 fn sigterm_removes_the_container_and_the_lock() {
     let s = StandIn::new("stop", "exec sleep 30");
     let mut child = Kept(s.start());
-    let container = s.root.join("live/prw-linux-test-refactor");
+    let work = fs::canonicalize(s.root.join("work")).unwrap();
+    let container = s.root.join("live").join(container_name("refactor", &work));
     for _ in 0..200 {
         if container.exists() {
             break;

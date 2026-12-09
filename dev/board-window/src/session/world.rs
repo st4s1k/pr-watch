@@ -689,9 +689,10 @@ impl Sessions for Real {
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");
         if on_agy {
-            run.env("PRW_SCREENGUARD_CLI", Cli::Agy.word());
+            run.env("PRW_SCREENGUARD_CLI", Cli::Agy.word())
+                .env_remove("PRW_RUNNER");
         } else {
-            run.env_remove("PRW_SCREENGUARD_CLI");
+            run.env_remove("PRW_SCREENGUARD_CLI").env("PRW_RUNNER", "1");
         }
         if let Some((name, value)) = credential {
             run.env_remove("ANTHROPIC_API_KEY")

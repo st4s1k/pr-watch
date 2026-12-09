@@ -17,6 +17,17 @@ with its one last line.";
 
 pub const NO_WAKEUPS: &str = "ScheduleWakeup,CronCreate,CronDelete";
 
+pub const BASE_TOOLS: &str = "Bash,Read,Edit,Write,Agent,ToolSearch";
+pub const WAIT_TOOLS: &str = "Bash,Read,Edit,Write,Agent,ToolSearch,Monitor,TaskStop";
+
+pub fn tools_of(label: &str) -> Option<&'static str> {
+    match label {
+        "build" | "review" | "fix" | "groom" => Some(WAIT_TOOLS),
+        "plan" | "queue-add" | "triage" | "rebase" => Some(BASE_TOOLS),
+        _ => None,
+    }
+}
+
 pub const SCREEN_RULE: &str = "Nothing on the maintainer's screen (the maintainer, 2026-10-07, when a build's test \
 window appeared over the terminal: \"caught me off guard\"): no window and no app. No `open` (of a file, a folder, \
 a link or an app), no osascript that shows anything, no NSApplication or NSWindow (a Swift probe included). \
@@ -25,7 +36,7 @@ Pictures and page checks only through the tools' \
 (WebKit, Safari, a real window) is not run: write it down as a note for the maintainer instead. Temporary files \
 go in your session's scratchpad or in your folder (gone before you commit), never in /tmp. A guard refuses a \
 command that names NSWindow or NSApplication, or runs open or osascript; to read or change code that names \
-them, use the Read, Grep and Edit tools.";
+them, use the Read and Edit tools.";
 
 pub struct Texts;
 

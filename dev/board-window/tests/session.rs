@@ -9,7 +9,8 @@ use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::reset::Reset;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{
-    End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE,
+    End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, BASE_TOOLS, NO_WAKEUPS, SCREEN_RULE,
+    WAIT_TOOLS, WORKFLOWS_NOTE,
 };
 use serde_json::{json, Value};
 use sessionkit::{
@@ -98,7 +99,10 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
                 GUARD,
                 "--strict-mcp-config",
                 "--mcp-config",
-                MCP
+                MCP,
+                "--disable-slash-commands",
+                "--tools",
+                WAIT_TOOLS
             ])
         ]
         .concat()
@@ -165,7 +169,10 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
             GUARD,
             "--strict-mcp-config",
             "--mcp-config",
-            MCP
+            MCP,
+            "--disable-slash-commands",
+            "--tools",
+            WAIT_TOOLS
         ])
     );
     let fix = ANSWER.replace("build", "fix");
@@ -183,7 +190,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         ..Settings::default()
     };
     assert_eq!(
-        Session::claude_args("x", "s1", &low, GUARD, "", "{}")[..4],
+        Session::claude_args("x", "s1", &low, GUARD, "", "{}", "")[..4],
         words(&["-p", "x", "--resume", "s1"])
     );
 
@@ -2933,7 +2940,15 @@ fn claude_stage_args_match_trait() {
         effort: "high".into(),
         flows: String::new(),
     };
-    let got = Session::claude_args("Plan it.", "sid-1", &settings, GUARD, "pr-watch-tools", MCP);
+    let got = Session::claude_args(
+        "Plan it.",
+        "sid-1",
+        &settings,
+        GUARD,
+        "pr-watch-tools",
+        MCP,
+        "testfix",
+    );
     let expected = [
         "-p",
         "Plan it.",
@@ -3220,4 +3235,46 @@ fn held_api_waits_on_credit_gone_and_resumes_when_back() {
         "must not break with no step left to run, got {:?}",
         w.said
     );
+}
+
+fn args_of(label: &str) -> Call {
+    Call {
+        label: label.to_string(),
+        args: Session::claude_args("x", "s1", &Settings::default(), GUARD, "n", MCP, label),
+        bin: "claude".to_string(),
+    }
+}
+
+#[test]
+fn stage_sessions_start_with_only_their_tools() {
+    let table = [
+        ("build", WAIT_TOOLS),
+        ("review", WAIT_TOOLS),
+        ("fix", WAIT_TOOLS),
+        ("groom", WAIT_TOOLS),
+        ("plan", BASE_TOOLS),
+        ("queue-add", BASE_TOOLS),
+        ("triage", BASE_TOOLS),
+        ("rebase", BASE_TOOLS),
+    ];
+    for (label, tools) in table {
+        let call = args_of(label);
+        assert_eq!(after(&call, "--tools"), Some(tools), "{label}");
+        assert!(call.args.iter().any(|a| a == "--disable-slash-commands"));
+        assert!(call.args.iter().any(|a| a == "--strict-mcp-config"));
+        assert_eq!(after(&call, "--disallowedTools"), Some(NO_WAKEUPS));
+        assert_eq!(after(&call, "--settings"), Some(GUARD));
+        assert!(!call.args.iter().any(|a| a == "--setting-sources"));
+    }
+}
+
+#[test]
+fn other_labels_start_as_before() {
+    for label in [
+        "testfix", "docsweep", "docsfull", "doctor", "finder", "mockup", "weekly",
+    ] {
+        let call = args_of(label);
+        assert_eq!(after(&call, "--tools"), None, "{label}");
+        assert!(!call.args.iter().any(|a| a == "--disable-slash-commands"));
+    }
 }

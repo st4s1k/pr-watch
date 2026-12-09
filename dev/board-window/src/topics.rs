@@ -237,6 +237,9 @@ fn start(tools: &Path) -> Option<()> {
     let hook: Value = serde_json::from_str(&input).ok()?;
     let source = hook["source"].as_str().unwrap_or("");
     let dev_chat = crate::devchat::DevChat::is(&hook);
+    if !dev_chat && std::env::var_os("PRW_RUNNER").is_some_and(|v| v == "1") {
+        return Some(());
+    }
     let agy = crate::devchat::DevChat::is_agy(&hook);
     if source == "clear" && !dev_chat {
         return Some(());

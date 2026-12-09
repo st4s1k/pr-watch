@@ -22,7 +22,8 @@ use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
-use tokio::sync::{broadcast, watch};
+use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
 
 use crate::address::Address;
 use crate::error::{Read, Start};
@@ -47,7 +48,7 @@ pub struct Shared {
     pub parts: Arc<dyn ServeParts>,
     pub watcher: Arc<Watcher>,
     pub last: LastStatus,
-    pub quit: watch::Sender<bool>,
+    pub quit: CancellationToken,
     pub app: Arc<crate::appwatch::AppWatch>,
     pub sign_in: Mutex<BTreeMap<String, CliLogin>>,
     pub typer: Typer,
@@ -56,7 +57,7 @@ pub struct Shared {
 #[derive(Clone)]
 pub struct App {
     pub shared: Arc<Shared>,
-    pub stop: watch::Receiver<bool>,
+    pub stop: CancellationToken,
 }
 
 impl App {
@@ -80,7 +81,8 @@ impl App {
             prw_errors::Report::new("serve", "error", &said).send(&kept);
         }));
         let (hub, _) = broadcast::channel(64);
-        let (quit, mut quit_heard) = watch::channel(false);
+        let quit = CancellationToken::new();
+        let quit_heard = quit.clone();
         let lookup = Arc::clone(&parts);
         let watcher = Watcher::with_parts(
             state_dir.clone(),
@@ -109,31 +111,31 @@ impl App {
             shared: Arc::clone(&shared),
             stop: quit_heard.clone(),
         };
-        let mut tasks = Tasks::new(shared.quit.clone());
-        tasks.spawn(watcher.run(quit_heard.clone()));
-        tasks.spawn(crate::stream::Events::watch_db(
-            Arc::clone(&shared),
-            quit_heard.clone(),
-        ));
-        tasks.spawn(crate::sessions::SessionRoutes::tick(
-            Arc::clone(&shared),
-            quit_heard.clone(),
-        ));
-        tasks.spawn(crate::updatepress::UpdatePress::follow(
-            Arc::clone(&shared),
-            quit_heard.clone(),
-        ));
-        tasks.spawn(crate::appwatch::follow(
-            Arc::clone(&shared),
-            quit_heard.clone(),
-        ));
+        let mut tasks = Tasks::new(shared.quit.clone()).with_state_dir(state_dir.clone());
+        tasks.spawn("watcher", watcher.run(quit_heard.clone()));
+        tasks.spawn(
+            "stream",
+            crate::stream::Events::watch_db(Arc::clone(&shared), quit_heard.clone()),
+        );
+        tasks.spawn(
+            "sessions",
+            crate::sessions::SessionRoutes::tick(Arc::clone(&shared), quit_heard.clone()),
+        );
+        tasks.spawn(
+            "updates",
+            crate::updatepress::UpdatePress::follow(Arc::clone(&shared), quit_heard.clone()),
+        );
+        tasks.spawn(
+            "appwatch",
+            crate::appwatch::follow(Arc::clone(&shared), quit_heard.clone()),
+        );
         println!("http://127.0.0.1:{port}/?t={token}");
         let _ = std::io::stdout().flush();
         tokio::task::spawn_blocking(after_listen);
         let service = Routes::router(local);
         let ended = async move {
             tokio::select! {
-                _ = quit_heard.changed() => {}
+                () = quit_heard.cancelled() => {}
                 () = Self::interrupted() => {}
             }
         };
@@ -141,7 +143,7 @@ impl App {
         let quit_again = shared.quit.clone();
         tokio::select! {
             done = serving => done.map_err(|why| usage(format!("serve: {why}")))?,
-            () = Self::interrupted() => { let _ = quit_again.send(true); }
+            () = Self::interrupted() => { quit_again.cancel(); }
         }
         tasks.stop(STOP).await;
         shared.type_what_is_left();

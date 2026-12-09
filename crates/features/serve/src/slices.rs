@@ -1,5 +1,7 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use arc_swap::ArcSwap;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Map, Value};
@@ -7,6 +9,47 @@ use serde_json::{json, Map, Value};
 use crate::app::Shared;
 use crate::cards::CardRoutes;
 use crate::errorslice::ErrorSlice;
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Slices {
+    pub status: Value,
+    pub my_prs: Value,
+    pub reviews: Value,
+    pub queue: Value,
+    pub panel: Value,
+    pub errors: Value,
+    pub session: Value,
+    pub ui: Value,
+}
+
+impl Slices {
+    pub fn new_store() -> Arc<ArcSwap<Slices>> {
+        Arc::new(ArcSwap::from_pointee(Slices::default()))
+    }
+
+    #[must_use]
+    pub fn apply(&self, now: &[(&'static str, Value)]) -> Slices {
+        let mut next = self.clone();
+        for (kind, value) in now {
+            match *kind {
+                "status" => next.status = value.clone(),
+                "my_prs" => next.my_prs = value.clone(),
+                "reviews" => next.reviews = value.clone(),
+                "queue" => next.queue = value.clone(),
+                "panel" => next.panel = value.clone(),
+                "errors" => next.errors = value.clone(),
+                "session" => next.session = value.clone(),
+                "ui" => next.ui = value.clone(),
+                _ => {}
+            }
+        }
+        next
+    }
+
+    pub fn update(store: &ArcSwap<Slices>, now: &[(&'static str, Value)]) {
+        store.rcu(|current| current.apply(now));
+    }
+}
 
 #[derive(Default)]
 pub struct Sent(HashMap<&'static str, Value>);
@@ -58,6 +101,18 @@ impl Sent {
             found.push(("session", Self::session(&state)));
         }
         found
+    }
+
+    pub fn diff(&mut self, now: &[(&'static str, Value)]) -> Vec<(&'static str, Value)> {
+        let mut changed = Vec::new();
+        for (kind, slice) in now {
+            if self.0.get(kind) == Some(slice) {
+                continue;
+            }
+            self.0.insert(kind, slice.clone());
+            changed.push((*kind, slice.clone()));
+        }
+        changed
     }
 
     pub fn changed(&mut self, now: Vec<(&'static str, Value)>) -> Vec<String> {

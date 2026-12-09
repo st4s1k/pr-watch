@@ -5,7 +5,8 @@ use std::time::Duration;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use futures_util::stream::{self, Stream};
 use futures_util::StreamExt;
-use tokio::sync::{broadcast, watch};
+use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
 
 use prw_types::clock;
 
@@ -30,7 +31,7 @@ impl Events {
             .unwrap_or_default()
     }
 
-    pub async fn watch_db(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+    pub async fn watch_db(shared: Arc<Shared>, stop: CancellationToken) {
         let Some(db) = DataVersion::open(&shared.state_dir.db()) else {
             return;
         };
@@ -39,7 +40,7 @@ impl Events {
         sent.changed(Self::slices_now(&shared).await);
         loop {
             tokio::select! {
-                _ = stop.changed() => return,
+                () = stop.cancelled() => return,
                 () = tokio::time::sleep(clock::real(LOOK)) => {}
             }
             let now = db.now();
@@ -55,15 +56,15 @@ impl Events {
 
     pub fn serve(
         hub: &broadcast::Sender<String>,
-        stop: watch::Receiver<bool>,
+        stop: CancellationToken,
         hold: Option<AppHold>,
     ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
         let first = stream::once(async { Ok(Event::default().retry(RETRY).comment("open")) });
         let events = stream::unfold(
             (hub.subscribe(), stop, hold),
-            |(mut events, mut stop, hold)| async move {
+            |(mut events, stop, hold)| async move {
                 tokio::select! {
-                    _ = stop.changed() => None,
+                    () = stop.cancelled() => None,
                     heard = events.recv() => match heard {
                         Ok(data) => Some((Ok(Event::default().data(data)), (events, stop, hold))),
                         Err(broadcast::error::RecvError::Lagged(_)) => Some((Ok(Event::default().data(Self::CARDS)), (events, stop, hold))),

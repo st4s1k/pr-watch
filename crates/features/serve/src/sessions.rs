@@ -16,7 +16,7 @@ use prw_sessions::record::Record;
 use prw_sessions::view::View;
 use prw_sessions::watch::Watched;
 use serde_json::json;
-use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 
 use crate::app::{App, Shared};
 use crate::error::Read;
@@ -216,10 +216,10 @@ impl SessionRoutes {
         }
     }
 
-    pub async fn tick(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+    pub async fn tick(shared: Arc<Shared>, stop: CancellationToken) {
         loop {
             tokio::select! {
-                _ = stop.changed() => return,
+                () = stop.cancelled() => return,
                 () = tokio::time::sleep(TICK) => {}
             }
             let looking = Arc::clone(&shared);

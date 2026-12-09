@@ -201,7 +201,7 @@ fn the_say_step_keeps_each_old_reply_meaning() {
     .unwrap();
     drop(old);
 
-    let db = open(&folder.db()).unwrap();
+    let db = Store::open_app(&StateDir::new(&folder.0)).unwrap();
 
     let rows: Vec<(String, String, i64)> = db
         .rx()
@@ -233,16 +233,43 @@ fn the_say_step_keeps_each_old_reply_meaning() {
 }
 
 #[test]
-fn a_database_from_a_newer_build_is_refused_and_left_as_it_is() {
+fn an_open_with_no_role_leaves_an_older_schema_as_it_is() {
+    let folder = Folder::new("no-role-older");
+    drop(Store::open_app(&StateDir::new(&folder.0)).unwrap());
+    let raw = rusqlite::Connection::open(folder.db()).unwrap();
+    raw.execute_batch("PRAGMA user_version = 1;").unwrap();
+    drop(raw);
+
+    let opened = open(&folder.db());
+
+    assert!(
+        matches!(opened, Err(StoreError::VersionMismatch { found: 1, .. })),
+        "{:?}",
+        opened.err()
+    );
+    assert_eq!(file_version(&folder), 1);
+}
+
+#[test]
+fn an_open_with_no_role_makes_a_new_database() {
+    let folder = Folder::new("no-role-new");
+
+    let db = open(&folder.db()).unwrap();
+
+    assert_eq!(setting(&db, "user_version"), i64::try_from(SCHEMA).unwrap());
+}
+
+#[test]
+fn the_app_s_open_refuses_a_database_from_a_newer_build_and_leaves_it() {
     let folder = Folder::new("newer");
     let newer = super::SCHEMA + 1;
-    drop(open(&folder.db()).unwrap());
+    drop(super::open_app_at(&folder.db()).unwrap());
     rusqlite::Connection::open(folder.db())
         .unwrap()
         .execute_batch(&format!("PRAGMA user_version = {newer}"))
         .unwrap();
 
-    let opened = open(&folder.db());
+    let opened = super::open_app_at(&folder.db());
 
     assert!(
         matches!(opened, Err(StoreError::Newer { schema, known, .. }) if schema == newer && known == super::SCHEMA),
@@ -292,7 +319,7 @@ fn the_app_s_open_takes_an_older_database_to_this_schema() {
     let folder = Folder::new("moves");
     make_older(&folder, super::SCHEMA - 2);
 
-    let conn = open(&folder.db()).unwrap();
+    let conn = super::open_app_at(&folder.db()).unwrap();
 
     assert_eq!(
         setting(&conn, "user_version"),

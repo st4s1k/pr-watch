@@ -1001,6 +1001,231 @@ mod session_netstop {
     }
 }
 
+mod session_ownstop {
+    use crate::common::fixworld::{fix_id, told};
+    use crate::common::gitworld::kept;
+    use crate::common::{wait, World};
+    use serde_json::{json, Value};
+
+    const DB_ERROR: &str = "prw: pr-watch.db: no such column: status";
+    const C: &str = "2026-11-02T10:02:00Z";
+    const D: &str = "2026-11-02T10:03:00Z";
+    const E: &str = "2026-11-02T10:04:00Z";
+    const F: &str = "2026-11-02T10:20:00Z";
+    const AFTER_COOLDOWN: &str = "2026-11-02T10:34:00Z";
+
+    fn event(w: &World, now: &str, word: &str, input: &Value) {
+        *w.now.borrow_mut() = now.into();
+        let run = w.event("fix", fix_id(), word, &input.to_string());
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn idle_after_db_error(w: &World, now: &str) {
+        let transcript = w.s.home().join("ownstop.jsonl");
+        let call = json!({
+            "type": "assistant",
+            "timestamp": now,
+            "message": {"content": [{
+                "type": "tool_use",
+                "id": "call-1",
+                "name": "Bash",
+                "input": {"command": "prw settled orders#167 f1 fixed"}
+            }]}
+        });
+        let result = json!({
+            "type": "user",
+            "timestamp": now,
+            "message": {"content": [{
+                "type": "tool_result",
+                "tool_use_id": "call-1",
+                "is_error": true,
+                "content": DB_ERROR
+            }]}
+        });
+        std::fs::write(&transcript, format!("{call}\n{result}\n")).unwrap();
+        event(w, now, "idle", &json!({"transcript_path": transcript}));
+    }
+
+    fn check(w: &World, now: &str) {
+        *w.now.borrow_mut() = now.into();
+        let run = w.run(&[], "", &["check", "--once"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+    }
+
+    fn go_ons(w: &World) -> usize {
+        std::fs::read_to_string(w.log("fix"))
+            .unwrap_or_default()
+            .lines()
+            .filter(|line| line.contains("go on"))
+            .count()
+    }
+
+    fn heard(w: &World, count: usize) -> bool {
+        wait(|| go_ons(w) >= count)
+    }
+
+    fn session_state(w: &World) -> String {
+        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_sessions::record::Record::get(&conn, &fix_id().parse().unwrap())
+            .unwrap()
+            .unwrap()
+            .state
+    }
+
+    fn mark_for(w: &World, id: &str) -> Option<String> {
+        let conn = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        prw_store::keep::Keep::on(&conn)
+            .note_get(prw_sessions::ownstop::OwnStop::NOTE, id)
+            .unwrap()
+    }
+
+    fn mark(w: &World) -> Option<String> {
+        mark_for(w, fix_id())
+    }
+
+    fn write_transcript(
+        w: &World,
+        name: &str,
+        now: &str,
+        error: bool,
+        result_text: &str,
+    ) -> std::path::PathBuf {
+        let transcript = w.s.home().join(name);
+        let call = json!({
+            "type": "assistant",
+            "timestamp": now,
+            "message": {"content": [{
+                "type": "tool_use",
+                "id": "call-1",
+                "name": "Bash",
+                "input": {"command": "prw settled orders#167 f1 fixed"}
+            }]}
+        });
+        let result = json!({
+            "type": "user",
+            "timestamp": now,
+            "message": {"content": [{
+                "type": "tool_result",
+                "tool_use_id": "call-1",
+                "is_error": error,
+                "content": result_text
+            }]}
+        });
+        std::fs::write(&transcript, format!("{call}\n{result}\n")).unwrap();
+        transcript
+    }
+
+    #[test]
+    fn own_error_moves_pr_to_your_call_and_keeps_session() {
+        let w = told();
+        idle_after_db_error(&w, C);
+        check(&w, C);
+        let card = kept(&w.s, "orders#167");
+        assert_eq!(card["state"], "your_call", "{card}");
+        assert_eq!(card["why"], "waits for PR Watch's fix", "{card}");
+        assert_ne!(session_state(&w), "ended");
+        assert_eq!(go_ons(&w), 0);
+    }
+
+    #[test]
+    fn next_check_resumes_pr_and_sends_go_on_once() {
+        let w = told();
+        idle_after_db_error(&w, C);
+        check(&w, C);
+        check(&w, D);
+        assert!(heard(&w, 1), "no go on");
+        let card = kept(&w.s, "orders#167");
+        assert_eq!(card["state"], "fixing", "{card}");
+        check(&w, E);
+        assert_eq!(go_ons(&w), 1);
+    }
+
+    #[test]
+    fn repeat_stop_waits_thirty_awake_minutes() {
+        let w = told();
+        idle_after_db_error(&w, C);
+        check(&w, C);
+        check(&w, D);
+        assert!(heard(&w, 1), "first go on");
+        idle_after_db_error(&w, E);
+        check(&w, E);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+        check(&w, F);
+        assert_eq!(go_ons(&w), 1, "still inside cooldown");
+        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+        check(&w, AFTER_COOLDOWN);
+        assert!(heard(&w, 2), "second go on after cooldown");
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    }
+
+    #[test]
+    fn ended_session_clears_ownstop_mark() {
+        let w = told();
+        idle_after_db_error(&w, C);
+        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        db.execute(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            [fix_id()],
+        )
+        .unwrap();
+        check(&w, C);
+        assert_eq!(mark(&w), None);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+    }
+
+    #[test]
+    fn clean_turn_between_checks_lifts_your_call() {
+        let w = told();
+        idle_after_db_error(&w, C);
+        check(&w, C);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "your_call");
+        let ok = write_transcript(&w, "ownstop-ok.jsonl", D, false, "settled");
+        event(&w, D, "idle", &json!({"transcript_path": ok}));
+        check(&w, E);
+        assert_eq!(kept(&w.s, "orders#167")["state"], "fixing");
+        assert_eq!(mark(&w), None);
+        assert_eq!(go_ons(&w), 0);
+    }
+
+    #[test]
+    fn hook_without_transcript_keeps_ownstop_mark() {
+        let w = told();
+        idle_after_db_error(&w, C);
+        assert!(mark(&w).is_some());
+        event(&w, D, "idle", &json!({}));
+        assert!(mark(&w).is_some());
+    }
+
+    #[test]
+    fn non_fix_session_is_not_marked_ownstop() {
+        let w = told();
+        let folder = w.folder("orders-168-review");
+        let flags = [
+            "--repo",
+            "orders",
+            "--pr",
+            "168",
+            "--folder",
+            folder.to_str().unwrap(),
+        ];
+        let review_id = w.start("rev", "review", &flags)["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_ne!(review_id, fix_id());
+        let transcript = write_transcript(&w, "ownstop-rev.jsonl", C, true, DB_ERROR);
+        *w.now.borrow_mut() = C.into();
+        let run = w.event(
+            "rev",
+            &review_id,
+            "idle",
+            &json!({"transcript_path": transcript}).to_string(),
+        );
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(mark_for(&w, &review_id), None);
+    }
+}
+
 mod session_now {
     use crate::common;
     use crate::common::session_id;

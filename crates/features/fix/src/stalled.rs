@@ -1,20 +1,24 @@
 use prw_core::cli::providers::Providers;
 use prw_core::log;
+use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::netstop::NetStop;
+use prw_sessions::ownstop::OwnStop;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 use prw_store::keep::Keep;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
+use prw_types::uncounted;
 
 use crate::tell::Tell;
 
 const WHY: &str = "waits for the network";
+const OWN_WHY: &str = "waits for PR Watch's fix";
 
 pub(crate) struct Stalled<'a> {
     state_dir: &'a StateDir,
@@ -35,6 +39,9 @@ impl<'a> Stalled<'a> {
         };
         for (id, note) in Keep::on(ctx.conn).notes(NetStop::NOTE)? {
             stalled.one(ctx, &id, &note)?;
+        }
+        for (id, note) in Keep::on(ctx.conn).notes(OwnStop::NOTE)? {
+            stalled.one_own(ctx, &id, &note)?;
         }
         Ok(())
     }
@@ -103,8 +110,78 @@ impl<'a> Stalled<'a> {
         Ok(())
     }
 
+    fn one_own(&self, ctx: &mut Ctx, id: &str, note: &str) -> Result<(), Failure> {
+        let session = id
+            .parse()
+            .ok()
+            .map(|sid| Record::get(ctx.conn, &sid))
+            .transpose()
+            .map_err(usage)?
+            .flatten();
+        let Some(mark) = OwnStop::parse(note) else {
+            return OwnStop::of(ctx.conn, id).clear();
+        };
+        if mark.state == OwnStop::BACK {
+            if let Some(session) = &session {
+                Self::works_again(ctx, &session.pr)?;
+            }
+            return OwnStop::of(ctx.conn, id).clear();
+        }
+        let Some(session) =
+            session.filter(|session| session.state != "ended" && session.kind == Kind::Fix)
+        else {
+            return OwnStop::of(ctx.conn, id).clear();
+        };
+        if mark.state != OwnStop::WAITS {
+            return Ok(());
+        }
+        if session.state == "working" {
+            Self::works_again(ctx, &session.pr)?;
+            return OwnStop::of(ctx.conn, id).set_told();
+        }
+        if session.state != "idle" {
+            return Ok(());
+        }
+        let Some(pr) = PullRequest::read(ctx, &session.pr)? else {
+            return Ok(());
+        };
+        if pr.state() == Pr::Fixing {
+            pr.enter(ctx, Pr::YourCall, Who::App, OWN_WHY)?;
+            log::action(&format!("{}: {OWN_WHY}", session.pr));
+            return Ok(());
+        }
+        if !pr.is_your_call() || pr.kept().why != OWN_WHY {
+            return Ok(());
+        }
+        if mark
+            .tried
+            .is_some_and(|tried| uncounted::awake(tried, ctx.now) < OwnStop::COOLDOWN)
+        {
+            return Ok(());
+        }
+        if !session.hears() || Tell::of(id, &session.pr).stopped(ctx.conn) {
+            return Ok(());
+        }
+        match Sender::new(self.state_dir, self.sessions).send(&session, "go on") {
+            Ok(()) => {
+                Self::works_again(ctx, &session.pr)?;
+                OwnStop::of(ctx.conn, id).mark_told(ctx.now)?;
+                log::action(&format!(
+                    "{}: {id} stopped on prw {} error, told to go on",
+                    session.pr, mark.word
+                ));
+            }
+            Err(why) => log::action(&format!(
+                "{}: {id} was not told to go on: {why}",
+                session.pr
+            )),
+        }
+        Ok(())
+    }
+
     fn works_again(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
-        let amber = |pr: &PullRequest| pr.is_your_call() && pr.kept().why == WHY;
+        let amber =
+            |pr: &PullRequest| pr.is_your_call() && matches!(pr.kept().why.as_str(), WHY | OWN_WHY);
         if let Some(pr) = PullRequest::read(ctx, key)?.filter(amber) {
             pr.enter(ctx, Pr::Fixing, Who::App, "the session works again")?;
         }

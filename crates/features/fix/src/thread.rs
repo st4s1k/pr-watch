@@ -146,11 +146,12 @@ impl Lines {
                 json!({"kind": "approval", "who": who, "since": stamp(since)})
             }
             (Some(since), _) => {
-                let last = Beats::new(conn).of_session(who.as_str()).max(since);
+                let start = since.max(told.session.began);
+                let last = Beats::new(conn).of_session(who.as_str()).max(start);
                 let idle =
                     told.session.line.waits.is_empty() && uncounted::awake(last, now) >= IDLE;
                 let kind = if idle { "idle" } else { "on it" };
-                let at = if idle { last } else { since };
+                let at = if idle { last } else { start };
                 json!({"kind": kind, "who": who, "since": stamp(at)})
             }
             (None, Some(at)) if waiting => {
@@ -337,3 +338,7 @@ impl Lines {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/thread.rs"]
+mod tests;

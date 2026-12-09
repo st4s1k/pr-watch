@@ -23,6 +23,7 @@ use crate::keepgoing::Nudges;
 use crate::launch::Launcher;
 use crate::now::Transcript;
 use crate::owed::Owed;
+use crate::ownstop::OwnStop;
 use crate::record::Record;
 use crate::sender::Sender;
 use crate::sessionfolder::SessionFolder;
@@ -188,6 +189,7 @@ impl<'a> Pulse<'a> {
             Call::calls_for(session.cli, path, CALLS, session.began)
         });
         Self::moves(session, transcript.as_ref(), now)
+            || OwnStop::of(conn, session.id.as_str()).is_held()
             || (session.state == "idle"
                 && uncounted::awake(session.event_at, now) < HOLD_LIMIT
                 && Owed::of(session).items(conn).is_some()
@@ -247,6 +249,7 @@ impl<'a> Pulse<'a> {
                 silent,
                 idle: uncounted::awake(session.event_at, now),
                 held: Pulse::is_asking(self.conn, session.id.as_str())
+                    || OwnStop::of(self.conn, session.id.as_str()).is_held()
                     || Pulse::held(session, &calls, transcript.as_ref()),
                 open: items.is_some(),
                 over_for: Owed::over_for(self.conn, session, now),

@@ -4,9 +4,9 @@ use crate::errors::{
 };
 use crate::health::{Check, Said};
 use crate::logrow;
+use crate::longlist::LongList;
 use eframe::egui::{
-    self, containers::Sides, Frame, Margin, Response, RichText, Role, ScrollArea, Sense, Ui,
-    WidgetInfo,
+    self, containers::Sides, Frame, IdSalt, Margin, Response, RichText, Role, Sense, Ui, WidgetInfo,
 };
 use prw_ui::controls::{self, Barred};
 use prw_ui::parts;
@@ -38,7 +38,7 @@ impl ErrorsPane<'_> {
             .fill(t.bg)
             .inner_margin(Margin::same(theme::KIT_MARGIN))
             .show(ui, |ui| {
-                ScrollArea::vertical()
+                LongList::area()
                     .id_salt("errors_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -237,9 +237,8 @@ impl ErrorsPane<'_> {
             ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
             ui.add_space(theme::KIT_SECTION_GAP);
         }
-        for row in &open {
-            Self::row(ui, row, &mut state.details, free, ask);
-        }
+        let list = LongList::new(("errors", "open"), "Open errors", "error");
+        Self::rows(ui, list, &open, &mut state.details, free, ask);
         if !resolved.is_empty() {
             let title = format!("Resolved ({})", resolved.len());
             widgets::fold_header(
@@ -251,9 +250,8 @@ impl ErrorsPane<'_> {
                 &mut state.resolved_open,
             );
             if state.resolved_open {
-                for row in &resolved {
-                    Self::row(ui, row, &mut state.details, free, ask);
-                }
+                let list = LongList::new(("errors", "resolved"), "Resolved errors", "error");
+                Self::rows(ui, list, &resolved, &mut state.details, free, ask);
             }
         }
     }
@@ -308,6 +306,22 @@ impl ErrorsPane<'_> {
                 }
             });
         });
+    }
+
+    fn rows(
+        ui: &mut Ui,
+        list: LongList<'_>,
+        rows: &[&ErrorRow],
+        details: &mut std::collections::HashSet<String>,
+        free: bool,
+        ask: &mut Option<ErrorsAsk>,
+    ) {
+        list.show(
+            ui,
+            rows.len(),
+            |at| IdSalt::new(&rows[at].id),
+            |ui, at| Self::row(ui, rows[at], details, free, ask),
+        );
     }
 
     fn row(

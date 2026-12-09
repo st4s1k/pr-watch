@@ -1272,3 +1272,8 @@ fn claude_row_signs_in_and_shows_account() {
     );
     h.get_by_label("lena@acme.test · Pro plan");
 }
+
+#[test]
+fn settings_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("Settings").draws_fewer_rows_than_it_holds();
+}

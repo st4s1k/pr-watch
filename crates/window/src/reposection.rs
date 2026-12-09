@@ -1,8 +1,9 @@
 use crate::folds::Folds;
+use crate::longlist::LongList;
 use crate::repostool::{GroupEditor, ReposAnswer, ReposState};
 use crate::toolparts::{self, AddLine, Added};
 use crate::tools::ToolAsk;
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, IdSalt, RichText, Ui};
 use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::parts;
@@ -39,10 +40,15 @@ impl ReposSection<'_> {
             return;
         };
         toolparts::muted(ui, format!("{} watched", view.repos.len()));
-        for repo in &view.repos {
-            ui.add_space(theme::ROW_GAP);
-            self.repo(ui, &view, repo, asks);
-        }
+        LongList::new("repos", "Repos", "repo").show(
+            ui,
+            view.repos.len(),
+            |at| IdSalt::new(&view.repos[at].names.key),
+            |ui, at| {
+                ui.add_space(theme::ROW_GAP);
+                self.repo(ui, &view, &view.repos[at], asks);
+            },
+        );
         ui.add_space(theme::KIT_SECTION_GAP);
         self.add(ui, adding, asks);
     }

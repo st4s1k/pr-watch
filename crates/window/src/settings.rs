@@ -5,6 +5,7 @@ use crate::fieldssection::FieldsSection;
 use crate::folds::Folds;
 use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
+use crate::longlist::LongList;
 use crate::prw::Prw;
 use crate::signinbox::SignInBox;
 use crate::tools::{ToolAsk, Tools};
@@ -806,7 +807,7 @@ impl Settings<'_> {
 
     fn page(&mut self, ui: &mut Ui, asks: &mut Vec<SettingsAsk>) {
         let t = theme::tokens(ui.ctx());
-        ScrollArea::vertical()
+        LongList::area()
             .id_salt("settings_page_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {

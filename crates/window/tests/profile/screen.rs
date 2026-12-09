@@ -124,7 +124,8 @@ impl Screen {
             Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)),
             Screen::pane("Errors", &[("ErrorsPane::row", ROWS)], errors, |app| {
                 only(app, Pane::Errors);
-            }),
+            })
+            .in_view(),
             Screen::pane("Health", &[("ErrorsPane::check", ROWS)], health, |app| {
                 only(app, Pane::Errors);
             }),
@@ -133,7 +134,8 @@ impl Screen {
                 &[("ActivityPane::row", ROWS)],
                 activity,
                 |app| only(app, Pane::Activity),
-            ),
+            )
+            .in_view(),
             Screen::pane("Logs", &[("LogRow::show", ROWS)], logs, |app| {
                 only(app, Pane::Logs);
             })
@@ -146,7 +148,8 @@ impl Screen {
                     only(app, Pane::Settings);
                     app.state.settings.section = Section::ReposRules;
                 },
-            ),
+            )
+            .in_view(),
             Screen::pane("Welcome", &[("WelcomePane::row", ROWS)], plain, |app| {
                 only(app, Pane::Welcome);
                 let rows = Long::world(WELCOME_WORLD, &[("/rows", ROWS)]);
@@ -160,7 +163,8 @@ impl Screen {
             Screen::pane("Chat", &[("MessageView::show", ROWS)], chat, |app| {
                 only(app, Pane::Chat);
                 app.open_chat(ChatUse::clean());
-            }),
+            })
+            .in_view(),
             Screen {
                 name: "Menu-bar panel",
                 drawn: &[("PanelView::pr_row", ROWS)],
@@ -209,14 +213,13 @@ impl Screen {
             "My tickets" => 1800,
             "Stages" => 2000,
             "New ticket" => 2900,
-            "Sessions" | "Menu-bar panel" => 1400,
+            "Sessions" | "Activity" | "Menu-bar panel" => 1400,
             "Logs" | "Health" => 2800,
             "Review queue" => 3000,
             "Usage" => 3500,
-            "Errors" => 5900,
-            "Activity" => 2700,
-            "Settings" => 19100,
-            "Chat" => 5400,
+            "Errors" => 1500,
+            "Settings" => 3900,
+            "Chat" => 2200,
             _ => 0,
         }
     }
@@ -426,13 +429,11 @@ fn logs() -> Fixed {
 }
 
 fn settings() -> Fixed {
-    plain().answering(
-        "/api/settings/repos",
-        Long::world(
-            REPOS_WORLD,
-            &[("/repos", ROWS), ("/rules/groups/1/rows", ROWS)],
-        ),
-    )
+    let world = Long::world(
+        REPOS_WORLD,
+        &[("/repos", ROWS), ("/rules/groups/1/rows", ROWS)],
+    );
+    plain().answering("/api/settings/repos", Long::unique(world, "/repos", "repo"))
 }
 
 fn chat() -> Fixed {

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix sessions wait and resume after PR Watch errors
+
+- **Fixed** A fix session that stops on a `pr-watch.db` error now stays open and pauses the PR in Your call as `waits for PR Watch's fix`.
+- **Fixed** Once checks pass again, PR Watch returns the PR to Fixing and tells the session to go on, waiting 30 awake minutes between retries.
+- **Fixed** The `on it` clock on a restarted or resumed fix session now counts from the session start when later than the read note.
+
 ### The git host is one port: writes, branches and sign-ins go through it
 
 - **Changed** Nothing changes for you, only the code. The last 3 GitHub reads that answered JSON or text now

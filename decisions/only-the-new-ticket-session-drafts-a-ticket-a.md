@@ -33,3 +33,10 @@ sessions (plan, build, fix, review) still only say `ticket-needed`. Only your pr
 the New ticket chat drafted anything; a ticket's chat drafted its own ticket and its subtasks. The maintainer,
 2026-11-19 01:45: "if a user wants a ticket based on the context of a chat, this should be allowed ... we don't
 gatekeep the user". Topic paste-prompt-refused.
+
+Then (2026-12-10) a draft names the ask it answers, as `answers=<ask id>`. Open a ticket and Chat about it fill it, as
+they fill `parent`. `prw ticket-draft show` lists the story's waiting asks, so any chat can set it, and the draft row
+shows "Answers: <what>". Create closes that ask, whichever chat presses it. Was: Create closed only the ask whose own
+New ticket chat pressed it, so a card stayed up when another chat made its ticket (three tickets on 2026-12-09). The
+maintainer picked this in a quiz on 2026-12-10, over a link by the chat that showed the ask and a text match on the
+story's Jira subtasks. Topic stale-ticket-asks.

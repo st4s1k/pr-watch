@@ -66,7 +66,7 @@ impl Case {
         let log: Vec<String> = lines.iter().map(std::string::ToString::to_string).collect();
         let with = Inputs {
             table: &self.table,
-            panes: &self.panes,
+            panes: &Ok(self.panes.clone()),
             sessions: &self.people,
             held: &self.held,
             gate: self.gate.clone(),
@@ -454,7 +454,7 @@ fn a_ps_that_cannot_run_is_red_for_every_runner() {
     let bare = Tools::new("nolog");
     let with = Inputs {
         table: &gone.table,
-        panes: &gone.panes,
+        panes: &Ok(gone.panes.clone()),
         sessions: &gone.people,
         held: &gone.held,
         gate: None,

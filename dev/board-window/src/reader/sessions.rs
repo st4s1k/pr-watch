@@ -231,7 +231,14 @@ pub fn read(
     models: &[ModelRow],
     now: Timestamp,
 ) -> Sessions {
-    read_in(kept, dirs, table, &procs::panes(), models, now)
+    read_in(
+        kept,
+        dirs,
+        table,
+        &procs::panes().unwrap_or_default(),
+        models,
+        now,
+    )
 }
 
 pub fn read_in(

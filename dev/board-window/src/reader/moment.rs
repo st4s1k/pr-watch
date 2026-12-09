@@ -24,7 +24,7 @@ pub struct Moment {
     pub tools: PathBuf,
     pub zoned: Zoned,
     pub table: Result<Vec<Proc>, Error>,
-    pub panes: Vec<(String, String)>,
+    pub panes: Result<Vec<(String, String)>, Error>,
     pub home: PathBuf,
     pub claude: PathBuf,
     pub log: PathBuf,
@@ -98,7 +98,7 @@ impl Moment {
             None => procs::ps(),
         };
         let panes = match env("PRW_PANES") {
-            Some(file) => panes_of(&std::fs::read_to_string(file).unwrap_or_default()),
+            Some(file) => Ok(panes_of(&std::fs::read_to_string(file).unwrap_or_default())),
             None => procs::panes(),
         };
         Moment {
@@ -128,7 +128,7 @@ impl Moment {
             tools: tools.to_path_buf(),
             zoned: local(&said("now.txt")).unwrap_or_else(Zoned::now),
             table: Ok(procs::ps_lines(&said("ps.txt"))),
-            panes: panes_of(&said("panes.txt")),
+            panes: Ok(panes_of(&said("panes.txt"))),
             claude: home.join(".claude"),
             home,
             log: state.join("queue.log"),
@@ -162,7 +162,8 @@ impl Moment {
             return;
         };
         let state = DevHome::of(tools).join("state");
-        let (zoned, table, panes, claude) = (&at.zoned, &at.table, &at.panes[..], &at.claude);
+        let (zoned, table, claude) = (&at.zoned, &at.table, &at.claude);
+        let panes = at.panes.as_ref().map_or(&[][..], Vec::as_slice);
         let held = holds::read_at(kept, &state, zoned);
         let set = settings::read(kept, &state, &DevHome::of(tools).join("sessions"), &at.home);
         let log = PastLog { path: &at.log }.lines(kept, &zoned.strftime("%Y-%m-%d").to_string());
@@ -194,7 +195,7 @@ impl Moment {
         let mac = mac_waits(tools, &apart);
         let seen = runner::Inputs {
             table,
-            panes,
+            panes: &at.panes,
             sessions: &people,
             held: &held,
             gate: used.held.clone(),

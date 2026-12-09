@@ -2,6 +2,9 @@ use std::process::{Command, Stdio};
 
 pub trait Tmux {
     fn has(&self, name: &str) -> bool;
+    fn check(&self, name: &str) -> Result<bool, crate::Error> {
+        Ok(self.has(name))
+    }
     fn start(&self, name: &str, command: &str);
     fn kill(&self, name: &str);
     fn list(&self) -> Vec<String>;
@@ -37,6 +40,10 @@ impl RealTmux {
 impl Tmux for RealTmux {
     fn has(&self, name: &str) -> bool {
         Self::ask(&["has-session", "-t", &Self::exact(name)])
+    }
+    fn check(&self, name: &str) -> Result<bool, crate::Error> {
+        let panes = crate::reader::procs::panes()?;
+        Ok(panes.iter().any(|(session, _)| session == name))
     }
     fn start(&self, name: &str, command: &str) {
         let args = Self::start_args(name, command, std::env::var("PR_WATCH_DEV_HOME").ok());

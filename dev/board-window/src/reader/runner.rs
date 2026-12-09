@@ -332,7 +332,7 @@ impl Runner {
 
 pub struct Inputs<'a> {
     pub table: &'a Result<Vec<Proc>, Error>,
-    pub panes: &'a [(String, String)],
+    pub panes: &'a Result<Vec<(String, String)>, Error>,
     pub sessions: &'a Sessions,
     pub held: &'a Holds,
     pub gate: Option<GatePause>,
@@ -365,10 +365,15 @@ pub fn read_when(
 ) -> Vec<(&'static str, Result<Runner, Error>)> {
     let state = DevHome::of(tools).join("state");
     let sessions = kept.read(&state.join("sessions.json")).unwrap_or_default();
-    let rows = rows(&LaneWorker::present(&sessions, with.panes));
+    let panes_slice = with.panes.as_ref().map_or(&[][..], Vec::as_slice);
+    let rows = rows(&LaneWorker::present(&sessions, panes_slice));
     let failed = |why: Error| rows.iter().map(|r| (r.key, Err(why.again()))).collect();
     let table = match with.table {
         Ok(t) => t,
+        Err(why) => return failed(why.again()),
+    };
+    let panes = match with.panes {
+        Ok(p) => p,
         Err(why) => return failed(why.again()),
     };
     if !log_there {
@@ -376,7 +381,7 @@ pub fn read_when(
     }
     let trees = trees(
         table,
-        with.panes,
+        panes,
         &rows.iter().map(|r| r.key).collect::<Vec<_>>(),
     );
     let repo = tools.join("..");

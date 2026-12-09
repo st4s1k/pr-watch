@@ -8,7 +8,7 @@ publish.workspace = true
 build = "build.rs"
 
 [features]
-dev = ["prw-window/dev", "prw-updates/dev"]
+dev = ["prw-window/dev", "prw-updates/dev", "dep:prw-dev"]
 
 [lints]
 workspace = true
@@ -17,6 +17,7 @@ workspace = true
 prw-action.workspace = true
 prw-adapters.workspace = true
 prw-core.workspace = true
+prw-dev = { path = "../../dev/board-window", optional = true }
 prw-types.workspace = true
 prw-cards.workspace = true
 prw-chat.workspace = true

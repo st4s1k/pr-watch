@@ -17,11 +17,18 @@ use std::path::{Path, PathBuf};
 struct Fake {
     alive: RefCell<BTreeSet<String>>,
     calls: RefCell<Vec<String>>,
+    fail: RefCell<Option<String>>,
 }
 
 impl Tmux for Fake {
     fn has(&self, name: &str) -> bool {
         self.alive.borrow().contains(name)
+    }
+    fn check(&self, name: &str) -> Result<bool, prw_dev::Error> {
+        if let Some(why) = self.fail.borrow().as_ref() {
+            return Err(prw_dev::Error::Failed(why.clone()));
+        }
+        Ok(self.has(name))
     }
     fn start(&self, name: &str, command: &str) {
         self.calls
@@ -113,6 +120,7 @@ impl Lab {
         let tmux = Fake {
             alive: RefCell::new(alive.iter().map(std::string::ToString::to_string).collect()),
             calls: RefCell::new(vec![]),
+            fail: RefCell::new(None),
         };
         Lab {
             t,
@@ -1756,6 +1764,17 @@ fn the_tray_starts_a_dead_watchdog_once() {
     look_at(&lab, 0);
     lab.run(&["revive-watchdog"]);
     assert_eq!(lab.calls().len(), 1);
+}
+
+#[test]
+fn the_tray_leaves_the_watchdog_alone_when_tmux_cannot_run() {
+    let lab = Lab::new("tray-tmux-fail", &[]);
+    *lab.tmux.fail.borrow_mut() = Some("tmux: No such file or directory".into());
+    let said = lab.run(&["revive-watchdog"]);
+    assert_eq!(said.code, 0);
+    assert!(lab.calls().is_empty(), "{:?}", lab.calls());
+    assert!(lab.log().is_empty(), "{}", lab.log());
+    assert!(!lab.t.join("state/.watchdog-up").exists());
 }
 
 #[test]

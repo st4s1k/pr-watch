@@ -70,7 +70,7 @@ fn a_sweep_session_in_tmux_makes_it_running() {
     let read = |panes: Vec<(String, String)>| {
         let mut r = json!({});
         let at = Moment {
-            panes,
+            panes: Ok(panes),
             ..Moment::made_up(t.path(), t.path())
         };
         at.overlay(&mut Kept::default(), &mut r);

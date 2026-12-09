@@ -80,20 +80,40 @@ pub fn ps_by(program: &str) -> Result<Vec<Proc>, Error> {
     Ok(ps_lines(&String::from_utf8_lossy(&out.stdout)))
 }
 
-pub fn panes() -> Vec<(String, String)> {
-    let said = Command::new("tmux")
-        .args(["list-panes", "-a", "-F", "#{session_name} #{pane_pid}"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
-        .unwrap_or_default();
-    said.lines()
-        .filter_map(|l| l.split_once(' '))
-        .map(|(session, pid)| (session.to_string(), pid.to_string()))
-        .collect()
+pub fn panes() -> Result<Vec<(String, String)>, Error> {
+    panes_by("tmux")
 }
 
-pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Vec<HashSet<String>> {
-    trees_in(table, &panes(), sessions)
+pub fn panes_by(program: &str) -> Result<Vec<(String, String)>, Error> {
+    let out = Command::new(program)
+        .args(["list-panes", "-a", "-F", "#{session_name} #{pane_pid}"])
+        .output()
+        .map_err(|why| Error::Failed(format!("tmux: {why}")))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        if err.contains("no server running") {
+            return Ok(Vec::new());
+        }
+        let code = out
+            .status
+            .code()
+            .map_or("a signal".to_string(), |c| c.to_string());
+        let last = err
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .map_or(String::new(), |l| format!(": {}", l.trim()));
+        return Err(Error::Failed(format!("tmux: exit {code}{last}")));
+    }
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(session, pid)| (session.to_string(), pid.to_string()))
+        .collect())
+}
+
+pub fn trees_of(table: &[Proc], sessions: &[&str]) -> Result<Vec<HashSet<String>>, Error> {
+    Ok(trees_in(table, &panes()?, sessions))
 }
 
 pub fn trees_in(
@@ -269,3 +289,7 @@ fn suites_where(table: &[Proc], dir: &std::path::Path, of_job: bool) -> Result<V
         .cloned()
         .collect())
 }
+
+#[cfg(test)]
+#[path = "tests/procs.rs"]
+mod tests;

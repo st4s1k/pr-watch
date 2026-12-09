@@ -155,7 +155,7 @@ impl Reports {
                     prw_updates::Updates::of(
                         dir,
                         parts.git(),
-                        parts.branches(),
+                        parts.feed(),
                         parts.programs(),
                         parts.notifier(),
                     )

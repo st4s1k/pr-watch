@@ -2,11 +2,11 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use prw_core::branches::MockBranches;
 use prw_core::git::{Files, MockGit};
 use prw_core::here::Here;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
+use prw_core::releasefeed::MockReleaseFeed;
 use prw_core::HostError;
 use prw_types::statedir::StateDir;
 
@@ -19,7 +19,7 @@ pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
     pub git: MockGit,
-    pub branches: MockBranches,
+    pub feed: MockReleaseFeed,
     pub programs: MockPrograms,
     pub notifier: MockNotifier,
 }
@@ -35,7 +35,7 @@ impl World {
             state_dir: StateDir::new(folder.join("state")),
             folder,
             git: MockGit::new(),
-            branches: MockBranches::new(),
+            feed: MockReleaseFeed::new(),
             programs: MockPrograms::new(),
             notifier: MockNotifier::new(),
         }
@@ -78,8 +78,8 @@ impl World {
 
     pub fn one_release_behind(&mut self, changed: &'static [&'static str]) {
         self.tracks_main();
-        self.branches
-            .expect_release_list()
+        self.feed
+            .expect_list()
             .returning(|_, _| Err(HostError::NoProgram));
         self.git.expect_fetch_from().returning(|_, _, _| Ok(()));
         self.git
@@ -115,7 +115,7 @@ impl World {
     pub fn publishes(&mut self, version: &str, sha: Option<&str>) {
         let archive = zipped(version);
         let digest = sha.map_or_else(|| AppSwap::sha256_hex(&archive), String::from);
-        self.branches
+        self.feed
             .expect_download()
             .returning(move |_, _, _, name, folder| {
                 write_asset(folder, name, &archive, &digest);

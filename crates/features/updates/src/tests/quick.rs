@@ -1,16 +1,15 @@
-use prw_core::branches::MockBranches;
+use prw_core::releasefeed::MockReleaseFeed;
 use prw_core::HostError;
 
 use super::Asked;
 
 fn asked(answer: Result<(Option<String>, String), HostError>) -> Asked {
-    let mut branches = MockBranches::new();
+    let mut feed = MockReleaseFeed::new();
     let mut answer = Some(answer);
-    branches
-        .expect_release_list_since()
+    feed.expect_list_since()
         .withf(|_, _, etag| etag.as_deref() == Some("v1"))
         .returning(move |_, _, _| answer.take().expect("asked once"));
-    Asked::of(Some(&branches), "github.com", "acme/pr-watch", Some("v1"))
+    Asked::of(Some(&feed), "github.com", "acme/pr-watch", Some("v1"))
 }
 
 #[test]

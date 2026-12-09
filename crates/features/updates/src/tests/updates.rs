@@ -45,7 +45,7 @@ fn releases_lists_full_shipped_tags_newest_first_and_reports_errors() {
     let refused = Updates::of(
         &world.state_dir,
         None,
-        Some(&world.branches),
+        Some(&world.feed),
         &world.programs,
         &world.notifier,
     )
@@ -55,25 +55,21 @@ fn releases_lists_full_shipped_tags_newest_first_and_reports_errors() {
 
     let app = world.app("github.com/acme/pr-watch");
     std::env::set_var("PRW_RELEASE_DIR", &app.dir);
-    world
-        .branches
-        .expect_release_list()
-        .times(1)
-        .returning(|_, _| {
-            Ok(json!([
-                {"tag_name": "v1.9.0", "draft": false, "prerelease": false},
-                {"tag_name": "v1.99.0-rc.1", "draft": false, "prerelease": true},
-                {"tag_name": "v1.88.0", "draft": true, "prerelease": false},
-                {"tag_name": "main", "draft": false, "prerelease": false},
-                {"tag_name": "v1.12.0", "draft": false, "prerelease": false},
-                {"tag_name": "v1.10.0", "draft": false, "prerelease": false}
-            ])
-            .to_string())
-        });
+    world.feed.expect_list().times(1).returning(|_, _| {
+        Ok(json!([
+            {"tag_name": "v1.9.0", "draft": false, "prerelease": false},
+            {"tag_name": "v1.99.0-rc.1", "draft": false, "prerelease": true},
+            {"tag_name": "v1.88.0", "draft": true, "prerelease": false},
+            {"tag_name": "main", "draft": false, "prerelease": false},
+            {"tag_name": "v1.12.0", "draft": false, "prerelease": false},
+            {"tag_name": "v1.10.0", "draft": false, "prerelease": false}
+        ])
+        .to_string())
+    });
     let listed = Updates::of(
         &world.state_dir,
         None,
-        Some(&world.branches),
+        Some(&world.feed),
         &world.programs,
         &world.notifier,
     )
@@ -82,14 +78,14 @@ fn releases_lists_full_shipped_tags_newest_first_and_reports_errors() {
     assert_eq!(listed["releases"], json!(["v1.12.0", "v1.10.0", "v1.9.0"]));
 
     world
-        .branches
-        .expect_release_list()
+        .feed
+        .expect_list()
         .times(1)
         .returning(|_, _| Err(prw_core::HostError::NoProgram));
     let gh_err = Updates::of(
         &world.state_dir,
         None,
-        Some(&world.branches),
+        Some(&world.feed),
         &world.programs,
         &world.notifier,
     )

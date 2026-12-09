@@ -1,11 +1,11 @@
 use std::fmt::Display;
 
 use crate::cause::Cause;
-use prw_core::branches::Branches;
 use prw_core::changelog::Changelog;
 use prw_core::config::Settings;
 use prw_core::git::{Files, Git};
 use prw_core::here::Here;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_core::HostError;
 use prw_errors::Report;
 use prw_types::clock;
@@ -70,7 +70,7 @@ pub struct Look<'a> {
     pub cfg: Cfg,
     pub here: &'a Here,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub feed: Option<&'a dyn ReleaseFeed>,
     pub edition: Edition,
 }
 
@@ -79,14 +79,14 @@ impl<'a> Look<'a> {
         state_dir: &'a StateDir,
         here: &'a Here,
         git: Option<&'a dyn Git>,
-        branches: Option<&'a dyn Branches>,
+        feed: Option<&'a dyn ReleaseFeed>,
     ) -> Look<'a> {
         Look {
             state_dir,
             cfg: Cfg::of(state_dir),
             here,
             git,
-            branches,
+            feed,
             edition: Edition::current(),
         }
     }
@@ -103,8 +103,8 @@ impl<'a> Look<'a> {
         let (here, upstream) = (self.here, self.here.upstream(self.git));
         if here.app.is_some() {
             let (host, repo) = upstream.ok_or(Error::NoUpstream)?;
-            let branches = self.branches.ok_or(HostError::NoProgram)?;
-            let found = Release::updates(&Release::list(branches, &host, &repo)?, self.edition);
+            let feed = self.feed.ok_or(HostError::NoProgram)?;
+            let found = Release::updates(&Release::list(feed, &host, &repo)?, self.edition);
             return Ok(json!({"releases": found.iter().map(Release::to_json).collect::<Vec<_>>()}));
         }
         let git = self.git.ok_or(Error::NoGit)?;
@@ -115,8 +115,8 @@ impl<'a> Look<'a> {
         ];
         git.fetch_from(&here.dir, &remote, &refs)?;
         let marks = upstream
-            .zip(self.branches)
-            .and_then(|((host, repo), branches)| Release::list(branches, &host, &repo).ok())
+            .zip(self.feed)
+            .and_then(|((host, repo), feed)| Release::list(feed, &host, &repo).ok())
             .map(|list| Release::marks(&list));
         Ok(marks.map_or_else(
             || json!({}),

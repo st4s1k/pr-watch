@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -18,7 +18,7 @@ use crate::How;
 pub struct Updates<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
-    branches: Option<&'a dyn Branches>,
+    feed: Option<&'a dyn ReleaseFeed>,
     programs: &'a dyn Programs,
     notifier: &'a dyn Notifier,
 }
@@ -27,21 +27,21 @@ impl<'a> Updates<'a> {
     pub fn of(
         state_dir: &'a StateDir,
         git: Option<&'a dyn Git>,
-        branches: Option<&'a dyn Branches>,
+        feed: Option<&'a dyn ReleaseFeed>,
         programs: &'a dyn Programs,
         notifier: &'a dyn Notifier,
     ) -> Updates<'a> {
         Updates {
             state_dir,
             git,
-            branches,
+            feed,
             programs,
             notifier,
         }
     }
 
     fn look<'b>(&'b self, here: &'b Here) -> Look<'b> {
-        Look::of(self.state_dir, here, self.git, self.branches)
+        Look::of(self.state_dir, here, self.git, self.feed)
     }
 
     fn apply_with<'b>(&'b self, here: &'b Here, how: How) -> Apply<'b> {
@@ -50,7 +50,7 @@ impl<'a> Updates<'a> {
             how,
             here,
             git: self.git,
-            branches: self.branches,
+            feed: self.feed,
             programs: self.programs,
             notifier: self.notifier,
         }
@@ -137,10 +137,10 @@ impl<'a> Updates<'a> {
         let Some((host, repo)) = here.upstream(self.git) else {
             return json!({"ok": false, "message": look::NO_UPSTREAM});
         };
-        let Some(branches) = self.branches else {
+        let Some(feed) = self.feed else {
             return json!({"ok": false, "message": look::cut(&prw_core::HostError::NoProgram)});
         };
-        match crate::releases::Release::list(branches, &host, &repo) {
+        match crate::releases::Release::list(feed, &host, &repo) {
             Ok(entries) => {
                 let tags: Vec<String> = entries
                     .iter()

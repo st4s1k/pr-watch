@@ -1,15 +1,10 @@
 use crate::common;
 use common::World;
-use prw_core::branches::Branches;
-use prw_core::githost::Wrote;
-use prw_core::process::Failed;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_core::HostError;
 use prw_dev::cmds::devedition::{DevEdition, DevEditionWorld, Mode};
 use prw_dev::cmds::devhome::DevHome;
 use prw_dev::Error;
-use prw_types::prkey::PrNumber;
-use prw_types::settings::Repo;
-use prw_types::ticketkey::TicketKey;
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -18,12 +13,12 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-struct FakeBranches {
+struct FakeFeed {
     releases: String,
     assets: HashMap<String, PathBuf>,
 }
 
-impl FakeBranches {
+impl FakeFeed {
     fn new(releases: &Value) -> Self {
         Self {
             releases: releases.to_string(),
@@ -37,74 +32,20 @@ impl FakeBranches {
     }
 }
 
-impl Branches for FakeBranches {
-    fn branches_named(&self, _: &Repo, _: &TicketKey) -> Result<Vec<String>, HostError> {
-        Ok(Vec::new())
-    }
-    fn branches(&self, _: &Repo) -> Result<Vec<String>, HostError> {
-        Ok(Vec::new())
-    }
-    fn open_prs_on(&self, _: &Repo, _: &str) -> Result<Vec<String>, HostError> {
-        Ok(Vec::new())
-    }
-    fn open_prs(&self, _: &Repo) -> Result<Vec<Value>, HostError> {
-        Ok(Vec::new())
-    }
-    fn open_pr_on(&self, _: &Repo, _: &str) -> Result<Option<String>, HostError> {
-        Ok(None)
-    }
-    fn base_merged(&self, _: &Repo, _: &str) -> Result<bool, HostError> {
-        Ok(false)
-    }
-    fn delete_branch(&self, _: &Repo, _: &str) -> Wrote {
-        Wrote::Already
-    }
-    fn create_pr(&self, _: &Repo, _: &str, _: &str, _: &str, _: &Path) -> Wrote {
-        Wrote::Already
-    }
-    fn merged_under(
-        &self,
-        _: &Repo,
-        _: &str,
-        _: &str,
-    ) -> Result<Option<(PrNumber, prw_types::CommitSha)>, HostError> {
-        Ok(None)
-    }
-    fn merged_into(
-        &self,
-        _: &Repo,
-        _: &str,
-    ) -> Result<Vec<(PrNumber, prw_types::CommitSha)>, HostError> {
-        Ok(Vec::new())
-    }
-    fn code_holds(&self, _: &Repo, _: &str) -> Result<bool, HostError> {
-        Ok(false)
-    }
-    fn clone_repo(&self, _: &Repo, _: &str) -> Result<(), Failed> {
-        Ok(())
-    }
-    fn release_list(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, HostError> {
+impl ReleaseFeed for FakeFeed {
+    fn list(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, HostError> {
         Ok(self.releases.clone())
     }
-    fn latest_release(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, HostError> {
+    fn latest(&self, _: &str, _: &prw_types::RepoSlug) -> Result<String, HostError> {
         Err(HostError::NoProgram)
     }
-    fn release_list_since(
+    fn list_since(
         &self,
         _: &str,
         _: &prw_types::RepoSlug,
         _: Option<String>,
     ) -> Result<(Option<String>, String), HostError> {
         Ok((None, self.releases.clone()))
-    }
-    fn file_since(
-        &self,
-        _: &str,
-        _: &prw_types::RepoSlug,
-        _: &str,
-        _: Option<String>,
-    ) -> Result<(Option<String>, String), HostError> {
-        Ok((None, String::new()))
     }
     fn download(
         &self,
@@ -290,7 +231,7 @@ fn dev_edition_installs_from_dev_dmg_without_running_cargo() {
     );
     std::env::set_var("CARGO", &fake_cargo);
 
-    let branches = FakeBranches::new(&json!([release_json(
+    let feed = FakeFeed::new(&json!([release_json(
         "v1.12.0",
         &[
             "PR-Watch-v1.12.0.dmg",
@@ -302,7 +243,7 @@ fn dev_edition_installs_from_dev_dmg_without_running_cargo() {
     .with_asset("PR-Watch-Dev-v1.12.0.dmg", dmg)
     .with_asset("PR-Watch-Dev-v1.12.0.dmg.sha256", sha);
 
-    let result = DevEdition::run_with(&branches, &fake, &fake.tools, &fake.apps, Mode::Install);
+    let result = DevEdition::run_with(&feed, &fake, &fake.tools, &fake.apps, Mode::Install);
 
     std::env::set_var("PATH", prev_path);
     match prev_cargo {
@@ -328,7 +269,7 @@ fn dev_edition_installs_from_dev_dmg_without_running_cargo() {
 fn dev_edition_errors_with_tag_when_newest_release_lacks_dev_dmg() {
     let w = World::new("devedition-no-dmg");
     let fake = FakeEdition::new(&w);
-    let branches = FakeBranches::new(&json!([
+    let feed = FakeFeed::new(&json!([
         release_json(
             "v1.13.0",
             &["PR-Watch-v1.13.0.dmg", "PR-Watch-v1.13.0.dmg.sha256"],
@@ -342,7 +283,7 @@ fn dev_edition_errors_with_tag_when_newest_release_lacks_dev_dmg() {
         ),
     ]));
 
-    let err = DevEdition::run_with(&branches, &fake, &fake.tools, &fake.apps, Mode::Install)
+    let err = DevEdition::run_with(&feed, &fake, &fake.tools, &fake.apps, Mode::Install)
         .unwrap_err()
         .to_string();
 
@@ -357,28 +298,22 @@ fn dev_edition_installs_only_on_newer_release_tag() {
     let fake = FakeEdition::new(&w);
     fake.write_installed_version("v1.11.0\n");
 
-    let branches_same = FakeBranches::new(&json!([release_json(
+    let feed_same = FakeFeed::new(&json!([release_json(
         "v1.11.0",
         &[
             "PR-Watch-Dev-v1.11.0.dmg",
             "PR-Watch-Dev-v1.11.0.dmg.sha256",
         ],
     )]));
-    let first = DevEdition::run_with(
-        &branches_same,
-        &fake,
-        &fake.tools,
-        &fake.apps,
-        Mode::Install,
-    )
-    .unwrap();
+    let first =
+        DevEdition::run_with(&feed_same, &fake, &fake.tools, &fake.apps, Mode::Install).unwrap();
     assert!(first.contains("v1.11.0"), "{first}");
     assert_eq!(*fake.installs.borrow(), 0);
 
     let assets_dir = w.path().join("assets");
     fs::create_dir_all(&assets_dir).unwrap();
     let (dmg, sha) = make_stub_dmg(&assets_dir, "v1.12.0");
-    let branches_newer = FakeBranches::new(&json!([
+    let feed_newer = FakeFeed::new(&json!([
         release_json(
             "v1.12.0",
             &[
@@ -401,14 +336,8 @@ fn dev_edition_installs_only_on_newer_release_tag() {
     fs::create_dir_all(&old_bundle).unwrap();
     fs::write(fake.apps.join("Devboard.dmg"), "old").unwrap();
 
-    let second = DevEdition::run_with(
-        &branches_newer,
-        &fake,
-        &fake.tools,
-        &fake.apps,
-        Mode::Restart,
-    )
-    .unwrap();
+    let second =
+        DevEdition::run_with(&feed_newer, &fake, &fake.tools, &fake.apps, Mode::Restart).unwrap();
     assert!(second.contains("v1.12.0"), "{second}");
     assert_eq!(*fake.installs.borrow(), 1);
     assert_eq!(*fake.restarted.borrow(), 1);
@@ -458,7 +387,7 @@ fn run_with_scopes_old_bundle_cleanup_to_apps_and_world_extra_dirs() {
     let assets_dir = w.path().join("assets");
     fs::create_dir_all(&assets_dir).unwrap();
     let (dmg1, sha1) = make_stub_dmg(&assets_dir, "v1.12.0");
-    let branches1 = FakeBranches::new(&json!([release_json(
+    let feed1 = FakeFeed::new(&json!([release_json(
         "v1.12.0",
         &[
             "PR-Watch-Dev-v1.12.0.dmg",
@@ -472,12 +401,12 @@ fn run_with_scopes_old_bundle_cleanup_to_apps_and_world_extra_dirs() {
     fs::create_dir_all(fake.apps.join("PR Watch (Devboard).app")).unwrap();
     fs::create_dir_all(extra.join("PR Watch (Devboard).app")).unwrap();
 
-    DevEdition::run_with(&branches1, &fake, &fake.tools, &fake.apps, Mode::Install).unwrap();
+    DevEdition::run_with(&feed1, &fake, &fake.tools, &fake.apps, Mode::Install).unwrap();
     assert!(!fake.apps.join("PR Watch (Devboard).app").exists());
     assert!(extra.join("PR Watch (Devboard).app").exists());
 
     let (dmg2, sha2) = make_stub_dmg(&assets_dir, "v1.13.0");
-    let branches2 = FakeBranches::new(&json!([release_json(
+    let feed2 = FakeFeed::new(&json!([release_json(
         "v1.13.0",
         &[
             "PR-Watch-Dev-v1.13.0.dmg",
@@ -490,7 +419,7 @@ fn run_with_scopes_old_bundle_cleanup_to_apps_and_world_extra_dirs() {
     let mut with_extra = FakeEdition::new(&w);
     with_extra.extras = vec![extra.clone()];
     DevEdition::run_with(
-        &branches2,
+        &feed2,
         &with_extra,
         &with_extra.tools,
         &with_extra.apps,
@@ -527,7 +456,7 @@ fn dev_edition_saves_tools_path_and_tools_folder_falls_back_to_it() {
     let assets_dir = w.path().join("assets");
     fs::create_dir_all(&assets_dir).unwrap();
     let (dmg, sha) = make_stub_dmg(&assets_dir, "v1.12.0");
-    let branches = FakeBranches::new(&json!([release_json(
+    let feed = FakeFeed::new(&json!([release_json(
         "v1.12.0",
         &[
             "PR-Watch-Dev-v1.12.0.dmg",
@@ -546,7 +475,7 @@ fn dev_edition_saves_tools_path_and_tools_folder_falls_back_to_it() {
 
     assert_eq!(prw_dev::cmds::tools_folder(), None);
 
-    DevEdition::run_with(&branches, &fake, &fake.tools, &fake.apps, Mode::Install).unwrap();
+    DevEdition::run_with(&feed, &fake, &fake.tools, &fake.apps, Mode::Install).unwrap();
 
     let resolved = prw_dev::cmds::tools_folder();
     let expected = fs::canonicalize(&fake.tools).unwrap();

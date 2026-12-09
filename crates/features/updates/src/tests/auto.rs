@@ -27,7 +27,7 @@ fn an_installed_update_is_told_once_and_not_tried_again() {
             how: How::Auto,
             here: &here,
             git: Some(&world.git),
-            branches: Some(&world.branches),
+            feed: Some(&world.feed),
             programs: &world.programs,
             notifier: &world.notifier,
         },
@@ -61,13 +61,9 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
         .withf(|_, notice| notice.message.contains("v1.1.0"))
         .times(1)
         .return_const(());
-    let looked = crate::look::Look::of(
-        &world.state_dir,
-        &here,
-        Some(&world.git),
-        Some(&world.branches),
-    )
-    .look_now();
+    let looked =
+        crate::look::Look::of(&world.state_dir, &here, Some(&world.git), Some(&world.feed))
+            .look_now();
     assert_eq!(looked["update"]["behind"], 1, "{looked}");
     assert_eq!(looked["install"], true, "{looked}");
     assert!(looked["notNow"].is_null(), "{looked}");
@@ -78,7 +74,7 @@ fn the_automatic_update_installs_while_a_session_works_and_says_so() {
             how: How::Auto,
             here: &here,
             git: Some(&world.git),
-            branches: Some(&world.branches),
+            feed: Some(&world.feed),
             programs: &world.programs,
             notifier: &world.notifier,
         },

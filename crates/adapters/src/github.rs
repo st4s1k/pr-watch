@@ -8,9 +8,9 @@ use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
-    CheckRun, CommitAuthor, Compared, Detail, Edit, Facts, GitHost, HostComment, HostReview,
-    Inline, Keyed, LineComment, MergeMethod, MergedReview, Posted, PrBatch, PrState, ReviewEvent,
-    Standing, Summary, Thread, ThreadTalk, Unread, Wrote,
+    CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
+    HostReview, Inline, Keyed, LineComment, MergeMethod, MergedReview, OpenPr, Posted, PrBatch,
+    PrState, ReviewEvent, Standing, Summary, Thread, ThreadTalk, Unread, VisibleRepo, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -28,9 +28,11 @@ use prw_types::ticketkey::TicketKey;
 mod account;
 mod commentlist;
 mod compareanswer;
+mod endedpage;
 mod etagged;
 mod fields;
 mod linelist;
+mod openlist;
 mod postedanswer;
 mod pr;
 mod pranswer;
@@ -44,11 +46,14 @@ mod threads;
 mod threadtalkanswer;
 mod tipanswer;
 mod viewanswer;
+mod visiblelist;
 mod wrote;
 
 use account::AccountAnswer;
 use compareanswer::CompareAnswer;
+use endedpage::EndedPage;
 use etagged::Etagged;
+use openlist::OpenList;
 use pr::GithubPr;
 use pranswer::PrAnswer;
 use prquery::PrQuery;
@@ -57,6 +62,7 @@ use runlist::RunList;
 use threads::{RESOLVE, STARTER};
 use threadtalkanswer::ThreadTalkAnswer;
 use tipanswer::TipAnswer;
+use visiblelist::VisibleList;
 use wrote::WriteAnswer;
 
 const LIMIT: Duration = Duration::from_secs(60);
@@ -485,6 +491,72 @@ impl GitHost for GhCli {
             what: "GitHub's checks".into(),
             why,
         })
+    }
+
+    fn open_prs(&self, repo: &Repo) -> Result<Vec<OpenPr>, Error> {
+        let out = self.read(
+            repo,
+            &[
+                "pr",
+                "list",
+                "--repo",
+                repo.repo.as_str(),
+                "--state",
+                "open",
+                "--limit",
+                "100",
+                "--json",
+                "number,title,author,headRefName",
+            ],
+        )?;
+        Ok(OpenList::read(&out))
+    }
+
+    fn visible(&self, host: &str) -> Result<Vec<VisibleRepo>, Error> {
+        let out = self
+            .read_on(
+                host,
+                &[
+                    "api",
+                    "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member",
+                    "--paginate",
+                    "--jq",
+                    r".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv",
+                ],
+            )
+            .map_err(AccountAnswer::brief_error)?;
+        Ok(VisibleList::read(&out))
+    }
+
+    fn my_ended(&self, host: &str, since: Option<String>) -> Result<Vec<EndedPr>, Error> {
+        let query = match since {
+            Some(since) => format!("{ENDED} closed:>={since}"),
+            None => ENDED.to_string(),
+        };
+        let mut found = Vec::new();
+        let mut after = String::new();
+        let search = format!("query={SEARCH}");
+        let asked = format!("q={query}");
+        for _ in 0..SEARCH_PAGES {
+            let cursor = format!("after={after}");
+            let mut args = vec!["api", "graphql", "-f", &search, "-f", &asked];
+            if !after.is_empty() {
+                args.extend(["-f", &cursor]);
+            }
+            let out = self
+                .read_on(host, &args)
+                .map_err(AccountAnswer::brief_error)?;
+            let page = EndedPage::read(&out).map_err(|why| Error::Garbled {
+                what: format!("GitHub's search answer on {host} is no JSON"),
+                why,
+            })?;
+            found.extend(page.prs);
+            let Some(next) = page.next else {
+                break;
+            };
+            after = next;
+        }
+        Ok(found)
     }
 
     fn note(&self, repo: &Repo, number: PrNumber, body: &str) -> Wrote {
@@ -1088,23 +1160,6 @@ impl Branches for GhCli {
         GitHost::create_pr(self, repo, branch, base, title, body)
     }
 
-    fn release_list(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
-        ReleaseFeed::list(self, host, repo)
-    }
-
-    fn latest_release(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
-        ReleaseFeed::latest(self, host, repo)
-    }
-
-    fn release_list_since(
-        &self,
-        host: &str,
-        repo: &RepoSlug,
-        etag: Option<String>,
-    ) -> Result<(Option<String>, String), Error> {
-        ReleaseFeed::list_since(self, host, repo, etag)
-    }
-
     fn file_since(
         &self,
         host: &str,
@@ -1115,38 +1170,12 @@ impl Branches for GhCli {
         GitHost::file_since(self, host, repo, path, etag)
     }
 
-    fn download(
-        &self,
-        host: &str,
-        repo: &RepoSlug,
-        tag: &str,
-        name: &str,
-        folder: &Path,
-    ) -> Result<(), Error> {
-        ReleaseFeed::download(self, host, repo, tag, name, folder)
-    }
-
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
         GitHost::clone_repo(self, repo, target)
     }
 
-    fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                repo.repo.as_str(),
-                "--state",
-                "open",
-                "--limit",
-                "100",
-                "--json",
-                "number,title,author,headRefName",
-            ],
-        )?;
-        Ok(serde_json::from_str(&out).unwrap_or_default())
+    fn open_prs(&self, repo: &Repo) -> Result<Vec<OpenPr>, Error> {
+        GitHost::open_prs(self, repo)
     }
 
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, Error> {
@@ -1184,70 +1213,12 @@ impl Account for GhCli {
         GitHost::unreadable(self, host, repo)
     }
 
-    fn searched(&self, host: &str, query: &str, fields: &[&'static str]) -> Result<String, Error> {
-        let mut cols = vec![".repository_url".to_string()];
-        cols.extend(fields.iter().map(|field| format!(".{field}")));
-        let jq = format!(".items[] | [{}] | @tsv", cols.join(", "));
-        self.read_on(
-            host,
-            &[
-                "api",
-                "search/issues",
-                "--paginate",
-                "-X",
-                "GET",
-                "-f",
-                &format!("q={query}"),
-                "-f",
-                "per_page=100",
-                "--jq",
-                &jq,
-            ],
-        )
-        .map_err(AccountAnswer::brief_error)
+    fn visible(&self, host: &str) -> Result<Vec<VisibleRepo>, Error> {
+        GitHost::visible(self, host)
     }
 
-    fn searched_prs(&self, host: &str, query: &str) -> Result<Vec<Value>, Error> {
-        let mut found = Vec::new();
-        let mut after = String::new();
-        let search = format!("query={SEARCH}");
-        let asked = format!("q={query}");
-        for _ in 0..SEARCH_PAGES {
-            let cursor = format!("after={after}");
-            let mut args = vec!["api", "graphql", "-f", &search, "-f", &asked];
-            if !after.is_empty() {
-                args.extend(["-f", &cursor]);
-            }
-            let out = self
-                .read_on(host, &args)
-                .map_err(AccountAnswer::brief_error)?;
-            let page: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
-                what: format!("GitHub's search answer on {host} is no JSON"),
-                why,
-            })?;
-            let search = &page["data"]["search"];
-            found.extend(search["nodes"].as_array().into_iter().flatten().cloned());
-            let next = &search["pageInfo"]["endCursor"];
-            if search["pageInfo"]["hasNextPage"] != true || !next.is_string() {
-                break;
-            }
-            after = next.as_str().unwrap_or_default().into();
-        }
-        Ok(found)
-    }
-
-    fn visible(&self, host: &str) -> Result<String, Error> {
-        self.read_on(
-            host,
-            &[
-                "api",
-                "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member",
-                "--paginate",
-                "--jq",
-                r".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv",
-            ],
-        )
-        .map_err(AccountAnswer::brief_error)
+    fn my_ended(&self, host: &str, since: Option<String>) -> Result<Vec<EndedPr>, Error> {
+        GitHost::my_ended(self, host, since)
     }
 
     fn quick_login(&self, host: &str) -> Result<Option<GitLogin>, Failed> {
@@ -1276,6 +1247,7 @@ const SEARCH: &str = "query($q: String!, $after: String) { search(query: $q, typ
     { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number title url closedAt mergedAt headRefName body \
     repository { nameWithOwner } } } } }";
 const SEARCH_PAGES: usize = 10;
+const ENDED: &str = "is:pr author:@me is:closed";
 
 const MISSING: &str = "reference does not exist";
 

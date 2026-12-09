@@ -126,7 +126,7 @@ impl ErrorWords<'_> {
                 prw_updates::Updates::of(
                     dir,
                     adapters.git(),
-                    adapters.branches(),
+                    adapters.feed(),
                     adapters.programs(),
                     adapters.notifier(),
                 )

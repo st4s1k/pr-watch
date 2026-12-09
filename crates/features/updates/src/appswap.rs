@@ -2,9 +2,9 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use prw_core::branches::Branches;
 use prw_core::here::{self, Here};
 use prw_core::programs::{Programs, SignatureFault};
+use prw_core::releasefeed::ReleaseFeed;
 use prw_types::clock;
 use prw_types::reposlug::RepoSlug;
 use prw_types::statedir::StateDir;
@@ -51,7 +51,7 @@ impl Drop for Sweep {
 const WORK: &str = ".update-";
 
 pub fn download_verified(
-    branches: &dyn Branches,
+    feed: &dyn ReleaseFeed,
     host: &str,
     repo: &str,
     tag: &str,
@@ -63,8 +63,7 @@ pub fn download_verified(
         let slug: RepoSlug = repo
             .parse()
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
-        branches
-            .download(host, &slug, tag, name, folder)
+        feed.download(host, &slug, tag, name, folder)
             .map_err(|why| Refusal::new("download", format!("could not download {name}: {why}")))?;
         let file = folder.join(name);
         file.is_file()
@@ -91,7 +90,7 @@ pub fn download_verified(
 pub struct AppSwap<'a> {
     pub state_dir: &'a StateDir,
     pub here: &'a Here,
-    pub branches: &'a dyn Branches,
+    pub feed: &'a dyn ReleaseFeed,
     pub programs: &'a dyn Programs,
 }
 
@@ -165,7 +164,7 @@ impl AppSwap<'_> {
         })?;
         let (host, repo) = self.here.upstream(None).unwrap_or_default();
         let archive = download_verified(
-            self.branches,
+            self.feed,
             &host,
             &repo,
             &release.version,

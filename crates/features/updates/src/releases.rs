@@ -1,4 +1,4 @@
-use prw_core::branches::Branches;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_core::HostError;
 use prw_types::reposlug::RepoSlug;
 use prw_types::version::Version;
@@ -55,14 +55,14 @@ impl Release {
         entry["draft"] != true && entry["prerelease"] != true && entry["tag_name"].is_string()
     }
 
-    pub fn list(branches: &dyn Branches, host: &str, repo: &str) -> Result<Vec<Value>, Error> {
+    pub fn list(feed: &dyn ReleaseFeed, host: &str, repo: &str) -> Result<Vec<Value>, Error> {
         let slug: RepoSlug = repo.parse().map_err(|_| Error::NoUpstream)?;
-        let mut entries = Self::parsed(branches.release_list(host, &slug))?
+        let mut entries = Self::parsed(feed.list(host, &slug))?
             .as_array()
             .cloned()
             .unwrap_or_default();
         if !entries.is_empty() && !entries.iter().any(Self::full) {
-            if let Ok(latest) = Self::parsed(branches.latest_release(host, &slug)) {
+            if let Ok(latest) = Self::parsed(feed.latest(host, &slug)) {
                 if Self::full(&latest) {
                     entries.push(latest);
                 }

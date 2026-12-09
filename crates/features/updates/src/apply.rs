@@ -1,11 +1,11 @@
 use std::path::Path;
 
 use crate::cause::Cause;
-use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_core::{log, HostError};
 use prw_errors::Report;
 use prw_types::clock;
@@ -26,7 +26,7 @@ pub struct Apply<'a> {
     pub how: How,
     pub here: &'a Here,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub feed: Option<&'a dyn ReleaseFeed>,
     pub programs: &'a dyn Programs,
     pub notifier: &'a dyn Notifier,
 }
@@ -46,7 +46,7 @@ impl Apply<'_> {
             Saved(state_dir).forget("installing");
             AppSwap::sweep(state_dir);
         }
-        let look = Look::of(state_dir, self.here, self.git, self.branches);
+        let look = Look::of(state_dir, self.here, self.git, self.feed);
         let found = match look.fetch() {
             Ok(found) => found,
             Err(why) => {
@@ -160,13 +160,13 @@ impl Apply<'_> {
             json!({"ok": false, "retry": true, "message": format!("not updated: {why}")})
         };
         let swapped = self
-            .branches
+            .feed
             .ok_or_else(|| Refusal::new("download", HostError::NoProgram.to_string()))
-            .and_then(|branches| {
+            .and_then(|feed| {
                 AppSwap {
                     state_dir,
                     here,
-                    branches,
+                    feed,
                     programs: self.programs,
                 }
                 .install(&entry)

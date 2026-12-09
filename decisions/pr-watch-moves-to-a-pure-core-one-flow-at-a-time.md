@@ -92,3 +92,8 @@ review or a comment with no numeric id is an error; any other missing field is i
 Then (2026-12-09, the build's): `PrReads` is gone, and every read of a PR goes through `GitHost`. The wiring's
 `reads()` and `reads_or()` are `host()` and `host_or()`, in `Adapters` and in `ServeParts` alike. A type with a `reads`
 field and a `writes` field keeps both until the write ports go.
+
+Then (2026-12-09, the plan's): the last 3 reads that answered JSON or text answer typed values of `GitHost`:
+`open_prs`, `visible` and `my_ended`. The search of the repos you worked in went with its one caller, which nothing
+called but its own test. The adapter writes the search of your ended PRs, and the caller passes only the time it
+starts from. The updates read `ReleaseFeed`, not the branch port.

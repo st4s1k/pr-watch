@@ -14,7 +14,7 @@ fn apply<'a>(world: &'a World, here: &'a Here) -> Apply<'a> {
         how: How::Update,
         here,
         git: Some(&world.git),
-        branches: Some(&world.branches),
+        feed: Some(&world.feed),
         programs: &world.programs,
         notifier: &world.notifier,
     }

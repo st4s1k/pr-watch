@@ -16,6 +16,7 @@ use prw_core::here::Here;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prwrites::PrWrites;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::systemclock::SystemClock;
 use prw_core::ticketboard::TicketBoard;
@@ -100,6 +101,10 @@ impl Adapters {
 
     pub fn host_or(&self) -> Result<&dyn GitHost, &str> {
         self.github().map(|gh| &**gh as &dyn GitHost)
+    }
+
+    pub fn feed(&self) -> Option<&dyn ReleaseFeed> {
+        self.github().ok().map(|gh| &**gh as &dyn ReleaseFeed)
     }
 
     pub fn writes(&self) -> Option<&dyn PrWrites> {
@@ -190,6 +195,10 @@ impl ServeParts for Adapters {
 
     fn host_or(&self) -> Result<&dyn GitHost, &str> {
         Adapters::host_or(self)
+    }
+
+    fn feed(&self) -> Option<&dyn ReleaseFeed> {
+        Adapters::feed(self)
     }
 
     fn writes(&self) -> Option<&dyn PrWrites> {

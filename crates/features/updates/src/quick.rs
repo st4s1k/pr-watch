@@ -1,9 +1,9 @@
 use std::sync::Mutex;
 use std::time::Instant;
 
-use prw_core::branches::Branches;
 use prw_core::git::Git;
 use prw_core::here::Here;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_types::reposlug::RepoSlug;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
@@ -25,14 +25,14 @@ enum Asked {
 }
 
 impl Asked {
-    fn of(branches: Option<&dyn Branches>, host: &str, repo: &str, kept: Option<&str>) -> Asked {
-        let Some(branches) = branches else {
+    fn of(feed: Option<&dyn ReleaseFeed>, host: &str, repo: &str, kept: Option<&str>) -> Asked {
+        let Some(feed) = feed else {
             return Asked::Unknown;
         };
         let Ok(slug) = repo.parse::<RepoSlug>() else {
             return Asked::Unknown;
         };
-        match branches.release_list_since(host, &slug, kept.map(String::from)) {
+        match feed.list_since(host, &slug, kept.map(String::from)) {
             Ok((etag, body)) => {
                 let now = etag.unwrap_or_else(|| format!("sha256:{}", AppSwap::sha256_hex(body)));
                 if kept == Some(now.as_str()) {
@@ -60,7 +60,7 @@ pub(crate) struct Quick<'a> {
     pub state_dir: &'a StateDir,
     pub here: &'a Here,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub feed: Option<&'a dyn ReleaseFeed>,
 }
 
 impl Quick<'_> {
@@ -89,10 +89,10 @@ impl Quick<'_> {
         let kept = Saved(self.state_dir).read()[ETAG]
             .as_str()
             .map(String::from);
-        let Asked::Changed(etag) = Asked::of(self.branches, &host, &repo, kept.as_deref()) else {
+        let Asked::Changed(etag) = Asked::of(self.feed, &host, &repo, kept.as_deref()) else {
             return false;
         };
-        let info = Look::of(self.state_dir, self.here, self.git, self.branches).check(false);
+        let info = Look::of(self.state_dir, self.here, self.git, self.feed).check(false);
         if info["error"].is_null() {
             Saved(self.state_dir).remember(json!({ ETAG: etag }));
         }

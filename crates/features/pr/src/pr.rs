@@ -195,7 +195,10 @@ impl State for Pr {
                     ]
                 }
             }
-            Pr::WaitsForGitHub | Pr::Merged => &[],
+            Pr::WaitsForGitHub => {
+                const { &[link(PrEvent::RebaseAgain, Pr::BehindMain, YOU).quiet()] }
+            }
+            Pr::Merged => &[],
             Pr::Pushing => {
                 const {
                     &[

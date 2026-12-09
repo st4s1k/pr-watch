@@ -505,6 +505,18 @@ fn only_in_review_and_waits_for_github_take_hold() {
 }
 
 #[test]
+fn waits_for_github_takes_rebase_again_from_you_only() {
+    let table = table_of::<Pr>();
+    let from = Some(Pr::WaitsForGitHub.id());
+    let row = table.row(from, "rebase_again", Who::You).expect("a row");
+    assert_eq!(row.to, Pr::BehindMain.id());
+    assert!(table.row(from, "rebase_again", Who::App).is_none());
+    assert!(table
+        .row(from, "rebase_again", Who::Session("any"))
+        .is_none());
+}
+
+#[test]
 fn pick_is_the_known_facts_state() {
     for p in pictures() {
         assert_eq!(p.pick(), Fact::known(&p).state());

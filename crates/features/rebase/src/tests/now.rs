@@ -135,6 +135,51 @@ fn rebase_now_in_your_call_level_with_main_names_the_state() {
 }
 
 #[test]
+fn rebase_now_at_waits_for_github_behind_main_asks_then_moves_it_and_rebases() {
+    let mut world = behind("waits", Pr::WaitsForGitHub, true);
+    let mut mocks = Mocks::default();
+    mocks.rebases_and_lands(None, "Rebased on main");
+    mocks.git.expect_count().returning(|_, _, _| Ok(1));
+
+    let (ok, asked) = press(&mut world, &mocks, &[KEY], true);
+    assert!(ok, "{asked}");
+    assert_eq!(asked["prs"][0]["key"], KEY);
+    assert_eq!(world.state(KEY), Pr::WaitsForGitHub);
+
+    let (ok, done) = press(&mut world, &mocks, &[KEY], false);
+    assert!(ok, "{done}");
+    assert_eq!(message(&done), "Rebased orders #167");
+    assert_eq!(world.moved_by_you("rebase_again"), 1);
+}
+
+#[test]
+fn rebase_now_at_waits_for_github_level_with_main_names_the_state() {
+    let mut world = behind("waits-level", Pr::WaitsForGitHub, false);
+    let mocks = Mocks::default();
+    let (ok, got) = press(&mut world, &mocks, &[KEY], true);
+    assert!(!ok, "{got}");
+    assert!(
+        message(&got).contains("not behind main, it is Waits for GitHub"),
+        "{got}"
+    );
+    assert_eq!(world.state(KEY), Pr::WaitsForGitHub);
+}
+
+#[test]
+fn rebase_now_in_review_fixing_and_merging_behind_main_stay_refused() {
+    for state in [Pr::InReview, Pr::Fixing, Pr::Merging] {
+        let mut world = behind("busy", state, true);
+        let mocks = Mocks::default();
+        let (ok, got) = press(&mut world, &mocks, &[KEY], true);
+        assert!(!ok, "{state:?} {got}");
+        assert!(
+            message(&got).contains("so no rebase can start now"),
+            "{state:?} {got}"
+        );
+    }
+}
+
+#[test]
 fn rebase_now_in_fixing_behind_main_says_the_card_is_fixing_never_not_behind() {
     let mut world = behind("fixing", Pr::Fixing, true);
     let mocks = Mocks::default();

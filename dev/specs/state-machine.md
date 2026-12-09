@@ -157,6 +157,8 @@ The maintainer, 2026-10-20: "I wanna be able to open a chat with the ticket sess
   work waiting. Or a fix job ended in your call, or the open work waits for you. The app moves it out after two checks
   with nothing open. It goes to Merging, where the app moves next, or to Waits for GitHub when Merge does not take it.
   A merge refused at the head, or unsaved files, keep it. Any other call with no note stays until your press.
+- Rebase now (2026-12-09) takes a PR at Waits for GitHub whose picture is behind main: Waits for GitHub to Behind main
+  (`rebase_again`, you), then it rebases. The 2-check rule stays for Auto-rebase.
 - Set aside (it was called Throw away) on a PR in Your call for those unsaved changes sends it on. The dev chat added
   this on 2026-11-06 to match Keep. It first asks in the page's dialog and names the files. Then it saves them in a git
   stash of the PR's copy. After a failed fix start the copy is cleaned and the fix session starts at the PR's head, as

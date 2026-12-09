@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Your own PR leaves In review when no review is coming
+
+- **Fixed** Your own PR now leaves In review by itself when no review is running or coming. After two checks it moves
+  to Conflicts with main or Behind main.
+- **Fixed** The trial merge sees a conflict again when both sides also changed different files in one folder. The card
+  then shows Conflicts with main, not Behind main.
+
 ### A chat's session cut during your order starts again once
 
 - **Fixed** A chat whose session ended during your order starts it again once to finish it; an agy session that works

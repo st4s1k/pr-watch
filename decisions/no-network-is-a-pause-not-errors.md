@@ -38,3 +38,9 @@ Then (2026-11-28): a session that stops on Claude's own error, "Can't reach the 
 sent once Claude's servers answer. A second stop in a row sends none, and its PR leaves Fixing for Your call: "waits for
 the network". The PR goes back to Fixing when the session works again. A turn that ends on anything else resets the
 count. Why: on 2026-11-24 the API-5852 fix session sat idle about 80 minutes after two such stops (ENOTFOUND).
+Then (2026-12-09): a fix session that stops on PR Watch's own error is kept, not closed. Such an error is a `prw` word
+that fails, as when a newer build moved the database on. Its PR waits in Your call with "waits for PR Watch's fix".
+When PR Watch's checks pass again, the PR goes back to Fixing and the session gets "go on". It gets at most one "go on"
+in 30 awake minutes. "on it" counts from the session's start when that is later than its read. Why: on 2026-12-09 the
+watch closed three fix sessions for such an error. Each waited two to three hours for the maintainer's press, and the
+card said "on it 3 h". Dev chat pick, a bug with one fix (topic fix-session-manual).

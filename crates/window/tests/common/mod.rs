@@ -234,6 +234,8 @@ impl Prw for Jira {
             "/api/newticket/needed" => *self.needed.lock().unwrap(),
             "/api/tickets/draft" => DRAFT_WORLD,
             "/api/ticketchat" => r#"{"chats": {}}"#,
+            "/api/chat" => watching::CHAT_WORLD,
+            "/api/newticket/draft" => watching::CHAT_DRAFT_WORLD,
             other => panic!("the fake `prw` knows no world for {other}"),
         };
         let (send, receive) = mpsc::channel();

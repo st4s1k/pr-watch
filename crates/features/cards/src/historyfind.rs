@@ -1,4 +1,5 @@
 use prw_core::account::Account;
+use prw_core::githost::EndedPr;
 use prw_pr::read::Node;
 use prw_store::keep;
 use prw_store::store::Connection;
@@ -10,7 +11,6 @@ use prw_types::TicketKey;
 use serde_json::{json, Value};
 
 pub const FOUND_KEY: &str = "history-found";
-const ENDED: &str = "is:pr author:@me is:closed";
 const LATE_LISTING: i64 = clock::DAY;
 
 pub struct HistoryFind<'a> {
@@ -53,14 +53,11 @@ impl HistoryFind<'_> {
             if last.is_some_and(|last| self.round <= last) {
                 continue;
             }
-            let query = match last {
-                Some(last) => format!("{ENDED} closed:>={}", clock::stamp(last - LATE_LISTING)),
-                None => ENDED.to_string(),
-            };
-            let Ok(out) = self.account.searched_prs(host, &query) else {
+            let since = last.map(|last| clock::stamp(last - LATE_LISTING));
+            let Ok(ended) = self.account.my_ended(host, since) else {
                 continue;
             };
-            Self::merge_lines(&mut found["prs"], host, &out);
+            Self::merge_lines(&mut found["prs"], host, &ended);
             found["at"][host] = json!(clock::stamp(self.now));
             changed = true;
         }
@@ -82,40 +79,30 @@ impl HistoryFind<'_> {
         Ok(found)
     }
 
-    fn merge_lines(prs: &mut Value, host: &str, nodes: &[Value]) {
+    fn merge_lines(prs: &mut Value, host: &str, ended: &[EndedPr]) {
         let Some(list) = prs.as_array_mut() else {
             return;
         };
-        for node in nodes {
-            let Some(slug) = node["repository"]["nameWithOwner"]
-                .as_str()
-                .and_then(|repo| repo.parse::<RepoSlug>().ok())
-            else {
+        for pr in ended {
+            let Ok(slug) = pr.repo.parse::<RepoSlug>() else {
                 continue;
             };
-            let Some(number) = node["number"].as_u64().map(PrNumber::new) else {
-                continue;
+            let key = PrKey::from_slug(slug, PrNumber::new(pr.number)).to_string();
+            let (state, day) = match &pr.merged {
+                Some(merged) => ("merged", merged.as_str()),
+                None => ("closed", pr.closed.as_str()),
             };
-            let key = PrKey::from_slug(slug, number).to_string();
-            let text = |field: &str| node[field].as_str().unwrap_or("");
-            let merged = node["mergedAt"].is_string();
-            let state = if merged { "merged" } else { "closed" };
-            let day = if merged {
-                text("mergedAt")
-            } else {
-                text("closedAt")
-            };
-            let ticket = Node::ticket_in(text("headRefName"), text("title"), text("body"))
+            let ticket = Node::ticket_in(&pr.head, &pr.title, &pr.body)
                 .as_ref()
                 .map(TicketKey::to_string)
                 .unwrap_or_default();
             let entry = json!({
                 "key": key,
                 "host": host,
-                "title": text("title"),
+                "title": pr.title,
                 "state": state,
                 "day": day,
-                "url": text("url"),
+                "url": pr.url,
                 "ticket": ticket,
             });
             match list.iter().position(|item| item["key"] == key.as_str()) {

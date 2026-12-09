@@ -9,12 +9,7 @@ use super::Look;
 use crate::world::{World, NEWEST};
 
 fn look<'a>(world: &'a World, here: &'a Here) -> Look<'a> {
-    Look::of(
-        &world.state_dir,
-        here,
-        Some(&world.git),
-        Some(&world.branches),
-    )
+    Look::of(&world.state_dir, here, Some(&world.git), Some(&world.feed))
 }
 
 fn releases() -> String {
@@ -31,8 +26,8 @@ fn a_release_with_its_zip_and_sha_is_offered_as_the_update() {
     let mut world = World::new("offered");
     let here = world.app("github.com/acme/pr-watch");
     world
-        .branches
-        .expect_release_list()
+        .feed
+        .expect_list()
         .with(
             eq("github.com"),
             eq("acme/pr-watch".parse::<RepoSlug>().unwrap()),
@@ -68,8 +63,8 @@ fn a_checkout_fetches_the_branch_the_setting_names() {
         let here = world.checkout();
         world.tracks_main();
         world
-            .branches
-            .expect_release_list()
+            .feed
+            .expect_list()
             .returning(|_, _| Err(HostError::NoProgram));
         let refs = [
             format!("+refs/heads/{branch}:refs/remotes/origin/{branch}"),

@@ -1,7 +1,7 @@
 use crate::cmds::devhome::DevHome;
 use crate::Error;
 use prw_adapters::github::GhCli;
-use prw_core::branches::Branches;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_updates::{download_verified, Edition, Release};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -270,7 +270,7 @@ impl DevEdition {
     }
 
     pub fn run_with(
-        branches: &dyn Branches,
+        feed: &dyn ReleaseFeed,
         world: &dyn DevEditionWorld,
         tools: &Path,
         apps: &Path,
@@ -278,7 +278,7 @@ impl DevEdition {
     ) -> Result<String, Error> {
         let (host, repo) = world.upstream(tools)?;
         let entries =
-            Release::list(branches, &host, &repo).map_err(|why| Error::Failed(why.to_string()))?;
+            Release::list(feed, &host, &repo).map_err(|why| Error::Failed(why.to_string()))?;
         let release = match Release::dmg(&entries, Edition::Dev) {
             Ok(release) => release,
             Err(Some(tag)) => {
@@ -300,7 +300,7 @@ impl DevEdition {
             fs::create_dir_all(&work)?;
             let outcome = (|| {
                 let dmg = download_verified(
-                    branches,
+                    feed,
                     &host,
                     &repo,
                     &release.version,

@@ -1,20 +1,7 @@
 use prw_core::branches::Branches;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
-use serde_json::Value;
 use std::fmt::Write as _;
-
-fn text(value: &Value, name: &str) -> String {
-    value[name].as_str().unwrap_or("").to_string()
-}
-
-fn login(value: &Value) -> String {
-    value["author"]["login"]
-        .as_str()
-        .or_else(|| value["user"]["login"].as_str())
-        .unwrap_or("")
-        .to_string()
-}
 
 pub(crate) struct OpenPrs<'a> {
     pub(crate) branches: &'a dyn Branches,
@@ -32,14 +19,14 @@ impl OpenPrs<'_> {
                 let _ = writeln!(
                     out,
                     "{} #{} · {} · {} · {}",
-                    one.name,
-                    pr["number"],
-                    text(&pr, "title"),
-                    login(&pr),
-                    text(&pr, "headRefName")
+                    one.name, pr.number, pr.title, pr.by, pr.head
                 );
             }
         }
         Ok(out)
     }
 }
+
+#[cfg(test)]
+#[path = "tests/openprs.rs"]
+mod tests;

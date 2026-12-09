@@ -1,8 +1,6 @@
 use std::path::Path;
 
-use serde_json::Value;
-
-use crate::githost::Wrote;
+use crate::githost::{OpenPr, Wrote};
 use crate::process::Failed;
 use crate::HostError;
 use prw_types::commitsha::CommitSha;
@@ -16,7 +14,7 @@ pub trait Branches: Send + Sync {
     fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, HostError>;
     fn branches(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, HostError>;
-    fn open_prs(&self, repo: &Repo) -> Result<Vec<Value>, HostError>;
+    fn open_prs(&self, repo: &Repo) -> Result<Vec<OpenPr>, HostError>;
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, HostError>;
     fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, HostError>;
     fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote;
@@ -34,14 +32,6 @@ pub trait Branches: Send + Sync {
     ) -> Result<Vec<(PrNumber, CommitSha)>, HostError>;
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, HostError>;
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed>;
-    fn release_list(&self, host: &str, repo: &RepoSlug) -> Result<String, HostError>;
-    fn latest_release(&self, host: &str, repo: &RepoSlug) -> Result<String, HostError>;
-    fn release_list_since(
-        &self,
-        host: &str,
-        repo: &RepoSlug,
-        etag: Option<String>,
-    ) -> Result<(Option<String>, String), HostError>;
     fn file_since(
         &self,
         host: &str,
@@ -49,12 +39,4 @@ pub trait Branches: Send + Sync {
         path: &str,
         etag: Option<String>,
     ) -> Result<(Option<String>, String), HostError>;
-    fn download(
-        &self,
-        host: &str,
-        repo: &RepoSlug,
-        tag: &str,
-        name: &str,
-        folder: &Path,
-    ) -> Result<(), HostError>;
 }

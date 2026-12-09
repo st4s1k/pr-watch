@@ -70,7 +70,7 @@ impl Auto<'_> {
 
     fn look(&self) -> Look<'_> {
         let apply = &self.apply;
-        Look::of(apply.state_dir, apply.here, apply.git, apply.branches)
+        Look::of(apply.state_dir, apply.here, apply.git, apply.feed)
     }
 
     pub fn run(&self) -> Value {
@@ -190,7 +190,7 @@ impl Auto<'_> {
                 state_dir,
                 here: apply.here,
                 git: apply.git,
-                branches: apply.branches,
+                feed: apply.feed,
             }
             .run(cfg.interval);
         }

@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -6,78 +6,10 @@ use crate::Error;
 use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_settings::github;
-use prw_types::clock;
 use prw_types::settings::Repo;
 use serde_json::{json, Value};
 
-const DAYS: i64 = 90;
 const KEPT: Duration = Duration::from_secs(300);
-
-pub struct Worked {
-    pub repo: String,
-    pub prs: usize,
-    pub reviews: usize,
-}
-
-impl Worked {
-    pub fn why(&self) -> String {
-        let plural = |count: usize, word: &str| {
-            format!("{count} {word}{}", if count == 1 { "" } else { "s" })
-        };
-        let parts: Vec<String> = [(self.prs, "PR"), (self.reviews, "review")]
-            .iter()
-            .filter(|(count, _)| *count > 0)
-            .map(|(count, word)| plural(*count, word))
-            .collect();
-        parts.join(" · ")
-    }
-}
-
-fn lines(out: &str, since: &str) -> Vec<String> {
-    out.lines()
-        .filter_map(|line| {
-            let (url, date) = line.split_once('\t')?;
-            let repo = url.split("/repos/").nth(1)?;
-            (date.get(..10)? >= since).then(|| repo.to_string())
-        })
-        .collect()
-}
-
-impl Worked {
-    pub fn of_host(account: &dyn Account, host: &str, now: i64) -> Result<Vec<Worked>, Error> {
-        let since = clock::day(now - DAYS * 86_400);
-        let search = |query: String, fields: &[&'static str]| {
-            account
-                .searched(host, &query, fields)
-                .map(|out| lines(&out, &since))
-        };
-        let opened = search(
-            format!("is:pr author:@me created:>={since}"),
-            &["created_at"],
-        )?;
-        let reviewed = search(
-            format!("is:pr reviewed-by:@me updated:>={since}"),
-            &["updated_at"],
-        )?;
-        let mut counts: BTreeMap<String, (usize, usize)> = BTreeMap::new();
-        for repo in opened {
-            counts.entry(repo).or_default().0 += 1;
-        }
-        for repo in reviewed {
-            counts.entry(repo).or_default().1 += 1;
-        }
-        let mut found: Vec<Worked> = counts
-            .into_iter()
-            .map(|(repo, (prs, reviews))| Worked { repo, prs, reviews })
-            .collect();
-        found.sort_by(|a, b| {
-            (b.prs + b.reviews)
-                .cmp(&(a.prs + a.reviews))
-                .then(a.repo.cmp(&b.repo))
-        });
-        Ok(found)
-    }
-}
 
 pub struct Seen {
     pub repo: String,
@@ -89,15 +21,12 @@ static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None)
 
 impl Seen {
     pub fn of_host(account: &dyn Account, host: &str) -> Result<Vec<Seen>, Error> {
-        let out = account.visible(host)?;
-        Ok(out
-            .lines()
-            .filter_map(|line| {
-                let (repo, private) = line.split_once('\t')?;
-                Some(Seen {
-                    repo: repo.into(),
-                    private: private == "true",
-                })
+        Ok(account
+            .visible(host)?
+            .into_iter()
+            .map(|one| Seen {
+                repo: one.repo,
+                private: one.private,
             })
             .collect())
     }

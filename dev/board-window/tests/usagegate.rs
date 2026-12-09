@@ -739,3 +739,164 @@ fn a_followed_line_names_the_line_and_room_in_the_progress_words() {
 fn the_progress_words_keep_the_share_when_the_line_is_not_followed() {
     has(&progress_words(false), "builds pause past 17 points ahead");
 }
+
+const CLAUDE_POOL: &str = "antigravity-claude-subscription";
+const GEMINI_POOL: &str = "antigravity-gemini-subscription";
+
+fn quota(c: &Case, limits: &[Value]) {
+    c.write(
+        "state",
+        ".progress-quota.json",
+        &json!({"at": now() / 1000, "limits": limits}),
+    );
+}
+
+fn week(family: &str, used: u8, reset: i64) -> Value {
+    json!({"family": family, "span": "Week", "left": 100 - used, "refill": iso(reset)})
+}
+
+fn goes_on(c: &Case) -> String {
+    c.read("state", "gate-held.json")["goes_on"]
+        .as_str()
+        .unwrap()
+        .to_string()
+}
+
+#[test]
+fn every_pool_held_writes_the_earliest_refill() {
+    let c = Case::new("gate-pools-held");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    c.reading(55.0, reset, Value::Null);
+    quota(
+        &c,
+        &[
+            week("Claude Opus", 70, reset),
+            week("Gemini 4 Neon", 60, reset),
+        ],
+    );
+    let all = [CLAUDE_POOL, GEMINI_POOL, "subscription"].join(",");
+    let (code, words) = c.gate(&["--pool", &all]);
+    assert_eq!(code, 2, "{words}");
+    for label in [
+        "Antigravity Claude subscription: 70.0 % of the week is used",
+        "Antigravity Gemini subscription: 60.0 % of the week is used",
+        "Claude subscription: 55.0 % of the week is used",
+    ] {
+        has(&words, label);
+    }
+    let back = reset - 7 * DAY + Whole::of(7.0 * day_ms() * 0.55);
+    assert!(
+        words.contains(&format!("Room about {}, no pause", room(back))),
+        "the earliest room comes first: {words}"
+    );
+    let earliest = goes_on(&c);
+    let mut each = vec![];
+    for pool in [CLAUDE_POOL, GEMINI_POOL, "subscription"] {
+        assert_eq!(c.gate(&["--pool", pool]).0, 2);
+        each.push(goes_on(&c));
+    }
+    assert_eq!(Some(&earliest), each.iter().min());
+}
+
+#[test]
+fn a_pool_with_room_opens_the_ask_and_says_its_word() {
+    let c = Case::new("gate-pool-open");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    c.reading(55.0, reset, Value::Null);
+    quota(
+        &c,
+        &[
+            week("Claude Opus", 70, reset),
+            week("Gemini 4 Neon", 20, reset),
+        ],
+    );
+    let all = [CLAUDE_POOL, GEMINI_POOL, "subscription"].join(",");
+    assert_eq!(c.gate(&["--pool", &all]), (0, GEMINI_POOL.to_string()));
+    assert!(!held(&c).exists(), "a pool with room ends the wait");
+}
+
+#[test]
+fn no_pool_flag_answers_the_claude_week() {
+    let c = Case::new("gate-no-pool");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    c.reading(49.0, reset, Value::Null);
+    quota(
+        &c,
+        &[
+            week("Claude Opus", 90, reset),
+            week("Gemini 4 Neon", 90, reset),
+        ],
+    );
+    assert_eq!(c.gate(&[]), (0, String::new()));
+    assert_eq!(c.gate(&["--pool", CLAUDE_POOL]).0, 2);
+}
+
+#[test]
+fn a_pool_at_0_in_its_5_hours_rests_until_the_refill() {
+    let c = Case::new("gate-pool-rest");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    let back = now() + 2 * HOUR;
+    quota(
+        &c,
+        &[
+            week("Gemini 4 Neon", 10, reset),
+            json!({"family": "Gemini 4 Neon", "span": "FiveHours", "left": 0, "refill": iso(back)}),
+        ],
+    );
+    let (code, words) = c.gate(&["--pool", GEMINI_POOL]);
+    assert_eq!(code, 2, "{words}");
+    has(
+        &words,
+        &format!(
+            "Build waits for room: Antigravity Gemini subscription is at 0 % until {}.",
+            room(back)
+        ),
+    );
+    assert_eq!(goes_on(&c), iso(back));
+}
+
+#[test]
+fn only_the_pools_week_paces() {
+    let c = Case::new("gate-pool-week");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    quota(
+        &c,
+        &[
+            week("Gemini 4 Neon", 10, reset),
+            json!({"family": "Gemini 4 Neon", "span": "FiveHours", "left": 5, "refill": iso(now() + 2 * HOUR)}),
+        ],
+    );
+    assert_eq!(
+        c.gate(&["--pool", GEMINI_POOL]),
+        (0, GEMINI_POOL.to_string()),
+        "95 % of the 5 hours is used, the week is far under its line"
+    );
+    quota(&c, &[week("Gemini 4 Neon", 60, reset)]);
+    assert_eq!(c.gate(&["--pool", GEMINI_POOL]).0, 2);
+}
+
+#[test]
+fn workdays_on_a_pool_keep_a_share_for_each_workday_left() {
+    let c = Case::new("gate-pool-workdays");
+    let reset = now() + 7 * DAY / 2;
+    c.write(
+        "state",
+        "gate.json",
+        &json!({"mode": "workdays", "keep_day": 8}),
+    );
+    quota(&c, &[week("Gemini 4 Neon", 95, reset)]);
+    let (code, words) = c.gate(&["--pool", GEMINI_POOL]);
+    assert_eq!(code, 2, "{words}");
+    has(
+        &words,
+        "Antigravity Gemini subscription: 95 % of the week is used; ",
+    );
+    has(&words, "work days left, ");
+    quota(&c, &[week("Gemini 4 Neon", 1, reset)]);
+    assert_eq!(c.gate(&["--pool", GEMINI_POOL]).0, 0);
+}

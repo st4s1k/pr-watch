@@ -44,7 +44,13 @@ impl Pause {
         points - Pause::resume_points(g, points)
     }
 
-    fn walk(w: &World, rows: &[Row], used: f64, week_reset: i64, now: i64) -> Vec<(i64, f64)> {
+    pub(super) fn walk(
+        w: &World,
+        rows: &[Row],
+        used: f64,
+        week_reset: i64,
+        now: i64,
+    ) -> Vec<(i64, f64)> {
         let all: Vec<&Row> = rows.iter().collect();
         Series::week_walk(&all, &Falls::week_spans(w, used, week_reset, now))
     }
@@ -63,24 +69,19 @@ impl Pause {
     pub fn anchor(
         w: &World,
         g: &Gate,
-        rows: &[Row],
-        used: f64,
+        walk: &[(i64, f64)],
         week_reset: i64,
         now: i64,
     ) -> Option<[f64; 2]> {
-        g.follow_line.then(|| {
-            let walk = Pause::walk(w, rows, used, week_reset, now);
-            Pause::anchor_at(w, &walk, week_reset, now)
-        })
+        g.follow_line
+            .then(|| Pause::anchor_at(w, walk, week_reset, now))
     }
 
     fn waited(
         w: &World,
         g: &Gate,
-        rows: &[Row],
-        used: f64,
+        walk: &[(i64, f64)],
         week_reset: i64,
-        now: i64,
         points: f64,
     ) -> Option<i64> {
         let start = week_reset - WEEK;
@@ -89,12 +90,11 @@ impl Pause {
             week_reset - Pause::FREE_HOURS * HOUR,
         );
         let drop = Pause::drop_of(g, points);
-        let walk = Pause::walk(w, rows, used, week_reset, now);
         let mut since = None;
-        for &(at, y) in &walk {
+        for &(at, y) in walk {
             let follow = g
                 .follow_line
-                .then(|| Pause::anchor_at(w, &walk, week_reset, at));
+                .then(|| Pause::anchor_at(w, walk, week_reset, at));
             let sh = Pause::shape(g, points, follow, at);
             let cal = (at - start).to_f64()? / span * 100.0;
             if at >= opens {
@@ -128,13 +128,11 @@ impl Pause {
     pub fn watch(
         w: &World,
         g: &Gate,
-        rows: &[Row],
-        used: f64,
+        walk: &[(i64, f64)],
         week_reset: i64,
-        now: i64,
         points: f64,
     ) -> (f64, f64) {
-        let since = Pause::waited(w, g, rows, used, week_reset, now, points);
+        let since = Pause::waited(w, g, walk, week_reset, points);
         (
             points,
             if since.is_some() {

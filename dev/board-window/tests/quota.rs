@@ -220,8 +220,11 @@ impl SessionSources for QuotaWorld {
             .filter_map(|s| map.get(s).copied().filter(|u| *u > now))
             .min()
     }
-    fn no_room(&self) -> bool {
-        self.no_room_sleeps.get() > 0
+    fn room_on(&self, pools: &[Step]) -> Option<Step> {
+        pools
+            .iter()
+            .copied()
+            .find(|step| *step != Step::Subscription || self.no_room_sleeps.get() == 0)
     }
     fn waits_for_room(&self, _label: &str, back: Option<i64>, _full: bool) {
         self.waits.borrow_mut().push(back);
@@ -1624,4 +1627,29 @@ fn backfill_upgrades_checked_records_and_splits_overlap() {
         0,
         "second backfill call must scan zero sessions"
     );
+}
+
+#[test]
+fn history_keeps_8_days() {
+    let state = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("quota-history-{}", std::process::id()))
+        .join("state");
+    let _ = fs::remove_dir_all(&state);
+    fs::create_dir_all(&state).unwrap();
+    let day = 24 * 3600;
+    let new = 1_800_000_000;
+    let read = |at: i64| QuotaReading { at, limits: vec![] };
+    quota::append_history(&state, read(new - 9 * day));
+    for n in 0..299 {
+        quota::append_history(&state, read(new - 7 * day + n * 60));
+    }
+    assert_eq!(quota::read_history(&state).len(), 300);
+    quota::append_history(&state, read(new));
+    let kept = quota::read_history(&state);
+    assert_eq!(
+        kept.len(),
+        300,
+        "the 299 reads inside 8 days stay, the one 9 days old went"
+    );
+    assert!(kept.iter().all(|r| r.at >= new - 8 * day));
 }

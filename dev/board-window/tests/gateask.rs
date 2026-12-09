@@ -55,9 +55,9 @@ impl GateWorld for Fake {
         self.board.clone().map_err(Error::Failed)
     }
 
-    fn usage(&mut self, figures: &[String]) -> bool {
+    fn usage(&mut self, figures: &[String]) -> Option<String> {
         self.asked.push(figures.to_vec());
-        self.room
+        self.room.then(String::new)
     }
 
     fn now(&mut self) -> Timestamp {
@@ -93,6 +93,11 @@ fn figures(cost: &str, running: &str) -> Vec<String> {
     ["--cost", cost, "--running", running]
         .map(String::from)
         .to_vec()
+}
+
+fn pool_figures(pools: &[Step]) -> Vec<String> {
+    let words: Vec<&str> = pools.iter().map(Step::word).collect();
+    vec!["--pool".to_string(), words.join(",")]
 }
 
 #[test]
@@ -522,11 +527,12 @@ fn gate_claims_room_only_for_claude_subscription_builds() {
     set.orders.plan = vec![agy_gemini, Step::Subscription];
     set.orders.build = vec![agy_gemini, Step::Subscription];
     agy_board["settings"] = json!(set);
-    let mut w = Fake::new(Ok(agy_board), false);
+    let mut w = Fake::new(Ok(agy_board), true);
     assert!(GateAsk::ask(&state, "queue", &mut w));
-    assert!(
-        w.asked.is_empty(),
-        "Antigravity build does not ask the Claude usage gate"
+    assert_eq!(
+        w.asked,
+        [pool_figures(&[agy_gemini, Step::Subscription])],
+        "an Antigravity build asks the gate for every pool of its order, with no Claude figures"
     );
     assert_eq!(claims(&state), json!({}));
 
@@ -567,7 +573,10 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
     let state = state("has-room-and-mixed");
     let mut w_room = Fake::new(Ok(has_room_board), false);
     assert!(!GateAsk::has_room(&state, "queue", &mut w_room));
-    assert_eq!(w_room.asked, [figures("0", "0.15")]);
+    assert_eq!(
+        w_room.asked,
+        [pool_figures(&[agy_gemini, Step::Subscription])]
+    );
     assert!(!state.join(".gate-claims.json").exists());
 
     let mut set_mixed = Settings {
@@ -587,11 +596,63 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
 
     let mut w_closed = Fake::new(Ok(mixed_board.clone()), false);
     assert!(!GateAsk::ask(&state, "queue", &mut w_closed));
-    assert_eq!(w_closed.asked, [figures("0", "0.15")]);
+    assert_eq!(
+        w_closed.asked,
+        [pool_figures(&[agy_gemini, Step::Subscription])]
+    );
     assert_eq!(claims(&state), json!({}));
 
     let mut w_open = Fake::new(Ok(mixed_board), true);
     assert!(GateAsk::ask(&state, "queue", &mut w_open));
-    assert_eq!(w_open.asked, [figures("0", "0.15")]);
+    assert_eq!(
+        w_open.asked,
+        [pool_figures(&[agy_gemini, Step::Subscription])]
+    );
     assert_eq!(claims(&state), json!({}));
+}
+
+#[test]
+fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
+    use prw_dev::reader::sources::{Pool, Way};
+
+    let claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut set = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    set.orders.build = vec![claude, gemini, Step::Subscription];
+    let mut order = held_board();
+    order["settings"] = json!(set);
+    let mut w = Fake::new(Ok(order.clone()), true);
+    assert!(GateAsk::ask(&state("pools"), "queue", &mut w));
+    assert_eq!(w.asked.len(), 1);
+    let mut want = figures("0.2", "0");
+    want.extend(pool_figures(&[claude, gemini, Step::Subscription]));
+    assert_eq!(w.asked, [want]);
+
+    let mut priced = order.clone();
+    for row in priced["queues"]["queue"]["rows"].as_array_mut().unwrap() {
+        row["source"] = json!(claude);
+    }
+    let mut w = Fake::new(Ok(priced), true);
+    assert!(GateAsk::ask(&state("priced"), "queue", &mut w));
+    assert_eq!(
+        w.asked,
+        [pool_figures(&[claude, gemini, Step::Subscription])],
+        "a row priced on the first pool still asks every pool"
+    );
+
+    let mut api_first = Settings {
+        api_credit: true,
+        ..Settings::default()
+    };
+    api_first.orders.build = vec![Step::Api, Step::Subscription];
+    let mut board = held_board();
+    board["settings"] = json!(api_first);
+    let mut w = Fake::new(Ok(board), false);
+    assert!(
+        GateAsk::ask(&state("api-first"), "queue", &mut w) && w.asked.is_empty(),
+        "an unpaced first step opens with no ask"
+    );
 }

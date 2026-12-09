@@ -8,6 +8,7 @@ pub mod gatehook;
 pub(crate) mod lines;
 pub(crate) mod logs;
 pub mod look;
+mod paceweek;
 mod pause;
 pub mod plan;
 mod real;
@@ -193,11 +194,11 @@ impl World {
         match form.as_str() {
             "--series" => Ok(self.series_text(now)),
             "--figures" => Ok(self.figures_text(now)),
-            "--gate" => GateRun::words(self, rest, now).map_or(Ok(String::new()), |why| Err(Error::Waits(why))),
+            "--gate" => GateRun::words(self, rest, now),
             "--session" => Ok(self.session(rest)),
             "--since" => self.since(rest.first()),
             "--calibrate" => self.calibrate(rest, now),
-            _ => Err(Error::Usage("usage: prw-dev run usage [--series | --figures | --gate [POINTS] [--cost C] [--running R] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]".into())),
+            _ => Err(Error::Usage("usage: prw-dev run usage [--series | --figures | --gate [POINTS] [--cost C] [--running R] [--pool WORD,..] | --session SID.. | --since ISO | --calibrate W F WEEK_RESET WINDOW_RESET]".into())),
         }
     }
 

@@ -43,6 +43,7 @@ struct Worktree {
 struct LoopFlags {
     new_code: bool,
     idling: bool,
+    off: bool,
 }
 
 #[derive(Default)]
@@ -632,7 +633,7 @@ impl BuildShip for Roles {
 
 impl Sessions for Roles {
     fn off_subscription(&self) -> bool {
-        false
+        self.borrow().flags.off
     }
     fn prompt(&self) -> String {
         "PROMPT\n".into()
@@ -1015,6 +1016,19 @@ fn the_usage_gate_holds_the_next_build() {
         "paused by the usage gate; looking again in 30 min, or as soon as the gate changes"
     );
     assert_eq!(w.slept, GATE_WAIT + IDLE_WAIT);
+}
+
+#[test]
+fn a_lane_off_the_subscription_still_asks_the_gate() {
+    let mut w = kit("", &[""], vec![]);
+    w.flags.off = true;
+    w.gates = vec![false];
+    assert_eq!(run(&mut w), LoopEnd::Stopped);
+    assert_eq!(
+        w.said[0],
+        "paused by the usage gate; looking again in 30 min, or as soon as the gate changes"
+    );
+    assert!(w.gates.is_empty(), "the gate was asked");
 }
 
 #[test]

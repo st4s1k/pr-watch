@@ -1162,15 +1162,14 @@ impl Settings {
         })
     }
 
-    pub fn first_step_for(
+    fn chain_of(
         &self,
         pick: Source,
         stage: &str,
         base: &SessionSettings,
         cells: &[(Step, SessionSettings)],
         label: &str,
-        now: jiff::Timestamp,
-    ) -> (Step, bool) {
+    ) -> Vec<Step> {
         let masters = crate::session::masters::Masters {
             api: self.api_credit,
             agy: self.antigravity_on,
@@ -1181,23 +1180,42 @@ impl Settings {
             cells,
             keys: self.agy.keys,
         };
-        let steps = crate::session::chain::Chain::of(&src, pick, masters, base, label);
+        crate::session::chain::Chain::of(&src, pick, masters, base, label)
+    }
+
+    fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
         let now_sec = now.as_second();
-        let ready = |step: &Step| match step {
+        match step {
             Step::Api => {
                 self.api_credit && !matches!(self.used_up, Ok(Some(at)) if now_sec < at + 3600)
             }
             Step::Agy(..) => {
                 self.antigravity_on
-                    && self.rest_of(*step).ahead(now_sec).is_none()
+                    && self.rest_of(step).ahead(now_sec).is_none()
                     && !self.quota.as_ref().is_some_and(|q| {
-                        crate::session::quota::PoolQuota::step_exhausted_at(q, *step, now)
+                        crate::session::quota::PoolQuota::step_exhausted_at(q, step, now)
                     })
             }
             Step::Subscription => true,
-        };
+        }
+    }
+
+    pub fn first_step_for(
+        &self,
+        pick: Source,
+        stage: &str,
+        base: &SessionSettings,
+        cells: &[(Step, SessionSettings)],
+        label: &str,
+        now: jiff::Timestamp,
+    ) -> (Step, bool) {
+        self.first_of(&self.chain_of(pick, stage, base, cells, label), now)
+    }
+
+    fn first_of(&self, steps: &[Step], now: jiff::Timestamp) -> (Step, bool) {
         let picked =
-            crate::session::chain::Chain::first_ready(&steps, ready).unwrap_or(Step::Subscription);
+            crate::session::chain::Chain::first_ready(steps, |step| self.step_ready(*step, now))
+                .unwrap_or(Step::Subscription);
         let has_fallback = steps
             .iter()
             .skip_while(|s| **s != picked)
@@ -1206,13 +1224,7 @@ impl Settings {
         (picked, has_fallback)
     }
 
-    pub fn first_step(
-        &self,
-        lane_key: &str,
-        stage: &str,
-        size: &str,
-        now: jiff::Timestamp,
-    ) -> (Step, bool) {
+    fn lane_chain(&self, lane_key: &str, stage: &str, size: &str) -> Vec<Step> {
         let key = if lane_key == "queue" { "" } else { lane_key };
         let is_job = JOBS.iter().any(|(k, ..)| *k == key);
         let pick = if is_job {
@@ -1253,7 +1265,29 @@ impl Settings {
         } else {
             (SessionSettings::default(), vec![])
         };
-        self.first_step_for(pick, stage_key, &base, &cells, label, now)
+        self.chain_of(pick, stage_key, &base, &cells, label)
+    }
+
+    pub fn first_step(
+        &self,
+        lane_key: &str,
+        stage: &str,
+        size: &str,
+        now: jiff::Timestamp,
+    ) -> (Step, bool) {
+        self.first_of(&self.lane_chain(lane_key, stage, size), now)
+    }
+
+    pub fn ready_steps(
+        &self,
+        lane_key: &str,
+        stage: &str,
+        size: &str,
+        now: jiff::Timestamp,
+    ) -> Vec<Step> {
+        let mut steps = self.lane_chain(lane_key, stage, size);
+        steps.retain(|step| self.step_ready(*step, now));
+        steps
     }
 
     pub fn unread(&self) -> Vec<String> {

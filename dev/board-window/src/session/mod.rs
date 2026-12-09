@@ -81,7 +81,6 @@ pub struct Session<'a> {
 
 #[derive(Clone, Copy)]
 struct Walk {
-    late: bool,
     urgent: bool,
     job_waits: bool,
     pick: Source,
@@ -97,6 +96,28 @@ struct QuotaPick {
     last: Option<Quota>,
     checked: bool,
     rested: Vec<bool>,
+    asked: bool,
+    room: Option<Step>,
+    gated: bool,
+}
+
+impl QuotaPick {
+    fn new(steps: usize) -> Self {
+        Self {
+            last: None,
+            checked: false,
+            rested: vec![false; steps],
+            asked: false,
+            room: None,
+            gated: false,
+        }
+    }
+
+    fn fresh_walk(&mut self) {
+        self.asked = false;
+        self.room = None;
+        self.gated = false;
+    }
 }
 
 impl<'a> Session<'a> {
@@ -232,7 +253,6 @@ impl<'a> Session<'a> {
         let mut steps = Chain::of(&src, pick, masters, &base_set, label);
         let job_waits = label != "doctor" && JOBS.iter().any(|(key, ..)| *key == label);
         let mut walk = Walk {
-            late: Chain::credit_after_subscription(&src, pick, masters, &base_set, label),
             urgent: false,
             job_waits,
             pick,
@@ -249,11 +269,7 @@ impl<'a> Session<'a> {
         let mut at = 0;
         let mut tried = vec![false; steps.len()];
         let mut told = None;
-        let mut quota = QuotaPick {
-            last: None,
-            checked: false,
-            rested: vec![false; steps.len()],
-        };
+        let mut quota = QuotaPick::new(steps.len());
         let mut step;
         let mut step_s;
         let mut agy_model;
@@ -283,7 +299,7 @@ impl<'a> Session<'a> {
             walk.urgent = self.config.urgent(&opts.item);
             let mut sub_passed = false;
             while at < steps.len() {
-                if self.take_step(&steps, at, walk, &mut quota) {
+                if self.take_step(&steps, &tried, at, walk, &mut quota) {
                     break;
                 }
                 sub_passed |= steps[at] == Step::Subscription;
@@ -293,7 +309,7 @@ impl<'a> Session<'a> {
                 self.state
                     .say("  the Claude week is full: the session goes on to the API credit");
             }
-            if at >= steps.len() && self.no_source_yet(&steps, walk) {
+            if at >= steps.len() && self.no_source_yet(&steps, walk, &quota) {
                 let job_week_only = walk.job_waits
                     && self.sources.week_full()
                     && !steps
@@ -346,6 +362,7 @@ impl<'a> Session<'a> {
                     quota.rested = vec![false; steps.len()];
                     quota.checked = false;
                 }
+                quota.fresh_walk();
                 (at, tried) = (0, vec![false; steps.len()]);
                 continue;
             }
@@ -480,7 +497,9 @@ impl<'a> Session<'a> {
             if step == Step::Api && Ends::credit_gone(&text, &err) {
                 tried[at] = true;
                 let next_at = self.next_ready(&steps, &tried, walk, &mut quota);
-                if next_at.is_none() && (walk.held_pick() || self.no_source_yet(&steps, walk)) {
+                if next_at.is_none()
+                    && (walk.held_pick() || self.no_source_yet(&steps, walk, &quota))
+                {
                     self.sessions.credit_used_up("on a source once it opens");
                     self.state.say(&format!("  {label} session: the API credit ran out: it waits for a source with room"));
                     if !sid_text.is_empty() {
@@ -578,7 +597,7 @@ impl<'a> Session<'a> {
             }
             tried[at] = true;
             let Some(next_at) = self.next_ready(&steps, &tried, walk, &mut quota) else {
-                if self.no_source_yet(&steps, walk) {
+                if self.no_source_yet(&steps, walk, &quota) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
                     sid_agy = false;
@@ -841,22 +860,36 @@ impl<'a> Session<'a> {
         walk: Walk,
         quota: &mut QuotaPick,
     ) -> Option<usize> {
+        quota.fresh_walk();
         for (at, &was_tried) in tried.iter().enumerate().take(steps.len()) {
             if was_tried {
                 continue;
             }
-            if self.take_step(steps, at, walk, quota) {
+            if self.take_step(steps, tried, at, walk, quota) {
                 return Some(at);
             }
         }
         None
     }
 
-    fn take_step(&self, steps: &[Step], idx: usize, walk: Walk, quota: &mut QuotaPick) -> bool {
+    fn take_step(
+        &self,
+        steps: &[Step],
+        tried: &[bool],
+        idx: usize,
+        walk: Walk,
+        quota: &mut QuotaPick,
+    ) -> bool {
         let step = steps[idx];
-        if !step.is_agy_signin() {
-            return self.can_take(steps, step, walk);
-        }
+        let open = if step.is_agy_signin() {
+            self.pool_open(step, idx, quota)
+        } else {
+            self.can_take(steps, step, walk, quota.gated)
+        };
+        open && (!step.paced() || self.has_room(steps, tried, step, walk, quota))
+    }
+
+    fn pool_open(&self, step: Step, idx: usize, quota: &mut QuotaPick) -> bool {
         if !self.sources.ready(&step) {
             quota.rested[idx] = true;
             return false;
@@ -886,27 +919,50 @@ impl<'a> Session<'a> {
         self.sources.week_full() && (walk.job_waits || Self::has_fallback(steps))
     }
 
-    fn can_take(&self, steps: &[Step], step: Step, walk: Walk) -> bool {
+    fn can_take(&self, steps: &[Step], step: Step, walk: Walk, gated: bool) -> bool {
         match step {
-            Step::Subscription => {
-                !self.held_for_room(steps, walk) && !self.skip_subscription_for_week(steps, walk)
-            }
-            Step::Api
-                if walk.late && self.held_for_room(steps, walk) && !self.sources.week_full() =>
-            {
-                false
-            }
-            _ => self.sources.ready(&step),
+            Step::Subscription => !self.skip_subscription_for_week(steps, walk),
+            Step::Api | Step::Agy(..) => self.sources.ready(&step) && !gated,
         }
     }
 
-    fn held_for_room(&self, steps: &[Step], walk: Walk) -> bool {
-        !walk.urgent && Self::has_fallback(steps) && self.sources.no_room()
+    fn has_room(
+        &self,
+        steps: &[Step],
+        tried: &[bool],
+        step: Step,
+        walk: Walk,
+        quota: &mut QuotaPick,
+    ) -> bool {
+        if walk.urgent || !Self::has_fallback(steps) {
+            return true;
+        }
+        if !quota.asked {
+            let pools: Vec<Step> = steps
+                .iter()
+                .zip(tried)
+                .filter(|(s, was_tried)| {
+                    !**was_tried
+                        && s.paced()
+                        && self.sources.ready(s)
+                        && (**s != Step::Subscription
+                            || !self.skip_subscription_for_week(steps, walk))
+                })
+                .map(|(s, _)| *s)
+                .collect();
+            quota.room = self.sources.room_on(&pools);
+            quota.asked = true;
+        }
+        if quota.room == Some(step) {
+            return true;
+        }
+        quota.gated = true;
+        false
     }
 
-    fn no_source_yet(&self, steps: &[Step], walk: Walk) -> bool {
+    fn no_source_yet(&self, steps: &[Step], walk: Walk, quota: &QuotaPick) -> bool {
         (walk.held_pick() && !steps.iter().any(|s| self.sources.ready(s)))
-            || self.held_for_room(steps, walk)
+            || quota.gated
             || self.skip_subscription_for_week(steps, walk)
     }
 

@@ -589,10 +589,10 @@ impl SessionSources for Real {
         }
     }
 
-    fn no_room(&self) -> bool {
+    fn room_on(&self, pools: &[Step]) -> Option<Step> {
         let tools = self.tools().to_path_buf();
         let lane = Lane::state_of(&self.ship.lane.env).to_string();
-        !GateAsk::has_room_at(&tools, &lane, &mut |line| {
+        GateAsk::room_on_at(&tools, &lane, pools, &mut |line| {
             Ship::line_out(&tools, &self.ship.lane.tag, line, self.ship.loud);
         })
     }
@@ -602,6 +602,15 @@ impl SessionSources for Real {
     }
 
     fn waits_for_room(&self, label: &str, back: Option<i64>, full: bool) {
+        let held = std::fs::read_to_string(self.state().join("gate-held.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<crate::reader::gateheld::GateHeld>(&text).ok())
+            .and_then(|held| crate::reader::holds::iso(&held.goes_on))
+            .map(Timestamp::as_second);
+        let back = match (back, held) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        };
         let when = back.map_or("no refill time is known".to_string(), |until| {
             format!("the earliest refill is {}", Self::back_at(until))
         });

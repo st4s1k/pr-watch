@@ -646,7 +646,7 @@ fn a_high_item_waits_at_a_shut_gate_and_starts_when_it_opens() {
     assert_eq!(ToolsLoop::run(&mut agy), LoopEnd::Stopped);
     assert!(
         agy.said.iter().any(|said| said == "start: Asked.")
-            && !agy
+            && agy
                 .said
                 .iter()
                 .any(|said| said.starts_with("paused by the usage gate"))
@@ -717,18 +717,17 @@ fn no_worktree_stops_the_loop() {
 }
 
 #[test]
-fn antigravity_asks_no_gate() {
+fn a_lane_off_the_subscription_still_asks_the_gate() {
     let mut w = kit();
     w.env.agy = true;
     w.items = vec![None, None];
-    w.gates = vec![false, false];
+    w.gates = vec![false];
     assert_eq!(ToolsLoop::run(&mut w), LoopEnd::Stopped);
-    assert!(!w
+    assert!(w
         .said
         .iter()
         .any(|said| said.starts_with("paused by the usage gate")));
-    assert_eq!(w.gates.len(), 2);
-    assert_eq!(w.slept, 2 * IDLE_WAIT);
+    assert!(w.gates.is_empty(), "the gate was asked");
 }
 
 #[test]

@@ -19,7 +19,7 @@ pub trait SessionSources {
         self.agy_refused(step, "quota exhausted", until);
     }
     fn agy_until(&self, steps: &[Step]) -> Option<i64>;
-    fn no_room(&self) -> bool;
+    fn room_on(&self, pools: &[Step]) -> Option<Step>;
     fn week_full(&self) -> bool {
         false
     }

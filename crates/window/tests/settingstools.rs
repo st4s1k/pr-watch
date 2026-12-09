@@ -8,12 +8,10 @@ use egui_kittest::{
 };
 use prw_window::app::App;
 use prw_window::pane::Pane;
-use prw_window::phone::PHONE_EVERY;
 use prw_window::prw::Told;
 use prw_window::settings::Section;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 fn settings_window(name: &str, section: Section, prw: Watching) -> Harness<'static, App> {
     let mut harness = window(name, prw);
@@ -68,83 +66,6 @@ fn toggled(
         .get_by_role_and_label(Role::CheckBox, name)
         .accesskit_node()
         .toggled()
-}
-
-#[test]
-fn the_phone_reads_as_its_section_comes_on_screen_and_shows_its_address_and_its_qr_code() {
-    let (prw, seen) = Watching::new();
-    let harness = settings_window("tools-phone.json", Section::Phone, prw);
-    assert_eq!(reads(&seen, "/api/phone"), 1);
-    assert!(has(&harness, "http://192.168.1.20:8123/?t=abc123"));
-    assert!(has(&harness, "Copy"));
-    assert!(has(&harness, "Listening on Wi-Fi 192.168.1.0/24."));
-    harness.get_by_role_and_label(Role::Image, "QR code of the address");
-    assert_eq!(
-        toggled(&harness, "Open on your phone"),
-        Some(eframe::egui::accesskit::Toggled::True)
-    );
-}
-
-fn repaint_delay(harness: &Harness<'static, App>) -> Duration {
-    harness
-        .output()
-        .viewport_output
-        .get(&eframe::egui::ViewportId::ROOT)
-        .expect("root viewport output")
-        .repaint_delay
-}
-
-#[test]
-fn a_phone_that_is_on_asks_for_a_frame_to_read_it_again_while_its_section_shows() {
-    let (prw, _) = Watching::new();
-    let harness = settings_window("tools-phone-wait.json", Section::Phone, prw);
-    let delay = repaint_delay(&harness);
-    assert!(
-        delay > Duration::ZERO && delay <= Duration::from_secs_f64(PHONE_EVERY),
-        "the next read of the phone is due within {PHONE_EVERY} s: {delay:?}"
-    );
-}
-
-#[test]
-fn a_phone_asks_for_no_frame_while_settings_is_closed() {
-    let (prw, _) = Watching::new();
-    let mut harness = settings_window("tools-phone-closed.json", Section::Phone, prw);
-    harness.state_mut().close_pane(Pane::Settings);
-    harness.run_steps(4);
-    let delay = repaint_delay(&harness);
-    assert!(
-        delay > Duration::from_secs_f64(PHONE_EVERY),
-        "a closed Settings is not read for: {delay:?}"
-    );
-}
-
-#[test]
-fn the_phone_switch_sends_on_or_off_and_a_refusal_says_why_and_leaves_the_switch() {
-    let (prw, seen) = Watching::new();
-    let prw = prw.tool_post_answers(
-        "/api/phone",
-        vec![Told {
-            ok: false,
-            body: json!({"ok": false, "message": "This Mac has no Wi-Fi or network address right now. Connect, then switch it on."}),
-        }],
-    );
-    let mut harness = settings_window("tools-phone-switch.json", Section::Phone, prw);
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Open on your phone")
-        .click();
-    harness.run_steps(4);
-    assert_eq!(
-        posts(&seen),
-        [("/api/phone".to_string(), json!({"on": false}))]
-    );
-    harness.get_by_label(
-        "This Mac has no Wi-Fi or network address right now. Connect, then switch it on.",
-    );
-    assert_eq!(
-        toggled(&harness, "Open on your phone"),
-        Some(eframe::egui::accesskit::Toggled::True),
-        "nothing was switched"
-    );
 }
 
 #[test]
@@ -545,7 +466,7 @@ fn a_refused_undo_stays_open_and_says_why() {
 fn the_sections_of_tools_are_in_the_index_in_the_pages_order() {
     let (prw, _) = Watching::new();
     let harness = settings_window("tools-index.json", Section::General, prw);
-    for name in ["Repos & rules", "AI provider", "Phone"] {
+    for name in ["Repos & rules", "AI provider"] {
         assert!(has(&harness, name), "{name}");
     }
 }

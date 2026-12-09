@@ -242,8 +242,7 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
         })
     };
 
-    let refused =
-        Apply::of(&state_dir).apply(&form(&inside), true, false, None, Some(&git), Ok(&account));
+    let refused = Apply::of(&state_dir).apply(&form(&inside), true, None, Some(&git), Ok(&account));
     let said = refused["errors"]["reference_repos"]
         .as_str()
         .unwrap_or_default();
@@ -252,8 +251,7 @@ fn save_refuses_a_folder_inside_a_repo_and_takes_a_plain_folder() {
         "{refused}"
     );
 
-    let taken =
-        Apply::of(&state_dir).apply(&form(&plain), false, false, None, Some(&git), Ok(&account));
+    let taken = Apply::of(&state_dir).apply(&form(&plain), false, None, Some(&git), Ok(&account));
     assert_eq!(taken["errors"]["reference_repos"], Value::Null, "{taken}");
     let synced = RefCommits::of(&state_dir, Some(&git)).fetch_now();
     assert_eq!(synced["ok"], json!(true), "{synced}");

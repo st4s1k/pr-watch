@@ -38,13 +38,12 @@ pub enum Section {
     ReposRules,
     Updates,
     Claude,
-    Phone,
     Advanced,
     Appearance,
 }
 
 impl Section {
-    pub const ALL: [Section; 15] = [
+    pub const ALL: [Section; 14] = [
         Section::General,
         Section::Github,
         Section::Checking,
@@ -56,7 +55,6 @@ impl Section {
         Section::Jira,
         Section::Updates,
         Section::Claude,
-        Section::Phone,
         Section::Advanced,
         Section::Shortcuts,
         Section::Appearance,
@@ -78,7 +76,6 @@ impl Section {
             Section::Appearance => "Appearance",
             Section::ReposRules => "Repos & rules",
             Section::Claude => "AI provider",
-            Section::Phone => "Phone",
         }
     }
 
@@ -94,7 +91,6 @@ impl Section {
             Section::Advanced => Some("advanced"),
             Section::ReposRules => Some("repos"),
             Section::Claude => Some("claude"),
-            Section::Phone => Some("phone"),
             Section::Github | Section::Jira | Section::Shortcuts | Section::Appearance => None,
         }
     }
@@ -118,8 +114,7 @@ impl Section {
             | Section::Updates
             | Section::Advanced
             | Section::Appearance
-            | Section::ReposRules
-            | Section::Phone => "",
+            | Section::ReposRules => "",
         }
     }
 
@@ -153,7 +148,6 @@ impl Section {
             Section::Claude => {
                 "The AI CLIs PR Watch's sessions run on, their sign-ins, and the skills and instructions they work with."
             }
-            Section::Phone => "Your PRs and their buttons on your phone, on the same Wi-Fi.",
             Section::Updates => "How new releases of PR Watch come in.",
             Section::Advanced => {
                 "For a copy of PR Watch run from a git clone. Nobody needs it day to day."
@@ -437,7 +431,7 @@ impl SettingsState {
         self.appearance.poll();
         self.update_check.poll();
         self.fields.poll(prw);
-        let polled = self.tools.poll(prw, now, self.section);
+        let polled = self.tools.poll(prw);
         if polled.fields {
             self.fields.read(prw);
         }
@@ -571,10 +565,6 @@ impl SettingsState {
             .read_at
             .map_or(0.0, |at| (SIGN_IN_EVERY - (now - at)).max(0.0));
         Some(left)
-    }
-
-    pub fn next_tool_wait(&self, now: f64) -> Option<f64> {
-        self.tools.next_wait(now, self.section)
     }
 
     pub fn begin_frame(&mut self) {

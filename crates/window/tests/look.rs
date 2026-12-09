@@ -1236,10 +1236,6 @@ fn settings_tools_shot(section: Section, height: f32, advanced: bool, undo: bool
         .feed
         .take(&told(include_str!("worlds/settings-claude.json")));
     tools
-        .phone
-        .feed
-        .take(&told(include_str!("worlds/settings-phone.json")));
-    tools
         .statuses
         .feed
         .take(&told(include_str!("worlds/settings-statuses.json")));
@@ -1284,7 +1280,6 @@ fn settings_tools_pictures() {
             false,
         ),
         ("settings-claude.png", Section::Claude, 1500.0, true, false),
-        ("settings-phone.png", Section::Phone, 520.0, false, false),
         ("settings-undo.png", Section::Checking, 700.0, false, true),
     ] {
         settings_tools_shot(section, height, advanced, undo)

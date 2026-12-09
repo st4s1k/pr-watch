@@ -194,17 +194,6 @@ pub fn request(
     }
 }
 
-pub fn stops_listening(to: &str) -> bool {
-    let ends = std::time::Instant::now() + Duration::from_secs(5);
-    while TcpStream::connect(to).is_ok() {
-        if std::time::Instant::now() >= ends {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    true
-}
-
 pub struct Stream {
     pub head: String,
     conn: TcpStream,

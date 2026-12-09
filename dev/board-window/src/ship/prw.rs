@@ -62,7 +62,7 @@ impl Prw {
         }
     }
 
-    fn read_of(
+    pub fn read_of(
         asked: &str,
         status: Option<i32>,
         ok: &[i32],

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared shape guard strays in testkit
+
+- **Changed** Nothing changes for you, only internal test helpers. `crates/testkit` now has its own `clippy.toml` and drops its six `allow(clippy::disallowed_methods)` lines.
+
 ### Fix sessions wait and resume after PR Watch errors
 
 - **Fixed** A fix session that stops on a `pr-watch.db` error now stays open and pauses the PR in Your call as `waits for PR Watch's fix`.

@@ -77,7 +77,6 @@ fn main() {
     }
 }
 
-#[allow(clippy::disallowed_methods)]
 fn hear_first_prompt(arguments: &[String]) {
     let held = std::env::var("FAKE_TTY_HELD").ok();
     if held.is_some() && held == std::env::var("PR_WATCH_BACKGROUND").ok() {
@@ -118,7 +117,6 @@ fn log_line(line: &str) {
 }
 
 #[cfg(unix)]
-#[allow(clippy::disallowed_methods)]
 fn end_word_on_hangup() -> Option<std::thread::JoinHandle<()>> {
     use tokio::signal::unix::{signal, SignalKind};
     let prw = std::env::var_os("FAKE_TTY_END_WORD")?;

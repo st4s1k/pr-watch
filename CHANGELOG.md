@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Chat tabs stay in one row
+- **Changed** Chat tabs stay in one row. The chats that do not fit are in a `⌄` list.
+- **Changed** Each tab is one box with its news dot, its name without "Chat · " and its close mark.
+- **Added** The `⌄` list names every open chat. A dot on `⌄` says a hidden chat has news.
+
 ### Settings has no Phone section for now
 
 - **Changed** Settings has no `Phone` section. The phone is set aside for later, and its setting is kept.

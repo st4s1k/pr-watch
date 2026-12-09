@@ -68,7 +68,8 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
   **Stop** on the ticket's card stays. The session is named `<ticket>-<repo>-ticket-chat`
   (`<ticket>-<repo>-<number>-pr-chat` on a PR), and no card counts it as a session on its ticket.
 - What you paste in a message reaches the session as you typed it: nothing is cut out of it.
-- Each chat is a tab of the Chat panel. A mark on a tab says it waits for you (amber), has news (blue) or works
+- Each chat is a tab of the Chat panel. The tabs stay in one row, with short names without "Chat · ". The chats that
+  do not fit are in the **⌄** list at the row's end, and its dot says a hidden chat has news. A mark on a tab says it waits for you (amber), has news (blue) or works
   (three dots); a stopped or ended chat is dim. **×** hides the tab and its session runs on; the card's Chat brings it
   back. **+** opens a clean chat. With one chat, **+** sits in the chat's title. The eraser there (**Clear**) ends the tab's session and starts a clean chat in the same tab; the old
   thread stays kept but is no longer shown. The box's placeholder names the session it speaks to, and the box speaks

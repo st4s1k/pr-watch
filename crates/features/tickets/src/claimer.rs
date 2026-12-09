@@ -3,7 +3,7 @@ use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_store::claimed;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::claim::{Claim, Holder};
 use prw_types::clock;
 use serde_json::{json, Value};
@@ -101,7 +101,7 @@ impl<'a> Claimer<'a> {
         }
     }
 
-    pub fn row_of(conn: &Connection, key: &str) -> Option<String> {
+    pub fn row_of(conn: &Db, key: &str) -> Option<String> {
         let ticket: prw_types::TicketKey = key.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;
@@ -119,7 +119,7 @@ impl<'a> Claimer<'a> {
         )
     }
 
-    pub fn card_of(conn: &Connection, ticket: &str) -> Option<Value> {
+    pub fn card_of(conn: &Db, ticket: &str) -> Option<Value> {
         let ticket: prw_types::TicketKey = ticket.parse().ok()?;
         let claims = claimed::Claims(conn);
         let held = claims.holder(&ticket)?;

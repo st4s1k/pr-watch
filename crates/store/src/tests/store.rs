@@ -1,7 +1,8 @@
 use std::path::PathBuf;
 
-use super::{open, read, Store};
-use crate::StoreError;
+use super::{open, read, Db, SqlError, Store, SCHEMA};
+use crate::{Role, StoreError};
+use prw_types::statedir::StateDir;
 
 struct Folder(PathBuf);
 
@@ -24,28 +25,31 @@ impl Drop for Folder {
     }
 }
 
-fn setting(conn: &rusqlite::Connection, name: &str) -> i64 {
-    conn.query_row(&format!("PRAGMA {name}"), [], |row| row.get(0))
+fn setting(db: &Db, name: &str) -> i64 {
+    db.rx()
+        .query_row(&format!("PRAGMA {name}"), [], |row| row.get(0))
         .unwrap()
 }
 
-fn memories(conn: &rusqlite::Connection) -> i64 {
-    conn.query_row("SELECT COUNT(*) FROM memory", [], |row| row.get(0))
+fn memories(db: &Db) -> i64 {
+    db.rx()
+        .query_row("SELECT COUNT(*) FROM memory", [], |row| row.get(0))
         .unwrap()
 }
 
 #[test]
-fn an_open_connection_has_the_three_settings() {
+fn an_open_connection_has_the_four_settings() {
     let folder = Folder::new("settings");
-    let conn = open(&folder.db()).unwrap();
+    let db = open(&folder.db()).unwrap();
 
     assert_eq!(
         (
-            setting(&conn, "synchronous"),
-            setting(&conn, "foreign_keys"),
-            setting(&conn, "trusted_schema")
+            setting(&db, "synchronous"),
+            setting(&db, "foreign_keys"),
+            setting(&db, "trusted_schema"),
+            setting(&db, "cell_size_check"),
         ),
-        (1, 1, 0)
+        (1, 1, 0, 1)
     );
 }
 
@@ -53,15 +57,17 @@ fn an_open_connection_has_the_three_settings() {
 fn a_read_connection_refuses_a_write() {
     let folder = Folder::new("read");
     drop(open(&folder.db()).unwrap());
-    let conn = read(&folder.db()).unwrap();
+    let db = read(&folder.db()).unwrap();
 
-    let wrote = conn.execute(
-        "INSERT INTO memory (key, value, at) VALUES ('k', 'v', 1)",
-        [],
-    );
+    let wrote = db.write(|tx| {
+        tx.exec(
+            "INSERT INTO memory (key, value, at) VALUES ('k', 'v', 1)",
+            [],
+        )
+    });
 
     assert!(wrote.is_err(), "{wrote:?}");
-    assert_eq!(memories(&conn), 0);
+    assert_eq!(memories(&db), 0);
 }
 
 #[test]
@@ -71,11 +77,17 @@ fn a_database_file_that_is_a_symlink_is_refused() {
     std::os::unix::fs::symlink(folder.0.join("real.db"), folder.db()).unwrap();
 
     let opened = open(&folder.db());
+    let cli = Store::open_cli(&StateDir::new(&folder.0), Role::TicketWorkflow);
 
     assert!(
         matches!(opened, Err(StoreError::NotOpened { .. })),
         "{:?}",
         opened.err()
+    );
+    assert!(
+        matches!(cli, Err(StoreError::NotOpened { .. })),
+        "{:?}",
+        cli.err()
     );
 }
 
@@ -92,20 +104,72 @@ fn a_database_under_a_symlinked_folder_opens() {
 }
 
 #[test]
+fn open_cli_refuses_missing_and_mismatched_schema() {
+    let folder = Folder::new("cli-mismatch");
+    let state = StateDir::new(&folder.0);
+    let missing = Store::open_cli(&state, Role::PrWatch);
+    assert!(
+        matches!(
+            missing,
+            Err(StoreError::VersionMismatch { found: 0, expected })
+            if expected == u32::try_from(SCHEMA).unwrap()
+        ),
+        "{:?}",
+        missing.err()
+    );
+    assert!(!folder.db().exists());
+
+    let raw = rusqlite::Connection::open(folder.db()).unwrap();
+    raw.execute_batch("PRAGMA user_version = 1;").unwrap();
+    drop(raw);
+
+    let mismatch = Store::open_cli(&state, Role::PrWatch);
+    let err = mismatch.err().expect("version mismatch");
+    assert!(
+        matches!(err, StoreError::VersionMismatch { found: 1, .. }),
+        "{err:?}"
+    );
+    assert!(err.to_string().contains("start the PR Watch app"));
+
+    drop(std::fs::remove_file(folder.db()));
+    drop(Store::open_app(&state).unwrap());
+    assert!(Store::open_cli(&state, Role::PrWatch).is_ok());
+}
+
+#[cfg(unix)]
+#[test]
+fn open_app_sets_private_permissions() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = Folder::new("perms");
+    let state = StateDir::new(folder.0.join("state"));
+    drop(Store::open_app(&state).unwrap());
+
+    let dir_mode = std::fs::metadata(state.join(""))
+        .unwrap()
+        .permissions()
+        .mode()
+        & 0o777;
+    let db_mode = std::fs::metadata(state.db()).unwrap().permissions().mode() & 0o777;
+    assert_eq!(dir_mode, 0o700);
+    assert_eq!(db_mode, 0o600);
+}
+
+#[test]
 fn a_write_that_fails_rolls_back() {
     let folder = Folder::new("rollback");
-    let mut conn = open(&folder.db()).unwrap();
+    let db = open(&folder.db()).unwrap();
 
-    let wrote = Store::write(&mut conn, |tx| {
-        tx.execute(
+    let wrote = db.write(|tx| -> Result<usize, SqlError> {
+        tx.exec(
             "INSERT INTO memory (key, value, at) VALUES ('k', 'v', 1)",
             [],
         )?;
-        tx.execute("INSERT INTO nowhere VALUES (1)", [])
+        tx.exec("INSERT INTO nowhere VALUES (1)", [])
     });
 
     assert!(wrote.is_err());
-    assert_eq!(memories(&conn), 0);
+    assert_eq!(memories(&db), 0);
 }
 
 #[test]
@@ -137,18 +201,16 @@ fn the_say_step_keeps_each_old_reply_meaning() {
     .unwrap();
     drop(old);
 
-    let conn = super::open_migrating(&folder.db()).unwrap();
+    let db = open(&folder.db()).unwrap();
 
-    let mut query = conn
-        .prepare(
+    let rows: Vec<(String, String, i64)> = db
+        .rx()
+        .query_map(
             "SELECT key, state, since FROM states WHERE tbl = 'say' AND key LIKE '%/reply/%' ORDER BY key",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .unwrap();
-    let rows: Vec<(String, String, i64)> = query
-        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
-        .unwrap()
-        .map(Result::unwrap)
-        .collect();
     let kept = |id, state: &str, since| (format!("orders#167/reply/{id}"), state.into(), since);
     assert_eq!(
         rows,
@@ -159,7 +221,7 @@ fn the_say_step_keeps_each_old_reply_meaning() {
             kept(4, "unsure", 40),
         ]
     );
-    let said = |sql: &str| -> String { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    let said = |sql: &str| -> String { db.rx().query_row(sql, [], |row| row.get(0)).unwrap() };
     assert_eq!(
         said("SELECT group_concat(key || ' ' || state, ', ') FROM (SELECT key, state FROM states WHERE key LIKE '%/note' ORDER BY key)"),
         "orders#1/note written, orders#2/note due"
@@ -187,11 +249,14 @@ fn a_database_from_a_newer_build_is_refused_and_left_as_it_is() {
         "{:?}",
         opened.err()
     );
-    let after = rusqlite::Connection::open(folder.db()).unwrap();
-    assert_eq!(
-        setting(&after, "user_version"),
-        i64::try_from(newer).unwrap()
-    );
+    assert_eq!(file_version(&folder), i64::try_from(newer).unwrap());
+}
+
+fn file_version(folder: &Folder) -> i64 {
+    rusqlite::Connection::open(folder.db())
+        .unwrap()
+        .query_row("PRAGMA user_version", [], |row| row.get(0))
+        .unwrap()
 }
 
 fn make_older(folder: &Folder, version: usize) {
@@ -204,23 +269,22 @@ fn make_older(folder: &Folder, version: usize) {
 }
 
 #[test]
-fn a_plain_open_leaves_an_older_database_and_its_writes_say_the_schemas() {
+fn a_tool_s_open_leaves_an_older_database_and_says_the_schemas() {
     let folder = Folder::new("older");
     make_older(&folder, super::SCHEMA - 2);
 
-    let mut conn = open(&folder.db()).unwrap();
-    let wrote: Result<(), rusqlite::Error> = Store::write(&mut conn, |_| Ok(()));
+    let opened = super::open_cli_at(&folder.db(), super::Role::PrWatch);
 
+    assert!(
+        matches!(opened, Err(StoreError::VersionMismatch { found, expected })
+            if found as usize == super::SCHEMA - 2 && expected as usize == super::SCHEMA),
+        "{:?}",
+        opened.err()
+    );
     assert_eq!(
-        setting(&conn, "user_version"),
+        file_version(&folder),
         i64::try_from(super::SCHEMA - 2).unwrap()
     );
-    let line = format!(
-        "the app's database is at schema {}, this build expects {}",
-        super::SCHEMA - 2,
-        super::SCHEMA
-    );
-    assert_eq!(wrote.err().map(|e| e.to_string()), Some(line));
 }
 
 #[test]
@@ -228,7 +292,7 @@ fn the_app_s_open_takes_an_older_database_to_this_schema() {
     let folder = Folder::new("moves");
     make_older(&folder, super::SCHEMA - 2);
 
-    let conn = super::open_migrating(&folder.db()).unwrap();
+    let conn = open(&folder.db()).unwrap();
 
     assert_eq!(
         setting(&conn, "user_version"),

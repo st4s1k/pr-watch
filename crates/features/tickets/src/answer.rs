@@ -1,8 +1,8 @@
 use crate::Error;
 use crate::InstructionsError;
 use prw_core::config::Settings;
-use prw_core::table::Registry;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -48,7 +48,7 @@ impl Answer<'_> {
     pub fn send(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         version: &Value,
         now: i64,

@@ -1,6 +1,6 @@
 use prw_core::githost::GitHost;
 use prw_core::githost::{ReviewEvent, Standing, Wrote};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::commitsha::CommitSha;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -30,7 +30,7 @@ impl<'a> LockPost<'a> {
 
     pub(crate) fn put_up(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         repo: &Repo,
         pr: &PrKey,
         session: &str,
@@ -67,7 +67,7 @@ impl<'a> LockPost<'a> {
     fn adopt(
         &self,
         lock: &mut Lock,
-        conn: &mut Connection,
+        conn: &mut Db,
         repo: &Repo,
         pr: &PrKey,
     ) -> Result<bool, Error> {
@@ -102,7 +102,7 @@ impl<'a> LockPost<'a> {
     pub(crate) fn refresh(
         &self,
         lock: &mut Lock,
-        conn: &mut Connection,
+        conn: &mut Db,
         repo: &Repo,
         pr: &PrKey,
         now: i64,
@@ -121,7 +121,7 @@ impl<'a> LockPost<'a> {
     pub(crate) fn take_off(
         &self,
         lock: &Lock,
-        conn: &mut Connection,
+        conn: &mut Db,
         repo: &Repo,
         pr: &PrKey,
         now: i64,

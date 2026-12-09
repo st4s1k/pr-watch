@@ -6,7 +6,7 @@ use prw_pr::picture::Picture;
 use prw_store::door::{self, Kept};
 use prw_store::keep;
 use prw_store::pass::PRIVATE;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::uncounted;
 use serde_json::Value;
 
@@ -32,7 +32,7 @@ impl<'a> Owed<'a> {
         Owed { session }
     }
 
-    pub fn items(&self, conn: &Connection) -> Option<String> {
+    pub fn items(&self, conn: &Db) -> Option<String> {
         let session = self.session;
         if session.line.for_a_person() || session.done_since(conn).unwrap_or(false) {
             return None;
@@ -46,7 +46,7 @@ impl<'a> Owed<'a> {
         }
     }
 
-    pub fn pass(conn: &Connection, session: &Record) -> Option<Kept> {
+    pub fn pass(conn: &Db, session: &Record) -> Option<Kept> {
         let kept = door::Kept::read(conn, PASS, &session.pr).ok().flatten()?;
         let mine = keep::Keep::on(conn)
             .note_get(PASS_SESSION, &session.pr)
@@ -56,7 +56,7 @@ impl<'a> Owed<'a> {
         mine.then_some(kept)
     }
 
-    pub fn over_for(conn: &Connection, session: &Record, now: i64) -> Option<i64> {
+    pub fn over_for(conn: &Db, session: &Record, now: i64) -> Option<i64> {
         if session.kind != Kind::Review {
             return None;
         }
@@ -64,17 +64,17 @@ impl<'a> Owed<'a> {
         Some(uncounted::awake(kept.since, now))
     }
 
-    fn picture(conn: &Connection, pr: &str) -> Option<Picture> {
+    fn picture(conn: &Db, pr: &str) -> Option<Picture> {
         let facts = keep::Keep::on(conn).picture(PR, pr).ok().flatten()?;
         serde_json::from_str(&facts).ok()
     }
 
-    fn by_job(&self, conn: &Connection) -> Option<String> {
+    fn by_job(&self, conn: &Db) -> Option<String> {
         let ended = Self::pass(conn, self.session).is_some_and(|kept| kept.state != "running");
         (!ended).then(|| "the job PR Watch gave you".into())
     }
 
-    fn by_ticket(&self, conn: &Connection) -> Option<String> {
+    fn by_ticket(&self, conn: &Db) -> Option<String> {
         let key = self.session.key.to_string();
         let asked = door::Kept::read(conn, "question", &key)
             .ok()
@@ -86,7 +86,7 @@ impl<'a> Owed<'a> {
             .map(String::from)
     }
 
-    fn by_review(&self, conn: &Connection) -> Option<String> {
+    fn by_review(&self, conn: &Db) -> Option<String> {
         let key = &self.session.pr;
         Self::pass(conn, self.session).filter(|kept| kept.state == "running")?;
         let ending = keep::Keep::on(conn)
@@ -123,7 +123,7 @@ impl<'a> Owed<'a> {
         Some(left.join(", "))
     }
 
-    fn by_fix(&self, conn: &Connection) -> Option<String> {
+    fn by_fix(&self, conn: &Db) -> Option<String> {
         let pr = &self.session.pr;
         let table = prw_pr::item::table();
         let mut owed = Vec::new();

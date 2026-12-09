@@ -4,7 +4,7 @@ use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
 use prw_core::PlanError;
 use prw_errors::Report;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -85,7 +85,7 @@ impl Reading {
         })
     }
 
-    fn kept(conn: &Connection) -> Result<Option<Reading>, Failure> {
+    fn kept(conn: &Db) -> Result<Option<Reading>, Failure> {
         let found = LAST.get(conn)?;
         Ok((|| {
             Some(Reading {
@@ -101,7 +101,7 @@ impl Reading {
         })())
     }
 
-    fn keep(&self, conn: &mut Connection) -> Result<(), Failure> {
+    fn keep(&self, conn: &mut Db) -> Result<(), Failure> {
         LAST.put(
             conn,
             &json!({"week": self.week, "week_reset": self.week_reset, "window": self.window,
@@ -109,7 +109,7 @@ impl Reading {
         )
     }
 
-    pub fn last(conn: &Connection, state_dir: &StateDir) -> Result<Option<Reading>, Failure> {
+    pub fn last(conn: &Db, state_dir: &StateDir) -> Result<Option<Reading>, Failure> {
         if Reading::on(state_dir) {
             Reading::kept(conn)
         } else {
@@ -162,7 +162,7 @@ pub enum Current {
 
 impl Current {
     pub fn now(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         link: &dyn Provider,
         now: i64,
@@ -230,7 +230,7 @@ impl Current {
     }
 
     fn unread(
-        conn: &Connection,
+        conn: &Db,
         now: i64,
         last: Option<Reading>,
         failure: &Value,

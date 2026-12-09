@@ -19,13 +19,13 @@ fn ended_fixes_reads_only_ended_fix_sessions_for_that_pr() {
         ("review-1", "review", "accounts#191", "ended", 300, 350),
         ("other-fix", "fix", "accounts#192", "ended", 400, 450),
     ] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             &format!(
                 "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began, event_at)
                  VALUES (?1, ?2, ?2, ?3, '', '', '', {began}, ?4, {began}, {event_at})"
             ),
             [id, kind, pr, state],
-        )
+        ))
         .unwrap();
     }
     let fixes = Card::ended_fixes(&conn, "accounts#191").unwrap();

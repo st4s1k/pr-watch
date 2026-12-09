@@ -36,6 +36,8 @@ use prw_cli::adapters::Adapters;
 use prw_cli::front::Front;
 use prw_core::log::Logs;
 use prw_core::spans::Spans;
+use prw_store::store::Store;
+use prw_store::Role;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
 
@@ -77,6 +79,12 @@ fn run(raw: &[String]) -> Reply {
         (raw, &[][..])
     };
     let args = Args::parse(raw)?;
+    let role = if args.words().first().copied() == Some("serve") {
+        Role::App
+    } else {
+        Role::TicketWorkflow
+    };
+    Store::set_process_role(role);
     let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
     Spans::over_budget_to(prw_errors::Report::over_budget);
     Logs::new(&state_dir).init();

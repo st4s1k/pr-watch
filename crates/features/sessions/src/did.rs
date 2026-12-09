@@ -1,7 +1,7 @@
 use crate::Error;
 use prw_core::session::Kind;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 use crate::event::Event;
@@ -90,13 +90,7 @@ impl Done {
         })
     }
 
-    pub fn keep(
-        conn: &mut Connection,
-        id: &str,
-        kind: Kind,
-        hook: &Value,
-        at: i64,
-    ) -> Result<(), Error> {
+    pub fn keep(conn: &mut Db, id: &str, kind: Kind, hook: &Value, at: i64) -> Result<(), Error> {
         let Some(done) = Self::keeps(kind).then(|| Self::row(hook, at)).flatten() else {
             return Ok(());
         };
@@ -108,7 +102,7 @@ impl Done {
             .map_err(Error::from)
     }
 
-    pub fn of(conn: &Connection, id: &str) -> Result<Vec<Done>, Error> {
+    pub fn of(conn: &Db, id: &str) -> Result<Vec<Done>, Error> {
         let notes = keep::Keep::on(conn).notes_under(KIND, &format!("{id}/"))?;
         Ok(notes
             .iter()
@@ -122,7 +116,7 @@ impl Done {
             .collect())
     }
 
-    pub fn clear(conn: &mut Connection, id: &str) -> Result<(), Error> {
+    pub fn clear(conn: &mut Db, id: &str) -> Result<(), Error> {
         keep::Keep::on(conn)
             .note_del_under(KIND, &format!("{id}/"))
             .map_err(Error::from)

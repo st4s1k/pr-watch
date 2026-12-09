@@ -2,7 +2,7 @@ use serde_json::json;
 
 use crate::caller::Caller;
 use crate::chat::Chat;
-use crate::store::Connection;
+use crate::store::Db;
 use prw_core::log::{self, Logs};
 use prw_types::clock;
 use prw_types::failure::{usage, Failure};
@@ -15,12 +15,7 @@ pub struct Changed {
 }
 
 impl Changed {
-    pub fn show(
-        self,
-        conn: &mut Connection,
-        state_dir: &StateDir,
-        caller: &Caller,
-    ) -> Result<(), Failure> {
+    pub fn show(self, conn: &mut Db, state_dir: &StateDir, caller: &Caller) -> Result<(), Failure> {
         if let Caller::Chat(chat) = caller {
             let fields = json!({"undo": self.undo});
             Chat::add(

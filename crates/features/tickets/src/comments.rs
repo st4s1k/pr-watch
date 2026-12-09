@@ -1,6 +1,6 @@
 use prw_core::jira::ticket::Comment;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
@@ -27,7 +27,7 @@ impl Comments<'_> {
         keys
     }
 
-    pub fn listed(&self, conn: &Connection) -> (u16, Value) {
+    pub fn listed(&self, conn: &Db) -> (u16, Value) {
         let Ok(root) = self.key.parse::<TicketKey>() else {
             return (
                 400,

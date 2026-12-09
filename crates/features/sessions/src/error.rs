@@ -3,7 +3,7 @@ use std::path::PathBuf;
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("pr-watch.db: {0}")]
-    Db(#[from] rusqlite::Error),
+    Db(#[from] prw_store::store::SqlError),
     #[error("{step}: {why}")]
     Io {
         step: &'static str,

@@ -129,7 +129,7 @@ fn card_claim_words_working_idle_and_story_claim() {
     let since = clock::parse("2026-11-23T01:22:00Z").unwrap();
 
     let mut conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
-    let put_claim = |conn: &prw_store::store::Connection, key: &str, holder: Holder| {
+    let put_claim = |conn: &prw_store::store::Db, key: &str, holder: Holder| {
         prw_store::keep::Keep::on(conn)
             .note_put(claimed::NOTE, key, &claim(holder).note().to_string())
             .unwrap();
@@ -166,20 +166,24 @@ fn card_claim_words_working_idle_and_story_claim() {
         ..Record::new("ORD-034-orders".parse().unwrap())
     };
     Record::claim(&mut conn, &record, false).unwrap();
-    conn.execute(
-        "UPDATE sessions SET state = 'working', since = ?1 WHERE id = 'ORD-034-orders'",
-        [since],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'working', since = ?1 WHERE id = 'ORD-034-orders'",
+            [since],
+        )
+    })
     .unwrap();
     assert_eq!(
         Claimer::card_of(&conn, "ABC-102").unwrap()["line"],
         "Claimed by ORD-034-orders · working since 01:22"
     );
 
-    conn.execute(
-        "UPDATE sessions SET state = 'idle' WHERE id = 'ORD-034-orders'",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'idle' WHERE id = 'ORD-034-orders'",
+            [],
+        )
+    })
     .unwrap();
     assert_eq!(
         Claimer::card_of(&conn, "ABC-102").unwrap()["line"],

@@ -4,7 +4,7 @@ use prw_pr::items::{mark_of, DETAIL};
 use prw_pr::moves::{CLOSED, WHAT};
 use prw_store::door::KeyState;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde_json::{json, Map, Value};
 
@@ -67,7 +67,7 @@ fn line(item: &Item) -> Option<Value> {
 }
 
 impl Items {
-    pub(crate) fn of(conn: &Connection, key: &str, listed: &[KeyState]) -> Result<Self, Failure> {
+    pub(crate) fn of(conn: &Db, key: &str, listed: &[KeyState]) -> Result<Self, Failure> {
         let prefix = format!("{key}/");
         let kinds = keep::Keep::on(conn).items_of(key)?;
         let rows = listed.iter().filter_map(|item| {

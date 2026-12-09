@@ -1,7 +1,7 @@
 use prw_action::action::{Parsed, PlanWord};
 use prw_settings::refs::{Kind, RefRepos};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
@@ -88,27 +88,23 @@ impl Plan {
             .replace('$', "&#36;")
     }
 
-    pub fn load(conn: &Connection, key: &str) -> Result<Self, Failure> {
+    pub fn load(conn: &Db, key: &str) -> Result<Self, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(PLAN, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
-    pub(crate) fn save(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub(crate) fn save(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).map_err(|why| usage(format!("{PLAN}: {why}")))?;
         keep::Keep::on(conn).note_put(PLAN, key, &text)
     }
 
-    pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn clear(conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(PLAN, key)
     }
 
-    pub fn command(
-        conn: &mut Connection,
-        key: &str,
-        said: Parsed<PlanWord>,
-    ) -> Result<String, Failure> {
+    pub fn command(conn: &mut Db, key: &str, said: Parsed<PlanWord>) -> Result<String, Failure> {
         let mut plan = Self::load(conn, key)?;
         let said = match said? {
             PlanWord::Ask { source, question } => {

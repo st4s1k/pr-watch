@@ -1,5 +1,5 @@
 use prw_core::table::Owner;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -19,7 +19,7 @@ use crate::ticket::Ticket;
 use crate::work::Work;
 
 pub struct Stage<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
     pub key: &'a str,
 }
 
@@ -94,7 +94,7 @@ impl Stage<'_> {
         Some(line)
     }
 
-    pub fn pr_line(conn: &Connection, prs: &[Pr], step: Option<&str>) -> Option<Value> {
+    pub fn pr_line(conn: &Db, prs: &[Pr], step: Option<&str>) -> Option<Value> {
         let link = |pr: &Pr| format!("#my-prs/{}/{}", pr.repo, pr.number);
         if let Some(open) = prs.iter().find(|pr| pr.open()) {
             let word = open.word(conn);

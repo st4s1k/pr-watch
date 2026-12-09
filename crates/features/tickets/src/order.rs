@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use serde_json::Value;
 
 use crate::read;
@@ -28,7 +28,7 @@ impl std::ops::Deref for Needs {
 }
 
 impl Needs {
-    pub fn of(conn: &Connection, rows: &[&Value]) -> Self {
+    pub fn of(conn: &Db, rows: &[&Value]) -> Self {
         let mut after = Triage::after(conn);
         Self(
             rows.iter()

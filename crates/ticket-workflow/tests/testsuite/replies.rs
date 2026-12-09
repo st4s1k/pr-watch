@@ -490,9 +490,9 @@ mod held_session_told {
                 run.err
             );
         }
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let kept: i64 = db
-        .query_row(
+        .rx().query_row(
             "SELECT count(*) FROM serve WHERE name LIKE 'note:read:%' OR name LIKE 'note:claim:%' OR name LIKE 'note:draft%'",
             [],
             |row| row.get(0),
@@ -755,24 +755,26 @@ mod held_session_told {
     }
 
     fn parked(w: &World) -> bool {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT parked FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
-            [],
-            |row| row.get::<_, i64>(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT parked FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
+            .unwrap()
             == 1
     }
 
     fn reread(w: &World) -> Option<String> {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM serve WHERE name = 'note:reread:pr orders#167'",
-            [],
-            |row| row.get::<_, String>(0),
-        )
-        .ok()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT value FROM serve WHERE name = 'note:reread:pr orders#167'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .ok()
     }
 
     fn late(w: &World, now: &str) -> bool {
@@ -815,13 +817,14 @@ mod held_session_told {
     }
 
     fn moves(w: &World) -> i64 {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT count(*) FROM moves WHERE tbl = 'pr' AND key = 'orders#167'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT count(*) FROM moves WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     #[test]
@@ -829,11 +832,11 @@ mod held_session_told {
         let (w, _, file) = held("waiting");
         check(&w, T0);
         std::fs::remove_file(file).unwrap();
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec(
             "UPDATE states SET parked = 1, parked_at = 1, why = 'Fixing for over 70 minutes: parked' WHERE tbl = 'pr' AND key = 'orders#167'",
             [],
-        )
+        ))
         .unwrap();
         drop(db);
         assert!(parked(&w));
@@ -874,23 +877,25 @@ mod held_session_told {
     }
 
     fn state_of(w: &World) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT state FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT state FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     fn version_of(w: &World) -> i64 {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT version FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT version FROM states WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     #[test]
@@ -966,12 +971,14 @@ mod held_session_told {
     fn claimed() -> World {
         let (w, _, file) = held("idle");
         story_read(&w);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let claim = json!({"at": "2026-11-01T21:44:07Z", "by": session_id(Kind::Plan, "ORD-5", "orders", ""), "own": "a walk by hand, no code"});
-        db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:ticket-claim:ORD-5', ?1)",
-            [claim.to_string()],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:ticket-claim:ORD-5', ?1)",
+                [claim.to_string()],
+            )
+        })
         .unwrap();
         let mut one: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
         one["name"] = json!(BOARD);
@@ -1492,13 +1499,14 @@ mod reply_in_old_thread {
     }
 
     fn kept_word(w: &World) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT value FROM serve WHERE name = 'note:said:orders#167/t-1'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT value FROM serve WHERE name = 'note:said:orders#167/t-1'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     #[test]
@@ -1525,8 +1533,9 @@ mod reply_in_old_thread {
             );
             assert_eq!(run.code, 0, "{}", run.err);
             assert_eq!(kept_word(&w), "not changed: the ticket's session has it");
-            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
             let replies: i64 = db
+                .rx()
                 .query_row("SELECT count(*) FROM replies", [], |row| row.get(0))
                 .unwrap();
             assert_eq!(replies, 0, "nothing drafted for GitHub");
@@ -1644,12 +1653,14 @@ mod teammates_closed {
         ]);
         assert_eq!(said.code, 0, "{}{}", said.out, said.err);
         if posted {
-            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-            db.execute(
-                "UPDATE states SET state = 'posted', since = unixepoch('2026-11-02T10:09:00Z')
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            db.write(|tx| {
+                tx.exec(
+                    "UPDATE states SET state = 'posted', since = unixepoch('2026-11-02T10:09:00Z')
                  WHERE tbl = 'say' AND key LIKE 'orders#167/reply/%'",
-                [],
-            )
+                    [],
+                )
+            })
             .unwrap();
         }
     }
@@ -2041,8 +2052,8 @@ mod waiting_reply_ends {
     }
 
     fn count(s: &Sandbox, sql: &str) -> i64 {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.query_row(sql, [], |row| row.get(0)).unwrap()
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.rx().query_row(sql, [], |row| row.get(0)).unwrap()
     }
 
     fn rows(s: &Sandbox, thread: &str) -> i64 {
@@ -2056,17 +2067,21 @@ mod waiting_reply_ends {
         )
     }
 
-    fn kept_reply(db: &rusqlite::Connection, thread: &str, state: &str) {
-        db.execute(
-            "INSERT INTO replies (key, thread, body, at) VALUES ('orders#167', ?1, 'x', 1)",
-            [thread],
-        )
+    fn kept_reply(db: &prw_store::store::Db, thread: &str, state: &str) {
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO replies (key, thread, body, at) VALUES ('orders#167', ?1, 'x', 1)",
+                [thread],
+            )
+        })
         .unwrap();
-        db.execute(
-            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
              VALUES ('say', 'orders#167/reply/' || last_insert_rowid(), ?1, 1, 1, 'app', 'kept')",
-            [state],
-        )
+                [state],
+            )
+        })
         .unwrap();
     }
 
@@ -2194,12 +2209,14 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         let head = unsent(&s);
         send(&s, &[picture(&head, &json!({"merged": true}))]);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         kept_reply(&db, "t-2", "due");
-        db.execute(
+        db.write(|tx| {
+            tx.exec(
             "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
         )
+        })
         .unwrap();
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(rows(&s, "t-2"), 0);
@@ -2212,17 +2229,21 @@ mod waiting_reply_ends {
         let s = Sandbox::new(PRW);
         let head = unsent(&s);
         send(&s, &[picture(&head, &json!({"merged": true}))]);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         kept_reply(&db, "t-2", "posted");
-        db.execute(
+        db.write(|tx| {
+            tx.exec(
             "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
         )
+        })
         .unwrap();
-        db.execute(
-            "UPDATE states SET since = 1 WHERE tbl = 'pr' AND key = 'orders#167'",
-            [],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE states SET since = 1 WHERE tbl = 'pr' AND key = 'orders#167'",
+                [],
+            )
+        })
         .unwrap();
         drop(db);
         let run = s.prw(&["daily"]);
@@ -2326,11 +2347,11 @@ mod waiting_reply_ends {
         send(&s, &[three_threads(&remote.head)]);
         let run = s.prw(&["reply", "orders", "167", "t-1", "Done in t-1."]);
         assert_eq!(run.code, 0, "{}", run.err);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec(
             "UPDATE states SET state = 'unsure' WHERE tbl = 'say' AND key LIKE 'orders#167/reply/%'",
             [],
-        )
+        ))
         .unwrap();
         drop(db);
         stage(&s, "fix.txt", "the fix\n");
@@ -2473,20 +2494,17 @@ mod waiting_word {
         reply(&s, "t-1");
         push(&s, &[]);
         let rows = || {
-            let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+            let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
             ["replies", "staged", "serve"]
                 .map(|table| {
-                    let mut query = db.prepare(&format!("SELECT * FROM {table}")).unwrap();
-                    let width = query.column_count();
-                    query
-                        .query_map([], |row| {
+                    db.rx()
+                        .query_map(&format!("SELECT * FROM {table}"), [], |row| {
+                            let width = row.as_ref().column_count();
                             Ok((0..width)
                                 .map(|at| format!("{:?}", row.get_ref(at).unwrap()))
                                 .collect::<Vec<_>>())
                         })
                         .unwrap()
-                        .map(Result::unwrap)
-                        .collect::<Vec<_>>()
                 })
                 .to_vec()
         };

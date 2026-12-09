@@ -2,7 +2,7 @@ use prw_core::cli::Cli;
 use prw_core::jira::ticket::Comment;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::TicketKey;
 use serde_json::Value;
 
@@ -42,7 +42,7 @@ pub struct Back<'a> {
 }
 
 impl Back<'_> {
-    pub fn follow(&self, conn: &mut Connection, run: &TicketRun<'_>) -> Vec<String> {
+    pub fn follow(&self, conn: &mut Db, run: &TicketRun<'_>) -> Vec<String> {
         let Self { board, data } = *self;
         let me = data["me"].as_str().unwrap_or("");
         let mut lines = Vec::new();

@@ -23,12 +23,14 @@ pub enum StoreError {
         schema: usize,
         known: usize,
     },
-    #[error("the app's database is at schema {schema}, this build expects {known}")]
-    Behind { schema: usize, known: usize },
     #[error("cannot make {}: {why}", folder.display())]
     NotMade {
         folder: PathBuf,
         #[source]
         why: std::io::Error,
     },
+    #[error("pr-watch.db is at schema {found}, expected {expected}: start the PR Watch app first")]
+    VersionMismatch { found: u32, expected: u32 },
+    #[error("row changed before write: read it again")]
+    Stale,
 }

@@ -278,8 +278,8 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     use prw_core::programs::MockPrograms;
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
-    use prw_core::table::Registry;
     use prw_store::door::Call;
+    use prw_store::registry::Registry;
     use prw_store::store;
 
     let root = std::env::temp_dir().join(format!("prw-onbase-follow-{}", std::process::id()));
@@ -342,10 +342,12 @@ fn follow_skips_mid_turn_and_tells_build_session_on_stop() {
     };
     assert_eq!(OnBase::follow(&mut conn, &run_mid), Vec::<String>::new());
 
-    conn.execute(
-        "UPDATE sessions SET event = 'stop' WHERE id = ?1",
-        ["PRJ-9-orders-build"],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET event = 'stop' WHERE id = ?1",
+            ["PRJ-9-orders-build"],
+        )
+    })
     .unwrap();
     let mut git = MockGit::new();
     git.expect_intent_to_add().returning(|_| Ok(Vec::new()));

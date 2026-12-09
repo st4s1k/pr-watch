@@ -5,11 +5,12 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::session::Kind;
-use prw_core::table::{Owner, Registry, Who};
+use prw_core::table::{Owner, Who};
 use prw_pr::reread::Found;
 use prw_sessions::record::Record;
 use prw_store::door::{self, Advance, Kept, Machine, Moved, Refused};
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::{AsRx, Db};
 use prw_store::story::Story;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
@@ -45,7 +46,7 @@ pub struct Ticket {
 }
 
 impl Ticket {
-    pub fn of(conn: &Connection, key: &str) -> Ticket {
+    pub fn of(conn: &impl AsRx, key: &str) -> Ticket {
         Ticket {
             machine: Machine::of(key, door::Kept::read(conn, TABLE, key).ok().flatten()),
         }
@@ -63,7 +64,7 @@ impl Ticket {
         self.machine.version()
     }
 
-    pub fn with_steps(conn: &Connection, rows: &[&Value]) -> HashMap<String, Ticket> {
+    pub fn with_steps(conn: &Db, rows: &[&Value]) -> HashMap<String, Ticket> {
         rows.iter()
             .filter_map(|row| row["key"].as_str())
             .map(|key| (key.to_string(), Ticket::of(conn, key)))
@@ -71,7 +72,7 @@ impl Ticket {
             .collect()
     }
 
-    pub fn unpark_claimed(conn: &mut Connection) -> Result<usize, Failure> {
+    pub fn unpark_claimed(conn: &mut Db) -> Result<usize, Failure> {
         let claimed = Refused {
             tbl: TABLE,
             event: StepEvent::Claimed.as_str(),
@@ -122,11 +123,11 @@ impl Ticket {
             .map(|kept| kept.since)
     }
 
-    pub fn forget(&self, conn: &mut Connection) -> Result<bool, Error> {
+    pub fn forget(&self, conn: &mut Db) -> Result<bool, Error> {
         door::Kept::forget(conn, TABLE, self.key()).map_err(Error::from)
     }
 
-    pub fn sessions(&self, conn: &Connection) -> Vec<Record> {
+    pub fn sessions(&self, conn: &Db) -> Vec<Record> {
         Record::live(conn)
             .unwrap_or_default()
             .into_iter()
@@ -134,7 +135,7 @@ impl Ticket {
             .collect()
     }
 
-    pub fn starting(&self, conn: &Connection) -> Option<Record> {
+    pub fn starting(&self, conn: &Db) -> Option<Record> {
         self.sessions(conn)
             .into_iter()
             .find(|one| one.state == "starting")
@@ -152,7 +153,7 @@ impl Ticket {
         }
     }
 
-    pub fn pr_hold(&self, conn: &Connection) -> Option<String> {
+    pub fn pr_hold(&self, conn: &Db) -> Option<String> {
         let key = self.key();
         match Pr::by_ticket(conn).get(key).and_then(|prs| prs.first()) {
             Some(pr) => Some(format!(
@@ -165,7 +166,7 @@ impl Ticket {
 
     fn send(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         reg: &Registry,
         advance: Advance<Step>,
         now: i64,
@@ -195,7 +196,7 @@ impl Ticket {
 
     pub fn advance(
         &self,
-        (conn, reg): (&mut Connection, &Registry),
+        (conn, reg): (&mut Db, &Registry),
         (event, why): (StepEvent, &str),
         who: Who,
         now: i64,
@@ -216,7 +217,7 @@ impl Ticket {
 
     pub fn press(
         &self,
-        at: (&mut Connection, &Registry),
+        at: (&mut Db, &Registry),
         event: StepEvent,
         version: &Value,
         now: i64,
@@ -227,7 +228,7 @@ impl Ticket {
 
     pub fn move_as(
         &self,
-        at: (&mut Connection, &Registry),
+        at: (&mut Db, &Registry),
         (event, who): (StepEvent, Who),
         version: Option<i64>,
         now: i64,
@@ -242,7 +243,7 @@ impl Ticket {
         self.send(conn, reg, advance, now).map(|_| ())
     }
 
-    pub fn wait(&self, conn: &mut Connection, reg: &Registry, now: i64) -> Option<String> {
+    pub fn wait(&self, conn: &mut Db, reg: &Registry, now: i64) -> Option<String> {
         let advance = self
             .machine
             .advance(StepEvent::Wait, Who::App)
@@ -252,7 +253,7 @@ impl Ticket {
             .map(|_| format!("{}: waits for its sibling", self.key()))
     }
 
-    pub fn told(&self, conn: &Connection, state_dir: &StateDir) -> bool {
+    pub fn told(&self, conn: &Db, state_dir: &StateDir) -> bool {
         Self::finishes(state_dir) && self.last_session(conn).is_some()
     }
 
@@ -286,7 +287,7 @@ impl Ticket {
         }))
     }
 
-    pub fn on_it_by_pr(&self, conn: &Connection) -> Option<String> {
+    pub fn on_it_by_pr(&self, conn: &impl AsRx) -> Option<String> {
         let key = self.key();
         if let Some(pr) = Pr::by_ticket(conn)
             .get(key)
@@ -297,14 +298,14 @@ impl Ticket {
         OnTicket { conn, key }.teammate_pr()
     }
 
-    pub fn on_it_before_plan(&self, conn: &Connection) -> Option<String> {
+    pub fn on_it_before_plan(&self, conn: &impl AsRx) -> Option<String> {
         if Reopen::delivered(conn, self) || Reopen::fixing(conn, self.key()) {
             return self.on_it_now(conn);
         }
         Claims::held(conn, self.key()).or_else(|| self.on_it_by_pr(conn))
     }
 
-    pub fn on_it_now(&self, conn: &Connection) -> Option<String> {
+    pub fn on_it_now(&self, conn: &impl AsRx) -> Option<String> {
         let key = self.key();
         if let Some(pr) = Pr::by_ticket(conn)
             .get(key)
@@ -318,7 +319,7 @@ impl Ticket {
     pub fn found(
         &self,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         branches: Option<&dyn GitHost>,
         own_pr_counts: bool,
     ) -> Result<Option<String>, Error> {
@@ -340,7 +341,7 @@ impl Ticket {
     pub fn on_it(
         &self,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         branches: Option<&dyn GitHost>,
     ) -> Result<Option<String>, Error> {
         match Claims::held(conn, self.key()) {
@@ -349,7 +350,7 @@ impl Ticket {
         }
     }
 
-    pub fn last_session(&self, conn: &Connection) -> Option<Record> {
+    pub fn last_session(&self, conn: &Db) -> Option<Record> {
         Record::all(conn)
             .ok()?
             .into_iter()
@@ -357,7 +358,7 @@ impl Ticket {
             .max_by_key(|one| (one.kind == Kind::Build, one.began))
     }
 
-    pub fn reread(&self, conn: &Connection) -> Found<StepEvent> {
+    pub fn reread(&self, conn: &Db) -> Found<StepEvent> {
         if let Some(one) = self.sessions(conn).first() {
             return Found {
                 words: format!(
@@ -385,7 +386,7 @@ impl Ticket {
 
     pub(crate) fn with_base_line(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         git: Option<&dyn Git>,
         key: &str,
         text: &str,
@@ -396,7 +397,7 @@ impl Ticket {
         }
     }
 
-    fn hearer(&self, conn: &Connection) -> Option<Record> {
+    fn hearer(&self, conn: &Db) -> Option<Record> {
         let key = self.key();
         self.last_session(conn).or_else(|| {
             let ticket: prw_types::TicketKey = key.parse().ok()?;
@@ -404,11 +405,11 @@ impl Ticket {
         })
     }
 
-    pub(crate) fn tell_cli(&self, conn: &Connection) -> Cli {
+    pub(crate) fn tell_cli(&self, conn: &Db) -> Cli {
         self.hearer(conn).map_or(Cli::Claude, |session| session.cli)
     }
 
-    pub(crate) fn merged_hearer(&self, conn: &Connection) -> Option<Hearer> {
+    pub(crate) fn merged_hearer(&self, conn: &Db) -> Option<Hearer> {
         let ticket: Option<prw_types::TicketKey> = self.key().parse().ok();
         let story_key = ticket.as_ref().map(|t| Story::of(conn, t).key);
         let story = story_key.as_ref().map(|k| Ticket::of(conn, k.as_str()));
@@ -424,7 +425,7 @@ impl Ticket {
         }
     }
 
-    fn build_record(&self, conn: &Connection) -> Option<Record> {
+    fn build_record(&self, conn: &Db) -> Option<Record> {
         Record::all(conn)
             .ok()?
             .into_iter()

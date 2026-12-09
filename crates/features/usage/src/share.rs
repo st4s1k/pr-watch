@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use prw_core::cli::Cli;
 
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 use crate::reading::Reading;
@@ -67,7 +67,7 @@ pub struct KindRow {
 }
 
 impl Span {
-    pub fn learned(self, conn: &Connection) -> Result<Option<f64>, Failure> {
+    pub fn learned(self, conn: &Db) -> Result<Option<f64>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(KIND, self.name())?
             .and_then(|text| text.parse().ok())
@@ -78,7 +78,7 @@ impl Span {
         reading.reset(self).map(|reset| reset - self.length())
     }
 
-    pub fn learn(conn: &mut Connection, reading: &Reading) -> Result<(), Failure> {
+    pub fn learn(conn: &mut Db, reading: &Reading) -> Result<(), Failure> {
         for span in Span::ALL {
             let (Some(start), Some(used)) = (
                 span.start_of(reading),

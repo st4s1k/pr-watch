@@ -11,7 +11,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_store::chat::Chat;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -29,7 +29,7 @@ pub(crate) type Sent = Arc<Mutex<Vec<Value>>>;
 pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
-    pub conn: Connection,
+    pub conn: Db,
     pub chat: Chat,
     pub sessions: MockSessions,
     pub programs: MockPrograms,

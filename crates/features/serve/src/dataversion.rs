@@ -1,7 +1,7 @@
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use std::path::Path;
 
-pub struct DataVersion(Connection);
+pub struct DataVersion(Db);
 
 impl DataVersion {
     pub fn open(path: &Path) -> Option<Self> {
@@ -9,8 +9,6 @@ impl DataVersion {
     }
 
     pub fn now(&self) -> i64 {
-        self.0
-            .query_row("PRAGMA data_version", [], |row| row.get(0))
-            .unwrap_or(0)
+        self.0.rx().data_version().unwrap_or(0)
     }
 }

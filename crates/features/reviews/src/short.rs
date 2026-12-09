@@ -3,7 +3,7 @@ use prw_core::session;
 use prw_pr::engine::{Ctx, PASS_SHORT};
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -115,7 +115,7 @@ impl Kind {
         KINDS.iter().find(|kind| kind.key == key)
     }
 
-    pub fn of(conn: &Connection, key: &str) -> Option<(&'static Self, String)> {
+    pub fn of(conn: &Db, key: &str) -> Option<(&'static Self, String)> {
         let note = keep::Keep::on(conn)
             .note_get(PASS_SHORT, key)
             .ok()
@@ -139,7 +139,7 @@ impl Kind {
         (self.due)(picture)
     }
 
-    pub fn done(&self, conn: &Connection, key: &str, due: &str) -> bool {
+    pub fn done(&self, conn: &Db, key: &str, due: &str) -> bool {
         keep::Keep::on(conn)
             .note_get(DONE, &format!("{}/{key}", self.key))
             .ok()

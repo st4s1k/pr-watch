@@ -13,7 +13,7 @@ const NOW: i64 = 1_000_000;
 
 struct World {
     dir: PathBuf,
-    conn: Connection,
+    conn: Db,
     reads: MockGitHost,
     writes: MockGitHost,
 }
@@ -54,7 +54,7 @@ impl World {
         Lock::get(&self.conn, KEY).unwrap()
     }
 
-    fn run<T>(&mut self, act: impl FnOnce(&LockPost, &mut Connection) -> T) -> T {
+    fn run<T>(&mut self, act: impl FnOnce(&LockPost, &mut Db) -> T) -> T {
         let state_dir = StateDir::new(&self.dir);
         let post = LockPost::new(&state_dir, &self.reads, &self.writes);
         act(&post, &mut self.conn)

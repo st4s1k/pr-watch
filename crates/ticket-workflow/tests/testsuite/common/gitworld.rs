@@ -268,11 +268,11 @@ pub fn keep_auto_push(s: &Sandbox, on: bool) {
 }
 
 fn seed_auto_push(s: &Sandbox, or: &str, on: bool) {
-    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
     let insert = format!(
         "INSERT OR {or} INTO switches (key, name, value) VALUES ('orders#167', 'auto_push', ?1)"
     );
-    db.execute(&insert, [on]).unwrap();
+    db.write(|tx| tx.exec(&insert, [on])).unwrap();
 }
 
 pub fn stage(s: &Sandbox, name: &str, text: &str) -> PathBuf {

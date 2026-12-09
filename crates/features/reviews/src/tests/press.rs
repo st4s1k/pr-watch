@@ -289,10 +289,12 @@ fn setup_stopped(w: &mut World) {
     w.running(ID);
     w.live(ID, Kind::Review, "idle", NOW - 900);
     w.conn
-        .execute(
-            &format!("UPDATE sessions SET claude = 'claude-abc' WHERE id = '{ID}'"),
-            [],
-        )
+        .write(|tx| {
+            tx.exec(
+                &format!("UPDATE sessions SET claude = 'claude-abc' WHERE id = '{ID}'"),
+                [],
+            )
+        })
         .unwrap();
     Settings::put(
         &w.state_dir(),
@@ -455,10 +457,12 @@ fn resume_when_no_worker_is_free_resumes_the_same_conversation_once_a_worker_fre
             .unwrap();
     });
     w.conn
-        .execute(
-            "UPDATE sessions SET state = 'ended' WHERE id = 'orders-302-review'",
-            [],
-        )
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended' WHERE id = 'orders-302-review'",
+                [],
+            )
+        })
         .unwrap();
 
     w.sessions
@@ -535,10 +539,12 @@ fn resume_when_queued_and_head_moves_starts_a_fresh_pass() {
             .unwrap();
     });
     w.conn
-        .execute(
-            "UPDATE sessions SET state = 'ended' WHERE id = 'orders-302-review'",
-            [],
-        )
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended' WHERE id = 'orders-302-review'",
+                [],
+            )
+        })
         .unwrap();
     w.picture(&Picture {
         key: KEY.into(),

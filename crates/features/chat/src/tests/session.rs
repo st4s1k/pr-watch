@@ -73,11 +73,11 @@ fn nothing() -> Offered<'static> {
 }
 
 trait SendNow {
-    fn send_now(&self, conn: &mut Connection, text: &str, now: i64) -> Result<(), Error>;
+    fn send_now(&self, conn: &mut Db, text: &str, now: i64) -> Result<(), Error>;
 }
 
 impl SendNow for ChatSession<'_> {
-    fn send_now(&self, conn: &mut Connection, text: &str, now: i64) -> Result<(), Error> {
+    fn send_now(&self, conn: &mut Db, text: &str, now: i64) -> Result<(), Error> {
         let (_, typing) = self.store(conn, text, &nothing(), now)?;
         self.type_after(conn, &typing, now)
     }
@@ -352,10 +352,12 @@ fn a_started_chat_whose_session_is_gone_stops_and_says_why_it_ended() {
 
 fn ended_as(w: &World, why: &str) {
     w.conn
-        .execute(
-            "UPDATE sessions SET state = 'ended', ended_why = ?2 WHERE id = ?1",
-            [MINE, why],
-        )
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended', ended_why = ?2 WHERE id = ?1",
+                [MINE, why],
+            )
+        })
         .unwrap();
 }
 
@@ -477,7 +479,9 @@ fn a_second_cut_of_the_same_order_names_both_reasons_and_does_not_start() {
 fn a_session_read_error_leaves_the_chat_started() {
     let mut w = World::new("read-error");
     w.live("chat", "working");
-    w.conn.execute("DROP TABLE sessions", []).unwrap();
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET kind = 'broken'", []))
+        .unwrap();
 
     swept(&mut w, &MockSessions::new(), NOW + 60);
 
@@ -549,10 +553,12 @@ fn flag<'a>(command: &'a [String], name: &str) -> Option<&'a str> {
 fn talked(w: &mut World) {
     let conversation = "7f1c2a9e-0000-4000-8000-000000000001";
     w.conn
-        .execute(
-            "UPDATE sessions SET claude = ?2 WHERE id = ?1",
-            [MINE, conversation],
-        )
+        .write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET claude = ?2 WHERE id = ?1",
+                [MINE, conversation],
+            )
+        })
         .unwrap();
     let folder = Origin::of(&w.state_dir, &w.conn, &w.chat).folder;
     let slug: String = folder
@@ -650,7 +656,7 @@ fn a_pick_while_working_waits_for_the_reply_and_a_message_meanwhile_goes_once_af
     talked(&mut w);
 
     w.conn
-        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE]))
         .unwrap();
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
@@ -685,7 +691,7 @@ fn a_pick_while_working_restarts_after_the_reply_and_sends_no_turn() {
     choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
     line(&mut w, "session", "Its check waits.");
     w.conn
-        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE]))
         .unwrap();
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
@@ -725,23 +731,23 @@ fn a_restart_found_late_in_a_check_round_has_the_time_it_ran() {
     talked(&mut w);
     choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
     w.conn
-        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE]))
         .unwrap();
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
     let state_dir = w.state_dir.clone();
-    let registry = prw_core::table::Registry::default();
+    let registry = prw_store::registry::Registry::default();
     let mut found = ();
     let mut round = Round {
         state_dir: &state_dir,
         conn: &mut w.conn,
         registry: &registry,
         now: NOW,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },
@@ -822,7 +828,7 @@ fn a_message_after_the_reply_ended_restarts_the_session_without_waiting_for_a_ch
     w.live("chat", "working");
     choose(&mut w, &MockSessions::new(), &MockPrograms::new(), "sonnet");
     w.conn
-        .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [MINE]))
         .unwrap();
     let started = Arc::new(Mutex::new(Vec::new()));
     let sessions = restarting(&w, &started);
@@ -1024,7 +1030,7 @@ fn a_step_a_live_session_did_not_take_reaches_the_next_session() {
     let said = w.said("status");
     assert_eq!(said.len(), 2, "{said:?}");
     w.conn
-        .execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [MINE])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [MINE]))
         .unwrap();
 
     let input = first_input_after_two_sweeps(&mut w);
@@ -1037,7 +1043,9 @@ fn a_step_a_live_session_did_not_take_reaches_the_next_session() {
 fn a_typing_that_fails_without_a_line_of_its_own_still_says_why() {
     let mut w = World::new("hostless");
     w.live("chat", "idle");
-    w.conn.execute("UPDATE sessions SET host = ''", []).unwrap();
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET host = ''", []))
+        .unwrap();
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let chat = w.chat.clone();
 

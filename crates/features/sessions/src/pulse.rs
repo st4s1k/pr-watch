@@ -12,7 +12,7 @@ use prw_core::{log, macwait};
 use prw_pr::engine::{OWNER_BEAT, PR, SESSION_BEAT};
 use prw_store::door;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::{clock, uncounted};
 use prw_usage::units;
@@ -87,7 +87,7 @@ pub enum Act {
 }
 
 pub struct Pulse<'a> {
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     state_dir: &'a StateDir,
     sessions: &'a dyn Sessions,
     programs: &'a dyn Programs,
@@ -98,7 +98,7 @@ pub struct Pulse<'a> {
 
 impl<'a> Pulse<'a> {
     pub fn new(
-        conn: &'a mut Connection,
+        conn: &'a mut Db,
         state_dir: &'a StateDir,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
@@ -121,7 +121,7 @@ impl<'a> Pulse<'a> {
         End::of(self.state_dir, self.sessions, self.programs, self.jira)
     }
 
-    fn told(conn: &Connection, session: &Record) -> Option<Told> {
+    fn told(conn: &Db, session: &Record) -> Option<Told> {
         let kept = keep::Keep::on(conn)
             .note_get(SIGN, session.id.as_str())
             .ok()
@@ -161,7 +161,7 @@ impl<'a> Pulse<'a> {
         }
     }
 
-    fn is_asking(conn: &Connection, id: &str) -> bool {
+    fn is_asking(conn: &Db, id: &str) -> bool {
         keep::Keep::on(conn)
             .note_get(crate::event::ASKING, id)
             .ok()
@@ -182,7 +182,7 @@ impl<'a> Pulse<'a> {
             })
     }
 
-    pub fn holds(conn: &Connection, session: &Record, now: i64) -> bool {
+    pub fn holds(conn: &Db, session: &Record, now: i64) -> bool {
         let logs = units::all_logs();
         let transcript = Self::log_of(&logs, session);
         let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
@@ -422,7 +422,7 @@ impl<'a> Pulse<'a> {
         }
     }
 
-    fn skill_tried(conn: &Connection, session: &Record) -> Option<usize> {
+    fn skill_tried(conn: &Db, session: &Record) -> Option<usize> {
         let note = keep::Keep::on(conn)
             .note_get(SKILL_TRY, session.id.as_str())
             .ok()

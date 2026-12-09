@@ -7,7 +7,8 @@ use crate::picture::Picture;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Expect, Limit, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Expect, Limit, Owner, StateDef, TableDef, Who};
+use prw_store::registry::Registry;
 
 states!(Pr {
     Draft,

@@ -40,11 +40,7 @@ fn ticket_key_roundtrips_json_and_sqlite() {
     assert!(serde_json::from_str::<TicketKey>("\"bad\"").is_err());
 
     let conn = rusqlite::Connection::open_in_memory().unwrap();
-    conn.execute("CREATE TABLE t (k TEXT NOT NULL)", [])
-        .unwrap();
-    conn.execute("INSERT INTO t (k) VALUES (?1)", [&key])
-        .unwrap();
-    let got: TicketKey = conn.query_row("SELECT k FROM t", [], |r| r.get(0)).unwrap();
+    let got: TicketKey = conn.query_row("SELECT ?1", [&key], |r| r.get(0)).unwrap();
     assert_eq!(got, key);
 }
 

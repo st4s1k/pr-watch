@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::*;
 
-fn setup(name: &str, auto_full: bool) -> (PathBuf, StateDir, Connection) {
+fn setup(name: &str, auto_full: bool) -> (PathBuf, StateDir, Db) {
     let path = std::env::temp_dir().join(format!("prw-autofix-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
@@ -25,7 +25,7 @@ fn write_top(dir: &StateDir, auto_full: bool) {
     .unwrap();
 }
 
-fn keep_work(conn: &mut Connection, key: &str) {
+fn keep_work(conn: &mut Db, key: &str) {
     Work {
         repo: "orders".into(),
         folder: String::new(),
@@ -35,7 +35,7 @@ fn keep_work(conn: &mut Connection, key: &str) {
     .unwrap();
 }
 
-fn put_open_pr(conn: &Connection, pr_key: &str, ticket: &str) {
+fn put_open_pr(conn: &Db, pr_key: &str, ticket: &str) {
     let picture = Picture {
         mine: true,
         ticket: ticket.parse().ok(),
@@ -46,7 +46,7 @@ fn put_open_pr(conn: &Connection, pr_key: &str, ticket: &str) {
         .unwrap();
 }
 
-fn switch_of(conn: &Connection, pr_key: &str, name: &str) -> Option<bool> {
+fn switch_of(conn: &Db, pr_key: &str, name: &str) -> Option<bool> {
     keep::Keep::on(conn).switch(pr_key, name).unwrap()
 }
 

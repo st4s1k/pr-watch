@@ -7,7 +7,7 @@ use prw_core::log;
 use prw_core::programs::Programs;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
@@ -107,7 +107,7 @@ impl<'a> SessionWords<'a> {
             .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))
     }
 
-    pub fn pass_head(conn: &Connection, key: &str, session: &str, now: i64) -> Option<String> {
+    pub fn pass_head(conn: &Db, key: &str, session: &str, now: i64) -> Option<String> {
         if session.is_empty() {
             return None;
         }
@@ -486,7 +486,7 @@ impl<'a> SessionWords<'a> {
         }
     }
 
-    fn stop_cause(conn: &Connection, key: &str, lock: &Lock) -> StopCause {
+    fn stop_cause(conn: &Db, key: &str, lock: &Lock) -> StopCause {
         lock.stop
             .or_else(|| PlanLimit::stopped_until(conn, key).map(|_| StopCause::UsageLimit))
             .unwrap_or(StopCause::Unknown)
@@ -544,12 +544,7 @@ impl<'a> SessionWords<'a> {
         let _ = Runs::clear(ctx.conn, &key, session);
     }
 
-    pub fn rebind_start(
-        conn: &mut Connection,
-        key: &str,
-        from: &str,
-        to: &str,
-    ) -> Result<(), Failure> {
+    pub fn rebind_start(conn: &mut Db, key: &str, from: &str, to: &str) -> Result<(), Failure> {
         if from == to {
             return Ok(());
         }

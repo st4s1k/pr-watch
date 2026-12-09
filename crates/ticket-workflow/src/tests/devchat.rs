@@ -108,10 +108,10 @@ fn selects_provider_from_app_chat_rule_and_hands_over_when_out_of_room() {
 
     let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"name": "pr-watch-dev"}), 10).unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from) VALUES ('sess-1', 'chat', '', '', '', 'sess-1', '', 10, 'working', '/tmp', 10, 'once', 'claude', '', 'sonnet', 'medium', '')",
         [],
-    )
+    ))
     .unwrap();
     Chat::set(&mut conn, &chat.id, Some("sess-1"), "running", "").unwrap();
 

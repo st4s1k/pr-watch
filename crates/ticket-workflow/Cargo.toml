@@ -30,7 +30,6 @@ prw-health.workspace = true
 prw-install.workspace = true
 prw-guard.workspace = true
 prw-jira.workspace = true
-rusqlite.workspace = true
 prw-pr.workspace = true
 prw-push.workspace = true
 prw-rebase.workspace = true
@@ -54,7 +53,6 @@ prw-activity.workspace = true
 prw-core.workspace = true
 prw-firstrun.workspace = true
 regex.workspace = true
-rusqlite.workspace = true
 testkit = { path = "../testkit" }
 serde_json.workspace = true
 vt100.workspace = true

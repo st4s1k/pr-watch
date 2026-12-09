@@ -116,12 +116,13 @@ impl Old {
         self.s.prw_with(&self.env(), "", &["install", "--switch"])
     }
 
-    pub fn db(&self) -> rusqlite::Connection {
-        rusqlite::Connection::open(self.state("pr-watch.db")).unwrap()
+    pub fn db(&self) -> prw_store::store::Db {
+        prw_store::store::open(&self.state("pr-watch.db")).unwrap()
     }
 
     pub fn memory(&self, key: &str) -> Option<String> {
         self.db()
+            .rx()
             .query_row("SELECT value FROM memory WHERE key = ?1", [key], |row| {
                 row.get(0)
             })

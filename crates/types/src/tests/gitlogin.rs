@@ -34,12 +34,6 @@ fn git_login_roundtrips_json_and_sqlite() {
     assert!(serde_json::from_str::<GitLogin>("\"a:b\"").is_err());
 
     let conn = rusqlite::Connection::open_in_memory().unwrap();
-    conn.execute("CREATE TABLE t (login TEXT NOT NULL)", [])
-        .unwrap();
-    conn.execute("INSERT INTO t (login) VALUES (?1)", [&login])
-        .unwrap();
-    let got: GitLogin = conn
-        .query_row("SELECT login FROM t", [], |r| r.get(0))
-        .unwrap();
+    let got: GitLogin = conn.query_row("SELECT ?1", [&login], |r| r.get(0)).unwrap();
     assert_eq!(got, login);
 }

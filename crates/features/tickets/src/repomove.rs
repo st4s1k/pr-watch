@@ -11,7 +11,7 @@ use prw_sessions::{
     options::{Job, Pass},
     record::Record,
 };
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::ticket::Ticket;
@@ -70,7 +70,7 @@ pub struct RepoMove<'a> {
 impl RepoMove<'_> {
     pub fn run(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         name: &str,
         how: &Restart,
@@ -104,11 +104,7 @@ impl RepoMove<'_> {
         Ok(line)
     }
 
-    fn renamed(
-        conn: &mut Connection,
-        session: &Record,
-        repo: &str,
-    ) -> Result<prw_types::SessionId, Error> {
+    fn renamed(conn: &mut Db, session: &Record, repo: &str) -> Result<prw_types::SessionId, Error> {
         let pr = session
             .pr
             .parse::<prw_types::prkey::PrKey>()

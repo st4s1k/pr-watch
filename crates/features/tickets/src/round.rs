@@ -1,8 +1,8 @@
 use crate::Error;
 use prw_core::cli::Cli;
-use prw_core::table::Registry;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 use crate::others::Others;
@@ -108,19 +108,14 @@ fn composed(questions: &[Value], marks: &[Value]) -> String {
 pub struct Round;
 
 impl Round {
-    pub fn keep(
-        conn: &mut Connection,
-        key: &str,
-        text: &str,
-        questions: &[Value],
-    ) -> Result<(), Error> {
+    pub fn keep(conn: &mut Db, key: &str, text: &str, questions: &[Value]) -> Result<(), Error> {
         let kept = kept_round(text, questions, &vec![Value::Null; questions.len()]);
         keep::Keep::on(conn)
             .note_put(ROUND, key, &kept)
             .map_err(Error::from)
     }
 
-    fn open(conn: &Connection, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
+    fn open(conn: &Db, key: &str) -> Option<(Vec<Value>, Vec<Value>)> {
         let kept: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(ROUND, key).ok().flatten()?)
                 .ok()?;
@@ -135,7 +130,7 @@ impl Round {
         Some((questions.clone(), marks))
     }
 
-    pub fn shown(conn: &Connection, key: &str) -> Option<Value> {
+    pub fn shown(conn: &Db, key: &str) -> Option<Value> {
         let (questions, marks) = Self::open(conn, key)?;
         let listed: Vec<Value> = questions
             .iter()
@@ -158,7 +153,7 @@ impl Round {
 
     pub fn press(
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         key: &str,
         asked: &[Value],

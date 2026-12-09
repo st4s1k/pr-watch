@@ -1,6 +1,6 @@
 use super::*;
 
-fn fall(conn: &Connection, now: i64, model: &str, effort: &str) -> Option<String> {
+fn fall(conn: &Db, now: i64, model: &str, effort: &str) -> Option<String> {
     Fable::fall_back(conn, now, model, effort)
 }
 

@@ -383,12 +383,14 @@ mod sessions_end_and_flow {
                 .any(|one| one["rule"] == "late")
         };
         assert!(late("2026-11-02T09:30:00Z"), "no session beats");
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let at = prw_types::clock::parse("2026-11-02T09:25:00Z").unwrap();
-        db.execute(
-            "INSERT INTO serve (name, value) VALUES ('note:ownerbeat:orders#182', ?1)",
-            [at.to_string()],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES ('note:ownerbeat:orders#182', ?1)",
+                [at.to_string()],
+            )
+        })
         .unwrap();
         assert!(
             !late("2026-11-02T09:30:00Z"),
@@ -465,7 +467,7 @@ mod session_events {
     use prw_core::session::Kind;
 
     use common::{flag, wait, World, CONFIG};
-    use rusqlite::params;
+    use prw_store::store::params;
     use serde_json::Value;
 
     const T0: &str = "2026-11-02T10:00:00Z";
@@ -721,11 +723,11 @@ mod session_events {
     }
 
     fn done(w: &World, job: &str, at: &str) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec(
         "INSERT INTO dones (key, job, outcome, at, taken) VALUES ('orders#121', ?1, 'staged', ?2, 1)",
         params![job, prw_types::clock::parse(at).unwrap()],
-    )
+    ))
     .unwrap();
     }
 
@@ -847,13 +849,14 @@ mod session_netstop {
     }
 
     fn notes(w: &World) -> i64 {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT count(*) FROM serve WHERE name LIKE '%netstop%'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT count(*) FROM serve WHERE name LIKE '%netstop%'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     fn note(w: &World) -> Option<String> {
@@ -916,12 +919,14 @@ mod session_netstop {
     fn a_session_that_does_not_hear_gets_no_go_on() {
         let w = told();
         idle_after(&w, C, ERROR);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let changed = db
-            .execute(
-                "UPDATE sessions SET kind = 'check' WHERE id = ?1",
-                [fix_id()],
-            )
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE sessions SET kind = 'check' WHERE id = ?1",
+                    [fix_id()],
+                )
+            })
             .unwrap();
         assert_eq!(changed, 1);
         check(&w, C, &answering());
@@ -1288,17 +1293,17 @@ mod session_now {
         let folder = w.folder("chat-0a1b2c3d");
         let flags = ["--ticket", "0a1b2c3d", "--folder", folder.to_str().unwrap()];
         let id: String = w.start("a", "chat", &flags)["id"].as_str().unwrap().into();
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec(
             "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES ('0a1b2c3d', 'Chat', '{}', ?1, 'started', 0, 0)",
             [&id],
-        )
+        ))
         .unwrap();
         for (n, (who, kind)) in thread.iter().enumerate() {
-            db.execute(
+            db.write(|tx| tx.exec(
                 "INSERT INTO chat_messages (chat, n, at, who, kind, text, fields) VALUES ('0a1b2c3d', ?1, 0, ?2, ?3, 't', '{}')",
-                rusqlite::params![i64::try_from(n).unwrap() + 1, who, kind],
-            )
+                prw_store::store::params![i64::try_from(n).unwrap() + 1, who, kind],
+            ))
             .unwrap();
         }
         id

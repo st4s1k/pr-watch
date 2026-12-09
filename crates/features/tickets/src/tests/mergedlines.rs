@@ -8,7 +8,7 @@ use prw_core::ticketboard::MockTicketBoard;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -17,7 +17,7 @@ use super::MergedLines;
 static RUN: AtomicU32 = AtomicU32::new(0);
 const NOW: i64 = 1_762_944_000;
 
-fn world(name: &str) -> (StateDir, Connection) {
+fn world(name: &str) -> (StateDir, Db) {
     let dir = std::env::temp_dir().join(format!(
         "prw-mergedlines-{}-{}-{name}",
         std::process::id(),
@@ -89,10 +89,10 @@ fn read(family: &[Value]) -> Value {
     })
 }
 
-fn set_prs(conn: &Connection, states: &[(u32, &str, bool)]) {
-    conn.execute("DELETE FROM pictures WHERE tbl = ?1", [PR])
+fn set_prs(conn: &Db, states: &[(u32, &str, bool)]) {
+    conn.write(|tx| tx.exec("DELETE FROM pictures WHERE tbl = ?1", [PR]))
         .unwrap();
-    conn.execute("DELETE FROM states WHERE tbl = ?1", [PR])
+    conn.write(|tx| tx.exec("DELETE FROM states WHERE tbl = ?1", [PR]))
         .unwrap();
     for (number, key, merged) in states {
         let pr_key = format!("orders#{number}");
@@ -106,10 +106,10 @@ fn set_prs(conn: &Connection, states: &[(u32, &str, bool)]) {
             .put_picture(PR, &pr_key, NOW, &serde_json::to_string(&picture).unwrap())
             .unwrap();
         let state = if *merged { "merged" } else { "open" };
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, ?3, 1, ?4, 'check', 'test')",
-            rusqlite::params![PR, pr_key, state, NOW - 60],
-        )
+            prw_store::store::params![PR, pr_key, state, NOW - 60],
+        ))
         .unwrap();
     }
 }

@@ -1,5 +1,5 @@
-use prw_core::table::Registry;
 use prw_pr::pr::Pr;
+use prw_store::registry::Registry;
 use serde_json::Value;
 
 use super::geometry::{Pt, Rect};

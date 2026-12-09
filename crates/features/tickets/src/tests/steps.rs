@@ -17,7 +17,7 @@ const T0: i64 = 1_762_074_000;
 struct World {
     path: PathBuf,
     dir: StateDir,
-    conn: Connection,
+    conn: Db,
     reg: Registry,
 }
 
@@ -231,7 +231,7 @@ fn a_tick_is_kept_and_follows_the_words() {
     Steps::tick(&world.conn, KEY, "Sign the form", true).unwrap();
     Steps::tick(&world.conn, KEY, "Tell support", true).unwrap();
     let again = store::open(&world.dir.db()).unwrap();
-    let ticked = |conn: &Connection| -> Vec<bool> {
+    let ticked = |conn: &Db| -> Vec<bool> {
         Steps::of(&world.dir, conn, KEY)
             .list
             .iter()
@@ -248,7 +248,7 @@ fn a_tick_is_kept_and_follows_the_words() {
     assert_eq!(ticked(&world.conn), [false, false, false]);
 }
 
-fn an_open_pr(conn: &Connection) {
+fn an_open_pr(conn: &Db) {
     let picture = prw_pr::picture::Picture {
         mine: true,
         author: "me".into(),

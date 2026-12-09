@@ -18,7 +18,7 @@ fn plan(window: bool, kind: Option<&str>) -> Plan {
     }
 }
 
-fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Connection)) -> Vec<String> {
+fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Db)) -> Vec<String> {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let dir = std::env::temp_dir().join(format!("prw-answer-{name}-{}", std::process::id()));
     std::fs::remove_dir_all(&dir).ok();
@@ -45,7 +45,7 @@ fn head_of(name: &str, read: Plan) -> String {
     lines_of(name, read, |_, _| {}).remove(0)
 }
 
-fn learned(conn: &Connection) {
+fn learned(conn: &Db) {
     for span in Span::ALL {
         keep::Keep::on(conn)
             .note_put("usage-per-point", span.name(), "2.0")

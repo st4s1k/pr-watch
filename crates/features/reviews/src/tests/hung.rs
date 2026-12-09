@@ -91,7 +91,7 @@ fn first_time_limit_stop_records_retry_and_second_stop_records_final() {
         pass.started(ctx, ID, false).unwrap();
     });
     w.conn
-        .execute("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID]))
         .unwrap();
     w.ctx(|state_dir, sessions, programs, ctx| {
         ctx.now = NOW + 4 * 3600;
@@ -147,7 +147,7 @@ fn any_stop_but_yours_is_tried_once() {
         Runs::moved(ctx, KEY, 6).unwrap();
     });
     w.conn
-        .execute("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID]))
         .unwrap();
     w.ctx(|state_dir, sessions, programs, ctx| {
         ctx.now = NOW + 60;
@@ -213,10 +213,10 @@ fn a_short_pass_is_not_tried_again() {
 #[test]
 fn a_pr_stopped_twice_waits() {
     use crate::act::{Act, RunParts};
-    use prw_core::check::{AutoBranch, AutoWork, Round};
     use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
     use prw_core::notifier::MockNotifier;
+    use prw_store::check::{AutoBranch, AutoWork, Round};
 
     let mut w = World::new("stopped-twice-waits");
     w.watched();
@@ -253,7 +253,7 @@ fn a_pr_stopped_twice_waits() {
         pass.started(ctx, ID, false).unwrap();
     });
     w.conn
-        .execute("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'working' WHERE id = ?1", [ID]))
         .unwrap();
     w.ctx(|state_dir, sessions, programs, ctx| {
         ctx.now = NOW + 60;

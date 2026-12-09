@@ -7,7 +7,7 @@ use std::path::Path;
 const KEY: &str = "orders#167";
 
 struct World {
-    conn: Connection,
+    conn: store::Db,
     reg: Registry,
 }
 

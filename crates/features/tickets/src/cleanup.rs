@@ -7,7 +7,7 @@ use prw_core::git::{Files, Git};
 use prw_core::{log, GitError, HostError};
 use prw_sessions::record::Record;
 use prw_store::checkouts;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::Value;
@@ -32,7 +32,7 @@ pub struct Cleanup<'a> {
 }
 
 impl Cleanup<'_> {
-    pub fn run(&self, conn: &mut Connection, rows: &[&Value]) -> Vec<String> {
+    pub fn run(&self, conn: &mut Db, rows: &[&Value]) -> Vec<String> {
         let steps = Ticket::with_steps(conn, rows);
         let prs = Pr::by_ticket(conn);
         let live = Record::live(conn).unwrap_or_default();

@@ -130,10 +130,10 @@ fn snapshot(old: &Old) -> BTreeMap<String, String> {
 }
 
 fn names(old: &Old, sql: &str) -> Vec<String> {
-    let db = old.db();
-    let mut query = db.prepare(sql).unwrap();
-    let rows = query.query_map([], |row| row.get::<_, String>(0)).unwrap();
-    rows.map(Result::unwrap).collect()
+    old.db()
+        .rx()
+        .query_map(sql, [], |row| row.get::<_, String>(0))
+        .unwrap()
 }
 
 fn merges(old: &Old) -> usize {
@@ -284,6 +284,7 @@ fn the_switch_takes_over_from_the_old_app_once() {
     );
     assert_eq!(
         old.db()
+            .rx()
             .query_row("SELECT COUNT(*) FROM sessions", [], |row| row
                 .get::<_, i64>(0))
             .unwrap(),

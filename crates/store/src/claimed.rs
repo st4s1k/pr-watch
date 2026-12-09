@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::keep;
-use crate::store::Connection;
+use crate::keep::Keep;
+use crate::store::{AsRx, Db};
 use prw_types::claim::Claim;
 use prw_types::failure::{usage, Failure};
 use prw_types::ticketkey::TicketKey;
@@ -136,22 +136,46 @@ impl Stories {
     }
 }
 
-pub struct Claims<'a>(pub &'a Connection);
+struct PlaceFound {
+    place: Option<(Option<TicketKey>, Option<String>)>,
+    backfill: Option<String>,
+}
+
+pub struct Claims<'a>(pub &'a Db);
 
 impl Claims<'_> {
-    pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
-        let index = Stories::of(read).encode()?;
-        keep::Keep::on(self.0).serve_put_all(&[(STORIES, &index), (READ, &read.to_string())])
+    pub fn held_in(conn: &impl AsRx, key: &TicketKey) -> Option<String> {
+        let claimed = [Some(key.clone()), Self::story_of_in(conn, key)]
+            .into_iter()
+            .flatten()
+            .find(|claimed| Self::kept_in(conn, claimed).is_some())?;
+        let claim = Self::kept_in(conn, &claimed)?;
+        Some(format!(
+            "{claimed} is claimed by {} since {}: PR Watch's session stops here",
+            claim.name(),
+            claim.at
+        ))
     }
 
-    pub fn read(&self) -> Option<Value> {
-        serde_json::from_str(&keep::Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
+    fn kept_in(conn: &impl AsRx, key: &TicketKey) -> Option<Claim> {
+        let note =
+            serde_json::from_str(&Keep::on(conn).note_get(NOTE, key.as_str()).ok().flatten()?);
+        note.ok().map(|note| Claim::read(&note))
     }
 
-    fn place_of(&self, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
-        let kept = keep::Keep::on(self.0).serve_get(STORIES).ok().flatten();
-        if let Some(Ok(places)) = kept.as_deref().map(serde_json::from_str::<Vec<Place>>) {
-            return places
+    fn story_of_in(conn: &impl AsRx, key: &TicketKey) -> Option<TicketKey> {
+        Self::place_in(conn, key).place?.0
+    }
+
+    fn place_in(conn: &impl AsRx, key: &TicketKey) -> PlaceFound {
+        if let Some(Ok(places)) = Keep::on(conn)
+            .serve_get(STORIES)
+            .ok()
+            .flatten()
+            .as_deref()
+            .map(serde_json::from_str::<Vec<Place>>)
+        {
+            let found = places
                 .into_iter()
                 .find(|place| place.0.as_str() == key.as_str())
                 .map(|place| {
@@ -160,28 +184,53 @@ impl Claims<'_> {
                         place.2.map(Text::into_owned),
                     )
                 });
+            return PlaceFound {
+                place: found,
+                backfill: None,
+            };
         }
-        let stories = Stories::of(&self.read()?);
-        if let Ok(index) = stories.encode() {
-            let _ = keep::Keep::on(self.0).serve_put(STORIES, &index);
-        }
-        stories
+        let Some(read) = Keep::on(conn)
+            .serve_get(READ)
+            .ok()
+            .flatten()
+            .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+        else {
+            return PlaceFound {
+                place: None,
+                backfill: None,
+            };
+        };
+        let stories = Stories::of(&read);
+        let backfill = stories.encode().ok();
+        let place = stories
             .remove(key.as_str())
-            .map(|(story, label)| (story.and_then(|s| s.parse().ok()), label))
+            .map(|(story, label)| (story.and_then(|s| s.parse().ok()), label));
+        PlaceFound { place, backfill }
+    }
+
+    pub fn keep_read(&self, read: &Value) -> Result<(), Failure> {
+        let index = Stories::of(read).encode()?;
+        Keep::on(self.0).serve_put_all(&[(STORIES, &index), (READ, &read.to_string())])
+    }
+
+    pub fn read(&self) -> Option<Value> {
+        serde_json::from_str(&Keep::on(self.0).serve_get(READ).ok().flatten()?).ok()
+    }
+
+    fn place_of(&self, key: &TicketKey) -> Option<(Option<TicketKey>, Option<String>)> {
+        let found = Self::place_in(self.0, key);
+        if let Some(index) = found.backfill {
+            let _ = Keep::on(self.0).serve_put(STORIES, &index);
+        }
+        found.place
     }
 
     pub fn kept(&self, key: &TicketKey) -> Option<Claim> {
-        let note = serde_json::from_str(
-            &keep::Keep::on(self.0)
-                .note_get(NOTE, key.as_str())
-                .ok()
-                .flatten()?,
-        );
-        note.ok().map(|note| Claim::read(&note))
+        Self::kept_in(self.0, key)
     }
 
     pub fn all(&self) -> Result<Vec<(TicketKey, Claim)>, Failure> {
-        let mut found: Vec<(TicketKey, Claim)> = keep::Keep::on(self.0)
+        let mut found: Vec<(TicketKey, Claim)> = Keep::on(self.0)
             .notes(NOTE)?
             .into_iter()
             .filter_map(|(key, text)| {

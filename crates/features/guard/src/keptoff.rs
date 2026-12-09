@@ -7,7 +7,7 @@ pub(crate) struct KeptOff {
     line: &'static str,
 }
 
-const STEPS: [KeptOff; 13] = [
+const STEPS: [KeptOff; 14] = [
     KeptOff {
         step: "cd",
         line: "cd stays off. Put the full path in the command, or run git on a folder of your session with \
@@ -65,6 +65,10 @@ const STEPS: [KeptOff; 13] = [
     KeptOff {
         step: "mkdir",
         line: "mkdir stays off. The Write tool makes the parent folders of the file it writes",
+    },
+    KeptOff {
+        step: "sqlite3",
+        line: "sqlite3 stays off. Ask PR Watch through its tools instead of touching pr-watch.db",
     },
 ];
 

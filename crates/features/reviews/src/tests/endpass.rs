@@ -5,10 +5,10 @@ use prw_core::githost::{Facts, HostReview, Why};
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -151,7 +151,7 @@ const NOW: i64 = 1_000_000;
 
 struct World {
     dir: PathBuf,
-    conn: Connection,
+    conn: Db,
     reg: Registry,
     reads: MockGitHost,
     writes: MockGitHost,
@@ -293,11 +293,11 @@ impl World {
             state_dir: &state_dir,
             reg: &self.reg,
             now: NOW,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },
@@ -566,11 +566,11 @@ fn resume_finishes_stuck_end_pass_without_me_in_config() {
         state_dir: &state_dir,
         reg: &w.reg,
         now: NOW + ABANDONED + 10,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

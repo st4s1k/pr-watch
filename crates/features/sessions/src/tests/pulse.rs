@@ -15,7 +15,7 @@ const MINUTE: i64 = 60;
 
 struct World {
     dir: StateDir,
-    conn: Connection,
+    conn: Db,
 }
 
 impl Drop for World {
@@ -70,7 +70,7 @@ fn on(w: &mut World, (id, kind): (&str, Kind), (pr, key): (&str, &str)) -> Recor
 }
 
 fn finding(w: &mut World, pr: &str, id: &str, events: &[ItemEvent]) {
-    let mut reg = prw_core::table::Registry::default();
+    let mut reg = prw_store::registry::Registry::default();
     prw_pr::register(&mut reg);
     keep::Keep::on(&w.conn).put_item(pr, id, "finding").unwrap();
     for event in events {
@@ -540,10 +540,10 @@ fn a_wait_on_pr_watch_is_no_wait_and_a_wait_for_a_person_is() {
 fn pass(w: &mut World, id: &str, step: Option<usize>, mine: bool) {
     let pr = "acme-orders#171";
     w.conn
-        .execute(
+        .write(|tx| tx.exec(
             "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('pass', ?1, 'running', 1, ?2, 'app', 'x')",
-            rusqlite::params![pr, T0],
-        )
+            prw_store::store::params![pr, T0],
+        ))
         .unwrap();
     keep::Keep::on(&w.conn)
         .note_put(prw_pr::engine::PASS_SESSION, pr, id)
@@ -797,7 +797,9 @@ fn a_review_with_no_picture_is_not_private_and_ends_with_end_pass() {
     working(&mut w, "review-1", Kind::Review);
     stopped(&mut w, "review-1", T0);
     pass(&mut w, "review-1", Some(3), false);
-    w.conn.execute("DELETE FROM pictures", []).unwrap();
+    w.conn
+        .write(|tx| tx.exec("DELETE FROM pictures", []))
+        .unwrap();
     let acts = look_at(&mut w, T0 + 2 * MINUTE);
     assert_eq!(
         items_of(&acts),
@@ -851,7 +853,7 @@ fn an_unknown_skill_starts_the_session_again_once_and_the_second_ends_it_for_goo
 
 fn pass_ended(w: &mut World) {
     w.conn
-        .execute("UPDATE states SET state = 'ended' WHERE tbl = 'pass'", [])
+        .write(|tx| tx.exec("UPDATE states SET state = 'ended' WHERE tbl = 'pass'", []))
         .unwrap();
 }
 

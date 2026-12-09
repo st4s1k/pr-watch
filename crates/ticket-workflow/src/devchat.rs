@@ -16,7 +16,7 @@ use prw_core::sessions::Sessions;
 use prw_sessions::record::Record;
 use prw_sessions::Session;
 use prw_store::chat::Chat;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
@@ -156,7 +156,7 @@ impl DevChatApi {
 
     pub fn prepare_for(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         chat_id: Option<&str>,
         claude_has_room: bool,
         agy_has_room: bool,
@@ -207,13 +207,7 @@ impl DevChatApi {
         out
     }
 
-    fn route_post(
-        &self,
-        conn: &mut Connection,
-        path: &str,
-        body: &Value,
-        active: Cli,
-    ) -> (u16, Value) {
+    fn route_post(&self, conn: &mut Db, path: &str, body: &Value, active: Cli) -> (u16, Value) {
         self.configure_program();
         let sessions = SessionHost::new(&self.dev_state_dir);
         let first = DevChat::first_words_for(&self.checkout, &self.dev_home, active);

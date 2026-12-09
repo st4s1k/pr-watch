@@ -4,7 +4,7 @@ use crate::tell::{Tell, TOLD};
 use crate::Error;
 use prw_core::sessions::Sessions;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 pub struct Sender<'a> {
@@ -39,7 +39,7 @@ impl<'a> Sender<'a> {
 
     pub fn once(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         now: i64,
         session: &Record,
         key: &str,

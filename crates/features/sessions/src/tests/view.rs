@@ -2,7 +2,7 @@ use super::*;
 use prw_core::sessions::MockSessions;
 use prw_store::store;
 
-fn world(name: &str) -> Connection {
+fn world(name: &str) -> Db {
     let dir = std::env::temp_dir().join(format!("prw-view-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

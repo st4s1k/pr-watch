@@ -301,11 +301,13 @@ pub fn thread_quiet() -> Value {
 pub fn ticket_session(s: &testkit::Sandbox, ticket: &str) {
     let run = s.prw(&["state", "list", "pr", "--json"]);
     assert_eq!(run.code, 0, "{}", run.err);
-    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-    db.execute(
-        "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+    db.write(|tx| {
+        tx.exec(
+            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
          VALUES (?1, 'plan', ?2, '', '', '', '', 1, 'ended')",
-        [session_id(Kind::Plan, ticket, "", ""), ticket],
-    )
+            [session_id(Kind::Plan, ticket, "", ""), ticket],
+        )
+    })
     .unwrap();
 }

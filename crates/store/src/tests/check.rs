@@ -6,7 +6,7 @@ fn the_steps_of_a_place_run_in_the_order_they_registered_and_no_other_place_runs
     registry.add_step(Place::After, |round| round.now = round.now * 10 + 1);
     registry.add_step(Place::Before, |round| round.now = -1);
     registry.add_step(Place::After, |round| round.now = round.now * 10 + 2);
-    let mut conn = Connection::open_in_memory().unwrap();
+    let mut conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
     let mut round = Round {
         state_dir: &StateDir::new("."),
         conn: &mut conn,
@@ -37,7 +37,7 @@ fn a_repo_this_check_could_not_read_is_not_read_well() {
         me: "me".parse().ok(),
         folder: String::new(),
     };
-    let mut conn = Connection::open_in_memory().unwrap();
+    let mut conn = crate::store::open(std::path::Path::new(":memory:")).unwrap();
     let round = Round {
         state_dir: &StateDir::new("."),
         conn: &mut conn,

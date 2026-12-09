@@ -10,7 +10,6 @@ use prw_core::programs::Programs;
 use prw_core::reach::says_network;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::table::Registry;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_pr::check::JiraStep;
@@ -19,7 +18,8 @@ use prw_sessions::keys::Keys;
 use prw_sessions::launch::Launcher;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -61,7 +61,7 @@ pub struct Check<'a> {
 }
 
 impl Check<'_> {
-    fn failed_read(&self, conn: &mut Connection, fail: &Fail, began: Instant) -> JiraStep {
+    fn failed_read(&self, conn: &mut Db, fail: &Fail, began: Instant) -> JiraStep {
         let Self { state_dir, now, .. } = *self;
         let mut data = Read::kept(conn);
         data["failedAt"] = Value::String(clock::stamp(now));
@@ -81,7 +81,7 @@ impl Check<'_> {
         }
     }
 
-    pub fn run(&self, reg: &Registry, conn: &mut Connection, board: &dyn TicketBoard) -> JiraStep {
+    pub fn run(&self, reg: &Registry, conn: &mut Db, board: &dyn TicketBoard) -> JiraStep {
         let Self {
             state_dir,
             sessions,
@@ -240,7 +240,7 @@ impl Check<'_> {
         }
     }
 
-    fn handover_limited(conn: &mut Connection, launcher: &Launcher, now: i64) -> Vec<String> {
+    fn handover_limited(conn: &mut Db, launcher: &Launcher, now: i64) -> Vec<String> {
         let mut lines = Vec::new();
         let live: Vec<Record> = Record::live(conn)
             .unwrap_or_default()
@@ -270,7 +270,7 @@ impl Check<'_> {
         lines
     }
 
-    pub fn opened(&self, conn: &mut Connection, board: &dyn TicketBoard) {
+    pub fn opened(&self, conn: &mut Db, board: &dyn TicketBoard) {
         let now = self.now;
         let kept = Read::kept(conn);
         let young = kept["at"]
@@ -283,7 +283,7 @@ impl Check<'_> {
         }
     }
 
-    pub fn read_now(&self, conn: &mut Connection, board: &dyn TicketBoard) {
+    pub fn read_now(&self, conn: &mut Db, board: &dyn TicketBoard) {
         let Self { state_dir, now, .. } = *self;
         let began = clock::begin();
         if board.check_login().is_ok() {

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode, size};
 use tokio::io::{split, AsyncWriteExt};
-use tokio::sync::mpsc::unbounded_channel;
+use tokio::sync::mpsc::channel;
 
 use super::endpoint::Connector;
 use super::frame::{Frame, Kind};
@@ -71,7 +71,7 @@ impl<'a> Attach<'a> {
             .map_err(broken)?;
         let (mut from, mut to) = split(conn);
 
-        let (up, mut outgoing) = unbounded_channel::<Frame>();
+        let (up, mut outgoing) = channel::<Frame>(256);
         let writing = tokio::spawn(async move {
             while let Some(frame) = outgoing.recv().await {
                 if to.write_all(&frame.bytes()).await.is_err() {
@@ -87,11 +87,12 @@ impl<'a> Attach<'a> {
                 let typed = &chunk[..n];
                 let detach = typed.contains(&DETACH_KEY);
                 let before = typed.split(|key| *key == DETACH_KEY).next().unwrap_or(&[]);
-                if !before.is_empty() && keys.send(Frame::new(Kind::Keys, before)).is_err() {
+                if !before.is_empty() && keys.blocking_send(Frame::new(Kind::Keys, before)).is_err()
+                {
                     break;
                 }
                 if n == 0 || detach {
-                    let _ = keys.send(Frame::new(Kind::Detach, Vec::new()));
+                    let _ = keys.blocking_send(Frame::new(Kind::Detach, Vec::new()));
                     break;
                 }
             }
@@ -103,7 +104,11 @@ impl<'a> Attach<'a> {
                 match size() {
                     Ok(now) if now != last => {
                         last = now;
-                        if up.send(Frame::size(Kind::Resize, now.0, now.1)).is_err() {
+                        if up
+                            .send(Frame::size(Kind::Resize, now.0, now.1))
+                            .await
+                            .is_err()
+                        {
                             break;
                         }
                     }

@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::keep;
-use crate::store::Connection;
+use crate::store::{AsRx, Db};
 use crate::CheckoutsError;
 use prw_core::git::{said, Failed, Files, Git};
 use prw_core::githost::GitHost;
@@ -325,7 +325,7 @@ impl Refused {
         format!("{}\t{}\t{}", self.count, self.since, self.why)
     }
 
-    pub fn count(conn: &mut Connection, key: &str, why: &str, now: i64) {
+    pub fn count(conn: &mut Db, key: &str, why: &str, now: i64) {
         let before = keep::Keep::on(conn)
             .note_get(REFUSED, key)
             .ok()
@@ -340,13 +340,12 @@ impl Refused {
         let _ = keep::Keep::on(conn).note_put(REFUSED, key, &kept.note());
     }
 
-    pub fn clear(conn: &mut Connection, key: &str) {
+    pub fn clear(conn: &mut Db, key: &str) {
         let _ = keep::Keep::on(conn).note_del(REFUSED, key);
     }
 
-    pub fn listed(conn: &Connection) -> Vec<(String, Refused)> {
-        keep::Keep::on(conn)
-            .notes(REFUSED)
+    pub fn listed(conn: &impl AsRx) -> Vec<(String, Refused)> {
+        keep::notes_rx(conn, REFUSED)
             .unwrap_or_default()
             .into_iter()
             .filter_map(|(key, note)| Some((key, Refused::read(&note)?)))

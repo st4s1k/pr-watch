@@ -1,10 +1,12 @@
 use std::collections::HashSet;
 
-use prw_core::table::{Expect, Registry};
+use prw_core::table::Expect;
+
 use prw_store::door::{self, MoveRow};
 use prw_store::keep;
+use prw_store::registry::Registry;
 use prw_store::store;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -36,19 +38,19 @@ pub(crate) struct Missed<'a> {
 }
 
 impl Missed<'_> {
-    fn picture(conn: &Connection, tbl: &str, key: &str) -> Option<Value> {
+    fn picture(conn: &Db, tbl: &str, key: &str) -> Option<Value> {
         let facts = keep::Keep::on(conn).picture(tbl, key).ok().flatten()?;
         serde_json::from_str(&facts).ok()
     }
 
-    fn ticket_of(conn: &Connection, tbl: &str, key: &str) -> Option<String> {
+    fn ticket_of(conn: &Db, tbl: &str, key: &str) -> Option<String> {
         let ticket = Self::picture(conn, tbl, key)?["ticket"]
             .as_str()?
             .to_string();
         (!ticket.is_empty()).then_some(ticket)
     }
 
-    fn sibling_open(conn: &Connection, tbl: &str, key: &str, ticket: &str) -> bool {
+    fn sibling_open(conn: &Db, tbl: &str, key: &str, ticket: &str) -> bool {
         keep::Keep::on(conn)
             .picture_keys(tbl)
             .unwrap_or_default()

@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
@@ -17,14 +17,14 @@ pub struct Hold {
 }
 
 impl Hold {
-    pub fn kept(conn: &Connection, key: &str) -> Result<Vec<Hold>, Failure> {
+    pub fn kept(conn: &Db, key: &str) -> Result<Vec<Hold>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(KIND, key)?
             .and_then(|text| serde_json::from_str(&text).ok())
             .unwrap_or_default())
     }
 
-    pub fn put(conn: &mut Connection, key: &str, mut holds: Vec<Hold>) -> Result<(), Failure> {
+    pub fn put(conn: &mut Db, key: &str, mut holds: Vec<Hold>) -> Result<(), Failure> {
         let before = Self::kept(conn, key)?;
         for hold in &mut holds {
             if let Some(old) = before.iter().find(|old| old.reason == hold.reason) {
@@ -44,7 +44,7 @@ impl Hold {
         )
     }
 
-    pub fn clear(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn clear(conn: &mut Db, key: &str) -> Result<(), Failure> {
         Self::put(conn, key, Vec::new())
     }
 

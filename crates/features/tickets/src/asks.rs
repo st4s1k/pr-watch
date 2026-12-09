@@ -1,7 +1,6 @@
 use crate::AsksError;
 use prw_store::chat::{Chat, ENDED};
-use prw_store::store::{self, Connection};
-use rusqlite::params;
+use prw_store::store::{params, AsRx, Db};
 use serde_json::{json, Value};
 use std::fmt::Write as _;
 
@@ -29,27 +28,26 @@ impl Asks {
             .join(" ")
     }
 
-    pub fn all(conn: &Connection) -> Vec<Value> {
-        let Ok(mut query) = conn.prepare("SELECT data FROM ticket_asks ORDER BY rowid") else {
-            return Vec::new();
-        };
-        query
-            .query_map([], |row| row.get::<_, String>(0))
+    pub fn all(conn: &impl AsRx) -> Vec<Value> {
+        conn.as_rx()
+            .query_map("SELECT data FROM ticket_asks ORDER BY rowid", [], |row| {
+                row.get::<_, String>(0)
+            })
             .map(|rows| {
-                rows.flatten()
+                rows.into_iter()
                     .filter_map(|data| serde_json::from_str(&data).ok())
                     .collect()
             })
             .unwrap_or_default()
     }
 
-    pub fn get(conn: &Connection, id: &str) -> Option<Value> {
+    pub fn get(conn: &impl AsRx, id: &str) -> Option<Value> {
         Self::all(conn).into_iter().find(|one| one["id"] == id)
     }
 
-    fn put(conn: &mut Connection, ask: &Value) -> Result<(), AsksError> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    fn put(conn: &mut Db, ask: &Value) -> Result<(), AsksError> {
+        conn.write(|tx| {
+            tx.exec(
                 "INSERT INTO ticket_asks (id, data) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET data = ?2",
                 params![ask["id"].as_str().unwrap_or(""), ask.to_string()],
             )
@@ -57,7 +55,7 @@ impl Asks {
         Ok(())
     }
 
-    pub fn reads(conn: &Connection, ask: &Value) -> Value {
+    pub fn reads(conn: &impl AsRx, ask: &Value) -> Value {
         let mut ask = ask.clone();
         if ask["state"] == "chat" {
             let ended = Chat::get(conn, ask["chat"].as_str().unwrap_or(""))
@@ -73,7 +71,7 @@ impl Asks {
         Self::LIVE.contains(&ask["state"].as_str().unwrap_or(""))
     }
 
-    pub fn listed(conn: &Connection) -> Vec<Value> {
+    pub fn listed(conn: &impl AsRx) -> Vec<Value> {
         Self::all(conn)
             .iter()
             .map(|one| Self::reads(conn, one))
@@ -81,7 +79,7 @@ impl Asks {
             .collect()
     }
 
-    pub fn waiting_for(conn: &Connection, key: &str) -> Option<Value> {
+    pub fn waiting_for(conn: &impl AsRx, key: &str) -> Option<Value> {
         Self::all(conn)
             .iter()
             .map(|one| Self::reads(conn, one))
@@ -89,7 +87,7 @@ impl Asks {
     }
 
     pub fn ask(
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         story: &str,
         what: &str,
@@ -122,7 +120,7 @@ impl Asks {
     }
 
     pub fn edit(
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &str,
         only: &[&str],
         change: impl FnOnce(&mut Value),
@@ -136,7 +134,7 @@ impl Asks {
         Some(found)
     }
 
-    pub fn dismiss(conn: &mut Connection, id: &str) -> Option<Value> {
+    pub fn dismiss(conn: &mut Db, id: &str) -> Option<Value> {
         Self::edit(conn, id, &["created"], |one| one["hidden"] = json!(true)).or_else(|| {
             Self::edit(conn, id, &Self::LIVE, |one| {
                 one["state"] = json!("not needed");
@@ -145,7 +143,7 @@ impl Asks {
     }
 
     pub fn withdraw(
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &str,
         story: &str,
         why: &str,
@@ -170,7 +168,7 @@ impl Asks {
         .ok_or_else(|| AsksError::NoAsk(id.to_string()))
     }
 
-    pub fn waiting(conn: &Connection, story: &str) -> String {
+    pub fn waiting(conn: &impl AsRx, story: &str) -> String {
         let lines: Vec<String> = Self::listed(conn)
             .iter()
             .filter(|one| one["story"] == story && Self::live(one))
@@ -189,7 +187,7 @@ impl Asks {
         }
     }
 
-    pub fn needed(conn: &Connection, key: &str) -> Option<String> {
+    pub fn needed(conn: &impl AsRx, key: &str) -> Option<String> {
         Self::waiting_for(conn, key).and_then(|one| one["what"].as_str().map(String::from))
     }
 }

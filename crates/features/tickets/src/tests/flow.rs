@@ -8,10 +8,10 @@ mod reads {
     use prw_core::sessions::MockSessions;
     use prw_core::state::table_of;
     use prw_store::door::Call;
-    use prw_store::store::Connection;
+    use prw_store::store::Db;
     use serde_json::json;
 
-    fn go(conn: &mut Connection, reg: &Registry, key: &str, events: &[&str]) {
+    fn go(conn: &mut Db, reg: &Registry, key: &str, events: &[&str]) {
         for event in events {
             Call {
                 tbl: TABLE,
@@ -73,9 +73,8 @@ mod reads {
             reg: &reg,
             now: 1_000_000,
         };
-        let step =
-            |conn: &Connection, key: &str| Ticket::of(conn, key).kept_state().map(String::from);
-        let read = |conn: &mut Connection, mine: bool| {
+        let step = |conn: &Db, key: &str| Ticket::of(conn, key).kept_state().map(String::from);
+        let read = |conn: &mut Db, mine: bool| {
             let rows = [row("API-6205", mine)];
             let refs: Vec<&Value> = rows.iter().collect();
             flow.pass(conn, &refs, false)

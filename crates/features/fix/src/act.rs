@@ -1,4 +1,3 @@
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -22,6 +21,7 @@ use prw_sessions::options::{Job, Pass};
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
+use prw_store::check::Round;
 use prw_store::checkouts::{FIX_STARTED as STARTED, FIX_STOPPED};
 use prw_store::door::{self, Kept};
 use prw_store::keep;

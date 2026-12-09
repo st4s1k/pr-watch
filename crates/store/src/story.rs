@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use serde_json::{json, Value};
 
-use crate::store::Connection;
+use crate::store::Db;
 use crate::{claimed, keep};
 use prw_types::clock;
 use prw_types::ticketkey::TicketKey;
@@ -21,7 +21,7 @@ pub struct Decision<'a> {
 }
 
 impl Story {
-    pub fn of(conn: &Connection, ticket: &TicketKey) -> Self {
+    pub fn of(conn: &Db, ticket: &TicketKey) -> Self {
         Story {
             key: claimed::Claims(conn)
                 .story_of(ticket)
@@ -33,7 +33,7 @@ impl Story {
         Story { key }
     }
 
-    pub fn decisions(&self, conn: &Connection) -> Vec<Value> {
+    pub fn decisions(&self, conn: &Db) -> Vec<Value> {
         keep::Keep::on(conn)
             .note_get(DECISIONS, self.key.as_str())
             .ok()
@@ -42,7 +42,7 @@ impl Story {
             .unwrap_or_default()
     }
 
-    pub fn standing(&self, conn: &Connection) -> Vec<Value> {
+    pub fn standing(&self, conn: &Db) -> Vec<Value> {
         let found = self.decisions(conn);
         let settled: HashSet<String> = found
             .iter()
@@ -69,7 +69,7 @@ impl Story {
         cut.join(" ").trim_end_matches(['.', '!', '?']).to_string()
     }
 
-    pub fn lines(&self, conn: &Connection) -> Vec<String> {
+    pub fn lines(&self, conn: &Db) -> Vec<String> {
         let mut said = Vec::new();
         for one in &self.standing(conn) {
             let text = one["text"].as_str().unwrap_or("");
@@ -93,7 +93,7 @@ impl Story {
 
     pub fn decide(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         said: &Decision,
         now: i64,
     ) -> Result<(), prw_types::failure::Failure> {

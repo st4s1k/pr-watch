@@ -1,4 +1,4 @@
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use serde_json::{json, Value};
 
 pub(crate) fn words(said: &str) -> Value {
@@ -17,11 +17,11 @@ pub(crate) fn doc(nodes: &[Value]) -> Value {
     json!({"type": "doc", "version": 1, "content": nodes})
 }
 
-pub(crate) fn memory() -> Connection {
+pub(crate) fn memory() -> Db {
     store::open(std::path::Path::new(":memory:")).expect("a store")
 }
 
-pub(crate) fn kept(conn: &Connection) -> Vec<String> {
+pub(crate) fn kept(conn: &Db) -> Vec<String> {
     prw_store::keep::Keep::on(conn)
         .notes(crate::OWN)
         .expect("the notes")

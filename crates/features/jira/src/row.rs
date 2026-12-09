@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::settings::Repo;
 use serde_json::Value;
@@ -15,7 +15,7 @@ const HEADING: &str = "Pull requests";
 
 pub(crate) struct Row<'a> {
     board: &'a dyn TicketBoard,
-    conn: &'a Connection,
+    conn: &'a Db,
     key: &'a str,
     pr: &'a str,
     pull: Option<(String, prw_types::PrNumber)>,

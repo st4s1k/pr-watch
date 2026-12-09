@@ -7,11 +7,11 @@ fn an_errors_line_says_since_when_it_came_back() {
     let now = clock::now();
     let back = now - 2 * clock::DAY;
     let conn = store::open(&state_dir.db()).unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO errors (id, key, source, severity, message, reporter, count, first_seen, last_seen, came_back_at) \
          VALUES ('e1', 'k', 'usage', 'warning', 'A read failed', 'prw', 2, ?1, ?2, ?3)",
         [now - 26 * clock::DAY, now, back],
-    )
+    ))
     .unwrap();
     let found = Local {
         state_dir: &state_dir,

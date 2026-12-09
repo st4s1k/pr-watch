@@ -4,8 +4,7 @@ use prw_core::sessions::Sessions;
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use prw_store::chat::Chat;
-use prw_store::store::{self, Connection};
-use rusqlite::{params, OptionalExtension, Row};
+use prw_store::store::{params, AsRx, Db, Row, SqlResult};
 
 const NO_ANSWER: i64 = 10 * 60;
 
@@ -26,7 +25,7 @@ pub struct Ask {
 }
 
 impl Ask {
-    fn of_row(row: &Row) -> rusqlite::Result<Ask> {
+    fn of_row(row: &Row) -> SqlResult<Ask> {
         Ok(Ask {
             chat: row.get(0)?,
             session: row.get(1)?,
@@ -41,33 +40,31 @@ impl Ask {
         text.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
-    pub fn open(conn: &Connection, chat: &str, session: &str) -> Option<Ask> {
-        conn.query_row(
-            "SELECT chat, session, n, at, text, state FROM chat_asks WHERE chat = ?1 AND session = ?2 AND state != 'replied'
-             ORDER BY n DESC LIMIT 1",
-            params![chat, session],
-            Self::of_row,
-        )
-        .optional()
-        .ok()
-        .flatten()
+    pub fn open(conn: &impl AsRx, chat: &str, session: &str) -> Option<Ask> {
+        conn.as_rx()
+            .query_opt(
+                "SELECT chat, session, n, at, text, state FROM chat_asks WHERE chat = ?1 AND session = ?2 AND state != 'replied'
+                 ORDER BY n DESC LIMIT 1",
+                params![chat, session],
+                Self::of_row,
+            )
+            .ok()
+            .flatten()
     }
 
-    fn in_state(conn: &Connection, state: &str) -> Vec<Ask> {
-        let Ok(mut query) = conn
-            .prepare("SELECT chat, session, n, at, text, state FROM chat_asks WHERE state = ?1")
-        else {
-            return Vec::new();
-        };
-        query
-            .query_map([state], Self::of_row)
-            .map(|rows| rows.flatten().collect())
+    fn in_state(conn: &impl AsRx, state: &str) -> Vec<Ask> {
+        conn.as_rx()
+            .query_map(
+                "SELECT chat, session, n, at, text, state FROM chat_asks WHERE state = ?1",
+                [state],
+                Self::of_row,
+            )
             .unwrap_or_default()
     }
 
-    fn put(&self, conn: &mut Connection) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    fn put(&self, conn: &mut Db) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "INSERT OR REPLACE INTO chat_asks (chat, session, n, at, text, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![self.chat, self.session, self.n, self.at, self.text, self.state],
             )
@@ -75,9 +72,9 @@ impl Ask {
         Ok(())
     }
 
-    pub fn close_all(conn: &mut Connection, chat: &str) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn close_all(conn: &mut Db, chat: &str) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE chat_asks SET state = 'replied' WHERE chat = ?1",
                 [chat],
             )
@@ -85,7 +82,7 @@ impl Ask {
         Ok(())
     }
 
-    fn close(&self, conn: &mut Connection) -> Result<(), Error> {
+    fn close(&self, conn: &mut Db) -> Result<(), Error> {
         Ask {
             state: "replied".into(),
             ..self.clone()
@@ -93,25 +90,25 @@ impl Ask {
         .put(conn)
     }
 
-    pub fn waiting(conn: &Connection, chat: &str) -> Option<Ask> {
+    pub fn waiting(conn: &impl AsRx, chat: &str) -> Option<Ask> {
         let session: String = conn
-            .query_row(
+            .as_rx()
+            .query_opt(
                 "SELECT session FROM chat_asks WHERE chat = ?1 AND state = 'asked' ORDER BY at DESC, n DESC LIMIT 1",
                 [chat],
                 |row| row.get(0),
             )
-            .optional()
             .ok()
             .flatten()?;
         Self::open(conn, chat, &session)
     }
 
-    pub fn replied(mut self, conn: &mut Connection) -> bool {
+    pub fn replied(mut self, conn: &mut Db) -> bool {
         self.state = "replied".into();
         self.put(conn).is_ok()
     }
 
-    pub fn asked_back(mut self, conn: &mut Connection, now: i64) -> bool {
+    pub fn asked_back(mut self, conn: &mut Db, now: i64) -> bool {
         self.state = "asked".into();
         self.at = now;
         self.put(conn).is_ok()
@@ -120,7 +117,7 @@ impl Ask {
     pub fn answer(
         &self,
         sessions: &dyn Sessions,
-        conn: &mut Connection,
+        conn: &mut Db,
         chat: &Chat,
         text: &str,
         now: i64,
@@ -166,7 +163,7 @@ impl Ask {
     fn deliver(
         &mut self,
         sessions: &dyn Sessions,
-        conn: &mut Connection,
+        conn: &mut Db,
         session: &Record,
         now: i64,
     ) -> Result<Delivery, Error> {
@@ -216,7 +213,7 @@ impl Ask {
 
     pub fn tell(
         sessions: &dyn Sessions,
-        conn: &mut Connection,
+        conn: &mut Db,
         chat: &Chat,
         session: &Record,
         text: &str,
@@ -234,7 +231,7 @@ impl Ask {
                 ..open
             },
             None => {
-                let n: i64 = conn.query_row(
+                let n: i64 = conn.rx().query_row(
                     "SELECT COALESCE(MAX(n), 0) + 1 FROM chat_asks WHERE chat = ?1",
                     [&chat.id],
                     |row| row.get(0),
@@ -271,7 +268,7 @@ impl Ask {
         Ok(format!("{line}; it cannot answer here"))
     }
 
-    pub fn deliver_queued(sessions: &dyn Sessions, conn: &mut Connection, now: i64) {
+    pub fn deliver_queued(sessions: &dyn Sessions, conn: &mut Db, now: i64) {
         for mut ask in Self::in_state(conn, "queued") {
             let Some(session) = ask
                 .session
@@ -296,7 +293,7 @@ impl Ask {
         now - sent >= NO_ANSWER
     }
 
-    pub fn late(conn: &mut Connection, now: i64) {
+    pub fn late(conn: &mut Db, now: i64) {
         for ask in Self::in_state(conn, "sent") {
             if Self::unanswered(ask.at, now) {
                 Chat::status(
@@ -314,7 +311,7 @@ impl Ask {
         }
     }
 
-    pub fn replies_since_you(conn: &Connection, chat: &str) -> String {
+    pub fn replies_since_you(conn: &impl AsRx, chat: &str) -> String {
         let messages = Chat::messages(conn, chat, 0);
         let from = messages
             .iter()

@@ -1,10 +1,10 @@
 use crate::Error;
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
-use prw_store::store::Connection;
+use prw_store::check::Round;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::statedir::StateDir;
 use prw_usage::hold::Hold;
@@ -15,7 +15,7 @@ use crate::record::Record;
 pub struct SessionUsage;
 
 impl SessionUsage {
-    pub fn passes(conn: &Connection) -> Result<Vec<Pass>, Failure> {
+    pub fn passes(conn: &Db) -> Result<Vec<Pass>, Failure> {
         let all = Record::all(conn).map_err(prw_types::failure::usage)?;
         Ok(all
             .into_iter()
@@ -45,7 +45,7 @@ impl SessionUsage {
     }
 
     pub fn held(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         cli: Cli,
         kind: Kind,

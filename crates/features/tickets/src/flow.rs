@@ -4,9 +4,9 @@ use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
-use prw_core::table::Registry;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::collections::HashSet;
@@ -54,7 +54,7 @@ impl Flow<'_> {
         })
     }
 
-    fn pass(&self, conn: &mut Connection, rows: &[&Value], siblings: bool) -> Vec<String> {
+    fn pass(&self, conn: &mut Db, rows: &[&Value], siblings: bool) -> Vec<String> {
         let Self {
             state_dir,
             sessions,
@@ -155,7 +155,7 @@ impl Flow<'_> {
         lines
     }
 
-    pub fn follow(&self, conn: &mut Connection, data: &Value) -> Vec<String> {
+    pub fn follow(&self, conn: &mut Db, data: &Value) -> Vec<String> {
         let Self {
             state_dir,
             sessions,

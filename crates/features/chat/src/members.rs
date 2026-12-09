@@ -6,7 +6,7 @@ use prw_core::session::Kind;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 
@@ -22,7 +22,7 @@ pub struct Member {
 }
 
 impl Member {
-    pub fn by_id(conn: &Connection, id: &str) -> Option<Self> {
+    pub fn by_id(conn: &Db, id: &str) -> Option<Self> {
         let sid = id.parse().ok()?;
         let record = Record::get(conn, &sid).ok().flatten()?;
         Some(Self {
@@ -95,15 +95,15 @@ impl Deref for Members {
 }
 
 impl Members {
-    pub fn of(conn: &Connection, card: &Card) -> Self {
+    pub fn of(conn: &Db, card: &Card) -> Self {
         Self::found(conn, card, &KINDS)
     }
 
-    pub fn with_yours(conn: &Connection, card: &Card) -> Self {
+    pub fn with_yours(conn: &Db, card: &Card) -> Self {
         Self::found(conn, card, &WITH_YOURS)
     }
 
-    fn found(conn: &Connection, card: &Card, kinds: &[Kind]) -> Self {
+    fn found(conn: &Db, card: &Card, kinds: &[Kind]) -> Self {
         let mut found: Vec<Record> = Record::all(conn)
             .unwrap_or_default()
             .into_iter()

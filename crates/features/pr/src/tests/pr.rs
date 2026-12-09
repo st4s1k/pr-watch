@@ -1050,7 +1050,7 @@ fn a_gone_owner_whose_picture_says_its_own_state_stays() {
     assert_eq!(Pr::Fixing.moved_by(&twice), None);
 }
 
-fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_store::store::Connection, Registry) {
+fn pr_world(name: &str, state: Pr) -> (std::path::PathBuf, prw_store::store::Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-pr-stop-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let mut conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
@@ -1129,11 +1129,11 @@ fn stop_from_each_stoppable_state_leads_to_stopped() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },
@@ -1166,11 +1166,11 @@ fn stop_from_any_other_state_is_refused() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },
@@ -1198,11 +1198,11 @@ fn resume_leads_back_to_the_state_it_left() {
             state_dir: &dir,
             reg: &reg,
             now: 2_000,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

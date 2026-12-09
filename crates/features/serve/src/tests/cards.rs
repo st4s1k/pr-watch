@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 use super::CardRoutes;
 
-fn world(name: &str) -> (StateDir, store::Connection) {
+fn world(name: &str) -> (StateDir, store::Db) {
     let dir = std::env::temp_dir().join(format!("prw-serve-cards-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();

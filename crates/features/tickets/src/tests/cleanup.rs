@@ -4,11 +4,11 @@ use mockall::predicate::eq;
 use prw_core::git::{Files, MockGit};
 use prw_core::githost::MockGitHost;
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::door::Call;
 use prw_store::keep;
+use prw_store::registry::Registry;
 use prw_store::store;
 use serde_json::json;
 
@@ -16,7 +16,7 @@ use super::*;
 use crate::flow::TABLE;
 use crate::step::Step;
 
-fn env(name: &str) -> (PathBuf, StateDir, Connection, PathBuf) {
+fn env(name: &str) -> (PathBuf, StateDir, Db, PathBuf) {
     let root = std::env::temp_dir().join(format!("prw-cleanup-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let dir = StateDir::new(&root);

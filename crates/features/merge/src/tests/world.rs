@@ -1,17 +1,18 @@
 use std::any::Any;
 use std::path::PathBuf;
 
-use prw_core::check::Round;
 use prw_core::session::Kind;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
+use prw_store::check::Round;
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
@@ -20,7 +21,7 @@ const SEEN: i64 = 1_000_000;
 pub(crate) struct World {
     folder: PathBuf,
     pub state_dir: StateDir,
-    pub conn: Connection,
+    pub conn: Db,
     reg: Registry,
 }
 
@@ -88,11 +89,11 @@ impl World {
             state_dir: &self.state_dir,
             reg: &self.reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 rebase: false,
                 merge: true,
             },
@@ -105,11 +106,11 @@ impl World {
             conn: &mut self.conn,
             registry: &self.reg,
             now: SEEN,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 rebase: false,
                 merge: true,
             },

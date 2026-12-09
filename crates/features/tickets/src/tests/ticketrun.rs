@@ -20,7 +20,7 @@ const KEY: &str = "PRJ-2";
 const SESSION: &str = "PRJ-2-orders-build";
 const T0: i64 = 1_762_074_000;
 
-fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Registry) {
+fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-ticketrun-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
@@ -80,10 +80,10 @@ fn setup(name: &str, finish_in_jira: bool) -> (PathBuf, StateDir, Connection, Re
             &serde_json::to_string(&picture).unwrap(),
         )
         .unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, 'merged', 1, ?3, 'check', 'merged')",
-        rusqlite::params![PR, "orders#167", T0],
-    )
+        prw_store::store::params![PR, "orders#167", T0],
+    ))
     .unwrap();
     Read::keep(
         &mut conn,
@@ -291,10 +291,12 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
         ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
-    conn.execute(
-        "UPDATE sessions SET state = 'ended' WHERE id = ?1",
-        ["PRJ-88-orders-plan"],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            ["PRJ-88-orders-plan"],
+        )
+    })
     .unwrap();
 
     let mut git = MockGit::new();
@@ -469,10 +471,12 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
         ..Record::new(sid)
     };
     Record::claim(&mut conn, &record, false).unwrap();
-    conn.execute(
-        "UPDATE sessions SET state = 'ended' WHERE id = ?1",
-        ["PRJ-2121-orders-plan"],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            ["PRJ-2121-orders-plan"],
+        )
+    })
     .unwrap();
 
     let git = MockGit::new();
@@ -796,10 +800,12 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
         ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
-    conn.execute(
-        "UPDATE sessions SET state = 'ended' WHERE id = 'PRJ-2124-orders-build'",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = 'PRJ-2124-orders-build'",
+            [],
+        )
+    })
     .unwrap();
 
     let mut git = MockGit::new();
@@ -948,10 +954,12 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
         ..Record::new(sid)
     };
     Record::claim(&mut conn, &rec, false).unwrap();
-    conn.execute(
-        "UPDATE sessions SET state = 'ended' WHERE id = 'PRJ-2125-orders-build'",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = 'PRJ-2125-orders-build'",
+            [],
+        )
+    })
     .unwrap();
 
     let mut git = MockGit::new();

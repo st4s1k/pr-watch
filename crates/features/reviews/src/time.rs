@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::settings;
@@ -33,14 +33,14 @@ impl Day {
         Some(now - now.rem_euclid(MINUTE) + ahead * MINUTE)
     }
 
-    pub fn started(conn: &Connection, now: i64) -> Result<u32, Failure> {
+    pub fn started(conn: &Db, now: i64) -> Result<u32, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(STARTED_KIND, &Self::name(now))?
             .and_then(|text| text.parse().ok())
             .unwrap_or(0))
     }
 
-    pub(crate) fn count_start(conn: &mut Connection, now: i64) -> Result<(), Failure> {
+    pub(crate) fn count_start(conn: &mut Db, now: i64) -> Result<(), Failure> {
         let day = Self::name(now);
         let was = Self::started(conn, now)?;
         keep::Keep::on(conn).note_put(STARTED_KIND, &day, &(was + 1).to_string())

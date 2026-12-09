@@ -10,8 +10,8 @@ fn a_slot_gives_the_pictures_it_holds_to_change_and_any_other_thing_gives_none()
 
 mod your_call_rebase {
     use super::*;
-    use prw_core::table::Registry;
     use prw_store::door::Call;
+    use prw_store::registry::Registry;
     use prw_store::store;
     use prw_types::clock;
     use serde_json::json;
@@ -39,7 +39,7 @@ mod your_call_rebase {
         events: &[(&str, &str, &str)],
     ) -> (
         std::path::PathBuf,
-        prw_store::store::Connection,
+        prw_store::store::Db,
         Registry,
         prw_types::statedir::StateDir,
     ) {
@@ -101,7 +101,7 @@ mod your_call_rebase {
     }
 
     pub(super) fn check(
-        conn: &mut prw_store::store::Connection,
+        conn: &mut prw_store::store::Db,
         state_dir: &prw_types::statedir::StateDir,
         reg: &Registry,
         now: i64,
@@ -112,11 +112,11 @@ mod your_call_rebase {
             state_dir,
             reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: prw_core::config::Settings::of(state_dir).auto_rebase(),
             },
@@ -271,13 +271,13 @@ mod gone_owner {
             &[("seen_reviewed", "check", "seen"), (entering, "app", "x")],
         );
         if let Some((kind, state, began)) = session {
-            conn.execute(
-                &format!(
+            conn.write(|tx| {
+                tx.exec(
                     "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
-                     VALUES ('ORD-5-{kind}', '{kind}', 'ORD-5', '{KEY}', 'j-1', 'h', '', {NOW}, '{state}', {began})"
-                ),
-                [],
-            )
+                     VALUES (?1, ?2, 'ORD-5', ?3, 'j-1', 'h', '', ?4, ?5, ?6)",
+                    prw_store::store::params![format!("ORD-5-{kind}"), kind, KEY, NOW, state, began],
+                )
+            })
             .unwrap();
         }
         let first = check(&mut conn, &state_dir, &reg, NOW + 30, false);
@@ -325,11 +325,11 @@ fn state_after_made_draft(name: &str, mine: bool, held: bool) -> String {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW + 30,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },
@@ -382,11 +382,11 @@ fn an_open_pr_made_draft_moves_to_draft() {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW + 30,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },
@@ -417,41 +417,40 @@ fn a_moved_pr_stays_until_asked_again() {
         true,
         &[("seen_open", "check", "seen")],
     );
-    let apply =
-        |conn: &mut prw_store::store::Connection, head: &str, conflicts: bool, requested: bool| {
-            let mut ctx = Ctx {
-                conn,
-                state_dir: &state_dir,
-                reg: &reg,
-                now: your_call_rebase::NOW + 30,
-                auto_work: prw_core::check::AutoWork {
-                    fix: false,
-                    push: false,
-                },
-                auto_branch: prw_core::check::AutoBranch {
-                    merge: false,
-                    rebase: false,
-                },
-            };
-            let pic = Picture {
-                key: your_call_rebase::KEY.into(),
-                head: head.parse().ok(),
-                main_diff: crate::picture::MainDiff {
-                    conflicts,
-                    ..Default::default()
-                },
-                flags: crate::picture::PrFlags {
-                    review_requested: requested,
-                    ..Default::default()
-                },
-                ..Picture::default()
-            };
-            Pictures::of(&[pic]).apply(&mut ctx).unwrap();
-            door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
-                .unwrap()
-                .unwrap()
-                .state
+    let apply = |conn: &mut prw_store::store::Db, head: &str, conflicts: bool, requested: bool| {
+        let mut ctx = Ctx {
+            conn,
+            state_dir: &state_dir,
+            reg: &reg,
+            now: your_call_rebase::NOW + 30,
+            auto_work: prw_store::check::AutoWork {
+                fix: false,
+                push: false,
+            },
+            auto_branch: prw_store::check::AutoBranch {
+                merge: false,
+                rebase: false,
+            },
         };
+        let pic = Picture {
+            key: your_call_rebase::KEY.into(),
+            head: head.parse().ok(),
+            main_diff: crate::picture::MainDiff {
+                conflicts,
+                ..Default::default()
+            },
+            flags: crate::picture::PrFlags {
+                review_requested: requested,
+                ..Default::default()
+            },
+            ..Picture::default()
+        };
+        Pictures::of(&[pic]).apply(&mut ctx).unwrap();
+        door::Kept::read(ctx.conn, PR, your_call_rebase::KEY)
+            .unwrap()
+            .unwrap()
+            .state
+    };
     assert_eq!(apply(&mut conn, "aaaa001", false, true), "waits_for_github");
     {
         let mut ctx = Ctx {
@@ -459,11 +458,11 @@ fn a_moved_pr_stays_until_asked_again() {
             state_dir: &state_dir,
             reg: &reg,
             now: your_call_rebase::NOW + 40,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },
@@ -505,11 +504,11 @@ fn moved_before_the_note(name: &str, asks: &[bool]) -> Vec<String> {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW + 30,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },
@@ -571,11 +570,11 @@ fn first_read(name: &str, draft: bool, marked: bool) -> (String, bool) {
         state_dir: &state_dir,
         reg: &reg,
         now: your_call_rebase::NOW,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

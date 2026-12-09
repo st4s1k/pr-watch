@@ -1,5 +1,5 @@
 use prw_core::cli::Cli;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -13,7 +13,7 @@ impl ForReview<'_> {
     pub fn start_lines(
         &self,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         repo: &str,
         cli: Cli,
     ) -> Vec<String> {
@@ -23,7 +23,7 @@ impl ForReview<'_> {
         .start_lines(state_dir, conn, repo, cli)
     }
 
-    pub fn decision_lines(&self, conn: &Connection) -> Vec<String> {
+    pub fn decision_lines(&self, conn: &Db) -> Vec<String> {
         prw_pr::forreview::ForReview {
             ticket: self.ticket,
         }
@@ -32,7 +32,7 @@ impl ForReview<'_> {
 
     pub fn ask_architect(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         pr: &str,
         verdicts: &[Value],
         now: i64,

@@ -1,5 +1,5 @@
 use prw_core::state::table_of;
-use prw_core::table::{Registry, TableDef, Who};
+use prw_core::table::{TableDef, Who};
 use prw_pr::debate::Debate;
 use prw_pr::engine::{
     Ctx, PassEnded, PASS_ENDED, PASS_MARK, PASS_SESSION, PASS_SHORT, STAGED_UNREAD,
@@ -10,7 +10,8 @@ use prw_pr::request::PullRequest;
 use prw_store::door::{self, Machine, MoveRow, Moved};
 use prw_store::keep;
 use prw_store::pass::{Pass, PassEvent};
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::{refused, Failure};
 
@@ -125,7 +126,7 @@ impl<'a> ReviewPass<'a> {
         self.session_in(ctx.conn)
     }
 
-    pub fn session_in(&self, conn: &Connection) -> Result<Option<String>, Failure> {
+    pub fn session_in(&self, conn: &Db) -> Result<Option<String>, Failure> {
         keep::Keep::on(conn).note_get(PASS_SESSION, self.key)
     }
 

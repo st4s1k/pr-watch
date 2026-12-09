@@ -1,6 +1,5 @@
 pub mod budget;
 pub mod changelog;
-pub mod check;
 pub mod claude;
 mod claudeerror;
 pub mod cli;

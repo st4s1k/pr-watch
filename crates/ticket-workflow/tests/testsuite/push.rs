@@ -435,11 +435,12 @@ mod pushes {
         }
 
         fn note_of(w: &World, name: &str) -> Option<String> {
-            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-            db.query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
-                row.get(0)
-            })
-            .ok()
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            db.rx()
+                .query_row("SELECT value FROM serve WHERE name = ?1", [name], |row| {
+                    row.get(0)
+                })
+                .ok()
         }
 
         fn private_head(w: &World) -> Option<String> {
@@ -1655,10 +1656,10 @@ mod pr_push {
 }
 
 mod push_moved_mergeable {
-    use prw_core::table::Registry;
     use prw_pr::engine::{Ctx, PR};
     use prw_pr::picture::Picture;
     use prw_reviews::Standing;
+    use prw_store::registry::Registry;
     use prw_store::{keep, store};
     use prw_types::statedir::StateDir;
     use testkit::Sandbox;
@@ -1689,11 +1690,11 @@ mod push_moved_mergeable {
             state_dir: &state_dir,
             reg: &reg,
             now: 0,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

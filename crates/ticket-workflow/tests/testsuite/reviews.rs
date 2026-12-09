@@ -1745,11 +1745,13 @@ mod reviews_idle_holds {
         github(&w);
         *w.now.borrow_mut() = T1.into();
         let fix = fix_session(&w);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "UPDATE sessions SET state = 'starting', event = '', event_at = 0 WHERE id = ?1",
-            [&fix],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'starting', event = '', event_at = 0 WHERE id = ?1",
+                [&fix],
+            )
+        })
         .unwrap();
         check(&w, T1_5);
         assert!(!review_live(&w), "{}", log(&w));
@@ -1811,8 +1813,8 @@ mod reviews_idle_holds {
             json!(["orders#201"])
         );
 
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&fix])
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| tx.exec("UPDATE sessions SET state = 'ended' WHERE id = ?1", [&fix]))
             .unwrap();
         check(&w, T1_10);
         assert!(review_live(&w), "the review started: {}", log(&w));
@@ -2292,27 +2294,27 @@ mod reviews_one_row {
 
     use common::reviewsworld::{check, github, CONFIG, T1, T1_10, T1_5};
     use common::World;
-    use rusqlite::Connection;
+    use prw_store::store::Db;
 
     const OLD: &str = "acme/orders#202";
     const SHORT: &str = "orders#202";
 
-    fn db(w: &World) -> Connection {
-        Connection::open(w.s.state().join("pr-watch.db")).unwrap()
+    fn db(w: &World) -> Db {
+        prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap()
     }
 
     fn seed_old_row(w: &World) {
         let db = db(w);
-        db.execute("INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job) SELECT tbl, ?2, state, version, since, \"by\", why, owner_job FROM states WHERE tbl = 'pr' AND key = ?1", [SHORT, OLD]).unwrap();
-        db.execute("INSERT INTO pictures SELECT tbl, ?2, at, facts FROM pictures WHERE tbl = 'pr' AND key = ?1", [SHORT, OLD]).unwrap();
-        db.execute("INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job) SELECT tbl, ?2, state, version, since, \"by\", why, owner_job FROM states WHERE tbl = 'pass' AND key = ?1", [SHORT, OLD]).unwrap();
-        db.execute("INSERT INTO serve SELECT 'note:queue:' || ?2, value FROM serve WHERE name = 'note:queue:' || ?1", [SHORT, OLD]).unwrap();
-        db.execute("INSERT INTO switches VALUES (?1, 'auto_push', 1)", [OLD])
+        db.write(|tx| tx.exec("INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job) SELECT tbl, ?2, state, version, since, \"by\", why, owner_job FROM states WHERE tbl = 'pr' AND key = ?1", [SHORT, OLD])).unwrap();
+        db.write(|tx| tx.exec("INSERT INTO pictures SELECT tbl, ?2, at, facts FROM pictures WHERE tbl = 'pr' AND key = ?1", [SHORT, OLD])).unwrap();
+        db.write(|tx| tx.exec("INSERT INTO states (tbl, key, state, version, since, \"by\", why, owner_job) SELECT tbl, ?2, state, version, since, \"by\", why, owner_job FROM states WHERE tbl = 'pass' AND key = ?1", [SHORT, OLD])).unwrap();
+        db.write(|tx| tx.exec("INSERT INTO serve SELECT 'note:queue:' || ?2, value FROM serve WHERE name = 'note:queue:' || ?1", [SHORT, OLD])).unwrap();
+        db.write(|tx| tx.exec("INSERT INTO switches VALUES (?1, 'auto_push', 1)", [OLD]))
             .unwrap();
     }
 
     fn count(w: &World, sql: &str) -> i64 {
-        db(w).query_row(sql, [], |row| row.get(0)).unwrap()
+        db(w).rx().query_row(sql, [], |row| row.get(0)).unwrap()
     }
 
     fn rows_named(w: &World, key: &str) -> i64 {
@@ -2323,14 +2325,14 @@ mod reviews_one_row {
     }
 
     fn queued(w: &World) -> Vec<String> {
-        let db = db(w);
-        let mut ask = db
-            .prepare("SELECT key FROM states WHERE tbl = 'pass' AND state = 'queued' ORDER BY key")
-            .unwrap();
-        ask.query_map([], |row| row.get(0))
+        db(w)
+            .rx()
+            .query_map(
+                "SELECT key FROM states WHERE tbl = 'pass' AND state = 'queued' ORDER BY key",
+                [],
+                |row| row.get(0),
+            )
             .unwrap()
-            .map(Result::unwrap)
-            .collect()
     }
 
     #[test]
@@ -2380,10 +2382,10 @@ mod reviews_one_row {
         seed_old_row(&w);
         let db1 = db(&w);
         for table in ["states", "pictures"] {
-            db1.execute(&format!("DELETE FROM {table} WHERE key = ?1"), [SHORT])
+            db1.write(|tx| tx.exec(&format!("DELETE FROM {table} WHERE key = ?1"), [SHORT]))
                 .unwrap();
         }
-        db1.execute("DELETE FROM switches WHERE key = ?1", [SHORT])
+        db1.write(|tx| tx.exec("DELETE FROM switches WHERE key = ?1", [SHORT]))
             .unwrap();
         drop(db1);
 
@@ -3130,13 +3132,14 @@ mod reviews_paused_stays {
     }
 
     fn pass(w: &World) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT state FROM states WHERE tbl = 'pass' AND key = 'orders#201'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT state FROM states WHERE tbl = 'pass' AND key = 'orders#201'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     fn paused() -> World {
@@ -4300,12 +4303,12 @@ mod reviews_private_closes {
         let text = json!({"head": remote.head, "summary": "done", "findings": [finding("Rename it", "")], "fixed": []});
         std::fs::write(&file, text.to_string()).unwrap();
 
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let moved = db
-        .execute(
+        .write(|tx| tx.exec(
             "UPDATE states SET state = 'fixing', owner_job = 'fix-ORD-5-orders-167' WHERE tbl = 'pr' AND key = 'orders#167'",
             [],
-        )
+        ))
         .unwrap();
         assert_eq!(moved, 1, "the PR's row");
         drop(db);
@@ -4323,8 +4326,9 @@ mod reviews_private_closes {
         pass(&w, &remote.head, 0, &json!([finding("Rename it", "")]));
         assert!(alive(&w), "the session is still open");
 
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let state: String = db
+            .rx()
             .query_row(
                 "SELECT state FROM states WHERE tbl = 'pass' AND key = 'orders#167'",
                 [],
@@ -4340,7 +4344,7 @@ mod reviews_private_closes {
 
         check(&w, 2);
         let queued: i64 = db
-        .query_row(
+        .rx().query_row(
             "SELECT COUNT(*) FROM states WHERE tbl = 'pass' AND key = 'orders#167' AND state = 'queued'",
             [],
             |row| row.get(0),
@@ -4377,8 +4381,9 @@ mod reviews_private_closes {
         assert_eq!(settled.code, 0, "{}{}", settled.out, settled.err);
 
         pass(&w, &remote.head, 5, &json!([]));
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let state: String = db
+            .rx()
             .query_row(
                 "SELECT state FROM states WHERE tbl = 'item' AND key LIKE '%orders-167-f1'",
                 [],
@@ -4425,13 +4430,14 @@ mod reviews_private_closes {
     }
 
     fn state_of_f1(w: &World) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(
-            "SELECT state FROM states WHERE tbl = 'item' AND key LIKE '%orders-167-f1'",
-            [],
-            |row| row.get(0),
-        )
-        .unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx()
+            .query_row(
+                "SELECT state FROM states WHERE tbl = 'item' AND key LIKE '%orders-167-f1'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     #[test]
@@ -4453,11 +4459,13 @@ mod reviews_private_closes {
         let remote = remote(&w.s);
         github(&w, &remote.head);
         fixed_locally(&w, &remote.head);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
             "INSERT INTO staged (key, folder, head, at) VALUES ('orders#167', '/x', 'a000001', 1)",
             [],
         )
+        })
         .unwrap();
 
         pass(&w, &remote.head, 5, &json!([]));
@@ -4465,12 +4473,14 @@ mod reviews_private_closes {
     }
 
     fn live_session(w: &World, kind: &str) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
              VALUES ('s1', ?1, 'ORD-5', 'orders#167', '', '', '', 1, 'starting', 9999999999)",
-            [kind],
-        )
+                [kind],
+            )
+        })
         .unwrap();
     }
 
@@ -5586,8 +5596,8 @@ mod reviews_stale_picture_after_pass {
 
     fn passes(w: &World, state: &str) -> i64 {
         let sql = format!("SELECT COUNT(*) FROM states WHERE tbl = 'pass' AND key = 'orders#167' AND state = '{state}'");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.query_row(&sql, [], |row| row.get(0)).unwrap()
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.rx().query_row(&sql, [], |row| row.get(0)).unwrap()
     }
 
     #[test]
@@ -7458,8 +7468,9 @@ mod review_wait_no_park {
     }
 
     fn parked(s: &Sandbox) -> Value {
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let (state, parked): (String, i64) = db
+            .rx()
             .query_row(
                 "SELECT state, parked FROM states WHERE tbl = 'pr' AND key = 'orders#182'",
                 [],
@@ -7740,9 +7751,11 @@ mod review_words {
     const F1: &str = "orders-167-f1";
 
     fn column_of(w: &common::World, column: &str, tbl: &str, key: &str) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let sql = format!("SELECT {column} FROM states WHERE tbl = ?1 AND key LIKE ?2");
-        db.query_row(&sql, [tbl, key], |row| row.get(0)).unwrap()
+        db.rx()
+            .query_row(&sql, [tbl, key], |row| row.get(0))
+            .unwrap()
     }
 
     fn state_of(w: &common::World, tbl: &str, key: &str) -> String {
@@ -8277,11 +8290,13 @@ mod debate_review {
 
     fn reviewed_with_finding() -> World {
         let w = told_on(|w| mine_github_with(w, &[thread("t-1", "ann", "why?")]));
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
             "INSERT INTO serve (name, value) VALUES ('note:privreviewed:orders#167', 'a000167')",
             [],
         )
+        })
         .unwrap();
         w
     }
@@ -9208,12 +9223,14 @@ mod act_review_post {
         s.config(FULL_AUTO);
         world(&s);
         started(&s);
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute(
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
             "INSERT INTO serve (name, value) VALUES ('note:merge-after:orders#301/PRJ-9', 'PRJ-9'),
              ('note:merge-after-read:PRJ-9', ?1)",
             [r#"{"status": "Testing", "url": ""}"#],
         )
+        })
         .unwrap();
         let done = end(&s, "approve");
         assert_eq!(done.code, 0, "{}", done.err);

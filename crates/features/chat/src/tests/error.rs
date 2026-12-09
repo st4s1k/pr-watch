@@ -4,8 +4,8 @@ use super::*;
 fn the_chat_errors_keep_their_words() {
     let said = |error: Error| error.to_string();
     assert_eq!(
-        said(Error::from(rusqlite::Error::InvalidQuery)),
-        format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
+        said(Error::from(prw_store::store::SqlError::InvalidQuery)),
+        format!("pr-watch.db: {}", prw_store::store::SqlError::InvalidQuery)
     );
     assert_eq!(
         said(Error::from(prw_sessions::Error::NotKept("s1".into()))),

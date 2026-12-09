@@ -13,7 +13,7 @@ use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_core::session::Kind;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
 
@@ -30,7 +30,7 @@ const TAIL: u64 = 64 * 1024;
 pub struct Handover;
 
 impl Handover {
-    pub fn plan_until(conn: &Connection, cli: Cli, now: i64) -> Option<i64> {
+    pub fn plan_until(conn: &Db, cli: Cli, now: i64) -> Option<i64> {
         let keep = keep::Keep::on(conn);
         let kept = keep.note_get(HOLD, cli.word()).ok().flatten().or_else(|| {
             cli.provider()
@@ -89,7 +89,7 @@ impl Handover {
     }
 
     fn exhausted(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         pick: &Pick,
         kind: Kind,
@@ -116,7 +116,7 @@ impl Handover {
     }
 
     pub fn before_start(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         pick: Pick,
         kind: Kind,
@@ -228,7 +228,7 @@ impl Handover {
     }
 
     pub fn can_continue(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         record: &Record,
         now: i64,
@@ -279,7 +279,7 @@ impl Handover {
 
     pub fn continue_on_other(
         launcher: &Launcher<'_>,
-        conn: &mut Connection,
+        conn: &mut Db,
         record: &Record,
         now: i64,
     ) -> Result<Option<SessionId>, Error> {

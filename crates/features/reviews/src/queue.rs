@@ -1,6 +1,6 @@
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
 use serde::{Deserialize, Serialize};
@@ -35,21 +35,21 @@ pub struct Entry {
 }
 
 impl Entry {
-    pub fn get(conn: &Connection, key: &str) -> Result<Option<Entry>, Failure> {
+    pub fn get(conn: &Db, key: &str) -> Result<Option<Entry>, Failure> {
         Ok(keep::Keep::on(conn)
             .note_get(KIND, key)?
             .and_then(|text| serde_json::from_str(&text).ok()))
     }
 
-    pub fn put(&self, conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn put(&self, conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(KIND, key, &serde_json::to_string(self).unwrap_or_default())
     }
 
-    pub fn del(conn: &mut Connection, key: &str) -> Result<(), Failure> {
+    pub fn del(conn: &mut Db, key: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_del(KIND, key)
     }
 
-    pub fn all(conn: &Connection) -> Result<Vec<(String, Entry)>, Failure> {
+    pub fn all(conn: &Db) -> Result<Vec<(String, Entry)>, Failure> {
         Ok(keep::Keep::on(conn)
             .notes(KIND)?
             .into_iter()
@@ -104,7 +104,7 @@ impl Entry {
             .to_string()
     }
 
-    pub fn next_ask(conn: &mut Connection) -> Result<u64, Failure> {
+    pub fn next_ask(conn: &mut Db) -> Result<u64, Failure> {
         let next = keep::Keep::on(conn)
             .note_get(ASKS, "count")?
             .and_then(|text| text.parse::<u64>().ok())

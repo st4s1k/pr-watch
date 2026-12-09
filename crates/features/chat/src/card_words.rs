@@ -5,7 +5,7 @@ use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_sessions::history::History;
 use prw_store::chat::{Chat, ENDED};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 
 use crate::ask::Ask;
@@ -25,9 +25,9 @@ impl<'a> CardWords<'a> {
 
     pub fn run(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         CardTalk { chat: id, asks }: CardTalk,
-        card: impl FnOnce(&Connection, &Chat) -> Card,
+        card: impl FnOnce(&Db, &Chat) -> Card,
     ) -> Result<String, Failure> {
         let (me, now) = (self.me, self.now);
         let chat = Chat::get(conn, id)

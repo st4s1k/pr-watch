@@ -49,23 +49,23 @@ fn row(id: &'static str, kind: &'static str, state: &'static str) -> Row {
     }
 }
 
-fn kept(name: &str, rows: &[Row]) -> (std::path::PathBuf, Connection) {
+fn kept(name: &str, rows: &[Row]) -> (std::path::PathBuf, Db) {
     let dir = std::env::temp_dir().join(format!("prw-members-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let conn = prw_store::store::open(&dir.join("pr-watch.db")).unwrap();
     for (n, one) in rows.iter().enumerate() {
         let at = 100 + i64::try_from(n).unwrap_or(i64::MAX);
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
              VALUES (?1, ?2, ?3, ?4, ?2, ?1, ?5, ?6, ?7, '', ?6, 'secret words')",
-            rusqlite::params![one.id, one.kind, one.key, one.pr, one.claude, at, one.state],
-        )
+            prw_store::store::params![one.id, one.kind, one.key, one.pr, one.claude, at, one.state],
+        ))
         .unwrap();
     }
     (dir, conn)
 }
 
-fn world(name: &str) -> (std::path::PathBuf, Connection, Card) {
+fn world(name: &str) -> (std::path::PathBuf, Db, Card) {
     let (dir, conn) = kept(
         name,
         &[

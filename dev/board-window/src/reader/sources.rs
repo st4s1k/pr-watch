@@ -182,6 +182,10 @@ impl Step {
         matches!(self, Step::Agy(_, Way::Subscription))
     }
 
+    pub fn paced(&self) -> bool {
+        matches!(self, Step::Subscription | Step::Agy(_, Way::Subscription))
+    }
+
     pub fn is_api(&self) -> bool {
         matches!(self, Step::Api | Step::Agy(_, Way::Api))
     }

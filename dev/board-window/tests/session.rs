@@ -1897,6 +1897,109 @@ fn an_urgent_items_session_takes_the_subscription_past_the_gate_with_no_room() {
     assert!(w.slept.is_empty() && w.room_waits.is_empty());
 }
 
+const CLAUDE_SUB: Step = Step::Agy(Pool::Claude, Way::Subscription);
+
+fn pool_order() -> Vec<Step> {
+    vec![CLAUDE_SUB, GEMINI_SUB, Step::Subscription]
+}
+
+#[test]
+fn a_pool_over_its_line_is_skipped_for_the_next_pool() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(pool_order()),
+        agy: true,
+        no_room: true,
+        held_pools: vec![CLAUDE_SUB],
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert_eq!(after(&w.calls[0], "--model"), Some("gemini-4-neon"));
+    assert!(w.slept.is_empty() && w.room_waits.is_empty());
+}
+
+#[test]
+fn every_pool_held_waits_and_takes_no_api_step() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![CLAUDE_SUB, GEMINI_SUB, Step::Subscription, Step::Api]),
+        agy: true,
+        api_ready: true,
+        no_room_looks: 2,
+        held_pools: vec![CLAUDE_SUB, GEMINI_SUB],
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert_eq!(after(&w.calls[0], "--model"), Some("claude-opus-5-5"));
+    assert_eq!(w.slept.len(), 2, "it looked again until a pool had room");
+    assert_eq!(w.room_waits.len(), 1, "said once");
+}
+
+#[test]
+fn a_full_claude_week_with_every_pool_held_takes_no_api_step() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, CLAUDE_SUB, GEMINI_SUB, Step::Api]),
+        agy: true,
+        api_ready: true,
+        week_full_looks: 99,
+        no_room_looks: 2,
+        held_pools: vec![CLAUDE_SUB, GEMINI_SUB],
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert_eq!(w.slept.len(), 2, "it looked again until a pool had room");
+}
+
+#[test]
+fn an_urgent_item_passes_the_pool_line() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(pool_order()),
+        agy: true,
+        no_room: true,
+        held_pools: vec![CLAUDE_SUB],
+        item: ItemFlags { urgent: true },
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert_eq!(after(&w.calls[0], "--model"), Some("claude-opus-5-5"));
+    assert!(w.slept.is_empty() && w.room_waits.is_empty());
+}
+
+#[test]
+fn a_full_claude_week_does_not_hold_the_pools_after_it() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription, GEMINI_SUB]),
+        agy: true,
+        week_full_looks: 99,
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(
+        (end.result.as_str(), bins(&w)),
+        ("READY abc1234 build", vec!["agy"])
+    );
+    assert!(w.slept.is_empty() && w.room_waits.is_empty());
+}
+
 #[test]
 fn neon_refusing_midway_with_no_room_waits_and_goes_on_on_neon() {
     let mut w = Fake {

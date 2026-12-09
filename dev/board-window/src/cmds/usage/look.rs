@@ -52,8 +52,9 @@ impl Pace {
         match g.mode {
             Mode::Calendar => {
                 let effective = crate::spend::effective_points(g, now);
-                let (p, drop) = Pause::watch(w, g, rows, used, week_reset, now, effective);
-                let follow = Pause::anchor(w, g, rows, used, week_reset, now);
+                let walk = Pause::walk(w, rows, used, week_reset, now);
+                let (p, drop) = Pause::watch(w, g, &walk, week_reset, effective);
+                let follow = Pause::anchor(w, g, &walk, week_reset, now);
                 Pace::fields(g, at, (p, drop), follow)
             }
             Mode::Whole | Mode::Workdays => Pace::fields(&Gate::default(), at, (0.0, 0.0), None),

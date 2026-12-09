@@ -63,9 +63,9 @@ impl GateWait {
         }
     }
 
-    pub fn shut<W: PassWorld + ?Sized>(w: &mut W, lifted: Option<&Pick>) -> bool {
+    pub fn shut<W: PassWorld + ?Sized>(w: &mut W, lifted: Option<&Pick>, off: bool) -> bool {
         if lifted.is_some_and(|pick| pick.level == Priority::Urgent) {
-            w.week_full()
+            !off && w.week_full()
         } else {
             !w.gate()
         }

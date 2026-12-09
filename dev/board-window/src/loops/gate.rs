@@ -34,7 +34,7 @@ pub trait GateWorld {
     fn say(&mut self, line: &str);
     fn sleep(&mut self, seconds: u64);
     fn board(&mut self) -> Result<Value, Error>;
-    fn usage(&mut self, figures: &[String]) -> bool;
+    fn usage(&mut self, figures: &[String]) -> Option<String>;
     fn now(&mut self) -> Timestamp;
 }
 
@@ -53,32 +53,24 @@ impl GateAsk {
         format!("{}", (units / unit * 1000.0).round() / 1000.0 + 0.0)
     }
 
-    fn stages_off_subscription(board: &Value, lane: &str, row: &QueueRow, now: Timestamp) -> bool {
-        if row.on_subscription() || board["settings"].is_null() {
-            return false;
+    fn chain(board: &Value, lane: &str, next: Option<&QueueRow>, now: Timestamp) -> Vec<Step> {
+        let priced = next.and_then(|row| row.source);
+        if board["settings"].is_null() {
+            return vec![priced.unwrap_or(Step::Subscription)];
         }
-        let set = crate::read::settings(board);
-        let size = row.size.map_or("", Size::word);
-        ["plan", "build", "review"]
-            .iter()
-            .all(|stage| set.first_step(lane, stage, size, now).0 != Step::Subscription)
+        let size = next.and_then(|row| row.size).map_or("", Size::word);
+        let steps = crate::read::settings(board).ready_steps(lane, "build", size, now);
+        if steps.is_empty() {
+            return priced.into_iter().collect();
+        }
+        steps
     }
 
-    fn running_figures(read: &Value, lane: &str, claims: &Value, now: Timestamp) -> Vec<String> {
-        let Some(unit) = crate::read::usage(read)
-            .week_unit
-            .filter(|unit| *unit != 0.0)
-        else {
+    fn paced(chain: Vec<Step>) -> Vec<Step> {
+        if chain.first().is_some_and(|first| !first.paced()) {
             return vec![];
-        };
-        let running = crate::room::Room::running(read, Some(lane), claims, now);
-        [
-            "--cost".to_string(),
-            "0".to_string(),
-            "--running".to_string(),
-            Self::pct(running, unit),
-        ]
-        .to_vec()
+        }
+        chain.into_iter().filter(Step::paced).collect()
     }
 
     pub fn room(
@@ -159,47 +151,85 @@ impl GateAsk {
     }
 
     pub fn ask(state: &Path, lane: &str, w: &mut dyn GateWorld) -> bool {
-        Self::answer(state, lane, w, true)
+        Self::answer(state, lane, w, true, None).is_some()
     }
 
     pub fn has_room(state: &Path, lane: &str, w: &mut dyn GateWorld) -> bool {
-        Self::answer(state, lane, w, false)
+        Self::answer(state, lane, w, false, None).is_some()
     }
 
-    fn answer(state: &Path, lane: &str, w: &mut dyn GateWorld, claims: bool) -> bool {
-        let settle = |ok: bool, claim: Option<Claim>| {
+    pub fn room_on(
+        state: &Path,
+        lane: &str,
+        w: &mut dyn GateWorld,
+        pools: &[Step],
+    ) -> Option<Step> {
+        let word = Self::answer(state, lane, w, false, Some(pools))?;
+        if word.is_empty() {
+            return pools.first().copied();
+        }
+        Step::parse(&word)
+    }
+
+    fn pool_figures(paced: &[Step]) -> Vec<String> {
+        if paced == [Step::Subscription] {
+            return vec![];
+        }
+        let words: Vec<&str> = paced.iter().map(Step::word).collect();
+        vec!["--pool".to_string(), words.join(",")]
+    }
+
+    fn answer(
+        state: &Path,
+        lane: &str,
+        w: &mut dyn GateWorld,
+        claims: bool,
+        pools: Option<&[Step]>,
+    ) -> Option<String> {
+        let settle = |word: Option<String>, claim: Option<Claim>| {
             if claims {
-                Self::settle(state, lane, ok, claim)
-            } else {
-                ok
+                Self::settle(state, lane, word.is_some(), claim);
             }
+            word
         };
         if Gate::read(Some(&Value::Object(Self::record(state, "gate.json")))).mode == Mode::Whole {
             let _ = fs::remove_file(state.join("gate-held.json"));
-            return settle(true, None);
+            return settle(Some(String::new()), None);
         }
         let _turn = Self::turn(state, w);
-        let (figures, claim) = match w.board() {
+        let (paced, mut figures, claim) = match w.board() {
             Ok(board) => {
                 let now = w.now();
                 let recorded = Value::Object(Self::record(state, CLAIMS));
                 let next = crate::room::Room::claimable(&board, lane);
-                if let Some((row, _)) = next.as_ref().filter(|(row, _)| !row.on_subscription()) {
-                    if claims && Self::stages_off_subscription(&board, lane, row, now) {
-                        return settle(true, None);
-                    }
-                    (Self::running_figures(&board, lane, &recorded, now), None)
+                let chain = pools.map_or_else(
+                    || Self::chain(&board, lane, next.as_ref().map(|(row, _)| row), now),
+                    <[Step]>::to_vec,
+                );
+                let paced = if pools.is_some() {
+                    chain.into_iter().filter(Step::paced).collect()
                 } else {
+                    Self::paced(chain)
+                };
+                let (figures, claim) = if paced.contains(&Step::Subscription) {
                     Self::room(&board, lane, &recorded, now)
-                }
+                } else {
+                    (vec![], None)
+                };
+                (paced, figures, claim)
             }
             Err(why) => {
                 w.say(&format!("the usage gate could not read the dev board ({why}): it looks at the week alone this time"));
-                (vec![], None)
+                let paced = pools.map_or_else(|| vec![Step::Subscription], <[Step]>::to_vec);
+                (paced, vec![], None)
             }
         };
-        let ok = w.usage(&figures);
-        settle(ok, claim)
+        if paced.is_empty() {
+            return settle(Some(String::new()), None);
+        }
+        figures.extend(Self::pool_figures(&paced));
+        let word = w.usage(&figures);
+        settle(word, claim)
     }
 
     fn log_wait(tools: &Path, why: &str) {
@@ -246,6 +276,26 @@ impl GateAsk {
         )
     }
 
+    pub fn room_on_at(
+        tools: &Path,
+        lane: &str,
+        pools: &[Step],
+        say: &mut dyn FnMut(&str),
+    ) -> Option<Step> {
+        Self::room_on(
+            &DevHome::of(tools).join("state"),
+            lane,
+            &mut Real {
+                tools,
+                lane,
+                say,
+                log: true,
+                refused: String::new(),
+            },
+            pools,
+        )
+    }
+
     pub fn main(tools: &Path) -> i32 {
         let lane = std::env::var("LANE").unwrap_or_default();
         let ship = Ship::at(tools, "");
@@ -282,7 +332,7 @@ impl GateWorld for Real<'_> {
         .map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
     }
 
-    fn usage(&mut self, figures: &[String]) -> bool {
+    fn usage(&mut self, figures: &[String]) -> Option<String> {
         let args = [
             &["--gate".to_string()],
             figures,
@@ -292,20 +342,20 @@ impl GateWorld for Real<'_> {
         match catch_unwind(AssertUnwindSafe(|| {
             crate::cmds::usage::World::run(self.tools, &args)
         })) {
-            Ok(Ok(_)) => true,
+            Ok(Ok(word)) => Some(word),
             Ok(Err(why)) => {
                 self.refused = why.to_string();
                 if self.log {
                     GateAsk::log_wait(self.tools, &self.refused);
                 }
-                false
+                None
             }
             Err(panic) => {
                 self.say(&format!(
                     "the usage gate could not be asked ({}): no build starts",
                     LoopCmd::panic_line(panic.as_ref())
                 ));
-                false
+                None
             }
         }
     }

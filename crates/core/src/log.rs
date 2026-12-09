@@ -18,10 +18,13 @@ use tracing_subscriber::Registry;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
+use crate::spans::Spans;
+
 pub const ACTIONS: &str = "actions";
 pub const EVENTS: &str = "events";
 pub const STATE_MACHINE: &str = "state-machine";
 pub const SETTINGS: &str = "settings";
+pub const SPANS: &str = "spans";
 const LONGEST: usize = 1000;
 
 struct Lines {
@@ -71,8 +74,13 @@ impl<'a> Logs<'a> {
     }
 
     pub fn init(&self) {
-        let subscriber = tracing_subscriber::registry().with(self.layer());
-        let _ = tracing::subscriber::set_global_default(subscriber);
+        let _ = tracing::subscriber::set_global_default(self.subscriber());
+    }
+
+    fn subscriber(&self) -> impl Subscriber + Send + Sync {
+        tracing_subscriber::registry()
+            .with(self.layer())
+            .with(Spans::new(self.state).layer())
     }
 
     fn layer(&self) -> impl Layer<Registry> {

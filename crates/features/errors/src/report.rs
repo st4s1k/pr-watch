@@ -1,5 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
+use prw_core::budget::Over;
 use prw_core::config::Settings;
 use prw_core::notifier::Notifier;
 use prw_store::power::Power;
@@ -51,6 +52,26 @@ impl Report {
 
     pub fn release_from(release: fn() -> String) {
         let _ = RELEASE.set(release);
+    }
+
+    pub fn slow(over: &Over) -> Report {
+        let mut report = Report::new(
+            "slow",
+            "warning",
+            &format!("{} took longer than {}", over.words, over.limit),
+        );
+        report.detail = Some(format!("It took {:.0} ms.", over.ms));
+        report.reporter = "PR Watch".into();
+        report.quiet = true;
+        report
+    }
+
+    pub fn over_budget(state_dir: &StateDir, over: &Over) {
+        let report = Self::slow(over);
+        let state_dir = state_dir.clone();
+        std::thread::spawn(move || {
+            let _ = report.send(&state_dir);
+        });
     }
 
     pub fn notices_through(notifier: Arc<dyn Notifier>) {

@@ -2283,6 +2283,25 @@ mod layers {
     }
 }
 
+mod spans_stay_on_the_mac {
+    #[test]
+    fn nothing_that_exports_spans_is_in_the_lock() {
+        let lock = std::fs::read_to_string(super::python_gone::root().join("Cargo.lock"))
+            .expect("Cargo.lock is in the workspace");
+        let names: Vec<&str> = lock
+            .lines()
+            .filter_map(|line| line.strip_prefix("name = \""))
+            .filter_map(|name| name.strip_suffix('"'))
+            .filter(|name| {
+                name.starts_with("opentelemetry")
+                    || *name == "tracing-opentelemetry"
+                    || *name == "tracing-appender"
+            })
+            .collect();
+        assert!(names.is_empty(), "{names:?} can send spans off the Mac");
+    }
+}
+
 mod python_gone {
     use std::path::{Path, PathBuf};
     use std::process::Command;

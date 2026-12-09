@@ -391,6 +391,12 @@ Source: Claude Code's page on cross-session messaging, read 2026-12-08.
   each process, keeps old files by count, never compresses, and its background writer loses the lines still queued
   when a build aborts on a panic.
 
+- `logs/spans.log` holds the measures: one line per GitHub or Jira call, check round, session start and end, queue step
+  and slow window frame, `<stamp> <one JSON object>` such as `{"ms":412.3,"ok":true,"span":"github.call","what":"api
+  pulls"}`. Its writer is `Spans` in `crates/core/src/spans.rs`, a tracing layer for the target `spans` that writes
+  through the same one-line writer and rotates like every log. A span over its budget (`crates/core/src/budget.rs`)
+  sends one quiet Errors warning an hour. Nothing leaves the Mac (2026-12-09).
+
 ## The switch
 
 No run beside the old app comes first. The switch happens when the Rust items are done and their tests pass on this Mac;

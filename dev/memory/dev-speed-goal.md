@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 641e1828-1010-4ecf-a337-9b4ea55dfa54
-  modified: 2026-12-09T00:28:04.062Z
+  modified: 2026-12-09T00:57:20.841Z
 ---
 
 On 2026-12-08 at 18:59 the maintainer made development speed the goal. They want it 100 times faster, and said "move towards it".
@@ -22,9 +22,10 @@ On 2026-12-09 at 02:20 the maintainer asked for the progress, and the dev chat m
 - Pushes to main were 23 on 12-02, 41 on 12-06, 54 on 12-07 and 53 on 12-08. The goal has not moved them yet.
 - The week was on its line, 68.4 % used at 68.4 % of the week. So step one cuts the wait, but the week holds no more items.
 - From 12-08 00:00 to 12-09 02:15 the runners' sessions spent about 122 M units. Builds took 51 %, plans 26 %, reviews 18 % and the rest 5 %. A Fable plan took 2.33 M units on average, an Opus build 1.62 M and a Sonnet build 0.43 M.
-- With each Opus and Fable session on Sonnet, an item costs about 1.6 times less. So 100 times needs more than a model change.
+- The dev chat said a move to Sonnet makes an item only 1.6 times cheaper. At 02:57 the maintainer corrected it twice. A weaker model is not the way. The tokens of an item are not fixed, so cut what each session reads, writes and hands on. The dev chat had taken the tokens of an item as fixed.
+- Two sessions of 2026-12-09 showed where the tokens go. An Opus plan took 46 turns, and its context grew from 30 k to 137 k tokens. Each turn reads the whole context again. A Sonnet build took 23 turns, from 41 k to 107 k. Each runner session also starts with about 7 k tokens it does not use, such as the skill list and the dev chat's open topics.
 - Step one parked at 01:14, because the devboard does not build on Linux. It came back as one L item with the Linux work in it.
 
 **Why:** the slots set the pace, and the cloud check makes them go about 15 times further. It went high in Tools because it speeds up the bugs and features lanes too.
 
-**How to apply:** when step one ships, measure the cloud check's time and tokens. Then weigh the next steps with new numbers. One check for a batch of items fits once the red rate stays under 5 %. No plan for S and M items fits only if bug items, which have no plan, are not red more often than app items. Step two is the cost of an item. Weigh which stages an item can skip and which model each stage needs, from the step trace. See [[usage]] and [[machine-and-tools]].
+**How to apply:** when step one ships, measure the cloud check's time and tokens. Then weigh the next steps with new numbers. One check for a batch of items fits once the red rate stays under 5 %. No plan for S and M items fits only if bug items, which have no plan, are not red more often than app items. Step two cuts the tokens of an item. It means fewer turns, a smaller context, and hand-offs that spare the next session a read. Never propose a weaker model for it. See [[usage]] and [[machine-and-tools]].

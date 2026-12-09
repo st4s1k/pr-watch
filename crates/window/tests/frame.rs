@@ -470,6 +470,14 @@ fn a_press_while_a_check_runs_asks_nothing() {
     assert!(app.is_checking(), "the first press still runs");
 }
 
+fn next_tool_keys() -> Modifiers {
+    if cfg!(target_os = "macos") {
+        Modifiers::CTRL
+    } else {
+        Modifiers::COMMAND
+    }
+}
+
 #[test]
 fn keys_show_the_nth_pane_and_the_next_one() {
     let (app, _) = app_at(&fresh("tabs.json"));
@@ -485,7 +493,7 @@ fn keys_show_the_nth_pane_and_the_next_one() {
     settle(&mut harness);
     assert!(shown(harness.state(), eighth));
 
-    harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+    harness.key_press_modifiers(next_tool_keys(), Key::Tab);
     settle(&mut harness);
     assert!(shown(harness.state(), next));
 }
@@ -504,7 +512,7 @@ fn ctrl_tab_steps_from_the_tool_clicked_with_the_mouse() {
     settle(&mut harness);
     assert!(shown(harness.state(), Pane::Logs));
 
-    harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+    harness.key_press_modifiers(next_tool_keys(), Key::Tab);
     settle(&mut harness);
     assert!(shown(harness.state(), Pane::Activity));
 }
@@ -517,7 +525,7 @@ fn ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps() {
     harness.state_mut().focus_pane(Pane::Detail);
     let mut seen = Vec::new();
     for _ in 0..4 {
-        harness.key_press_modifiers(Modifiers::CTRL, Key::Tab);
+        harness.key_press_modifiers(next_tool_keys(), Key::Tab);
         settle(&mut harness);
         seen.push(
             harness

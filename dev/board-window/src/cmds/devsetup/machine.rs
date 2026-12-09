@@ -10,7 +10,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::process::Command;
 
-const NEXTEST: &str = "0.9.150";
+pub const NEXTEST: &str = "0.9.150";
 const SWEEP: &str = "0.8.0";
 const MACHETE: &str = "0.10.1";
 

@@ -1283,6 +1283,7 @@ fn a_review_row_hover_does_not_repeat_the_row() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn in_review_counts_need_you_when_folded() {
     let render_folded = |needs: usize, suffix: &str| {
         let mut world = cards_world();
@@ -1307,6 +1308,7 @@ fn in_review_counts_need_you_when_folded() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn panels_two_and_three_draw_in_dark_and_light() {
     use prw_ui::themes::Scheme;
     for dark in [true, false] {

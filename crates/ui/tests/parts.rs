@@ -34,6 +34,7 @@ fn a_time_at_the_end_stays_whole_in_a_small_room_and_a_note_without_one_is_cut()
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn a_small_grid_paints_no_stripe_on_its_second_row() {
     let mut h = Harness::builder()
         .with_size(vec2(160.0, 120.0))

@@ -3,6 +3,7 @@ use egui_kittest::Harness;
 use prw_ui::icons::Icon;
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn dev_tab_icons_paint_ink() {
     let icons = [
         Icon::Gauge,

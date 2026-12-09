@@ -415,6 +415,7 @@ fn render_part_state(part_id: &'static str, state: PartState) -> Vec<u8> {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn area_under_between_setting_switches_fill_mode() {
     let catalog = Catalog::toolkit();
     let part = catalog.by_id("area-under").expect("area-under exists");
@@ -429,6 +430,7 @@ fn area_under_between_setting_switches_fill_mode() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn every_shown_state_renders_and_forced_hover_changes_pixels() {
     let catalog = Catalog::toolkit();
     let mut unchanged_hover = Vec::new();
@@ -463,6 +465,7 @@ fn has_rgba(pixels: &[u8], colour: egui::Color32) -> bool {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn table_parts_hover_uses_forced_hover_and_keeps_accent_bar() {
     let hover_pixels = render_part_state("table-parts", PartState::Hover);
     assert!(

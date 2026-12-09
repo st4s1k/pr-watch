@@ -18,6 +18,7 @@ use ci::CiRunners;
 use folders::Folders;
 use hooks::SessionHooks;
 use machine::Machine;
+pub use machine::NEXTEST;
 use macos::FirstStart;
 use mirror::Mirror;
 use ticketboard::TicketBoard;

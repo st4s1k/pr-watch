@@ -180,6 +180,10 @@ fn check_table(h: &H, frame: Rect, label: &str) {
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "macOS only: its widths come from the Mac's fonts"
+)]
 fn table_takes_full_width_in_queue_row_and_flight_fold() {
     for width in [900.0, 500.0] {
         let (h, frame) = open_queue_row(TABLE_MD, width);

@@ -14,6 +14,7 @@ responisiblity, the main runner".
 - Ask the maintainer only to choose. Never hand them a command or a repair step.
 - Report "found, fixed" or "found, queued".
 - Every text you write for the maintainer follows the writing-std skill: titles, reports, notes, commit messages.
+- A skill your task names is a file: read `skills-prw/prw-<name>/SKILL.md` (writing-std is `skills-prw/prw-writing-std/SKILL.md`), `dev/skills/<name>/SKILL.md` or `~/.claude/skills/<name>/SKILL.md` (create-skill is only there). Runner sessions have no Skill tool and no skill list, to keep each turn's start small (2026-12-09).
 
 ## What we build toward
 

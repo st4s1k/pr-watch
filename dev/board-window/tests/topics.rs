@@ -43,8 +43,19 @@ impl World {
         self.0.join("dev")
     }
     fn start(&self, stdin: &str) -> String {
+        let text = self.start_raw(stdin, &[]);
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()["hookSpecificOutput"]
+            ["additionalContext"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+    fn start_raw(&self, stdin: &str, env: &[(&str, &str)]) -> String {
         let mut child = Command::new(env!("CARGO_BIN_EXE_prw-dev"))
             .args(["topics", "start"])
+            .env_remove("PRW_RUNNER")
+            .env_remove("PRW_DEV_CHAT")
+            .envs(env.iter().copied())
             .env("PR_WATCH_TOOLS", self.tools())
             .arg(self.tools())
             .env("HOME", &self.0)
@@ -60,12 +71,7 @@ impl World {
             .unwrap();
         let out = child.wait_with_output().unwrap();
         assert_eq!(out.status.code(), Some(0));
-        let text = String::from_utf8_lossy(&out.stdout).to_string();
-        serde_json::from_str::<serde_json::Value>(&text).unwrap()["hookSpecificOutput"]
-            ["additionalContext"]
-            .as_str()
-            .unwrap()
-            .to_string()
+        String::from_utf8_lossy(&out.stdout).to_string()
     }
 }
 
@@ -536,4 +542,14 @@ fn overview_and_list_name_a_topic_without_a_state_as_no_state() {
     );
     let shown = prw_dev::topics::overview(topics, false);
     assert!(shown.contains("bare \u{b7} no state"), "{shown}");
+}
+
+#[test]
+fn a_runner_start_prints_nothing_but_the_dev_chat_still_gets_the_note() {
+    let w = World::new("runner");
+    let hook = r#"{"source":"startup","session_id":"s1","session_title":"temp-worker-1"}"#;
+    assert_eq!(w.start_raw(hook, &[("PRW_RUNNER", "1")]), "");
+    let chat = w.start_raw(hook, &[("PRW_RUNNER", "1"), ("PRW_DEV_CHAT", "1")]);
+    assert!(chat.contains("Open topics"), "{chat}");
+    assert!(w.start_raw(hook, &[]).contains("Open topics"));
 }

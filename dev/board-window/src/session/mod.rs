@@ -33,7 +33,10 @@ pub mod world;
 pub use end::End;
 pub use opts::Opts;
 pub use settings::Settings;
-pub use texts::{Texts, BACKGROUND_PROMPT, NO_WAKEUPS, SCREEN_RULE, WORKFLOWS_NOTE};
+pub use texts::{
+    tools_of, Texts, BACKGROUND_PROMPT, BASE_TOOLS, NO_WAKEUPS, SCREEN_RULE, WAIT_TOOLS,
+    WORKFLOWS_NOTE,
+};
 
 use crate::reader::agy::Keys;
 use crate::reader::cloudcompare::Compare;
@@ -429,6 +432,7 @@ impl<'a> Session<'a> {
                         &guard,
                         &Self::name(&lane, label),
                         &mcp,
+                        label,
                     ),
                     if step == Step::Api {
                         "api"
@@ -765,23 +769,33 @@ impl<'a> Session<'a> {
         guard: &str,
         name: &str,
         mcp: &str,
+        label: &str,
     ) -> Vec<String> {
-        Cli::Claude
-            .provider()
-            .command(&prw_core::cli::runcommand::RunCommand::Headless(
-                &Headless {
-                    prompt: prompt.to_string(),
-                    conversation: sid.to_string(),
-                    name: name.to_string(),
-                    model: s.model.clone(),
-                    effort: s.effort.clone(),
-                    include_effort: true,
-                    settings: guard.to_string(),
-                    disallowed_tools: NO_WAKEUPS.to_string(),
-                    mcp_config: mcp.to_string(),
-                    ..Headless::default()
-                },
-            ))
+        let mut args =
+            Cli::Claude
+                .provider()
+                .command(&prw_core::cli::runcommand::RunCommand::Headless(
+                    &Headless {
+                        prompt: prompt.to_string(),
+                        conversation: sid.to_string(),
+                        name: name.to_string(),
+                        model: s.model.clone(),
+                        effort: s.effort.clone(),
+                        include_effort: true,
+                        settings: guard.to_string(),
+                        disallowed_tools: NO_WAKEUPS.to_string(),
+                        mcp_config: mcp.to_string(),
+                        ..Headless::default()
+                    },
+                ));
+        if let Some(list) = tools_of(label) {
+            args.extend([
+                "--disable-slash-commands".to_string(),
+                "--tools".to_string(),
+                list.to_string(),
+            ]);
+        }
+        args
     }
 
     pub fn mcp_without(servers: Option<&Value>) -> String {

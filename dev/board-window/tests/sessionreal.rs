@@ -17,7 +17,7 @@ for look in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   sleep 0.1
 done
 echo $$ > "$OUT/own"
-echo "who=$WHO fold=$QUEUE_NO_FOLD incremental=$CARGO_INCREMENTAL tools=${PR_WATCH_TOOLS-none} held=${HELD-none} key=${ANTHROPIC_API_KEY-none}" > "$OUT/env"
+echo "who=$WHO fold=$QUEUE_NO_FOLD incremental=$CARGO_INCREMENTAL tools=${PR_WATCH_TOOLS-none} held=${HELD-none} key=${ANTHROPIC_API_KEY-none} runner=${PRW_RUNNER-none}" > "$OUT/env"
 echo "${ANTHROPIC_AUTH_TOKEN-none}" > "$OUT/token"
 echo "${GEMINI_API_KEY-none}" > "$OUT/gemini"
 echo '{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}'
@@ -225,7 +225,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
 
     let args = h.out("args");
     assert!(args.starts_with("-p\n# Who does what\n\nFixing is ours.\n\nDo the task.\n\nNothing on the maintainer's screen "), "{args}");
-    assert!(args.contains("\n--name\npr-watch-build\n--model\nsonnet\n--permission-mode\nauto\n--effort\nmedium\n") && args.contains("\n--strict-mcp-config\n--mcp-config\n{\"mcpServers\":{}}\n"), "{args}");
+    assert!(args.contains("\n--name\npr-watch-build\n--model\nsonnet\n--permission-mode\nauto\n--effort\nmedium\n") && args.contains("\n--strict-mcp-config\n--mcp-config\n{\"mcpServers\":{}}\n") && args.ends_with("\n--disable-slash-commands\n--tools\nBash,Read,Edit,Write,Agent,ToolSearch,Monitor,TaskStop\n"), "{args}");
     assert!(
         args.contains(&format!(
             "'{}/board-window/target/release/prw-dev' run screenguard",
@@ -241,7 +241,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     assert_eq!(h.out("own-words"), format!("run\nlive\n{answer}\nbuild\n"));
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
     );
 
     assert_eq!(
@@ -343,7 +343,7 @@ fn a_wrong_call_says_its_usage_and_exits_2() {
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
     );
     fs::remove_file(h.tools.join("state/holds.json")).unwrap();
     fs::write(
@@ -381,7 +381,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=sk-made-up\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=sk-made-up runner=1\n"
     );
     assert_eq!(h.out("token"), "none\n");
     assert!(
@@ -404,7 +404,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
     );
     assert_eq!(h.out("token"), "none\n");
     assert!(h.log().contains(" api key on, but neither the keychain nor the ant sign-in gave one: session starts on the subscription (fix)\n"), "{}", h.log());
@@ -433,7 +433,7 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
     );
     assert_eq!(h.out("token"), "tok-made-up\n");
     assert!(

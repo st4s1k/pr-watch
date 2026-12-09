@@ -320,3 +320,9 @@ fn review_now_takes_auto() {
         );
     }
 }
+
+#[test]
+fn logs_spans_is_a_word_of_prw() {
+    assert_eq!(parsed(&["logs", "spans"]), Some(Action::LogsSpans));
+    assert_eq!(parsed(&["logs", "spans", "more"]), None);
+}

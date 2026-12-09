@@ -47,6 +47,7 @@ pub enum Action<'a> {
     Flow(Parsed<Flow<'a>>),
     Check,
     LogsRotate,
+    LogsSpans,
     LogsOpen(&'a str),
     EventsFollow,
     Report {
@@ -172,6 +173,7 @@ impl<'a> Action<'a> {
             Word::Check => bare(rest, Action::Check),
             Word::Logs => match rest {
                 ["rotate"] => Some(Action::LogsRotate),
+                ["spans"] => Some(Action::LogsSpans),
                 ["open", name] => Some(Action::LogsOpen(name)),
                 _ => None,
             },

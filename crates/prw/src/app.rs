@@ -299,6 +299,7 @@ impl App {
             Action::Flow(said) => FlowWords { app, args }.run(said),
             Action::Check => self.check_once(args),
             Action::LogsRotate => Words { app, args }.rotate(),
+            Action::LogsSpans => Words { app, args }.spans(),
             Action::LogsOpen(name) => Words { app, args }.open_log(name),
             Action::EventsFollow => Seen::follow(app),
             Action::Report { text, number } => ErrorWords { app, args }.report(text, number),

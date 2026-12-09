@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use prw_core::log::{self, Logs};
 use prw_core::open::Target;
 use prw_core::table::{Limit, StateDef, TableDef};
+use prw_store::daily::Daily;
 use prw_store::store;
 use prw_types::failure::{usage, Reply};
 use prw_types::{clock, paths};
@@ -121,12 +122,21 @@ impl Words<'_> {
         let rotated = Logs::new(state_dir)
             .rotate(Settings::of(state_dir).keep_logs_days(), clock::now())
             .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
+        let conn = store::open(&state_dir.db()).map_err(usage)?;
+        Daily::keep_spans(&conn, &rotated);
         let line = format!(
             "logs rotate: {} archived, {} deleted",
             rotated.archived, rotated.deleted
         );
         log::action(&line);
         Ok(format!("{line}\n"))
+    }
+
+    pub fn spans(&self) -> Reply {
+        let conn = store::open(&self.app.state_dir().db()).map_err(usage)?;
+        let day: Value = serde_json::from_str(&Daily::kept_spans(&conn))
+            .map_err(|why| usage(why.to_string()))?;
+        Ok(wire::json(day))
     }
 
     pub fn open_log(&self, name: &str) -> Reply {

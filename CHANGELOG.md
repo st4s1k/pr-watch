@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The conflict pass compares with main once a PR's parent merged
+
+- **Fixed** A conflict pass on a PR whose parent PR merged and whose base branch was deleted now compares the PR with
+  main. Before, `prw review conflict-start` stopped with `couldn't find remote ref`.
+- **Fixed** The pass's printout and its comment name the base it compared, such as a parent's branch, not always main.
+
 ### A My tickets row names the ticket that blocks it
 
 - **Added** A My tickets row with an open blocker in Jira gets a second line, "Jira: depends on API-3340 · In Progress".

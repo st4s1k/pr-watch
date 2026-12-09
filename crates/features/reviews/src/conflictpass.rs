@@ -1,6 +1,7 @@
 use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
 use prw_pr::engine::Ctx;
+use prw_pr::picture::Picture;
 use prw_store::checkouts;
 use prw_store::keep;
 use prw_types::failure::{refused, Failure};
@@ -14,6 +15,7 @@ use crate::shortpost::ShortPost;
 
 const FILE: &str = "conflicts.md";
 const FILES: &str = "conflict-files";
+const BASE: &str = "conflict-base";
 const CONTEXT: usize = 6;
 const MAX_PRINT: usize = 400;
 const MARKER: &str = "<!-- pr-watch:conflict-suggestions -->";
@@ -80,6 +82,21 @@ impl<'a> ConflictPass<'a> {
         }
     }
 
+    fn base(&self, repo: &Repo, picture: &Picture) -> Result<String, Failure> {
+        if picture.main.is_empty() || picture.base == picture.main {
+            return Ok(picture.base.clone());
+        }
+        let merged = self
+            .branches
+            .base_merged(repo, &picture.base)
+            .map_err(|why| refused(format!("no answer about {}: {why}", picture.base)))?;
+        Ok(if merged {
+            picture.main.clone()
+        } else {
+            picture.base.clone()
+        })
+    }
+
     pub fn start(
         &self,
         ctx: &mut Ctx,
@@ -99,10 +116,11 @@ impl<'a> ConflictPass<'a> {
             return Ok(stop);
         }
         let git = self.git;
+        let onto = self.base(repo, &picture)?;
         let clone = checkouts::Checkouts::new(self.state_dir, git, self.branches)
-            .clone_fetch(repo, &[&picture.base, &picture.branch])
+            .clone_fetch(repo, &[&onto, &picture.branch])
             .map_err(refused)?;
-        let main = format!("refs/remotes/origin/{}", picture.base);
+        let main = format!("refs/remotes/origin/{onto}");
         let head = picture.head_str();
         let base = git
             .merge_base(&clone, &main, head)
@@ -113,7 +131,9 @@ impl<'a> ConflictPass<'a> {
         if files.is_empty() {
             return Ok(stop);
         }
-        keep::Keep::on(ctx.conn).note_put(FILES, &key, &files.join("\n"))?;
+        let keep = keep::Keep::on(ctx.conn);
+        keep.note_put(FILES, &key, &files.join("\n"))?;
+        keep.note_put(BASE, &key, &onto)?;
         let file = Kind::file_of(self.state_dir, session, FILE);
         if let Some(folder) = file.parent() {
             let _ = std::fs::create_dir_all(folder);
@@ -122,7 +142,7 @@ impl<'a> ConflictPass<'a> {
         let short_sha = |sha: &str| sha[..sha.len().min(12)].to_string();
         let resolved = git.resolve(&clone, &main);
         let mut out = format!(
-        "PR {number} of {}: head {}, main {}, the PR's base on main {}.\nIn conflict: {}.\nWrite the suggestions to: {}\n\n",
+        "PR {number} of {}: head {}, {onto} {}, the PR's base on {onto} {}.\nIn conflict: {}.\nWrite the suggestions to: {}\n\n",
         repo.repo,
         short_sha(head),
         short_sha(resolved.as_ref().map_or("", prw_types::CommitSha::as_str)),
@@ -139,12 +159,11 @@ impl<'a> ConflictPass<'a> {
                 .map_err(|why| refused(said(why)))?;
             let merged = git.show(&clone, &tree, name).unwrap_or_default();
             let hunk = Self::hunks(&merged);
-            let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- main's change since the PR's base (git diff {}..{})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
+            let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- {onto}'s change since the PR's base (git diff {}..{onto})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
             base.short(),
             &head[..head.len().min(7)],
             Self::or_none(Self::cut(&theirs)),
             base.short(),
-            main.rsplit('/').next().unwrap_or("main"),
             Self::or_none(Self::cut(&ours)),
             if hunk.is_empty() {
                 "(the file itself conflicts: deleted on one side, or added on both)".to_string()
@@ -206,11 +225,16 @@ impl<'a> ConflictPass<'a> {
                 missing.join(", ")
             )));
         }
+        let onto = keep::Keep::on(ctx.conn)
+            .note_get(BASE, &key)?
+            .unwrap_or_else(|| "main".into());
         let body = format!(
-        "{MARKER}\n**Conflicts with main**: suggestions to resolve them; the author decides.\n\n{text}"
+        "{MARKER}\n**Conflicts with {onto}**: suggestions to resolve them; the author decides.\n\n{text}"
     );
         let said = post.replace(Self::kind(), ctx, repo, pr, &body)?;
-        keep::Keep::on(ctx.conn).note_del(FILES, &key)?;
+        let keep = keep::Keep::on(ctx.conn);
+        keep.note_del(FILES, &key)?;
+        keep.note_del(BASE, &key)?;
         Ok(said)
     }
 }

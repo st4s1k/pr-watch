@@ -19,13 +19,18 @@ fn orders() -> Repo {
 }
 
 fn in_conflict(w: &World, conflicts: bool) {
+    in_conflict_on(w, conflicts, "main");
+}
+
+fn in_conflict_on(w: &World, conflicts: bool, base: &str) {
     w.picture(&Picture {
         key: KEY.into(),
         main_diff: prw_pr::picture::MainDiff {
             conflicts,
             ..Default::default()
         },
-        base: "main".into(),
+        base: base.into(),
+        main: "main".into(),
         branch: "feature".into(),
         head: "a301aaaaaaaaaaaa".parse().ok(),
         ..Picture::default()
@@ -37,10 +42,13 @@ fn in_conflict(w: &World, conflicts: bool) {
 }
 
 fn start(w: &mut World, git: &MockGit) -> Result<String, Failure> {
-    let branches = MockBranches::new();
+    start_on(w, git, &MockBranches::new())
+}
+
+fn start_on(w: &mut World, git: &MockGit, branches: &MockBranches) -> Result<String, Failure> {
     let pr: PrKey = KEY.parse().unwrap();
     w.ctx(|state_dir, _, _, ctx| {
-        ConflictPass::of(state_dir, git, &branches).start(ctx, &orders(), &pr, "s1")
+        ConflictPass::of(state_dir, git, branches).start(ctx, &orders(), &pr, "s1")
     })
 }
 
@@ -49,8 +57,12 @@ fn clone_of(w: &World) -> std::path::PathBuf {
 }
 
 fn reads_the_merge(git: &mut MockGit, files: &[&str]) {
-    let files: Vec<String> = files.iter().map(|name| (*name).to_string()).collect();
     git.expect_fetch().returning(|_, _| Ok(()));
+    merges_with_main(git, files);
+}
+
+fn merges_with_main(git: &mut MockGit, files: &[&str]) {
+    let files: Vec<String> = files.iter().map(|name| (*name).to_string()).collect();
     git.expect_merge_base()
         .with(
             mockall::predicate::always(),
@@ -172,4 +184,73 @@ fn a_diff_git_cannot_give_refuses_with_its_words() {
         .returning(|_, _, _, _| Err(prw_core::git::Failed::Said("bad revision".into())));
     let failed = start(&mut w, &git).unwrap_err();
     assert!(failed.line.contains("bad revision"), "{}", failed.line);
+}
+
+#[test]
+fn a_pr_whose_parent_merged_and_its_branch_went_compares_with_main() {
+    let mut w = World::new("conflict-parent-merged");
+    in_conflict_on(&w, true, "feature/API-6189");
+    let mut branches = MockBranches::new();
+    branches
+        .expect_base_merged()
+        .with(mockall::predicate::always(), eq("feature/API-6189"))
+        .returning(|_, _| Ok(true));
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .withf(|_, specs: &[String]| {
+            specs.iter().all(|spec| !spec.contains("API-6189"))
+                && specs
+                    .iter()
+                    .any(|spec| spec.ends_with("refs/remotes/origin/main"))
+        })
+        .returning(|_, _| Ok(()));
+    merges_with_main(&mut git, &["a.txt"]);
+    git.expect_path_diff()
+        .returning(|_, _, _, _| Ok(String::new()));
+    git.expect_show().returning(|_, _, _| Ok(String::new()));
+    let out = start_on(&mut w, &git, &branches).unwrap();
+    assert!(
+        out.contains(", main a0a0a0a0a0a0, the PR's base on main "),
+        "{out}"
+    );
+    assert!(out.contains("(git diff b0b0b0b..main)"), "{out}");
+}
+
+#[test]
+fn a_stacked_pr_names_its_parent_branch_as_the_base_it_compared() {
+    let mut w = World::new("conflict-parent-open");
+    in_conflict_on(&w, true, "feature/API-6189");
+    let mut branches = MockBranches::new();
+    branches.expect_base_merged().returning(|_, _| Ok(false));
+    let mut git = MockGit::new();
+    git.expect_fetch().returning(|_, _| Ok(()));
+    let parent = "refs/remotes/origin/feature/API-6189";
+    git.expect_merge_base()
+        .with(
+            mockall::predicate::always(),
+            eq(parent),
+            eq("a301aaaaaaaaaaaa"),
+        )
+        .returning(|_, _, _| Ok("b0b0b0b0b0b0b0".parse().unwrap()));
+    git.expect_merge_tree()
+        .with(
+            mockall::predicate::always(),
+            eq(parent),
+            eq("a301aaaaaaaaaaaa"),
+        )
+        .returning(|_, _, _| Ok(("t1".into(), vec!["a.txt".to_string()])));
+    git.expect_resolve()
+        .returning(|_, _| "a0a0a0a0a0a0a0a0".parse().ok());
+    git.expect_path_diff()
+        .returning(|_, _, _, _| Ok(String::new()));
+    git.expect_show().returning(|_, _, _| Ok(String::new()));
+    let out = start_on(&mut w, &git, &branches).unwrap();
+    assert!(
+        out.contains(", feature/API-6189 a0a0a0a0a0a0, the PR's base on feature/API-6189 "),
+        "{out}"
+    );
+    assert!(
+        out.contains("(git diff b0b0b0b..feature/API-6189)"),
+        "{out}"
+    );
 }

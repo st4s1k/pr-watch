@@ -1,15 +1,19 @@
 use std::collections::HashSet;
 
+use crate::keep::Keep;
 use crate::{door, store};
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_core::log::Logs;
+use prw_core::log::{Logs, Rotated};
 use prw_core::session::jobs::JobFolders;
 use prw_core::session::last::LastScreens;
+use prw_core::spanday::SpanDay;
 use prw_core::table::Registry;
 use prw_types::clock;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
+
+const SPANS_DAY: &str = "spans-day";
 
 pub struct Daily<'a> {
     state: &'a StateDir,
@@ -27,6 +31,7 @@ impl<'a> Daily<'a> {
         let rotated = Logs::new(self.state)
             .rotate(keep, now)
             .map_err(|why| usage(format!("the logs cannot be rotated: {why}")))?;
+        Self::keep_spans(&conn, &rotated);
         let (at, screens) = (std::time::SystemTime::now(), LastScreens::new(self.state));
         let screens = screens.prune(at, keep);
         let running = Self::running_sessions(&conn)
@@ -38,6 +43,24 @@ impl<'a> Daily<'a> {
         );
         log::action(&line);
         Ok(format!("{line}\n"))
+    }
+
+    pub fn keep_spans(conn: &store::Connection, rotated: &Rotated) {
+        if let Some(day) = &rotated.spans {
+            if let Ok(json) = serde_json::to_string(day) {
+                let _ = Keep::on(conn).serve_put(SPANS_DAY, &json);
+            }
+        }
+    }
+
+    pub fn kept_spans(conn: &store::Connection) -> String {
+        Keep::on(conn)
+            .serve_get(SPANS_DAY)
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| {
+                serde_json::to_string(&SpanDay::default()).unwrap_or_else(|_| "{}".into())
+            })
     }
 
     fn running_sessions(conn: &store::Connection) -> Result<HashSet<String>, rusqlite::Error> {

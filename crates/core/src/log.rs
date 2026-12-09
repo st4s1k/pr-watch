@@ -18,6 +18,7 @@ use tracing_subscriber::Registry;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
+use crate::spanday::SpanDay;
 use crate::spans::Spans;
 
 pub const ACTIONS: &str = "actions";
@@ -135,10 +136,11 @@ impl Logs<'_> {
     }
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Rotated {
     pub archived: usize,
     pub deleted: usize,
+    pub spans: Option<SpanDay>,
 }
 
 pub fn expired(day: &str, now: i64, keep_days: u32) -> bool {
@@ -164,6 +166,10 @@ impl Logs<'_> {
                 continue;
             };
             fs::create_dir_all(&archive)?;
+            if name == SPANS {
+                let text = fs::read_to_string(&path).unwrap_or_default();
+                done.spans = Some(SpanDay::read(&day, &text));
+            }
             let part = archive.join(format!("{name}-{day}.part"));
             fs::rename(&path, &part)?;
             append_gzip(&part, &archive.join(format!("{name}-{day}.log.gz")))?;

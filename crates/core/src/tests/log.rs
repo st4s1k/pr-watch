@@ -31,3 +31,59 @@ fn only_the_app_s_own_events_are_logged() {
     assert!(read(EVENTS).trim_end().ends_with(" c"));
     assert!(read(STATE_MACHINE).trim_end().ends_with(" d"));
 }
+
+fn state_with_spans(name: &str, text: &str) -> StateDir {
+    let state =
+        StateDir::new(std::env::temp_dir().join(format!("prw-log-{name}-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(state.join(""));
+    std::fs::create_dir_all(state.archive()).unwrap();
+    std::fs::write(state.log(SPANS), text).unwrap();
+    state
+}
+
+#[test]
+fn rotate_reads_the_spans_day_just_before_the_move() {
+    let state = state_with_spans(
+        "spans-day",
+        "2026-12-07T10:00:00Z {\"ms\":40.0,\"span\":\"github.call\"}\n\
+         2026-12-07T10:00:05Z {\"ms\":60.0,\"span\":\"github.call\"}\n",
+    );
+    std::fs::write(
+        state.archive().join("spans-2026-12-06.log.gz"),
+        "2026-12-06T10:00:00Z {\"ms\":1.0,\"span\":\"github.call\"}\n",
+    )
+    .unwrap();
+    let now = clock::parse("2026-12-09").unwrap();
+    let rotated = Logs::new(&state).rotate(7, now).unwrap();
+    let day = rotated.spans.expect("the day's spans were read");
+    assert_eq!(day.day.as_deref(), Some("2026-12-07"));
+    assert_eq!(day.spans.len(), 1);
+    assert_eq!(day.spans[0].count, 2, "the archive's lines do not count");
+    assert!(!state.log(SPANS).exists());
+    assert!(state.archive().join("spans-2026-12-07.log.gz").exists());
+}
+
+#[test]
+fn a_spans_file_of_today_is_not_read_or_moved() {
+    let state = state_with_spans(
+        "spans-today",
+        "2026-12-09T10:00:00Z {\"ms\":40.0,\"span\":\"github.call\"}\n",
+    );
+    let now = clock::parse("2026-12-09").unwrap() + 3600;
+    let rotated = Logs::new(&state).rotate(7, now).unwrap();
+    assert!(rotated.spans.is_none());
+    assert!(state.log(SPANS).exists());
+}
+
+#[test]
+fn the_8th_day_s_spans_archive_goes() {
+    let state = state_with_spans("spans-old", "");
+    for day in ["2026-12-01", "2026-12-02"] {
+        std::fs::write(state.archive().join(format!("spans-{day}.log.gz")), "x").unwrap();
+    }
+    let now = clock::parse("2026-12-09").unwrap();
+    let rotated = Logs::new(&state).rotate(7, now).unwrap();
+    assert_eq!(rotated.deleted, 1);
+    assert!(!state.archive().join("spans-2026-12-01.log.gz").exists());
+    assert!(state.archive().join("spans-2026-12-02.log.gz").exists());
+}

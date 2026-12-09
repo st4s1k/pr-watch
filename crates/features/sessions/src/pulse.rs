@@ -187,13 +187,21 @@ impl<'a> Pulse<'a> {
         let calls = transcript.as_deref().map_or_else(Vec::new, |path| {
             Call::calls_for(session.cli, path, CALLS, session.began)
         });
-        session.state == "idle"
-            && uncounted::awake(session.event_at, now) < HOLD_LIMIT
-            && Owed::of(session).items(conn).is_some()
-            && !Tell::of(session.id.as_str(), &session.pr).stopped(conn)
-            && !Pulse::is_asking(conn, session.id.as_str())
-            && !Pulse::held(session, &calls, transcript.as_ref())
-            && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told)
+        Self::moves(session, transcript.as_ref(), now)
+            || (session.state == "idle"
+                && uncounted::awake(session.event_at, now) < HOLD_LIMIT
+                && Owed::of(session).items(conn).is_some()
+                && !Tell::of(session.id.as_str(), &session.pr).stopped(conn)
+                && !Pulse::is_asking(conn, session.id.as_str())
+                && !Pulse::held(session, &calls, transcript.as_ref())
+                && Pulse::told(conn, session).is_none_or(|told| told.step == Step::Told))
+    }
+
+    fn moves(session: &Record, transcript: Option<&PathBuf>, now: i64) -> bool {
+        let changed = Self::changed(transcript);
+        session.state == "starting"
+            && changed > session.began
+            && uncounted::awake(changed, now) < signs::SILENT
     }
 
     pub fn look(&self, now: i64) -> Vec<Act> {

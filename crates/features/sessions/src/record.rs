@@ -49,6 +49,7 @@ pub struct Record {
     pub cli_model: String,
     pub cli_effort: String,
     pub continued_from: Option<SessionId>,
+    pub ended_why: String,
 }
 
 pub const GO_ON: &str = "Go on where you stopped.";
@@ -81,6 +82,7 @@ impl Record {
             cli_model: String::new(),
             cli_effort: String::new(),
             continued_from: None,
+            ended_why: String::new(),
         }
     }
     pub fn first_or<'a>(&'a self, otherwise: &'a str) -> &'a str {
@@ -238,6 +240,7 @@ impl Record {
             cli_model: row.get(25)?,
             cli_effort: row.get(26)?,
             continued_from: opt_session(27)?,
+            ended_why: row.get(28)?,
         })
     }
 
@@ -337,7 +340,7 @@ impl Record {
             if let Some(id) = before {
                 tx.execute(
                     "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
-                         tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4 WHERE id = ?1",
+                         tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4, ended_why = '' WHERE id = ?1",
                     params![&id, wanted.began, wanted.folder, wanted.pass],
                 )?;
                 return Ok(Claim::Resumed(id));
@@ -388,6 +391,16 @@ impl Record {
             tx.execute(
                 "UPDATE sessions SET state = ?2 WHERE id = ?1",
                 params![id, state.id()],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn end_as(conn: &mut Connection, id: &SessionId, why: &str) -> Result<(), Error> {
+        store::Store::write(conn, |tx| {
+            tx.execute(
+                "UPDATE sessions SET state = 'ended', ended_why = ?2 WHERE id = ?1",
+                params![id, why],
             )?;
             Ok(())
         })
@@ -685,7 +698,7 @@ pub enum Claim {
     Has(SessionId),
 }
 
-const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from";
+const COLUMNS: &str = "id, kind, key, pr, job, host, claude, since, state, folder, began, event, event_at, now, tool, tool_at, restarted, doing, waits, waits_on, line_at, first_prompt, pass, cli, cli_why, cli_model, cli_effort, continued_from, ended_why";
 
 const HOLDS: &str = "((?1 != '' AND pr = ?1) OR (?1 = '' AND pr = '' AND ?2 != '' AND key = ?2))";
 

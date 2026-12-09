@@ -198,7 +198,13 @@ fn crate_of(m: &Measure) -> Option<String> {
             .rsplit('/')
             .next()
             .map(str::to_string),
-        Kind::Slow | Kind::Lint | Kind::Span | Kind::Step | Kind::Tokens | Kind::Fails | Kind::Refusals => None,
+        Kind::Slow
+        | Kind::Lint
+        | Kind::Span
+        | Kind::Step
+        | Kind::Tokens
+        | Kind::Fails
+        | Kind::Refusals => None,
     }
 }
 

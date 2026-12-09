@@ -204,7 +204,7 @@ impl<'a> End<'a> {
                 Worked::of(self.state_dir).log(conn, self.jira, &session, None);
                 Images::of(self.state_dir, self.programs).prune();
                 crate::event::Event::clear_asking(conn, &session.id);
-                Record::set_state(conn, &session.id, Session::Ended)?;
+                Record::end_as(conn, &session.id, "its window closed")?;
                 continue;
             }
             if session.cli == prw_core::cli::Cli::Claude
@@ -221,13 +221,13 @@ impl<'a> End<'a> {
                 session.lasted(conn, attached, &settings, now)
             };
             if overdue && !Pulse::holds(conn, &session, now) {
-                log::action(&format!(
-                    "{}: closed: {} too long",
-                    session.id,
+                let why = format!(
+                    "{} too long",
                     Session::state_word(&session.state).to_lowercase()
-                ));
+                );
+                log::action(&format!("{}: closed: {why}", session.id));
                 crate::event::Event::clear_asking(conn, &session.id);
-                Record::set_state(conn, &session.id, Session::Ended)?;
+                Record::end_as(conn, &session.id, &why)?;
                 if let Some(ref sid) = session.host {
                     host.end(sid);
                     host.wait_gone(sid, CLOSING);

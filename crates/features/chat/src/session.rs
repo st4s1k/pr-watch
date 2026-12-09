@@ -34,6 +34,7 @@ const IDLE: i64 = 30 * 60;
 pub const IDLE_WHY: &str = "idle for 30 minutes";
 const UNTOLD: &str = "untold";
 const HELD: &str = "held";
+const CUT: &str = "cut";
 const NOT_STARTED: &str = "Its session did not start: ";
 const NOT_TAKEN: &str = "Its session did not take your message: ";
 const NO_REPLY: &str =
@@ -81,9 +82,15 @@ impl<'a> ChatSession<'a> {
         Self { card, ..self }
     }
 
+    pub fn found(conn: &Connection, chat: &Chat) -> Result<Option<Record>, Error> {
+        let Ok(sid) = chat.session.parse() else {
+            return Ok(None);
+        };
+        Ok(Record::get(conn, &sid)?)
+    }
+
     pub fn live(conn: &Connection, chat: &Chat) -> Option<Record> {
-        let sid = chat.session.parse().ok()?;
-        Record::get(conn, &sid)
+        Self::found(conn, chat)
             .ok()
             .flatten()
             .filter(|record| record.state != "ended")
@@ -254,11 +261,9 @@ impl<'a> ChatSession<'a> {
 
     fn pick(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> Pick {
         let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Chat);
-        let kept = chat
-            .session
-            .parse()
+        let kept = Self::found(conn, chat)
             .ok()
-            .and_then(|sid| Record::get(conn, &sid).ok().flatten())
+            .flatten()
             .filter(|record| record.kind == Kind::Chat);
         match kept {
             Some(record) if record.cli != pick.cli => Pick {
@@ -366,8 +371,7 @@ impl<'a> ChatSession<'a> {
     }
 
     fn own_ended(&self, conn: &Connection) -> Option<Record> {
-        let sid = self.chat.session.parse().ok()?;
-        Record::get(conn, &sid)
+        Self::found(conn, self.chat)
             .ok()
             .flatten()
             .filter(|record| record.kind == Kind::Chat && record.state == "ended")
@@ -547,12 +551,22 @@ impl<'a> ChatSession<'a> {
     }
 
     pub fn end(&self, conn: &mut Connection, why: &str, now: i64) -> Result<(), Error> {
+        self.stopped(conn)?;
+        Chat::status(conn, &self.chat.id, &Self::said(why), now);
+        Ok(())
+    }
+
+    fn stopped(&self, conn: &mut Connection) -> Result<(), Error> {
         let chat = self.chat;
         if let Some(record) = Self::live(conn, chat) {
             Record::set_state(conn, &record.id, Session::Ended)?;
         }
         Chat::set(conn, &chat.id, None, "stopped", "")?;
         Ask::close_all(conn, &chat.id)?;
+        Ok(())
+    }
+
+    fn said(why: &str) -> String {
         let said = match why {
             IDLE_WHY => "Its session ended after 30 idle minutes.".to_string(),
             "closed by you" => "You closed this chat.".to_string(),
@@ -564,8 +578,65 @@ impl<'a> ChatSession<'a> {
         } else {
             " Your next message starts it again."
         };
-        Chat::status(conn, &chat.id, &format!("{said}{again}"), now);
-        Ok(())
+        format!("{said}{again}")
+    }
+
+    fn open_turn(messages: &[Value]) -> Option<i64> {
+        let said: Vec<&Value> = messages
+            .iter()
+            .filter(|message| {
+                !["status", "changed", "switched", "edited"]
+                    .contains(&message["kind"].as_str().unwrap_or(""))
+            })
+            .collect();
+        let last = said.last()?;
+        if last["who"] != "you" && last["kind"] != "working" {
+            return None;
+        }
+        let asked = said.iter().rposition(|message| message["who"] == "you");
+        let marked = match asked {
+            Some(at)
+                if said[at + 1..]
+                    .iter()
+                    .all(|message| message["kind"] == "working") =>
+            {
+                said[at]
+            }
+            _ => last,
+        };
+        marked["n"].as_i64()
+    }
+
+    fn cut(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
+        let id = &self.chat.id;
+        let why = self
+            .own_ended(conn)
+            .map(|record| record.ended_why)
+            .filter(|why| !why.is_empty())
+            .unwrap_or_else(|| "its reason is unknown".to_string());
+        let Some(n) = Self::open_turn(&Chat::messages(conn, id, 0)) else {
+            return self.end(conn, &why, now);
+        };
+        let first = Chat::messages(conn, id, n - 1)
+            .first()
+            .and_then(|message| message["fields"][CUT].as_str().map(String::from));
+        self.stopped(conn)?;
+        if let Some(first) = first {
+            let line = format!(
+                "Its session ended again: {why}. The first time: {first}. Your next message starts it again."
+            );
+            Chat::status(conn, id, &line, now);
+            return Ok(());
+        }
+        Chat::mark(conn, id, n, CUT, json!(why));
+        let line =
+            format!("Its session ended: {why}. PR Watch starts it again for your last message.");
+        Chat::status(conn, id, &line, now);
+        self.launch(conn, false, "").map(|_| ()).or_else(|why| {
+            self.did_not_start(conn, &why, now);
+            Chat::set(conn, id, None, "stopped", "")?;
+            Err(why)
+        })
     }
 
     pub fn close(&self, conn: &mut Connection, now: i64) -> Result<(), Error> {
@@ -606,8 +677,18 @@ impl<'a> ChatSession<'a> {
                 continue;
             }
             let session = ChatSession::of(state_dir, sessions, programs, claude, notifier, &chat);
-            let outcome = if Self::live(conn, &chat).is_none() {
-                session.end(conn, "its window went", now)
+            let found = match Self::found(conn, &chat) {
+                Ok(found) => found.filter(|record| record.state != "ended"),
+                Err(why) => {
+                    log::action(&format!(
+                        "chat {}: its session was not read: {why}",
+                        chat.id
+                    ));
+                    continue;
+                }
+            };
+            let outcome = if found.is_none() {
+                session.cut(conn, now)
             } else if Self::idle_over(chat.last, now) {
                 session.end(conn, IDLE_WHY, now).map(|()| {
                     if let Some(record) = session.unfinished(conn) {

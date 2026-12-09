@@ -12,7 +12,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-const STEPS: [&str; 22] = ["
+const STEPS: [&str; 23] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -130,6 +130,8 @@ SELECT 'say', substr(name, 16) || '/note',
     1, unixepoch(), 'app', 'from the push note rows'
 FROM serve AS note WHERE name GLOB 'note:push_note:*';
 DELETE FROM serve WHERE name GLOB 'note:push_note_due:*';
+", "
+ALTER TABLE sessions ADD COLUMN ended_why TEXT NOT NULL DEFAULT '';
 "];
 
 pub const SCHEMA: usize = STEPS.len();

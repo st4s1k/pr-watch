@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::hooks::Hooks;
 use prw_core::cli::Cli;
+use prw_core::log;
 use prw_store::store::Connection;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
@@ -126,8 +127,14 @@ impl SessionFolder {
         let Ok(entries) = fs::read_dir(&root) else {
             return;
         };
-        let live: HashSet<String> = Record::live(conn)
-            .unwrap_or_default()
+        let live = match Record::live(conn) {
+            Ok(live) => live,
+            Err(why) => {
+                log::action(&format!("session folders: not swept: {why}"));
+                return;
+            }
+        };
+        let live: HashSet<String> = live
             .into_iter()
             .map(|record| record.id.to_string())
             .collect();

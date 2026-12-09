@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::githost::Wrote;
+use prw_core::githost::{ThreadTalk, Wrote};
 use prw_core::table::Who;
 use prw_pr::pr::Pr;
 use prw_store::keep::{self, SayEvent, SayMove};
@@ -62,8 +62,8 @@ fn post_replies_says_a_reply_is_posted_already_and_not_zero_of_zero() {
     let mut mocks = Mocks::default();
     mocks
         .reads
-        .expect_review_thread()
-        .returning(|_, _| Ok(json!({"isResolved": false, "comments": {"nodes": []}})));
+        .expect_thread_talk()
+        .returning(|_, _| Ok(Some(ThreadTalk::default())));
     mocks
         .writes
         .expect_reply()

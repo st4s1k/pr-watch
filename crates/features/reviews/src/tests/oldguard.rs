@@ -1,11 +1,10 @@
 use super::*;
 use crate::sessionworld::{World, NOW};
 use prw_core::check::Round;
-use prw_core::githost::Wrote;
+use prw_core::githost::{HostReview, Post, Posted, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Picture, Review};
-use serde_json::json;
 
 const STALE: &str = "Checks ran against main@c0c0c0c; main is now b0b0b0b. Rebase on main and push so they run again.";
 const FINDING: &str = "The total is wrong. Please add a test.";
@@ -22,14 +21,26 @@ fn repo() -> Repo {
     }
 }
 
-fn rest(id: u64, by: &str, minute: u32, body: &str) -> Value {
-    json!({"id": id, "user": {"login": by}, "state": ASKS, "body": body,
-    "submitted_at": format!("2026-11-05T10:{minute:02}:00Z")})
+fn rest(id: u64, by: &str, minute: u32, body: &str) -> HostReview {
+    HostReview {
+        id,
+        by: Some(by.into()),
+        state: ASKS.into(),
+        body: body.into(),
+        submitted: format!("2026-11-05T10:{minute:02}:00Z"),
+        ..HostReview::default()
+    }
 }
 
-fn node(id: u64, state: &str, body: &str) -> Value {
-    json!({"id": format!("PRR_{id}"), "databaseId": id, "author": {"login": "me"},
-    "state": state, "isMinimized": false, "body": body})
+fn node(id: u64, state: &str, body: &str) -> Post {
+    Post {
+        node: format!("PRR_{id}"),
+        id: Some(id),
+        by: Some("me".into()),
+        state: state.into(),
+        hidden: false,
+        body: body.into(),
+    }
 }
 
 fn picture(number: u64, mine: bool) -> Picture {
@@ -43,16 +54,19 @@ fn picture(number: u64, mine: bool) -> Picture {
     }
 }
 
-fn listed(reads: &mut MockPrReads, number: u64, reviews: Vec<Value>) {
+fn listed(reads: &mut MockPrReads, number: u64, reviews: Vec<HostReview>) {
     reads
         .expect_reviews()
         .withf(move |_, asked| *asked == prw_types::PrNumber::new(number))
         .returning(move |_, _| Ok(reviews.clone()));
 }
 
-fn nodes(reads: &mut MockPrReads, reviews: Vec<Value>) {
-    reads.expect_nodes().returning(move |_, _| {
-        Ok(json!({"reviews": {"nodes": reviews}, "comments": {"nodes": []}}))
+fn nodes(reads: &mut MockPrReads, reviews: Vec<Post>) {
+    reads.expect_posted().returning(move |_, _| {
+        Ok(Posted {
+            reviews: reviews.clone(),
+            comments: Vec::new(),
+        })
     });
 }
 

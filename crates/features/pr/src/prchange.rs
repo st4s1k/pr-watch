@@ -1,13 +1,13 @@
 use std::fmt::Write as _;
 
 use prw_action::wire::Args;
+use prw_core::githost::Summary;
 use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_store::changed::Changed;
 use prw_types::failure::{refused, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
-use serde_json::Value;
 
 #[derive(Default)]
 pub struct Reviewers {
@@ -64,8 +64,8 @@ impl PrChange<'_> {
     }
 
     pub fn base(&self, new: &str) -> Result<Option<Changed>, Failure> {
-        let view = self.view("baseRefName")?;
-        let old = view["baseRefName"].as_str().unwrap_or_default();
+        let view = self.summary()?;
+        let old = view.base.as_str();
         if old == new {
             return Ok(None);
         }
@@ -83,16 +83,10 @@ impl PrChange<'_> {
         if asked.is_empty() {
             return (None, Ok(()));
         }
-        let view = match self.view("reviewRequests") {
-            Ok(view) => view,
+        let now = match self.summary() {
+            Ok(view) => view.requested,
             Err(why) => return (None, Err(why)),
         };
-        let now: Vec<&str> = view["reviewRequests"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|one| one["login"].as_str())
-            .collect();
         let pick = |logins: &[String],
                     requested: bool|
          -> Result<Vec<prw_types::GitLogin>, Failure> {
@@ -151,9 +145,9 @@ impl PrChange<'_> {
         })
     }
 
-    fn view(&self, fields: &str) -> Result<Value, Failure> {
+    fn summary(&self) -> Result<Summary, Failure> {
         self.reads
-            .view(self.repo, self.pr.number(), fields)
+            .summary(self.repo, self.pr.number())
             .map_err(|why| refused(format!("no answer about {}: {why}", self.pr)))
     }
 }

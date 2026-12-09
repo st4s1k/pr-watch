@@ -1,12 +1,18 @@
 use serde_json::{json, Value};
 
+use super::commentlist::CommentList;
+use super::linelist::LineList;
+use super::postedanswer::PostedAnswer;
+use super::reviewlist::ReviewList;
 use super::reviews::{ReviewAnswer, ALREADY, NODES};
 use super::state::StateAnswer;
 use super::threads::{ThreadAnswer, THREADS};
+use super::viewanswer::ViewAnswer;
 use super::{GhCli, REPLY};
 use prw_core::githost::{
-    CommitAuthor, Edit, Facts, GitHost, Inline, MergeMethod, Note, Outdated, PrState, ReviewEvent,
-    Standing, Thread, Why, Wrote,
+    CommitAuthor, Detail, Edit, Facts, GitHost, HostComment, HostReview, Inline, LineComment,
+    MergeMethod, Note, Outdated, Posted, PrState, ReviewEvent, Standing, Summary, Thread, Why,
+    Wrote,
 };
 use prw_core::HostError as Error;
 use prw_types::commitsha::CommitSha;
@@ -118,20 +124,14 @@ impl GithubPr<'_> {
         let Some(me) = self.repo.me.as_ref() else {
             return false;
         };
-        let found = self.nodes().unwrap_or(Value::Null);
-        found["comments"]["nodes"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .any(|one| {
-                one["author"]["login"]
-                    .as_str()
-                    .and_then(|raw| raw.parse::<GitLogin>().ok())
-                    .is_some_and(|login| login.eq_ignore_ascii_case(me))
-                    && one["body"]
-                        .as_str()
-                        .is_some_and(|text| text.trim() == body.trim())
-            })
+        let found = self.posted().unwrap_or_default();
+        found.comments.iter().any(|one| {
+            one.by
+                .as_deref()
+                .and_then(|raw| raw.parse::<GitLogin>().ok())
+                .is_some_and(|login| login.eq_ignore_ascii_case(me))
+                && one.body.trim() == body.trim()
+        })
     }
 
     pub(super) fn approve(&self, head: &CommitSha) -> Wrote {
@@ -374,8 +374,8 @@ impl GithubPr<'_> {
         }
     }
 
-    pub(super) fn reviews(&self) -> Result<Vec<Value>, Error> {
-        serde_json::from_str(&self.reviews_out()?).map_err(|why| Error::Garbled {
+    pub(super) fn reviews(&self) -> Result<Vec<HostReview>, Error> {
+        ReviewList::read(&self.reviews_out()?).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
             why,
         })
@@ -386,13 +386,12 @@ impl GithubPr<'_> {
         self.github.read(self.repo, &["api", &path])
     }
 
-    pub(super) fn nodes(&self) -> Result<Value, Error> {
+    pub(super) fn posted(&self) -> Result<Posted, Error> {
         let out = self.github.graphql(self.repo, NODES, self.number)?;
-        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+        PostedAnswer::read(&out).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
             why,
-        })?;
-        Ok(data["data"]["repository"]["pullRequest"].clone())
+        })
     }
 
     pub(super) fn hide_review(&self, id: &str) -> Wrote {
@@ -424,8 +423,20 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn view(&self, fields: &str) -> Result<Value, Error> {
+        serde_json::from_str(&self.view_out(fields)?).map_err(|_| Error::NotJson)
+    }
+
+    pub(super) fn summary(&self) -> Result<Summary, Error> {
+        ViewAnswer::summary(&self.view_out(ViewAnswer::SUMMARY)?).map_err(|_| Error::NotJson)
+    }
+
+    pub(super) fn detail(&self) -> Result<Detail, Error> {
+        ViewAnswer::detail(&self.view_out(ViewAnswer::DETAIL)?).map_err(|_| Error::NotJson)
+    }
+
+    fn view_out(&self, fields: &str) -> Result<String, Error> {
         let number = self.number.to_string();
-        let out = self.github.read(
+        self.github.read(
             self.repo,
             &[
                 "pr",
@@ -436,8 +447,7 @@ impl GithubPr<'_> {
                 "--json",
                 fields,
             ],
-        )?;
-        serde_json::from_str(&out).map_err(|_| Error::NotJson)
+        )
     }
 
     pub(super) fn diff(&self) -> Result<String, Error> {
@@ -448,19 +458,19 @@ impl GithubPr<'_> {
         )
     }
 
-    pub(super) fn conversation(&self) -> Result<Vec<Value>, Error> {
+    pub(super) fn conversation(&self) -> Result<Vec<HostComment>, Error> {
         let path = format!(
             "repos/{}/issues/{}/comments?per_page=100",
             self.repo.repo, self.number
         );
         let out = self.github.read(self.repo, &["api", &path])?;
-        serde_json::from_str(&out).map_err(|_| Error::NotJson)
+        CommentList::read(&out).map_err(|_| Error::NotJson)
     }
 
-    pub(super) fn line_comments(&self) -> Result<Vec<Value>, Error> {
+    pub(super) fn line_comments(&self) -> Result<Vec<LineComment>, Error> {
         let path = format!("repos/{}/pulls/{}/comments", self.repo.repo, self.number);
         let out = self.github.read(self.repo, &["api", &path])?;
-        serde_json::from_str(&out).map_err(|_| Error::NotJson)
+        LineList::read(&out).map_err(|_| Error::NotJson)
     }
 
     pub(super) fn files(&self) -> Result<Vec<String>, Error> {

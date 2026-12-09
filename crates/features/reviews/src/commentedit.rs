@@ -11,7 +11,6 @@ use prw_types::footer::Footer;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use serde_json::Value;
 
 use crate::lock::Lock;
 
@@ -57,24 +56,23 @@ impl CommentEdit<'_> {
     fn found(&self) -> Result<Found, Failure> {
         let number = self.pr.number();
         let unread = |why: HostError| refused(format!("no answer about {}: {why}", self.pr));
-        let one_of = |all: Vec<Value>, review: bool| {
-            all.into_iter()
-                .find(|one| {
-                    one["id"]
-                        .as_u64()
-                        .is_some_and(|id| id.to_string() == self.id)
-                })
-                .map(|one| Found {
-                    review,
-                    author: one["user"]["login"].as_str().unwrap_or_default().into(),
-                    body: one["body"].as_str().unwrap_or_default().into(),
-                })
+        let found = |review: bool, by: Option<String>, body: String| Found {
+            review,
+            author: by.unwrap_or_default(),
+            body,
         };
         let comments = self.reads.conversation(self.repo, number).map_err(unread)?;
-        if let Some(found) = one_of(comments, false) {
-            return Ok(found);
+        if let Some(one) = comments
+            .into_iter()
+            .find(|one| one.id.to_string() == self.id)
+        {
+            return Ok(found(false, one.by, one.body));
         }
-        one_of(self.reads.reviews(self.repo, number).map_err(unread)?, true)
+        let reviews = self.reads.reviews(self.repo, number).map_err(unread)?;
+        reviews
+            .into_iter()
+            .find(|one| one.id.to_string() == self.id)
+            .map(|one| found(true, one.by, one.body))
             .ok_or_else(|| {
                 refused(format!(
                     "no conversation comment or review body {} on {}: nothing written. This word edits no inline comment: edit one with gh on your user's word, with no Undo.",

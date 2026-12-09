@@ -299,8 +299,8 @@ impl Ask<'_, '_> {
             .body_file
             .as_deref()
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .zip(self.reads.view(repo, self.pr.number(), "body").ok())
-            .and_then(|(file, shown)| first_difference(&file, shown["body"].as_str()?));
+            .zip(self.reads.summary(repo, self.pr.number()).ok())
+            .and_then(|(file, shown)| first_difference(&file, &shown.body));
         Ok(Some(match differs {
             Some(line) => format!(
                 "{key} edited, the description on GitHub differs from your file at line {line}\n"

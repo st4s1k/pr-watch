@@ -1,7 +1,7 @@
 use super::*;
 use crate::claim::Triage;
 use prw_core::account::MockAccount;
-use prw_core::githost::{Facts, Why};
+use prw_core::githost::{Facts, HostReview, Why};
 use prw_core::programs::MockPrograms;
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
@@ -11,7 +11,6 @@ use prw_core::table::Registry;
 use prw_store::door::Call;
 use prw_store::store;
 use prw_store::store::Connection;
-use serde_json::json;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -465,10 +464,14 @@ fn a_comment_review_that_timed_out_but_landed_is_found_and_not_posted_twice() {
         .times(1)
         .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timed out".into())));
     w.reads.expect_reviews().returning(|_, _| {
-        Ok(vec![
-            json!({"id": 5503, "user": {"login": "me"}, "state": "COMMENTED",
-                   "commit_id": "a000301", "body": NOTHING_OUT}),
-        ])
+        Ok(vec![HostReview {
+            id: 5503,
+            by: Some("me".into()),
+            state: "COMMENTED".into(),
+            commit: "a000301".into(),
+            body: NOTHING_OUT.into(),
+            ..HostReview::default()
+        }])
     });
     w.finish();
     assert_eq!(

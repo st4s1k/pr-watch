@@ -1,10 +1,9 @@
 use super::*;
 use crate::lockbody::StopCause;
-use prw_core::githost::{ReviewEvent, Standing, Why, Wrote};
+use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
 use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_store::store;
-use serde_json::json;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -200,9 +199,13 @@ fn a_lock_with_no_id_and_no_review_of_it_on_the_pr_is_dropped_and_nothing_is_dis
 fn a_lock_post_that_timed_out_but_landed_is_found_and_taken_off() {
     let mut w = World::new().with_lock("");
     w.reads.expect_reviews().returning(|_, _| {
-        let lock = |id: i64, login: &str| {
-            json!({"id": id, "user": {"login": login}, "state": "CHANGES_REQUESTED",
-                   "commit_id": "a000301", "body": "Reviewing: step 1 of 6"})
+        let lock = |id: u64, login: &str| HostReview {
+            id,
+            by: Some(login.into()),
+            state: "CHANGES_REQUESTED".into(),
+            commit: "a000301".into(),
+            body: "Reviewing: step 1 of 6".into(),
+            ..HostReview::default()
         };
         Ok(vec![lock(9001, "me"), lock(9003, "me"), lock(9004, "vic")])
     });

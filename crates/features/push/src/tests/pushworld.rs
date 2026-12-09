@@ -2,6 +2,7 @@ use std::path::PathBuf;
 
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
+use prw_core::githost::ThreadTalk;
 use prw_core::prreads::MockPrReads;
 use prw_core::session::Kind;
 use prw_core::table::{Registry, Who};
@@ -41,8 +42,8 @@ pub(crate) fn no_local_branch(git: &mut MockGit) {
 pub(crate) fn quiet_thread() -> MockPrReads {
     let mut reads = MockPrReads::new();
     reads
-        .expect_review_thread()
-        .returning(|_, _| Ok(json!({"isResolved": false, "comments": {"nodes": []}})));
+        .expect_thread_talk()
+        .returning(|_, _| Ok(Some(ThreadTalk::default())));
     reads
 }
 

@@ -97,13 +97,12 @@ fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
 
     let mut reads = MockPrReads::new();
     reads.expect_check_runs().times(1).returning(|_, _| {
-        Ok(json!([{
-            "name": "build",
-            "status": "completed",
-            "conclusion": "failure",
-            "html_url": "https://ci.test/run/9"
+        Ok(vec![prw_core::githost::CheckRun {
+            name: Some("build".into()),
+            status: "completed".into(),
+            conclusion: "failure".into(),
+            ..prw_core::githost::CheckRun::default()
         }])
-        .to_string())
     });
     let red = Wait::of(&dir, &conn, Some(&reads), &read, "PRJ-1", 1_000_000).unwrap();
     assert!(matches!(

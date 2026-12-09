@@ -84,3 +84,7 @@ Then (2026-12-09, the build's): the git host's batch reads take no `Batch::run`.
 all branches. The check reads the chunks one after the other, so nothing waits to run 4 at once. Each key answers a
 `Keyed<K, T>`, not a `BatchItem<T>`. Its key is a PR number or a branch name, not a `TicketKey`, and its error is
 `HostError`, not the board's `Fail`. One shared type would make one port name the other's key and error.
+
+Then (2026-12-09, the plan's): the 8 reads that answered JSON or text answer typed values of the port. `view` is two
+reads, `summary` and `detail`, since a brief answer in the full type would hold empty lists that mean "not asked". A
+review or a comment with no numeric id is an error; any other missing field is its default, as before.

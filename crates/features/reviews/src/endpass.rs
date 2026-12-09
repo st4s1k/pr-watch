@@ -16,7 +16,6 @@ use prw_store::pass::PassEvent;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::settings::Repo;
-use serde_json::Value;
 
 use crate::claim::{Claim, EndAsk, Triage};
 use crate::closes::Close;
@@ -429,16 +428,17 @@ impl<'a> EndPass<'a> {
         let id = Self::found_if_unsure(wrote, || {
             let first = body.lines().next().unwrap_or_default();
             let reviews = self.reads.reviews(repo, pr.number()).ok()?;
+            let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
             Self::newest(
-                &reviews,
-                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
-                |one| {
-                    one["state"] == "COMMENTED"
-                        && one["commit_id"] == head.as_str()
-                        && one["body"]
-                            .as_str()
-                            .is_some_and(|text| text.starts_with(first))
-                },
+                reviews
+                    .iter()
+                    .filter(|one| {
+                        one.by.as_deref() == Some(me)
+                            && one.state == "COMMENTED"
+                            && one.commit == head.as_str()
+                            && one.body.starts_with(first)
+                    })
+                    .map(|one| one.id),
             )
         })?;
         let carried = ask.verdict == "comment";
@@ -470,13 +470,8 @@ impl<'a> EndPass<'a> {
         Ok(wrote.landed()?)
     }
 
-    fn newest(entries: &[Value], me: &str, wanted: impl Fn(&Value) -> bool) -> Option<String> {
-        entries
-            .iter()
-            .filter(|one| one["user"]["login"] == me && wanted(one))
-            .filter_map(|one| one["id"].as_i64())
-            .max()
-            .map(|id| id.to_string())
+    fn newest(ids: impl Iterator<Item = u64>) -> Option<String> {
+        ids.max().map(|id| id.to_string())
     }
 
     fn note_body(head: &str, threads: &[Thread], me: &str, text: &str) -> String {
@@ -573,14 +568,12 @@ impl<'a> EndPass<'a> {
         let id = Self::found_if_unsure(self.writes.note(repo, pr.number(), &body), || {
             let first = body.lines().next().unwrap_or_default();
             let notes = self.reads.conversation(repo, pr.number()).ok()?;
+            let me = repo.me.as_ref().map_or("", prw_types::GitLogin::as_str);
             Self::newest(
-                &notes,
-                repo.me.as_ref().map_or("", prw_types::GitLogin::as_str),
-                |one| {
-                    one["body"]
-                        .as_str()
-                        .is_some_and(|text| text.starts_with(first))
-                },
+                notes
+                    .iter()
+                    .filter(|one| one.by.as_deref() == Some(me) && one.body.starts_with(first))
+                    .map(|one| one.id),
             )
         })?;
         let triage = Triage { id, review: false };

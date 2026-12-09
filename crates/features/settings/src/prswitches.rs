@@ -48,7 +48,7 @@ impl<'a> PrSwitches<'a> {
         let what = self.pr.shown();
         let seen = match self.reads {
             Ok(reads) => reads
-                .view(repo, self.pr.number(), "state,author")
+                .summary(repo, self.pr.number())
                 .map_err(|why| why.to_string()),
             Err(missing) => Err(missing.to_string()),
         };
@@ -56,14 +56,14 @@ impl<'a> PrSwitches<'a> {
             Ok(seen) => seen,
             Err(why) => return Some(format!("{what} not read: {why}")),
         };
-        let state = seen["state"].as_str().unwrap_or("");
+        let state = seen.state.as_str();
         if state != "OPEN" {
             return Some(format!(
                 "{what} is {}: My PRs' switches are on open PRs only",
                 state.to_lowercase()
             ));
         }
-        let login = seen["author"]["login"].as_str().unwrap_or("");
+        let login = seen.author.as_str();
         repo.me
             .as_ref()
             .is_none_or(|me| !login.eq_ignore_ascii_case(me.as_str()))

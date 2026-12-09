@@ -1,7 +1,7 @@
 use std::path::Path;
 
+use prw_core::githost::CheckRun;
 use prw_store::store;
-use serde_json::json;
 
 use super::*;
 
@@ -9,9 +9,16 @@ const AT: &str = "2026-11-02T10:00:00Z";
 const DETAILS: &str = "https://github.com/acme/orders/actions/runs/7/job/8";
 const RED_AT: &str = "2026-11-02T09:22:00Z";
 
-fn run(name: &str, conclusion: &str, completed: &str) -> Value {
-    json!({"name": name, "status": "completed", "conclusion": conclusion, "url": DETAILS,
-        "sha": "abc1234def5678", "started": "2026-11-02T09:10:00Z", "completed": completed})
+fn run(name: &str, conclusion: &str, completed: &str) -> CheckRun {
+    CheckRun {
+        name: Some(name.into()),
+        url: Some(DETAILS.into()),
+        status: "completed".into(),
+        conclusion: conclusion.into(),
+        sha: "abc1234def5678".into(),
+        started: "2026-11-02T09:10:00Z".into(),
+        completed: completed.into(),
+    }
 }
 
 fn repo() -> Repo {
@@ -91,13 +98,12 @@ fn main_going_red_and_green_again_is_told_once_each() {
     }
 }
 
-fn runs_of(runs: Vec<Value>) -> prw_core::prreads::MockPrReads {
-    let text = Value::Array(runs).to_string();
+fn runs_of(runs: Vec<CheckRun>) -> prw_core::prreads::MockPrReads {
     let mut reads = prw_core::prreads::MockPrReads::new();
     reads
         .expect_check_runs()
         .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == BRANCH)
-        .returning(move |_, _| Ok(text.clone()));
+        .returning(move |_, _| Ok(runs.clone()));
     reads
 }
 

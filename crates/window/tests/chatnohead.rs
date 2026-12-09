@@ -71,7 +71,10 @@ fn with_one_tab_the_title_is_the_only_chat_label() {
     harness.state_mut().open_chat(ChatUse::clean());
     harness.run_steps(10);
     assert_eq!(tabs(&harness), 2);
-    assert!(harness.query_all_by_label(TITLE).count() >= 1);
+    assert!(
+        harness.query_all_by_label("SHOP-4664").count() >= 1,
+        "its tab"
+    );
     assert!(harness.query_all_by_label_contains("Chat").count() >= 2);
 }
 

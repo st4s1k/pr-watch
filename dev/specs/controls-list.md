@@ -138,7 +138,8 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, model and effort (menu) · `POST /api/chat/model` · rust-chat · test: chats · window: Chat › Sonnet · sends POST /api/chat/model
 - Chat, Stop (button) · `POST /api/chat/stop` · rust-chat · test: controls_own · window: Chat › Stop · at once: Stopping…
 - Chat, Clear (an eraser icon in the head): ends the tab's session and opens a clean chat in the same tab (button) · `POST /api/chat/clear` · rust-chat · test: chats · window: Chat › Clear · at once: Clearing…
-- Chat, a tab's title picks it and its × hides it, its session running on (button) · no request · rust-chat · test: chats · window: Chat › Hide Chat
+- Chat, a tab's name (without "Chat · ") picks it and the × in its box hides it, its session running on (button) · no request · rust-chat · test: chats · window: Chat › Hide Chat
+- Chat, ⌄ More chats lists every open chat; a pick opens it and its × hides it (button) · no request · rust-chat · test: chats · window: Chat › More chats · window: Chat › Open Chat
 - Chat, Picture or file… opens the system's file dialog and attaches every file picked (button) · no request · rust-chat · test: chatattach · window: Chat › Picture or file…
 - Chat, a picture's thumbnail shows it large until Esc or a click outside (button) · no request · rust-chat · test: chatattach · window: Chat › Open shot.png
 - Ticket chat, the buttons a card shows (read) · `GET /api/ticketchat` · rust-chat · test: chats · window: My tickets › Chat about API-31, new messages · sends POST /api/chat/open

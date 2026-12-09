@@ -13,6 +13,20 @@ const QUIET: &str = include_str!("../worlds/chat-quiet.json");
 
 const OPEN: Target = Target::label("New chat");
 const TWO_CHATS: &[Target] = &[OPEN, OPEN];
+const MANY_CHATS: &[Target] = &[OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN, OPEN];
+const MANY_CHATS_LISTED: &[Target] = &[
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    OPEN,
+    Target::label("More chats"),
+];
 
 pub struct ChatScenes;
 
@@ -26,6 +40,12 @@ impl ChatScenes {
             Scene::of("Chat › Hide Chat", Pane::Chat, Worlds::prs)
                 .after(TWO_CHATS)
                 .hides("Hide Chat"),
+            Scene::of("Chat › More chats", Pane::Chat, Worlds::prs)
+                .after(MANY_CHATS)
+                .shows("Open Chat"),
+            Scene::of("Chat › Open Chat", Pane::Chat, Worlds::prs)
+                .after(MANY_CHATS_LISTED)
+                .hides("Open Chat"),
             Scene::of("Chat › Picture or file\u{2026}", Pane::Chat, Worlds::prs)
                 .after(&[OPEN, Target::label("Attach")])
                 .hides("Picture or file\u{2026}"),

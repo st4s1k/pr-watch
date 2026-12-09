@@ -136,8 +136,8 @@ fn with_two_tabs_the_strip_has_the_plus_and_the_crosses_and_the_head_has_clear()
     assert!(in_head(&harness, "Clear"));
     assert_eq!(harness.query_all_by_label("New chat").count(), 1);
     assert!(!in_head(&harness, "New chat"));
-    assert!(!in_head(&harness, &format!("Hide {TITLE}")));
-    harness.get_by_label(&format!("Hide {TITLE}"));
+    assert!(!in_head(&harness, "Hide SHOP-4664"));
+    harness.get_by_label("Hide SHOP-4664");
 }
 
 #[test]

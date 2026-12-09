@@ -791,7 +791,7 @@ impl Part for ChatTabPart {
     }
 
     fn note(&self) -> &'static str {
-        "The chat dock's tab strip: a mark, the title and a hide cross per tab, then New chat."
+        "The chat dock's tab strip: a mark, the title and a hide cross per tab, New chat, then a list for the rest."
     }
 
     fn made_of(&self) -> &'static [&'static str] {
@@ -799,11 +799,7 @@ impl Part for ChatTabPart {
     }
 
     fn settings(&self) -> Vec<Setting> {
-        vec![Setting::text(
-            "title",
-            "Chat \u{b7} PRJ-7",
-            "The tab's title.",
-        )]
+        vec![Setting::text("title", "PRJ-7", "The tab's title.")]
     }
 
     fn states(&self) -> PartStates {

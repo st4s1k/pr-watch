@@ -75,8 +75,15 @@ impl ChatTabs {
     pub fn marks(&self) -> Vec<(String, TabMark)> {
         self.tabs
             .iter()
-            .map(|tab| (tab.title(), tab.mark()))
+            .map(|tab| (Self::tab_name(&tab.title()), tab.mark()))
             .collect()
+    }
+
+    fn tab_name(title: &str) -> String {
+        title
+            .strip_prefix("Chat \u{b7} ")
+            .unwrap_or(title)
+            .to_string()
     }
 
     fn look(&self, at: usize, shown: bool) -> ChatLook {

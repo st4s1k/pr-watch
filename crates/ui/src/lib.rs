@@ -23,6 +23,7 @@ pub mod stripebutton;
 pub mod surface;
 pub mod surfaceview;
 pub mod tables;
+pub mod tablist;
 pub mod tabs;
 pub mod theme;
 pub mod themes;

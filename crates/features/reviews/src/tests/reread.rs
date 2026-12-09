@@ -1,6 +1,6 @@
 use prw_core::session::Kind;
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 
 use super::*;
@@ -9,7 +9,7 @@ const PR_KEY: &str = "acme-orders#171";
 const BEGAN: i64 = 1_000_000;
 
 struct World {
-    conn: prw_store::store::Connection,
+    conn: prw_store::store::Db,
     ctx_reg: Registry,
     dir: std::path::PathBuf,
 }
@@ -64,7 +64,7 @@ impl World {
         Record::claim(&mut self.conn, &record, false).unwrap();
         if ended {
             self.conn
-                .execute("UPDATE sessions SET state = 'ended'", [])
+                .write(|tx| tx.exec("UPDATE sessions SET state = 'ended'", []))
                 .unwrap();
         }
     }
@@ -76,11 +76,11 @@ impl World {
             state_dir: &state_dir,
             reg: &self.ctx_reg,
             now: BEGAN + minutes * 60,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: false,
             },

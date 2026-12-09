@@ -9,11 +9,11 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
-use prw_core::table::Registry;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::mine::Mine;
 use prw_sessions::record::Record;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::claim::Holder;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -41,14 +41,14 @@ pub struct MySession<'a> {
 }
 
 impl MySession<'_> {
-    fn yours(conn: &Connection, key: &str) -> Option<Record> {
+    fn yours(conn: &Db, key: &str) -> Option<Record> {
         Record::live(conn)
             .unwrap_or_default()
             .into_iter()
             .find(|one| one.kind == Kind::Mine && one.key.to_string() == key)
     }
 
-    pub fn menu(state_dir: &StateDir, conn: &Connection, row: &Value, nested: bool) -> Value {
+    pub fn menu(state_dir: &StateDir, conn: &Db, row: &Value, nested: bool) -> Value {
         let key = row["key"].as_str().unwrap_or("");
         if nested || read::done(row) {
             return json!([]);
@@ -66,7 +66,7 @@ impl MySession<'_> {
         json!([])
     }
 
-    fn refusal(conn: &Connection, key: &str, story: Option<&str>) -> Option<String> {
+    fn refusal(conn: &Db, key: &str, story: Option<&str>) -> Option<String> {
         [Some(key), story].into_iter().flatten().find_map(|one| {
             (!Ticket::of(conn, one).sessions(conn).is_empty())
                 .then(|| format!("PR Watch's session is on {one}: Stop it on its card first"))
@@ -76,7 +76,7 @@ impl MySession<'_> {
     pub fn start(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         key: &str,
         now: i64,
     ) -> Result<String, Error> {

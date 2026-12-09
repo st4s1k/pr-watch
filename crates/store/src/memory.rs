@@ -1,15 +1,13 @@
-use rusqlite::{params, Connection, OptionalExtension};
-
-use crate::store::{broken, Store};
+use crate::store::{broken, params, Db};
 use prw_core::keymap::KeyMap;
 use prw_types::failure::Failure;
 
 pub struct Memory<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
 }
 
 impl<'a> Memory<'a> {
-    pub fn on(conn: &'a Connection) -> Self {
+    pub fn on(conn: &'a Db) -> Self {
         Memory { conn }
     }
 
@@ -29,16 +27,16 @@ impl<'a> Memory<'a> {
 
     pub fn get(&self, key: &str) -> Result<Option<String>, Failure> {
         self.conn
-            .query_row("SELECT value FROM memory WHERE key = ?1", [key], |row| {
+            .rx()
+            .query_opt("SELECT value FROM memory WHERE key = ?1", [key], |row| {
                 row.get(0)
             })
-            .optional()
             .map_err(broken)
     }
 
     pub fn set(&self, key: &str, value: &str, now: i64) -> Result<(), Failure> {
-        Store::shared(self.conn, |tx| {
-            tx.execute(
+        self.conn.write(|tx| {
+            tx.exec(
                 "INSERT INTO memory (key, value, at) VALUES (?1, ?2, ?3)
                  ON CONFLICT (key) DO UPDATE SET value = excluded.value, at = excluded.at",
                 params![key, value, now],

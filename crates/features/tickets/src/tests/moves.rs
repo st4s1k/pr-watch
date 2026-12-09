@@ -10,12 +10,13 @@ use prw_core::jira::Fail;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -30,7 +31,7 @@ use crate::ticket::Ticket;
 fn follow(
     moves: &Moves<'_>,
     reg: &Registry,
-    conn: &mut Connection,
+    conn: &mut Db,
     board: &dyn TicketBoard,
     read: &Value,
     now: i64,
@@ -56,7 +57,7 @@ fn follow(
 fn answer(
     moves: &Moves<'_>,
     reg: &Registry,
-    conn: &mut Connection,
+    conn: &mut Db,
     board: &dyn TicketBoard,
     key: &str,
     point: &str,
@@ -83,7 +84,7 @@ fn answer(
 static RUN: AtomicU32 = AtomicU32::new(0);
 const NOW: i64 = 1_762_074_000;
 
-fn world(name: &str, config: &Value) -> (StateDir, Connection, Registry) {
+fn world(name: &str, config: &Value) -> (StateDir, Db, Registry) {
     let dir = std::env::temp_dir().join(format!(
         "prw-moves-{}-{}-{name}",
         std::process::id(),
@@ -115,7 +116,7 @@ fn issue_row(key: &str, status: &str, category: &str, parent: Option<&str>) -> V
     row
 }
 
-fn set_step(conn: &mut Connection, reg: &Registry, key: &str, events: &[StepEvent]) {
+fn set_step(conn: &mut Db, reg: &Registry, key: &str, events: &[StepEvent]) {
     for event in events {
         let who = if *event == StepEvent::BuildIt {
             Who::You
@@ -130,11 +131,11 @@ fn set_step(conn: &mut Connection, reg: &Registry, key: &str, events: &[StepEven
     }
 }
 
-fn add_pr(conn: &Connection, number: u32, key: &str, state: &str) {
+fn add_pr(conn: &Db, number: u32, key: &str, state: &str) {
     add_pr_as(conn, number, key, state, false);
 }
 
-fn add_pr_as(conn: &Connection, number: u32, key: &str, state: &str, draft: bool) {
+fn add_pr_as(conn: &Db, number: u32, key: &str, state: &str, draft: bool) {
     let pr_key = format!("orders#{number}");
     let picture = Picture {
         mine: true,
@@ -150,10 +151,10 @@ fn add_pr_as(conn: &Connection, number: u32, key: &str, state: &str, draft: bool
     keep::Keep::on(conn)
         .put_picture(PR, &pr_key, NOW, &serde_json::to_string(&picture).unwrap())
         .unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, ?2, ?3, 1, ?4, 'check', 'test')",
-        rusqlite::params![PR, pr_key, state, NOW - 60],
-    )
+        prw_store::store::params![PR, pr_key, state, NOW - 60],
+    ))
     .unwrap();
 }
 
@@ -380,7 +381,7 @@ fn a_pr_move_walks_two_transitions_and_reaches_the_target() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
-fn blocked_world(name: &str) -> (StateDir, Connection, Registry, Value) {
+fn blocked_world(name: &str) -> (StateDir, Db, Registry, Value) {
     let (state_dir, mut conn, reg) = world(name, &json!({"me": "me"}));
     let work = state_dir.join("tickets/PRJ-2");
     fs::create_dir_all(&work).unwrap();
@@ -670,7 +671,7 @@ fn subtask_world(
     config: &Value,
     plan: &str,
     parent: Option<&str>,
-) -> (StateDir, Connection, Registry, Value) {
+) -> (StateDir, Db, Registry, Value) {
     let (state_dir, mut conn, reg) = world(name, config);
     let work = state_dir.join("tickets/PRJ-3");
     fs::create_dir_all(&work).unwrap();
@@ -962,11 +963,7 @@ fn a_subtask_with_no_part_by_hand_closes_by_its_merge_row_and_carries_nothing() 
     let _ = fs::remove_dir_all(&state_dir);
 }
 
-fn steps_done_world(
-    name: &str,
-    status: &str,
-    category: &str,
-) -> (StateDir, Connection, Registry, Value) {
+fn steps_done_world(name: &str, status: &str, category: &str) -> (StateDir, Db, Registry, Value) {
     let (state_dir, mut conn, reg) =
         world(name, &json!({"me": "me", "tickets": {"auto_full": true}}));
     let work = state_dir.ticket_work(&"PRJ-3".parse().unwrap());
@@ -1052,7 +1049,7 @@ fn done_moves_by_the_merge_row_and_clears_the_line() {
     let _ = fs::remove_dir_all(&state_dir);
 }
 
-fn pr_moves_made(name: &str, add: impl FnOnce(&mut Connection)) -> usize {
+fn pr_moves_made(name: &str, add: impl FnOnce(&mut Db)) -> usize {
     let (state_dir, mut conn, reg) = world(name, &json!({"me": "me"}));
     let steps = [
         StepEvent::Plan,
@@ -1091,19 +1088,19 @@ fn pr_moves_made(name: &str, add: impl FnOnce(&mut Connection)) -> usize {
 #[test]
 fn the_pr_move_waits_while_its_pr_is_a_draft() {
     let stored =
-        |draft| move |conn: &mut Connection| add_pr_as(conn, 7, "PRJ-2", "waits_for_github", draft);
+        |draft| move |conn: &mut Db| add_pr_as(conn, 7, "PRJ-2", "waits_for_github", draft);
     assert_eq!(pr_moves_made("pr-draft", stored(true)), 0);
     assert_eq!(pr_moves_made("pr-ready", stored(false)), 1);
 }
 
 #[test]
 fn the_pr_move_waits_for_a_draft_just_opened_by_pr_staged() {
-    let opened = |conn: &mut Connection| {
+    let opened = |conn: &mut Db| {
         Picture::opened(conn, "orders#7", &"PRJ-2".parse().unwrap(), NOW, true).unwrap();
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, 'orders#7', 'waits_for_github', 1, ?2, 'check', 'test')",
-            rusqlite::params![PR, NOW - 60],
-        )
+            prw_store::store::params![PR, NOW - 60],
+        ))
         .unwrap();
     };
     assert_eq!(pr_moves_made("pr-just-opened", opened), 0);

@@ -1,6 +1,6 @@
 use prw_action::wire::{self, Args};
 use prw_errors::Report;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -18,8 +18,8 @@ impl ReportWord<'_> {
         &self,
         text: &str,
         number: Option<&str>,
-        open: impl FnOnce() -> Option<Connection>,
-        on_reported: impl FnOnce(&Connection, &str, &str, &str),
+        open: impl FnOnce() -> Option<Db>,
+        on_reported: impl FnOnce(&Db, &str, &str, &str),
     ) -> Reply {
         let args = self.args;
         let mut error = Report::new("report", "error", text);

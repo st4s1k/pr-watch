@@ -11,11 +11,10 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_store::pass::Pass;
-use prw_store::store::{self, Connection};
+use prw_store::store::{params, AsRx, Db, Row, SqlError, SqlResult, SqlType};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::{ConversationId, SessionId, TicketKey};
-use rusqlite::{params, OptionalExtension, Row};
 
 use crate::launch::Launcher;
 use crate::options;
@@ -116,7 +115,7 @@ impl Record {
 
     pub(crate) fn lasted(
         &self,
-        conn: &Connection,
+        conn: &impl AsRx,
         attached: bool,
         settings: &Settings,
         now: i64,
@@ -137,19 +136,16 @@ impl Record {
             .is_some_and(|id| self.cli.provider().conversation_log(folder, id).is_some())
     }
 
-    pub fn of_conversation(
-        conn: &Connection,
-        id: &ConversationId,
-    ) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE claude = ?1 ORDER BY began DESC LIMIT 1"
-            ),
-            [id],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn of_conversation(conn: &impl AsRx, id: &ConversationId) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE claude = ?1 ORDER BY began DESC LIMIT 1"
+                ),
+                [id],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
     pub fn go_on(
@@ -184,31 +180,21 @@ impl Record {
             .unwrap_or("")
     }
 
-    fn read(row: &Row) -> rusqlite::Result<Record> {
-        let opt_session = |col: usize| -> rusqlite::Result<Option<SessionId>> {
+    fn read(row: &Row) -> SqlResult<Record> {
+        let opt_session = |col: usize| -> SqlResult<Option<SessionId>> {
             let raw: String = row.get(col)?;
             (!raw.is_empty())
                 .then(|| raw.parse())
                 .transpose()
                 .map_err(|err| {
-                    rusqlite::Error::FromSqlConversionFailure(
-                        col,
-                        rusqlite::types::Type::Text,
-                        Box::new(err),
-                    )
+                    SqlError::FromSqlConversionFailure(col, SqlType::Text, Box::new(err))
                 })
         };
         let raw_conversation: String = row.get(6)?;
         let conversation = (!raw_conversation.is_empty())
             .then(|| raw_conversation.parse())
             .transpose()
-            .map_err(|err| {
-                rusqlite::Error::FromSqlConversionFailure(
-                    6,
-                    rusqlite::types::Type::Text,
-                    Box::new(err),
-                )
-            })?;
+            .map_err(|err| SqlError::FromSqlConversionFailure(6, SqlType::Text, Box::new(err)))?;
         Ok(Record {
             id: row.get(0)?,
             kind: row.get(1)?,
@@ -245,32 +231,30 @@ impl Record {
     }
 
     pub fn next_id(
-        conn: &Connection,
+        conn: &impl AsRx,
         base: &str,
         pr: &str,
         kind: Kind,
         resumes: bool,
     ) -> Result<String, Error> {
+        let rx = conn.as_rx();
         if resumes {
-            let before = conn
-                .query_row(
-                    &format!(
-                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                         ORDER BY began DESC LIMIT 1"
-                    ),
-                    params![pr, "", kind],
-                    |row| row.get::<_, String>(0),
-                )
-                .optional()?;
+            let before = rx.query_opt(
+                &format!(
+                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                     ORDER BY began DESC LIMIT 1"
+                ),
+                params![pr, "", kind],
+                |row| row.get::<_, String>(0),
+            )?;
             if let Some(id) = before {
                 return Ok(id);
             }
         }
         let mut id = base.to_string();
         for round in 2.. {
-            let taken: bool = conn
-                .query_row("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))
-                .optional()?
+            let taken: bool = rx
+                .query_opt("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))?
                 .is_some();
             if !taken {
                 break;
@@ -280,12 +264,12 @@ impl Record {
         Ok(id)
     }
 
-    pub fn claim(conn: &mut Connection, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
+    pub fn claim(conn: &mut Db, wanted: &Record, resumes: bool) -> Result<Claim, Error> {
         Self::place(conn, wanted, resumes.then_some(Ended::OfCard).as_ref())
     }
 
     pub fn claim_chat(
-        conn: &mut Connection,
+        conn: &mut Db,
         wanted: &Record,
         own: Option<&SessionId>,
     ) -> Result<Claim, Error> {
@@ -293,52 +277,48 @@ impl Record {
     }
 
     pub fn holding(
-        conn: &Connection,
+        conn: &impl AsRx,
         pr: &str,
         key: &SessionKey,
         kind: Kind,
     ) -> Result<Vec<Record>, Error> {
-        let mut query = conn.prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND {HOLDS}
-             AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat')) AND ((kind = 'local') = (?3 = 'local'))
-             ORDER BY since, id"
-        ))?;
-        let rows = query.query_map(params![pr, key, kind], Self::read)?;
-        rows.collect::<Result<_, _>>().map_err(Error::Db)
+        conn.as_rx()
+            .query_map(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND {HOLDS}
+                     AND (kind != 'review' OR ?3 = 'review') AND ((kind = 'chat') = (?3 = 'chat')) AND ((kind = 'local') = (?3 = 'local'))
+                     ORDER BY since, id"
+                ),
+                params![pr, key, kind],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    fn place(
-        conn: &mut Connection,
-        wanted: &Record,
-        resume: Option<&Ended<'_>>,
-    ) -> Result<Claim, Error> {
-        store::Store::write(conn, |tx| {
+    fn place(conn: &mut Db, wanted: &Record, resume: Option<&Ended<'_>>) -> Result<Claim, Error> {
+        conn.write(|tx| {
             let holding = Self::holding(tx, &wanted.pr, &wanted.key, wanted.kind)?;
             if let Some(held) = holding.into_iter().next() {
                 return Ok(Claim::Has(held.id));
             }
             let before = match resume {
                 None => None,
-                Some(Ended::OfCard) => tx
-                    .query_row(
-                        &format!(
-                            "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
-                             ORDER BY began DESC LIMIT 1"
-                        ),
-                        params![wanted.pr, wanted.key, wanted.kind],
-                        |row| row.get::<_, SessionId>(0),
-                    )
-                    .optional()?,
-                Some(Ended::Own(id)) => tx
-                    .query_row(
-                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
-                        [id],
-                        |row| row.get::<_, SessionId>(0),
-                    )
-                    .optional()?,
+                Some(Ended::OfCard) => tx.query_opt(
+                    &format!(
+                        "SELECT id FROM sessions WHERE state = 'ended' AND kind = ?3 AND {HOLDS}
+                         ORDER BY began DESC LIMIT 1"
+                    ),
+                    params![wanted.pr, wanted.key, wanted.kind],
+                    |row| row.get::<_, SessionId>(0),
+                )?,
+                Some(Ended::Own(id)) => tx.query_opt(
+                    "SELECT id FROM sessions WHERE state = 'ended' AND kind = 'chat' AND id = ?1",
+                    [id],
+                    |row| row.get::<_, SessionId>(0),
+                )?,
             };
             if let Some(id) = before {
-                tx.execute(
+                tx.exec(
                     "UPDATE sessions SET state = 'starting', host = id, began = ?2, event = '', event_at = 0, now = '',
                          tool = '', tool_at = 0, restarted = 0, folder = ?3, pass = ?4, ended_why = '' WHERE id = ?1",
                     params![&id, wanted.began, wanted.folder, wanted.pass],
@@ -348,15 +328,14 @@ impl Record {
             let mut id = wanted.id.clone();
             for round in 2.. {
                 let taken: bool = tx
-                    .query_row("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))
-                    .optional()?
+                    .query_opt("SELECT 1 FROM sessions WHERE id = ?1", [&id], |_| Ok(true))?
                     .is_some();
                 if !taken {
                     break;
                 }
                 id = wanted.id.suffixed(round);
             }
-            tx.execute(
+            tx.exec(
                 "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass, cli, cli_why, cli_model, cli_effort, continued_from)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?6, ?7, 'starting', ?8, ?7, ?9, ?10, ?11, ?12, ?13, ?14)",
                 params![
@@ -386,9 +365,9 @@ impl Record {
         })
     }
 
-    pub fn set_state(conn: &mut Connection, id: &SessionId, state: Session) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn set_state(conn: &mut Db, id: &SessionId, state: Session) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET state = ?2 WHERE id = ?1",
                 params![id, state.id()],
             )?;
@@ -396,9 +375,9 @@ impl Record {
         })
     }
 
-    pub fn end_as(conn: &mut Connection, id: &SessionId, why: &str) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn end_as(conn: &mut Db, id: &SessionId, why: &str) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET state = 'ended', ended_why = ?2 WHERE id = ?1",
                 params![id, why],
             )?;
@@ -406,20 +385,20 @@ impl Record {
         })
     }
 
-    pub fn remove(conn: &mut Connection, id: &SessionId) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute("DELETE FROM sessions WHERE id = ?1", [id])?;
+    pub fn remove(conn: &mut Db, id: &SessionId) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec("DELETE FROM sessions WHERE id = ?1", [id])?;
             Ok(())
         })
     }
 
     pub fn set_conversation(
-        conn: &mut Connection,
+        conn: &mut Db,
         id: &SessionId,
         conversation: &ConversationId,
     ) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET claude = ?2 WHERE id = ?1",
                 params![id, conversation],
             )?;
@@ -427,53 +406,57 @@ impl Record {
         })
     }
 
-    pub fn live(conn: &Connection) -> Result<Vec<Record>, Error> {
-        let mut query = conn.prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
-        ))?;
-        let rows = query.query_map([], Self::read)?;
-        rows.collect::<Result<_, _>>().map_err(Error::Db)
+    pub fn live(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
+        conn.as_rx()
+            .query_map(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' ORDER BY since, id"
+                ),
+                [],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!("SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind != 'chat'"),
-            [pr],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!("SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind != 'chat'"),
+                [pr],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn of_ticket(conn: &Connection, ticket: &TicketKey) -> Result<Option<Record>, Error> {
+    pub fn of_ticket(conn: &impl AsRx, ticket: &TicketKey) -> Result<Option<Record>, Error> {
         Self::of_key(conn, &SessionKey::Ticket(ticket.clone()))
     }
 
-    pub fn of_key(conn: &Connection, key: &SessionKey) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN ('plan', 'build') ORDER BY began DESC LIMIT 1"
-            ),
-            [key],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn of_key(conn: &impl AsRx, key: &SessionKey) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE key = ?1 AND kind IN ('plan', 'build') ORDER BY began DESC LIMIT 1"
+                ),
+                [key],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn last_of_pr(conn: &Connection, pr: &str, kind: Kind) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE pr = ?1 AND kind = ?2 ORDER BY began DESC LIMIT 1"
-            ),
-            params![pr, kind],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn last_of_pr(conn: &impl AsRx, pr: &str, kind: Kind) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE pr = ?1 AND kind = ?2 ORDER BY began DESC LIMIT 1"
+                ),
+                params![pr, kind],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn story_of(conn: &Connection, ticket: &TicketKey) -> Result<Option<Record>, Error> {
+    pub fn story_of(conn: &impl AsRx, ticket: &TicketKey) -> Result<Option<Record>, Error> {
         Ok(Self::live(conn)?.into_iter().find(|session| {
             session.kind.on_ticket()
                 && session.key.ticket() == Some(ticket)
@@ -481,44 +464,41 @@ impl Record {
         }))
     }
 
-    pub fn worker_of_pr(conn: &Connection, pr: &str) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')"
-            ),
-            [pr],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn worker_of_pr(conn: &impl AsRx, pr: &str) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND pr = ?1 AND kind NOT IN ('review', 'chat')"
+                ),
+                [pr],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn get(conn: &Connection, id: &SessionId) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
-            [id],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn get(conn: &impl AsRx, id: &SessionId) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!("SELECT {COLUMNS} FROM sessions WHERE id = ?1"),
+                [id],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn all(conn: &Connection) -> Result<Vec<Record>, Error> {
-        let mut query = conn.prepare(&format!(
-            "SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"
-        ))?;
-        let rows = query.query_map([], Self::read)?;
-        rows.collect::<Result<_, _>>().map_err(Error::Db)
+    pub fn all(conn: &impl AsRx) -> Result<Vec<Record>, Error> {
+        conn.as_rx()
+            .query_map(
+                &format!("SELECT {COLUMNS} FROM sessions ORDER BY began DESC, id"),
+                [],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn change(
-        conn: &mut Connection,
-        id: &SessionId,
-        change: &Change,
-        at: i64,
-    ) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn change(conn: &mut Db, id: &SessionId, change: &Change, at: i64) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET state = COALESCE(?2, state), event = ?3, event_at = ?4, now = COALESCE(?5, now),
                      tool = COALESCE(?6, tool), tool_at = IIF(?6 IS NULL, tool_at, ?4),
                      restarted = COALESCE(?7, restarted), first_prompt = IIF(?8, '', first_prompt) WHERE id = ?1 AND state != 'ended'",
@@ -532,31 +512,25 @@ impl Record {
                     change.restarted,
                     change.heard
                 ],
-            )
-        ?;
+            )?;
             Ok(())
         })
     }
 
-    pub fn done_since(&self, conn: &Connection) -> Result<bool, Error> {
-        conn.query_row(
-            "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
-            params![self.id, self.began],
-            |_| Ok(()),
-        )
-        .optional()
-        .map(|found| found.is_some())
-        .map_err(Error::Db)
+    pub fn done_since(&self, conn: &impl AsRx) -> Result<bool, Error> {
+        conn.as_rx()
+            .query_opt(
+                "SELECT 1 FROM dones WHERE job = ?1 AND at >= ?2",
+                params![self.id, self.began],
+                |_| Ok(()),
+            )
+            .map(|found| found.is_some())
+            .map_err(Error::Db)
     }
 
-    pub fn retarget(
-        conn: &mut Connection,
-        id: &SessionId,
-        kind: Kind,
-        folder: &str,
-    ) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn retarget(conn: &mut Db, id: &SessionId, kind: Kind, folder: &str) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET kind = ?2, job = ?2, folder = ?3, restarted = 0 WHERE id = ?1",
                 params![id, kind, folder],
             )?;
@@ -564,8 +538,8 @@ impl Record {
         })
     }
 
-    pub fn rename(conn: &mut Connection, id: &SessionId, new: &SessionId) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
+    pub fn rename(conn: &mut Db, id: &SessionId, new: &SessionId) -> Result<(), Error> {
+        conn.write(|tx| {
             let taken: bool = tx.query_row(
                 "SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ?1)",
                 [new],
@@ -577,18 +551,18 @@ impl Record {
                 )));
             }
             let (old_by, new_by) = (format!("session:{id}"), format!("session:{new}"));
-            tx.execute(
+            tx.exec(
                 "UPDATE sessions SET id = ?2 WHERE id = ?1",
                 params![id, new],
             )?;
             for table in ["states", "moves"] {
-                tx.execute(
+                tx.exec(
                     &format!("UPDATE {table} SET \"by\" = ?2 WHERE \"by\" = ?1"),
                     params![old_by, new_by],
                 )?;
             }
             for table in ["chats", "chat_asks"] {
-                tx.execute(
+                tx.exec(
                     &format!("UPDATE {table} SET session = ?2 WHERE session = ?1"),
                     params![id, new],
                 )?;
@@ -597,9 +571,9 @@ impl Record {
         })
     }
 
-    pub fn relabel(conn: &mut Connection, id: &SessionId, kind: Kind) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn relabel(conn: &mut Db, id: &SessionId, kind: Kind) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET kind = ?2, job = ?2 WHERE id = ?1",
                 params![id, kind],
             )?;
@@ -607,9 +581,9 @@ impl Record {
         })
     }
 
-    pub fn set_restarted(conn: &mut Connection, id: &SessionId, spent: bool) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn set_restarted(conn: &mut Db, id: &SessionId, spent: bool) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET restarted = ?2 WHERE id = ?1",
                 params![id, spent],
             )?;
@@ -617,9 +591,9 @@ impl Record {
         })
     }
 
-    pub fn set_first(conn: &mut Connection, id: &SessionId, text: &str) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn set_first(conn: &mut Db, id: &SessionId, text: &str) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET first_prompt = ?2 WHERE id = ?1",
                 params![id, text],
             )?;
@@ -627,9 +601,9 @@ impl Record {
         })
     }
 
-    pub fn restart(conn: &mut Connection, id: &SessionId, began: i64) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn restart(conn: &mut Db, id: &SessionId, began: i64) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET state = 'starting', host = id, began = ?2 WHERE id = ?1",
                 params![id, began],
             )?;
@@ -637,22 +611,22 @@ impl Record {
         })
     }
 
-    pub fn of_word(conn: &Connection, word: &str) -> Result<Option<Record>, Error> {
-        conn.query_row(
-            &format!(
-                "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND kind != 'chat' AND (pr = ?1 OR key = ?1)
-                 ORDER BY since DESC LIMIT 1"
-            ),
-            [word],
-            Self::read,
-        )
-        .optional()
-        .map_err(Error::Db)
+    pub fn of_word(conn: &impl AsRx, word: &str) -> Result<Option<Record>, Error> {
+        conn.as_rx()
+            .query_opt(
+                &format!(
+                    "SELECT {COLUMNS} FROM sessions WHERE state != 'ended' AND kind != 'chat' AND (pr = ?1 OR key = ?1)
+                     ORDER BY since DESC LIMIT 1"
+                ),
+                [word],
+                Self::read,
+            )
+            .map_err(Error::Db)
     }
 
-    pub fn set_line(conn: &mut Connection, id: &SessionId, line: &Line) -> Result<(), Error> {
-        store::Store::write(conn, |tx| {
-            tx.execute(
+    pub fn set_line(conn: &mut Db, id: &SessionId, line: &Line) -> Result<(), Error> {
+        conn.write(|tx| {
+            tx.exec(
                 "UPDATE sessions SET doing = ?2, waits = ?3, waits_on = ?4, line_at = ?5 WHERE id = ?1",
                 params![id, line.doing, line.waits, line.on, line.at],
             )?;

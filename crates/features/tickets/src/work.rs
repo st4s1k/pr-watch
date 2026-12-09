@@ -12,7 +12,7 @@ use prw_core::{GitError, HostError};
 use prw_jira::Filing;
 use prw_sessions::launch::{self, Launcher};
 use prw_sessions::options::{Job, Pass};
-use prw_store::store::Connection;
+use prw_store::store::{AsRx, Db};
 use prw_store::{checkouts, keep};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
@@ -35,7 +35,7 @@ pub struct Work {
 }
 
 impl Work {
-    pub fn of(conn: &Connection, key: &str) -> Option<Work> {
+    pub fn of(conn: &impl AsRx, key: &str) -> Option<Work> {
         let kept: Value =
             serde_json::from_str(&keep::Keep::on(conn).note_get(NOTE, key).ok().flatten()?).ok()?;
         Some(Work {
@@ -53,7 +53,7 @@ impl Work {
         }
     }
 
-    pub fn keep(&self, conn: &mut Connection, key: &str) -> Result<(), WorkError> {
+    pub fn keep(&self, conn: &mut Db, key: &str) -> Result<(), WorkError> {
         keep::Keep::on(conn)
             .note_put(
                 NOTE,
@@ -90,7 +90,7 @@ impl Work {
 
     fn parent_repos(
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         reads: Option<&dyn GitHost>,
         parent: &str,
         siblings: &[&str],
@@ -105,7 +105,7 @@ impl Work {
 
     pub fn pick_repo(
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         branches: Option<&dyn GitHost>,
         reads: Option<&dyn GitHost>,
         row: &Value,
@@ -137,7 +137,7 @@ impl Work {
 
     pub fn prepare(
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         git: Option<&dyn Git>,
         branches: Option<&dyn GitHost>,
         reads: Option<&dyn GitHost>,
@@ -157,7 +157,7 @@ impl Work {
         &self,
         row: &Value,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         at_plan: bool,
         rules: &str,
     ) -> String {
@@ -211,7 +211,7 @@ impl Work {
         &self,
         launcher: &Launcher<'_>,
         state_dir: &StateDir,
-        conn: &Connection,
+        conn: &Db,
         row: &Value,
         at_plan: bool,
     ) -> Result<String, WorkError> {

@@ -1,12 +1,12 @@
 use std::collections::HashSet;
 
-use prw_core::check::Round;
 use prw_core::githost::GitHost;
 use prw_core::githost::{HostReview, Post, Posted};
 use prw_core::log;
 use prw_errors::Report;
 use prw_pr::lockline;
 use prw_pr::pictures::Pictures;
+use prw_store::check::Round;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;

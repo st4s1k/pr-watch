@@ -1,5 +1,6 @@
 use super::*;
-use crate::store;
+use crate::keep;
+use crate::store::{self, Db};
 use serde_json::json;
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::Cell;
@@ -30,7 +31,7 @@ unsafe impl GlobalAlloc for CountingAlloc {
     }
 }
 
-fn conn() -> Connection {
+fn conn() -> Db {
     store::open(Path::new(":memory:")).expect("an in-memory db")
 }
 

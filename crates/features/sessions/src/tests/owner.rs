@@ -3,7 +3,7 @@ use crate::record::Record;
 use prw_core::session::Kind;
 use prw_store::{keep, store};
 
-fn world(name: &str) -> (Connection, StateDir) {
+fn world(name: &str) -> (Db, StateDir) {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-owner-{}-{name}", std::process::id())),
     );
@@ -21,7 +21,7 @@ fn place() -> Owner<'static> {
 #[test]
 fn held_and_by_name_the_same_holds() {
     let (mut conn, dir) = world("holds");
-    let at = |conn: &Connection| (place().held(conn, &dir), place().by(conn, &dir));
+    let at = |conn: &Db| (place().held(conn, &dir), place().by(conn, &dir));
 
     let (held, by) = at(&conn);
     assert!(held.is_none() && by.is_none());

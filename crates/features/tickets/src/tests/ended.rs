@@ -6,11 +6,11 @@ use prw_core::programs::MockPrograms;
 use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::MERGED_NOTE;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 use serde_json::{json, Value};
 
@@ -28,7 +28,7 @@ const T0: i64 = 1_762_074_000;
 struct Env {
     path: PathBuf,
     dir: StateDir,
-    conn: Connection,
+    conn: Db,
     reg: Registry,
     folder: PathBuf,
 }

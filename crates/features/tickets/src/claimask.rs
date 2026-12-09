@@ -1,7 +1,7 @@
 use prw_sessions::listed::Listed;
 use prw_sessions::record::Record;
 use prw_store::claimed;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::claim::Holder;
 use prw_types::clock;
 use prw_types::TicketKey;
@@ -15,7 +15,7 @@ use crate::Error;
 pub struct ClaimAsk;
 
 impl ClaimAsk {
-    pub fn of(conn: &Connection, key: &str) -> Result<Value, Error> {
+    pub fn of(conn: &Db, key: &str) -> Result<Value, Error> {
         let ticket_key: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let Some(claim) = claimed::Claims(conn).kept(&ticket_key) else {
             return Err(Error::Refused(format!("{key}: nobody claimed it.")));

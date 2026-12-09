@@ -2,7 +2,7 @@ use prw_types::failure::{usage, Failure};
 use serde::{Deserialize, Serialize};
 
 use crate::keep::Keep;
-use crate::store::Connection;
+use crate::store::Db;
 
 const KIND: &str = "push-outcome";
 
@@ -15,12 +15,12 @@ pub struct PushOutcome {
 }
 
 impl PushOutcome {
-    pub fn put(&self, conn: &Connection, key: &str) -> Result<(), Failure> {
+    pub fn put(&self, conn: &Db, key: &str) -> Result<(), Failure> {
         let value = serde_json::to_string(self).map_err(usage)?;
         Keep::on(conn).note_put(KIND, key, &value)
     }
 
-    pub fn of(conn: &Connection, key: &str) -> Option<PushOutcome> {
+    pub fn of(conn: &Db, key: &str) -> Option<PushOutcome> {
         let value = Keep::on(conn).note_get(KIND, key).ok()??;
         serde_json::from_str(&value).ok()
     }

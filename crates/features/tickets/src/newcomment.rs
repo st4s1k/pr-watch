@@ -3,10 +3,11 @@ use crate::Error;
 use prw_core::events;
 use prw_core::state::{link, table_of, Link, State};
 use prw_core::states;
-use prw_core::table::{Limit, Owner, Registry, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
 use prw_store::door::{self, Advance, Machine};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use serde_json::{json, Value};
 
 states!(NewComment { New, Seen });
@@ -77,23 +78,23 @@ pub(crate) const PRINT: &str = "ticket-comment-print";
 pub(crate) const KEPT: &str = "ticket-comment";
 
 impl NewComment {
-    pub(crate) fn of(conn: &Connection, key: &str) -> Machine<NewComment> {
+    pub(crate) fn of(conn: &Db, key: &str) -> Machine<NewComment> {
         Machine::of(key, door::Kept::read(conn, Self::TABLE, key).ok().flatten())
     }
 
-    pub(crate) fn note(conn: &Connection, kind: &str, key: &str) -> Option<Value> {
+    pub(crate) fn note(conn: &Db, kind: &str, key: &str) -> Option<Value> {
         let text = keep::Keep::on(conn).note_get(kind, key).ok().flatten()?;
         serde_json::from_str(&text).ok()
     }
 
-    pub(crate) fn put(conn: &Connection, kind: &str, key: &str, value: &Value) {
+    pub(crate) fn put(conn: &Db, kind: &str, key: &str, value: &Value) {
         let _ = keep::Keep::on(conn).note_put(kind, key, &value.to_string());
     }
 
     pub(crate) fn send(
         advance: Advance<'_, NewComment>,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         now: i64,
     ) -> Result<(), Error> {
         advance
@@ -103,7 +104,7 @@ impl NewComment {
             .map_err(Error::from)
     }
 
-    pub fn line(conn: &Connection, key: &str) -> Option<Value> {
+    pub fn line(conn: &Db, key: &str) -> Option<Value> {
         let machine = Self::of(conn, key);
         let kept = machine
             .row()

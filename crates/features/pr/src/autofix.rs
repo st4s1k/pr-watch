@@ -1,7 +1,7 @@
 use prw_core::state::State;
 use prw_core::table::{Limit, Owner, StateDef};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::uncounted;
 use prw_types::TicketKey;
@@ -20,16 +20,16 @@ pub const CLAIMED_SESSION: &str = "claimsession";
 pub const TAKEN: &str = "holdtaken";
 
 pub struct FixOwner<'a> {
-    conn: &'a Connection,
+    conn: &'a Db,
     global: bool,
 }
 
 impl<'a> FixOwner<'a> {
-    pub fn of(conn: &'a Connection, global: bool) -> FixOwner<'a> {
+    pub fn of(conn: &'a Db, global: bool) -> FixOwner<'a> {
         FixOwner { conn, global }
     }
 
-    pub fn took_ticket(conn: &Connection, ticket: Option<&TicketKey>) -> bool {
+    pub fn took_ticket(conn: &Db, ticket: Option<&TicketKey>) -> bool {
         let Some(ticket) = ticket else {
             return false;
         };

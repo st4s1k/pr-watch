@@ -1,6 +1,6 @@
 use prw_core::table::Who;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_store::story::Story;
 use serde_json::{json, Value};
 
@@ -10,7 +10,7 @@ pub struct Mirror<'a> {
 }
 
 impl Mirror<'_> {
-    pub fn show(&self, conn: &mut Connection, kind: &str, text: &str, who: &str, fields: Value) {
+    pub fn show(&self, conn: &mut Db, kind: &str, text: &str, who: &str, fields: Value) {
         let Self { key, now } = *self;
         let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return;
@@ -27,7 +27,7 @@ impl Mirror<'_> {
         let _ = Chat::add(conn, &chat.id, who, kind, text, &fields, now);
     }
 
-    pub fn built(&self, conn: &mut Connection, who: Who) {
+    pub fn built(&self, conn: &mut Db, who: Who) {
         let text = if who == Who::App {
             "PR Watch builds it by itself."
         } else {

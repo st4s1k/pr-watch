@@ -1,5 +1,5 @@
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 
 use crate::engine::PR;
@@ -70,11 +70,11 @@ fn read_with(
         state_dir: &state_dir,
         reg: &reg,
         now: BEGAN + 100 * 60,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: true,
             push: true,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

@@ -2,7 +2,7 @@ use prw_core::config::Settings;
 use std::fs;
 
 use prw_core::log;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::settings;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -57,12 +57,7 @@ impl Ask {
         })
     }
 
-    pub fn answer(
-        &self,
-        state_dir: &StateDir,
-        conn: &Connection,
-        now: i64,
-    ) -> Result<Value, Error> {
+    pub fn answer(&self, state_dir: &StateDir, conn: &Db, now: i64) -> Result<Value, Error> {
         if self.name == "errors" {
             return self.errors(state_dir, conn);
         }
@@ -145,7 +140,7 @@ impl Ask {
         i64::try_from(bytes).unwrap_or(i64::MAX)
     }
 
-    fn errors(&self, state_dir: &StateDir, conn: &Connection) -> Result<Value, Error> {
+    fn errors(&self, state_dir: &StateDir, conn: &Db) -> Result<Value, Error> {
         let all = Occurrence::history(conn, self.after.unwrap_or(0), usize::MAX >> 16)?;
         let mut rows: Vec<_> = all
             .iter()

@@ -1,10 +1,9 @@
 use prw_core::log;
-use prw_core::table::Registry;
 use prw_store::door::{Moved, Sent};
 use prw_store::keep;
-use prw_store::store::{Connection, Store};
+use prw_store::registry::Registry;
+use prw_store::store::{Db, SqlError, Tx};
 use prw_types::failure::Failure;
-use rusqlite::Transaction;
 
 use crate::decision::{Action, Change, Decision};
 use crate::Error;
@@ -20,14 +19,14 @@ impl From<Failure> for Undo {
     }
 }
 
-impl From<rusqlite::Error> for Undo {
-    fn from(why: rusqlite::Error) -> Self {
+impl From<SqlError> for Undo {
+    fn from(why: SqlError) -> Self {
         Undo::Broken(Failure::from(why))
     }
 }
 
 pub trait Act {
-    fn act(&self, conn: &mut Connection, action: &Action) -> Vec<String>;
+    fn act(&self, conn: &mut Db, action: &Action) -> Vec<String>;
 }
 
 pub struct Shell<'a> {
@@ -38,11 +37,11 @@ pub struct Shell<'a> {
 impl Shell<'_> {
     pub fn run(
         &self,
-        conn: &mut Connection,
+        conn: &mut Db,
         decision: &Decision,
         act: &dyn Act,
     ) -> Result<Vec<String>, Error> {
-        let sent = match Store::write(conn, |tx| self.apply(tx, &decision.changes)) {
+        let sent = match conn.write(|tx| self.apply(tx, &decision.changes)) {
             Ok(sent) => sent,
             Err(Undo::Stale(sent)) => {
                 let _ = sent.told();
@@ -80,7 +79,7 @@ impl Shell<'_> {
         Ok(lines)
     }
 
-    fn apply(&self, tx: &Transaction, changes: &[Change]) -> Result<Vec<Sent>, Undo> {
+    fn apply(&self, tx: &Tx<'_>, changes: &[Change]) -> Result<Vec<Sent>, Undo> {
         let mut sent = Vec::new();
         for change in changes {
             match change {

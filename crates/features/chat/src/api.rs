@@ -4,7 +4,7 @@ use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -21,7 +21,7 @@ pub struct Api<'a> {
     programs: &'a dyn Programs,
     claude: &'a dyn Provider,
     notifier: &'a dyn Notifier,
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     now: i64,
     card: &'a str,
 }
@@ -33,7 +33,7 @@ impl<'a> Api<'a> {
         programs: &'a dyn Programs,
         claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
-        conn: &'a mut Connection,
+        conn: &'a mut Db,
         now: i64,
     ) -> Self {
         Self {
@@ -325,7 +325,7 @@ impl<'a> Api<'a> {
     pub fn undo(
         &mut self,
         request: &Value,
-        undoer: impl FnOnce(&mut Connection, &Chat, &str) -> Result<String, Undo>,
+        undoer: impl FnOnce(&mut Db, &Chat, &str) -> Result<String, Undo>,
     ) -> (u16, Value) {
         let chat = match self.chat_of(request) {
             Ok(chat) => chat,

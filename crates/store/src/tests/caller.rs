@@ -1,9 +1,10 @@
+use crate::store::Db;
 use serde_json::json;
 
 use super::*;
 use crate::chat::CHAT;
 
-fn db() -> Connection {
+fn db() -> Db {
     let dir = std::env::temp_dir().join(format!("prw-core-caller-{}", std::process::id()));
     crate::store::open(&dir.join("pr-watch.db")).expect("a db")
 }

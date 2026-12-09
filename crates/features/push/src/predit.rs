@@ -24,13 +24,13 @@ const EDITED: &str = "description_edited";
 pub struct Edited<'a>(pub &'a str);
 
 impl Edited<'_> {
-    pub fn is_kept(&self, conn: &prw_store::store::Connection) -> bool {
+    pub fn is_kept(&self, conn: &prw_store::store::Db) -> bool {
         keep::Keep::on(conn)
             .note_get(EDITED, self.0)
             .is_ok_and(|note| note.is_some())
     }
 
-    pub fn used(&self, conn: &mut prw_store::store::Connection) {
+    pub fn used(&self, conn: &mut prw_store::store::Db) {
         let _ = keep::Keep::on(conn).note_del(EDITED, self.0);
     }
 }

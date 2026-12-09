@@ -7,7 +7,7 @@ use prw_core::{log, GitError};
 use prw_sessions::now::Transcript;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::firstpr::FirstPr;
@@ -84,7 +84,7 @@ impl OnBase {
 
     pub fn put(
         work: &Work,
-        conn: &mut Connection,
+        conn: &mut Db,
         git: Option<&dyn Git>,
         key: &str,
         base: &str,
@@ -129,7 +129,7 @@ impl OnBase {
 
     pub fn start_line(
         state_dir: &StateDir,
-        conn: &mut Connection,
+        conn: &mut Db,
         git: Option<&dyn Git>,
         key: &str,
     ) -> Option<String> {
@@ -140,7 +140,7 @@ impl OnBase {
             .and_then(|answer| answer.line())
     }
 
-    pub fn follow(conn: &mut Connection, run: &TicketRun<'_>) -> Vec<String> {
+    pub fn follow(conn: &mut Db, run: &TicketRun<'_>) -> Vec<String> {
         let state_dir = run.state_dir;
         let mut lines = Vec::new();
         let live: Vec<Record> = Record::live(conn)

@@ -7,8 +7,8 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::state::table_of;
-use prw_core::table::Registry;
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 use serde_json::json;
 use std::cell::RefCell;
@@ -19,7 +19,7 @@ const BUILD: &str = "session:PRJ-1-build";
 struct World {
     path: std::path::PathBuf,
     dir: StateDir,
-    conn: Connection,
+    conn: Db,
     reg: Registry,
 }
 

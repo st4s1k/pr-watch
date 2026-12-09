@@ -4,11 +4,12 @@ use crate::rules::newcomments::Seen;
 use crate::shell::{Act, Shell};
 use prw_core::jira::ticket::Comment;
 use prw_core::state::State;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_jira::OwnComments;
 use prw_store::door::KeyState;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
@@ -26,7 +27,7 @@ pub struct NewComments<'a> {
 }
 
 impl NewComments<'_> {
-    fn due(&self, conn: &mut Connection, key: &str, updated: &str) -> Option<TicketKey> {
+    fn due(&self, conn: &mut Db, key: &str, updated: &str) -> Option<TicketKey> {
         let Some(print) = NewComment::note(conn, PRINT, key) else {
             NewComment::put(
                 conn,
@@ -42,7 +43,7 @@ impl NewComments<'_> {
         key.parse().ok()
     }
 
-    fn one(&self, reg: &Registry, conn: &mut Connection, read: &Read) -> Vec<String> {
+    fn one(&self, reg: &Registry, conn: &mut Db, read: &Read) -> Vec<String> {
         let Some(print) = NewComment::note(conn, PRINT, read.key) else {
             return Vec::new();
         };
@@ -65,7 +66,7 @@ impl NewComments<'_> {
         shell.run(conn, &seen.decide(), self).unwrap_or_default()
     }
 
-    pub fn follow(&self, reg: &Registry, conn: &mut Connection) -> Vec<String> {
+    pub fn follow(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
         let own = OwnComments::of(conn, self.data["meId"].as_str().unwrap_or(""));
         let mut yours = Vec::new();
         let mut due = Vec::new();
@@ -102,7 +103,7 @@ impl NewComments<'_> {
         lines
     }
 
-    fn left(&self, reg: &Registry, conn: &mut Connection, yours: &[&str]) -> Vec<String> {
+    fn left(&self, reg: &Registry, conn: &mut Db, yours: &[&str]) -> Vec<String> {
         let waiting = KeyState::list(conn, reg, Some(NewComment::TABLE)).unwrap_or_default();
         let mut lines = Vec::new();
         for one in waiting
@@ -123,7 +124,7 @@ impl NewComments<'_> {
 }
 
 impl Act for NewComments<'_> {
-    fn act(&self, _: &mut Connection, _: &Action) -> Vec<String> {
+    fn act(&self, _: &mut Db, _: &Action) -> Vec<String> {
         Vec::new()
     }
 }

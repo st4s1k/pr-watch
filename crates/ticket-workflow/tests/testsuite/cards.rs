@@ -960,11 +960,13 @@ mod cards_ready {
         ]);
         assert_eq!(moved.code, 0, "{}", moved.err);
         if let Some(count) = starts {
-            let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-            db.execute(
-                "INSERT INTO serve (name, value) VALUES (?1, ?2)",
-                rusqlite::params![format!("note:fixstarts:{job}"), count.to_string()],
-            )
+            let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT INTO serve (name, value) VALUES (?1, ?2)",
+                    prw_store::store::params![format!("note:fixstarts:{job}"), count.to_string()],
+                )
+            })
             .unwrap();
         }
         let server = Server::start(&w.s, &[("PRW_NOW", T0)]);
@@ -2447,7 +2449,7 @@ mod my_prs_band {
         );
         ticket_check(&w, T0);
 
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         for (key, value) in [
             ("fold.mine.orders#167", "false"),
             ("fold.mine.orders#167 ready", "false"),
@@ -2457,19 +2459,23 @@ mod my_prs_band {
             ("fold.group.PRJ-1", "false"),
             ("fold.band.me", "false"),
         ] {
-            db.execute(
-                "INSERT OR REPLACE INTO memory (key, value, at) VALUES (?1, ?2, 100)",
-                [key, value],
-            )
+            db.write(|tx| {
+                tx.exec(
+                    "INSERT OR REPLACE INTO memory (key, value, at) VALUES (?1, ?2, 100)",
+                    [key, value],
+                )
+            })
             .unwrap();
         }
-        db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
-            [
-                "note:criteria:orders#167",
-                r#"{"ticket":"PRJ-2","noCriteria":true}"#,
-            ],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
+                [
+                    "note:criteria:orders#167",
+                    r#"{"ticket":"PRJ-2","noCriteria":true}"#,
+                ],
+            )
+        })
         .unwrap();
         drop(db);
 

@@ -3105,8 +3105,9 @@ mod tickets_jira {
         ];
         for (status, doing) in [("queued", "queued"), ("in_progress", "running")] {
             let (_jira, s) = held_world("auto");
-            let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-            db.execute(
+            let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+            db.write(|tx| {
+                tx.exec(
                 "INSERT OR REPLACE INTO serve (name, value) VALUES (?1, ?2)",
                 [
                     "note:ticket-work:PRJ-2".to_string(),
@@ -3114,6 +3115,7 @@ mod tickets_jira {
                         .to_string(),
                 ],
             )
+            })
             .unwrap();
             let runs = json!([{"name": "test", "status": status, "conclusion": null,
                 "url": "https://ci.test/run/77", "sha": "cf2f95c1234",
@@ -4098,14 +4100,17 @@ mod tickets_jira {
             let note = json!({"column": "merged", "step": "moving_jira", "issue": "PRJ-2", "point": "story",
             "target": "Ready to Test", "state": "stuck", "said": "Jira has no way from Verified on Dev to Ready to Test.",
             "from": at, "declined": [], "at": now});
-            let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-            db.execute(
+            let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+            db.write(|tx| {
+                tx.exec(
                 "INSERT OR REPLACE INTO serve (name, value) VALUES ('note:jira-move:PRJ-2', ?1)",
-                rusqlite::params![note.to_string()],
+                prw_store::store::params![note.to_string()],
             )
+            })
             .unwrap();
             check(&s);
             let kept: Option<String> = db
+                .rx()
                 .query_row(
                     "SELECT value FROM serve WHERE name = 'note:jira-move:PRJ-2'",
                     [],
@@ -4158,15 +4163,17 @@ mod tickets_last_list {
     }
 
     fn check_steps(w: &World, ended: bool) {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let now = clock::now();
         let round = json!({"startedAt": clock::stamp(now - 60), "endedAt": ended.then(|| clock::stamp(now)),
         "prs": [], "steps": []});
-        db.execute(
-            "INSERT INTO serve (name, value) VALUES ('check-steps', ?1)
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES ('check-steps', ?1)
          ON CONFLICT (name) DO UPDATE SET value = excluded.value",
-            [round.to_string()],
-        )
+                [round.to_string()],
+            )
+        })
         .unwrap();
     }
 
@@ -4229,12 +4236,14 @@ mod tickets_last_list {
     fn a_check_that_never_ended_is_not_checking_for_ever() {
         let jira = jira_of(&[ticket("PRJ-1", "One")], &[ticket("PRJ-1", "One")]);
         let (w, server) = kept_world(&jira);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let round = json!({"startedAt": clock::stamp(clock::now() - 3 * 3600), "endedAt": null, "prs": [], "steps": []});
-        db.execute(
-            "INSERT INTO serve (name, value) VALUES ('check-steps', ?1)",
-            [round.to_string()],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES ('check-steps', ?1)",
+                [round.to_string()],
+            )
+        })
         .unwrap();
         assert_eq!(tab(&server)["checking"], false);
         server.stop();
@@ -4279,17 +4288,22 @@ mod tickets_last_list {
     }
 
     fn kept_at(w: &World, ago: Option<i64>) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let sql = "SELECT value FROM serve WHERE name = 'tickets-read'";
-        let mut read: Value =
-            serde_json::from_str(&db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap())
-                .unwrap();
+        let mut read: Value = serde_json::from_str(
+            &db.rx()
+                .query_row(sql, [], |r| r.get::<_, String>(0))
+                .unwrap(),
+        )
+        .unwrap();
         if let Some(ago) = ago {
             read["at"] = json!(clock::stamp(clock::now() - ago));
-            db.execute(
-                "UPDATE serve SET value = ?1 WHERE name = 'tickets-read'",
-                [read.to_string()],
-            )
+            db.write(|tx| {
+                tx.exec(
+                    "UPDATE serve SET value = ?1 WHERE name = 'tickets-read'",
+                    [read.to_string()],
+                )
+            })
             .unwrap();
         }
         read["at"].as_str().unwrap().to_string()
@@ -5313,8 +5327,8 @@ mod ticket_type {
     use std::fs;
     use std::path::{Path, PathBuf};
 
-    use prw_core::table::Registry;
     use prw_core::table::Who;
+    use prw_store::registry::Registry;
     use prw_store::store;
     use prw_tickets::event::StepEvent;
     use prw_tickets::ticket::Ticket;
@@ -5700,8 +5714,9 @@ pub(crate) mod claimed_ticket {
         std::fs::remove_file(session).unwrap();
         prw(&w, T10, &["check", "--once"]);
         assert_ne!(remote.branch_head(&w.s), remote.head, "rebased and pushed");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let rows: i64 = db
+            .rx()
             .query_row(
                 "SELECT count(*) FROM serve WHERE name = 'note:claim:orders#167'",
                 [],
@@ -5749,12 +5764,14 @@ pub(crate) mod claimed_ticket {
             "finding",
         ];
         assert_eq!(prw(&w, T0, &item).code, 0);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, began)
              VALUES ('s1', 'mine', 'ORD-5', '', '', '', '', 1, 'starting', 9999999999)",
-            [],
-        )
+                [],
+            )
+        })
         .unwrap();
         let claimed = w.run(
             &[("PR_WATCH_BACKGROUND", "s1")],
@@ -5835,8 +5852,9 @@ pub(crate) mod claimed_ticket {
             !log.contains("orders#167: read again at its limit"),
             "{log}"
         );
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let rows: i64 = db
+            .rx()
             .query_row(
                 "SELECT count(*) FROM serve WHERE name = 'note:reread:pr orders#167'",
                 [],
@@ -5902,12 +5920,14 @@ pub(crate) mod claimed_ticket {
 
     pub(crate) fn story_read(w: &World) {
         w.s.prw(&["state", "list", "pr", "--json"]);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let read = json!({"rows": [{"key": "ORD-5", "parent": {"key": "ORD-1", "title": "UPL-018: Upload"}}], "family": []});
-        db.execute(
-            "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
-            [read.to_string()],
-        )
+        db.write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO serve (name, value) VALUES ('tickets-read', ?1)",
+                [read.to_string()],
+            )
+        })
         .unwrap();
     }
 
@@ -6048,12 +6068,14 @@ pub(crate) mod claimed_ticket {
         reachable(&file, "idle");
         check_sending(&w, T0);
         assert_eq!(check_sending(&w, T0).len(), 1, "told in the first stay");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let moved = db
-            .execute(
-                "UPDATE states SET since = since + 600 WHERE tbl = 'pr' AND key = 'orders#167'",
-                [],
-            )
+            .write(|tx| {
+                tx.exec(
+                    "UPDATE states SET since = since + 600 WHERE tbl = 'pr' AND key = 'orders#167'",
+                    [],
+                )
+            })
             .unwrap();
         assert_eq!(moved, 1, "the PR's row");
         drop(db);
@@ -6250,17 +6272,21 @@ mod leftovers_story {
         check_with(&w, &at(1), "story");
         assert_eq!(file(&w), "#167 nothing open\n");
 
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO items (pr, item, kind) VALUES ('orders#167', 'f3', 'finding')",
-            [],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO items (pr, item, kind) VALUES ('orders#167', 'f3', 'finding')",
+                [],
+            )
+        })
         .unwrap();
-        db.execute(
-            "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO states (tbl, key, state, version, since, \"by\", why)
              VALUES ('item', 'orders#167/f3', 'open', 1, 0, 'app', '')",
-            [],
-        )
+                [],
+            )
+        })
         .unwrap();
         check_with(&w, &at(3), "story");
         assert_eq!(file(&w), "#167 1 finding\n");
@@ -6439,8 +6465,9 @@ mod tickets_reopen {
     }
 
     fn work_branch(w: &World) -> String {
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let text: String = db
+            .rx()
             .query_row(
                 "SELECT value FROM serve WHERE name = ?1",
                 [format!("note:ticket-work:{KEY}")],
@@ -7013,8 +7040,9 @@ mod tickets_new_comment {
         check(&w, T1);
         assert!(amber(&w, KEY));
         assert!(w.sessions().is_empty(), "no session");
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
         let chats: i64 = db
+            .rx()
             .query_row("SELECT COUNT(*) FROM chats", [], |one| one.get(0))
             .unwrap();
         assert_eq!(chats, 0, "no chat");

@@ -1,8 +1,9 @@
 use crate::newcomment::{CommentEvent, NewComment, KEPT, PRINT};
 use crate::Error;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::json;
 
@@ -14,7 +15,7 @@ pub struct CommentSeen<'a> {
 }
 
 impl CommentSeen<'_> {
-    pub fn press(&self, conn: &mut Connection) -> Result<(), Error> {
+    pub fn press(&self, conn: &mut Db) -> Result<(), Error> {
         let Self { reg, key, now } = *self;
         if NewComment::of(conn, key).state() != Some(NewComment::New) {
             return Ok(());
@@ -29,7 +30,7 @@ impl CommentSeen<'_> {
         Ok(())
     }
 
-    pub fn into_chat(&self, conn: &mut Connection, chat_id: &str) {
+    pub fn into_chat(&self, conn: &mut Db, chat_id: &str) {
         let Self { key, now, .. } = *self;
         if NewComment::of(conn, key).state() != Some(NewComment::New) {
             return;

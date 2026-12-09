@@ -27,7 +27,7 @@ const PR_WORDS: &str = "log, note, your-call, unblock, give-up-rebase and review
 pub struct WatchWords<'a> {
     app: &'a App,
     state_dir: &'a StateDir,
-    conn: store::Connection,
+    conn: store::Db,
 }
 
 impl WatchWords<'_> {

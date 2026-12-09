@@ -1,8 +1,9 @@
 use prw_core::config::Settings;
-use prw_core::table::{Registry, StateDef, Who};
+use prw_core::table::{StateDef, Who};
 use prw_store::door::{self, Kept};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 
 use crate::engine::Ctx;
@@ -38,7 +39,7 @@ impl Reread {
         format!("{tbl} {key}")
     }
 
-    fn read(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<(String, bool)> {
+    fn read(conn: &Db, tbl: &str, key: &str, since: i64) -> Option<(String, bool)> {
         let kept = keep::Keep::on(conn)
             .note_get(REREAD, &Self::note_key(tbl, key))
             .ok()??;
@@ -48,12 +49,12 @@ impl Reread {
         (at == since.to_string()).then(|| (words.to_string(), looking))
     }
 
-    pub fn said(conn: &Connection, tbl: &str, key: &str, since: i64) -> Option<String> {
+    pub fn said(conn: &Db, tbl: &str, key: &str, since: i64) -> Option<String> {
         Self::read(conn, tbl, key, since).map(|(words, _)| words)
     }
 
     pub fn keep(
-        conn: &mut Connection,
+        conn: &mut Db,
         tbl: &str,
         key: &str,
         since: i64,
@@ -63,7 +64,7 @@ impl Reread {
     }
 
     pub fn keep_looking(
-        conn: &mut Connection,
+        conn: &mut Db,
         tbl: &str,
         key: &str,
         since: i64,
@@ -72,12 +73,12 @@ impl Reread {
         Self::put(conn, tbl, key, &format!("{since}\t{words}{LOOKING}"))
     }
 
-    fn put(conn: &mut Connection, tbl: &str, key: &str, value: &str) -> Result<(), Failure> {
+    fn put(conn: &mut Db, tbl: &str, key: &str, value: &str) -> Result<(), Failure> {
         keep::Keep::on(conn).note_put(REREAD, &Self::note_key(tbl, key), value)
     }
 
     pub fn due(
-        conn: &Connection,
+        conn: &Db,
         reg: &Registry,
         tbl: &str,
         key: &str,

@@ -2,7 +2,7 @@ use prw_core::cli::provider::Provider;
 use prw_core::log;
 use prw_pr::engine::Ctx;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 
 use crate::listed::Listed;
@@ -19,7 +19,7 @@ pub struct Once<'a> {
 }
 
 impl Once<'_> {
-    pub fn at(conn: &Connection, key: &str, id: &str) -> Option<i64> {
+    pub fn at(conn: &Db, key: &str, id: &str) -> Option<i64> {
         keep::Keep::on(conn)
             .note_get(TOLD, &format!("{key}/{id}"))
             .ok()??

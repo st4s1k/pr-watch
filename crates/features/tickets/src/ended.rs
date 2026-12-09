@@ -1,8 +1,8 @@
-use prw_core::table::Registry;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::registry::Registry;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -26,7 +26,7 @@ pub struct Ended<'a> {
 }
 
 impl Ended<'_> {
-    fn over(&self, conn: &Connection, key: &str) -> bool {
+    fn over(&self, conn: &Db, key: &str) -> bool {
         let data = Read::kept(conn);
         let Some(row) = read::all(&data).into_iter().find(|row| row["key"] == key) else {
             return true;
@@ -37,7 +37,7 @@ impl Ended<'_> {
             || Pr::delivered(conn, key)
     }
 
-    pub fn of(&self, conn: &Connection, key: &str) -> Option<Record> {
+    pub fn of(&self, conn: &Db, key: &str) -> Option<Record> {
         let ticket = Ticket::of(conn, key);
         ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
         if !ticket.sessions(conn).is_empty() || Question::asked(conn, key).is_some() {
@@ -49,19 +49,14 @@ impl Ended<'_> {
             .filter(|_| !self.over(conn, key))
     }
 
-    pub fn line(&self, conn: &Connection, key: &str) -> Option<Value> {
+    pub fn line(&self, conn: &Db, key: &str) -> Option<Value> {
         self.of(conn, key).map(|_| {
             json!({"kind": "ended", "tone": "you", "text": "Its session ended",
             "title": "Its session ended with no Stop of yours. Resume goes on from its plan"})
         })
     }
 
-    pub fn resume(
-        &self,
-        conn: &mut Connection,
-        run: &TicketRun<'_>,
-        key: &str,
-    ) -> Result<String, Error> {
+    pub fn resume(&self, conn: &mut Db, run: &TicketRun<'_>, key: &str) -> Result<String, Error> {
         let session = self
             .of(conn, key)
             .ok_or_else(|| Error::Refused(format!("{key} has no ended session to resume")))?;
@@ -76,7 +71,7 @@ impl Ended<'_> {
     pub fn follow(
         &self,
         reg: &Registry,
-        conn: &mut Connection,
+        conn: &mut Db,
         run: &TicketRun<'_>,
         data: &Value,
         now: i64,

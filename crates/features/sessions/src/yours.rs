@@ -85,7 +85,7 @@ impl<'a> Yours<'a> {
 
     fn findings(
         &self,
-        conn: &mut store::Connection,
+        conn: &mut store::Db,
         prs: &[OpenPr],
         repo: &settings::Repo,
         folder: &str,
@@ -123,7 +123,7 @@ impl<'a> Yours<'a> {
     pub fn hook(
         &self,
         input: &str,
-        open: impl FnOnce(&store::Connection) -> Option<Vec<OpenPr>>,
+        open: impl FnOnce(&store::Db) -> Option<Vec<OpenPr>>,
     ) -> String {
         let state_dir = self.state_dir;
         let hook: Value = serde_json::from_str(input).unwrap_or_default();

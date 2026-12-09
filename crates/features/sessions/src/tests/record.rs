@@ -1,7 +1,7 @@
 use super::*;
 use prw_core::session::Kind;
 
-fn memory() -> Connection {
+fn memory() -> Db {
     prw_store::store::open(std::path::Path::new(":memory:")).unwrap()
 }
 
@@ -71,12 +71,17 @@ fn a_renamed_session_takes_what_keys_on_its_name_and_a_kept_name_refuses() {
         };
         Record::claim(&mut conn, &wanted, false).unwrap();
     }
-    conn.execute_batch(
-        "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('step', 'A-1', 'plan', 1, 0, 'session:A-1-a-plan', '');
-         INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version) VALUES ('step', 'A-1', 'plan', 'read', 'plan', 'session:A-1-a-plan', 0, '', 1);
-         INSERT INTO chats (id, spec, args, session, state, at, last) VALUES ('c', 's', '', 'A-1-a-plan', 'stopped', 0, 0);
-         INSERT INTO chat_asks (chat, session, n, at, text, state) VALUES ('c', 'A-1-a-plan', 1, 0, 'Which?', 'open');",
-    )
+    conn.write(|tx| {
+        for sql in [
+            "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('step', 'A-1', 'plan', 1, 0, 'session:A-1-a-plan', '')",
+            "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version) VALUES ('step', 'A-1', 'plan', 'read', 'plan', 'session:A-1-a-plan', 0, '', 1)",
+            "INSERT INTO chats (id, spec, args, session, state, at, last) VALUES ('c', 's', '', 'A-1-a-plan', 'stopped', 0, 0)",
+            "INSERT INTO chat_asks (chat, session, n, at, text, state) VALUES ('c', 'A-1-a-plan', 1, 0, 'Which?', 'open')",
+        ] {
+            tx.exec(sql, [])?;
+        }
+        Ok::<_, prw_store::store::SqlError>(())
+    })
     .unwrap();
     assert!(Record::rename(&mut conn, &sid("A-1-a-plan"), &sid("A-1-b-plan")).is_err());
     assert!(
@@ -87,7 +92,7 @@ fn a_renamed_session_takes_what_keys_on_its_name_and_a_kept_name_refuses() {
     Record::rename(&mut conn, &sid("A-1-a-plan"), &sid("A-1-c-plan")).unwrap();
     assert!(Record::get(&conn, &sid("A-1-a-plan")).unwrap().is_none());
     assert!(Record::get(&conn, &sid("A-1-c-plan")).unwrap().is_some());
-    let count = |sql: &str| -> i64 { conn.query_row(sql, [], |row| row.get(0)).unwrap() };
+    let count = |sql: &str| -> i64 { conn.rx().query_row(sql, [], |row| row.get(0)).unwrap() };
     for (table, column, value) in [
         ("states", "\"by\"", "session:A-1-c-plan"),
         ("moves", "\"by\"", "session:A-1-c-plan"),
@@ -104,7 +109,7 @@ fn a_renamed_session_takes_what_keys_on_its_name_and_a_kept_name_refuses() {
     }
 }
 
-fn claimed_by(conn: &mut Connection, id: &str, kind: Kind, key: &str, pr: &str) -> Claim {
+fn claimed_by(conn: &mut Db, id: &str, kind: Kind, key: &str, pr: &str) -> Claim {
     let wanted = Record {
         kind,
         key: SessionKey::parse(key),
@@ -263,7 +268,7 @@ fn every_live_state_that_refuses_a_start_is_named_as_holding_the_pr() {
     for state in ["starting", "working", "waits_for_approval", "idle"] {
         let mut conn = memory();
         claimed_by(&mut conn, "orders-201-fix", Kind::Fix, "", "orders#201");
-        conn.execute("UPDATE sessions SET state = ?1", [state])
+        conn.write(|tx| tx.exec("UPDATE sessions SET state = ?1", [state]))
             .unwrap();
         let holding =
             Record::holding(&conn, "orders#201", &SessionKey::Empty, Kind::Review).unwrap();
@@ -328,11 +333,11 @@ fn pre_change_sqlite_rows_read_every_session_key_shape() {
         ("s-chat", "chat-1", "chat", "working"),
         ("s-empty", "", "check", "ended"),
     ] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began)
              VALUES (?1, ?2, ?3, '', ?2, ?1, '', 1, ?4, '', 1)",
             params![id, kind, raw_key, state],
-        )
+        ))
         .unwrap();
         let loaded = Record::get(&conn, &sid(id)).unwrap().unwrap();
         assert_eq!(loaded.key, SessionKey::parse(raw_key));
@@ -353,11 +358,11 @@ fn pre_change_sqlite_rows_read_conversation_id_and_empty_as_none() {
     let conn = memory();
     let uuid = "550e8400-e29b-41d4-a716-446655440000";
     for (id, raw_claude) in [("s-uuid", uuid), ("s-conv", "conv-abc"), ("s-none", "")] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began)
              VALUES (?1, 'review', '', 'orders#1', 'review', ?1, ?2, 1, 'working', '', 1)",
             params![id, raw_claude],
-        )
+        ))
         .unwrap();
     }
     let rec_uuid = Record::get(&conn, &sid("s-uuid")).unwrap().unwrap();
@@ -384,11 +389,11 @@ fn pre_change_sqlite_rows_read_conversation_id_and_empty_as_none() {
 fn pre_change_sqlite_rows_read_session_id_host_and_continued_from() {
     let conn = memory();
     for (id, host, continued) in [("s-full", "s-full-host", "s-prior"), ("s-empty", "", "")] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, continued_from)
              VALUES (?1, 'review', '', 'orders#1', 'review', ?2, '', 1, 'working', '', 1, ?3)",
             params![id, host, continued],
-        )
+        ))
         .unwrap();
     }
     let full = Record::get(&conn, &"s-full".parse().unwrap())

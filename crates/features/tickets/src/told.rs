@@ -1,8 +1,7 @@
-use prw_core::check::Round;
 use prw_core::sessions::Sessions;
 use prw_sessions::record::Record;
-use prw_store::store::{self, Connection};
-use rusqlite::params;
+use prw_store::check::Round;
+use prw_store::store::{params, Db, SqlError};
 use serde_json::{json, Value};
 
 use crate::asks::Asks;
@@ -26,11 +25,11 @@ fn line(ask: &Value) -> String {
 
 pub struct Told<'a> {
     sessions: &'a dyn Sessions,
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
 }
 
 impl<'a> Told<'a> {
-    pub fn of(sessions: &'a dyn Sessions, conn: &'a mut Connection) -> Self {
+    pub fn of(sessions: &'a dyn Sessions, conn: &'a mut Db) -> Self {
         Self { sessions, conn }
     }
 
@@ -47,27 +46,27 @@ impl<'a> Told<'a> {
     }
 
     fn take(&mut self, id: &str) -> bool {
-        store::Store::write(self.conn, |tx| {
-            let Some(mut found) = tx
-                .query_row("SELECT data FROM ticket_asks WHERE id = ?1", [id], |row| {
-                    row.get::<_, String>(0)
-                })
-                .ok()
-                .and_then(|data| serde_json::from_str::<Value>(&data).ok())
-            else {
-                return Ok(false);
-            };
-            if found["state"] != "created" || found["told"] == true {
-                return Ok(false);
-            }
-            found["told"] = json!(true);
-            tx.execute(
-                "UPDATE ticket_asks SET data = ?2 WHERE id = ?1",
-                params![id, found.to_string()],
-            )?;
-            Ok::<_, rusqlite::Error>(true)
-        })
-        .unwrap_or(false)
+        self.conn
+            .write(|tx| {
+                let Some(mut found) = tx
+                    .query_opt("SELECT data FROM ticket_asks WHERE id = ?1", [id], |row| {
+                        row.get::<_, String>(0)
+                    })?
+                    .and_then(|data| serde_json::from_str::<Value>(&data).ok())
+                else {
+                    return Ok(false);
+                };
+                if found["state"] != "created" || found["told"] == true {
+                    return Ok(false);
+                }
+                found["told"] = json!(true);
+                tx.exec(
+                    "UPDATE ticket_asks SET data = ?2 WHERE id = ?1",
+                    params![id, found.to_string()],
+                )?;
+                Ok::<_, SqlError>(true)
+            })
+            .unwrap_or(false)
     }
 
     pub fn tell(&mut self, ask: &Value) {

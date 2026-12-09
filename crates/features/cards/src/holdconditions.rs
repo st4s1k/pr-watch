@@ -4,7 +4,7 @@ use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_pr::waits::Held;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
@@ -12,7 +12,7 @@ use serde_json::{json, Value};
 pub(crate) struct HoldConditions;
 
 impl HoldConditions {
-    pub(crate) fn of(conn: &Connection, held: &Held) -> Vec<Value> {
+    pub(crate) fn of(conn: &Db, held: &Held) -> Vec<Value> {
         let Some(mark) = &held.mark else {
             return Vec::new();
         };
@@ -22,7 +22,7 @@ impl HoldConditions {
             .collect()
     }
 
-    fn one(conn: &Connection, held: &Held, condition: &Condition) -> Value {
+    fn one(conn: &Db, held: &Held, condition: &Condition) -> Value {
         let check = match (condition.check.is_empty(), condition.is_link()) {
             (true, _) => Value::Null,
             (false, true) => json!({"kind": "link", "text": condition.check}),
@@ -52,7 +52,7 @@ impl HoldConditions {
         said
     }
 
-    fn pr(conn: &Connection, key: &str, picture: Option<&Picture>) -> Value {
+    fn pr(conn: &Db, key: &str, picture: Option<&Picture>) -> Value {
         let read_at = keep::Keep::on(conn).picture_at(PR, key).ok().flatten();
         json!({
             "key": key,

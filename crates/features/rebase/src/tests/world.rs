@@ -11,7 +11,7 @@ use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::session::Kind;
 use prw_core::sessions::MockSessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::picture::Picture;
@@ -19,7 +19,8 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -155,7 +156,7 @@ impl Mocks {
 pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
-    pub conn: Connection,
+    pub conn: Db,
     reg: Registry,
 }
 
@@ -193,6 +194,7 @@ impl World {
 
     pub fn moved_by_you(&self, event: &str) -> i64 {
         self.conn
+            .rx()
             .query_row(
                 "SELECT count(*) FROM moves WHERE key = ?1 AND event = ?2 AND \"by\" = 'you'",
                 [KEY, event],
@@ -291,11 +293,11 @@ impl World {
             state_dir: &self.state_dir,
             reg: &self.reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 rebase: true,
                 merge: false,
             },

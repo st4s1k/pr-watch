@@ -1,5 +1,5 @@
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::{usage, Failure};
 use serde::{Deserialize, Serialize};
 
@@ -7,7 +7,7 @@ pub(crate) struct Note;
 
 impl Note {
     pub(crate) fn read<T: for<'a> Deserialize<'a>>(
-        conn: &Connection,
+        conn: &Db,
         kind: &str,
         key: &str,
     ) -> Result<Option<T>, Failure> {
@@ -20,7 +20,7 @@ impl Note {
     }
 
     pub(crate) fn write<T: Serialize>(
-        conn: &mut Connection,
+        conn: &mut Db,
         kind: &str,
         key: &str,
         value: &T,

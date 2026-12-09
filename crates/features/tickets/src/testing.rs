@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -20,7 +20,7 @@ impl std::ops::Deref for Testing {
 }
 
 impl Testing {
-    fn statuses(conn: &mut Connection, board: &dyn TicketBoard, now: i64) -> Vec<String> {
+    fn statuses(conn: &mut Db, board: &dyn TicketBoard, now: i64) -> Vec<String> {
         let kept: Value = keep::Keep::on(conn)
             .serve_get(KEPT)
             .ok()
@@ -66,7 +66,7 @@ impl Testing {
         )
     }
 
-    pub fn read(state_dir: &StateDir, conn: &mut Connection, board: &dyn TicketBoard) -> Self {
+    pub fn read(state_dir: &StateDir, conn: &mut Db, board: &dyn TicketBoard) -> Self {
         let extra = Self::given(state_dir);
         let mut found: Vec<String> = Vec::new();
         for name in Self::statuses(conn, board, clock::now()) {

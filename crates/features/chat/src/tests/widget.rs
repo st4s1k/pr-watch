@@ -17,7 +17,7 @@ const WRONG: &str = r#"{"version":"1.0","updateComponents":{"surfaceId":"draft",
 
 struct Room {
     dir: PathBuf,
-    conn: Connection,
+    conn: Db,
     chat: Chat,
 }
 
@@ -67,11 +67,11 @@ impl Room {
 
     fn live(&mut self) {
         self.conn
-            .execute(
+            .write(|tx| tx.exec(
                 "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, now)
                  VALUES ('chat-1', 'chat', '', '', 'chat', 'chat-1', '', 100, 'idle', '', 100, '')",
                 [],
-            )
+            ))
             .unwrap();
         Chat::set(&mut self.conn, &self.chat.id, Some("chat-1"), "started", "").unwrap();
         self.chat = Chat::get(&self.conn, &self.chat.id).unwrap();

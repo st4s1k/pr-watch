@@ -6,7 +6,7 @@ use prw_core::here::Here;
 use prw_core::log;
 use prw_core::programs::Programs;
 use prw_store::memory::Memory;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
@@ -49,7 +49,7 @@ impl<'a> OldFiles<'a> {
         }
     }
 
-    fn due(&self, conn: &Connection) -> bool {
+    fn due(&self, conn: &Db) -> bool {
         let switched = Memory::on(conn).get(VERSION).ok().flatten();
         let done = Memory::on(conn).get(DONE).ok().flatten();
         switched.is_some_and(|was| Version::newer(&Here::running_version(self.git), &was))

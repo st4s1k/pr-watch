@@ -3,7 +3,7 @@ use std::collections::{BTreeSet, HashMap};
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_pr::mergeafter::MergeAfter;
 use prw_pr::mergeafterread::MergeAfterRead;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -31,7 +31,7 @@ impl MergeAfters<'_> {
             .collect()
     }
 
-    fn keep(conn: &mut Connection, key: &str, read: Option<&Option<Value>>) -> Result<(), Failure> {
+    fn keep(conn: &mut Db, key: &str, read: Option<&Option<Value>>) -> Result<(), Failure> {
         match read {
             Some(Some(shown)) => MergeAfterRead::put(conn, key, shown),
             Some(None) => {
@@ -45,7 +45,7 @@ impl MergeAfters<'_> {
         }
     }
 
-    pub fn follow(&self, conn: &mut Connection) {
+    pub fn follow(&self, conn: &mut Db) {
         let held: BTreeSet<String> = MergeAfter::all(conn)
             .into_iter()
             .map(|(_, key)| key)

@@ -11,7 +11,7 @@ use prw_pr::picture::Picture;
 use prw_sessions::record::Record;
 use prw_sessions::tell::Tell;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
@@ -81,7 +81,7 @@ pub struct SettleWord<'a> {
 }
 
 impl SettleWord<'_> {
-    pub fn after_push(&self, conn: &Connection, key: &str, head: &str, ids: &[String]) {
+    pub fn after_push(&self, conn: &Db, key: &str, head: &str, ids: &[String]) {
         let Ok(named) = key.parse::<PrKey>() else {
             return;
         };
@@ -90,13 +90,7 @@ impl SettleWord<'_> {
         }
     }
 
-    fn say(
-        &self,
-        conn: &Connection,
-        named: &PrKey,
-        head: &str,
-        ids: &[String],
-    ) -> Result<(), Error> {
+    fn say(&self, conn: &Db, named: &PrKey, head: &str, ids: &[String]) -> Result<(), Error> {
         let key = named.to_string();
         let holder = Tell::holder(conn, &key);
         let claimed = Self::claim(conn, &key)?;
@@ -115,13 +109,13 @@ impl SettleWord<'_> {
         said
     }
 
-    fn reopen(&self, conn: &Connection, key: &str, text: &str) -> Result<(), Error> {
+    fn reopen(&self, conn: &Db, key: &str, text: &str) -> Result<(), Error> {
         let session = Record::last_of_pr(conn, key, Kind::Fix)?
             .ok_or_else(|| Error::Refused("it has no fix session".into()))?;
         self.hears.reopen(&session, text)
     }
 
-    fn unresolved(conn: &Connection, key: &str) -> BTreeMap<String, i64> {
+    fn unresolved(conn: &Db, key: &str) -> BTreeMap<String, i64> {
         let open = Picture::kept(conn, key)
             .map(|picture| picture.threads)
             .unwrap_or_default();
@@ -139,7 +133,7 @@ impl SettleWord<'_> {
             .collect()
     }
 
-    fn claim(conn: &Connection, key: &str) -> Result<Vec<Claimed>, Error> {
+    fn claim(conn: &Db, key: &str) -> Result<Vec<Claimed>, Error> {
         let notes = keep::Keep::on(conn);
         let mut claimed = Vec::new();
         for (thread, reply) in Self::unresolved(conn, key) {
@@ -152,7 +146,7 @@ impl SettleWord<'_> {
         Ok(claimed)
     }
 
-    fn unclaim(conn: &Connection, key: &str, claimed: &[Claimed]) -> Result<(), Error> {
+    fn unclaim(conn: &Db, key: &str, claimed: &[Claimed]) -> Result<(), Error> {
         let notes = keep::Keep::on(conn);
         for one in claimed {
             let note = format!("{key}/{}", one.thread);

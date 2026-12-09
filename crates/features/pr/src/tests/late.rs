@@ -1,5 +1,6 @@
-use prw_core::table::{Limit, Owner, Registry};
+use prw_core::table::{Limit, Owner};
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::uncounted;
 
@@ -19,7 +20,7 @@ fn late_for(
     name: &str,
     state: Pr,
     auto_fix: bool,
-    scene: impl FnOnce(&mut Connection),
+    scene: impl FnOnce(&mut Db),
     minutes_in: i64,
 ) -> Option<StateDef> {
     let path = std::env::temp_dir().join(format!("prw-late-{}-{name}", std::process::id()));
@@ -43,7 +44,7 @@ fn late_for(
     found
 }
 
-fn beat(conn: &mut Connection, minutes: i64) {
+fn beat(conn: &mut Db, minutes: i64) {
     keep::Keep::on(conn)
         .note_put(OWNER_BEAT, KEY, &(BEGAN + minutes * MINUTE).to_string())
         .unwrap();
@@ -51,7 +52,7 @@ fn beat(conn: &mut Connection, minutes: i64) {
 
 #[test]
 fn a_state_past_its_limit_is_late_and_one_inside_it_is_not() {
-    let none = |_: &mut Connection| {};
+    let none = |_: &mut Db| {};
     assert!(late_for("inside", Pr::BehindMain, false, none, 25).is_none());
     let found = late_for("past", Pr::BehindMain, false, none, 26).unwrap();
     assert_eq!(found.id, "behind_main");
@@ -59,7 +60,7 @@ fn a_state_past_its_limit_is_late_and_one_inside_it_is_not() {
 
 #[test]
 fn a_wait_of_yours_is_late_past_24_awake_hours() {
-    let none = |_: &mut Connection| {};
+    let none = |_: &mut Db| {};
     for (name, state) in [
         ("yc", Pr::YourCall),
         ("st", Pr::Staged),
@@ -92,7 +93,7 @@ fn in_review_with_a_beating_owner_is_not_late() {
 
 #[test]
 fn in_review_with_a_pass_coming_is_not_late() {
-    let coming = |conn: &mut Connection| {
+    let coming = |conn: &mut Db| {
         let mut reg = Registry::default();
         reg.add(prw_core::state::table_of::<prw_store::pass::Pass>());
         let call = Call {
@@ -122,7 +123,7 @@ fn fixing_that_waits_on_you_with_auto_fix_off_is_not_late() {
 fn asleep_past_the_limit_is_not_late_then_late_once_awake_minutes_pass() {
     uncounted::paused(true, BEGAN + MINUTE);
     uncounted::paused(false, BEGAN + 21 * MINUTE);
-    let none = |_: &mut Connection| {};
+    let none = |_: &mut Db| {};
     assert!(
         late_for("asleep", Pr::BehindMain, false, none, 30).is_none(),
         "30 minutes with 20 asleep are 10 awake"
@@ -137,7 +138,7 @@ fn asleep_past_the_limit_is_not_late_then_late_once_awake_minutes_pass() {
 fn a_sleep_before_the_take_does_not_stretch_fixings_limit_twice() {
     uncounted::paused(true, BEGAN + 5 * MINUTE);
     uncounted::paused(false, BEGAN + 840 * MINUTE);
-    let taken = |conn: &mut Connection| {
+    let taken = |conn: &mut Db| {
         keep::Keep::on(conn)
             .put_switch(KEY, crate::autofix::SWITCH, true)
             .unwrap();

@@ -17,7 +17,7 @@ fn the_read_says_waits_unread_and_the_sessions_name_before_its_start() {
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
     let board = board();
-    let read = |conn: &Connection| View::of(&state_dir, conn, &board).read(&chat.id, 0, 300).1;
+    let read = |conn: &Db| View::of(&state_dir, conn, &board).read(&chat.id, 0, 300).1;
 
     let quiet = read(&conn);
     assert_eq!(
@@ -52,7 +52,7 @@ fn the_ticket_chats_give_the_newest_message_number() {
     let mut conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let chat = Chat::open_record(&mut conn, &json!({"key": "PRJ-7"}), 100).unwrap();
     let board = board();
-    let last = |conn: &Connection| {
+    let last = |conn: &Db| {
         View::of(&state_dir, conn, &board).ticket_chats(&["PRJ-7"])["chats"]["PRJ-7"]["last"]
             .clone()
     };
@@ -117,8 +117,7 @@ fn the_links_hold_the_projects_of_the_kept_tickets_read_and_none_before_one() {
     let state_dir = StateDir::new(&dir);
     let conn = store::open(&dir.join("pr-watch.db")).unwrap();
     let board = board();
-    let projects =
-        |conn: &Connection| View::of(&state_dir, conn, &board).links()["projects"].clone();
+    let projects = |conn: &Db| View::of(&state_dir, conn, &board).links()["projects"].clone();
     assert_eq!(projects(&conn), json!([]));
     let read = json!({"rows": [{"key": "ABC-12"}, {"key": "ABC-13"}, {"key": "DEF-1"}]});
     prw_store::claimed::Claims(&conn).keep_read(&read).unwrap();

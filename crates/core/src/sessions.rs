@@ -2,17 +2,14 @@ use std::future::Future;
 use std::pin::Pin;
 
 use serde_json::Value;
-use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::mpsc::Receiver;
 
 use crate::session::start::{Job, Setup};
 use crate::session::{Attached, ClientError, StartError};
 use prw_types::sessionid::SessionId;
 
 pub type Attaching = Pin<
-    Box<
-        dyn Future<Output = Result<(Box<dyn Attached>, UnboundedReceiver<Vec<u8>>), ClientError>>
-            + Send,
-    >,
+    Box<dyn Future<Output = Result<(Box<dyn Attached>, Receiver<Vec<u8>>), ClientError>> + Send>,
 >;
 
 #[cfg_attr(any(test, feature = "mocks"), mockall::automock)]

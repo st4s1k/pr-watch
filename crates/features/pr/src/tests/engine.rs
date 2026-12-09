@@ -88,11 +88,11 @@ fn merge_facts_sets_rebase_lifts_from_switches_hours_and_last_move() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: false,
                 push: false,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: false,
                 rebase: auto_rebase,
             },
@@ -179,11 +179,11 @@ fn picture_of_mine(tag: &str, cfg: &serde_json::Value, own: Option<bool>) -> Pic
         state_dir: &state_dir,
         reg: &reg,
         now,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: true,
         },
@@ -314,11 +314,11 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
             state_dir: &state_dir,
             reg: &reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 merge: true,
                 rebase: false,
             },
@@ -427,11 +427,11 @@ fn private_head_owner_reads_writes_and_clears() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1_000_000,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

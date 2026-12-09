@@ -1,7 +1,9 @@
+pub mod authorizer;
 pub mod caller;
 pub mod changed;
 pub mod chat;
 mod chaterror;
+pub mod check;
 pub mod checkouts;
 mod checkoutserror;
 pub mod claimed;
@@ -16,14 +18,18 @@ pub mod memory;
 pub mod pass;
 pub mod power;
 pub mod pushoutcome;
+pub mod registry;
 mod say;
 pub mod store;
 mod storeerror;
 pub mod story;
+pub mod versioned;
 
+pub use authorizer::{Authorizer, Role, TableClass};
 pub use chaterror::ChatError;
 pub use checkoutserror::CheckoutsError;
 pub use storeerror::StoreError;
+pub use versioned::Versioned;
 
 #[cfg(test)]
 #[path = "tests/error.rs"]

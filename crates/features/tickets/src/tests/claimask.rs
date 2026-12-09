@@ -6,7 +6,7 @@ use prw_store::keep;
 use prw_store::store;
 use prw_types::claim::{Claim, Holder};
 
-fn put_claim(conn: &Connection, key: &str, holder: Holder) {
+fn put_claim(conn: &Db, key: &str, holder: Holder) {
     let claim = Claim {
         holder,
         at: "2026-11-23T01:00:00Z".into(),
@@ -16,7 +16,7 @@ fn put_claim(conn: &Connection, key: &str, holder: Holder) {
         .unwrap();
 }
 
-fn put_pr(conn: &Connection, pr_key: &str, ticket: &str, merged: bool) {
+fn put_pr(conn: &Db, pr_key: &str, ticket: &str, merged: bool) {
     let pic = Picture {
         mine: true,
         ticket: ticket.parse().ok(),
@@ -69,10 +69,12 @@ fn claim_question_names_session_state_and_prs() {
         ..Record::new("ORD-034-orders".parse().unwrap())
     };
     Record::claim(&mut conn, &working, false).unwrap();
-    conn.execute(
-        "UPDATE sessions SET state = 'working', since = ?1 WHERE id = 'ORD-034-orders'",
-        [since],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'working', since = ?1 WHERE id = 'ORD-034-orders'",
+            [since],
+        )
+    })
     .unwrap();
     put_pr(&conn, "orders#206", "ABC-123", false);
     let one_pr = ClaimAsk::of(&conn, "ABC-123").unwrap();
@@ -81,10 +83,12 @@ fn claim_question_names_session_state_and_prs() {
         "ORD-034-orders has it and is working since 01:22.\nPR Watch looks after #206 again, and may rebase and push it. The session keeps running and is told."
     );
 
-    conn.execute(
-        "UPDATE sessions SET state = 'idle' WHERE id = 'ORD-034-orders'",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'idle' WHERE id = 'ORD-034-orders'",
+            [],
+        )
+    })
     .unwrap();
     put_pr(&conn, "orders#207", "ABC-123", false);
     put_pr(&conn, "orders#205", "ABC-123", true);

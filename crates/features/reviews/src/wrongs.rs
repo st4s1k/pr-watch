@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use prw_core::log;
 use prw_pr::engine::Ctx;
 use prw_pr::picture::{Mark, Resolved};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -119,7 +119,7 @@ pub struct Wrong<'a> {
 }
 
 impl Wrong<'_> {
-    pub fn add(&self, conn: &Connection, now: i64) {
+    pub fn add(&self, conn: &Db, now: i64) {
         let Some(file) = conn
             .path()
             .and_then(|db| Path::new(db).parent())

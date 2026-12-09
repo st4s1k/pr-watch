@@ -1,12 +1,12 @@
 use prw_store::claimed;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde_json::Value;
 
 use crate::prlinks::{Link, PrLinks, SprintPick};
 
 pub struct HistoryLink<'a> {
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
 }
 
 impl HistoryLink<'_> {

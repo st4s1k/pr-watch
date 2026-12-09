@@ -1,2 +1,17 @@
+disallowed-types = [
+    { path = "std::sync::RwLock", reason = "use Mutex or an actor owning the state" },
+    { path = "tokio::sync::RwLock", reason = "use Mutex or an actor owning the state", allow-invalid = true },
+]
+
+disallowed-methods = [
+    { path = "tokio::sync::mpsc::unbounded_channel", reason = "use bounded tokio::sync::mpsc::channel", allow-invalid = true },
+    { path = "rusqlite::Connection::transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::transaction_with_behavior", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::unchecked_transaction", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::execute", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Connection::execute_batch", reason = "write only through prw_store::store::Db::write", allow-invalid = true },
+    { path = "rusqlite::Transaction::execute", reason = "write only through prw_store::store::Tx::exec", allow-invalid = true },
+]
+
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true

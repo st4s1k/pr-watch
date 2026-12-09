@@ -9,10 +9,11 @@ use prw_cli::report::ReportWord;
 use prw_cli::settings::SharedSettings;
 use prw_cli::waiting::WaitingWord;
 use prw_core::config::Settings;
-use prw_core::table::Registry;
 use prw_pr::engine::Ctx;
 use prw_reviews::{PassParts, PassWord, QueueParts, QueueWord, Reported, ReviewPass, SessionWords};
-use prw_store::store::{self, Connection, Store};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db, Store};
+use prw_store::Role;
 use prw_types::clock;
 use prw_types::failure::{usage, Failure, Reply};
 use prw_types::prkey::PrKey;
@@ -23,7 +24,6 @@ use crate::help::Help;
 
 pub struct ReviewApp {
     state_dir: StateDir,
-    store: Store,
     registry: Registry,
     adapters: Adapters,
 }
@@ -36,15 +36,14 @@ impl ReviewApp {
         prw_sessions::register(&mut registry);
         prw_reviews::register(&mut registry);
         ReviewApp {
-            store: Store::of(&state_dir),
             state_dir,
             registry,
             adapters,
         }
     }
 
-    fn open(&self) -> Result<Connection, Failure> {
-        self.store.open().map_err(usage)
+    fn open(&self) -> Result<Db, Failure> {
+        Store::open_cli(&self.state_dir, Role::PrWatch).map_err(usage)
     }
 
     fn session() -> String {

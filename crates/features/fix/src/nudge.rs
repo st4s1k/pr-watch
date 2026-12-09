@@ -2,7 +2,7 @@ use prw_core::sessions::Sessions;
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock::stamp;
 use prw_types::statedir::StateDir;
 
@@ -15,13 +15,13 @@ pub(crate) const NUDGED: &str = "nudged";
 pub(crate) struct Nudge;
 
 impl Nudge {
-    fn read(conn: &Connection, key: &str, id: &str) -> bool {
+    fn read(conn: &Db, key: &str, id: &str) -> bool {
         keep::Keep::on(conn)
             .note_get("read", &format!("{key}/{id}"))
             .is_ok_and(|at| at.is_some())
     }
 
-    pub fn when(conn: &Connection, key: &str, id: &str, told: i64) -> Option<i64> {
+    pub fn when(conn: &Db, key: &str, id: &str, told: i64) -> Option<i64> {
         let kept = keep::Keep::on(conn)
             .note_get(NUDGED, &format!("{key}/{id}"))
             .ok()??;
@@ -48,7 +48,7 @@ impl Nudge {
     }
 
     pub fn run(
-        conn: &mut Connection,
+        conn: &mut Db,
         state_dir: &StateDir,
         sessions: &dyn Sessions,
         now: i64,

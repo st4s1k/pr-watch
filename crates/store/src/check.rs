@@ -1,11 +1,10 @@
-use std::any::Any;
-use std::sync::Arc;
-
-use crate::reach::says_network;
-use crate::table::Registry;
+use crate::registry::Registry;
+use crate::store::Db;
+use prw_core::reach::says_network;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
-use rusqlite::Connection;
+use std::any::Any;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
@@ -37,7 +36,7 @@ pub struct AutoBranch {
 
 pub struct Round<'a> {
     pub state_dir: &'a StateDir,
-    pub conn: &'a mut Connection,
+    pub conn: &'a mut Db,
     pub registry: &'a Registry,
     pub now: i64,
     pub auto_work: AutoWork,

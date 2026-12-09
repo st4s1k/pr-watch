@@ -2,7 +2,7 @@ use std::path::Path;
 
 use prw_core::log;
 use prw_sessions::record::Record;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 
@@ -19,7 +19,7 @@ pub struct EndedAct<'a> {
 }
 
 impl EndedAct<'_> {
-    fn again(&self, conn: &mut Connection, key: &str, session: &Record) -> String {
+    fn again(&self, conn: &mut Db, key: &str, session: &Record) -> String {
         let has = session.has_conversation(Path::new(&session.folder));
         let before = if has {
             Record::set_restarted(conn, &session.id, true).map_err(Error::from)
@@ -47,7 +47,7 @@ impl EndedAct<'_> {
 }
 
 impl Act for EndedAct<'_> {
-    fn act(&self, conn: &mut Connection, action: &Action) -> Vec<String> {
+    fn act(&self, conn: &mut Db, action: &Action) -> Vec<String> {
         match action {
             Action::Recovered(source) => {
                 prw_errors::Record::recovered(self.state_dir, source);

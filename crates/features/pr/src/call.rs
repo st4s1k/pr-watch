@@ -1,7 +1,7 @@
 use prw_core::session::Kind;
 use prw_store::checkouts;
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use serde::{Deserialize, Serialize};
 
@@ -41,12 +41,12 @@ pub struct Call {
 }
 
 impl Call {
-    pub fn put(&self, conn: &mut Connection, pr: &str) -> Result<(), Failure> {
+    pub fn put(&self, conn: &mut Db, pr: &str) -> Result<(), Failure> {
         let text = serde_json::to_string(self).unwrap_or_default();
         keep::Keep::on(conn).note_put(CALL, pr, &text)
     }
 
-    pub fn of(conn: &Connection, pr: &str) -> Result<Option<Call>, Failure> {
+    pub fn of(conn: &Db, pr: &str) -> Result<Option<Call>, Failure> {
         Ok(keep::Keep::on(conn).note_get(CALL, pr)?.map(|text| {
             serde_json::from_str(&text).unwrap_or(Call {
                 why: text,

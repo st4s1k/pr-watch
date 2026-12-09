@@ -1,4 +1,4 @@
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use serde_json::{json, Value};
 
@@ -14,7 +14,7 @@ pub struct StoryMap<'a> {
 }
 
 impl StoryMap<'_> {
-    pub fn of(&self, conn: &Connection) -> Option<Value> {
+    pub fn of(&self, conn: &Db) -> Option<Value> {
         let key = self.story;
         let data = Read::kept(conn);
         let rows = read::all(&data);

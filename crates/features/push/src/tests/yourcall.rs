@@ -44,7 +44,7 @@ fn a_move_to_another_state_keeps_the_callers_cause_before_what_the_read_found() 
 
 #[test]
 fn a_state_with_no_row_to_your_call_for_the_app_is_refused_and_one_with_a_row_is_not() {
-    let mut reg = prw_core::table::Registry::default();
+    let mut reg = prw_store::registry::Registry::default();
     prw_pr::pr::register(&mut reg);
     let table = reg.table(prw_pr::engine::PR).unwrap();
     assert!(!YourCall::has_a_row(table, Pr::Staged.id()));

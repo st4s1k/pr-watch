@@ -7,7 +7,7 @@ use prw_core::githost::MockGitHost;
 use prw_core::notifier::MockNotifier;
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_core::table::{Registry, Who};
+use prw_core::table::Who;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::item::ItemEvent;
@@ -17,7 +17,8 @@ use prw_pr::pr::Pr;
 use prw_pr::request::PullRequest;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_store::store::{self, Connection};
+use prw_store::registry::Registry;
+use prw_store::store::{self, Db};
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use serde_json::json;
@@ -83,7 +84,7 @@ impl Mocks {
 pub(crate) struct World {
     pub folder: PathBuf,
     pub state_dir: StateDir,
-    pub conn: Connection,
+    pub conn: Db,
     reg: Registry,
 }
 
@@ -171,12 +172,14 @@ impl World {
     }
 
     pub fn events_of(&self, tbl: &str, key: &str) -> Vec<String> {
-        let mut query = self
-            .conn
-            .prepare("SELECT event FROM moves WHERE tbl = ?1 AND key = ?2 ORDER BY id")
-            .unwrap();
-        let rows = query.query_map([tbl, key], |row| row.get(0)).unwrap();
-        rows.map(Result::unwrap).collect()
+        self.conn
+            .rx()
+            .query_map(
+                "SELECT event FROM moves WHERE tbl = ?1 AND key = ?2 ORDER BY id",
+                [tbl, key],
+                |row| row.get(0),
+            )
+            .unwrap()
     }
 
     pub fn item_events(&self, id: &str) -> Vec<String> {
@@ -205,11 +208,11 @@ impl World {
             state_dir: &self.state_dir,
             reg: &self.reg,
             now,
-            auto_work: prw_core::check::AutoWork {
+            auto_work: prw_store::check::AutoWork {
                 fix: true,
                 push: true,
             },
-            auto_branch: prw_core::check::AutoBranch {
+            auto_branch: prw_store::check::AutoBranch {
                 rebase: false,
                 merge: false,
             },

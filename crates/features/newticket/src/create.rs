@@ -8,7 +8,7 @@ use prw_core::ticketboard::ticketfields::TicketFields;
 use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_errors::Report;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock::LOCK_STUCK;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
@@ -28,7 +28,7 @@ pub(crate) struct Press<'a> {
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
-    pub conn: &'a mut Connection,
+    pub conn: &'a mut Db,
     pub chat: &'a str,
     pub now: i64,
     pub board: &'a dyn TicketBoard,

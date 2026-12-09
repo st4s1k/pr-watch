@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use prw_core::config::Settings;
 use prw_pr::engine::{ASKED, REBASED_SAME};
 use prw_store::keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::RepoName;
 
@@ -23,7 +23,7 @@ pub struct AskNotes {
 }
 
 impl AskNotes {
-    pub(crate) fn of(conn: &Connection, key: &str, head: &str) -> Result<Self, Failure> {
+    pub(crate) fn of(conn: &Db, key: &str, head: &str) -> Result<Self, Failure> {
         Ok(Self {
             same_heads: keep::Keep::on(conn)
                 .note_get(REBASED_SAME, &format!("{key}/{head}"))?

@@ -1,5 +1,5 @@
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::failure::Failure;
 use prw_types::TicketKey;
 
@@ -12,7 +12,7 @@ const SECTIONS: [&str; 2] = ["Waiting on", "Not changed"];
 
 pub struct MergedSubtask<'a> {
     pub board: &'a dyn TicketBoard,
-    pub conn: &'a Connection,
+    pub conn: &'a Db,
 }
 
 fn names(text: &str, key: &str) -> bool {

@@ -1,12 +1,12 @@
 use std::cell::RefCell;
 
-use prw_core::check::{AutoBranch, AutoWork};
-use prw_core::table::Registry;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
 use prw_pr::pr::{Pr, STOPPABLE};
 use prw_pr::request::PullRequest;
+use prw_store::check::{AutoBranch, AutoWork};
 use prw_store::door::Call;
+use prw_store::registry::Registry;
 use prw_store::store;
 use prw_types::statedir::StateDir;
 
@@ -58,7 +58,7 @@ impl PrStarters for FakeStarters {
     }
 }
 
-fn setup_stopped(name: &str, left: Pr) -> (std::path::PathBuf, store::Connection, Registry) {
+fn setup_stopped(name: &str, left: Pr) -> (std::path::PathBuf, store::Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-serve-prhold-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let mut conn = store::open(&path.join("pr-watch.db")).unwrap();
@@ -220,11 +220,11 @@ fn stop_closes_only_the_session_of_the_state_it_left() {
         ("rev-1", "review", "review"),
         ("watch-1", "watch", "watch"),
     ] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state, folder, began, pass)
              VALUES (?1, ?2, '', ?3, ?4, ?1, '', 1000, 'working', '', 1000, '')",
             [id, kind, KEY, job],
-        )
+        ))
         .unwrap();
     }
 

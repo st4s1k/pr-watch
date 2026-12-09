@@ -1,6 +1,5 @@
 use std::fmt::Write as _;
 
-use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
@@ -20,6 +19,7 @@ use prw_pr::reread::Reread as Said;
 use prw_push::world::WorldOf;
 use prw_push::yourcall::YourCall;
 use prw_sessions::judge::{Judge, KeyLook};
+use prw_store::check::Round;
 use prw_store::checkouts::Checkouts;
 use prw_store::door;
 use prw_types::failure::Failure;

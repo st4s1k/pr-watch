@@ -15,6 +15,7 @@ mod tell {
 
     fn state_of(w: &World, session: &str) -> String {
         w.conn
+            .rx()
             .query_row(
                 "SELECT group_concat(state) FROM chat_asks WHERE session = ?1",
                 [session],
@@ -66,7 +67,7 @@ mod tell {
         assert_eq!(line.unwrap(), format!("Queued for {STORY}"));
         assert_eq!(state_of(&w, STORY), "queued");
         w.conn
-            .execute("UPDATE sessions SET state = 'idle' WHERE id = ?1", [STORY])
+            .write(|tx| tx.exec("UPDATE sessions SET state = 'idle' WHERE id = ?1", [STORY]))
             .unwrap();
         Ask::deliver_queued(&hears(STORY, "Check the flag", 1), &mut w.conn, NOW + 60);
         Ask::deliver_queued(&MockSessions::new(), &mut w.conn, NOW + 120);

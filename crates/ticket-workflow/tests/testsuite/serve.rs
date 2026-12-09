@@ -83,11 +83,11 @@ fn prw_serve_listens_on_the_computer_only_with_the_phone_on() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"phone_access": true}"#);
     Server::start(&s, &[]).stop();
-    let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-    db.execute(
+    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+    db.write(|tx| tx.exec(
         "INSERT OR REPLACE INTO serve (name, value) VALUES ('phone', 'on'), ('phone_network', '::1/128')",
         [],
-    )
+    ))
     .unwrap();
     drop(db);
     let network = s.state().join("network.json");
@@ -2690,11 +2690,13 @@ mod status_threads {
         w.start("fix", "fix", &start);
         at(&w, T1, &["check", "--once"]);
         at(&w, T3, &["ack", "orders", "167", "f1"]);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "INSERT INTO serve (name, value) VALUES (?1, '1793613840')",
-            [format!("note:sessionbeat:{}", fix_id())],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO serve (name, value) VALUES (?1, '1793613840')",
+                [format!("note:sessionbeat:{}", fix_id())],
+            )
+        })
         .unwrap();
         let server = serve(&w, T13);
         let owner = card(&server)["thread"]["owners"]["f1"].clone();
@@ -2974,8 +2976,14 @@ mod window_keys {
         let kept = json!({"check-now": "Cmd+K"});
         server.api("POST", "/api/keys", &json!({"keys": kept}));
 
-        let db = rusqlite::Connection::open(s.state().join("pr-watch.db")).unwrap();
-        db.execute("DROP TABLE memory", []).unwrap();
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT OR REPLACE INTO memory (key, value, at) VALUES ('keys', X'DEADBEEF', 0)",
+                [],
+            )
+        })
+        .unwrap();
         let reply = server.api("GET", "/api/keys", &json!({}));
         assert_eq!(reply.code, 500, "{}", reply.body);
         assert_eq!(reply.json()["ok"], json!(false), "{}", reply.body);

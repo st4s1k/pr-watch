@@ -288,7 +288,7 @@ fn an_idle_fix_session_keeps_its_job_until_its_fix_is_staged() {
     settled_fixed(&mut world, &mocks);
     world
         .conn
-        .execute("UPDATE sessions SET state = 'idle'", [])
+        .write(|tx| tx.exec("UPDATE sessions SET state = 'idle'", []))
         .unwrap();
     let state_dir = world.state_dir.clone();
 

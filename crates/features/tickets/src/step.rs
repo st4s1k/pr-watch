@@ -6,7 +6,8 @@ use crate::question;
 use crate::ticket::Ticket;
 use prw_core::session::Kind;
 use prw_core::state::{link, table_of, Link, State};
-use prw_core::table::{Limit, Owner, Registry, Rule, StateDef, TableDef, Who};
+use prw_core::table::{Limit, Owner, StateDef, TableDef, Who};
+use prw_store::registry::{Registry, Rule};
 
 states!(Step {
     Read,
@@ -346,17 +347,12 @@ const PLANNING: [Step; 2] = [Step::Read, Step::Plan];
 
 const NO_PLAN_WHILE_ON_IT: Rule = Rule {
     name: "no plan session while someone is on the ticket",
-    check: |conn, key| {
-        Ticket::of(conn, key)
-            .on_it_before_plan(conn)
-            .map_or(Ok(()), Err)
-    },
+    check: |conn, key| Ticket::of(conn, key).on_it_before_plan(conn),
 };
 
 pub fn table() -> TableDef {
     let ids: Vec<&str> = Step::WORKING.iter().map(|state| def(*state).id).collect();
     table_of::<Step>()
-        .rule(&PLANNING.map(|step| def(step).id), NO_PLAN_WHILE_ON_IT)
         .true_while(&ids, WORKING_FACTS)
         .true_while(
             &[
@@ -371,6 +367,11 @@ pub fn table() -> TableDef {
 
 pub fn register(registry: &mut Registry) {
     registry.add(table());
+    registry.add_rule(
+        Step::TABLE,
+        &PLANNING.map(|step| def(step).id),
+        NO_PLAN_WHILE_ON_IT,
+    );
     registry.add(question::table());
     registry.add(crate::newcomment::table());
 }

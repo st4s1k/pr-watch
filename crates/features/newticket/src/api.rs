@@ -6,7 +6,7 @@ use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::chat::Chat;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -25,7 +25,7 @@ pub struct NewTicketApi<'a> {
     programs: &'a dyn Programs,
     claude: &'a dyn Provider,
     notifier: &'a dyn Notifier,
-    conn: &'a mut Connection,
+    conn: &'a mut Db,
     now: i64,
 }
 
@@ -36,7 +36,7 @@ impl<'a> NewTicketApi<'a> {
         programs: &'a dyn Programs,
         claude: &'a dyn Provider,
         notifier: &'a dyn Notifier,
-        conn: &'a mut Connection,
+        conn: &'a mut Db,
         now: i64,
     ) -> Self {
         Self {
@@ -278,7 +278,7 @@ impl<'a> NewTicketApi<'a> {
         }
     }
 
-    pub fn undo(conn: &mut Connection, chat: &Chat, token: &str) -> Option<String> {
+    pub fn undo(conn: &mut Db, chat: &Chat, token: &str) -> Option<String> {
         Draft::new(conn, &chat.id).undo(token)
     }
 

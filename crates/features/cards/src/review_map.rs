@@ -1,6 +1,6 @@
 use prw_core::table::TableDef;
 use prw_store::door::{self, MoveRow};
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::clock;
 use prw_types::failure::Failure;
 use prw_types::prkey::PrKey;
@@ -102,7 +102,7 @@ impl<'a> ReviewMap<'a> {
         }
     }
 
-    pub fn json(&self, conn: &Connection, cards: &[Card]) -> Result<Value, Failure> {
+    pub fn json(&self, conn: &Db, cards: &[Card]) -> Result<Value, Failure> {
         let (card, key) = (self.card, self.card.key.as_str());
         let now = Place::new(card).stage();
         let pass: Vec<MoveRow> = door::MoveRow::since(conn, 0)?

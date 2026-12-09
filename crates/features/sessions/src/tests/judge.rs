@@ -7,7 +7,7 @@ use prw_store::store;
 
 const NOW: i64 = 2_000_000;
 
-fn world(name: &str, looks: &[i64]) -> (Connection, StateDir) {
+fn world(name: &str, looks: &[i64]) -> (Db, StateDir) {
     let dir = StateDir::new(
         std::env::temp_dir().join(format!("prw-judge-{}-{name}", std::process::id())),
     );
@@ -133,15 +133,15 @@ fn the_judge_of_a_key_is_told_its_state_the_read_and_its_moves() {
 #[test]
 fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
     let (mut conn, dir) = world("keylog", &[]);
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('pr', ?1, 'fixing', 2, 1000, 'app', 'x')",
         [KEY],
-    )
+    ))
     .unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO moves (tbl, key, event, frm, \"to\", \"by\", at, why, version, refused) VALUES ('pr', ?1, 'fix', 'your_turn', 'fixing', 'app', 1000, 'two findings', 2, 0)",
         [KEY],
-    )
+    ))
     .unwrap();
     Reread::keep(&mut conn, PR, KEY, 1000, "no fix session lives").unwrap();
     let text = Judge {

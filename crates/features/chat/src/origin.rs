@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use prw_core::config::Settings;
 use prw_store::chat::Chat;
 use prw_store::keep::Keep;
-use prw_store::store::Connection;
+use prw_store::store::Db;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
@@ -21,7 +21,7 @@ pub(crate) struct Origin {
 }
 
 impl Origin {
-    pub(crate) fn of(state_dir: &StateDir, conn: &Connection, chat: &Chat) -> Origin {
+    pub(crate) fn of(state_dir: &StateDir, conn: &Db, chat: &Chat) -> Origin {
         let key = chat.args["key"].as_str().unwrap_or("");
         let own = state_dir.chat_folder(&chat.id);
         let first = Keep::on(conn)
@@ -81,11 +81,11 @@ impl Origin {
             .and_then(|repo| repo.your_folder())
     }
 
-    pub(crate) fn keep_first(conn: &Connection, chat_id: &str, first: &str) {
+    pub(crate) fn keep_first(conn: &Db, chat_id: &str, first: &str) {
         let _ = Keep::on(conn).note_put(FIRST, chat_id, first);
     }
 
-    fn repo_of_ticket(conn: &Connection, chat: &Chat, key: &str) -> String {
+    fn repo_of_ticket(conn: &Db, chat: &Chat, key: &str) -> String {
         if let Some(repo) = chat.args["repo"].as_str() {
             return repo.into();
         }
@@ -95,7 +95,7 @@ impl Origin {
             .into()
     }
 
-    pub(crate) fn kept_work(conn: &Connection, key: &str) -> Value {
+    pub(crate) fn kept_work(conn: &Db, key: &str) -> Value {
         Keep::on(conn)
             .note_get(TICKET_WORK, key)
             .ok()

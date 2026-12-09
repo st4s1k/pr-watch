@@ -1,6 +1,6 @@
 use prw_core::session::Kind;
 use prw_store::store;
-use rusqlite::params;
+use prw_store::store::params;
 
 use super::*;
 use crate::sessionkey::SessionKey;
@@ -14,10 +14,10 @@ fn owed(kind: Kind, step: &str) -> Option<String> {
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();
     let conn = store::open(&path.join("state.db")).unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, \"by\", why) VALUES ('step', 'PRJ-3', ?1, 1, 100, 'app', 'test')",
         params![step],
-    )
+    ))
     .unwrap();
     let mut session = Record::new("PRJ-3-orders-work".parse().unwrap());
     session.kind = kind;

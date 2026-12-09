@@ -202,6 +202,8 @@
     "prw-window -> prw-ui",
     "prw-writing -> prw-core",
     "prw-writing -> prw-types",
+    "testkit -> prw-store",
+    "testkit -> prw-types",
     "ticket-workflow -> prw-action",
     "ticket-workflow -> prw-adapters",
     "ticket-workflow -> prw-cards",

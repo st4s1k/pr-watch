@@ -54,7 +54,7 @@ fn setup(
     name: &str,
     limit_minutes: Option<u32>,
     session: bool,
-) -> (PathBuf, StateDir, Connection, Registry) {
+) -> (PathBuf, StateDir, Db, Registry) {
     let path = std::env::temp_dir().join(format!("prw-finish-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     std::fs::create_dir_all(&path).unwrap();

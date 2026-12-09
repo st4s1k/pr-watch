@@ -263,7 +263,7 @@ impl<'a> Launcher<'a> {
         self.resume_with(id, "")
     }
 
-    fn check_worktree(&self, conn: &store::Connection, session: &Record) -> Result<(), Error> {
+    fn check_worktree(&self, conn: &store::Db, session: &Record) -> Result<(), Error> {
         if session.folder.is_empty() {
             return Ok(());
         }
@@ -333,7 +333,7 @@ impl<'a> Launcher<'a> {
 
     pub fn continue_from(
         &self,
-        conn: &mut store::Connection,
+        conn: &mut store::Db,
         prior: &Record,
         cli: Cli,
         input: &str,
@@ -435,7 +435,7 @@ impl<'a> Launcher<'a> {
         Ok(record)
     }
 
-    fn go(&self, conn: &mut store::Connection, args: &RunArgs) -> Result<(), Error> {
+    fn go(&self, conn: &mut store::Db, args: &RunArgs) -> Result<(), Error> {
         let state_dir = self.state_dir;
         let (job, session) = (args.job, args.session);
         if session.cli.provider().info().needs_session_folder() {

@@ -52,26 +52,16 @@ fn parses_prints_and_queries_every_variant() {
 #[test]
 fn roundtrips_json_and_sqlite_for_every_variant() {
     let conn = store::open(Path::new(":memory:")).unwrap();
-    conn.execute("CREATE TABLE t (n INTEGER, k TEXT NOT NULL)", [])
-        .unwrap();
     let cases = ["PRJ-1", "PRJ-1@orders", "orders#12", "chat-1", ""];
-    for (n, raw) in cases.iter().enumerate() {
+    for raw in &cases {
         let parsed = SessionKey::parse(raw);
         let json = serde_json::to_string(&parsed).unwrap();
         assert_eq!(json, format!("\"{raw}\""));
         assert_eq!(serde_json::from_str::<SessionKey>(&json).unwrap(), parsed);
 
-        conn.execute(
-            "INSERT INTO t (n, k) VALUES (?1, ?2)",
-            rusqlite::params![i64::try_from(n).unwrap(), parsed],
-        )
-        .unwrap();
         let got: SessionKey = conn
-            .query_row(
-                "SELECT k FROM t WHERE n = ?1",
-                [i64::try_from(n).unwrap()],
-                |r| r.get(0),
-            )
+            .rx()
+            .query_row("SELECT ?1", [&parsed], |r| r.get(0))
             .unwrap();
         assert_eq!(got, parsed);
     }

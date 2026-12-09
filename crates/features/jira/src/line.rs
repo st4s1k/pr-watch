@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use prw_core::jira::adf;
 use prw_core::ticketboard::TicketBoard;
-use prw_store::store::{self, Connection};
+use prw_store::store::{self, Db};
 use prw_types::failure::{refused, usage, Failure, Reply};
 use serde_json::{json, Value};
 
@@ -16,7 +16,7 @@ const EMPTY: &str = "Nothing.";
 
 pub(crate) struct Line<'a> {
     board: &'a dyn TicketBoard,
-    conn: &'a Connection,
+    conn: &'a Db,
     key: &'a str,
     section: &'a str,
     old: &'a str,

@@ -4,8 +4,8 @@ use crate::{AsksError, Error, FirstPrError, InstructionsError, WorkError, STALE}
 fn the_tickets_errors_keep_their_words() {
     let said = |error: Error| error.to_string();
     assert_eq!(
-        said(Error::from(rusqlite::Error::InvalidQuery)),
-        format!("pr-watch.db: {}", rusqlite::Error::InvalidQuery)
+        said(Error::from(prw_store::store::SqlError::InvalidQuery)),
+        format!("pr-watch.db: {}", prw_store::store::SqlError::InvalidQuery)
     );
     assert_eq!(
         said(Error::Io {

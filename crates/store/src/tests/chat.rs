@@ -1,7 +1,8 @@
 use super::*;
+use crate::store::Db;
 use serde_json::json;
 
-fn db() -> Connection {
+fn db() -> Db {
     crate::store::open(std::path::Path::new(":memory:")).expect("an in-memory db")
 }
 
@@ -49,7 +50,7 @@ fn a_chat_is_found_by_its_open_session_and_an_ended_one_is_not() {
 #[test]
 fn a_chat_is_a_tickets_own_only_when_it_began_on_the_ticket_alone() {
     let mut conn = db();
-    let on = |args: Value, conn: &mut Connection| Chat::open_record(conn, &args, 10).unwrap();
+    let on = |args: Value, conn: &mut Db| Chat::open_record(conn, &args, 10).unwrap();
     let ticket = on(json!({"key": "API-5110"}), &mut conn);
     let pr_of_ticket = on(json!({"pr": "orders#186", "key": "API-5110"}), &mut conn);
     let pr = on(json!({"pr": "orders#186"}), &mut conn);

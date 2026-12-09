@@ -339,10 +339,10 @@ fn job_open_matches_each_pr_session_to_its_own_state_and_ticket_sessions_to_stop
         ("orders#4", "reworking"),
         ("orders#5", "stopped"),
     ] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('pr', ?1, ?2, 1, 100, 'app', 'test')",
             [pr, state],
-        )
+        ))
         .unwrap();
     }
     let pr_pairs = [
@@ -372,10 +372,10 @@ fn job_open_matches_each_pr_session_to_its_own_state_and_ticket_sessions_to_stop
         ("PRJ-9", "stopped"),
         ("PRJ-10", "done"),
     ] {
-        conn.execute(
+        conn.write(|tx| tx.exec(
             "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('step', ?1, ?2, 1, 100, 'app', 'test')",
             [ticket, step],
-        )
+        ))
         .unwrap();
     }
     for (kind, key, want) in [
@@ -425,21 +425,23 @@ fn a_build_row_with_a_pr_still_routes_to_ticket_stop_and_checks_step() {
     let path = std::env::temp_dir().join(format!("prw-page-build-pr-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
     let conn = prw_store::store::open(&path.join("pr-watch.db")).unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('pr', 'orders#4', 'reworking', 1, 100, 'app', 'test')",
         [],
-    )
+    ))
     .unwrap();
-    conn.execute(
+    conn.write(|tx| tx.exec(
         "INSERT INTO states (tbl, key, state, version, since, by, why) VALUES ('step', 'PRJ-3', 'build', 1, 100, 'app', 'test')",
         [],
-    )
+    ))
     .unwrap();
     assert!(Page::job_open(&conn, &build));
-    conn.execute(
-        "UPDATE states SET state = 'stopped' WHERE tbl = 'step' AND key = 'PRJ-3'",
-        [],
-    )
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE states SET state = 'stopped' WHERE tbl = 'step' AND key = 'PRJ-3'",
+            [],
+        )
+    })
     .unwrap();
     assert!(!Page::job_open(&conn, &build));
     drop(conn);

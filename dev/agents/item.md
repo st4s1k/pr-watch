@@ -43,7 +43,8 @@ Below, `run` means `dev/board-window/target/release/prw-dev run`.
    starts `Gain:` and holds a number (queue-add refused one three times for these, 2026-12-05). When the brief names a topic, add a line `Topic: ~/.pr-watch-dev/topics/<name>.md`, and queue-add gives the item that topic's priority. End with the
    Confirmed line, on one line, holding the maintainer's yes word for word. Put the mockup's path in What you'll see.
 3. Run `prw writing check` on the file and fix what it says, until it passes.
-4. Run `prw writing check <file> && run queue-add ~/.pr-watch-dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <id>`.
+4. Run `prw writing check <file> && run queue-add ~/.pr-watch-dev/sessions/item-<id>.item --lane <lane>`, then `run overlap <queue id>`.
+   The queue id is the file name queue-add prints, not the <id> of your .item file (2026-12-09 the .item id found no item).
    Never join them with `;`. On 2026-12-07 a `;` queued a draft that failed the check, and queue-add then refused the fixed copy as already queued.
 5. Print the id, the lane and the place in the queue. If queue-add ends with "Fold proposed", print those words with
    their command and do not run the fold.

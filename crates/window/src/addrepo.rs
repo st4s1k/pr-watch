@@ -1,6 +1,7 @@
+use crate::longlist::LongList;
 use crate::prw::Prw;
 use eframe::egui::{
-    self, Align, Align2, Id, Label, Layout, Modal, Pos2, RichText, ScrollArea, Sense, TextEdit, Ui,
+    self, Align, Align2, Id, IdSalt, Label, Layout, Modal, Pos2, RichText, Sense, TextEdit, Ui,
     UiBuilder, Vec2, WidgetInfo,
 };
 use prw_ui::controls::{self, Kind};
@@ -325,15 +326,21 @@ impl AddRepo {
             return None;
         }
         let mut picked = None;
-        ScrollArea::vertical()
+        LongList::area()
             .max_height(theme::DIALOG_LIST)
             .auto_shrink([false, true])
-            .show_rows(ui, theme::ROW, shown.len(), |ui, range| {
-                for one in &shown[range] {
-                    if Self::row(ui, one, &self.mode.standing(one)) {
-                        picked = Some((*one).clone());
-                    }
-                }
+            .show(ui, |ui| {
+                LongList::new("add_repo", "Repos", "repo").show(
+                    ui,
+                    shown.len(),
+                    |at| IdSalt::new(&shown[at].repo),
+                    |ui, at| {
+                        let one = shown[at];
+                        if Self::row(ui, one, &self.mode.standing(one)) {
+                            picked = Some(one.clone());
+                        }
+                    },
+                );
             });
         picked
     }

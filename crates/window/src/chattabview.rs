@@ -1,12 +1,13 @@
-use crate::chat::Thread;
+use crate::chat::{Message, Thread};
 use crate::chatbox::{BoxGo, ChatBox};
 use crate::chatchips::Chips;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
 use crate::chatstate::{ChatState, ChatUse};
 use crate::draftrow::DraftRow;
+use crate::longlist::LongList;
 use crate::picturedialog::PictureDialog;
-use eframe::egui::{Align, Frame, Label, Layout, Panel, RichText, ScrollArea, Ui};
+use eframe::egui::{Align, Frame, IdSalt, Label, Layout, Panel, RichText, Ui};
 use prw_types::clock;
 use prw_ui::icons::Icon;
 use prw_ui::theme;
@@ -153,7 +154,7 @@ impl ChatTabView<'_> {
         let card = self.state.using.as_ref().is_some_and(ChatUse::is_card);
         let divider = self.state.divider();
         let down = std::mem::take(&mut self.state.scroll.down);
-        let shown = ScrollArea::vertical()
+        let shown = LongList::area()
             .id_salt("chat_thread")
             .auto_shrink([false, false])
             .stick_to_bottom(true)
@@ -185,50 +186,23 @@ impl ChatTabView<'_> {
         divider: Option<i64>,
         go: &mut Option<ChatGo>,
     ) {
-        for message in &thread.messages {
-            if message.kind == "draft"
-                && (Thread::is_empty_draft(message) || !self.state.draft.is_ready())
-            {
-                continue;
-            }
-            let fresh = divider == Some(message.n);
-            if fresh {
-                NewDivider::show(ui);
-            }
-            let closing = self.state.closing.contains(&message.n);
-            let view = MessageView {
-                widget: self.state.surfaces.get(&message.n).filter(|_| !closing),
-                message,
-                last: thread
-                    .messages
-                    .last()
-                    .is_some_and(|last| last.n == message.n),
-                run: message.run && !fresh,
-            };
-            match view.show(ui) {
-                Some(MessageGo::Undo(n)) => *go = Some(ChatGo::Undo(n)),
-                Some(MessageGo::Again) => *go = Some(ChatGo::Again),
-                Some(MessageGo::Card(label)) => *go = Some(ChatGo::Card(message.n, label)),
-                Some(MessageGo::Widget(id)) => *go = Some(ChatGo::Widget(message.n, id)),
-                Some(MessageGo::WidgetWrite(id, held)) => {
-                    *go = Some(ChatGo::WidgetWrite(message.n, id, held));
-                }
-                Some(MessageGo::CloseWidget) => *go = Some(ChatGo::CloseWidget(message.n)),
-                Some(MessageGo::Picture(at)) => {
-                    self.state.picture = message.fields.attachments.get(at).and_then(|one| {
-                        one.thumb().map(|source| PictureDialog {
-                            name: one.name.clone(),
-                            source,
-                        })
-                    });
-                }
-                Some(MessageGo::Quote(words)) => {
-                    self.state.input.quote(&words);
-                    ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
-                }
-                None => {}
-            }
-        }
+        let ready = self.state.draft.is_ready();
+        let shown: Vec<&Message> = thread
+            .messages
+            .iter()
+            .filter(|message| {
+                message.kind != "draft" || (ready && !Thread::is_empty_draft(message))
+            })
+            .collect();
+        let last = thread.messages.last().map(|last| last.n);
+        LongList::new(("chat", &self.state.id), "Chat", "message")
+            .sticks(true)
+            .show(
+                ui,
+                shown.len(),
+                |at| IdSalt::new(shown[at].n),
+                |ui, at| self.message(ui, shown[at], last, divider, go),
+            );
         if let Some(sending) = &self.state.sending {
             let view = MessageView {
                 message: &sending.message,
@@ -237,6 +211,50 @@ impl ChatTabView<'_> {
                 widget: None,
             };
             let _ = view.show(ui);
+        }
+    }
+
+    fn message(
+        &mut self,
+        ui: &mut Ui,
+        message: &Message,
+        last: Option<i64>,
+        divider: Option<i64>,
+        go: &mut Option<ChatGo>,
+    ) {
+        let fresh = divider == Some(message.n);
+        if fresh {
+            NewDivider::show(ui);
+        }
+        let closing = self.state.closing.contains(&message.n);
+        let view = MessageView {
+            widget: self.state.surfaces.get(&message.n).filter(|_| !closing),
+            message,
+            last: last == Some(message.n),
+            run: message.run && !fresh,
+        };
+        match view.show(ui) {
+            Some(MessageGo::Undo(n)) => *go = Some(ChatGo::Undo(n)),
+            Some(MessageGo::Again) => *go = Some(ChatGo::Again),
+            Some(MessageGo::Card(label)) => *go = Some(ChatGo::Card(message.n, label)),
+            Some(MessageGo::Widget(id)) => *go = Some(ChatGo::Widget(message.n, id)),
+            Some(MessageGo::WidgetWrite(id, held)) => {
+                *go = Some(ChatGo::WidgetWrite(message.n, id, held));
+            }
+            Some(MessageGo::CloseWidget) => *go = Some(ChatGo::CloseWidget(message.n)),
+            Some(MessageGo::Picture(at)) => {
+                self.state.picture = message.fields.attachments.get(at).and_then(|one| {
+                    one.thumb().map(|source| PictureDialog {
+                        name: one.name.clone(),
+                        source,
+                    })
+                });
+            }
+            Some(MessageGo::Quote(words)) => {
+                self.state.input.quote(&words);
+                ui.memory_mut(|memory| memory.request_focus(ChatBox::id()));
+            }
+            None => {}
         }
     }
 

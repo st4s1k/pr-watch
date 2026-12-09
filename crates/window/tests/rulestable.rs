@@ -331,6 +331,11 @@ fn open(name: &str, dark: bool, answers: Vec<Told>) -> Harness<'static, App> {
     h
 }
 
+fn to_rules(h: &mut Harness<'static, App>) {
+    let page = egui::pos2(530.0, 625.0);
+    common::wheel_until(h, page, "Repo of rule 7", true);
+}
+
 fn open_default(name: &str) -> Harness<'static, App> {
     let answers = (0..20)
         .map(|_| Told {
@@ -343,7 +348,8 @@ fn open_default(name: &str) -> Harness<'static, App> {
 
 #[test]
 fn each_rule_group_draws_as_a_table_with_band_head_and_column_heads() {
-    let h = open_default("rules-groups.json");
+    let mut h = open_default("rules-groups.json");
+    to_rules(&mut h);
     for band in ["Repo + author", "Authors", "Each repo", "Everyone"] {
         assert!(h.query_by_label(band).is_some(), "missing band head {band}");
     }
@@ -400,7 +406,8 @@ fn each_rule_group_draws_as_a_table_with_band_head_and_column_heads() {
 
 #[test]
 fn order_arrows_keep_fixed_slots() {
-    let h = open_default("rules-order.json");
+    let mut h = open_default("rules-order.json");
+    to_rules(&mut h);
     let ups: Vec<Rect> = h.query_all_by_label("Up").map(|n| n.rect()).collect();
     let downs: Vec<Rect> = h.query_all_by_label("Down").map(|n| n.rect()).collect();
     assert_eq!(ups.len(), 5, "rules 1, 3, 4, 6, 7 have Up");
@@ -483,6 +490,7 @@ fn builtin_rules_group_into_blocks_by_value_and_source() {
 #[test]
 fn wins_over_tag_hovers_beaten_rules_and_finding_shows_amber_tag() {
     let mut h = open_default("rules-tags.json");
+    to_rules(&mut h);
     assert!(h.query_by_label("changes nothing").is_some());
     assert_eq!(h.query_all_by_label("wins over 1").count(), 4);
     assert_eq!(h.query_all_by_label("wins over 2").count(), 3);
@@ -514,6 +522,7 @@ fn draft_row_draws_in_its_group_table_and_error_draws_under_the_table() {
         },
     ];
     let mut h = open("rules-draft-err.json", false, answers);
+    to_rules(&mut h);
     let err = h
         .query_by_label("bad rule")
         .expect("rule error shown")

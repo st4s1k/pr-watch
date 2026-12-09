@@ -886,3 +886,8 @@ fn health_sign_in_opens_tab_and_starts_flow() {
     );
     assert_eq!(log.lock().unwrap().sign_ins, vec!["claude".to_string()]);
 }
+
+#[test]
+fn errors_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("Errors").draws_fewer_rows_than_it_holds();
+}

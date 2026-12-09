@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A prw word run without its arguments prints its own form
+
+- **Fixed** A word of prw run without its arguments, such as `prw sessions start`, prints how it is written and
+  fails as a usage error. Only a word that does not exist answers "is not a word of prw".
+
 ### Chat tabs stay in one row
 - **Changed** Chat tabs stay in one row. The chats that do not fit are in a `⌄` list.
 - **Changed** Each tab is one box with its news dot, its name without "Chat · " and its close mark.

@@ -503,7 +503,7 @@ impl Press {
         Self::ready(ctx, fixes, &repo, pr, &toast)
     }
 
-    fn ready(ctx: &mut Ctx, fixes: Fixes, repo: &Repo, pr: &PrKey, toast: &str) -> Said {
+    pub(crate) fn ready(ctx: &mut Ctx, fixes: Fixes, repo: &Repo, pr: &PrKey, toast: &str) -> Said {
         let key = pr.to_string();
         match fixes.writes.ready(repo, pr.number()) {
             Wrote::Done(_) | Wrote::Already => {}

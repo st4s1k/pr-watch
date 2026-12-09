@@ -224,9 +224,10 @@ impl Repos {
             .collect();
         self.keep_unread();
         ctx.mute_settled(&mut self.found);
-        self.found
-            .iter_mut()
-            .for_each(|picture| picture.settle_closed(ctx.conn));
+        self.found.iter_mut().for_each(|picture| {
+            picture.settle_closed(ctx.conn);
+            picture.read_app_draft(ctx.conn);
+        });
         ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Read);
         self.main = reads

@@ -127,6 +127,10 @@ impl Card {
         self.state.needs_your_call() || (self.state == Pr::MergeRefused && self.merge.refused_yours)
     }
 
+    pub fn nothing_left(&self) -> bool {
+        crate::ready::Ready::new(self).json()["ready"] == true
+    }
+
     pub fn open(&self) -> bool {
         !self.ended
     }
@@ -173,6 +177,7 @@ impl Card {
                 .and_then(|facts| serde_json::from_str(&facts).ok())
                 .unwrap_or_default();
             pic.settle_closed(conn);
+            pic.read_app_draft(conn);
             pic.staged.fixes = Picture::fix_staged(conn, &kept.key)?;
             pic.private_head = keep::Keep::on(conn)
                 .note_get(PRIVATE, &kept.key)?

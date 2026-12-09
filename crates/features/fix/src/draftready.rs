@@ -1,0 +1,109 @@
+use prw_cards::Card;
+use prw_core::config::Settings;
+use prw_core::log;
+use prw_errors::{Record as Errors, Report};
+use prw_pr::engine::{Ctx, APP_DRAFT, APP_READY};
+use prw_pr::picture::Picture;
+use prw_pr::pr::Pr;
+use prw_sessions::record::Record;
+use prw_sessions::sender::Sender;
+use prw_store::keep::Keep;
+use prw_types::failure::Failure;
+use prw_types::prkey::PrKey;
+
+use crate::fixes::Fixes;
+use crate::message::Open;
+use crate::press::Press;
+
+pub(crate) struct DraftReady;
+
+impl DraftReady {
+    pub(crate) fn run(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
+        let marked = Self::keys(ctx, APP_DRAFT)?;
+        if !marked.is_empty() {
+            for card in Card::all_in(ctx.conn, ctx.reg, ctx.state_dir)? {
+                if marked.contains(&card.key) && Self::due(&card) {
+                    Self::one(ctx, fixes, &card);
+                }
+            }
+        }
+        Self::words(ctx, fixes)
+    }
+
+    fn keys(ctx: &Ctx, kind: &str) -> Result<Vec<String>, Failure> {
+        Ok(Keep::on(ctx.conn)
+            .notes(kind)?
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect())
+    }
+
+    fn words(ctx: &mut Ctx, fixes: Fixes) -> Result<(), Failure> {
+        for key in Self::keys(ctx, APP_READY)? {
+            Keep::on(ctx.conn).note_del(APP_READY, &key)?;
+            let Ok(pic) = ctx.picture(&key) else {
+                continue;
+            };
+            if let Some(why) = Self::unsent(ctx, fixes, &key, &pic) {
+                log::action(&why);
+                let mut error = Report::new(&format!("ready-word:{key}"), "warning", &why);
+                error.fix_hint =
+                    Some("Tell the ticket's session to post the status comment.".into());
+                error.send(fixes.state_dir);
+            }
+        }
+        Ok(())
+    }
+
+    fn due(card: &Card) -> bool {
+        card.pic.by_app()
+            && card.pic.flags.draft
+            && card.state == Pr::WaitsForGitHub
+            && card.nothing_left()
+    }
+
+    fn one(ctx: &mut Ctx, fixes: Fixes, card: &Card) {
+        let Ok(pr) = card.key.parse::<PrKey>() else {
+            return;
+        };
+        let Some(repo) = pr
+            .repo_name()
+            .and_then(|name| Settings::of(fixes.state_dir).repo(&name))
+        else {
+            return;
+        };
+        let source = format!("ready:{}", card.key);
+        let (done, said) = Press::ready(ctx, fixes, &repo, &pr, &card.key);
+        if !done {
+            log::action(&said);
+            let mut error = Report::new(&source, "warning", &said);
+            error.fix_hint = Some("The next check tries again.".into());
+            error.recovers = true;
+            error.send(fixes.state_dir);
+            return;
+        }
+        Errors::recovered(fixes.state_dir, &source);
+    }
+
+    fn unsent(ctx: &Ctx, fixes: Fixes, key: &str, pic: &Picture) -> Option<String> {
+        let Some(session) = Open::answers_to(ctx, key, pic, Some(fixes.git)).and_then(|id| {
+            let id = id.parse().ok()?;
+            Record::get(ctx.conn, &id).ok().flatten()
+        }) else {
+            return Some(format!(
+                "{key}: no session heard that the PR is ready, so no status comment is owed to the story"
+            ));
+        };
+        let text = format!(
+            "PR Watch: {key} is ready for review on GitHub. Post the story's status comment now (\"The status comment\")."
+        );
+        Sender::new(fixes.state_dir, fixes.sessions)
+            .send(&session, &text)
+            .err()
+            .map(|why| format!("{key}: the ready word was not sent: {why}"))
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/draftready.rs"]
+mod tests;

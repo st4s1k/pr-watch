@@ -36,7 +36,7 @@ Key `tickets.auto_full`, default `false`.
 
 ### Finish in Jira
 
-After PR Watch's session opens its PR, it keeps one status comment on the story in Jira and edits it as the work goes.
+PR Watch opens the PR as a draft and marks it ready once its private review has nothing left. When the PR is ready, the session keeps one status comment on the story in Jira and edits it as the work goes.
 Once the PR merges, PR Watch tells the session. It makes the PR's description true. The session of the story's last
 merge writes what QA can test in the **For QA** part of the comment, about every merged subtask (or "No" and why, for
 test code, build or docs); an earlier session leaves For QA as it is. It moves nothing: the moves in Jira are

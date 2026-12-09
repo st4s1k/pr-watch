@@ -3,6 +3,7 @@ mod ask;
 pub mod autofix;
 pub mod claim;
 pub mod comments;
+mod draftready;
 mod error;
 mod finding;
 pub mod fixes;

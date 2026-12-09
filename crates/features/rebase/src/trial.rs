@@ -43,7 +43,7 @@ impl Trial<'_> {
         let settings = Settings::of(round.state_dir);
         for picture in Pictures::found(round.found)
             .iter_mut()
-            .filter(|one| one.mine && !one.flags.draft && !one.merged && !one.closed)
+            .filter(|one| one.mine && !one.your_draft() && !one.merged && !one.closed)
         {
             trial.fill(&settings, picture);
         }

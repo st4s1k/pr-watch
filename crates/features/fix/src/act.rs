@@ -34,6 +34,7 @@ use prw_types::statedir::StateDir;
 
 use crate::autofix::Wait;
 use crate::claim::Claim;
+use crate::draftready::DraftReady;
 use crate::fixes::Fixes;
 use crate::holder::Held;
 use crate::message::Open;
@@ -109,6 +110,7 @@ impl Act<'_> {
             .and_then(|()| Self::merged(ctx, fixes.state_dir, fixes.sessions))
             .and_then(|()| Self::network(ctx, fixes.state_dir, fixes.sessions))
             .and_then(|()| Stalled::run(ctx, fixes.state_dir, fixes.sessions))
+            .and_then(|()| DraftReady::run(ctx, fixes))
     }
 
     fn in_fixing(ctx: &mut Ctx) -> Result<Vec<(String, Kept)>, Failure> {

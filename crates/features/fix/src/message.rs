@@ -200,7 +200,7 @@ impl Open {
         text
     }
 
-    fn answers_to(
+    pub(crate) fn answers_to(
         ctx: &Ctx,
         key: &str,
         picture: &Picture,

@@ -176,13 +176,14 @@ impl FirstPr<'_> {
         address: &str,
         ticket: &TicketKey,
         now: i64,
+        drafted: bool,
     ) -> Result<(), Error> {
         if let Some((_, number)) = settings::Repo::pull_of(address) {
             let key = repo
                 .parse()
                 .map_or_else(|_| PrKey::empty(number), |name| PrKey::new(name, number))
                 .to_string();
-            Picture::opened(conn, &key, ticket, now)?;
+            Picture::opened(conn, &key, ticket, now, drafted)?;
         }
         Ok(())
     }
@@ -266,7 +267,7 @@ impl FirstPr<'_> {
             .ok_or_else(|| InstructionsError::NotYourRepo(here.repo.clone()))?;
         if step.as_deref() == Some("pr") {
             if let Some(url) = self.listed(&watched, here.branch_or(ticket))? {
-                Self::keep_opened(conn, &here.repo, &url, &ticket_key, now)?;
+                Self::keep_opened(conn, &here.repo, &url, &ticket_key, now, false)?;
                 return Ok(format!("{key}: {url} is open, no second PR"));
             }
         }
@@ -294,7 +295,7 @@ impl FirstPr<'_> {
             &Self::titled(ticket, self.title),
             &body,
         )?;
-        Self::keep_opened(conn, &here.repo, &address, &ticket_key, now)?;
+        Self::keep_opened(conn, &here.repo, &address, &ticket_key, now, true)?;
         if let Some(git) = self.git {
             let _ = git.detach(&folder, "HEAD");
         }

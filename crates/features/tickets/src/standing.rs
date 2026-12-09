@@ -132,9 +132,22 @@ impl Round<'_> {
                 .map(|issue| Owed::of(issue, "start", words("start")))
                 .collect(),
             Column::Start => Vec::new(),
+            Column::PrOpened if self.only_drafts(conn, key) => Vec::new(),
             Column::PrOpened => vec![Owed::of(key, "pr", words("pr"))],
             Column::Merged => self.merged(state_dir, conn, key),
         }
+    }
+
+    fn only_drafts(&self, conn: &Connection, key: &str) -> bool {
+        let mut open = self
+            .prs
+            .get(key)
+            .into_iter()
+            .flatten()
+            .filter(|pr| pr.open())
+            .peekable();
+        open.peek().is_some()
+            && open.all(|pr| pr.picture(conn).is_some_and(|picture| picture.flags.draft))
     }
 
     fn kind_row(&self, key: &str) -> Option<Owed> {

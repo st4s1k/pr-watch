@@ -678,7 +678,7 @@ mod github_owner_repo {
     use crate::github::github_owner::repo;
 
     #[test]
-    fn a_pr_is_created_ready_for_review_and_answers_its_address() {
+    fn a_pr_is_created_as_a_draft_and_answers_its_address() {
         let s = testkit::Sandbox::answering(
             &json!([{"args": ["pr", "create"], "stdout": "warning\nhttps://x/pull/9\n"}]),
         );
@@ -693,7 +693,7 @@ mod github_owner_repo {
         assert_eq!(wrote, Wrote::Done("https://x/pull/9".into()));
         assert_eq!(
         s.gh_seen(),
-        ["pr create --repo acme/orders --base main --head PRJ-1 --title PRJ-1: title --body-file body.md"]
+        ["pr create --repo acme/orders --base main --head PRJ-1 --title PRJ-1: title --body-file body.md --draft"]
     );
     }
 

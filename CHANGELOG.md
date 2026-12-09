@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A ticket's PR opens as a draft and is marked ready after its private review
+
+- **Changed** A ticket's PR now opens as a draft on GitHub. PR Watch reviews it privately, sends the findings to the
+  ticket's session and pushes the staged fixes. When nothing is left, it marks the PR ready.
+- **Changed** Jira moves to review, and the session posts the story's status comment, only when the PR is ready.
+
 ### An ended session leaves no dead process
 
 - **Fixed** PR Watch collects each session host when its session ends. Before, every ended session left a dead

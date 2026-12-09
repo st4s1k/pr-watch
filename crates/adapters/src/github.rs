@@ -725,6 +725,7 @@ impl GitHost for GhCli {
                 title,
                 "--body-file",
                 &body.to_string_lossy(),
+                "--draft",
             ],
         );
         match wrote {

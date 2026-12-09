@@ -73,6 +73,9 @@ impl<'a> Pictures<'a> {
                 }
             }
             crate::waits::Mark::clear_closed(ctx.conn, picture)?;
+            if picture.merged || picture.closed || !picture.flags.draft {
+                Picture::end_app_draft(ctx.conn, &picture.key, !picture.merged && !picture.closed)?;
+            }
             crate::commentbefore::CommentBefore::forget_closed(ctx.conn, picture)?;
             answers.push(Self::settle(ctx, picture)?);
         }
@@ -168,7 +171,7 @@ impl<'a> Pictures<'a> {
         if picture.merged || picture.closed {
             return Ok(None);
         }
-        let (first, to) = if picture.flags.draft {
+        let (first, to) = if picture.your_draft() {
             (PrEvent::SeenDraft, Pr::Draft)
         } else if picture.reviewed() || picture.mine {
             (PrEvent::SeenReviewed, Pr::WaitsForGitHub)
@@ -180,7 +183,7 @@ impl<'a> Pictures<'a> {
 }
 
 fn reopened(picture: &Picture) -> Pr {
-    if picture.flags.draft {
+    if picture.your_draft() {
         Pr::Draft
     } else {
         Pr::InReview

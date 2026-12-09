@@ -5035,7 +5035,9 @@ name = "prw-fix"
 version = "0.1.0"
 dependencies = [
  "prw-action",
+ "prw-cards",
  "prw-core",
+ "prw-errors",
  "prw-pr",
  "prw-push",
  "prw-sessions",

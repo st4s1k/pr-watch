@@ -1470,7 +1470,11 @@ mod tickets_first_pr {
             )
         );
         assert_eq!(at("--body-file"), body.to_str().unwrap());
-        assert!(!made[0].iter().any(|arg| arg.contains("draft")), "{made:?}");
+        assert_eq!(
+            made[0].last().map(String::as_str),
+            Some("--draft"),
+            "{made:?}"
+        );
         assert_eq!(
             git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
             "HEAD"

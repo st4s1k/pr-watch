@@ -1,5 +1,7 @@
+use crate::seen::Seen;
 use crate::InstructionsError;
 use prw_core::config::Settings;
+use prw_guard::Step;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -12,7 +14,10 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 const KINDS: [&str; 3] = ["file", "skill", "text"];
-pub(crate) const OWN: &str = "prw-pr-implement";
+const MODES: [&str; 2] = ["main", "append"];
+const MAIN: &str = "main";
+const APPEND: &str = "append";
+pub const OWN: &str = "prw-pr-implement";
 
 static LOCK: Mutex<()> = Mutex::new(());
 
@@ -22,6 +27,11 @@ const PICK_FIRST: &str = "Pick your skill first: Settings › Tickets › Start 
 
 pub struct Instructions<'a> {
     pub state_dir: &'a StateDir,
+}
+
+pub struct Pieces {
+    pub main: Option<Value>,
+    pub appends: Vec<Value>,
 }
 
 impl Instructions<'_> {
@@ -46,7 +56,7 @@ impl Instructions<'_> {
         )
     }
 
-    pub(crate) fn skill_text(name: &str) -> Option<(PathBuf, String)> {
+    pub fn skill_text(name: &str) -> Option<(PathBuf, String)> {
         let file = Self::skill_file(name)?;
         let text = std::fs::read_to_string(&file).ok()?;
         Some((file.parent()?.to_path_buf(), text))
@@ -59,8 +69,12 @@ impl Instructions<'_> {
         }
     }
 
-    pub(crate) fn items(&self) -> Vec<Value> {
-        std::fs::read_to_string(self.folder().join("list.json"))
+    fn list_file(&self) -> PathBuf {
+        self.folder().join("list.json")
+    }
+
+    fn rows(&self) -> Vec<Value> {
+        std::fs::read_to_string(self.list_file())
             .ok()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
             .and_then(|list| list["items"].as_array().cloned())
@@ -68,6 +82,84 @@ impl Instructions<'_> {
             .into_iter()
             .filter(|one| KINDS.contains(&one["kind"].as_str().unwrap_or("")))
             .collect()
+    }
+
+    fn unstepped(rows: &[Value]) -> bool {
+        rows.iter().any(|one| one["step"].is_null())
+    }
+
+    fn migrated(&self) -> Vec<Value> {
+        let mut rows = self.rows();
+        if !Self::unstepped(&rows) {
+            return rows;
+        }
+        let list = self.list_file();
+        let before = list.with_extension("json.before-steps");
+        if !before.exists() {
+            let _ = std::fs::copy(&list, &before);
+        }
+        for one in rows.iter_mut().filter(|one| one["step"].is_null()) {
+            one["step"] = json!(Step::Build.key());
+            one["mode"] = json!(APPEND);
+        }
+        let _ = self.save(&rows);
+        rows
+    }
+
+    pub fn items(&self) -> Vec<Value> {
+        let rows = self.rows();
+        if !Self::unstepped(&rows) {
+            return rows;
+        }
+        let _one = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        self.migrated()
+    }
+
+    fn of_step(one: &Value, step: Step) -> bool {
+        one["step"] == step.key()
+    }
+
+    fn is_main(one: &Value) -> bool {
+        one["mode"] == MAIN
+    }
+
+    fn reaches(one: &Value, repo: &str) -> bool {
+        let place = one["where"].as_str().unwrap_or("");
+        place.is_empty() || place == repo
+    }
+
+    pub fn pieces(&self, step: Step, repo: &str) -> Pieces {
+        let rows: Vec<Value> = self
+            .items()
+            .into_iter()
+            .filter(|one| Self::of_step(one, step) && Self::reaches(one, repo))
+            .collect();
+        let main = rows.iter().find(|one| Self::is_main(one)).cloned();
+        let (every, own): (Vec<Value>, Vec<Value>) = rows
+            .into_iter()
+            .filter(|one| !Self::is_main(one))
+            .partition(|one| one["where"].as_str().unwrap_or("").is_empty());
+        Pieces {
+            main,
+            appends: every.into_iter().chain(own).collect(),
+        }
+    }
+
+    pub fn bytes_of(&self, item: &Value) -> Option<Vec<u8>> {
+        let value = item["value"].as_str().unwrap_or("");
+        match item["kind"].as_str().unwrap_or("") {
+            "file" => std::fs::read(Self::expanded(value)).ok(),
+            "skill" => std::fs::read(Self::skill_file(value)?).ok(),
+            _ => std::fs::read(self.text_path(value)).ok(),
+        }
+    }
+
+    fn build_appends(&self) -> impl Iterator<Item = Value> {
+        self.items()
+            .into_iter()
+            .filter(|one| Self::of_step(one, Step::Build) && !Self::is_main(one))
     }
 
     fn skills() -> Vec<String> {
@@ -87,7 +179,7 @@ impl Instructions<'_> {
         found
     }
 
-    pub(crate) fn gone(&self, item: &Value) -> String {
+    pub fn gone(&self, item: &Value) -> String {
         let value = item["value"].as_str().unwrap_or("");
         match item["kind"].as_str().unwrap_or("") {
             "file" if !Self::expanded(value).is_file() => {
@@ -105,12 +197,18 @@ impl Instructions<'_> {
 
     pub fn listed(&self) -> Value {
         let repos = self.repos();
+        let seen = Seen {
+            state_dir: self.state_dir,
+        };
         let shown: Vec<Value> = self
             .items()
             .into_iter()
             .map(|mut one| {
                 let place = one["where"].as_str().unwrap_or("").to_string();
                 one["gone"] = json!(self.gone(&one));
+                one["changed"] = json!(Step::parse(one["step"].as_str().unwrap_or(""))
+                    .zip(self.bytes_of(&one))
+                    .is_some_and(|(step, bytes)| seen.changed(step, &one["id"], &bytes)));
                 one["watched"] = json!(place.is_empty() || repos.contains(&place));
                 if one["kind"] == "text" {
                     one["text"] = json!(self
@@ -149,7 +247,7 @@ impl Instructions<'_> {
             "places": Self::places(one, repos)})
     }
 
-    pub(crate) fn places(one: &Value, repos: &[String]) -> Value {
+    pub fn places(one: &Value, repos: &[String]) -> Value {
         let mut places = vec![json!({"v": "", "l": "Every repo"})];
         places.extend(repos.iter().map(|repo| json!({"v": repo, "l": repo})));
         let place = one["where"].as_str().unwrap_or("");
@@ -159,11 +257,10 @@ impl Instructions<'_> {
         json!(places)
     }
 
-    pub(crate) fn for_triage(&self, cli: Cli) -> Result<String, InstructionsError> {
+    pub fn for_triage(&self, cli: Cli) -> Result<String, InstructionsError> {
         let mut parts = Vec::new();
         for one in self
-            .items()
-            .into_iter()
+            .build_appends()
             .filter(|one| one["where"].as_str().unwrap_or("").is_empty())
         {
             let why = self.gone(&one);
@@ -175,7 +272,7 @@ impl Instructions<'_> {
         Ok(parts.join("\n\n"))
     }
 
-    pub(crate) fn words_of(&self, one: &Value, cli: Cli) -> String {
+    pub fn words_of(&self, one: &Value, cli: Cli) -> String {
         let value = one["value"].as_str().unwrap_or("");
         match one["kind"].as_str().unwrap_or("") {
             "file" => std::fs::read_to_string(Self::expanded(value)).unwrap_or_default(),
@@ -272,20 +369,8 @@ impl Instructions<'_> {
             .map_err(|why| InstructionsError::Refused(format!("{name}.md is not saved: {why}")))
     }
 
-    fn change(
-        &self,
-        how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
-    ) -> Result<(), InstructionsError> {
-        let _one = LOCK
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        std::fs::create_dir_all(self.folder()).map_err(|why| InstructionsError::Io {
-            step: "your instructions are not saved",
-            why,
-        })?;
-        let mut kept = self.items();
-        let line = how(&mut kept)?;
-        let list = self.folder().join("list.json");
+    fn save(&self, kept: &[Value]) -> Result<(), InstructionsError> {
+        let list = self.list_file();
         let temp = list.with_extension("json.tmp");
         let text = serde_json::to_string_pretty(&json!({"items": kept})).map_err(|why| {
             InstructionsError::Json {
@@ -297,7 +382,23 @@ impl Instructions<'_> {
             .and_then(|()| std::fs::rename(&temp, &list))
             .map_err(|why| {
                 InstructionsError::Refused(format!("your instructions are not saved: {why}"))
-            })?;
+            })
+    }
+
+    fn change(
+        &self,
+        how: impl FnOnce(&mut Vec<Value>) -> Result<String, InstructionsError>,
+    ) -> Result<(), InstructionsError> {
+        let _one = LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        std::fs::create_dir_all(self.folder()).map_err(|why| InstructionsError::Io {
+            step: "your instructions are not saved",
+            why,
+        })?;
+        let mut kept = self.migrated();
+        let line = how(&mut kept)?;
+        self.save(&kept)?;
         Logs::new(self.state_dir).line(
             log::SETTINGS,
             &format!("config changed: your instructions: {line}"),
@@ -323,8 +424,12 @@ impl Instructions<'_> {
                 KINDS.join(", ")
             )));
         }
+        let (step, mode) = Self::slot(asked)?;
         self.change(|kept| {
             let (place, mut value) = self.checked(asked, &kind, "")?;
+            if mode == MAIN {
+                self.drop_main(kept, step);
+            }
             if kind == "text" {
                 let taken: Vec<String> = kept
                     .iter()
@@ -341,11 +446,57 @@ impl Instructions<'_> {
                 .max()
                 .unwrap_or(0)
                 + 1;
-            let item = json!({"id": id, "where": place, "kind": kind, "value": value});
+            let item = json!({"id": id, "where": place, "kind": kind, "value": value,
+                "step": step.key(), "mode": mode});
             let line = format!("{} added", Self::said(&item));
             kept.push(item);
             Ok(line)
         })
+    }
+
+    fn slot(asked: &Value) -> Result<(Step, String), InstructionsError> {
+        let key = Self::asked_text(asked, "step");
+        let key = if key.is_empty() {
+            Step::Build.key().into()
+        } else {
+            key
+        };
+        if Step::GUARDED.contains(&key.as_str()) {
+            return Err(InstructionsError::Refused(format!(
+                "PR Watch's guard owns {key}: no layer reaches it"
+            )));
+        }
+        let step = Step::parse(&key).ok_or_else(|| {
+            InstructionsError::Refused(format!("No step {key}: {}", Step::keys()))
+        })?;
+        let mode = Self::asked_text(asked, "mode");
+        let mode = if mode.is_empty() { APPEND.into() } else { mode };
+        if !MODES.contains(&mode.as_str()) {
+            return Err(InstructionsError::Refused(format!(
+                "No slot {mode}: {}",
+                MODES.join(", ")
+            )));
+        }
+        Ok((step, mode))
+    }
+
+    fn drop_main(&self, kept: &mut Vec<Value>, step: Step) {
+        if let Some(at) = kept
+            .iter()
+            .position(|one| Self::of_step(one, step) && Self::is_main(one))
+        {
+            self.forget(&kept.remove(at));
+        }
+    }
+
+    fn forget(&self, item: &Value) {
+        if item["kind"] == "text" {
+            let _ = std::fs::remove_file(self.text_path(item["value"].as_str().unwrap_or("")));
+        }
+        let _ = Seen {
+            state_dir: self.state_dir,
+        }
+        .forget(&item["id"]);
     }
 
     pub fn edit(&self, asked: &Value) -> Result<(), InstructionsError> {
@@ -369,9 +520,7 @@ impl Instructions<'_> {
     pub fn remove(&self, asked: &Value) -> Result<(), InstructionsError> {
         self.change(|kept| {
             let item = kept.remove(Self::position(kept, asked)?);
-            if item["kind"] == "text" {
-                let _ = std::fs::remove_file(self.text_path(item["value"].as_str().unwrap_or("")));
-            }
+            self.forget(&item);
             Ok(format!("{} removed", Self::said(&item)))
         })
     }

@@ -24,4 +24,6 @@ pub enum InstructionsError {
     },
     #[error("{0}")]
     Refused(String),
+    #[error("Could not start: your layer is gone: {0}")]
+    Gone(String),
 }

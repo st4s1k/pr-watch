@@ -21,10 +21,10 @@ use serde_json::{json, Value};
 
 use crate::button::Button;
 use crate::claims::Claims;
-use crate::instructions::Instructions;
 use crate::prs::Pr;
 use crate::read;
 use crate::ticket::Ticket;
+use crate::Instructions;
 
 const KEY: &str = "tickets-triage";
 const SOURCE: &str = "tickets:triage";

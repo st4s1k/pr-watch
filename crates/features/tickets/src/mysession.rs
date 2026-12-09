@@ -15,10 +15,10 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::claims::Claims;
-use crate::instructions::Instructions;
 use crate::read;
 use crate::ticket::Ticket;
 use crate::work::Work;
+use crate::Instructions;
 
 pub(crate) const BY: &str = "Start in my session";
 const PRESS: &str = "mine";

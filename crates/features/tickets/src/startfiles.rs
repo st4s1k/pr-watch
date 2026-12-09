@@ -4,7 +4,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::instructions::{Instructions, OWN};
+use crate::Instructions;
+use prw_sessions::instructions::OWN;
 
 const EVERY: &str = "Every repo";
 const STORY: &str = "story";

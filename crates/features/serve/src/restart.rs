@@ -1,4 +1,5 @@
 use prw_core::programs::Programs;
+use prw_core::session::Tool;
 use prw_types::statedir::StateDir;
 use prw_types::window::Window;
 
@@ -29,7 +30,7 @@ impl<'a> NextServe<'a> {
             args.push(window.word().into());
         }
         self.programs
-            .prw(&args)
+            .prw(Tool::TicketWorkflow, &args)
             .map(|_| ())
             .map_err(Restart::NotStarted)
     }

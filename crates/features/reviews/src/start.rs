@@ -40,8 +40,8 @@ pub const PRS: &str = "prs";
 pub const MINE: &str = "mine";
 
 pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
-Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `prw read code`; a file at the PR's head: `prw read pr {repo} {number} file <path>`; a search there: `prw read pr {repo} {number} grep <pattern>`. \
-Another watched repo's full name is the first line of `prw read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
+Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `pr-watch read code`; a file at the PR's head: `pr-watch read pr {repo} {number} file <path>`; a search there: `pr-watch read pr {repo} {number} grep <pattern>`. \
+Another watched repo's full name is the first line of `pr-watch read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
 
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;
@@ -196,7 +196,7 @@ impl<'a> Start<'a> {
         if let Some(info) = pass_info {
             let locked = Self::locked_head(info, head);
             return format!(
-                "PR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.{since}\n{info}\n{}",
+                "PR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `pr-watch review heartbeat {} {} --step 2` and finish with `pr-watch review end-pass {} {} --head {locked}`.{since}\n{info}\n{}",
                 pr.repo(),
                 pr.number(),
                 pr.repo(),
@@ -205,7 +205,7 @@ impl<'a> Start<'a> {
             );
         }
         format!(
-            "The PR is at head {head}. Run a new pass: `prw review start-pass {} {}{}`.{since} {}",
+            "The PR is at head {head}. Run a new pass: `pr-watch review start-pass {} {}{}`.{since} {}",
             pr.repo(),
             pr.number(),
             if by_hand { " --full" } else { "" },
@@ -538,7 +538,7 @@ impl<'a> Start<'a> {
             return Ok(if let Some(info) = input.pass_info {
                 let locked = Self::locked_head(info, picture.head_str());
                 format!(
-                    "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `prw review heartbeat {} {} --step 2` and finish with `prw review end-pass {} {} --head {locked}`.\n{info}",
+                    "{}\nPR Watch already claimed and locked this PR (step 1 is done). Start at step 2 with `pr-watch review heartbeat {} {} --step 2` and finish with `pr-watch review end-pass {} {} --head {locked}`.\n{info}",
                     prw_sessions::record::GO_ON,
                     pr_key.repo(),
                     pr_key.number(),

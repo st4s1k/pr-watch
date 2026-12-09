@@ -124,7 +124,7 @@ const INFO: ProviderInfo = ProviderInfo {
         | FLAG_LOCAL_USAGE_HOLD,
     guard_denies: &[],
     guard_web_denies: &[],
-    refused_words: "A refused shell command is one command, not a shut shell. Try the `prw` word, or the Read and Glob tools, before you stop.",
+    refused_words: "A refused shell command is one command, not a shut shell. Try the `{bin}` word, or the Read and Glob tools, before you stop.",
     session_skill_prefix: Some("prw:"),
     defaults: &DEFAULTS,
     fallback_default: ModelDefault {

@@ -1,7 +1,7 @@
 ---
 name: prw-check-reference
 description: 'Answer from the reference repos in the pr-watch config (architecture, decision records, schemas, API contracts), at their latest main, fetched first. Loaded by your own check-reference, or by PR Watch''s sessions directly.'
-allowed-tools: Bash(prw read refs *)
+allowed-tools: Bash(pr-watch read refs *) Bash(ticket-workflow read refs *)
 metadata:
   skill-docs-version: "1"
 ---
@@ -13,16 +13,17 @@ metadata:
 Answers from the reference repos come from their latest `main` on the server, never from what the local folder
 holds. Why: a local checkout was once found 3 days behind GitHub, and whatever was read from it was out of date.
 The folders may also hold the person's own work, so nothing here pulls, checks out, resets, stashes or edits
-there: `prw read refs` fetches only `origin/<default branch>` and reads it at the commit that fetch recorded.
+there: `ticket-workflow read refs` fetches only `origin/<default branch>` and reads it at the commit that fetch recorded.
+In a review session, run `pr-watch read refs` instead.
 Write what you report by the `writing-std` skill.
 
 ```bash
-prw read refs sync                                   # 1. first: git fetch each repo, one line each
-prw read refs status                                 # the repos, the commit read, the last fetch, the last failure
-prw read refs ls <repo> [<dir>]                      # 2. a folder's names ("/" after a folder)
-prw read refs grep [-i] [-l] <pattern> [<repo>] [-- <path>...]   # search: <repo>:<path>:<line>:<text>; 'a|b' finds either
-prw read refs show <repo> <path>                     # 3. one file
-prw read refs permalink <repo> <path> [<line>|<a>-<b>]   # the link to cite, at the commit read
+ticket-workflow read refs sync                                   # 1. first: git fetch each repo, one line each
+ticket-workflow read refs status                                 # the repos, the commit read, the last fetch, the last failure
+ticket-workflow read refs ls <repo> [<dir>]                      # 2. a folder's names ("/" after a folder)
+ticket-workflow read refs grep [-i] [-l] <pattern> [<repo>] [-- <path>...]   # search: <repo>:<path>:<line>:<text>; 'a|b' finds either
+ticket-workflow read refs show <repo> <path>                     # 3. one file
+ticket-workflow read refs permalink <repo> <path> [<line>|<a>-<b>]   # the link to cite, at the commit read
 ```
 
 `<repo>` is the folder's name, as `status` prints it. The repos are set in PR Watch: ⚙ Settings ›
@@ -31,13 +32,13 @@ Repos & rules. Settings also shows each one's last fetch and has
 
 ## 1. Fetch first
 
-Run `prw read refs sync` before the first read, and again when a question comes back later in the session. Each line
+Run `ticket-workflow read refs sync` before the first read, and again when a question comes back later in the session. Each line
 says `<repo>: main at <sha>` when its fetch worked. When one failed (exit 1; its line says why: offline, no
 access, a moved remote), go on with what is there and say so in the answer: "platform: fetch failed (<why>);
 read main at def5678 as of 2026-09-23 10:01 UTC". Every statement that rests on that repo carries that
 "as of".
 
-Read only through `prw read refs`. Never `cat`, `Read` or `grep` the folder itself: it holds the checked-out branch
+Read only through `ticket-workflow read refs`. Never `cat`, `Read` or `grep` the folder itself: it holds the checked-out branch
 and the person's local edits, not main. Never `git pull`, `checkout`, `reset` or `stash` there.
 
 ## 2. Find the right place
@@ -67,8 +68,8 @@ Two traps that cost real time:
 *Lead with the answer, then the evidence, each fact linked at the commit read.*
 
 - Lead with the answer, then the evidence: each fact with the file it comes from, linked at the commit read
-  (`prw read refs permalink <repo> <path> <line>`), never at a branch name (it moves).
-- Name the commit once: "architecture main at abc1234, fetched 2 min ago" (`prw read refs status`).
+  (`ticket-workflow read refs permalink <repo> <path> <line>`), never at a branch name (it moves).
+- Name the commit once: "architecture main at abc1234, fetched 2 min ago" (`ticket-workflow read refs status`).
 - **Released or registered?** Do not take a ticket's word for it. A schema or an API version on main that
   its changelog lists as released has been released; check the release pipeline on main for what a release
   does (publishes, registers) and for anything it skips.

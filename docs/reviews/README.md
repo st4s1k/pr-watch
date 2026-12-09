@@ -3,7 +3,7 @@
 Automatic reviews (optional): the skills, background sessions, a session you open, the limits and the permission rules.
 Pick Claude Code or Antigravity in **Settings → AI provider** (`Sessions run on`). Back to the [README](../../README.md).
 
-**Run `prw install` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
+**Run `ticket-workflow install` in your own terminal**, not from inside a coding-agent session: in auto mode Claude Code refuses
 to install background jobs ("Unauthorized Persistence").
 
 ## The skills
@@ -16,26 +16,26 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 | `prw-jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `prw-tests` | The general rules for a test: red first and for the right reason, the smallest change, the two-edit test, expected values from the requirement, each type tested alone with its parts mocked. The session skills point at it instead of repeating them |
 | `prw-diagnose` | How to find a cause: a command that fails on the bug first, ranked hypotheses, one change at a time, one tag for debug lines, a regression test at the end. prw-pr-check, prw-pr-fix and prw-pr-implement point at it |
-| `prw-writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. `prw writing check` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
+| `prw-writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. `ticket-workflow writing check` (or `pr-watch writing check` in review sessions) lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
 | `prw-write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
 | `prw-check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
 | `prw-pr-fix` | The rules of the session Auto-fix starts when none of yours is on a PR: it reads the ticket and the reference repos, makes the smallest fix with a test, answers each finding and comment, and pushes the fixes in the PR's one commit |
-| `prw-pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `prw step`, and asks with `ask` |
+| `prw-pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `ticket-workflow step`, and asks with `ask` |
 
 `prw-check-reference` reads decision records, service docs, event schemas and API contracts; `prw-pr-review` reads them the
 same way.
 
 A guard hook holds PR Watch's own sessions (prw-pr-fix's and prw-pr-implement's) to their limits,
 whatever a ticket or a comment says. It refuses a merge and every `git push`; PR Watch pushes. It refuses a write outside the
-session's own folders and the temp folder, and any write to Jira. prw-pr-fix's session runs `prw` only with
+session's own folders and the temp folder, and any write to Jira. prw-pr-fix's session runs `ticket-workflow` only with
 the words prw-pr-fix answers with: a comment cannot talk it into `auto-merge-on`. The session reads why and goes on. The
 code: `crates/features/guard/`.
 
 prw-pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
-`git add`, `git rm`, `git mv` and `git update-index --chmod=+x` in its own folder; it stages its fixes with `prw fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
-note from a file. It holds `prw` with prw-pr-fix's words only: `ack`, `settled`, `your-call`, `open`, `reply`,
+`git add`, `git rm`, `git mv` and `git update-index --chmod=+x` in its own folder; it stages its fixes with `ticket-workflow fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
+note from a file. It holds `ticket-workflow` with prw-pr-fix's words only: `ack`, `settled`, `your-call`, `open`, `reply`,
 `claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `waiting`, `unwait`, `question`,
 `decided`, `change`, `fixes-staged`, `threads`, `resolve`, `net-failed`, `step`, `config`, `writing check`, the Jira reads and
 `read refs`. Only prw-pr-fix, tests, diagnose, check-reference, writing-std, prw-verify-changes, jira-ticket and code-style-rules load as skills (by their `prw-` name or your small skill's plain name), and your own verify-changes when you have one. A command it needs and is refused,
@@ -50,9 +50,9 @@ without channels closes each channel pr-watch had opened for your PRs, with a la
 Set it up (Settings › **AI provider** has the same switches):
 
 ```bash
-prw install --skills                           # installs the skills for Claude (a copy you may edit)
-prw install --session-list                     # new Claude sessions in a clone of a watched repo list the PRs waiting
-prw rules                                      # the permission rules, with this install's real paths
+ticket-workflow install --skills                           # installs the skills for Claude (a copy you may edit)
+ticket-workflow install --session-list                     # new Claude sessions in a clone of a watched repo list the PRs waiting
+ticket-workflow rules                                      # the permission rules, with this install's real paths
 ```
 
 ### Your copy of the skills
@@ -101,15 +101,15 @@ Where a reviewed PR stands, what it went through and what comes next: **Stages**
 ## Background review sessions
 
 With automatic review on, PR Watch starts the review itself: one Claude Code session per PR that needs a pass,
-in its own host process, so it survives a dashboard restart and you can open it (**Open terminal**, or `prw attach <id>`).
+in its own host process, so it survives a dashboard restart and you can open it (**Open terminal**, or `ticket-workflow attach <id>`).
 
 - Two queues, **PR reviews** (other people's PRs) and **My PRs** (your private reviews), each with its own number
   of workers, passes side by side (`auto_review.at_once.prs` and `.mine`, 1 to 8, default 1; − and + on the Review
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
   hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. A raise on the queue's head asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
-- A review runs in `jobs/<id>` and reads code with `prw read code`, at origin/main of `checkouts/.repos/<repo>`.
-  `prw read code` and `prw read log` start with the repo's full name, as `gh -R` takes it. `prw read code <repo>
-  <pattern> <path>` searches under that path only. `prw read job <repo>
+- A review runs in `jobs/<id>` and reads code with `pr-watch read code`, at origin/main of `checkouts/.repos/<repo>`.
+  `pr-watch read code` and `pr-watch read log` start with the repo's full name, as `gh -R` takes it. `pr-watch read code <repo>
+  <pattern> <path>` searches under that path only. `pr-watch read job <repo>
   <job-id> <file>` saves a CI job's log into the review's own scratchpad and prints its line count. A repo
   with its own local folder takes one pass at a time there, as it is; its other PRs wait for it, other repos go on.
 - No PR waits forever behind smaller ones: one queued for 15 min or more (`max_wait`; Settings → Reviews, **Goes
@@ -150,24 +150,24 @@ answering your session, planning a ticket, building a ticket, local work, chat, 
 **Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos & rules).
 
 - Without one, in a clone pr-watch keeps in `<state_dir>/checkouts/`. Your own folders are never touched.
-- A review reads code at origin/main of `checkouts/.repos/<repo>` with `prw read code`, so it compares with today's main.
-  A file the PR adds is read with `prw read pr <repo> <n> file <path>`, a name it adds is searched with
-  `prw read pr <repo> <n> grep <pattern>`, and a diff longer than 400 lines is read page by page with
-  `prw read pr <repo> <n> diff <line>`. All three read the head the pass reviews, even after a push.
+- A review reads code at origin/main of `checkouts/.repos/<repo>` with `pr-watch read code`, so it compares with today's main.
+  A file the PR adds is read with `pr-watch read pr <repo> <n> file <path>`, a name it adds is searched with
+  `pr-watch read pr <repo> <n> grep <pattern>`, and a diff longer than 400 lines is read page by page with
+  `pr-watch read pr <repo> <n> diff <line>`. All three read the head the pass reviews, even after a push.
   Your files and branches are never touched.
 
 **What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `prw-pr-review` skill on
 that PR, with the claim and release steps and the session's id.
 
-- **Open terminal** on its card shows the session in the window's Sessions pane: `prw serve` attaches to the session host
-  and the pane draws the session's screen, view only. Closing the pane detaches. To type in the session, run `prw attach`.
+- **Open terminal** on its card shows the session in the window's Sessions pane: `ticket-workflow serve` attaches to the session host
+  and the pane draws the session's screen, view only. Closing the pane detaches. To type in the session, run `ticket-workflow attach`.
 - Only on the Mac itself, with PR Watch's token and its own Origin on every
   request.
 - The card has the **Open terminal** link beside **Stop**. Sessions are rows in `pr-watch.db`.
 - A newer review of the PR closes the older idle session.
 - **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in
   `<state_dir>/exports/`, in code: no session, no tokens.
-- `prw attach <id>` in a terminal opens it too (**Open terminal**'s hover has the command).
+- `ticket-workflow attach <id>` in a terminal opens it too (**Open terminal**'s hover has the command).
 
 **What it may do without asking.** `permissions.allow` in the launch's `--settings`, a fixed list:
 
@@ -176,9 +176,9 @@ that PR, with the claim and release steps and the session's id.
   issue reads, stay refused (`--disallowedTools`), also in a reopened session. `gh run list -w` runs: there it picks a
   workflow. Any other way to ask gh for a page opens nothing: each review and pass runs with `GH_BROWSER=true`, a
   command that does nothing.
-- pr-watch's own words (`prw review` (its steps, the lock's questions included), `prw read refs`, `prw libfile`: a file of a library the repo
+- pr-watch's own words (`pr-watch review` (its steps, the lock's questions included), `pr-watch read refs`, `pr-watch libfile`: a file of a library the repo
   pins, in a package cache: Maven's or Gradle's jars, this checkout's `node_modules` or `.venv`, Go's, Cargo's or NuGet's
-  cache; `--find <name>` lists the package folders whose name holds it, `--grep <text> [--include <glob>]` the files that hold it), `prw report` (only that one of its commands: a PR Watch problem the review
+  cache; `--find <name>` lists the package folders whose name holds it, `--grep <text> [--include <glob>]` the files that hold it), `pr-watch report` (only that one of its commands: a PR Watch problem the review
   notices) and the skills' words (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.
@@ -186,7 +186,7 @@ that PR, with the claim and release steps and the session's id.
   rules in your own `~/.claude/settings.json`.
 - Anything else is refused (`--permission-mode dontAsk`): nothing waits for an answer while nobody watches.
 - A compound command (`;`, `&&`, `$(...)`, `VAR=value` in front) never matches the list. So the prompt and the skill
-  say one plain command per call, and the GraphQL steps are pr-watch commands (`prw review hide`, `resolve`,
+  say one plain command per call, and the GraphQL steps are pr-watch commands (`pr-watch review hide`, `resolve`,
   `threads`, `edit`).
 - Every command says why it runs: its description is "<what it does> — to <why>" (the prompt asks for it, and
   the card's **What it did** shows it). A session hook refuses a command without one, with what to
@@ -233,7 +233,7 @@ that PR, with the claim and release steps and the session's id.
 - **End session** ends a finished review's session early (also in its terminal); nothing changes on GitHub. While a
   recheck you asked for in that session runs, the card shows **Stop**; the recheck also ends when the
   session closes after its time open for questions.
-- `prw review-stop <repo> <pr>` does the same.
+- `pr-watch review-stop <repo> <pr>` does the same.
 - Each start, finish, stop and failure is a line in **Recent** and the actions log.
 - Each session's start and end, with why it ended, is a row in `pr-watch.db`: the
   dashboard's [Sessions](../using/activity/README.md#sessions), with any rogue session each check finds.
@@ -267,7 +267,7 @@ When a pass cannot start:
   check, and it is tried again at each check. After 10 minutes queued it is one record in Errors. When a second PR fails the same way in
   that check, the cause is not the PR: no pass starts until the next check, as when Claude Code is logged out.
 - The first session in a new folder may ask whether you trust the folder. A pass with no claim 3 min after its start
-  says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `prw attach <id>`) and answer, or **Stop** it.
+  says **May be waiting for your answer** on its card and in a notification: open it (**Open terminal**, or `ticket-workflow attach <id>`) and answer, or **Stop** it.
 - Each of these failures, a pass stopped at its time limit and a session that died are in **Errors** too, with what
   to do. Each is marked recovered once that works again (the tool is there, a PR starts, a pass of that repo
   finishes).
@@ -284,8 +284,8 @@ makes theirs wait, and theirs never make yours wait.
 - With every slot of yours busy, the card says its place: **Queued · 2nd · 2 workers, both busy**.
 
 - Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
-  view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `prw review self-start` and
-  `self-end`, `prw report` (only that command), and writing only in its `jobs/<session>/` folder. No claim, no lock, no comment, no approval:
+  view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `pr-watch review self-start` and
+  `self-end`, `pr-watch report` (only that command), and writing only in its `jobs/<session>/` folder. No claim, no lock, no comment, no approval:
   nothing reaches GitHub.
 - It writes its findings to `jobs/<session>/findings.json`; `self-end` reads them into
   `<pr>.json`, the record the page shows (findings, what the last push fixed, your marks).
@@ -320,10 +320,10 @@ makes theirs wait, and theirs never make yours wait.
   `self-start` prints `pass: a full review again`, never the first, and lists the earlier findings: the pass checks each one.
   A full review makes the ticket's table again: self-start prints the ticket's fetch, and self-end keeps the new
   table in place of the old one.
-- Each finding's "fix" is the review's best fix, checked to close the problem: `prw review self-end` refuses one
+- Each finding's "fix" is the review's best fix, checked to close the problem: `pr-watch review self-end` refuses one
   marked `"closes": false` (it only narrows the problem) and a `"fallback"` with no full fix beside it or no `"stays"`
   (what it leaves open). Your session and the review then settle each finding: the review gives its verdict with
-  `prw review settle <repo> <pr> <id> agreed|"not a problem"|"left as is"|round|repeated ...`. Your session's first
+  `pr-watch review settle <repo> <pr> <id> agreed|"not a problem"|"left as is"|round|repeated ...`. Your session's first
   answer opens the debate and each later one is a round; a repeated position or the third round makes it your call,
   which only your pick on the card settles.
 - The ticket's criteria, one row each (`acs`: met, partly, missed or out of scope, with the file, line and test),
@@ -331,7 +331,7 @@ makes theirs wait, and theirs never make yours wait.
   or missed needs a critical finding that names it, or `self-end` refuses the file.
 - A recheck is told the head the last review read and the range to read: `pass: a recheck since 3b57126` and a `range:`
   line (`git diff old..new`, or `git range-diff` after a rebase or a rewrite).
-- A report the private review files (`prw report`) reaches the story's session in one line, "ORD-5 review of #167
+- A report the private review files (`pr-watch report`) reaches the story's session in one line, "ORD-5 review of #167
   reported: ... (record <id>)"; every message to that session carries the state of the story's PRs under it.
 
 ### Conflict passes: a suggested resolution
@@ -341,7 +341,7 @@ When main moves, the watcher's check tries each open PR's merge into main in pr-
 is one event (*"conflicts with main after #12 merged: app.js"*) and, with **Suggest conflict fixes** (Settings › Automation)
 on, one short pass in its queue (PR reviews; none for your own PRs, whose conflict gets a conflict session), after the full reviews there:
 
-- Its session may run only `prw review conflict-start` (per file: the PR's change, main's change since the PR's
+- Its session may run only `pr-watch review conflict-start` (per file: the PR's change, main's change since the PR's
   base, the merge's conflict hunks) and `conflict-end`, and read; it writes one file in its own folder.
 - `conflict-end` posts it as ONE PR comment, per file what each side changed and a suggested resolution, the
   earlier one deleted; on your own PR it keeps it for the My PRs card, nothing on GitHub. No lock, approval, change
@@ -357,7 +357,7 @@ after the full reviews there, once per (head, check). Only a check GitHub requir
 One it does not require, such as a PR size labeler, blocks no merge: its event says *"no failing-check pass (not
 required)"*, and it gets no fold on GitHub.
 
-- `prw review checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
+- `pr-watch review checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
   check, read in code: its attempts on this commit and the workflow's other runs there, its failed log's error lines
   and end, main's last runs of the same workflow and its artifacts. The session reads the failing test and the code it
   runs, and may run git's reading commands (`git log`, `git show`, `git diff`) in its folder, without `-C`; git's
@@ -376,7 +376,7 @@ required)"*, and it gets no fold on GitHub.
 
 A session you open follows no monitor: trouble shows in Errors and Health.
 
-- `prw review end-pass` marks the PR seen at the head it reviewed.
+- `pr-watch review end-pass` marks the PR seen at the head it reviewed.
 - The dashboard shows a running review on its card (step, progress bar, what it waits for) and turns it red when the
   lock has not moved for 10 minutes.
 - The card of a running review shows who claimed it.
@@ -385,14 +385,14 @@ A session you open follows no monitor: trouble shows in Errors and Health.
 
 - On others' PRs, PR Watch runs `start-pass` itself before starting the session: it claims the PR, posts the reviewing
   lock at step 2 (Lock done, Ticket working) and passes `head:`, `base:`, `author:`, `lock:` and the rest in the opening
-  prompt. Calling `prw review start-pass <repo> <pr>` again for the same session and head is idempotent. Its ticket comes
+  prompt. Calling `pr-watch review start-pass <repo> <pr>` again for the same session and head is idempotent. Its ticket comes
   from a Jira key in the branch, title or description (the Jira
   team's own key first). A PR that names none never shows "reading the ticket": its Ticket step is skipped from the
   first status on: grey in the lock's stepper, with why in its item ("Ticket · skipped (no ticket).") and on its line
   ("· Ticket skipped (no ticket)"), **no ticket** on the card, and the review reads the PR against its description.
   A pass for news also prints `since:` (the last pass's head and time) and one `new:` line per new word with its link
   (at most 10, then `and N more`), a thread someone else resolved included, whoever opened it; after a teammate's rebase it prints an `after the rebase:` line from `git range-diff`.
-- `prw review end-pass <repo> <pr> --head <sha> --verdict approve|request|comment|none` (or `--no-mark`, with no verdict)
+- `pr-watch review end-pass <repo> <pr> --head <sha> --verdict approve|request|comment|none` (or `--no-mark`, with no verdict)
   `[--note <file>] [--conflicts <file,file>]` pushes the finished status, takes the lock off, posts the verdict and the triage note, marks the head and releases
   the claim. A verdict the PR's settings forbid (below) is refused with exit 1, and nothing is done.
 - **No approval on a branch that must be updated first.** While the PR conflicts with main (on GitHub; while GitHub has no answer
@@ -408,7 +408,7 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   the code line that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize
   override stops working on deploy"). Your own PRs: their private review still reads it against the code.
 - **A merge order holds nothing.** When a PR must merge only after another ticket is deployed, the review writes
-  one line in the triage note, "Merge after ABC-12.", and runs `prw merge-after <repo> <pr> ABC-12`. The card shows
+  one line in the triage note, "Merge after ABC-12.", and runs `pr-watch merge-after <repo> <pr> ABC-12`. The card shows
   it in amber with the ticket's Jira status. It is no finding and no ask: the merge question decides the verdict.
 - **An ask on the title holds nothing.** On others' PRs it is said in the triage note (its first line "One ask on
   the title.") and the review record, never held with a change request: with nothing else open the pass approves
@@ -419,7 +419,7 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   could not take off is critical: the next check tries once more. A failed approval leaves the card
   with the **Ready to approve** tag and **Approve**.
 - A second session is refused (exit 2, with the holder) and skips the event.
-- A claim expires after 3 hours. `prw review release <repo> <pr>` drops it on a stop before the lock
+- A claim expires after 3 hours. `pr-watch review release <repo> <pr>` drops it on a stop before the lock
   (only its holder can).
 
 **The lock on GitHub** opens with one line of plain words, never a heading or a quote (GitHub greys a quote's text),
@@ -437,7 +437,7 @@ adds two lines under its item: what it reads, and the reference repos at their c
 
 - One line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)": the commit it reviewed, its open
   comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then one open fold,
-  **What the review checked** · "7 questions, 16 files, its limits", then the closed list. The session writes it with `prw review ask`.
+  **What the review checked** · "7 questions, 16 files, its limits", then the closed list. The session writes it with `pr-watch review ask`.
   Inside: **Checked on purpose** (each question with its source, ✅ or ❌ and one line of what decided it; a ❌ links
   its comment), **Searched broadly** (the files and lines it read for anything else, and what that found), **Not
   checked** (what it left out, one line each). A pass
@@ -536,9 +536,9 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
 ## Permission rules
 
 If you do want a session to run the installer, the rules go in `permissions.allow` in `~/.claude/settings.json`:
-`launchctl`, `plutil`, this install's plist, `prw install` and `prw`.
+`launchctl`, `plutil`, this install's plist, `ticket-workflow install`, `pr-watch` and `ticket-workflow`.
 
 - **Add them for me** in ⚙ Settings → Permission rules puts them there: each rule once, the rest of the file as it
   was, the old file kept in `<state_dir>/backups/`.
 - A file that is not valid JSON is left alone; the page and **Errors** say why.
-- Or copy the ones `prw rules` prints.
+- Or copy the ones `ticket-workflow rules` prints.

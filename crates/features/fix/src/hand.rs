@@ -94,7 +94,7 @@ impl Hand<'_> {
             let with = finding.map_or(String::new(), |finding| format!(" with {finding}"));
             let why = why.as_deref().filter(|why| !why.is_empty());
             let why = why.map_or(String::new(), |why| format!(" ({why})"));
-            let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `prw settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
+            let text = format!("PR Watch: {key}: a change is handed to you, {id}{with}{why}: {what}. Make it, then run `ticket-workflow settled <repo> <pr> {id} fixed` (staged), or `no-code` when nothing is staged.");
             let _ = Sender::new(state_dir, self.sessions).send(&session, &text);
         }
         let with = finding.map_or(String::new(), |finding| format!(" · with {finding}"));

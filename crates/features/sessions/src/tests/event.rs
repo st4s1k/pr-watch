@@ -156,7 +156,7 @@ fn agy_stop_with_reply_owed_returns_continue_and_respects_continuation_active() 
     assert!(parsed["reason"]
         .as_str()
         .unwrap()
-        .contains("prw chat c1 say"));
+        .contains("ticket-workflow chat c1 say"));
 
     let again = event
         .apply(
@@ -247,6 +247,25 @@ fn agy_tool_sets_doing_line_and_records_review_done() {
     let did = Done::of(&conn, "orders-4-review").unwrap();
     assert_eq!(did.len(), 1);
     assert_eq!(did[0].what, "read `/work/src/lib.rs`");
+    drop(conn);
+
+    event
+        .apply(
+            "tool",
+            &json!({
+                "toolCall": {
+                    "name": "run_command",
+                    "args": {"CommandLine": "/app/bin/pr-watch review heartbeat orders 4"}
+                }
+            })
+            .to_string(),
+        )
+        .unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    let did = Done::of(&conn, "orders-4-review").unwrap();
+    assert_eq!(did.len(), 2);
+    assert!(did[1].book);
+    assert_eq!(did[1].what, "pr-watch bookkeeping: review heartbeat");
 }
 
 #[test]

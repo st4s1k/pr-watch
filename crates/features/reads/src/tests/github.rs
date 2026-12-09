@@ -1,3 +1,4 @@
+use prw_core::session::Tool;
 use prw_types::statedir::StateDir;
 
 use super::GitHubRead;
@@ -19,6 +20,7 @@ fn a_repo_settings_do_not_list_is_a_usage_error_naming_the_watched_repos() {
         reads: Err("no gh"),
         branches: Err("no gh"),
         git: Err("no git"),
+        tool: Tool::TicketWorkflow,
     }
     .repo();
     let _ = std::fs::remove_dir_all(&folder);

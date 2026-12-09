@@ -309,7 +309,7 @@ impl DraftWords<'_> {
             .ok_or_else(|| usage(format!("chat {id} is not open")))?;
         if !me.is_empty() && me != chat.session {
             return Err(usage(format!(
-                "only chat {id}'s own session runs `prw ticket-draft`"
+                "only chat {id}'s own session runs `ticket-workflow ticket-draft`"
             )));
         }
         match asks? {

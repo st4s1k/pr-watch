@@ -86,7 +86,7 @@ impl Answer<'_> {
             .carried(state_dir, FILE)
             .and_then(|said| {
                 let told = if target.is_some() {
-                    format!("Your user asks, and has not decided: {said}\nAnswer them with `prw ask {key} --again \"<reply>\"`, then stop.")
+                    format!("Your user asks, and has not decided: {said}\nAnswer them with `ticket-workflow ask {key} --again \"<reply>\"`, then stop.")
                 } else {
                     format!("Your user answers: {said}")
                 };

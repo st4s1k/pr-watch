@@ -489,7 +489,7 @@ impl<'a> Launcher<'a> {
         let (job, session) = (args.job, args.session);
         let (id, prw) = (
             &session.id,
-            prw_core::session::start::program().map_err(|why| Error::Io {
+            prw_core::session::start::program_for(options.words).map_err(|why| Error::Io {
                 step: "the prw program is not found",
                 why,
             })?,
@@ -723,7 +723,15 @@ impl<'a> Launcher<'a> {
         id: &SessionId,
     ) -> Vec<(String, String)> {
         let state_dir = self.state_dir;
-        let mut path: Vec<PathBuf> = prw.parent().map(Path::to_path_buf).into_iter().collect();
+        let mut path: Vec<PathBuf> = Vec::new();
+        if let Ok(bin) = prw_core::session::start::bin_dir() {
+            path.push(bin);
+        }
+        if let Some(dir) = prw.parent().map(Path::to_path_buf) {
+            if !path.contains(&dir) {
+                path.push(dir);
+            }
+        }
         path.extend(std::env::split_paths(
             &std::env::var_os("PATH").unwrap_or_default(),
         ));
@@ -809,7 +817,7 @@ impl<'a> Launcher<'a> {
         let mut settings = if options.words == Kind::Chat {
             json!({
                 "hooks": hooks,
-                "permissions": {"allow": ["Bash(prw:*)"]},
+                "permissions": {"allow": ["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"]},
                 "skipDangerousModePermissionPrompt": true,
             })
         } else {

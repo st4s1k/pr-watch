@@ -11,14 +11,14 @@ user is leaving themselves comments".
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
   session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`, git's reading commands in
   its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: `grep` or `rg`, or `git show
-  <commit>:<path>`), `prw read refs`, `prw libfile` and `prw config`, `grep`, `rg` and `find`, and the Read, Grep and Glob
+  <commit>:<path>`), `pr-watch read refs`, `pr-watch libfile` and `pr-watch config`, `grep`, `rg` and `find`, and the Read, Grep and Glob
   tools where there are some; it writes only its findings file (below); anything else is refused.
-- **Reading the PR where git does not work:** `prw read pr <repo> <pr> file <path>` reads a file at the PR's head
-  (`prw read code <repo> show <path>` reads main only, so a file the PR adds is not there); a search at the PR's head is
-  `prw read pr <repo> <pr> grep <pattern>`. `prw read pr <repo> <pr>`
+- **Reading the PR where git does not work:** `pr-watch read pr <repo> <pr> file <path>` reads a file at the PR's head
+  (`pr-watch read code <repo> show <path>` reads main only, so a file the PR adds is not there); a search at the PR's head is
+  `pr-watch read pr <repo> <pr> grep <pattern>`. `pr-watch read pr <repo> <pr>`
   shows the diff 400 lines at a time; when it says "cut at N of M lines", run the word it names,
-  `prw read pr <repo> <pr> diff <line>`, until it says "end of the diff". Never review on the first page alone.
-- **Start:** `prw review self-start <repo> <pr>` (instead of `start-pass`). It prints the head, the base, the
+  `pr-watch read pr <repo> <pr> diff <line>`, until it says "end of the diff". Never review on the first page alone.
+- **Start:** `pr-watch review self-start <repo> <pr>` (instead of `start-pass`). It prints the head, the base, the
   ticket (`none`: the PR names no ticket), the findings file to write, who you answer to, the earlier findings (id,
   file:line, mark, problem) and the staged work to read: the fixes PR Watch holds for the PR, as their diff. Read the
   staged work with the earlier findings: a finding the staged work already fixes is not raised again. With them
@@ -26,7 +26,7 @@ user is leaving themselves comments".
   ticket, as PR Watch's session on it had them: a finding never asks for what they rule out, such as a title, a PR
   state or a layout they set) and `the story's decisions:` (below).
 - **Later reviews:** after the first private review, self-start lists the earlier findings. Read what changed since
-  (`prw read pr <repo> <n> range <old> <new>` for the head you reviewed, or `git range-diff --creation-factor=100 origin/<base>
+  (`pr-watch read pr <repo> <n> range <old> <new>` for the head you reviewed, or `git range-diff --creation-factor=100 origin/<base>
   <old> <new>` after a rebase or a rewrite: each commit paired with its old self, however much its patch changed) and
   the code those lines call and that calls them (a fix that breaks its neighbour is found); check each earlier
   finding: fixed, still there, or no longer true; one marked done or not relevant is settled, never raised again. A new
@@ -38,7 +38,7 @@ user is leaving themselves comments".
   after I fix something it always finds something else to fix": each push got a fresh full review that found what
   the last one did not look at.
 - **Method:** §3 and §4 as in a normal pass, critical first. The ticket: self-start's `ticket:` line names it. Read it
-  with the jira-ticket skill (`prw jira fetch <KEY>` prints the XML; nothing is written to `tickets_dir` or anywhere
+  with the jira-ticket skill (`pr-watch jira fetch <KEY>` prints the XML; nothing is written to `tickets_dir` or anywhere
   else), then the same for its parent; a fetch that fails: say so in the summary and review against the
   description. Go through its criteria one by one, before any detail. The criteria are only what the ticket (or, with
   none, its parent) lists as such, under any heading (Acceptance criteria, Definition of done, Requirements,
@@ -111,10 +111,10 @@ user is leaving themselves comments".
   the rows the change touches, and leave out `acs_from`, `acs_key` and `acs_numbered`. A fetch that failed: leave out
   `acs` and `acs_from`; the next pass reads the ticket again.
 - **The pass:** self-start's `pass:` line says what this pass is. A recheck names the head the last review read and
-  prints the `range:` to read (`prw read pr <repo> <n> range <old> <new>`, or `git range-diff` after a rebase or a rewrite). A full
+  prints the `range:` to read (`pr-watch read pr <repo> <n> range <old> <new>`, or `git range-diff` after a rebase or a rewrite). A full
   review says why: the first one of the PR, or Review now at a head reviewed before. Review it all then.
 - **Settling a finding with your session:** your session may answer a finding with a better fix or with evidence.
-  Give your verdict on its answer with one command: `prw review settle <repo> <pr> <id> agreed "<the fix in a few
+  Give your verdict on its answer with one command: `pr-watch review settle <repo> <pr> <id> agreed "<the fix in a few
   words>"`, or `"not a problem" "<why>"`, or `"left as is" "<what stays open>"`, or `round|repeated "<the review's
   position>" "<your session's position>"` (no agreement yet). Each round must bring something new. A repeated position,
   or the third round, goes to the person as "your call"; answer that finding no more.
@@ -123,5 +123,5 @@ user is leaving themselves comments".
   none keeps its earlier title.
   Why: the maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
   structure". A row showed the problem's first line, cut mid-word with "…".
-- **End:** `prw review self-end <repo> <pr>`. It reads the file into the record the page shows; when it says the
+- **End:** `pr-watch review self-end <repo> <pr>`. It reads the file into the record the page shows; when it says the
   file does not read, or that the head moved, fix the file or review the new head and run it again.

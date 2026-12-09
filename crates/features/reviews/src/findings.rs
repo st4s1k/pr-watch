@@ -104,7 +104,7 @@ impl Found {
                 said.split_whitespace().collect::<Vec<_>>().join(" ")
             );
         }
-        let _ = writeln!(text, "settle each with `prw review settle {repo} {number} <id> agreed|\"not a problem\"|\"left as is\"|round|repeated ...` (the words are in your skill)"
+        let _ = writeln!(text, "settle each with `pr-watch review settle {repo} {number} <id> agreed|\"not a problem\"|\"left as is\"|round|repeated ...` (the words are in your skill)"
     );
         text.push_str(
         "one you agree on: name it again in the findings file (`earlier`) while the head still has it; leave it out once its fix is in the head\n",

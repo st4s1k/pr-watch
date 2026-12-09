@@ -170,7 +170,9 @@ impl Work {
             row["url"].as_str().unwrap_or("")
         );
         if self.repo.is_empty() {
-            text.push_str("No repo is picked yet: name the one it belongs to with `prw repo`.\n");
+            text.push_str(
+                "No repo is picked yet: name the one it belongs to with `ticket-workflow repo`.\n",
+            );
         } else {
             let _ = writeln!(text, "Repo: {} (your folder: {})", self.repo, self.folder);
         }
@@ -184,7 +186,7 @@ impl Work {
         );
         let _ = writeln!(text, "The ticket's folder ($WORK): {}", work_dir.display());
         if at_plan {
-            let _ = writeln!(text, "{key} is already at Planning: skip `prw step {key} read` (it is refused), start at the survey."
+            let _ = writeln!(text, "{key} is already at Planning: skip `ticket-workflow step {key} read` (it is refused), start at the survey."
             );
         }
         if !self.branch.is_empty() {
@@ -310,11 +312,11 @@ impl Work {
         );
         let _ = writeln!(
             text,
-            "Append your record to a `## Local work {key} <date>` section of WORK.md in the ticket's folder, and post the same text with `prw jira comment {key} <file>`."
+            "Append your record to a `## Local work {key} <date>` section of WORK.md in the ticket's folder, and post the same text with `ticket-workflow jira comment {key} <file>`."
         );
         let _ = writeln!(
             text,
-            "Write `$WORK/local.json` as {{\"parts\": [{{\"part\": \"<what>\", \"result\": \"pass|fail|yours\", \"why\": \"<one line>\"}}]}}, then run `prw step {key} worked`."
+            "Write `$WORK/local.json` as {{\"parts\": [{{\"part\": \"<what>\", \"result\": \"pass|fail|yours\", \"why\": \"<one line>\"}}]}}, then run `ticket-workflow step {key} worked`."
         );
         text
     }

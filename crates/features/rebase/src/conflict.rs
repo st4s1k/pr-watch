@@ -51,8 +51,8 @@ impl<'a> ConflictJob<'a> {
         let (repo, number) = (key.repo(), key.number());
         format!(
             "PR Watch rebased {key} on {base} and it stopped. These files conflict: {}. Solve each, keeping what both sides \
-             meant, run the tests, `git add` them, then run `prw conflicts-solved {repo} {number}`. If the code does not \
-             say which side wins, run `prw conflicts-call {repo} {number} \"<why>\"`.",
+             meant, run the tests, `git add` them, then run `ticket-workflow conflicts-solved {repo} {number}`. If the code does not \
+             say which side wins, run `ticket-workflow conflicts-call {repo} {number} \"<why>\"`.",
             files.join(", ")
         )
     }

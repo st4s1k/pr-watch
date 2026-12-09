@@ -26,18 +26,18 @@ other check, no other PR. Below, `$REPO` and `$PR` are the repo name and the PR 
 4. `git add` each file you changed (`git rm` one that is deleted). Stage nothing else.
 5. Write a short note for the PR (what failed, what you changed, in plain words, by the writing-std skill; PR Watch adds the AI note, so write none) into a file in
    your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused),
-   then run `prw check-staged $REPO $PR --note <file>`. PR Watch keeps the fix as staged, the
+   then run `ticket-workflow check-staged $REPO $PR --note <file>`. PR Watch keeps the fix as staged, the
    review reads it, and PR Watch pushes. Its answer `fix staged: your job is done`: stop.
 
 ## When it is not yours to fix
 
 If the cause is outside this checkout (the CI runner, a secret or a setting, another repo, a service that is down),
-do not guess: run `prw check-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch asks your user.
+do not guess: run `ticket-workflow check-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch asks your user.
 
 ## Never
 
 A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git checkout` of another branch; `gh run rerun`
 (PR Watch ran it already); a PR comment; a Jira write. Your list is fixed at your start: reads, git's reads, `git add`,
-`git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), `gh pr view`, `gh pr checks` and `gh run view`, the repo's build and test commands, `prw` with
+`git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), `gh pr view`, `gh pr checks` and `gh run view`, the repo's build and test commands, `ticket-workflow` with
 `check-staged` and `check-call` only. What is not on it is refused, and nobody is there to answer.
-Never end a turn to wait for PR Watch: say your result with your `prw` word and end the turn.
+Never end a turn to wait for PR Watch: say your result with your `ticket-workflow` word and end the turn.

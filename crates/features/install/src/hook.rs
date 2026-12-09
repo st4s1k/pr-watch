@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use prw_core::claude::{self, ClaudeSettings};
+use prw_core::session::{start, Tool};
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 
@@ -56,7 +57,7 @@ impl<'a> Hook<'a> {
     }
 
     fn command(&self) -> Result<String, HookError> {
-        let exe = std::env::current_exe().map_err(HookError::OwnPlace)?;
+        let exe = start::tool(Tool::TicketWorkflow).map_err(HookError::OwnPlace)?;
         let folder = if self.is_own() {
             String::new()
         } else {
@@ -71,7 +72,10 @@ impl<'a> Hook<'a> {
     fn ours(hook: &Value) -> bool {
         let line = hook["command"].as_str().unwrap_or("").to_lowercase();
         line.contains(MARK)
-            && (line.contains("prw") || line.contains("pr-watch") || line.contains("pr watch"))
+            && (line.contains("prw")
+                || line.contains("pr-watch")
+                || line.contains("pr watch")
+                || line.contains("ticket-workflow"))
     }
 
     fn found(settings: &Value, event: &str) -> Vec<Value> {
@@ -195,3 +199,7 @@ impl<'a> Hook<'a> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/hook.rs"]
+mod tests;

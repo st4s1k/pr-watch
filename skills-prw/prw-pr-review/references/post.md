@@ -54,9 +54,9 @@ mechanism still goes in `WORK.md` — but every fact it states is linked where i
 | The claim rests on | Link to |
 |---|---|
 | code in this repo | a permalink at the reviewed head sha: `https://<host>/<org>/<repo>/blob/<sha>/<path>#L<a>-L<b>` (never a branch name — it moves) |
-| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read; for a reference repo, `prw read refs permalink <repo> <path> <line>` |
+| code in another repo (platform library, sibling service) | a permalink at that repo's commit you read; for a reference repo, `pr-watch read refs permalink <repo> <path> <line>` |
 | the ticket or story | the Jira issue URL, naming the AC ("AC 4") |
-| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line (`prw read refs permalink`) |
+| an architecture decision or doc | the ADR / doc file permalink in the architecture repo, with the line (`pr-watch read refs permalink`) |
 | a CI failure or log | the job run URL (and the step) |
 | an earlier decision or review thread | the PR comment URL (`#discussion_r<id>` / `#issuecomment-<id>`) |
 | something you ran (test, mutation, promtool, SQL) | the exact command and its result line, in one code span, and the tool version |
@@ -104,11 +104,11 @@ Post the verdict without being asked. The opening `REQUEST_CHANGES` is a **merge
 opinion about the code: it stops the PR being merged out from under a review that is still running,
 which is the failure the top of this file is about. It is what buys the time to be thorough.
 
-**Before reading the diff**, the PR must be claimed and locked. On someone else's PR, PR Watch claims the PR and posts the lock before starting the session, and gives `head:`, `lock:` and the rest in your opening prompt so you start at step 2 with `prw review heartbeat`. If the prompt did not lock it (or for a manual pass), call `start-pass` — it is idempotent for the same session and head:
+**Before reading the diff**, the PR must be claimed and locked. On someone else's PR, PR Watch claims the PR and posts the lock before starting the session, and gives `head:`, `lock:` and the rest in your opening prompt so you start at step 2 with `pr-watch review heartbeat`. If the prompt did not lock it (or for a manual pass), call `start-pass` — it is idempotent for the same session and head:
 
 <!-- one plain command per Bash call -->
 ```bash
-prw review start-pass <repo> <pr>
+pr-watch review start-pass <repo> <pr>
 ```
 
 It prints `head:` (the whole value, for `end-pass`), `base:`, `author:`, `lock:` (the lock review's id), `review
@@ -127,7 +127,7 @@ and PR Watch refreshes a live lock about every minute by itself:
 
 <!-- one plain command per Bash call -->
 ```bash
-prw review heartbeat <repo> <pr> --step 3 --detail 'reading the code, 9 of 19 files'
+pr-watch review heartbeat <repo> <pr> --step 3 --detail 'reading the code, 9 of 19 files'
 ```
 
 The steps are 1 Lock (done by `start-pass`), 2 Ticket (skipped when there is no ticket to read: start at 3), 3 Code,
@@ -162,11 +162,11 @@ thinking for the author, for transparency". The lock shows, in one closed fold u
 set itself, the broad search it made and what it did not check. Write them as you go, one plain command per call:
 
 ```bash
-prw review ask <repo> <pr> '<source: AC 1, ticket Logs, the change>' '<question>'
-prw review answer <repo> <pr> <n> yes '<one line: what decided it>'
-prw review answer <repo> <pr> <n> no '<one line: what decided it>' <comment link>
-prw review searched <repo> <pr> <files> <lines> <found> ['<earlier comments, one line>']
-prw review limit <repo> <pr> '<what was not checked>'
+pr-watch review ask <repo> <pr> '<source: AC 1, ticket Logs, the change>' '<question>'
+pr-watch review answer <repo> <pr> <n> yes '<one line: what decided it>'
+pr-watch review answer <repo> <pr> <n> no '<one line: what decided it>' <comment link>
+pr-watch review searched <repo> <pr> <files> <lines> <found> ['<earlier comments, one line>']
+pr-watch review limit <repo> <pr> '<what was not checked>'
 ```
 
 Never a finding's text beyond the one line that says what decided a question: it is the answer, not the comment. The
@@ -189,10 +189,10 @@ read and frees the claim.
 
 <!-- one plain command per Bash call -->
 ```bash
-prw review end-pass <repo> <pr> --head <head> --verdict approve --note <note-file>
+pr-watch review end-pass <repo> <pr> --head <head> --verdict approve --note <note-file>
 ```
 
-A merge order is said before `end-pass`, once: `prw merge-after <repo> <pr> <KEY>` puts "Merge after <KEY>" on the
+A merge order is said before `end-pass`, once: `pr-watch merge-after <repo> <pr> <KEY>` puts "Merge after <KEY>" on the
 card until that ticket is deployed, and the note carries the same line (`references/triage.md`).
 
 `<head>` is always the one `start-pass` printed: `end-pass` refuses another head, and a push during the pass gets its
@@ -204,7 +204,7 @@ A pass that ran to its end marks, also when it found nothing new since the last 
 asks nothing): end it as usual, with its verdict line and note; the mark moves, so what you read is no longer news.
 `end-pass` refuses `--no-mark` with a verdict or a note, and a PR merged or closed by then needs none: it sees it. A
 post GitHub refuses or does not answer in time is exit 1 and one line, marks nothing and frees the claim; the lock
-that stays comes off with its final body at PR Watch's next check (`prw review tidy`). Why: a pass at a head
+that stays comes off with its final body at PR Watch's next check (`pr-watch review tidy`). Why: a pass at a head
 already reviewed took the record for a duplicate and ended with `--no-mark`; its mark stayed before the reply it
 read, and the card sat in Your turn with Review now, waiting on nothing.
 
@@ -220,7 +220,7 @@ in PR Watch's Settings, per repo and author, most specific wins). Keep to them:
   the triage text, with no separate note.
 - **Not reviewed**: `start-pass` refuses unless it has `--full` (a Review now): then it runs as Comments only.
 `end-pass` refuses a verdict the level forbids (nothing done): run it again with `--verdict comment`.
-Another reviewer's open question goes under **Other reviewers**, by its link from `prw review threads`. It is theirs and holds no approval, but the note's first line then has no "Nothing outstanding.". A line whose linked threads are all resolved is left out.
+Another reviewer's open question goes under **Other reviewers**, by its link from `pr-watch review threads`. It is theirs and holds no approval, but the note's first line then has no "Nothing outstanding.". A line whose linked threads are all resolved is left out.
 Why: the maintainer, after a pass approved a PR of another team's developer in a shared repo: "I can't approve
 their PRs ... pr watch can still review them, so we need to be able to configure what actions are possible per
 person, or list of people"; then "I want automatic approval to be togglable, off by default"; and on Comments
@@ -229,11 +229,11 @@ only: "it still should lock because it is in the process of review, I don't want
 What GitHub does that you must plan for:
 
 - A submitted review **cannot be deleted**, and a `COMMENT` review with an inline comment must keep a body or one
-  comment, so it cannot be blanked either: the round's review is folded away (`prw review hide`), not deleted.
+  comment, so it cannot be blanked either: the round's review is folded away (`pr-watch review hide`), not deleted.
 - A `COMMENT` review posted with an **empty body** disappears on its own once its last inline comment is gone, so
   post finding reviews with `"body": ""`.
-- An inline comment of yours is edited with `prw review edit <repo> <pr> <comment-id> <file>`: the file holds the new
-  body as plain text, and the id is the digits after `discussion_r` in the comment's link (`prw review threads` prints
+- An inline comment of yours is edited with `pr-watch review edit <repo> <pr> <comment-id> <file>`: the file holds the new
+  body as plain text, and the id is the digits after `discussion_r` in the comment's link (`pr-watch review threads` prints
   it). Only your own comment is edited.
 - **Dismissing the lock also drops an earlier approval of yours.** The dismissed review becomes your latest, so
   `reviewDecision` goes `APPROVED` -> `REVIEW_REQUIRED`. `end-pass` knows it: on a PR approved at the same head
@@ -251,7 +251,7 @@ Then post the real outcome, re-checking `state` first:
   note saying nothing is wrong. If one thing is still genuinely outstanding for someone else, that one
   thing is the entire body and nothing else goes near it. A required check red for reasons the PR did not cause (a base
   scan flake) is named there too.
-- **Findings** — a `COMMENT` review carrying them (`prw review post`, below), then `end-pass` with the triage note.
+- **Findings** — a `COMMENT` review carrying them (`pr-watch review post`, below), then `end-pass` with the triage note.
   Comments inform; they do not hard-block, which is what the dismissal is for.
 
 Author and state gates still hold: never a verdict on the reviewer's own PR, never on one already merged or closed.
@@ -272,14 +272,14 @@ Why: the mark is added as the comment goes up; a review posted without it showed
 
 <!-- one plain command per Bash call -->
 ```bash
-prw review post <repo> <pr> <file>
+pr-watch review post <repo> <pr> <file>
 ```
 
 `post` sends one `COMMENT` review at the head the claim holds: never a change request, never an approval (`end-pass`
 sends the verdict). It prints how many comments went up.
 
 **An answer of exit 1 can mean a line is not in the diff**, and the whole review is rejected, nothing posted. Anchor on
-a line inside a hunk of that file at the current head. Read the hunk headers of `prw read pr <repo> <pr> diff <line>`:
+a line inside a hunk of that file at the current head. Read the hunk headers of `pr-watch read pr <repo> <pr> diff <line>`:
 `@@ -132,18 +147,14 @@` → new lines 147..160 are commentable. A file not in the diff goes in the body.
 When an amend or force-push dropped the head you review, `post` refuses and says so. Before you end the pass, copy each
 unposted comment's file, line and full text into `WORK.md` under `## Unposted`. Never name a file of your own job folder

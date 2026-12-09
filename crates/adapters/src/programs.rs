@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use prw_core::process::{self, Failed};
 use prw_core::programs::{find, Fix, Programs, SignatureFault};
+use prw_core::session::Tool;
 use prw_core::ProgramsError;
 
 const LOOK: Duration = Duration::from_secs(15);
@@ -136,8 +137,12 @@ impl Programs for HostPrograms {
         process::run(command, "docker", DOCKER_LIMIT).map(|reply| reply.out)
     }
 
-    fn prw(&self, args: &[String]) -> io::Result<Child> {
-        let mut command = Command::new(std::env::current_exe()?);
+    fn prw(&self, tool: Tool, args: &[String]) -> io::Result<Child> {
+        let bin = match prw_core::session::start::tool(tool) {
+            Ok(path) if path.is_file() => path,
+            _ => std::env::current_exe()?,
+        };
+        let mut command = Command::new(bin);
         command
             .args(args)
             .stdin(Stdio::null())

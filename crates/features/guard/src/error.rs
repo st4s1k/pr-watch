@@ -8,7 +8,7 @@ pub enum Error {
     KeptOff(String),
     #[error("{0} can write a file or run a command; leave it out")]
     DeniedOption(String),
-    #[error("{0}. Ask there with prw chat")]
+    #[error("{0}. Ask there with ticket-workflow chat")]
     ChatOnly(String),
     #[error("{0}")]
     WrongForm(String),

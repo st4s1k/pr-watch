@@ -153,7 +153,7 @@ fn a_merge_with_no_file_in_conflict_says_stop_and_keeps_nothing() {
     let mut git = MockGit::new();
     reads_the_merge(&mut git, &[]);
     let out = start(&mut w, &git).unwrap();
-    assert!(out.starts_with("PR 301 has no conflict with main now: stop with `prw review conflict-end orders 301 --none`."), "{out}");
+    assert!(out.starts_with("PR 301 has no conflict with main now: stop with `pr-watch review conflict-end orders 301 --none`."), "{out}");
     assert_eq!(
         keep::Keep::on(&w.conn)
             .note_get("conflict-files", KEY)

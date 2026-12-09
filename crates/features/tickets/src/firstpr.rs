@@ -244,7 +244,7 @@ impl FirstPr<'_> {
                 Some("pr" | "test") => {}
                 other => {
                     return Err(Error::Refused(format!(
-                        "{key} is in {}: say `prw step {key} test` first",
+                        "{key} is in {}: say `ticket-workflow step {key} test` first",
                         other.unwrap_or("no step")
                     )))
                 }

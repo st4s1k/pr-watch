@@ -22,8 +22,8 @@ Welcome has one row for each thing that is missing, with what to do:
 
 ### Its menus and keys
 
-The app is the new window (`prw window --app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
-its key. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
+The app is the new window (`ticket-workflow window --app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
+its key. Both `pr-watch` (reviews) and `ticket-workflow` (delivery and app control) ship inside the app off `PATH`, and the app adds its `bin/` folder to each session's `PATH`. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
 everything, and opening the app starts it again. If the app ends any other way, such as a crash, it opens again within a minute.
 
 A left click on the menu-bar icon opens the panel. A right click opens a menu with **Open PR Watch**, **Check Now**,
@@ -74,7 +74,7 @@ Then build the app from it with `bin/build-app.sh --link ~/Desktop/PR\ Watch.app
 - A row's button opens the right page of Settings, starts a sign-in or adds a repo.
 - The skills, Jira and the [permission rules](../reviews/README.md#permission-rules) are in Settings too.
 
-In a terminal instead: `prw install`. `prw install --check` lists what is missing and the command
+In a terminal instead (from the app's `Contents/Resources/pr-watch/bin/` or your checkout's `bin/`): `ticket-workflow install`. `ticket-workflow install --check` lists what is missing and the command
 that fixes it.
 
 ### Changing it later
@@ -91,7 +91,7 @@ A git checkout gets the same window and menu bar, built on your Mac.
 
 ### Moving from a checkout to the app
 
-Both use the same state folder, `~/.pr-watch`, so the review marks, logs and your own team presets go on. One `prw serve`
+Both use the same state folder, `~/.pr-watch`, so the review marks, logs and your own team presets go on. One `ticket-workflow serve`
 runs at a time.
 
 ## What macOS will ask
@@ -112,12 +112,12 @@ runs at a time.
 | **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
 | **A GitHub token** for every host you watch | reading PRs, posting reviews | Settings › GitHub: **Create a token ↗**, paste it, **Save** |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
-| Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `prw jira login` |
+| Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `ticket-workflow jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › GitHub names a missing one when you save.
-- `prw install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and
+- `ticket-workflow install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and
   skills as `OK`, `MISSING` or optional.
 - It prints the fix with each. Config values still copied from the example are reported as such; no fix
   points at a made-up host.
@@ -128,7 +128,7 @@ My tickets, Jira moves and worklogs use it too, besides the `jira-ticket` skill.
 **API token**; the site is `jira_site` in the config. The credentials file keeps only your email and token.
 
 1. Create a token: <https://id.atlassian.com/manage-profile/security/api-tokens>
-2. `prw jira login` asks for your email and the token, and saves them to `~/.config/jira/credentials`
+2. `ticket-workflow jira login` asks for your email and the token, and saves them to `~/.config/jira/credentials`
    (mode 600). Settings → Jira does the same.
 3. Use your **work** email. A personal address gives HTTP 401 even with a valid token.
 
@@ -153,7 +153,7 @@ release yet is never installed.
    release).
 2. Click it to read what changed: each release's notes from `changelog/vX.Y.Z.md` ([CHANGELOG.md](../../CHANGELOG.md)
    lists the releases), so two releases behind shows both. Then **Update now** (or **Cancel**).
-3. A checkout fast-forwards to that release, then merges the skills only (`prw update skills`, merged with your edits); there is no background job or app
+3. A checkout fast-forwards to that release, then merges the skills only (`ticket-workflow update skills`, merged with your edits); there is no background job or app
    step.
 4. The app instead takes the release's `.zip` and `.zip.sha256`, checks the SHA-256, swaps itself in Applications and
    restarts by itself within seconds, in the background (its window comes back only if it was open). While it installs, the dialog says
@@ -187,7 +187,7 @@ Settings › **Updates**, looks right away.
 | Files in this copy have local changes | commit or revert them (`git status`), then update |
 | This copy has commits that are not in the new release | rebase them onto the release, or `git reset` to it |
 
-**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && prw install` does the same.
+**By hand:** `git fetch --tags && git merge --ff-only v1.2.0 && bin/ticket-workflow install` does the same.
 
 How releases are made: [Development → Releases](../development/README.md#releases).
 
@@ -207,9 +207,9 @@ the Trash and quits (a checkout's Desktop app is removed instead). Your own file
 Or in a terminal:
 
 ```bash
-prw uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder and the logs
-prw uninstall --dry-run         # says what it would remove
-prw uninstall                   # also deletes config.json, the state folder and the app's logs
+ticket-workflow uninstall --keep            # stops and removes all of the above, keeps config.json, the state folder and the logs
+ticket-workflow uninstall --dry-run         # says what it would remove
+ticket-workflow uninstall                   # also deletes config.json, the state folder and the app's logs
 ```
 
 - The app dragged to the Trash without Uninstall: only its login item stays; there is no launchd job.

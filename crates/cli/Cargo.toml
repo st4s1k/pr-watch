@@ -1,0 +1,27 @@
+[package]
+name = "prw-cli"
+description = "Shared CLI adapters, hooks and words for pr-watch and ticket-workflow"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+prw-action.workspace = true
+prw-adapters.workspace = true
+prw-core.workspace = true
+prw-errors.workspace = true
+prw-guard.workspace = true
+prw-jira.workspace = true
+prw-libfile.workspace = true
+prw-pr.workspace = true
+prw-reads.workspace = true
+prw-sessions.workspace = true
+prw-settings.workspace = true
+prw-store.workspace = true
+prw-types.workspace = true
+prw-writing.workspace = true
+serde_json.workspace = true

@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 pub struct DecisionsWriting;
@@ -20,16 +20,6 @@ impl DecisionsWriting {
         out
     }
 
-    fn prw() -> Option<PathBuf> {
-        let home = PathBuf::from(std::env::var_os("HOME")?).join(".local/bin/prw");
-        Some(if Command::new("prw").arg("--help").output().is_ok() {
-            PathBuf::from("prw")
-        } else {
-            home
-        })
-        .filter(|p| p.as_os_str() == "prw" || p.is_file())
-    }
-
     pub fn flagged(root: &Path, git_dir: &Path) -> String {
         let diff = Command::new("git")
             .arg("-C")
@@ -45,9 +35,10 @@ impl DecisionsWriting {
             .output();
         let Ok(diff) = diff else { return String::new() };
         let prose = Self::added_prose(&String::from_utf8_lossy(&diff.stdout));
-        let Some(prw) = Self::prw().filter(|_| !prose.trim().is_empty()) else {
+        if prose.trim().is_empty() {
             return String::new();
-        };
+        }
+        let prw = crate::ship::prw::Prw::fallback_program();
         let file = git_dir.join("decisions-added.md");
         if std::fs::write(&file, &prose).is_err() {
             return String::new();

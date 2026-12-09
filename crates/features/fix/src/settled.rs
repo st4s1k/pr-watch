@@ -29,7 +29,7 @@ use crate::messageasks::ASK_SEEN;
 use crate::promise::Promise;
 
 const IN_HEAD: &str =
-    "its fix already in the pushed head: `prw settled <id> fixed` with nothing staged";
+    "its fix already in the pushed head: `ticket-workflow settled <id> fixed` with nothing staged";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
@@ -163,7 +163,7 @@ impl Close<'_> {
         let key = pr.to_string();
         if close.why.is_empty() && matches!(close.outcome, Outcome::NoChange | Outcome::NotMine) {
             return Err(usage(
-                "say why: prw settled <repo> <pr> <id> <outcome> \"<why>\"",
+                "say why: ticket-workflow settled <repo> <pr> <id> <outcome> \"<why>\"",
             ));
         }
         let asked: Vec<String> = if ids == "all" {
@@ -420,7 +420,7 @@ impl Of<'_, '_> {
             }
             if !Edited(self.key).is_kept(ctx.conn) {
                 return Err(refused(
-                    "the description is not edited yet: run `prw pr-edit <repo#number> --body-file <file>` (or `--title`), then prw settled <id> no-code",
+                    "the description is not edited yet: run `ticket-workflow pr-edit <repo#number> --body-file <file>` (or `--title`), then ticket-workflow settled <id> no-code",
                 ));
             }
             *edit_used = true;

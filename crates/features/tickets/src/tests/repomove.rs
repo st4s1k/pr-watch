@@ -20,13 +20,16 @@ fn detached_restart_calls_prw_sessions_restart_with_exact_args() {
     programs
         .expect_prw()
         .times(1)
-        .with(eq(vec![
-            "sessions".to_string(),
-            "restart".to_string(),
-            "PRJ-1-billing-plan".to_string(),
-            "Moved to billing.".to_string(),
-        ]))
-        .returning(|_| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no prw")));
+        .with(
+            eq(prw_core::session::Tool::TicketWorkflow),
+            eq(vec![
+                "sessions".to_string(),
+                "restart".to_string(),
+                "PRJ-1-billing-plan".to_string(),
+                "Moved to billing.".to_string(),
+            ]),
+        )
+        .returning(|_, _| Err(std::io::Error::new(std::io::ErrorKind::NotFound, "no prw")));
 
     let err = Restart::Detached
         .run(

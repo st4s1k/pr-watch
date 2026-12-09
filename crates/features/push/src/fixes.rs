@@ -242,7 +242,7 @@ impl<'a> Stage<'a> {
             return Ok(());
         }
         Err(refused(format!(
-            "{} is no worktree: `prw checkout` makes the PR's",
+            "{} is no worktree: `ticket-workflow checkout` makes the PR's",
             folder.display()
         )))
     }

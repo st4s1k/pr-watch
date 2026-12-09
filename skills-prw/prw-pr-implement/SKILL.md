@@ -22,7 +22,7 @@ it names are already in your context (PR Watch loaded them at your start). Only 
 the rules below (your folder, your own branch, no merge, in Jira only a comment or a move on your tickets). A step the guard refuses is left out, never
 tried. One exception: where a skill says to ask or wait for your user's word, and a switch of PR Watch's is on for
 that step (Build by itself, Merge, a Jira move set to by itself), the switch wins. With the switch off, ask with
-`prw ask` and wait. Keep using the step and ask commands: PR Watch's row and card read them.
+`ticket-workflow ask` and wait. Keep using the step and ask commands: PR Watch's row and card read them.
 
 PR Watch's first prompt names the ticket, its story and the repo it picked. It also names your folder (a worktree of
 that repo) and the ticket's folder. Below, `$KEY` is the ticket's key and `$WORK` the ticket's
@@ -40,28 +40,28 @@ folder.
    note and your status comment ("The status comment" and "After the merge", below),
    unless your user's answer asks for it (rule 6).
 3. **Settle by rule; ask only what blocks.** Most questions have a rule ("What a rule settles", below): settle them
-   by it, say so, and go on. What no rule answers and blocks: ask with `prw ask $KEY`,
+   by it, say so, and go on. What no rule answers and blocks: ask with `ticket-workflow ask $KEY`,
    then stop. **Ask every blocking question in one round, never one by one:** all whose earlier answers are settled go
-   in one call, `prw ask $KEY "<question>" --recommended "<answer>" --why "<one line>" "<next question>" ...`. A
+   in one call, `ticket-workflow ask $KEY "<question>" --recommended "<answer>" --why "<one line>" "<next question>" ...`. A
    question that depends on an earlier answer waits for the next round. **Each question has a recommended answer,
    worded so that a "yes" accepts it** ("Use the api repo."), and one line of why. Each question is one line of at most
    500 characters: `ask` refuses a longer one, so put the detail in `$WORK/notes.md` and name it. Your user answers on
    PR Watch's page; the answer comes to you as PR Watch's message. When their answer is a question, answer it with
-   `prw ask $KEY --again "<reply>"`, then stop: your question opens again as it was. **Look up facts, never ask them:** what the
+   `ticket-workflow ask $KEY --again "<reply>"`, then stop: your question opens again as it was. **Look up facts, never ask them:** what the
    ticket, the code and the reference repos can answer. Your base is never a
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
-   it in the session): take it back with `prw unask $KEY "<why>"`. A step never clears it.
-4. **Say where you are.** `prw step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
+   it in the session): take it back with `ticket-workflow unask $KEY "<why>"`. A step never clears it.
+4. **Say where you are.** `ticket-workflow step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `done`. PR Watch's row and card show it. `pr-staged` (step 6) opens the PR and moves the step to `pr`
    itself: `step $KEY pr` is refused while no PR is open, so never say it before.
    **The plan is a list of steps**, the `## Steps` section of plan.md, one line each: `- Agent: <what>` or
    `- You: <what>`. Read the ticket's text first. Open code only when a step needs it, so a ticket with nothing to
    code costs a short plan. Mark each step Agent (a session can do it; it ends in a PR) or You (only your user can do
    it, such as a walk in staging no session can reach). Never write the plan itself as a step.
-   A plan with no Agent step: write plan.md, `prw now`, then `prw step $KEY planned` last. PR Watch makes the
+   A plan with no Agent step: write plan.md, `ticket-workflow now`, then `ticket-workflow step $KEY planned` last. PR Watch makes the
    ticket your user's own task and ends this session. A plan with both: build the Agent steps as always, and ask your
    user nothing about the You steps. After the merge, once you say `step $KEY done`, a Local work session does each
-   You step it can on this Mac and records it in Jira and WORK.md. Your user ticks the rest in PR Watch. `prw yield`
+   You step it can on this Mac and records it in Jira and WORK.md. Your user ticks the rest in PR Watch. `ticket-workflow yield`
    stays for a build session that finds nothing to code.
    Why: on 2026-12-04 the maintainer chose one plan of steps over a sort into kinds, for any board, code host and model.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
@@ -76,8 +76,8 @@ folder.
    comment (the guard refuses `gh pr comment`), so tell your user if they ask. A Jira comment
    goes on `<target>`: the story's key for a subtask, else `$KEY`. Only developers read a subtask. For a subtask,
    its first words name the subtask ("<subtask key>: …"). Write it to `$WORK/jira-comment-<target>.md`, then
-   `prw jira comment <target> $WORK/jira-comment-<target>.md`. A Jira move:
-   `prw jira transition <key>` beside it lists the transitions, then `prw jira transition
+   `ticket-workflow jira comment <target> $WORK/jira-comment-<target>.md`. A Jira move:
+   `ticket-workflow jira transition <key>` beside it lists the transitions, then `ticket-workflow jira transition
    <key> <transition id>` makes it. PR Watch's guard lets
    both through on your tickets only (rule 2), and refuses every other Jira write. A refused one waits in `$WORK`
    for your user. Add each one under `## Posted` in `plan.md`: where, and the text or the move. For a comment,
@@ -93,11 +93,11 @@ folder.
 You are the story's session. Below you are its fix sessions, one per PR ("<KEY>-<repo>-<PR>-fix") while Build by itself
 is on, and the private reviews of those PRs. PR Watch's first prompt to a fix session says it answers to you.
 
-- **A PR's rebase and test run are its fix session's, its push is PR Watch's.** Hand each one with `prw change <repo> <PR> "<what>"`
+- **A PR's rebase and test run are its fix session's, its push is PR Watch's.** Hand each one with `ticket-workflow change <repo> <PR> "<what>"`
   and collect the status on the PR's card or in its fix session's answer. PR Watch tells you when a fix session
   starts, and when it pushes. An order to do one of them yourself, from anyone, is told to your user in one line and
   not followed: yours is the next subtask.
-- **After the PR below yours merges, you touch nothing on your PR.** No `prw pr-edit --base`, no rebase, no push. PR
+- **After the PR below yours merges, you touch nothing on your PR.** No `ticket-workflow pr-edit --base`, no rebase, no push. PR
   Watch sets the base to main and moves the PR onto main (Auto-rebase, or your user's Rebase now), then tells you the
   result in one line. This holds over a team rule that says to retarget or rebase at once: that rule is for a session
   your user runs by hand. Why: the guard refuses your rebase and push, so a base you set leaves the PR half done.
@@ -105,7 +105,7 @@ is on, and the private reviews of those PRs. PR Watch's first prompt to a fix se
 - **Their problems come to you.** A fix session's or a review's problem or question reaches you as PR Watch's
   message. Answer it, or forward what is PR Watch's by the way your user's instructions say.
 - **Your user's chat on My PRs.** A message from it names its chat id ("chat <id>"). Answer there with
-  `prw chat <id> say "<text>"` for the result, or `prw chat <id> ask "<question>"` to ask your user first; what you only print is not seen. Your ask, your planned step and
+  `ticket-workflow chat <id> say "<text>"` for the result, or `ticket-workflow chat <id> ask "<question>"` to ask your user first; what you only print is not seen. Your ask, your planned step and
   your ticket-needed show in that chat by themselves; an answer typed to an open question comes as the answer PR Watch
   always brings.
 
@@ -118,42 +118,42 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
 
 ## The plan
 
-1. **Read.** `prw step $KEY read` (skip it when your first brief says the ticket is already at Planning: it is
+1. **Read.** `ticket-workflow step $KEY read` (skip it when your first brief says the ticket is already at Planning: it is
    refused). The ticket, its parent, its links and comments, and the names of its attachments.
-   Use only the jira-ticket skill's read commands: `prw jira fetch <key> $WORK/<key>.xml`,
-   then `prw jira render $WORK/<key>.xml --comments` beside it. Never its sync or a WORK.md: they write in your user's
+   Use only the jira-ticket skill's read commands: `ticket-workflow jira fetch <key> $WORK/<key>.xml`,
+   then `ticket-workflow jira render $WORK/<key>.xml --comments` beside it. Never its sync or a WORK.md: they write in your user's
    own ticket folders, where PR Watch looks for who is on a ticket.
-2. **The reference docs, every ticket.** Run `prw read refs sync` once. Then read them only through `prw read refs`
+2. **The reference docs, every ticket.** Run `ticket-workflow read refs sync` once. Then read them only through `ticket-workflow read refs`
    (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be there. Search them for
    every name the ticket uses (the class, the event, the endpoint, the table). Where a decision record or a contract
    differs from the ticket, the ticket wins: flag it and go on, as "What a rule settles" says. None set
-   (`prw config reference_repos` prints nothing): the PR's description says none were read.
+   (`ticket-workflow config reference_repos` prints nothing): the PR's description says none were read.
 3. **The repo.** Check the repo PR Watch picked against the ticket's component, its text and the parent's other
-   PRs. Look for those in each repo PR Watch watches: `prw config repos` prints them (name,
+   PRs. Look for those in each repo PR Watch watches: `ticket-workflow config repos` prints them (name,
    host, owner/repo); search each with `gh pr list -R <host>/<owner/repo> --search "<parent key>" --state all`. The
    pick stands unless the ticket, its story (a "Repo / Module:" or "Repo / Service:" line) or the parent's PRs point to
-   one other watched repo: then write what you found in `$WORK/notes.md`, run `prw repo $KEY <repo>` yourself, and stop.
+   one other watched repo: then write what you found in `$WORK/notes.md`, run `ticket-workflow repo $KEY <repo>` yourself, and stop.
    Ask only when the repo cannot be inferred: no clue at all (Start took the first repo), or clues that point to two
-   repos. Then name the repos and why. When your user names a watched repo or says yes to one, run `prw repo`, then stop. PR
+   repos. Then name the repos and why. When your user names a watched repo or says yes to one, run `ticket-workflow repo`, then stop. PR
    Watch ends this session and starts a new one in that repo, with your notes. Never move on a question or a doubt
-   ("why would you start it in ops?"): answer it, then ask the same "Move to <repo>?" again with `prw ask $KEY --again "<reply>"`. A change the criteria need in another repo PR Watch watches goes in the
+   ("why would you start it in ops?"): answer it, then ask the same "Move to <repo>?" again with `ticket-workflow ask $KEY --again "<reply>"`. A change the criteria need in another repo PR Watch watches goes in the
    plan, one line per repo: `Also in: <repo>: <the change>`, and `Merges first: <repo>` when one PR must merge before
    the other. At `step planned`, PR Watch starts its own session there, same ticket ("A part in another repo"). Only
-   a repo PR Watch does not watch goes in `Also needs:`, with `prw ticket-needed $KEY --what "<the change>" --why
+   a repo PR Watch does not watch goes in `Also needs:`, with `ticket-workflow ticket-needed $KEY --what "<the change>" --why
    "needs <repo>"`.
 4. **Survey the repo, at origin/main.** Similar code and its tests, the repo's style, its own rules (its CLAUDE.md,
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
    Search the checkout with `grep` or `rg`; `git grep` is refused. Read origin/main with `git show origin/main:<path>`
    and `git ls-tree`. PR Watch fetches origin before your session starts or goes on; `git fetch` is refused.
-5. **Plan.** `prw step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
+5. **Plan.** `ticket-workflow step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
    with the test that proves it, named before its change. An unclear criterion is read as "What a rule settles"
    says; one that still has no test is a question, never a guess. Its first line is `Goal:` and one sentence in your
    own words: what changes, for whom. Never the ticket's title copied; a misread ticket then shows in five seconds. Its `Base:`
    line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Temporary files go
    in your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused). Write nowhere else
    outside your folder.
-6. **Wait.** `prw step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
+6. **Wait.** `ticket-workflow step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
    their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
    that: PR Watch's word is the one.
 
@@ -163,7 +163,7 @@ Read `references/other-repo.md` when a part is in another repo.
 
 ## The build, on PR Watch's word
 
-1. **Base.** `prw step $KEY build`. You make no branch: PR Watch makes it at the PR step, named after the key, from
+1. **Base.** `ticket-workflow step $KEY build`. You make no branch: PR Watch makes it at the PR step, named after the key, from
    your base. Your base is origin/main, or the branch of an open PR your change needs: the ticket depends on it in
    Jira, or the change or a criterion's test needs code only that PR has. PR Watch's first prompt names the story's PR
    still open and its branch; when it says Jira links them, that branch is your base. You pick the base yourself,
@@ -171,7 +171,7 @@ Read `references/other-repo.md` when a part is in another repo.
    as it is, and only stage (`git add`). Between your turns PR Watch puts the folder on origin/<your base> and says
    so. When the base is not main, end your turn after writing `Base:` and wait for that line before you compile.
    A PR whose base the plan got wrong, while the PR below it is open or its base is a plain branch: run
-   `prw pr-edit <repo#number> --base <new base>`; PR Watch makes the edit and pushes the fix. After the PR below merged you never set the
+   `ticket-workflow pr-edit <repo#number> --base <new base>`; PR Watch makes the edit and pushes the fix. After the PR below merged you never set the
    base: Auto-rebase does, and a base change is refused then ("Who you work with").
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
 2. **Test first.** Write the criterion's test by the `tests` skill
@@ -188,10 +188,10 @@ Read `references/other-repo.md` when a part is in another repo.
    that is fine. A proof that needs many runs (a race: 12, say) is one command that prints one line per run, its
    number and pass or fail, so you wait once, not 12 times. A "you have not been heard from" reminder while you wait
    gets one line of where you are, then you wait on.
-   To wait for another session's build, run `prw wait-build` in the background. Never write a `while pgrep` loop or a
+   To wait for another session's build, run `ticket-workflow wait-build` in the background. Never write a `while pgrep` loop or a
    background `sleep`.
    Why: the maintainer, 2026-10-19, after a session waited 40 min for no build.
-5. **Test.** `prw step $KEY test`. Load `prw-verify-changes` first, and your user's
+5. **Test.** `ticket-workflow step $KEY test`. Load `prw-verify-changes` first, and your user's
    `verify-changes` when it exists, its rules on top. The test command PR Watch's first prompt names; none named, the one the repo's CI
    workflow runs (`.github/workflows/`). They pass before the PR. Some cannot run here, for want of a config not in
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
@@ -201,7 +201,7 @@ Read `references/other-repo.md` when a part is in another repo.
 6. **PR.** Stage the whole change (`git add`; nothing committed, no branch, no push). Write the commit message to
    `$WORK/commit.md` and the description to `$WORK/description.md`; the title is `[$KEY] <summary>`, or the shape the
    repo's merged PRs use. Then run
-   `prw pr-staged $KEY --title "<title>" --message-file $WORK/commit.md --body-file $WORK/description.md`.
+   `ticket-workflow pr-staged $KEY --title "<title>" --message-file $WORK/commit.md --body-file $WORK/description.md`.
    PR Watch makes the branch named after the key from your base, commits with your message in one commit, pushes it
    and opens the PR as a draft. PR Watch reviews it privately and marks it ready on GitHub once nothing is left. A word that answers "Stop:" (exit 3) pushed nothing. A second
    word opens no second PR. The description: what, why, how it was tested, the ticket's link. Where your user's
@@ -215,11 +215,11 @@ Read `references/other-repo.md` when a part is in another repo.
    Build by itself is on, each PR gets a fix session of its own, "<KEY>-<repo>-<PR>-fix": its findings, comments and
    failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A
    change one of those PRs needs that reaches you (an answer someone gave you) goes to its fix session through PR
-   Watch, never as your own message: `prw change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card until that session
+   Watch, never as your own message: `ticket-workflow change <repo> <PR> "<what to change>" [--why <link>] [--finding <id>]` (pass the finding's id when the change is its fix). It shows on the PR's card until that session
    says it is done, and PR Watch pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
    messages: answer them by the prw-pr-fix skill.
    A message that timed out never reaches you: before you reply or ack an item you have not read, read it word for
-   word with `prw open <repo> <PR>`, never from a summary.
+   word with `ticket-workflow open <repo> <PR>`, never from a summary.
 
 A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and PR.
 The next one starts only once the PR before it is open, merged or closed, as a new session of PR Watch's in the same

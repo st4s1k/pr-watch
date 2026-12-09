@@ -29,7 +29,14 @@ fn sources(dir: &Path, found: &mut Vec<String>) {
 fn every_setting_is_read_by_code_outside_settings_and_pages() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut code = Vec::new();
-    for part in ["core", "features", "host", "prw"] {
+    for part in [
+        "core",
+        "features",
+        "host",
+        "cli",
+        "pr-watch",
+        "ticket-workflow",
+    ] {
         sources(&root.join(part), &mut code);
     }
     let code = code.join("\n");

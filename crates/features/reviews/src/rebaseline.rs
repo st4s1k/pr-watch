@@ -94,7 +94,7 @@ impl<'a> RebaseLine<'a> {
 
     fn moved(repo: &Repo, number: prw_types::PrNumber, locked: &str, now: &str) -> String {
         format!(
-            "the head moved to {now}: stop reading and end this pass now with `prw review end-pass {} {number} \
+            "the head moved to {now}: stop reading and end this pass now with `pr-watch review end-pass {} {number} \
              --head {locked} --no-mark`; the next pass reads the new head\n",
             repo.name
         )

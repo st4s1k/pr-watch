@@ -15,7 +15,9 @@ fn every_button_has_a_word_or_a_reason() {
         let word = button.as_str();
         if !own.contains(&word) {
             assert!(
-                steer.call.starts_with(&format!("`prw press {word}")),
+                steer
+                    .call
+                    .starts_with(&format!("`ticket-workflow press {word}")),
                 "{word}: {}",
                 steer.call
             );
@@ -37,7 +39,7 @@ fn every_ticket_press_has_a_word_or_a_reason() {
     let presses = rows
         .iter()
         .filter(|(word, said)| {
-            let press = format!("`prw press {} <KEY>", word.as_str());
+            let press = format!("`ticket-workflow press {} <KEY>", word.as_str());
             said.expect("a row").call.starts_with(&press)
         })
         .count();
@@ -54,6 +56,8 @@ fn every_ticket_press_has_a_word_or_a_reason() {
 fn the_lines_name_each_word_once() {
     let lines = Steer::lines();
     assert_eq!(lines.lines().count(), 35);
-    assert!(lines.lines().all(|line| line.starts_with("- `prw ")));
+    assert!(lines
+        .lines()
+        .all(|line| line.starts_with("- `ticket-workflow ")));
     assert!(!lines.contains("reveal-log"));
 }

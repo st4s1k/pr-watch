@@ -64,7 +64,7 @@ fn looks_older_than_12_hours_do_not_count() {
 #[test]
 fn the_judge_is_told_the_sign_and_the_one_word_to_read() {
     let said = Judge::prompt(&session(), Sign::Looping);
-    assert!(said.contains("prw watch log fix-1"), "{said}");
+    assert!(said.contains("ticket-workflow watch log fix-1"), "{said}");
     assert!(said.contains(Sign::Looping.says()), "{said}");
 }
 
@@ -112,7 +112,7 @@ fn the_judge_of_a_key_is_told_its_state_the_read_and_its_moves() {
         KEY,
         "Fixing",
         "no fix session lives",
-        "prw watch log orders#167",
+        "ticket-workflow watch log orders#167",
         "note",
         "unblock",
         "give-up-rebase",
@@ -161,7 +161,7 @@ fn the_log_of_a_key_prints_its_state_last_moves_and_the_read() {
         "your_turn -> fixing",
         "two findings",
         "The read found: no fix session lives",
-        "prw watch give-up-rebase orders#167",
+        "ticket-workflow watch give-up-rebase orders#167",
     ] {
         assert!(text.contains(part), "{part}: {text}");
     }

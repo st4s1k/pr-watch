@@ -136,13 +136,13 @@ fn prw_runs_this_program_again_with_the_words_it_is_given() {
     let words = |args: &[&str]| {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         HostPrograms
-            .prw(&args)
+            .prw(prw_core::session::Tool::TicketWorkflow, &args)
             .expect("started")
             .wait()
             .expect("ended")
             .success()
     };
-    assert!(words(&["--list"]));
+    assert!(words(&["--help"]));
     assert!(!words(&["--no-such-word"]));
 }
 

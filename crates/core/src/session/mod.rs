@@ -12,6 +12,6 @@ mod termscreen;
 pub use attached::Attached;
 pub use clienterror::ClientError;
 pub use enverror::EnvError;
-pub use kind::Kind;
+pub use kind::{Kind, Tool};
 pub use starterror::StartError;
 pub use termscreen::TermScreen;

@@ -109,7 +109,7 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
             function(|text: &str| {
                 text.contains("No, it is not nullable")
                     && text.contains(LINK)
-                    && text.contains("prw decided PRJ-2121 q1")
+                    && text.contains("ticket-workflow decided PRJ-2121 q1")
             }),
         )
         .returning(|_, _| Ok(()));

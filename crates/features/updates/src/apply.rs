@@ -6,6 +6,7 @@ use prw_core::here::{self, Here};
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
+use prw_core::session::Tool;
 use prw_core::{log, HostError};
 use prw_errors::Report;
 use prw_types::clock;
@@ -240,7 +241,11 @@ impl Apply<'_> {
             "--state-dir".to_string(),
             self.state_dir.to_string_lossy().into_owned(),
         ];
-        match self.programs.prw(&args).and_then(|mut child| child.wait()) {
+        match self
+            .programs
+            .prw(Tool::TicketWorkflow, &args)
+            .and_then(|mut child| child.wait())
+        {
             Ok(done) if done.success() => format!("skills: merged by {release}"),
             Ok(done) => format!("skills: not merged by {release} ({done})"),
             Err(why) => format!("skills: not merged by {release} ({why})"),

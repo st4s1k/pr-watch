@@ -1022,7 +1022,7 @@ mod own_and_give_back {
             .withf(|_, prompt, _| {
                 prompt.contains("ABC-101")
                     && prompt.contains("#206")
-                    && prompt.contains("prw claim-ticket ABC-101")
+                    && prompt.contains("ticket-workflow claim-ticket ABC-101")
             })
             .returning(|_, _, _| Ok("SENT".into()));
         let notifier = MockNotifier::new();
@@ -1229,7 +1229,7 @@ mod own_and_give_back {
             .withf(|_, prompt, _| {
                 prompt.contains("ABC-101")
                     && prompt.contains("#206")
-                    && prompt.contains("prw claim-ticket ABC-101")
+                    && prompt.contains("ticket-workflow claim-ticket ABC-101")
             })
             .returning(|_, _, _| Ok("SENT".into()));
         let notifier = MockNotifier::new();

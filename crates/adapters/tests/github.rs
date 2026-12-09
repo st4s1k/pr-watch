@@ -35,6 +35,21 @@ pub(crate) mod github_owner {
     }
 
     #[test]
+    fn a_gh_call_writes_one_span() {
+        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "7001\n"}]));
+        let github = GhCli::find().expect("the fake gh");
+        let state = prw_types::statedir::StateDir::new(s.state());
+        let (wrote, lines) = prw_core::spans::Spans::caught(&state, || {
+            github.comment(&repo(), prw_types::PrNumber::new(167), "the words")
+        });
+        assert_eq!(wrote, Wrote::Done("7001".into()), "{lines:?}");
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["span"], "github.call");
+        assert_eq!(lines[0]["what"], "api comments");
+        assert_eq!(lines[0]["ok"], true);
+    }
+
+    #[test]
     fn a_reply_in_a_thread_is_one_graphql_mutation_with_the_footer() {
         let s = testkit::Sandbox::answering(&json!([{"args": ["api", "graphql"], "stdout": "{}"}]));
         let github = GhCli::find().expect("the fake gh");

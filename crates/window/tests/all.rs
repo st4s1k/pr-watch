@@ -49,6 +49,7 @@ mod errors;
 mod fields;
 mod folds;
 mod frame;
+mod frames;
 mod history;
 mod holdconditions;
 mod icon;

@@ -1,5 +1,5 @@
-use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -26,7 +26,7 @@ pub struct Worktree<'a> {
     pub state_dir: &'a StateDir,
     pub pr: &'a PrKey,
     pub git: &'a dyn Git,
-    pub branches: &'a dyn Branches,
+    pub branches: &'a dyn GitHost,
 }
 
 impl Worktree<'_> {

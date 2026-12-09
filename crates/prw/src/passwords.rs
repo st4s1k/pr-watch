@@ -31,13 +31,13 @@ impl PassWords<'_> {
         Ok(SessionWords::new(
             self.app.state_dir(),
             adapters.host_or().map_err(refused)?,
-            adapters.writes_or().map_err(refused)?,
-            adapters.branches_or().map_err(refused)?,
+            adapters.host_or().map_err(refused)?,
+            adapters.host_or().map_err(refused)?,
             git,
             adapters.programs(),
             close,
         )
-        .with_account(adapters.account()))
+        .with_account(adapters.host()))
     }
 
     fn end<'g>(&'g self, close: &'g Close<'g>) -> Result<EndPass<'g>, Failure> {
@@ -45,19 +45,19 @@ impl PassWords<'_> {
         Ok(EndPass::new(
             self.app.state_dir(),
             adapters.host_or().map_err(refused)?,
-            adapters.writes_or().map_err(refused)?,
+            adapters.host_or().map_err(refused)?,
             adapters.programs(),
             close,
         )
-        .with_account(adapters.account()))
+        .with_account(adapters.host()))
     }
 
     fn short_post<'g>(&'g self, close: &'g Close<'g>) -> ShortPost<'g> {
         let adapters = self.app.adapters();
         ShortPost::of(
             self.app.state_dir(),
-            adapters.account(),
-            adapters.writes(),
+            adapters.host(),
+            adapters.host(),
             close,
         )
     }
@@ -155,7 +155,7 @@ impl PassWords<'_> {
             }
             PassMove::ConflictStart => {
                 let git = adapters.git_or().map_err(refused)?;
-                let branches = adapters.branches_or().map_err(refused)?;
+                let branches = adapters.host_or().map_err(refused)?;
                 ConflictPass::of(state_dir, git, branches).start(ctx, repo, pr, id)
             }
             PassMove::ConflictEnd => {

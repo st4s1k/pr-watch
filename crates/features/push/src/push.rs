@@ -13,13 +13,10 @@ use crate::settleword::{SessionsHear, SettleWord};
 use crate::treeread::TreeRead;
 use crate::yourcall::YourCall;
 use crate::Error;
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::git::{said, Git};
 use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
@@ -36,7 +33,7 @@ use prw_types::settings::Repo;
 
 pub struct Push<'a> {
     pub(crate) git: &'a dyn Git,
-    pub(crate) branches: &'a dyn Branches,
+    pub(crate) branches: &'a dyn GitHost,
     pub(crate) post: Post<'a>,
     pub(crate) sessions: &'a dyn Sessions,
     pub(crate) programs: &'a dyn Programs,
@@ -76,9 +73,9 @@ pub const LOST: &str = "pushlost";
 impl<'a> Push<'a> {
     pub fn of(
         git: &'a dyn Git,
-        writes: &'a dyn PrWrites,
+        writes: &'a dyn GitHost,
         reads: &'a dyn GitHost,
-        branches: &'a dyn Branches,
+        branches: &'a dyn GitHost,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
         jira: Option<&'a dyn TicketBoard>,
@@ -94,7 +91,7 @@ impl<'a> Push<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.post = self.post.with_account(account);
         self
     }

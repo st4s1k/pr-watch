@@ -1,5 +1,5 @@
-use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::table::{TableDef, Who};
 use prw_pr::engine::{Answer, Ctx};
@@ -58,7 +58,7 @@ impl YourCall<'_> {
         &self,
         ctx: &mut Ctx,
         git: &dyn Git,
-        branches: &dyn Branches,
+        branches: &dyn GitHost,
     ) -> Result<Answer, Failure> {
         let pr = PullRequest::load(ctx, self.key)?;
         let pr_key: PrKey = self.key.parse()?;

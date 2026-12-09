@@ -1,6 +1,5 @@
 use std::time::Instant;
 
-use prw_core::branches::Branches as CoreBranches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -56,7 +55,7 @@ pub struct Check<'a> {
     pub claude: &'a dyn Provider,
     pub notifier: &'a dyn Notifier,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn CoreBranches>,
+    pub branches: Option<&'a dyn GitHost>,
     pub reads: Option<&'a dyn GitHost>,
     pub now: i64,
 }

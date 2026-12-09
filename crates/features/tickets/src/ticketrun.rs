@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use prw_core::branches::Branches;
 use prw_core::check::{AutoBranch, AutoWork};
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
@@ -51,7 +50,7 @@ pub struct TicketRun<'a> {
     pub notifier: &'a dyn Notifier,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
     pub reads: Option<&'a dyn GitHost>,
 }
 

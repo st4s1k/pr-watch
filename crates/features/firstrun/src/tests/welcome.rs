@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use super::Missing;
 use mockall::predicate::eq;
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::programs::{Fix, MockPrograms};
 use prw_core::ticketboard::MockTicketBoard;
 use prw_install::check::{Item, State};
@@ -189,8 +189,8 @@ fn needed_tools_found() -> MockPrograms {
     programs
 }
 
-fn signed_out(unreachable: bool) -> MockAccount {
-    let mut account = MockAccount::new();
+fn signed_out(unreachable: bool) -> MockGitHost {
+    let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| false);
     account
         .expect_unreachable()
@@ -202,7 +202,7 @@ fn signed_out(unreachable: bool) -> MockAccount {
 #[test]
 fn a_read_checks_only_the_three_things_it_uses() {
     let state_dir = saved("three", "{}", false);
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_signed_in().times(1).returning(|_| true);
     account.expect_unreachable().times(0);
 
@@ -233,7 +233,7 @@ fn a_signed_out_account_asks_whether_github_answers() {
 #[test]
 fn a_jira_site_has_its_row_only_while_no_login_is_saved() {
     let config = r#"{"repos": [{"repo": "acme/api"}], "jira_site": "https://acme.example"}"#;
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| true);
     let programs = needed_tools_found();
 

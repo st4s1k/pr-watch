@@ -1,8 +1,6 @@
-use prw_core::branches::MockBranches;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
-use prw_core::prwrites::MockPrWrites;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
 use prw_core::table::Registry;
@@ -22,8 +20,8 @@ struct World {
     conn: Connection,
     reg: Registry,
     reads: MockGitHost,
-    writes: MockPrWrites,
-    branches: MockBranches,
+    writes: MockGitHost,
+    branches: MockGitHost,
     programs: MockPrograms,
     sessions: MockSessions,
 }
@@ -45,8 +43,8 @@ impl World {
             conn,
             reg,
             reads: MockGitHost::new(),
-            writes: MockPrWrites::new(),
-            branches: MockBranches::new(),
+            writes: MockGitHost::new(),
+            branches: MockGitHost::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),
         }
@@ -380,8 +378,8 @@ fn the_retry_after_a_release_does_not_wait_for_the_session_that_released() {
     w.running("s1");
     w.live("s1", prw_core::session::Kind::Review, "working", NOW - 5);
     w.gone_on_end();
-    let (reads, writes) = (MockGitHost::new(), MockPrWrites::new());
-    let branches = MockBranches::new();
+    let (reads, writes) = (MockGitHost::new(), MockGitHost::new());
+    let branches = MockGitHost::new();
     w.ctx(|state_dir, sessions, programs, ctx| {
         let claim = Claim::new("s1", "abc1230", "ann", NOW);
         Claim::take(ctx.conn, KEY, &claim, false).unwrap();

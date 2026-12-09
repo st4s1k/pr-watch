@@ -1,12 +1,9 @@
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
@@ -95,8 +92,8 @@ impl<'a> Press<'a> {
     pub fn with_github(
         mut self,
         reads: &'a dyn GitHost,
-        writes: &'a dyn PrWrites,
-        branches: &'a dyn Branches,
+        writes: &'a dyn GitHost,
+        branches: &'a dyn GitHost,
         git: Option<&'a dyn Git>,
     ) -> Self {
         self.start = self.start.with_github(reads, writes, branches, git);
@@ -104,7 +101,7 @@ impl<'a> Press<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.start = self.start.with_account(account);
         self
     }

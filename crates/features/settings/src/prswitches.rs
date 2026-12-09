@@ -1,4 +1,3 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_store::{keep, store};
@@ -17,7 +16,7 @@ pub struct PrSwitches<'a> {
     state_dir: &'a StateDir,
     pr: &'a PrKey,
     reads: Result<&'a dyn GitHost, &'a str>,
-    account: Option<&'a dyn Account>,
+    account: Option<&'a dyn GitHost>,
 }
 
 impl<'a> PrSwitches<'a> {
@@ -35,7 +34,7 @@ impl<'a> PrSwitches<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.account = account;
         self
     }

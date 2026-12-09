@@ -2284,7 +2284,16 @@ mod layers {
 
     #[test]
     fn no_file_names_an_old_port() {
-        let old = [concat!("Pr", "Reads")];
+        let old = [
+            concat!("Pr", "Reads"),
+            concat!("Pr", "Writes"),
+            concat!("dyn ", "Branches"),
+            concat!("dyn ", "Account"),
+            concat!("Mock", "Branches"),
+            concat!("Mock", "Account"),
+            concat!("prw_core::", "branches"),
+            concat!("prw_core::", "account"),
+        ];
         let named: Vec<String> = super::code_shape::sources()
             .into_iter()
             .filter(|(_, path, _)| path.starts_with("crates/"))
@@ -4221,7 +4230,7 @@ mod adapter_id_types {
             fields: &[("BatchItem", "key")],
         },
         PortRule {
-            file: "crates/core/src/branches.rs",
+            file: "crates/core/src/githost.rs",
             fns: &[],
             params: &["key", "repo"],
             ret_fns: &["merged_under", "merged_into"],
@@ -4245,7 +4254,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/account.rs",
+            file: "crates/core/src/githost.rs",
             fns: &["unreadable", "quick_repo"],
             params: &["repo"],
             ret_fns: &[],
@@ -4259,7 +4268,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/prwrites.rs",
+            file: "crates/core/src/githost.rs",
             fns: &[],
             params: &["repo"],
             ret_fns: &[],
@@ -4287,7 +4296,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/prwrites.rs",
+            file: "crates/core/src/githost.rs",
             fns: &["approve", "review", "merge"],
             params: &["head"],
             ret_fns: &[],
@@ -4373,7 +4382,7 @@ mod adapter_id_types {
             fields: &[("Person", "account_id")],
         },
         PortRule {
-            file: "crates/core/src/account.rs",
+            file: "crates/core/src/githost.rs",
             fns: &[],
             params: &[],
             ret_fns: &["login", "quick_login"],
@@ -4387,7 +4396,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/prwrites.rs",
+            file: "crates/core/src/githost.rs",
             fns: &["request_reviewers", "remove_reviewers"],
             params: &["logins"],
             ret_fns: &[],

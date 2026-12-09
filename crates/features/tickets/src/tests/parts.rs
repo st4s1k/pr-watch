@@ -133,8 +133,8 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
 
 #[test]
 fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
-    use prw_core::branches::MockBranches;
     use prw_core::git::MockGit;
+    use prw_core::githost::MockGitHost;
 
     let (path, dir, mut conn, _reg) = setup("begin", &["plan", "written"]);
     std::env::set_var("HOME", &path);
@@ -189,7 +189,7 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
         .times(1)
         .with(eq(clone), eq(target), eq("origin/main"))
         .returning(|_, _, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()

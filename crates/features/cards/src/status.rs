@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::table::{Owner, Registry};
 use prw_pr::picture::Picture;
 use prw_pr::pr::def;
@@ -266,7 +266,7 @@ impl<'a> Status<'a> {
     pub fn json(
         &self,
         now: i64,
-        account: Option<&dyn Account>,
+        account: Option<&dyn GitHost>,
         passed: &dyn Fn(&str) -> Vec<String>,
     ) -> Result<Value, Failure> {
         let mut cards = Card::all_in(self.conn, self.reg, self.state_dir)?;

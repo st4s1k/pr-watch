@@ -25,7 +25,7 @@ impl RepoRoutes {
                 let host = Settings::of(&shared.state_dir).github_host();
                 let listed = shared
                     .parts
-                    .account_or()
+                    .host_or()
                     .map_err(str::to_string)
                     .and_then(|gh| Seen::kept(&host, gh).map_err(|why| why.to_string()));
                 match listed {

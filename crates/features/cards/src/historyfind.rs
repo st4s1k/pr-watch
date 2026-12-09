@@ -1,11 +1,11 @@
-use prw_core::account::Account;
 use prw_core::githost::EndedPr;
+use prw_core::githost::GitHost;
 use prw_pr::read::Node;
 use prw_store::keep;
 use prw_store::store::Connection;
 use prw_types::clock;
 use prw_types::failure::Failure;
-use prw_types::prkey::{PrKey, PrNumber};
+use prw_types::prkey::PrKey;
 use prw_types::reposlug::RepoSlug;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -15,7 +15,7 @@ const LATE_LISTING: i64 = clock::DAY;
 
 pub struct HistoryFind<'a> {
     pub conn: &'a Connection,
-    pub account: &'a dyn Account,
+    pub account: &'a dyn GitHost,
     pub hosts: &'a [String],
     pub round: i64,
     pub now: i64,
@@ -87,7 +87,7 @@ impl HistoryFind<'_> {
             let Ok(slug) = pr.repo.parse::<RepoSlug>() else {
                 continue;
             };
-            let key = PrKey::from_slug(slug, PrNumber::new(pr.number)).to_string();
+            let key = PrKey::from_slug(slug, pr.number).to_string();
             let (state, day) = match &pr.merged {
                 Some(merged) => ("merged", merged.as_str()),
                 None => ("closed", pr.closed.as_str()),

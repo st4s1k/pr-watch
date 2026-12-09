@@ -1,6 +1,6 @@
 use super::Seen;
 use mockall::predicate::eq;
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::VisibleRepo;
 use serde_json::json;
 
@@ -57,7 +57,7 @@ fn the_answer_with_no_repos_key_marks_none() {
 
 #[test]
 fn the_repos_you_see_come_from_the_accounts_list() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_visible()
         .with(eq("git.example.test"))

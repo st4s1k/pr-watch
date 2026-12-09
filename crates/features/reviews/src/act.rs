@@ -1,5 +1,3 @@
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
@@ -8,7 +6,6 @@ use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
@@ -52,10 +49,10 @@ pub const NOT_STARTED: &str = "notstarted";
 
 pub struct RunParts<'a> {
     pub reads: Option<&'a dyn GitHost>,
-    pub writes: Option<&'a dyn PrWrites>,
-    pub branches: Option<&'a dyn Branches>,
+    pub writes: Option<&'a dyn GitHost>,
+    pub branches: Option<&'a dyn GitHost>,
     pub git: Option<&'a dyn Git>,
-    pub account: Option<&'a dyn Account>,
+    pub account: Option<&'a dyn GitHost>,
     pub board: Option<&'a dyn TicketBoard>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
@@ -139,7 +136,7 @@ impl Act {
     pub fn sweep_old_guard(
         round: &mut Round,
         reads: Option<&dyn GitHost>,
-        writes: Option<&dyn PrWrites>,
+        writes: Option<&dyn GitHost>,
     ) {
         if let (Some(reads), Some(writes)) = (reads, writes) {
             OldGuard::of(reads, writes).sweep(round);

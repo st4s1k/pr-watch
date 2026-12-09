@@ -49,7 +49,7 @@ said 71. The clippy reason names `app-root`, but that item added no `Clock`, and
 | Seam | Change | Files | Who builds it |
 |---|---|---|---|
 | Clock | A `Clock` trait (now, sleep), handed in. No `std::env` reads in a step. | `core/src/clock.rs`, `Ctx`, the 148 callers | Part 2 of "tested alone" does long-running types only. The rest is new. |
-| Network door | Traits for GitHub (`GitHost`, `PrWrites`, `Branches`, `Account`) and Jira (`Tracker`). | `core/src/github.rs`, `core/src/jira.rs`, `features/jira` | Parts 3 and 8. |
+| Network door | Traits for the git host (`GitHost`) and Jira (`Tracker`). | `core/src/github.rs`, `core/src/jira.rs`, `features/jira` | Parts 3 and 8. |
 | git and programs | A `Git` trait. Each stray `Command::new` becomes a typed method behind `Programs`. | `core/src/git.rs`, `core/src/programs/` | Parts 5 and 7. |
 | Sessions and notices | `Sessions`, `ClaudeLink` and `Notifier` traits. | `core/src/session/`, `features/sessions` | Parts 2 and 9. |
 | One place that builds them | `App` builds each adapter once. The runner can then call a word's code in process, over fakes. | `prw/src/app.rs`, `prw/src/*words.rs` | Part 15. |

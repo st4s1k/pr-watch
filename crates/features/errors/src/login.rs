@@ -1,4 +1,4 @@
-use prw_core::account::Account;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::login::Wrong;
 use prw_types::settings::Repo;
@@ -9,7 +9,7 @@ use crate::Report;
 pub struct Login<'a> {
     pub state_dir: &'a StateDir,
     pub repo: &'a Repo,
-    pub account: &'a dyn Account,
+    pub account: &'a dyn GitHost,
 }
 
 impl Login<'_> {

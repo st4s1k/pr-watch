@@ -120,8 +120,8 @@ fn immediate_restart_closes_and_resumes_the_session_through_its_parts() {
 
 #[test]
 fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
-    use prw_core::branches::MockBranches;
     use prw_core::git::MockGit;
+    use prw_core::githost::MockGitHost;
     use serde_json::json;
 
     let path = std::env::temp_dir().join(format!("prw-repomove-run-{}", std::process::id()));
@@ -185,7 +185,7 @@ fn repomove_run_checks_out_the_new_repo_renames_the_session_and_restarts() {
         .times(1)
         .with(eq(clone), eq(target.clone()), eq("origin/main"))
         .returning(|_, _, _| Ok(()));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let mut sessions = MockSessions::new();
     sessions.expect_end().times(1).returning(|_| Ok(()));
     sessions

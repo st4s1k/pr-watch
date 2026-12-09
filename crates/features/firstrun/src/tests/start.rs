@@ -1,4 +1,4 @@
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -11,7 +11,7 @@ fn start_writes_per_repo_host_without_top_level_github_host_or_me() {
     std::fs::create_dir_all(&dir).unwrap();
     let state_dir = StateDir::new(&dir);
 
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "ghe.acme.test")

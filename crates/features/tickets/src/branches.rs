@@ -1,6 +1,6 @@
 use crate::Error;
-use prw_core::branches::Branches as CoreBranches;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_errors::{Message, Report};
 use prw_store::keep;
@@ -16,7 +16,7 @@ const SOURCE: &str = "tickets:branches";
 
 pub struct Branches<'a> {
     pub state_dir: &'a StateDir,
-    pub branches: Option<&'a dyn CoreBranches>,
+    pub branches: Option<&'a dyn GitHost>,
 }
 
 pub fn names(branch: &str, key: &str) -> bool {

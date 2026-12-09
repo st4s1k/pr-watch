@@ -1,6 +1,5 @@
 use std::fmt::Write as _;
 
-use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
@@ -32,7 +31,7 @@ const OLD_PARK: &str = " minutes: parked";
 pub struct Reread<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
-    pub branches: &'a dyn Branches,
+    pub branches: &'a dyn GitHost,
     pub reads: &'a dyn GitHost,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,

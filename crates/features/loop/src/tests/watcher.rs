@@ -198,7 +198,7 @@ impl Check for CountingCheck {
 
 #[tokio::test]
 async fn watcher_reads_account_fresh_on_each_check() {
-    use prw_core::account::MockAccount;
+    use prw_core::githost::MockGitHost;
 
     let dir = std::env::temp_dir().join(format!("prw-watcher-account-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -224,11 +224,11 @@ async fn watcher_reads_account_fresh_on_each_check() {
             if !installed_in.load(Ordering::SeqCst) {
                 return None;
             }
-            let mut account = MockAccount::new();
+            let mut account = MockGitHost::new();
             account
                 .expect_unreachable()
                 .returning(|host| host == "github.com");
-            Some(Arc::new(account) as Arc<dyn Account>)
+            Some(Arc::new(account) as Arc<dyn GitHost>)
         }),
     );
 

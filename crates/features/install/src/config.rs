@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_types::statedir::StateDir;
 
 use prw_settings::file::ConfigFile;
@@ -22,7 +22,7 @@ impl<'a> Config<'a> {
         host: &str,
         repos: &[&str],
         git: Option<&dyn Git>,
-        account: Result<&dyn Account, &str>,
+        account: Result<&dyn GitHost, &str>,
     ) -> Result<String, Error> {
         let me = github::login_of(account, host).map_err(|why| Error::NotSignedIn {
             host: host.into(),

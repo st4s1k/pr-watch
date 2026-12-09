@@ -53,22 +53,19 @@ fn github_and_git_are_retried_until_found_and_then_cached() {
         }),
     );
 
-    assert!(adapters.account().is_none());
+    assert!(adapters.host().is_none());
     assert!(adapters.host_or().is_err());
-    assert!(adapters.watcher_account().is_none());
+    assert!(adapters.watcher_host().is_none());
     assert!(adapters.git().is_none());
     assert!(adapters.git_or().is_err());
 
     gh_ready.store(true, Ordering::SeqCst);
     git_ready.store(true, Ordering::SeqCst);
 
-    assert!(adapters.account().is_some());
     assert!(adapters.host().is_some());
-    assert!(adapters.writes().is_some());
-    assert!(adapters.branches().is_some());
-    assert!(adapters.watcher_account().is_some());
+    assert!(adapters.watcher_host().is_some());
     let found_gh_calls = gh_calls.load(Ordering::SeqCst);
-    assert!(adapters.account().is_some());
+    assert!(adapters.host().is_some());
     assert_eq!(gh_calls.load(Ordering::SeqCst), found_gh_calls);
 
     assert!(adapters.git().is_some());

@@ -1,6 +1,6 @@
 use mockall::predicate::eq;
-use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
 use prw_pr::engine::PASS_SHORT;
 use prw_pr::picture::Picture;
 use std::path::Path;
@@ -42,10 +42,10 @@ fn in_conflict_on(w: &World, conflicts: bool, base: &str) {
 }
 
 fn start(w: &mut World, git: &MockGit) -> Result<String, Failure> {
-    start_on(w, git, &MockBranches::new())
+    start_on(w, git, &MockGitHost::new())
 }
 
-fn start_on(w: &mut World, git: &MockGit, branches: &MockBranches) -> Result<String, Failure> {
+fn start_on(w: &mut World, git: &MockGit, branches: &MockGitHost) -> Result<String, Failure> {
     let pr: PrKey = KEY.parse().unwrap();
     w.ctx(|state_dir, _, _, ctx| {
         ConflictPass::of(state_dir, git, branches).start(ctx, &orders(), &pr, "s1")
@@ -190,7 +190,7 @@ fn a_diff_git_cannot_give_refuses_with_its_words() {
 fn a_pr_whose_parent_merged_and_its_branch_went_compares_with_main() {
     let mut w = World::new("conflict-parent-merged");
     in_conflict_on(&w, true, "feature/API-6189");
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_base_merged()
         .with(mockall::predicate::always(), eq("feature/API-6189"))
@@ -220,7 +220,7 @@ fn a_pr_whose_parent_merged_and_its_branch_went_compares_with_main() {
 fn a_stacked_pr_names_its_parent_branch_as_the_base_it_compared() {
     let mut w = World::new("conflict-parent-open");
     in_conflict_on(&w, true, "feature/API-6189");
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches.expect_base_merged().returning(|_, _| Ok(false));
     let mut git = MockGit::new();
     git.expect_fetch().returning(|_, _| Ok(()));

@@ -1,6 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prwrites::PrWrites;
+use prw_core::githost::GitHost;
 use std::collections::HashSet;
 
 use prw_core::githost::Wrote;
@@ -19,12 +18,12 @@ enum Turn {
 }
 
 pub struct Merge<'a> {
-    writes: &'a dyn PrWrites,
-    account: &'a dyn Account,
+    writes: &'a dyn GitHost,
+    account: &'a dyn GitHost,
 }
 
 impl<'a> Merge<'a> {
-    pub(crate) fn of(writes: &'a dyn PrWrites, account: &'a dyn Account) -> Merge<'a> {
+    pub(crate) fn of(writes: &'a dyn GitHost, account: &'a dyn GitHost) -> Merge<'a> {
         Merge { writes, account }
     }
 

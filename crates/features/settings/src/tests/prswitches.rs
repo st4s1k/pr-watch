@@ -1,4 +1,3 @@
-use prw_core::account::MockAccount;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::Summary;
 use prw_core::HostError;
@@ -36,8 +35,8 @@ fn viewed(state: &str, author: &str) -> MockGitHost {
     reads
 }
 
-fn signed_in() -> MockAccount {
-    let mut account = MockAccount::new();
+fn signed_in() -> MockGitHost {
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Ok("me".parse().unwrap()));
@@ -140,7 +139,7 @@ fn pr_switches_without_me_in_config_uses_gh_login() {
     )
     .unwrap();
     let reads = viewed("OPEN", "Me");
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")

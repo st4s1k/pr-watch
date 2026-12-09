@@ -189,14 +189,12 @@ fn a_review_pass_whose_session_ended_after_working_still_ends_done() {
 #[test]
 fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
     use crate::sessionworld::{World as ReviewWorld, KEY, NOW};
-    use prw_core::branches::MockBranches;
     use prw_core::check::{AutoBranch, AutoWork, Round};
     use prw_core::cli::provider::MockProvider;
     use prw_core::config::Settings;
     use prw_core::githost::MockGitHost;
     use prw_core::githost::{Facts, ReviewEvent, Wrote};
     use prw_core::notifier::MockNotifier;
-    use prw_core::prwrites::MockPrWrites;
     use prw_pr::picture::Picture;
     use std::sync::{Arc, Mutex};
 
@@ -266,7 +264,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         })
     });
 
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     let ev_edit = Arc::clone(&events);
     writes
         .expect_edit_review()
@@ -304,7 +302,7 @@ fn an_immediate_retry_posts_the_stop_comment_and_dismisses_the_old_lock() {
         .times(1)
         .returning(|_, _, _| Ok(()));
 
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let link = MockProvider::new();
     let notifier = MockNotifier::new();
     let mut found: () = ();

@@ -93,15 +93,15 @@ impl App {
     fn register_steps(registry: &mut Registry, adapters: &Arc<Adapters>) {
         let a = Arc::clone(adapters);
         registry.add_step(Place::Read, move |round| {
-            prw_push::carry::Carry::run(round, a.git(), a.branches());
+            prw_push::carry::Carry::run(round, a.git(), a.host());
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Read, move |round| {
-            prw_rebase::Trial::run(round, a.git(), a.branches());
+            prw_rebase::Trial::run(round, a.git(), a.host());
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Base, move |round| {
-            prw_merge::Act::base(round, a.host(), a.writes());
+            prw_merge::Act::base(round, a.host(), a.host());
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Cards, move |round| {
@@ -109,12 +109,12 @@ impl App {
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Cards, move |round| {
-            prw_reviews::Act::sweep_old_guard(round, a.host(), a.writes());
+            prw_reviews::Act::sweep_old_guard(round, a.host(), a.host());
         });
         registry.add_step(Place::Cards, prw_reviews::Reread::run);
         let a = Arc::clone(adapters);
         registry.add_step(Place::Cards, move |round| {
-            prw_cards::DeployRead::run(round, a.host(), a.branches());
+            prw_cards::DeployRead::run(round, a.host(), a.host());
         });
         registry.add_step(Place::Before, prw_tickets::StoryLine::write);
         let a = Arc::clone(adapters);
@@ -123,9 +123,9 @@ impl App {
             prw_push::Act {
                 git: a.git(),
                 reads: a.host(),
-                writes: a.writes(),
-                branches: a.branches(),
-                account: a.account(),
+                writes: a.host(),
+                branches: a.host(),
+                account: a.host(),
                 sessions: a.sessions(),
                 programs: a.programs(),
                 jira: board.signed_in().then_some(board),
@@ -138,9 +138,9 @@ impl App {
             prw_rebase::Act {
                 git: a.git(),
                 reads: a.host(),
-                writes: a.writes(),
-                branches: a.branches(),
-                account: a.account(),
+                writes: a.host(),
+                branches: a.host(),
+                account: a.host(),
                 sessions: a.sessions(),
                 programs: a.programs(),
                 claude: a.claude(),
@@ -155,9 +155,9 @@ impl App {
             prw_fix::Act {
                 git: a.git(),
                 reads: a.host(),
-                writes: a.writes(),
-                branches: a.branches(),
-                account: a.account(),
+                writes: a.host(),
+                branches: a.host(),
+                account: a.host(),
                 sessions: a.sessions(),
                 programs: a.programs(),
                 claude: a.claude(),
@@ -173,10 +173,10 @@ impl App {
                 round,
                 &prw_reviews::RunParts {
                     reads: a.host(),
-                    writes: a.writes(),
-                    branches: a.branches(),
+                    writes: a.host(),
+                    branches: a.host(),
                     git: a.git(),
-                    account: a.account(),
+                    account: a.host(),
                     board: board.signed_in().then_some(board),
                     sessions: a.sessions(),
                     programs: a.programs(),
@@ -190,9 +190,9 @@ impl App {
             let board = a.board();
             prw_merge::Act {
                 reads: a.host(),
-                writes: a.writes(),
-                branches: a.branches(),
-                account: a.account(),
+                writes: a.host(),
+                branches: a.host(),
+                account: a.host(),
                 git: a.git(),
                 sessions: a.sessions(),
                 programs: a.programs(),
@@ -221,7 +221,7 @@ impl App {
         registry.add_step(Place::After, prw_sessions::usage::SessionUsage::keep_series);
         let a = Arc::clone(adapters);
         registry.add_step(Place::After, move |round| {
-            let (Some(git), Some(branches), Some(reads)) = (a.git(), a.branches(), a.host()) else {
+            let (Some(git), Some(branches), Some(reads)) = (a.git(), a.host(), a.host()) else {
                 return;
             };
             let board = a.board();
@@ -268,7 +268,7 @@ impl App {
     pub fn watched(&self, name: &str) -> Result<Repo, Failure> {
         Settings::of(&self.state_dir)
             .repo_called(name)
-            .map(|repo| Settings::resolve_login(repo, self.adapters.account()))
+            .map(|repo| Settings::resolve_login(repo, self.adapters.host()))
             .ok_or_else(|| refused(format!("{name} is not a repo prw watches")))
     }
 
@@ -479,7 +479,7 @@ impl Check for App {
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
         let settings = Settings::of(&self.state_dir);
-        let repos = settings.watched_with_logins(self.adapters.account());
+        let repos = settings.watched_with_logins(self.adapters.host());
         for repo in &repos {
             if let Some(me) = &repo.me {
                 let _ = keep::Keep::on(&conn).note_put(
@@ -510,7 +510,7 @@ impl Check for App {
             claude: self.adapters.claude(),
             notifier: self.adapters.notifier(),
             git: self.adapters.git(),
-            branches: self.adapters.branches(),
+            branches: self.adapters.host(),
             reads: self.adapters.host(),
             now: round.now,
         }

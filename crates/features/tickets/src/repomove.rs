@@ -1,6 +1,6 @@
 use crate::Error;
-use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -60,7 +60,7 @@ pub struct RepoMove<'a> {
     pub programs: &'a dyn Programs,
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
 }
 
 impl RepoMove<'_> {

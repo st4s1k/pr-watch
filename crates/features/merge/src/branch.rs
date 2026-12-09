@@ -1,5 +1,5 @@
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::githost::Wrote;
 use prw_core::log;
 use prw_pr::engine::{Ctx, BRANCH_DELETED, MERGED_GONE};
@@ -14,7 +14,7 @@ pub const REFUSED: &str = "branch-refused";
 type Answer = (u16, Value);
 
 pub struct Branch<'a> {
-    branches: &'a dyn Branches,
+    branches: &'a dyn GitHost,
 }
 
 impl Branch<'_> {
@@ -184,7 +184,7 @@ impl Branch<'_> {
         Self::one(request, &mut |key| Self::remove_one(ctx, key))
     }
 
-    pub fn branch(ctx: &mut Ctx, request: &Value, branches: Result<&dyn Branches, &str>) -> Answer {
+    pub fn branch(ctx: &mut Ctx, request: &Value, branches: Result<&dyn GitHost, &str>) -> Answer {
         match branches {
             Ok(branches) => {
                 let branch = Branch { branches };
@@ -206,7 +206,7 @@ impl Branch<'_> {
     pub fn branches(
         ctx: &mut Ctx,
         request: &Value,
-        branches: Result<&dyn Branches, &str>,
+        branches: Result<&dyn GitHost, &str>,
     ) -> Answer {
         match branches {
             Ok(branches) => {

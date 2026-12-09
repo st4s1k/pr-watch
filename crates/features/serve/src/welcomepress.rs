@@ -21,7 +21,7 @@ impl WelcomeRoutes {
                     Missing::read(
                         &shared.state_dir,
                         shared.parts.programs(),
-                        shared.parts.account(),
+                        shared.parts.host(),
                         shared.parts.board(),
                     )
                     .answer(),

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
 use prw_core::session::Kind;
 use prw_sessions::record::Record;
 use prw_store::checkouts::UNSAVED;
@@ -36,7 +36,7 @@ fn moved_and_dirty() -> MockGit {
 }
 
 fn ensure(world: &mut World) -> Result<PathBuf, Error> {
-    let (git, branches) = (moved_and_dirty(), MockBranches::new());
+    let (git, branches) = (moved_and_dirty(), MockGitHost::new());
     let state_dir = world.state_dir.clone();
     let repo = world.repo();
     let checkout = Checkout {

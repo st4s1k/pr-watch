@@ -1,4 +1,5 @@
 use prw_core::githost::EndedPr;
+use prw_types::PrNumber;
 use serde_json::{json, Value};
 
 use super::EndedPage;
@@ -29,7 +30,7 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
         [
             EndedPr {
                 repo: "acme/harbor".into(),
-                number: 214,
+                number: PrNumber::new(214),
                 title: "Add retry".into(),
                 url: "https://x/acme/harbor/pull/214".into(),
                 head: "PRJ-2-retry".into(),
@@ -39,7 +40,7 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
             },
             EndedPr {
                 repo: "acme/harbor".into(),
-                number: 215,
+                number: PrNumber::new(215),
                 ..EndedPr::default()
             },
         ]

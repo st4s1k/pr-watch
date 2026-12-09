@@ -1,5 +1,6 @@
 use mockall::predicate::eq;
-use prw_core::account::{Account, MockAccount};
+use prw_core::githost::GitHost;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::Unread;
 use prw_core::process::{Failed, STOPPED};
 use prw_core::reach::Reach;
@@ -27,14 +28,14 @@ fn orders(more: &[Value]) -> Value {
     json!({"me": "me", "repos": repos})
 }
 
-fn checked(account: &dyn Account, clean: &Value) -> (Value, Value) {
+fn checked(account: &dyn GitHost, clean: &Value) -> (Value, Value) {
     let asked = GithubChecks::of(Ok(account)).checks(clean);
     (Value::Object(asked.errors), Value::Object(asked.notes))
 }
 
 #[test]
 fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .with(eq("github.com"))
@@ -51,7 +52,7 @@ fn a_login_and_a_repo_that_answer_give_no_error_and_no_note() {
 
 #[test]
 fn a_save_goes_through_while_github_does_not_answer() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_login().returning(|_| Err(offline()));
     account
         .expect_unreadable()
@@ -64,7 +65,7 @@ fn a_save_goes_through_while_github_does_not_answer() {
 
 #[test]
 fn a_save_is_refused_when_gh_is_not_logged_in() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Err(unread("gh: Bad credentials (HTTP 401)", Reach::Answered)));
@@ -79,7 +80,7 @@ fn a_save_is_refused_when_gh_is_not_logged_in() {
 
 #[test]
 fn a_login_as_someone_else_names_both() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Ok("octo".parse().unwrap()));
@@ -98,7 +99,7 @@ fn a_login_as_someone_else_names_both() {
 
 #[test]
 fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Ok("me".parse().unwrap()));
@@ -127,7 +128,7 @@ fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
 
 #[test]
 fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .with(eq("github.com"))
@@ -160,7 +161,7 @@ fn with_no_gh_each_login_is_not_logged_in_and_each_repo_names_why() {
 
 #[test]
 fn the_login_is_said_and_a_silent_github_is_named_so() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .with(eq("github.com"))
@@ -169,7 +170,7 @@ fn the_login_is_said_and_a_silent_github_is_named_so() {
         GithubChecks::of(Ok(&account)).login_of("github.com").ok(),
         Some("me".into())
     );
-    let mut silent = MockAccount::new();
+    let mut silent = MockGitHost::new();
     silent.expect_login().returning(|_| Err(offline()));
     let refused = GithubChecks::of(Ok(&silent)).login_of("github.com");
     assert!(matches!(refused, Err(Error::Refused(why)) if why == SILENT));
@@ -177,7 +178,7 @@ fn the_login_is_said_and_a_silent_github_is_named_so() {
 
 #[test]
 fn a_repo_gh_cannot_read_is_named_with_why() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_unreadable()
         .with(

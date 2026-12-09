@@ -1,6 +1,6 @@
-use prw_core::branches::MockBranches;
 use prw_core::config::Settings;
 use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
 use prw_core::log;
 use prw_pr::picture::Picture;
 
@@ -39,7 +39,7 @@ fn stopped(from: &'static str) -> MockGit {
 }
 
 fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let trial = Trial {
         state_dir: &world.state_dir,
         git,

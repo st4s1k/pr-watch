@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_pr::picture::Picture;
 use prw_pr::pictures::Pictures;
@@ -27,11 +27,11 @@ struct BaseFacts {
 pub struct Trial<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
-    pub branches: &'a dyn Branches,
+    pub branches: &'a dyn GitHost,
 }
 
 impl Trial<'_> {
-    pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn Branches>) {
+    pub fn run(round: &mut Round, git: Option<&dyn Git>, branches: Option<&dyn GitHost>) {
         let (Some(git), Some(branches)) = (git, branches) else {
             return;
         };

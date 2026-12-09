@@ -1,4 +1,4 @@
-use prw_core::branches::MockBranches;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -20,15 +20,15 @@ fn merged(name: &str) -> World {
     world
 }
 
-fn open_on_it(numbers: &'static [&'static str]) -> MockBranches {
-    let mut branches = MockBranches::new();
+fn open_on_it(numbers: &'static [&'static str]) -> MockGitHost {
+    let mut branches = MockGitHost::new();
     branches
         .expect_open_prs_on()
         .returning(|_, _| Ok(numbers.iter().map(ToString::to_string).collect()));
     branches
 }
 
-fn delete(world: &mut World, branches: &MockBranches, key: &str) -> (u16, Value) {
+fn delete(world: &mut World, branches: &MockGitHost, key: &str) -> (u16, Value) {
     Branch { branches }.delete_one(&mut world.ctx(NOW), key)
 }
 
@@ -58,7 +58,7 @@ fn a_branch_with_an_open_pr_on_it_stays() {
 #[test]
 fn an_unknown_pr_is_not_found() {
     let mut world = merged("unknown");
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let (status, said) = delete(&mut world, &branches, "orders#999");
     assert_eq!(status, 404, "{said}");
 }

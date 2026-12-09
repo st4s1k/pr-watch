@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use prw_core::account::Account;
 use prw_core::cli::loginstatus::LoginStatus;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -17,7 +17,7 @@ use crate::github;
 pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
     pub git: Option<&'a dyn Git>,
-    pub account: Result<&'a dyn Account, &'a str>,
+    pub account: Result<&'a dyn GitHost, &'a str>,
     pub board: &'a dyn TicketBoard,
 }
 
@@ -25,7 +25,7 @@ impl<'a> Accounts<'a> {
     pub fn of(
         state_dir: &'a StateDir,
         git: Option<&'a dyn Git>,
-        account: Result<&'a dyn Account, &'a str>,
+        account: Result<&'a dyn GitHost, &'a str>,
         board: &'a dyn TicketBoard,
     ) -> Self {
         Self {

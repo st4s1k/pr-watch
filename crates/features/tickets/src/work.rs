@@ -1,6 +1,5 @@
 use crate::read::Read;
 use crate::{InstructionsError, WorkError};
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -68,7 +67,7 @@ impl Work {
     pub fn checkout(
         state_dir: &StateDir,
         git: Option<&dyn Git>,
-        branches: Option<&dyn Branches>,
+        branches: Option<&dyn GitHost>,
         repo: &str,
         key: &str,
     ) -> Result<Option<String>, WorkError> {
@@ -107,7 +106,7 @@ impl Work {
     pub fn pick_repo(
         state_dir: &StateDir,
         conn: &Connection,
-        branches: Option<&dyn Branches>,
+        branches: Option<&dyn GitHost>,
         reads: Option<&dyn GitHost>,
         row: &Value,
     ) -> String {
@@ -140,7 +139,7 @@ impl Work {
         state_dir: &StateDir,
         conn: &Connection,
         git: Option<&dyn Git>,
-        branches: Option<&dyn Branches>,
+        branches: Option<&dyn GitHost>,
         reads: Option<&dyn GitHost>,
         row: &Value,
     ) -> Result<Work, WorkError> {

@@ -1,6 +1,6 @@
 use crate::{InstructionsError, WorkError};
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use std::path::Path;
 
 use prw_core::git::{Files, Git};
@@ -28,7 +28,7 @@ const OVER: [&str; 6] = [
 pub struct Cleanup<'a> {
     pub state_dir: &'a StateDir,
     pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn Branches>,
+    pub branches: Option<&'a dyn GitHost>,
 }
 
 impl Cleanup<'_> {

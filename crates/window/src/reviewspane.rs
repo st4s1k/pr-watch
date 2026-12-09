@@ -2,6 +2,7 @@ use crate::ask::Ask;
 use crate::did::DidPanel;
 use crate::folds::Folds;
 use crate::list::List;
+use crate::longlist::LongList;
 use crate::merged::Which;
 use crate::mergedstate::MergedState;
 use crate::mergedview::{MergedGo, MergedView};
@@ -11,7 +12,7 @@ use crate::reviewask::ReviewAsk;
 use crate::reviewrow::ReviewRowView;
 use crate::reviews::{ReviewBand, ReviewRow, Reviews, ReviewsState};
 use crate::sessions::Watch;
-use eframe::egui::{text::LayoutJob, Align, ScrollArea, TextFormat, Ui};
+use eframe::egui::{text::LayoutJob, Align, IdSalt, TextFormat, Ui};
 use prw_types::clock;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
@@ -71,7 +72,7 @@ impl ReviewsPane<'_> {
                 go = Some(ReviewsGo::CheckNow);
             }
         }
-        ScrollArea::vertical()
+        LongList::area()
             .id_salt("reviews_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -159,16 +160,28 @@ impl ReviewsPane<'_> {
             if band.rows.is_empty() {
                 PaneHead::line(ui, &band.empty, t.muted);
             }
-            for row in &band.rows {
-                if let Some(press) = self.row(ui, row, now) {
-                    go = Some(press);
-                }
-            }
+            let wanted = band
+                .rows
+                .iter()
+                .position(|row| self.state.takes_scroll(&row.key));
+            LongList::new(("reviews", &band.name), &band.title, "review")
+                .reveal(wanted)
+                .show(
+                    ui,
+                    band.rows.len(),
+                    |at| IdSalt::new(&band.rows[at].key),
+                    |ui, at| {
+                        let scroll = wanted == Some(at);
+                        if let Some(press) = self.row(ui, &band.rows[at], now, scroll) {
+                            go = Some(press);
+                        }
+                    },
+                );
         }
         go
     }
 
-    fn row(&self, ui: &mut Ui, row: &ReviewRow, now: i64) -> Option<ReviewsGo> {
+    fn row(&self, ui: &mut Ui, row: &ReviewRow, now: i64, scroll: bool) -> Option<ReviewsGo> {
         crate::profile_fn!();
         let view = ReviewRowView {
             row,
@@ -176,7 +189,7 @@ impl ReviewsPane<'_> {
             picked: self.state.picked() == Some(row.key.as_str()),
         };
         let painted = view.show(ui);
-        if self.state.takes_scroll(&row.key) {
+        if scroll {
             painted.response.scroll_to_me(Some(Align::TOP));
         }
         let key = || row.key.clone();

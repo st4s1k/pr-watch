@@ -678,3 +678,8 @@ fn a_refused_workers_press_says_why_on_its_queue() {
     harness.run_steps(6);
     harness.get_by_label("workers are 1 to 8");
 }
+
+#[test]
+fn review_queue_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("Review queue").draws_fewer_rows_than_it_holds();
+}

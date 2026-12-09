@@ -1,11 +1,12 @@
 use crate::ask::Ask;
+use crate::longlist::LongList;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
 use crate::pending::Pending;
 use crate::prw::CardAction;
 use crate::sessionrow::SessionRowView;
 use crate::sessions::{SessionRow, SessionsAnswer, SessionsState};
-use eframe::egui::{Frame, Margin, RichText, ScrollArea, Ui};
+use eframe::egui::{Frame, IdSalt, Margin, RichText, Ui};
 use prw_types::clock;
 use prw_ui::theme;
 
@@ -39,7 +40,7 @@ impl SessionsPane<'_> {
             .fill(t.panel)
             .inner_margin(Margin::same(theme::KIT_MARGIN))
             .show(ui, |ui| {
-                ScrollArea::vertical()
+                LongList::area()
                     .id_salt("sessions_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -92,11 +93,16 @@ impl SessionsPane<'_> {
             return;
         }
         let now = clock::now();
-        for row in &answer.rows {
-            if let Some(open) = Self::row(ui, row, now, self.pending) {
-                *go = Some(open);
-            }
-        }
+        LongList::new("sessions", "Sessions", "session").show(
+            ui,
+            answer.rows.len(),
+            |at| IdSalt::new(&answer.rows[at].id),
+            |ui, at| {
+                if let Some(open) = Self::row(ui, &answer.rows[at], now, self.pending) {
+                    *go = Some(open);
+                }
+            },
+        );
         if let Some(page) = Pager::show(ui, answer.page, answer.pages) {
             *go = Some(SessionsGo::Page(page));
         }

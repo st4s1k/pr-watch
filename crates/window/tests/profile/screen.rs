@@ -84,16 +84,19 @@ impl Screen {
         vec![
             Screen::pane("My PRs", &[("List::row", ROWS)], my_prs, |app| {
                 app.state.selected = Some("api#221".into());
-            }),
+            })
+            .in_view(),
             Screen::pane(
                 "PR reviews",
                 &[("ReviewRowView::show", ROWS)],
                 reviews,
                 |app| only(app, Pane::Reviews),
-            ),
+            )
+            .in_view(),
             Screen::pane("My tickets", &[("RowView::show", ROWS)], tickets, |app| {
                 only(app, Pane::Tickets);
-            }),
+            })
+            .in_view(),
             Screen::pane("Stages", &[("List::entry", ROWS)], stages, |app| {
                 only(app, Pane::Tickets);
                 app.state.folds.keep(&Folds::ticket("API-212"), true);
@@ -109,13 +112,15 @@ impl Screen {
                 &[("SessionRowView::show", ROWS)],
                 sessions,
                 |app| only(app, Pane::Sessions),
-            ),
+            )
+            .in_view(),
             Screen::pane(
                 "Review queue",
                 &[("QueueRowView::show", ROWS)],
                 queue,
                 |app| only(app, Pane::Queue),
-            ),
+            )
+            .in_view(),
             Screen::pane("Usage", &[], usage, |app| only(app, Pane::Usage)),
             Screen::pane("Errors", &[("ErrorsPane::row", ROWS)], errors, |app| {
                 only(app, Pane::Errors);
@@ -199,22 +204,19 @@ impl Screen {
 
     fn limit_of(name: &str) -> u64 {
         match name {
-            "My PRs" => 4012,
-            "PR reviews" | "My tickets" => 4200,
+            "My PRs" | "Search popup" => 2600,
+            "PR reviews" | "Welcome" => 2100,
+            "My tickets" => 1800,
             "Stages" => 2000,
             "New ticket" => 2900,
-            "Sessions" => 3000,
-            "Logs" => 2800,
-            "Review queue" => 6600,
+            "Sessions" | "Menu-bar panel" => 1400,
+            "Logs" | "Health" => 2800,
+            "Review queue" => 3000,
             "Usage" => 3500,
             "Errors" => 5900,
-            "Health" => 2800,
             "Activity" => 2700,
             "Settings" => 19100,
-            "Welcome" => 2100,
-            "Search popup" => 4100,
             "Chat" => 5400,
-            "Menu-bar panel" => 1400,
             _ => 0,
         }
     }

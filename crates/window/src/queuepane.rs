@@ -1,12 +1,13 @@
 use crate::ask::Ask;
 use crate::inplace::InPlace;
+use crate::longlist::LongList;
 use crate::panehead::PaneHead;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
-use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueState};
+use crate::queue::{QueueAnswer, QueueList, QueueOpens, QueueRow, QueueState};
 use crate::queuepress::{QueuePress, ORDER};
 use crate::queuerow::QueueRowView;
-use eframe::egui::{Frame, Margin, RichText, ScrollArea, Stroke, Ui};
+use eframe::egui::{Frame, IdSalt, Margin, RichText, Stroke, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme;
 use prw_ui::widgets;
@@ -51,7 +52,7 @@ impl QueuePane<'_> {
         if let Some(why) = order.why() {
             PaneHead::line(ui, why, t.red);
         }
-        ScrollArea::vertical()
+        LongList::area()
             .id_salt("queue_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -175,30 +176,37 @@ impl QueuePane<'_> {
         if let Some(empty) = &queue.empty {
             PaneHead::line(ui, empty, t.muted);
         }
-        for row in &queue.rows {
-            let view = QueueRowView {
-                row,
-                pending: self.pending,
+        LongList::new(("queue", &queue.name), &queue.title, "review").show(
+            ui,
+            queue.rows.len(),
+            |at| IdSalt::new(&queue.rows[at].key),
+            |ui, at| self.row(ui, &queue.rows[at], go),
+        );
+    }
+
+    fn row(&self, ui: &mut Ui, row: &QueueRow, go: &mut Option<QueueGo>) {
+        let view = QueueRowView {
+            row,
+            pending: self.pending,
+        };
+        let painted = view.show(ui);
+        if let Some(ask) = painted.ask {
+            *go = Some(QueueGo::Ask(ask));
+        } else if let Some(reorder) = painted.reorder {
+            let press = QueuePress::Order {
+                key: row.key.clone(),
+                reorder,
             };
-            let painted = view.show(ui);
-            if let Some(ask) = painted.ask {
-                *go = Some(QueueGo::Ask(ask));
-            } else if let Some(reorder) = painted.reorder {
-                let press = QueuePress::Order {
-                    key: row.key.clone(),
-                    reorder,
-                };
-                *go = Some(press.into());
-            } else if let Some(prompt) = painted.copy {
-                *go = Some(QueueGo::Copy(prompt));
-            } else if let Some(action) = painted.card {
-                *go = Some(QueueGo::Card(action));
-            } else if let Some(opens) = row.opens.filter(|_| painted.response.clicked()) {
-                *go = Some(QueueGo::Open {
-                    key: row.key.clone(),
-                    opens,
-                });
-            }
+            *go = Some(press.into());
+        } else if let Some(prompt) = painted.copy {
+            *go = Some(QueueGo::Copy(prompt));
+        } else if let Some(action) = painted.card {
+            *go = Some(QueueGo::Card(action));
+        } else if let Some(opens) = row.opens.filter(|_| painted.response.clicked()) {
+            *go = Some(QueueGo::Open {
+                key: row.key.clone(),
+                opens,
+            });
         }
     }
 

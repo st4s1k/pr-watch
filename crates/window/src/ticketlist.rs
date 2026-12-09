@@ -3,6 +3,7 @@ use crate::claimask::ClaimTarget;
 use crate::expand::ExpandView;
 use crate::fold::Fold;
 use crate::folds::Folds;
+use crate::longlist::LongList;
 use crate::neededcard::NeededCard;
 use crate::panehead::PaneHead;
 use crate::pending::Pending;
@@ -18,9 +19,7 @@ use crate::ticketchats::TicketChats;
 use crate::ticketcolumns::Columns;
 use crate::ticketrow::{PrRow, RowFlags, RowLook, RowView};
 use crate::tickets::{TicketGroup, TicketRow, Tickets, TicketsRead};
-use eframe::egui::{
-    self, text::LayoutJob, Frame, Margin, Rect, RichText, ScrollArea, TextFormat, Ui,
-};
+use eframe::egui::{self, text::LayoutJob, Frame, IdSalt, Margin, Rect, RichText, TextFormat, Ui};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, FoldNote};
 use std::collections::BTreeMap;
@@ -253,7 +252,7 @@ impl MyTickets<'_> {
             &mut *self.watch,
             &mut *self.show,
         );
-        ScrollArea::vertical()
+        LongList::area()
             .id_salt("tickets_scroll")
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -399,9 +398,7 @@ impl Opening<'_> {
                 return;
             }
         }
-        for row in &group.rows {
-            self.tree(ui, row, 1);
-        }
+        self.trees(ui, group, 1);
         for inner in &group.sprints {
             self.inner(ui, inner);
         }
@@ -417,12 +414,27 @@ impl Opening<'_> {
         if !open {
             return;
         }
-        let mut kids = Vec::with_capacity(group.rows.len());
-        for row in &group.rows {
-            let rect = self.tree(ui, row, 2);
-            kids.push(Kid::ticket(rect, 2, row.opens()));
-        }
+        let kids = self.trees(ui, group, 2);
         Branch::from_head(head.left(), head.center().y, 1, &kids).paint(ui);
+    }
+
+    fn trees(&mut self, ui: &mut Ui, group: &TicketGroup, depth: u8) -> Vec<Kid> {
+        let picked = self.picked.as_deref().filter(|_| self.scroll);
+        let wanted = picked.and_then(|key| group.rows.iter().position(|row| row.holds(key)));
+        let drawn = LongList::new(("tickets", &group.id), &group.title, "ticket")
+            .reveal(wanted)
+            .show(
+                ui,
+                group.rows.len(),
+                |at| IdSalt::new(&group.rows[at].key),
+                |ui, at| {
+                    let row = &group.rows[at];
+                    Kid::ticket(self.tree(ui, row, depth), depth, row.opens())
+                },
+            );
+        let mut kids = drawn.rows;
+        kids.extend(drawn.end.map(|end| Kid::ticket(end, depth, false)));
+        kids
     }
 
     fn tree(&mut self, ui: &mut Ui, row: &TicketRow, depth: u8) -> Rect {

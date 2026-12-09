@@ -487,6 +487,10 @@ impl TicketRow {
         !self.subtasks.is_empty()
     }
 
+    pub fn holds(&self, key: &str) -> bool {
+        self.key == key || self.subtasks.iter().any(|subtask| subtask.holds(key))
+    }
+
     pub fn opens(&self) -> bool {
         self.is_story() || self.work.is_some() || !self.prs.is_empty()
     }

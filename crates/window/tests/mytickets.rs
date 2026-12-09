@@ -1790,3 +1790,49 @@ fn picked_ticket_in_older_sprint_opens_both_folds() {
         .open(&Folds::status("past:15"), false));
     harness.get_by_role_and_label(egui::Role::Button, "Fix old export");
 }
+
+#[test]
+fn my_tickets_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("My tickets").draws_fewer_rows_than_it_holds();
+}
+
+fn titled(world: &str, rows: &str) -> &'static str {
+    let mut value: serde_json::Value = serde_json::from_str(world).expect("a valid world");
+    let list = value
+        .pointer_mut(rows)
+        .and_then(serde_json::Value::as_array_mut)
+        .expect("the world has the rows");
+    for (at, row) in list.iter_mut().enumerate() {
+        row["title"] = format!("Ticket row {at}").into();
+    }
+    Box::leak(value.to_string().into_boxed_str())
+}
+
+#[test]
+fn a_ticket_picked_out_of_view_is_scrolled_in() {
+    let rows = "/groups/0/sprints/0/rows";
+    let long = titled(
+        crate::long::Long::world(fixed::TICKETS_WORLD, &[(rows, 60)]),
+        rows,
+    );
+    let mut prs = prw_window::myprs::MyPrs::parse(fixed::WORLD).expect("a my-prs world");
+    prs.jira_signed_in = true;
+    let prw = fixed::Fixed::new(prs, long, fixed::REVIEWS_WORLD);
+    let mut harness = crate::screen::window("tickets-scroll-in", prw, |app| {
+        crate::screen::only(app, Pane::Tickets);
+    });
+    harness.run_steps(8);
+    let key = {
+        let answer = harness.state().state.tickets.answer.as_ref();
+        answer.expect("an answer is in").groups[0].sprints[0].rows[50]
+            .key
+            .clone()
+    };
+    assert!(
+        harness.query_by_label("Ticket row 50").is_none(),
+        "row 50 starts out of view, not drawn"
+    );
+    harness.state_mut().state.tickets.show_row(key);
+    harness.run_steps(8);
+    harness.get_by_label("Ticket row 50");
+}

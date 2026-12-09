@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 641e1828-1010-4ecf-a337-9b4ea55dfa54
-  modified: 2026-12-09T01:02:50.984Z
+  modified: 2026-12-09T01:09:23.705Z
 ---
 
 On 2026-12-08 at 18:59 the maintainer made development speed the goal. They want it 100 times faster, and said "move towards it".
@@ -25,7 +25,7 @@ On 2026-12-09 at 02:20 the maintainer asked for the progress, and the dev chat m
 - The dev chat said a move to Sonnet makes an item only 1.6 times cheaper. At 02:57 the maintainer corrected it twice. A weaker model is not the way. The tokens of an item are not fixed, so cut what each session reads, writes and hands on. The dev chat had taken the tokens of an item as fixed.
 - Two sessions of 2026-12-09 showed where the tokens go. An Opus plan took 46 turns, and its context grew from 30 k to 137 k tokens. Each turn reads the whole context again. A Sonnet build took 23 turns, from 41 k to 107 k. Each runner session also starts with about 7 k tokens it does not use, such as the skill list and the dev chat's open topics.
 - At 03:05 the dev chat measured the start context with claude -p. No tools took 2,783 tokens, the six tools of a build 7,611, and all built-in tools 20,789. Runner sessions start at 30 k to 41 k.
-- One instruction in six forms gave these token counts. A short code took 70 and terse English 96. Chinese took 111, our STE English 115, JSON 120 and Romanian 125.
+- One instruction in six forms gave these token counts. A short code took 70 and terse English 96. Chinese took 111, our STE English 115, JSON 120 and Romanian 125. Programmer shorthand took 87, YAML and pseudocode 98, and a unified diff 125. Shorthand is the best form that needs no key, since the model knows it already.
 - The maintainer asked for a tokenizer of our own, since the work needs no astrophysics. Claude's tokenizer is fixed, and the price is per token, so the model's other knowledge costs nothing. The cut that matches the idea is a session that loads only the tools and rules of its job.
 - This dev chat used 109 turns in one hour, and its context grew from 27 k to 230 k tokens. It read 16.2 M tokens again, about 2.5 M units. So the dev chat's own turns are a cost too.
 - Step one parked at 01:14, because the devboard does not build on Linux. It came back as one L item with the Linux work in it.

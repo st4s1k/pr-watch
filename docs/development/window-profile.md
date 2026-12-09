@@ -28,6 +28,11 @@ the test fails when a frame calls it fewer than 60 times. The lists are:
 - Usage and New ticket draw their lists inside `UsagePane::ui` and `DraftPane::ui`, with no row builder marked, so the
   test cannot count their rows.
 
+Since 2026-12-09 ten of these screens draw only the rows in view. They are My PRs, PR reviews, My tickets, Sessions,
+Review queue, Errors, Activity, Logs, Settings and Chat. `Screen::in_view` marks them. For those the test fails when a frame
+calls the row builder 60 times or more, or never. Stages, Welcome, Health, the Search popup and the menu-bar panel still
+draw every row.
+
 The frame, each pane's `ui` and each row builder carry a scope. A scope is a function with `crate::profile_fn!()` in it.
 A scope's self time is its time without the scopes inside it. The tables show self time per frame.
 
@@ -106,9 +111,9 @@ All screens together, by total self time per frame (the sum of each screen's cos
 - Sampling the budget test (`sample`, 1 ms steps) put 4 % of `RulesSection::row` in building strings and 96 % in egui
   drawing. `ErrorsPane::row` took 2 % and `QueueRowView::show` 12 % in strings. So part 3 moved the medians of Settings,
   Chat and New ticket by no more than the noise of a loaded Mac (see "Part 3").
-- Most of a row's time is egui drawing it, and every pane draws all its rows, in view or not (only `addrepo.rs` uses
-  `show_rows`). Drawing only the rows in view would cut that time. It also takes the other rows out of the Tab order and out of
-  the screen reader's tree, so it changes a feature. It needs the maintainer's yes and an item of its own.
+- Most of a row's time is egui drawing it. Until 2026-12-09 every pane drew all its rows, in view or not. Since then the
+  long lists of ten screens draw only the rows in view, with `LongList` in `crates/window/src/longlist.rs` (see "Only the
+  rows in view").
 - A rule row of Settings costs 0.23 ms, five times a repo row (`ReposSection::repo`, 0.04 ms). With 60 rules Settings takes
   28 ms a frame. With the 4 rules of the first profile it took 8 ms.
 - `App::tiles_ui` and `Bars::top` cost between 0.2 and 0.6 ms of their own on every screen. That time sat in code with no
@@ -129,9 +134,8 @@ count and its limit. When a screen is over, the test names the screen and its co
 - A screen draws one warm-up frame, then 30 frames. The count is the median over the 30 of the allocations of the frame's
   thread (`Counting` in `crates/window/tests/profile/allocs.rs`).
 - The limits stand in `Screen::limit_of` (`crates/window/tests/profile/screen.rs`). A limit is the count of 2026-11-30
-  times 1.1, rounded up to 100.
-- Chat's limit is 5400, from a count of 4828. Selectable chat text and code blocks (commit `828a914f2`, 2026-11-27) took it
-  from 3883 to 4828. The first limit, 4300, was set from the older count.
+  times 1.1, rounded up to 100. The ten screens of "Only the rows in view" and the Search popup have the counts of
+  2026-12-09.
 - The test holds no time. A count does not move with the load of the Mac. A frame's CPU time does: on 2026-11-30, at a
   load average of about 120, unchanged screens read 1.5 to 2 times over the old time limits.
 - So a frame that gets slower with no more allocations is not caught here. The profile above shows its time.
@@ -679,6 +683,47 @@ The Repos button shows no badge.
 
 Found, read in egui's code and not measured: `ui.spacing_mut()` in a new child `Ui` copies the whole `Style`, because `style_mut` is
 clone-on-write. Most rows of the window do it. It is out of scope of this item.
+
+### Only the rows in view
+
+The item "Every long list draws only the rows in view, and no row pops in or out" moved the long lists of ten screens to
+`LongList` in `crates/window/src/longlist.rs`. A list draws the rows in view and one row on each side. It keeps the space of
+every other row, so the scroll bar and the scroll offset stay as they were. One run of the budget test on 2026-12-09 gave
+these counts, before the item and after its three parts.
+
+| Screen | Allocations before | after | Limit before | after |
+|---|---|---|---|---|
+| My PRs | 3741 | 2274 | 4012 | 2600 |
+| PR reviews | 4024 | 1904 | 4200 | 2100 |
+| My tickets | 3885 | 1622 | 4200 | 1800 |
+| Sessions | 2697 | 1233 | 3000 | 1400 |
+| Review queue | 6039 | 2702 | 6600 | 3000 |
+| Errors | 5470 | 1358 | 5900 | 1500 |
+| Activity | 2395 | 1247 | 2700 | 1400 |
+| Logs | 2505 | 2546 | 3000 | 2800 |
+| Settings | 18772 | 3510 | 19100 | 3900 |
+| Chat | 5038 | 1984 | 5400 | 2200 |
+| Search popup | 3792 | 2325 | 4100 | 2600 |
+
+- Logs went up by 41. Its 60 lines fill most of the window, so it draws 38 of them. Each drawn row has a scope of its own
+  now, with an id made from its key, and the scope costs allocations. A longer log gains, because a line out of view costs
+  nothing.
+- Stages, New ticket, Usage, Health and Welcome went up by 16 to 33. The short lists they show have a scope for each row too.
+  Their limits stay.
+- The Search popup falls because My PRs, behind it, draws only the rows in view.
+
+How a list keeps its rows in place:
+
+- A list keeps the height of each row it drew, by the row's key. A row it never drew counts as the mean of the rows it
+  measured.
+- When a row above the view turns out taller or shorter than counted, the list moves the scroll by the difference in the
+  same frame. The first row in view stays where it was.
+- The scroll areas of these lists jump with no animation (`LongList::area`). With an animation, a wheel turn in the same
+  frame drops the list's move, and the first row in view jumps.
+- A focused row stays drawn when it scrolls out, so Tab and the arrow keys go on from it. A row that gets focus out of view
+  scrolls into view.
+- Each list tells a screen reader its name and its length, such as "Sessions, 60 sessions".
+- A test that looks for a row out of view scrolls to it first, with `wheel_until` in `crates/window/tests/common/mod.rs`.
 
 ## In a dev build
 

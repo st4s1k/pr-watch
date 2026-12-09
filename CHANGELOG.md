@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Every long list draws only the rows in view, and no row pops in or out
+
+- **Changed** Long lists draw only the rows you can see, so they scroll with less work. This holds for My PRs, PR reviews, My tickets, Sessions, Review queue, Errors, Activity, Logs and Chat.
+- **Changed** The repos and rules of Settings and the list of Add repo draw only the rows in view too.
+- **Changed** A row stays in its place while you scroll. When a row above the view is taller than the list counted, the list moves so the first row you see stays still.
+- **Changed** Tab and the arrow keys go on from a focused row after it scrolls out of view. A row that gets focus out of view scrolls into view.
+- **Changed** A screen reader hears only the rows in view. Each list tells it its name and its length, such as "Sessions, 60 sessions".
+
 ### A prw word run without its arguments prints its own form
 
 - **Fixed** A word of prw run without its arguments, such as `prw sessions start`, prints how it is written and

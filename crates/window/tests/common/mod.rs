@@ -41,6 +41,25 @@ fn fixed_load() -> prw_ui::loadreading::Reading {
     prw_ui::loadreading::Reading::parse([2.0; 3], 8, 16.0, &none, |_| false)
 }
 
+pub fn wheel_until(harness: &mut Harness<'static, App>, at: egui::Pos2, label: &str, down: bool) {
+    let delta = if down { -60.0 } else { 60.0 };
+    for _ in 0..80 {
+        if harness.query_by_label(label).is_some() {
+            return;
+        }
+        harness.hover_at(at);
+        harness.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, delta),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+        });
+        harness.run_steps(3);
+    }
+    panic!("{label} never came into view under {at:?}");
+}
+
 pub fn scrolled_click(harness: &mut Harness<'static, App>, label: &str) {
     harness.get_by_label(label).scroll_to_me();
     harness.run_steps(3);

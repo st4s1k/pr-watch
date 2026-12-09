@@ -1,10 +1,11 @@
+use crate::longlist::LongList;
 use crate::repostool::{
     Blank, Cell, Choice, Grid, ReposAnswer, ReposState, RuleDraft, RuleGroup, RuleRow,
 };
 use crate::rulelists::RuleLists;
 use crate::toolparts;
 use crate::tools::ToolAsk;
-use eframe::egui::{self, RichText, Ui};
+use eframe::egui::{self, IdSalt, RichText, Ui};
 use egui_extras::{Column, Size, Strip};
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
@@ -345,7 +346,6 @@ impl RulesSection<'_> {
         let mut edits = RowEdits::default();
         let mut next_draft = None;
         let mut discard_draft = false;
-        let mut row_index = 0usize;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.y = theme::NO_GAP;
             TableParts::row_strip(
@@ -370,23 +370,28 @@ impl RulesSection<'_> {
                     }
                 },
             );
-            for row in &group.rows {
-                let tint = (row_index % 2 == 1).then_some(t.stripe);
-                row_index += 1;
-                TableParts::row_strip(
-                    ui,
-                    ("rules-row", &group.key, row.n),
-                    TableParts::ROW_HIGH,
-                    &cols,
-                    tint,
-                    |strip| {
-                        self.row(strip, lists, row, &mut edits);
-                    },
-                );
-            }
+            let rows = &group.rows;
+            LongList::new(("rules", &group.key), "Rules", "rule").show(
+                ui,
+                rows.len(),
+                |at| IdSalt::new(rows[at].n),
+                |ui, at| {
+                    let row = &rows[at];
+                    TableParts::row_strip(
+                        ui,
+                        ("rules-row", &group.key, row.n),
+                        TableParts::ROW_HIGH,
+                        &cols,
+                        (at % 2 == 1).then_some(t.stripe),
+                        |strip| {
+                            self.row(strip, lists, row, &mut edits);
+                        },
+                    );
+                },
+            );
             if draft_here {
                 if let Some(draft) = self.state.new_rule.clone() {
-                    let tint = (row_index % 2 == 1).then_some(t.stripe);
+                    let tint = (rows.len() % 2 == 1).then_some(t.stripe);
                     TableParts::row_strip(
                         ui,
                         ("rules-draft", &group.key),

@@ -810,3 +810,53 @@ fn chat_dock_fits_narrow_window_and_after_drag_with_my_prs_open() {
     harness.run_steps(8);
     check_dock_fits(&harness);
 }
+
+#[test]
+fn chat_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("Chat").draws_fewer_rows_than_it_holds();
+}
+
+fn long_chat(count: usize) -> Told {
+    thread(|body| {
+        let first = body["messages"][0].clone();
+        let messages = (0..count).map(|at| {
+            let mut message = first.clone();
+            message["n"] = json!(at + 1);
+            message["text"] = json!(format!("Line {at}"));
+            message
+        });
+        body["messages"] = Value::Array(messages.collect());
+        body["seen"] = json!(count);
+    })
+}
+
+#[test]
+fn a_long_chat_opens_at_its_last_message_and_follows_a_new_one() {
+    let (prw, _) = Watching::new();
+    let later = std::iter::repeat_with(|| long_chat(61)).take(40);
+    let answers = std::iter::once(long_chat(60)).chain(later).collect();
+    let prw = prw.tool_read_answers("/api/chat", answers);
+    let mut harness = chat_window("chat-long.json", prw);
+    let above_the_box = |harness: &Harness<'static, App>, label: &str| {
+        let line = harness.get_by_label(label).rect();
+        line.bottom() <= harness.get_by_label("Message").rect().top()
+    };
+    assert!(
+        above_the_box(&harness, "Line 59"),
+        "it opens at its last message"
+    );
+    assert!(
+        !shown(&harness, "Line 0"),
+        "and draws only the messages in view"
+    );
+    let mut steps = 0;
+    while !shown(&harness, "Line 60") && steps < 100 {
+        harness.step();
+        steps += 1;
+    }
+    harness.run_steps(4);
+    assert!(
+        above_the_box(&harness, "Line 60"),
+        "a new message is followed"
+    );
+}

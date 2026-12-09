@@ -5,6 +5,7 @@ use egui_kittest::{kittest::Queryable, Harness};
 use prw_window::accounts::{Access, Accounts};
 use prw_window::addrepo::{AddRepo, Picked, SeenError, SeenRepo};
 use prw_window::app::App;
+use prw_window::longlist::LongList;
 use prw_window::myprs::{MyPrs, Watched};
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw};
@@ -365,6 +366,21 @@ fn the_dialog_reads_the_repos_once_and_lists_them() {
         *asked.lock().unwrap(),
         1,
         "the repos are read once, at open"
+    );
+}
+
+#[test]
+fn the_repo_list_draws_fewer_rows_than_it_holds() {
+    let many = (0..200)
+        .map(|at| repo(&format!("acme/repo-{at}"), false, false))
+        .collect();
+    let (prw, _) = Fake::new(vec![Ok(many)], None);
+    let harness = dialog(prw, "");
+    let tally = LongList::tally(&harness.ctx);
+    assert_eq!(tally.rows, 200, "the list holds every repo: {tally:?}");
+    assert!(
+        0 < tally.drawn && tally.drawn < tally.rows,
+        "only the rows in view are drawn: {tally:?}"
     );
 }
 

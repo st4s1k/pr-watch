@@ -2,9 +2,10 @@ use crate::activity::{
     ActivityAnswer, ActivityGo, ActivityKind, ActivityRow, ActivityState, RowGo,
 };
 use crate::logrow::LogRow;
+use crate::longlist::LongList;
 use crate::pager::Pager;
 use crate::panehead::PaneHead;
-use eframe::egui::{Frame, Margin, RichText, ScrollArea, Ui};
+use eframe::egui::{Frame, IdSalt, Margin, RichText, Ui};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
@@ -39,7 +40,7 @@ impl ActivityPane<'_> {
             .fill(t.bg)
             .inner_margin(Margin::same(theme::KIT_MARGIN))
             .show(ui, |ui| {
-                ScrollArea::vertical()
+                LongList::area()
                     .id_salt("activity_scroll")
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -78,14 +79,19 @@ impl ActivityPane<'_> {
             ui.add_space(theme::KIT_SECTION_GAP);
         }
         let now = clock::now();
-        for row in &answer.items {
-            if let Some(row_go) = Self::row(ui, row, now) {
-                *go = Some(match row_go {
-                    RowGo::Open(url) => ActivityGo::Open(url.to_string()),
-                    RowGo::Settings => ActivityGo::Settings,
-                });
-            }
-        }
+        LongList::new("activity", "Activity", "action").show(
+            ui,
+            answer.items.len(),
+            |at| IdSalt::new((answer.page, at)),
+            |ui, at| {
+                if let Some(row_go) = Self::row(ui, &answer.items[at], now) {
+                    *go = Some(match row_go {
+                        RowGo::Open(url) => ActivityGo::Open(url.to_string()),
+                        RowGo::Settings => ActivityGo::Settings,
+                    });
+                }
+            },
+        );
         if let Some(page) = Pager::show(ui, answer.page, answer.pages) {
             *go = Some(ActivityGo::Page(page));
         }

@@ -243,18 +243,23 @@ fn a_row_opens_its_link_or_settings_and_an_update_nothing() {
 
     let (prw, _) = Watching::new();
     let mut harness = activity_window("activity-rows.json", prw);
+    let first = "api #215: review pass, changes requested";
+    let list = harness.get_by_label(first).rect().center();
+    crate::common::wheel_until(&mut harness, list, "Updated to v1.261.17", true);
     scrolled_click(&mut harness, "Updated to v1.261.17");
     harness.step();
     assert!(!shown(&harness, Pane::Settings), "an update opens nothing");
     assert_eq!(opened_urls(&harness), Vec::<String>::new());
 
-    scrolled_click(&mut harness, "api #215: review pass, changes requested");
+    crate::common::wheel_until(&mut harness, list, first, false);
+    scrolled_click(&mut harness, first);
     harness.step();
     assert_eq!(
         opened_urls(&harness),
         ["https://github.com/acme/api/pull/215"]
     );
 
+    crate::common::wheel_until(&mut harness, list, "Settings changed: auto review on", true);
     scrolled_click(&mut harness, "Settings changed: auto review on");
     harness.run_steps(4);
     assert!(
@@ -374,4 +379,9 @@ fn a_my_prs_round_reads_activity_no_more_while_the_tab_shows() {
     harness.get_by_label("Refresh Activity").click();
     harness.run_steps(6);
     assert_eq!(asked(&seen).len(), 2, "the refresh icon still reads it");
+}
+
+#[test]
+fn activity_draws_fewer_rows_than_it_holds() {
+    crate::screen::Screen::named("Activity").draws_fewer_rows_than_it_holds();
 }

@@ -1,12 +1,19 @@
+#[cfg(target_os = "macos")]
 pub mod app;
+#[cfg(target_os = "macos")]
 pub mod icon;
 pub mod menu;
 
+#[cfg(target_os = "macos")]
 use crate::cmds::devhome::DevHome;
+#[cfg(target_os = "macos")]
 use crate::cmds::devsetup::agent::LaunchAgent;
+#[cfg(target_os = "macos")]
 use crate::program::Program;
+#[cfg(target_os = "macos")]
 use std::fs::{File, TryLockError};
 
+#[cfg(target_os = "macos")]
 pub fn main(args: &[String]) -> i32 {
     let Some(tools) = std::env::current_exe()
         .ok()
@@ -44,4 +51,10 @@ pub fn main(args: &[String]) -> i32 {
     let code = app::run(tools);
     drop(lock);
     code
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn main(_: &[String]) -> i32 {
+    eprintln!("prw-dev tray: the menu bar icon is macOS only.");
+    1
 }

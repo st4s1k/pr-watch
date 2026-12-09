@@ -4,7 +4,6 @@ use prw_window::icon::AppIcon;
 use prw_window::window::Window;
 use std::io::Cursor;
 use std::path::PathBuf;
-use std::process::Command;
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
@@ -141,7 +140,7 @@ fn write_file_produces_valid_png_ico_and_icns() {
     #[cfg(target_os = "macos")]
     {
         let iconset = work.join("AppIcon.iconset");
-        let out = Command::new("iconutil")
+        let out = std::process::Command::new("iconutil")
             .args(["-c", "iconset"])
             .arg(&icns_path)
             .arg("-o")

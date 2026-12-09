@@ -107,6 +107,7 @@ fn nothing_is_answered_until_a_button_is_pressed() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn a_calm_question_uses_the_main_button_and_keeps_cancel_focused() {
     let mut harness = asking_kind(true, true);
     assert!(harness.get_by_label("Cancel").accesskit_node().is_focused());

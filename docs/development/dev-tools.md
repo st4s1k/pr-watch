@@ -50,9 +50,27 @@ login):
   later, new reliability or security issues become one S · bug item per lane. Docker down is "skipped", never a failure.
 
 - Linux tests (the maintainer, 2026-10-31): `prw-dev run linux-test <folder>` is the one way a session tests on Linux.
-  `board-window/src/cmds/linuxtest.rs` owns the container `prw-linux-test-<lane>` (image `prw-linux-test:1`, Rust inside, built once),
-  runs `cargo nextest run` and `cargo test --doc` of the folder's Rust workspace with `--rm` and a 30 minute limit, and removes it on every way out, a stop
-  signal too. Each docker call runs under a time limit (`limited.rs`). The screen guard refuses a session's own `docker run`.
+  `board-window/src/cmds/linuxtest.rs` owns the container `prw-linux-test-<lane>-<folder>-<hash>`. It runs with `--rm` and a 60 minute
+  limit. It removes the container on every way out, a stop signal too.
+  - Each lane and worktree gets its own tmux session `prw-linux-test-<lane>-<folder>-<hash>` and its own `state/prw-linux-test-<lane>-<folder>-<hash>.log`, so two workers on one lane never share a session or log.
+  - A call waits up to 8 minutes. Exit 3 means the run still goes on, so call again.
+  - The call that finds the run ended prints its log once.
+  - `state/prw-linux-test-<lane>-<folder>-<hash>.out` holds the whole output of the last run.
+  - The image `prw-linux-test:6` holds Rust 1.99.1 (the Mac's, so clippy says the same), clippy, rustfmt, nextest, lld,
+    git, zsh, lsof, rsync and a stub `claude`. Its git has `main` as the first branch and an identity.
+  - The run links with lld and builds 4 jobs at a time, because the Docker memory is 8 GB and the default linker was killed.
+  - The container has the Mac's time zone and `PR_WATCH_TOOLS=/w/dev`.
+  - The volume `prw-linux-target` keeps the build, so a rerun is warm. `docker volume rm prw-linux-target` empties it.
+
+  It copies the folder's Rust workspace to `/w`, without `target` and `.git`. It gives the copy a git index. Then it runs
+  six steps there, each one even after a failure:
+  1. `cargo nextest run` and `cargo test --doc` of the workspace.
+  2. Clippy and the tests of `prw-window` with its `dev` feature.
+  3. Clippy and the tests of the devboard.
+
+  A red run names each failed test in a `Linux red:` line. A test that needs a GPU or real macOS state is marked
+  ignored off macOS, with its reason. Each docker call runs under a time limit (`limited.rs`). The screen guard
+  refuses a session's own `docker run`.
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (long and complex functions, the shape guard's strays,

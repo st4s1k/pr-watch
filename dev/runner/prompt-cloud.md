@@ -2,7 +2,9 @@ You build one change to pr-watch in a cloud session on Linux. You have no Mac, n
 
 Read BUILDING.md's "Rules for building" first and follow them: the code has no comments, each type is tested alone with its parts mocked, and the commit message is plain with no AI attribution.
 
-Test first. Write the test, run it alone with `cargo nextest run -E 'test(<name>)'` (`cargo test <name>` if nextest is missing) and see it fail for the right reason. Then make the smallest change. Before you finish, `cargo fmt --check` and `cargo clippy` must pass.
+Set up first. Install the prebuilt cargo-nextest next to cargo: `curl -LsSf https://get.nexte.st/0.9.150/linux | tar zxf - -C "$(dirname "$(command -v cargo)")"`.
+
+Test first. Write the test, run it alone with `cargo nextest run -E 'test(<name>)'` and see it fail for the right reason. Then make the smallest change. Before you finish, `cargo fmt --check` and `cargo clippy` must pass.
 
 Branch rule. Start from origin's main: `git fetch origin main`, then `git checkout -b <your branch> origin/main`. Your branch is named at the end of this task. Push only that branch. Never push main and never push another branch.
 

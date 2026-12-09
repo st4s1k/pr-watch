@@ -262,6 +262,7 @@ fn make_stub_dmg(dir: &Path, tag: &str) -> (PathBuf, PathBuf) {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: hdiutil makes the dmg")]
 fn dev_edition_installs_from_dev_dmg_without_running_cargo() {
     let w = World::new("devedition-dmg-install");
     let mut fake = FakeEdition::new(&w);

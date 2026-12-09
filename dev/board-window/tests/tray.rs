@@ -4,10 +4,24 @@ use prw_dev::lanehead::LaneHead;
 use prw_dev::read::lanes;
 use prw_dev::reader::holds::{At, By, Holds, How, Pause, Stop};
 use prw_dev::rowstate::LANES;
+#[cfg(target_os = "macos")]
 use prw_dev::tray::app::AUTOSAVE_NAME;
+#[cfg(target_os = "macos")]
 use prw_dev::tray::icon::MenuIcon;
 use prw_dev::tray::menu::{Entry, Look, Press, Shown};
 use serde_json::{json, Value};
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn tray_off_macos_says_the_menu_bar_icon_is_macos_only() {
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_prw-dev"))
+        .arg("tray")
+        .output()
+        .expect("prw-dev runs");
+    let said = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(said.contains("macOS only"), "{said}");
+}
 
 fn runner(running: bool) -> Value {
     json!({"Ok": {"running": running, "state": if running { "Waiting" } else { "Off" }, "paused": null, "stopped": null, "bugs_wait": 0, "building": null, "ship": null}})
@@ -159,11 +173,13 @@ fn runners_stopped_one_by_one_still_offer_stop_all() {
     assert!(s.runs);
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn autosave_name_is_a_fixed_non_empty_constant() {
     assert_eq!(AUTOSAVE_NAME, "prw-dev-tray");
 }
 
+#[cfg(target_os = "macos")]
 #[test]
 fn menu_icon_draws_each_look_with_alpha_and_no_colour() {
     let mut max_alpha = [0u8; 3];

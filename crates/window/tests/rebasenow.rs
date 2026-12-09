@@ -381,6 +381,7 @@ fn check_calm_button(harness: &mut Harness<'static, App>, button_label: &str) {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn rebase_question_for_one_and_several_prs_uses_calm_copy_main_button_and_keeps_cancel_focus() {
     let (mut harness, _held) = window("rebasenow-calm-one.json");
     harness.get_by_label("Rebase now").click();

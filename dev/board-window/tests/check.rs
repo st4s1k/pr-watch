@@ -328,6 +328,10 @@ fn a_folder_left_in_a_parts_temp_folder_fails_the_run() {
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "macOS only: it reads the process table as the Mac shows it"
+)]
 fn a_process_left_fails_the_run_and_is_stopped() {
     let m = made("leftproc");
     let pids = m.root.join("left.pids");

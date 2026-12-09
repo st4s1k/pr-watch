@@ -957,6 +957,10 @@ echo '{"event":"result","result":{"response":"READY - ok","usage":{"total_tokens
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "macOS only: it reads the process table as the Mac shows it"
+)]
 fn what_a_session_left_running_in_its_folder_is_ended_and_said_once() {
     use prw_dev::ship::leftovers::{Leftovers, Proc};
     let proc_of = |pid: i32, ppid: i32, command: &str, cwd: &str| Proc {

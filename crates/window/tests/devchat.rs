@@ -81,6 +81,9 @@ fn settle_flag_clears_and_restarts_dev_chat() {
     let tools = root.join("dev");
     let state = tools.join("state");
     fs::create_dir_all(&state).unwrap();
+    let prev_tools = std::env::var_os("PR_WATCH_TOOLS");
+    let prev_dev_tools = std::env::var_os("PRW_DEV_TOOLS");
+    std::env::remove_var("PR_WATCH_TOOLS");
     std::env::set_var("PRW_DEV_TOOLS", &tools);
 
     let open_reply = json!({
@@ -169,6 +172,13 @@ fn settle_flag_clears_and_restarts_dev_chat() {
         seen.lock().unwrap().tool_posts
     );
 
-    std::env::remove_var("PRW_DEV_TOOLS");
+    match prev_tools {
+        Some(value) => std::env::set_var("PR_WATCH_TOOLS", value),
+        None => std::env::remove_var("PR_WATCH_TOOLS"),
+    }
+    match prev_dev_tools {
+        Some(value) => std::env::set_var("PRW_DEV_TOOLS", value),
+        None => std::env::remove_var("PRW_DEV_TOOLS"),
+    }
     let _ = fs::remove_dir_all(&root);
 }

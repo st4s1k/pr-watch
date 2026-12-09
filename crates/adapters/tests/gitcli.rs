@@ -590,10 +590,16 @@ fn a_trial_merge_names_its_tree_and_only_the_files_in_conflict() {
         merged.contains("<<<<<<<") && merged.contains(">>>>>>>"),
         "{merged}"
     );
+    assert!(!git
+        .merges(&work, main.as_str(), head.as_str())
+        .expect("conflict check"));
     let (_, none) = git
         .merge_tree(&work, base.as_str(), main.as_str())
         .expect("a clean merge");
     assert!(none.is_empty(), "{none:?}");
+    assert!(git
+        .merges(&work, base.as_str(), main.as_str())
+        .expect("clean check"));
 }
 
 #[test]

@@ -1682,6 +1682,7 @@ fn code_pill_bounds_y(width: f32, pieces: Vec<UiPiece>) -> Option<(u32, u32)> {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn code_piece_wraps_only_when_wider_than_pane() {
     let pieces = vec![
         UiPiece::Text("A event with ce_type ".into()),

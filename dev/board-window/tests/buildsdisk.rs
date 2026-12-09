@@ -165,6 +165,10 @@ impl Drop for Attached {
 }
 
 #[test]
+#[cfg_attr(
+    not(target_os = "macos"),
+    ignore = "macOS only: hdiutil makes the disk"
+)]
 fn the_used_space_of_a_disk_larger_than_the_main_disks_free_room_is_its_own() {
     let dir = temp("real-readings");
     let home = dir.join("home");

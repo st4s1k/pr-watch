@@ -43,6 +43,7 @@ fn the_label_names_what_the_steps_are() {
 }
 
 #[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn each_part_is_painted_in_its_colour() {
     const SEGS: [Seg; 5] = [Seg::Done, Seg::Now, Seg::Held, Seg::Wait, Seg::Skip];
     let mut harness = bar(&SEGS);

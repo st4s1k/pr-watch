@@ -21,16 +21,12 @@ no finding, no comment, no other PR. Below, `$REPO` and `$PR` are the repo name 
 2. Solve each file keeping what both sides meant, not only the text of one. Remove every conflict marker.
 3. Run the repo's tests for the files you touched. A failure that came from your resolution: fix it.
 4. `git add` each file you solved or changed (`git rm` one that is deleted). Stage nothing else.
-5. Run `ticket-workflow conflicts-solved $REPO $PR`. PR Watch continues the rebase and pushes. Its answer:
-   - `pushed <sha>: your job is done`: stop.
-   - the next commit conflicts in some files: go back to step 1 for those, then run it again.
-   - not pushed, with a reason: stop. PR Watch asks your user.
+5. Say it is solved, as PR Watch's start and end of this step says.
 
 ## When it is not yours to settle
 
 If neither the code nor the PR's commit messages say which side should win (two behaviours that cannot both stay), do not
-guess: run `ticket-workflow conflicts-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch abandons the rebase and
-asks your user. Write that why by the `writing-std` skill.
+guess: say so, as PR Watch's start and end of this step says, and stop. Write that why by the `writing-std` skill.
 
 ## Never
 

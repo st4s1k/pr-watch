@@ -36,12 +36,12 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    Merge is PR Watch's (Auto-merge). Behind main, a conflict or Stale main are PR Watch's too (Auto-rebase, Rebase
    now, the conflict pass): never rebase or merge main yourself, unless a change handed to you asks for the rebase.
 3. **Stage and say `fixes staged`; PR Watch pushes.** Never commit and never push yourself. Stage your fixes (`git add`),
-   then run `ticket-workflow fixes-staged $REPO $PR` (see "The end of the fixes"). PR Watch folds them into the PR's one commit and
+   then say `fixes staged` ("The end of the fixes"). PR Watch folds them into the PR's one commit and
    pushes with a lease once the review read them and everything is settled. With Auto-push off they stay staged for your
    user. Why: the maintainer, 2026-10-27, "Yes, PR Watch pushes": on 2026-10-20 a push word read one way stalled five PRs.
 4. **Answer every message.** Take what PR Watch told you with `ticket-workflow ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
-   `ticket-workflow settled`, reply or ack on an item you have not read, read it word for word with `ticket-workflow open $REPO $PR`, never
+   settled word, reply or ack on an item you have not read, read it word for word with `ticket-workflow open $REPO $PR`, never
    from a summary. A reply to a comment is refused until you have `ticket-workflow ack`ed the thread's newest comment; a teammate's
    new reply in a thread you answered is told again, once. Why: the maintainer's session, 2026-10-19, closed h1-h3
    against a summary and guessed h2.
@@ -99,7 +99,7 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
 
 PR Watch starts you in don't-ask mode, with a list fixed at your start. What is not on it is refused, and nothing
 waits for your user. Run one plain command per call: no `;`, `&&`, `|`, `>`, `$(...)` or `VAR=value`. No pipe goes. PR Watch
-reads the staged diff itself, from the folder `--folder` names on `ticket-workflow settled`. git runs in the folder you are in: `cd` to the PR's worktree
+reads the staged diff itself, from the folder `--folder` names on the settled word. git runs in the folder you are in: `cd` to the PR's worktree
 first, never `git -C`. The list:
 
 - Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
@@ -159,30 +159,12 @@ another way, or say in your reply why it waits.
 
 ## The end of the fixes: fixes staged
 
-1. Run the tests you ran for the fixes again if anything changed since. A test fails, or what is staged is not what
-   the review read: say so with `ticket-workflow report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
-2. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
-   with `ticket-workflow pr-edit $REPO#$PR --body-file <file>`, and the title with `ticket-workflow pr-edit $REPO#$PR --title "<title>"`.
-   Write the file with the Write tool or a quoted heredoc (`<<'EOF'`), never `echo -e` or `printf`: they turn `\u0000`
-   into a real NUL and `\t` into a tab. *Why:* a description once held `\^@` instead of `\u0000`. PR Watch's answer
-   names the first line where GitHub's description differs from your file: fix that line and edit again.
-3. Write the push note to a file in your session's scratchpad folder (your system prompt names it; `/tmp` itself is
-   refused). It lists the problems the push fixes, one numbered line each, then
-   what ran, in your user's voice, with no sha. No Claude or AI line, footer or trailer in it, in the description or in
-   a reply ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default. A
-   push that only rebased fixes nothing: its note says only "rebase only, same changes".
-4. Run `ticket-workflow fixes-staged $REPO $PR --note <file> --folder "$PWD"` in the PR's worktree. PR Watch has the review read the
-   staged work, folds it into the PR's one commit (its message stays unless you staged a new one with `--message-file`), pushes with a lease on the head
-   reviewed, posts your note (marked as PR Watch's own, so a teammate's comment before it is not read as answered by
-   it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review. When
-   Private review is on, the review reads your staged fixes first and PR Watch pushes once it did. When your fix is no
-   commit (its files are outside the repo, answered with `--diff <file>`, or only the description), nothing is staged:
-   run the same word anyway. PR Watch posts your replies and pushes nothing. A branch you rebased onto the PR's base is taken too, when its patches are origin's one for one.
-5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and
-   keep open, with a reply saying why, the ones you disagree with or that wait on something. `ticket-workflow threads $REPO $PR`
-   lists them with their ids; `ticket-workflow resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is
-   yours. `ticket-workflow open $REPO $PR` lists what is still open. With Private review your session is closed before the push;
-   PR Watch reopens it with this word, which names the threads to resolve.
+PR Watch's start and end of this step says how the fixes end: the tests again, the description kept true, the push note, the word and the
+threads to resolve after it. Write the note and each reply by the writing-std skill. Write a file with the Write tool
+or a quoted heredoc (`<<'EOF'`), never `echo -e` or `printf`: they turn `\u0000` into a real NUL and `\t` into a tab.
+*Why:* a description once held `\^@` instead of `\u0000`. No Claude or AI line, footer or trailer in the note, the
+description or a reply ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own
+default. PR Watch never resolves a thread: that is yours.
 
 ## Every PR Watch part you work with
 

@@ -1,4 +1,5 @@
 use prw_action::wire::Args;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::kinds;
@@ -149,7 +150,12 @@ fn the_word_block_lists_exactly_the_kinds_table() {
     let fix = words("fix")["block"].to_string();
     let review = words("review")["block"].to_string();
     assert!(fix.contains("ticket-workflow fixes-staged") && !review.contains("fixes-staged"));
-    assert!(KindWords::kind_words(&Args::parse(&[]).unwrap(), "nothing").is_err());
+    assert!(KindWords::kind_words(
+        &StateDir::new("unused"),
+        &Args::parse(&[]).unwrap(),
+        "nothing"
+    )
+    .is_err());
 }
 
 #[test]
@@ -206,4 +212,18 @@ fn each_prw_command_in_a_group_has_its_own_line() {
             }
         }
     }
+}
+
+#[test]
+#[allow(clippy::disallowed_methods)]
+fn the_frame_a_hand_started_session_reads_names_the_folder_its_skill_is_in() {
+    let path = std::env::temp_dir().join(format!("prw-kind-words-{}", std::process::id()));
+    let own = path.join("skills/prw-pr-implement");
+    std::fs::create_dir_all(&own).unwrap();
+    std::fs::write(own.join("SKILL.md"), "---\nname: prw-pr-implement\n---\n").unwrap();
+    let said =
+        KindWords::kind_words(&StateDir::new(&path), &Args::parse(&[]).unwrap(), "build").unwrap();
+    std::fs::remove_dir_all(&path).unwrap();
+    let wanted = format!("`{}/references/status-and-merge.md`", own.display());
+    assert!(said.contains(&wanted), "{said}");
 }

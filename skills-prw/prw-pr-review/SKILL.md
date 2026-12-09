@@ -11,7 +11,7 @@ metadata:
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
 A review session's folder is not a git checkout: `git show` and `git diff` fail there; read with `pr-watch read code`, `pr-watch read pr <repo> <pr> file <path>`, `pr-watch read pr <repo> <pr> grep <pattern>` and `pr-watch read pr <repo> <pr> diff <line>` (all three read the head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
-`pr-watch read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. On someone else's PR, PR Watch claims the PR and posts the lock before the session starts, and puts `head:` and `lock:` in your opening prompt (calling `start-pass` again is idempotent). A manual pass starts with `start-pass` (§5): it prints
+`pr-watch read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. PR Watch puts `head:` and `lock:` in your opening prompt. PR Watch's start and end of this step says how a pass starts and ends, with the claim and the lock around it. A manual pass starts with the start word (§5): it prints
 the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME` or
 `$TICKETS`. The values come from PR Watch's settings (everything is editable in its Settings):
@@ -47,15 +47,16 @@ window ("should I tell the pr-watch session?") is one nobody reads.
 
 ## Who you work with
 
-In private mode you answer to the story's session: the one self-start's `you answer to:` line names. Your problems go
+In private mode you answer to the story's session, the one PR Watch's start and end of this step names. Your problems go
 to it, with `pr-watch report` as above: PR Watch delivers the report to that session and to no other. A
 review of someone else's PR has no story's session above it: its reviewer is your user.
 
-Never end a turn to wait for PR Watch: say your result with your `pr-watch` word (`end-pass`, `self-end`) and end the turn.
+Never end a turn to wait for PR Watch: say your result with your end word and end the turn. A session you
+started by hand reads this step's start and end with `pr-watch guard words review`.
 
 ## Private mode: a review of your own PR, nothing on GitHub
 Your own PR gets a private review: nothing of it goes to GitHub, its report goes to the story's session.
-Read `references/private.md` before it.
+PR Watch's start and end of this step names the file to read before it.
 
 ## The review advises; it never has the last word
 
@@ -137,7 +138,7 @@ Read `references/record.md` before this step.
 ## Checklist
 
 At the Verdict step `pr-watch review heartbeat --step 6` prints `references/checklist.md`. Tick each of its lines before
-`end-pass`, and read the file when nothing printed.
+the end word, and read the file when nothing printed.
 
 ## This skill is unfinished on purpose
 

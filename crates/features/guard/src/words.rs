@@ -3,6 +3,7 @@ use std::fmt::Write as _;
 
 use prw_core::cli::Cli;
 use prw_types::paths;
+use prw_types::statedir::StateDir;
 
 use prw_action::wire::{json, Args};
 use prw_core::session::Kind;
@@ -10,6 +11,7 @@ use prw_types::failure::{usage, Reply};
 
 use crate::kinds::{self, spec};
 use crate::reads;
+use crate::Frame;
 
 const ENDING: &str = "Run one plain command per call, no pipe, && or $(…).";
 
@@ -96,14 +98,20 @@ impl KindWords {
         })
     }
 
-    pub fn kind_words(args: &Args, kind: &str) -> Reply {
+    pub fn kind_words(state_dir: &StateDir, args: &Args, kind: &str) -> Reply {
         let kind = kinds::parse(kind)
             .ok_or_else(|| usage(format!("{kind} is no kind of session: {}", kinds::names())))?;
         let words = KindWords(kind);
         if args.json() {
             return Ok(json(words.table()));
         }
-        Ok(words.block())
+        Ok(Frame::of_kind(kind)
+            .map(|frame| frame.text_in(state_dir))
+            .filter(|frame| !frame.is_empty())
+            .map_or_else(
+                || words.block(),
+                |frame| format!("{frame}\n{}", words.block()),
+            ))
     }
 }
 

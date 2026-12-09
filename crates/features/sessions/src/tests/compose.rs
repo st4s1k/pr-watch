@@ -205,3 +205,24 @@ fn a_reviews_page_holds_no_build_main_and_a_builds_page_no_review_main() {
     assert!(build.contains("BUILD-MAIN") && build.contains("BUILD-APPEND"));
     assert!(!build.contains("REVIEW-MAIN") && !build.contains("OTHERS-APPEND"));
 }
+
+#[test]
+fn the_start_and_end_stand_with_the_default_main_and_with_a_users_main_alike() {
+    let home = Home::new("frame");
+    home.shipped("prw-pr-implement", "DEFAULT-MAIN");
+    let default = home.page("api");
+    home.add(json!({"kind": "text", "where": "", "value": "YOUR-MAIN", "mode": "main"}));
+    let replaced = home.page("api");
+    for page in [&default, &replaced] {
+        let at = order(
+            page,
+            &[
+                "# Your step's page",
+                "## PR Watch's start and end of this step",
+                "`prw step $KEY",
+            ],
+        );
+        assert!(at.windows(2).all(|pair| pair[0] < pair[1]), "{page}");
+    }
+    assert!(default.contains("DEFAULT-MAIN") && replaced.contains("YOUR-MAIN"));
+}

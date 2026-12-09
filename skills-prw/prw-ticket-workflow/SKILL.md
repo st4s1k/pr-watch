@@ -66,8 +66,9 @@ in a loop.
 
 **Move the ticket to In Progress when work starts, unasked.** On every start, once step 1 has the export: the subtask
 being started (or a task with no subtasks), and its story too while the story is still open. Only from the first
-statuses (TEAM.md names them): a ticket already further on stays where it is. List the moves first
-(`ticket-workflow jira transition <KEY>`), apply the one leading to In Progress, and say the new status in the reply. The
+statuses (TEAM.md names them): a ticket already further on stays where it is. Apply the move leading to In Progress
+with the Jira words of PR Watch's start and end, and say the new status in the reply. A session you
+started by hand reads that start and end with `ticket-workflow guard words build`. The
 ticket's status should show that someone is working on it. A fix that has already shipped under other tickets has
 nothing left to build: TEAM.md says how the team moves such a ticket.
 

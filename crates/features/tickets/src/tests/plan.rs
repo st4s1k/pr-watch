@@ -48,3 +48,26 @@ fn the_plan_lines_and_criteria_are_read_and_the_first_of_each_counts() {
     assert_eq!(plan.criteria[1].test, None);
     assert_eq!(plan.criteria[1].status, "done");
 }
+
+#[test]
+fn the_build_frame_leads_any_main_to_the_plan_lines_pr_watch_reads() {
+    let own = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../skills-prw/prw-pr-implement"
+    );
+    let frame = prw_guard::Frame {
+        step: prw_guard::Step::Build,
+        kind: prw_core::session::Kind::Plan,
+    }
+    .text(own);
+    let shape = frame
+        .split('`')
+        .find(|part| part.ends_with("plan-template.md"))
+        .expect("the frame names the plan's shape");
+    let text = std::fs::read_to_string(shape).unwrap();
+    let plan = parse(&text);
+    let owners: Vec<By> = plan.steps.iter().map(|step| step.by).collect();
+    assert_eq!(owners, [By::Agent, By::You]);
+    assert!(plan.repo.is_some() && plan.untested.is_some() && !plan.criteria.is_empty());
+    assert!(text.lines().any(|line| line.starts_with("Base:")));
+}

@@ -7,7 +7,6 @@ use prw_core::cli::Cli;
 use prw_core::log;
 use prw_core::session::Kind;
 use prw_store::store::Db;
-use prw_types::paths;
 use prw_types::statedir::StateDir;
 
 use crate::options::Options;
@@ -84,7 +83,7 @@ impl SessionFolder {
             }
         }
         for skill in &wanted {
-            if let Some(source) = Self::skill_source(state_dir, skill) {
+            if let Some(source) = prw_guard::SkillFolder::of(state_dir, skill) {
                 let target = skills_dir.join(skill);
                 Self::copy_dir(&source, &target).map_err(|why| Error::NotMade {
                     folder: target,
@@ -93,7 +92,7 @@ impl SessionFolder {
             }
         }
         if matches!(options.words, Kind::Fix) {
-            if let Some(source) = Self::skill_source(state_dir, "prw-pr-implement") {
+            if let Some(source) = prw_guard::SkillFolder::of(state_dir, "prw-pr-implement") {
                 let refs = source.join("references");
                 if refs.is_dir() {
                     let target = skills_dir.join("prw-pr-implement").join("references");
@@ -155,22 +154,6 @@ impl SessionFolder {
                 let _ = fs::remove_dir_all(entry.path());
             }
         }
-    }
-
-    pub(crate) fn skill_source(state_dir: &StateDir, skill: &str) -> Option<PathBuf> {
-        let mut candidates = Vec::new();
-        if paths::SESSION_ONLY.contains(&skill) {
-            candidates.push(state_dir.session_skills().join("skills").join(skill));
-            candidates.push(state_dir.join("skills").join(skill));
-        } else {
-            candidates.push(state_dir.join("skills").join(skill));
-            if let Some(claude) = Cli::claude_dir() {
-                candidates.push(claude.join("skills").join(skill));
-            }
-        }
-        candidates
-            .into_iter()
-            .find(|path| path.join("SKILL.md").is_file())
     }
 
     fn page_skills(system: &Path) -> Vec<String> {

@@ -177,7 +177,7 @@ impl ReviewApp {
                 adapters: &self.adapters,
             }
             .run(id, word),
-            Action::GuardWords(kind) => prw_guard::KindWords::kind_words(args, kind),
+            Action::GuardWords(kind) => prw_guard::KindWords::kind_words(state_dir, args, kind),
             Action::Db
             | Action::Paths
             | Action::Tables

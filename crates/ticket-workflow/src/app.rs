@@ -197,7 +197,7 @@ impl App {
             Action::Read(said) => ChatWords { app, args }.read(said),
             Action::Event { id, word } => SessionsWords { app, args }.event(id, word),
             Action::SessionStart => SessionsWords { app, args }.session_start(),
-            Action::GuardWords(kind) => prw_guard::KindWords::kind_words(args, kind),
+            Action::GuardWords(kind) => prw_guard::KindWords::kind_words(state_dir, args, kind),
             Action::MacWaits => prw_guard::mac_waits(state_dir, args),
             Action::WaitBuild => BuildWait::word().run(self.adapters.programs()),
             Action::Checkout(pr) => PushWords { app, args }.checkout(pr),

@@ -2,13 +2,12 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;
 use prw_core::session::Kind;
-use prw_guard::Step;
+use prw_guard::{Frame, SkillFolder, Step};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::instructions::{Instructions, Pieces};
 use crate::seen::{Piece, Seen};
-use crate::sessionfolder::SessionFolder;
 use crate::InstructionsError;
 
 const TOP: &str = "# Your step's page\n\n\
@@ -26,12 +25,12 @@ that step (Build by itself, Merge, a Jira move set to by itself), the switch win
 switch off, ask with the ask command, as the Main below says. What a piece says about another session of \
 your user's, their checkout, their terminal or their IDE does not apply here.\n";
 
-const BUILD_TOP: &str = "Your user's Build it, or Build by itself on, is their word to push your branch and \
-open its PR, ready, as the Main below says: no piece's \"only push when told to\" holds it back. A skill's \
-notes file in the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md \
-stand for it. Put temporary files in your session's scratchpad, never in the ticket folder.\n";
+const BUILD_TOP: &str = "A skill's notes file in the tickets folder (such as a WORK.md) is never written there: your $WORK/plan.md and notes.md \
+stand for it. Put temporary files in your session's scratchpad, never in the ticket folder. The instructions.md and \
+skills.md an older PR Watch wrote there are out of date: never read them.\n";
 
 const EVERY: &str = "Every repo";
+const FRAME: &str = "## PR Watch's start and end of this step\n\n";
 
 pub struct Compose<'a> {
     pub state_dir: &'a StateDir,
@@ -96,14 +95,18 @@ impl Compose<'_> {
         })
     }
 
-    fn default_main(&self) -> String {
-        let name = prw_guard::spec(self.kind)
+    fn default_name(&self) -> &'static str {
+        prw_guard::spec(self.kind)
             .skills
             .first()
             .copied()
-            .unwrap_or("prw-writing-std");
+            .unwrap_or("prw-writing-std")
+    }
+
+    fn default_main(&self) -> String {
+        let name = self.default_name();
         let slot = "The Main, PR Watch's default";
-        SessionFolder::skill_source(self.state_dir, name)
+        SkillFolder::of(self.state_dir, name)
             .and_then(|folder| {
                 let text = std::fs::read_to_string(folder.join("SKILL.md")).ok()?;
                 Some(Self::skill(name, slot, &folder, &text))
@@ -119,6 +122,14 @@ impl Compose<'_> {
         let mut parts = vec![TOP.to_string()];
         if self.step == Step::Build {
             parts.push(BUILD_TOP.to_string());
+        }
+        let frame = Frame {
+            step: self.step,
+            kind: self.kind,
+        }
+        .text_in(self.state_dir);
+        if !frame.is_empty() {
+            parts.push(format!("{FRAME}{frame}"));
         }
         parts.push(match &pieces.main {
             Some(main) => self.section(main, "The Main, your user's")?,

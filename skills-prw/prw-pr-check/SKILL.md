@@ -24,15 +24,13 @@ other check, no other PR. Below, `$REPO` and `$PR` are the repo name and the PR 
 3. Run the repo's tests for what you changed, by `prw-verify-changes` and your user's
    `verify-changes` when it exists, its rules on top. A failure that came from your fix: fix it.
 4. `git add` each file you changed (`git rm` one that is deleted). Stage nothing else.
-5. Write a short note for the PR (what failed, what you changed, in plain words, by the writing-std skill; PR Watch adds the AI note, so write none) into a file in
-   your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused),
-   then run `ticket-workflow check-staged $REPO $PR --note <file>`. PR Watch keeps the fix as staged, the
-   review reads it, and PR Watch pushes. Its answer `fix staged: your job is done`: stop.
+5. Write a short note for the PR: what failed, what you changed, in plain words, by the writing-std skill. PR Watch
+   adds the AI note, so write none. Hand it over as PR Watch's start and end of this step says.
 
 ## When it is not yours to fix
 
 If the cause is outside this checkout (the CI runner, a secret or a setting, another repo, a service that is down),
-do not guess: run `ticket-workflow check-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch asks your user.
+do not guess: say so, as PR Watch's start and end of this step says, and stop.
 
 ## Never
 

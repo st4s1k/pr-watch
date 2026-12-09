@@ -2750,7 +2750,8 @@ mod jobs {
         );
         assert!(prompt.contains("orders#121"), "{prompt}");
         let words = w.s.prw(&["guard", "words", "fix"]).out;
-        assert!(prompt.contains(&words), "the kind's whole words block");
+        let block = &words[words.find("Your words:").expect("the words block")..];
+        assert!(prompt.contains(block), "the kind's whole words block");
         let settings: Value = serde_json::from_str(flag(args, "--settings")).unwrap();
         let hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
             .as_str()

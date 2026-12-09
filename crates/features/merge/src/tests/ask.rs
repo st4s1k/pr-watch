@@ -1,7 +1,5 @@
-use prw_core::account::MockAccount;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{MergedReview, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Picture, Review, Thread};
 use prw_pr::pr::Pr;
 
@@ -64,7 +62,7 @@ fn reviewed_merged_prs() -> MockGitHost {
     reads
 }
 
-fn asks(writes: &mut MockPrWrites, number: u64, login: &'static str) {
+fn asks(writes: &mut MockGitHost, number: u64, login: &'static str) {
     writes
         .expect_request_reviewers()
         .withf(move |_, asked, logins| {
@@ -74,8 +72,8 @@ fn asks(writes: &mut MockPrWrites, number: u64, login: &'static str) {
         .returning(|_, _, _| Wrote::Done(String::new()));
 }
 
-fn run(world: &mut World, writes: &MockPrWrites, reads: &MockGitHost) {
-    let mut account = MockAccount::new();
+fn run(world: &mut World, writes: &MockGitHost, reads: &MockGitHost) {
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(|_| Ok("me".parse().unwrap()));
@@ -93,7 +91,7 @@ fn a_new_pr_with_nobody_asked_asks_one_reviewer_once() {
         ..on_ticket("a000169", "ORD-6")
     };
     world.pr("orders#169", Pr::InReview, requested);
-    let (mut writes, reads) = (MockPrWrites::new(), reviewed_merged_prs());
+    let (mut writes, reads) = (MockGitHost::new(), reviewed_merged_prs());
     asks(&mut writes, 167, "ann");
     run(&mut world, &writes, &reads);
     run(&mut world, &writes, &reads);
@@ -105,7 +103,7 @@ fn the_next_pr_asks_the_next_reviewer_in_turn() {
     world.ticket_session("ORD-5");
     world.ticket_session("ORD-6");
     world.pr("orders#167", Pr::InReview, on_ticket("a000167", "ORD-5"));
-    let (mut writes, reads) = (MockPrWrites::new(), reviewed_merged_prs());
+    let (mut writes, reads) = (MockGitHost::new(), reviewed_merged_prs());
     asks(&mut writes, 167, "ann");
     run(&mut world, &writes, &reads);
     world.pr("orders#168", Pr::InReview, on_ticket("a000168", "ORD-6"));
@@ -117,7 +115,7 @@ fn the_next_pr_asks_the_next_reviewer_in_turn() {
 fn after_a_push_a_teammate_whose_comments_are_answered_is_asked_once() {
     let mut world = World::new("ask-again");
     world.pr("orders#167", Pr::InReview, pushed("aaaa001"));
-    let (mut writes, reads) = (MockPrWrites::new(), MockGitHost::new());
+    let (mut writes, reads) = (MockGitHost::new(), MockGitHost::new());
     for login in ["ann", "cat"] {
         asks(&mut writes, 167, login);
     }
@@ -153,12 +151,12 @@ fn asks_reviewer_excluding_gh_login_without_me_in_config() {
             reviewers: ["me", "ann"].map(|s| s.parse().unwrap()).to_vec(),
         }])
     });
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")
         .returning(|_| Ok("me".parse().unwrap()));
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     asks(&mut writes, 167, "ann");
     Ask::run(&mut world.ctx(NOW), &writes, &reads, Some(&account)).unwrap();
 }

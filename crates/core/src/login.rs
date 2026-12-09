@@ -1,4 +1,4 @@
-use crate::account::Account;
+use crate::githost::GitHost;
 use prw_types::gitlogin::GitLogin;
 use prw_types::settings::Repo;
 
@@ -9,7 +9,7 @@ pub enum Wrong {
 }
 
 impl Wrong {
-    pub fn check(account: &dyn Account, repo: &Repo) -> Result<(), Wrong> {
+    pub fn check(account: &dyn GitHost, repo: &Repo) -> Result<(), Wrong> {
         let login = account
             .login(repo.host_or_default())
             .map_err(|unread| Wrong::Unknown(unread.why))?;

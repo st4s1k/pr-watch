@@ -208,7 +208,7 @@ impl CardRoutes {
             .and_then(clock::parse)
             .unwrap_or(0);
         let hosts = Settings::of(&shared.state_dir).hosts();
-        let found = match shared.parts.account_or() {
+        let found = match shared.parts.host_or() {
             Ok(account) if open => prw_cards::historyfind::HistoryFind {
                 conn: &conn,
                 account,
@@ -263,7 +263,7 @@ impl CardRoutes {
         let conn = shared.reader()?;
         let mut answer = prw_cards::Status::of(&shared.state_dir, &conn, &shared.registry).json(
             clock::now(),
-            shared.parts.account(),
+            shared.parts.host(),
             &|key| prw_tickets::LocalWork::passed(&shared.state_dir, key),
         )?;
         Self::add_header(shared, &conn, &mut answer);
@@ -273,7 +273,7 @@ impl CardRoutes {
             &conn,
             &shared.state_dir,
             shared.parts.git(),
-            shared.parts.branches(),
+            shared.parts.host(),
             clock::now(),
             &mut answer,
         )?;

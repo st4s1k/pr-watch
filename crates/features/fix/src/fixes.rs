@@ -1,11 +1,8 @@
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_push::checkout::Checkout;
@@ -18,9 +15,9 @@ pub struct Fixes<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
     pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn PrWrites,
-    pub branches: &'a dyn Branches,
-    pub account: Option<&'a dyn Account>,
+    pub writes: &'a dyn GitHost,
+    pub branches: &'a dyn GitHost,
+    pub account: Option<&'a dyn GitHost>,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,

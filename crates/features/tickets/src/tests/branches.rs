@@ -1,5 +1,5 @@
 use super::{names, Branches};
-use prw_core::branches::MockBranches;
+use prw_core::githost::MockGitHost;
 use prw_core::HostError;
 use prw_errors::Record;
 use prw_store::store;
@@ -42,7 +42,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
     .send(&dir)
     .unwrap();
 
-    let mut ok_branches = MockBranches::new();
+    let mut ok_branches = MockGitHost::new();
     ok_branches.expect_branches().returning(|repo| {
         Ok(if repo.name.as_str() == "orders" {
             vec!["feat/PRJ-12".into(), "feat/PRJ-120".into()]
@@ -61,7 +61,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
         vec!["orders: feat/PRJ-12"]
     );
 
-    let mut failing = MockBranches::new();
+    let mut failing = MockGitHost::new();
     failing
         .expect_branches()
         .returning(|_| Err(HostError::Said("down".into())));
@@ -105,7 +105,7 @@ fn naming_filters_branches_by_whole_key_and_fails_without_gh() {
     )
     .unwrap();
 
-    let mut mock = MockBranches::new();
+    let mut mock = MockGitHost::new();
     mock.expect_branches_named()
         .times(1)
         .returning(|_, _| Ok(vec!["PRJ-12-work".into(), "PRJ-120-other".into()]));

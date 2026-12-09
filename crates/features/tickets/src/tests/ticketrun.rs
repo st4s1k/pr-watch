@@ -317,7 +317,7 @@ fn resume_fetches_origin_in_the_tickets_folder_before_its_session_goes_on() {
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let branches = prw_core::branches::MockBranches::new();
+    let branches = prw_core::githost::MockGitHost::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
 
@@ -412,8 +412,8 @@ fn resume_on_a_stopped_ticket_with_an_open_pr_refuses_and_starts_no_session() {
 
 #[test]
 fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_record() {
-    use prw_core::branches::MockBranches;
     use prw_core::git::MockGit;
+    use prw_core::githost::MockGitHost;
     use prw_core::session::ClientError;
 
     let path = std::env::temp_dir().join(format!("prw-ticketrun-fresh-{}", std::process::id()));
@@ -476,7 +476,7 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
     .unwrap();
 
     let git = MockGit::new();
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let mut sessions = MockSessions::new();
     sessions
         .expect_info()
@@ -522,8 +522,8 @@ fn resume_on_a_stopped_ticket_with_no_conversation_starts_fresh_on_the_same_reco
 
 #[test]
 fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
-    use prw_core::branches::MockBranches;
     use prw_core::git::MockGit;
+    use prw_core::githost::MockGitHost;
 
     let path = std::env::temp_dir().join(format!("prw-ticketrun-nosess-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&path);
@@ -569,7 +569,7 @@ fn resume_on_a_stopped_ticket_with_no_session_starts_fresh_plan() {
     .unwrap();
 
     let git = MockGit::new();
-    let mut branches = MockBranches::new();
+    let mut branches = MockGitHost::new();
     branches
         .expect_branches_named()
         .returning(|_, _| Ok(Vec::new()));
@@ -827,7 +827,7 @@ fn resume_rework_moves_stopped_ticket_to_build_and_finds_multi_repo_build_sessio
     programs
         .expect_docker_prune()
         .returning(|_| Ok(String::new()));
-    let branches = prw_core::branches::MockBranches::new();
+    let branches = prw_core::githost::MockGitHost::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {
@@ -970,7 +970,7 @@ fn resume_rework_rolls_back_stopped_ticket_when_session_start_fails() {
     programs
         .expect_find()
         .returning(|name| (name == "claude").then(|| PathBuf::from("/fake/claude")));
-    let branches = prw_core::branches::MockBranches::new();
+    let branches = prw_core::githost::MockGitHost::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let run = TicketRun {

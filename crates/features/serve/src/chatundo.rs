@@ -85,7 +85,7 @@ impl ChatUndo {
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let writes = shared
             .parts
-            .writes_or()
+            .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let (changes, outcome) = PrChange {
             repo: &repo,
@@ -122,7 +122,7 @@ impl ChatUndo {
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let writes = shared
             .parts
-            .writes_or()
+            .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let done = CommentEdit {
             conn,

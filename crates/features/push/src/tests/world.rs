@@ -1,5 +1,5 @@
-use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
+use prw_core::githost::MockGitHost;
 use prw_pr::pr::Pr;
 
 use crate::pushworld::{picture, World, KEY, NOW};
@@ -62,7 +62,7 @@ fn the_world_reads_the_folders_head_stop_and_leftovers() {
         .returning(|_| Ok("aaaa222".parse().unwrap()));
     git.expect_files()
         .returning(|_, _| Ok(vec!["a.txt".into(), "b.txt".into()]));
-    let branches = MockBranches::new();
+    let branches = MockGitHost::new();
     let state_dir = world.state_dir.clone();
     let of = WorldOf {
         pr: &pr,

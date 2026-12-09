@@ -75,7 +75,7 @@ impl SettingsPress {
         };
         let check = request["check"] == json!(true);
         let result = Self::blocking(move || {
-            Apply::of(&dir).apply(&form, check, None, parts.git(), parts.account_or())
+            Apply::of(&dir).apply(&form, check, None, parts.git(), parts.host_or())
         })
         .await;
         Self::ok_or(
@@ -92,10 +92,9 @@ impl SettingsPress {
 
     async fn rollback(State(app): State<App>, Json(request): Json<Value>) -> Response {
         let (dir, parts) = (Self::state(&app), Arc::clone(&app.shared.parts));
-        let result = Self::blocking(move || {
-            Undo::of(&dir).rollback(&request, parts.git(), parts.account_or())
-        })
-        .await;
+        let result =
+            Self::blocking(move || Undo::of(&dir).rollback(&request, parts.git(), parts.host_or()))
+                .await;
         Self::ok_or(
             result
                 .unwrap_or_else(|| json!({"ok": false, "message": "the rollback did not finish"})),

@@ -1,12 +1,12 @@
 use std::path::PathBuf;
 
 use mockall::predicate::eq;
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::programs::{Fix, MockPrograms};
 use prw_types::statedir::StateDir;
 
 use super::{Check, Item, State};
-use prw_core::account::Account;
+use prw_core::githost::GitHost;
 
 #[test]
 fn found_tool_reports_ok_with_version_and_path() {
@@ -83,7 +83,7 @@ fn tools_found() -> MockPrograms {
     programs
 }
 
-fn login_item(account: Option<&dyn Account>) -> Item {
+fn login_item(account: Option<&dyn GitHost>) -> Item {
     let programs = tools_found();
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
     let items = Check::new(&state_dir, &programs, account).needed_for("git.example.test");
@@ -95,7 +95,7 @@ fn login_item(account: Option<&dyn Account>) -> Item {
 
 #[test]
 fn a_signed_out_account_is_missing_its_sign_in() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_signed_in()
         .with(eq("git.example.test"))
@@ -109,7 +109,7 @@ fn a_signed_out_account_is_missing_its_sign_in() {
 
 #[test]
 fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| true);
 
     assert_eq!(login_item(Some(&account)).state, State::Ok);
@@ -119,7 +119,7 @@ fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
 #[test]
 fn the_report_gives_a_signed_out_account_its_fix_line() {
     let programs = tools_found();
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| false);
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
 

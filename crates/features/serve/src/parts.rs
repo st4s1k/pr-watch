@@ -1,13 +1,10 @@
 use std::sync::Arc;
 
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -22,12 +19,6 @@ pub trait ServeParts: Send + Sync {
     fn host(&self) -> Option<&dyn GitHost>;
     fn host_or(&self) -> Result<&dyn GitHost, &str>;
     fn feed(&self) -> Option<&dyn ReleaseFeed>;
-    fn writes(&self) -> Option<&dyn PrWrites>;
-    fn writes_or(&self) -> Result<&dyn PrWrites, &str>;
-    fn branches(&self) -> Option<&dyn Branches>;
-    fn branches_or(&self) -> Result<&dyn Branches, &str>;
-    fn account(&self) -> Option<&dyn Account>;
-    fn account_or(&self) -> Result<&dyn Account, &str>;
     fn sessions(&self) -> &dyn Sessions;
     fn programs(&self) -> &dyn Programs;
     fn claude(&self) -> &dyn Provider;
@@ -35,7 +26,7 @@ pub trait ServeParts: Send + Sync {
     fn board(&self) -> &dyn TicketBoard;
     fn watcher_clock(&self) -> Arc<dyn Clock>;
     fn watcher_notifier(&self) -> Arc<dyn Notifier>;
-    fn watcher_account(&self) -> Option<Arc<dyn Account>>;
+    fn watcher_host(&self) -> Option<Arc<dyn GitHost>>;
 
     fn rebases<'a>(
         &'a self,
@@ -46,9 +37,9 @@ pub trait ServeParts: Send + Sync {
             state_dir,
             git: self.git_or()?,
             reads: self.host_or()?,
-            writes: self.writes_or()?,
-            branches: self.branches_or()?,
-            account: self.account_or()?,
+            writes: self.host_or()?,
+            branches: self.host_or()?,
+            account: self.host_or()?,
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),
@@ -66,9 +57,9 @@ pub trait ServeParts: Send + Sync {
             state_dir,
             git: self.git_or()?,
             reads: self.host_or()?,
-            writes: self.writes_or()?,
-            branches: self.branches_or()?,
-            account: self.account(),
+            writes: self.host_or()?,
+            branches: self.host_or()?,
+            account: self.host(),
             sessions: self.sessions(),
             programs: self.programs(),
             claude: self.claude(),

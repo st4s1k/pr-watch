@@ -1,6 +1,6 @@
 use mockall::predicate::{always, eq};
-use prw_core::branches::MockBranches;
 use prw_core::git::{Failed, MockGit};
+use prw_core::githost::MockGitHost;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -11,7 +11,7 @@ static RUN: AtomicU32 = AtomicU32::new(0);
 struct World {
     dir: PathBuf,
     git: MockGit,
-    branches: MockBranches,
+    branches: MockGitHost,
 }
 
 impl World {
@@ -29,7 +29,7 @@ impl World {
         Self {
             dir,
             git,
-            branches: MockBranches::new(),
+            branches: MockGitHost::new(),
         }
     }
 

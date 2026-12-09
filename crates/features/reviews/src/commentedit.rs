@@ -1,6 +1,5 @@
 use prw_core::githost::GitHost;
 use prw_core::githost::Wrote;
-use prw_core::prwrites::PrWrites;
 use prw_core::HostError;
 use prw_pr::commentbefore::{Before, CommentBefore};
 use prw_store::caller::Caller;
@@ -20,7 +19,7 @@ pub struct CommentEdit<'a> {
     pub pr: &'a PrKey,
     pub id: &'a str,
     pub reads: &'a dyn GitHost,
-    pub writes: &'a dyn PrWrites,
+    pub writes: &'a dyn GitHost,
 }
 
 struct Found {

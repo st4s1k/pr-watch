@@ -1,6 +1,6 @@
-use prw_core::account::Account;
 use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_types::statedir::StateDir;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -21,7 +21,7 @@ impl Place {
         format!("paused: can't reach {}", self.name())
     }
 
-    pub fn waiting_for(state_dir: &StateDir, account: Option<&dyn Account>) -> Option<Self> {
+    pub fn waiting_for(state_dir: &StateDir, account: Option<&dyn GitHost>) -> Option<Self> {
         if Self::github_gone(state_dir, account) {
             Some(Self::GitHub)
         } else if Providers::new(state_dir).gone() {
@@ -31,7 +31,7 @@ impl Place {
         }
     }
 
-    fn github_gone(state_dir: &StateDir, account: Option<&dyn Account>) -> bool {
+    fn github_gone(state_dir: &StateDir, account: Option<&dyn GitHost>) -> bool {
         let Some(account) = account else {
             return false;
         };

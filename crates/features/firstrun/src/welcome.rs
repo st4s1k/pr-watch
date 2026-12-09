@@ -1,9 +1,9 @@
 use serde_json::{json, Value};
 
-use prw_core::account::Account;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
 use prw_core::ticketboard::TicketBoard;
 use prw_install::check::{Check, Item, State};
@@ -25,7 +25,7 @@ impl Missing {
     pub fn read(
         state_dir: &StateDir,
         programs: &dyn Programs,
-        account: Option<&dyn Account>,
+        account: Option<&dyn GitHost>,
         board: &dyn TicketBoard,
     ) -> Missing {
         let mut found = Missing::of(state_dir, programs, account, board);
@@ -51,7 +51,7 @@ impl Missing {
     fn of(
         state_dir: &StateDir,
         programs: &dyn Programs,
-        account: Option<&dyn Account>,
+        account: Option<&dyn GitHost>,
         board: &dyn TicketBoard,
     ) -> Missing {
         let settings = Settings::of(state_dir);

@@ -89,7 +89,7 @@ impl App {
             checker,
             parts.watcher_clock(),
             parts.watcher_notifier(),
-            Arc::new(move || lookup.watcher_account()),
+            Arc::new(move || lookup.watcher_host()),
         );
         let shared = Arc::new(Shared {
             token: token.clone(),

@@ -1,6 +1,5 @@
 use std::time::Duration;
 
-use prw_core::branches::Branches;
 use prw_core::environment::Environment;
 use prw_core::githost::GitHost;
 use prw_core::HostError;
@@ -88,7 +87,7 @@ impl Deploys {
         shown: &[Shown],
         envs: &dyn Fn(&RepoName) -> Vec<Environment>,
         reads: &dyn GitHost,
-        branches: &dyn Branches,
+        branches: &dyn GitHost,
     ) {
         let old_files = self.0["files"].as_object().cloned().unwrap_or_default();
         let old_prs = self.0["prs"].as_object().cloned().unwrap_or_default();
@@ -115,7 +114,7 @@ impl Deploys {
     fn file(
         files: &mut Map<String, Value>,
         old: &Map<String, Value>,
-        branches: &dyn Branches,
+        branches: &dyn GitHost,
         host: &str,
         env: &Environment,
     ) -> FileRead {

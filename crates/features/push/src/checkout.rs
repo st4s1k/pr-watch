@@ -1,6 +1,6 @@
-use prw_core::branches::Branches;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_store::checkouts::Checkouts;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -19,7 +19,7 @@ use crate::Error;
 pub struct Checkout<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) git: &'a dyn Git,
-    pub(crate) branches: &'a dyn Branches,
+    pub(crate) branches: &'a dyn GitHost,
 }
 
 #[derive(Clone, Copy)]
@@ -29,7 +29,7 @@ pub enum Press {
 }
 
 impl<'a> Checkout<'a> {
-    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn Branches) -> Self {
+    pub fn of(state_dir: &'a StateDir, git: &'a dyn Git, branches: &'a dyn GitHost) -> Self {
         Checkout {
             state_dir,
             git,

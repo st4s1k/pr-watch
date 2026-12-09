@@ -1,5 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::{log, process};
 use prw_errors::Report;
@@ -39,7 +39,7 @@ impl Outcome {
         checker: &dyn Check,
         clock: &dyn Clock,
         notifier: &dyn Notifier,
-        account: Option<&dyn Account>,
+        account: Option<&dyn GitHost>,
     ) -> Self {
         if let Some(place) = Place::waiting_for(state_dir, account) {
             checker.offline();

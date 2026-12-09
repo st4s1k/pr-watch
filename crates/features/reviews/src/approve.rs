@@ -1,6 +1,5 @@
-use prw_core::account::Account;
 use prw_core::config::Settings;
-use prw_core::prwrites::PrWrites;
+use prw_core::githost::GitHost;
 use prw_pr::engine::Ctx;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -11,12 +10,12 @@ use crate::lock::Lock;
 
 pub struct Approve<'a> {
     state_dir: &'a StateDir,
-    writes: Result<&'a dyn PrWrites, &'a str>,
-    account: Option<&'a dyn Account>,
+    writes: Result<&'a dyn GitHost, &'a str>,
+    account: Option<&'a dyn GitHost>,
 }
 
 impl<'a> Approve<'a> {
-    pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn PrWrites, &'a str>) -> Self {
+    pub fn of(state_dir: &'a StateDir, writes: Result<&'a dyn GitHost, &'a str>) -> Self {
         Self {
             state_dir,
             writes,
@@ -25,7 +24,7 @@ impl<'a> Approve<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.account = account;
         self
     }

@@ -1,8 +1,7 @@
 pub(crate) mod github_owner {
     use prw_adapters::github::GhCli;
-    use prw_core::branches::Branches;
+    use prw_core::githost::GitHost;
     use prw_core::githost::{Edit, Wrote};
-    use prw_core::prwrites::PrWrites;
     use prw_types::settings::Repo;
     use serde_json::json;
 
@@ -208,8 +207,8 @@ pub(crate) mod github_owner {
 
 mod github_owner_first {
     use prw_adapters::github::GhCli;
+    use prw_core::githost::GitHost;
     use prw_core::githost::Wrote;
-    use prw_core::prwrites::PrWrites;
     use serde_json::json;
 
     use crate::github::github_owner::{facts, repo};
@@ -457,9 +456,8 @@ mod github_owner_first {
 
 mod github_owner_merge {
     use prw_adapters::github::GhCli;
-    use prw_core::branches::Branches;
+    use prw_core::githost::GitHost;
     use prw_core::githost::{MergeMethod, Wrote};
-    use prw_core::prwrites::PrWrites;
     use serde_json::json;
 
     use crate::github::github_owner::repo;
@@ -668,10 +666,8 @@ mod github_owner_merge {
 
 mod github_owner_repo {
     use prw_adapters::github::GhCli;
-    use prw_core::account::Account;
-    use prw_core::branches::Branches;
+    use prw_core::githost::GitHost;
     use prw_core::githost::{VisibleRepo, Wrote};
-    use prw_core::prwrites::PrWrites;
     use prw_core::reach::Reach;
     use serde_json::json;
 
@@ -887,10 +883,8 @@ mod github_owner_reviews {
     use std::time::Duration;
 
     use prw_adapters::github::GhCli;
-    use prw_core::account::Account;
-    use prw_core::branches::Branches;
+    use prw_core::githost::GitHost;
     use prw_core::githost::{Inline, PrState, ReviewEvent, Standing, Wrote};
-    use prw_core::prwrites::PrWrites;
     use prw_core::releasefeed::ReleaseFeed;
     use prw_core::HostError;
     use prw_types::prkey::PrNumber;

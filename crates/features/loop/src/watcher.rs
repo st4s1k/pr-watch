@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use prw_action::action::LoopButton;
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::table::Registry;
 use prw_core::{log, process};
@@ -42,7 +42,7 @@ struct Mark {
     reviewing: Reviewing,
 }
 
-pub type AccountLookup = Arc<dyn Fn() -> Option<Arc<dyn Account>> + Send + Sync>;
+pub type HostLookup = Arc<dyn Fn() -> Option<Arc<dyn GitHost>> + Send + Sync>;
 
 pub struct Watcher {
     state_dir: StateDir,
@@ -50,7 +50,7 @@ pub struct Watcher {
     checker: Arc<dyn Check>,
     clock: Arc<dyn Clock>,
     notifier: Arc<dyn Notifier>,
-    account: AccountLookup,
+    account: HostLookup,
     off: AtomicBool,
     asked: AtomicBool,
     wake: Notify,
@@ -79,7 +79,7 @@ impl Watcher {
         checker: Arc<dyn Check>,
         clock: Arc<dyn Clock>,
         notifier: Arc<dyn Notifier>,
-        account: AccountLookup,
+        account: HostLookup,
     ) -> Arc<Watcher> {
         Arc::new(Watcher {
             off: AtomicBool::new(Power::of(&state_dir).is_off()),

@@ -2,7 +2,6 @@ use super::*;
 use crate::lockbody::StopCause;
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_store::store;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -16,7 +15,7 @@ struct World {
     dir: PathBuf,
     conn: Connection,
     reads: MockGitHost,
-    writes: MockPrWrites,
+    writes: MockGitHost,
 }
 
 impl World {
@@ -32,7 +31,7 @@ impl World {
             dir,
             conn,
             reads: MockGitHost::new(),
-            writes: MockPrWrites::new(),
+            writes: MockGitHost::new(),
         }
     }
 

@@ -1,14 +1,11 @@
-use prw_core::account::Account;
-use prw_core::branches::Branches;
 use prw_core::filelock::FileLock;
+use prw_core::githost::GitHost;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use std::path::{Path, PathBuf};
 
 use prw_core::git::{said, Git};
-use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
-use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
@@ -91,9 +88,9 @@ pub struct Stage<'a> {
 impl<'a> Stage<'a> {
     pub fn of(
         git: &'a dyn Git,
-        writes: &'a dyn PrWrites,
+        writes: &'a dyn GitHost,
         reads: &'a dyn GitHost,
-        branches: &'a dyn Branches,
+        branches: &'a dyn GitHost,
         sessions: &'a dyn Sessions,
         programs: &'a dyn Programs,
         jira: Option<&'a dyn TicketBoard>,
@@ -105,7 +102,7 @@ impl<'a> Stage<'a> {
     }
 
     #[must_use]
-    pub fn with_account(mut self, account: Option<&'a dyn Account>) -> Self {
+    pub fn with_account(mut self, account: Option<&'a dyn GitHost>) -> Self {
         self.push = self.push.with_account(account);
         self
     }

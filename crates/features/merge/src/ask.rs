@@ -1,9 +1,7 @@
 use prw_core::githost::GitHost;
-use prw_core::prwrites::PrWrites;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
-use prw_core::account::Account;
 use prw_core::config::Settings;
 use prw_core::githost::Wrote;
 use prw_core::log;
@@ -26,7 +24,7 @@ const GIVEN: [&str; 4] = ["APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENT
 pub(crate) struct Ask<'a> {
     repo: &'a Repo,
     picture: &'a Picture,
-    writes: &'a dyn PrWrites,
+    writes: &'a dyn GitHost,
     reads: &'a dyn GitHost,
 }
 
@@ -60,9 +58,9 @@ fn last_reviews<'a>(reviews: &'a [Review], me: Option<&prw_types::GitLogin>) -> 
 impl Ask<'_> {
     pub(crate) fn run(
         ctx: &mut Ctx,
-        writes: &dyn PrWrites,
+        writes: &dyn GitHost,
         reads: &dyn GitHost,
-        account: Option<&dyn Account>,
+        account: Option<&dyn GitHost>,
     ) -> Result<(), Failure> {
         let settings = Settings::of(ctx.state_dir);
         let watched = settings.watched_with_logins(account);

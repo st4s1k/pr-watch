@@ -1,7 +1,9 @@
+use prw_types::PrNumber;
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct EndedPr {
     pub repo: String,
-    pub number: u64,
+    pub number: PrNumber,
     pub title: String,
     pub url: String,
     pub head: String,

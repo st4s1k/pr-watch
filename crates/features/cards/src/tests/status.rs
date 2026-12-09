@@ -1,4 +1,4 @@
-use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::table::{Registry, Who};
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::event::PrEvent;
@@ -57,7 +57,7 @@ fn merged_by_you_uses_gh_login_without_me_in_config() {
             .unwrap();
     }
 
-    let mut account = MockAccount::new();
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .withf(|host| host == "github.com")

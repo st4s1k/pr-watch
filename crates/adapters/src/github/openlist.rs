@@ -1,4 +1,5 @@
 use prw_core::githost::OpenPr;
+use prw_types::PrNumber;
 
 use super::fields::Fields;
 
@@ -15,7 +16,7 @@ impl OpenList {
 
     fn pr(one: &Fields<'_>) -> Option<OpenPr> {
         Some(OpenPr {
-            number: one.0["number"].as_u64()?,
+            number: PrNumber::new(one.0["number"].as_u64()?),
             title: one.text("title"),
             by: one.login(),
             head: one.text("headRefName"),

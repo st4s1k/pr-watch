@@ -1,6 +1,5 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::engine::PUSH_NOTE;
 use prw_store::keep::Say;
 
@@ -16,7 +15,7 @@ fn noted(name: &str) -> World {
     world
 }
 
-fn tried(world: &mut World, writes: &MockPrWrites, times: usize) {
+fn tried(world: &mut World, writes: &MockGitHost, times: usize) {
     let reads = MockGitHost::new();
     let note = PushNote {
         post: Post {
@@ -38,7 +37,7 @@ fn state(world: &World) -> Option<Say> {
 #[test]
 fn a_note_not_posted_is_due_and_the_next_try_posts_it_once() {
     let mut world = noted("note-due");
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_comment_once()
         .times(1)
@@ -63,7 +62,7 @@ fn a_note_not_posted_is_due_and_the_next_try_posts_it_once() {
 #[test]
 fn a_push_note_already_on_github_is_not_posted_again() {
     let mut world = noted("note-there");
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_comment_once()
         .withf(|_, _, body| body.starts_with(MARKER))

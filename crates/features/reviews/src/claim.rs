@@ -1,4 +1,4 @@
-use prw_core::prwrites::PrWrites;
+use prw_core::githost::GitHost;
 use prw_store::keep;
 use prw_store::store::Connection;
 use prw_types::failure::{refused, Failure};
@@ -167,7 +167,7 @@ pub struct Triage {
 }
 
 impl Triage {
-    pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey, writes: &dyn PrWrites) {
+    pub fn replace(&self, old: Option<Triage>, repo: &Repo, pr: &PrKey, writes: &dyn GitHost) {
         let Some(old) = old.filter(|old| old.id != self.id) else {
             return;
         };

@@ -1,6 +1,5 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostComment, HostReview, Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::commentbefore::CommentBefore;
 use prw_store::caller::Caller;
 use prw_store::store;
@@ -67,7 +66,7 @@ fn on<'a>(
     conn: &'a mut Connection,
     (repo, pr, id): (&'a Repo, &'a PrKey, &'a str),
     reads: &'a MockGitHost,
-    writes: &'a MockPrWrites,
+    writes: &'a MockGitHost,
 ) -> CommentEdit<'a> {
     CommentEdit {
         conn,
@@ -107,7 +106,7 @@ fn pr_watchs_comment_is_edited_and_undo_writes_it_back_byte_for_byte() {
     let (repo, pr) = (repo(), pr());
     let old = Footer::Short.add("old\n\n- a");
     let reads = comments(55, &old);
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_edit_comment()
         .withf(|_, id, body| id == "55" && body == "new")
@@ -125,7 +124,7 @@ fn pr_watchs_comment_is_edited_and_undo_writes_it_back_byte_for_byte() {
     );
 
     let reads = comments(55, &Footer::Short.add("new"));
-    let mut back = MockPrWrites::new();
+    let mut back = MockGitHost::new();
     let expected = old.clone();
     back.expect_edit_comment()
         .withf(move |_, id, body| id == "55" && body == expected)
@@ -144,7 +143,7 @@ fn another_users_comment_writes_nothing() {
     let mut conn = db("not-ours");
     let (repo, pr) = (repo(), pr());
     let reads = comments(55, "written by hand");
-    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new()).edit("new");
+    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new()).edit("new");
     let why = why.err().expect("refused").line;
     assert!(why.contains("is not PR Watch's comment"), "{why}");
 }
@@ -169,7 +168,7 @@ fn a_lock_edit_while_its_pass_runs_says_so_and_edits() {
             ..HostReview::default()
         }])
     });
-    let mut writes = MockPrWrites::new();
+    let mut writes = MockGitHost::new();
     writes
         .expect_edit_review()
         .times(1)
@@ -185,13 +184,13 @@ fn a_teammates_pr_watch_comment_writes_nothing() {
     let mut conn = db("teammate");
     let (repo, pr) = (repo(), pr());
     let reads = listed(said_by("bob", 55, &Footer::Short.add("theirs")));
-    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new()).edit("new");
+    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new()).edit("new");
     let why = why.err().expect("refused").line;
     assert!(why.contains("is not PR Watch's comment"), "{why}");
 }
 
-fn answering(wrote: Wrote) -> MockPrWrites {
-    let mut writes = MockPrWrites::new();
+fn answering(wrote: Wrote) -> MockGitHost {
+    let mut writes = MockGitHost::new();
     writes
         .expect_edit_comment()
         .times(1)
@@ -211,12 +210,12 @@ fn a_lost_answer_keeps_the_old_body_and_a_second_run_offers_its_undo_once() {
     assert_eq!(bodies(&conn), [old]);
 
     let reads = comments(55, &Footer::Short.add("new"));
-    let again = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new())
+    let again = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new())
         .edit("new")
         .unwrap();
     assert_eq!(token(&again), "undo-comment orders#7 55 1");
     show(&mut conn, "lost", again);
-    let third = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new())
+    let third = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new())
         .edit("new")
         .unwrap();
     assert_eq!(third.changed, None);
@@ -229,7 +228,7 @@ fn a_second_run_after_a_shown_edit_offers_nothing() {
     let done = edited(&mut conn, &Footer::Short.add("old"), "new");
     show(&mut conn, "twice", done);
     let reads = comments(55, &Footer::Short.add("new"));
-    let again = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new())
+    let again = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new())
         .edit("new")
         .unwrap();
     assert_eq!(again.changed, None);
@@ -245,12 +244,12 @@ fn each_lines_undo_takes_back_its_own_edit_or_says_it_cannot() {
     assert_ne!(first, second);
 
     let reads = comments(55, &b);
-    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new()).undo(mark(&first));
+    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new()).undo(mark(&first));
     let why = why.err().expect("refused").line;
     assert!(why.contains("changed since"), "{why}");
 
     for (now, back, line) in [(&b, &a, &second), (&a, &old, &first)] {
-        let mut writes = MockPrWrites::new();
+        let mut writes = MockGitHost::new();
         let expected = back.clone();
         writes
             .expect_edit_comment()
@@ -269,7 +268,7 @@ fn a_comment_found_nowhere_is_answered_with_what_this_word_leaves_out() {
     let mut conn = db("inline");
     let (repo, pr) = (repo(), pr());
     let reads = comments(55, "another");
-    let why = on(&mut conn, (&repo, &pr, "99"), &reads, &MockPrWrites::new()).edit("new");
+    let why = on(&mut conn, (&repo, &pr, "99"), &reads, &MockGitHost::new()).edit("new");
     let why = why.err().expect("refused").line;
     assert!(why.contains("edits no inline comment"), "{why}");
 }
@@ -306,7 +305,7 @@ fn undo_writes_nothing_over_a_later_change() {
         .edit("chat's words")
         .unwrap();
     let reads = comments(55, &Footer::Short.add("pass ended"));
-    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockPrWrites::new()).undo(1);
+    let why = on(&mut conn, (&repo, &pr, "55"), &reads, &MockGitHost::new()).undo(1);
     let why = why.err().expect("refused").line;
     assert!(why.contains("changed since"), "{why}");
 }

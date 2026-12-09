@@ -37,7 +37,7 @@ impl PushWords<'_> {
         let pr = pr?;
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(refused)?;
-        let branches = adapters.branches_or().map_err(refused)?;
+        let branches = adapters.host_or().map_err(refused)?;
         let folder = Checkout::of(self.app.state_dir(), git, branches).run(&ctx, &pr)?;
         Ok(format!("{}\n", folder.display()))
     }
@@ -48,7 +48,7 @@ impl PushWords<'_> {
         let pr = pr?;
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
-        let branches = adapters.branches_or().map_err(usage)?;
+        let branches = adapters.host_or().map_err(usage)?;
         let checkout = Checkout::of(self.app.state_dir(), git, branches);
         let folder = checkout.press(&ctx, &pr, how)?;
         Ok(format!("{}\n", folder.display()))
@@ -63,9 +63,9 @@ impl PushWords<'_> {
         let pr = pr?;
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
-        let writes = adapters.writes_or().map_err(usage)?;
+        let writes = adapters.host_or().map_err(usage)?;
         let reads = adapters.host_or().map_err(usage)?;
-        let branches = adapters.branches_or().map_err(usage)?;
+        let branches = adapters.host_or().map_err(usage)?;
         let board = adapters.board();
         let private_review_on = PrAuto::of(ctx.conn, state_dir, &pr.to_string(), "", true).on;
         let staged = Stage::of(
@@ -77,7 +77,7 @@ impl PushWords<'_> {
             adapters.programs(),
             board.signed_in().then_some(board),
         )
-        .with_account(adapters.account())
+        .with_account(adapters.host())
         .run(
             &mut ctx,
             state_dir,
@@ -136,11 +136,11 @@ impl PushWords<'_> {
             state_dir: self.app.state_dir(),
             pr: &pr,
             caller: &caller,
-            branches: adapters.branches_or().map_err(usage)?,
-            writes: adapters.writes_or().map_err(usage)?,
+            branches: adapters.host_or().map_err(usage)?,
+            writes: adapters.host_or().map_err(usage)?,
             reads: adapters.host_or().map_err(usage)?,
             git: adapters.git(),
-            account: adapters.account(),
+            account: adapters.host(),
         }
         .run(&edit, &reviewers)?;
         for changed in done.changes {
@@ -167,7 +167,7 @@ impl PushWords<'_> {
             pr: &pr,
             id,
             reads: adapters.host_or().map_err(usage)?,
-            writes: adapters.writes_or().map_err(usage)?,
+            writes: adapters.host_or().map_err(usage)?,
         }
         .edit(&body)?;
         done.show(&mut conn, self.app.state_dir(), &caller)

@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::Error;
-use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_settings::github;
 use prw_types::settings::Repo;
 use serde_json::{json, Value};
@@ -20,7 +20,7 @@ type Remembered = (Instant, Arc<Vec<Seen>>);
 static REMEMBERED: Mutex<Option<HashMap<String, Remembered>>> = Mutex::new(None);
 
 impl Seen {
-    pub fn of_host(account: &dyn Account, host: &str) -> Result<Vec<Seen>, Error> {
+    pub fn of_host(account: &dyn GitHost, host: &str) -> Result<Vec<Seen>, Error> {
         Ok(account
             .visible(host)?
             .into_iter()
@@ -31,7 +31,7 @@ impl Seen {
             .collect())
     }
 
-    pub fn kept(host: &str, account: &dyn Account) -> Result<Arc<Vec<Seen>>, Error> {
+    pub fn kept(host: &str, account: &dyn GitHost) -> Result<Arc<Vec<Seen>>, Error> {
         let held = || {
             REMEMBERED
                 .lock()
@@ -74,11 +74,11 @@ impl Seen {
     }
 }
 
-pub fn unreadable(account: Result<&dyn Account, &str>, host: &str, repo: &str) -> Option<String> {
+pub fn unreadable(account: Result<&dyn GitHost, &str>, host: &str, repo: &str) -> Option<String> {
     github::readable(account, host, repo)
 }
 
-pub fn login(account: Result<&dyn Account, &str>, host: &str) -> Result<String, Error> {
+pub fn login(account: Result<&dyn GitHost, &str>, host: &str) -> Result<String, Error> {
     Ok(github::login_of(account, host)?)
 }
 

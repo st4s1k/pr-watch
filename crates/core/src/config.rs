@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use serde::Deserialize;
 
-use crate::account::Account;
+use crate::githost::GitHost;
 
 use crate::cli::Cli;
 use crate::environment::Environment;
@@ -296,7 +296,7 @@ impl Settings {
         self.watched().into_iter().find(|repo| repo.name == *name)
     }
 
-    pub fn repo_with_login(&self, name: &RepoName, account: Option<&dyn Account>) -> Option<Repo> {
+    pub fn repo_with_login(&self, name: &RepoName, account: Option<&dyn GitHost>) -> Option<Repo> {
         self.repo(name)
             .map(|repo| Self::resolve_login(repo, account))
     }
@@ -403,7 +403,7 @@ impl Settings {
         hosts.into_iter().collect()
     }
 
-    pub fn resolve_login(mut repo: Repo, account: Option<&dyn Account>) -> Repo {
+    pub fn resolve_login(mut repo: Repo, account: Option<&dyn GitHost>) -> Repo {
         if repo.me.is_none() {
             if let Some(account) = account {
                 if let Ok(login) = account.login(repo.host_or_default()) {
@@ -414,7 +414,7 @@ impl Settings {
         repo
     }
 
-    pub fn watched_with_logins(&self, account: Option<&dyn Account>) -> Vec<Repo> {
+    pub fn watched_with_logins(&self, account: Option<&dyn GitHost>) -> Vec<Repo> {
         let mut cache: BTreeMap<String, Option<GitLogin>> = BTreeMap::new();
         self.watched()
             .into_iter()

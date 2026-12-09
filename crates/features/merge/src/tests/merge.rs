@@ -1,7 +1,6 @@
-use prw_core::account::MockAccount;
 use prw_core::config::Settings;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{MergeMethod, Why, Wrote};
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
 use prw_pr::refusal::Refusal;
@@ -30,15 +29,15 @@ fn merging(name: &str) -> World {
     world
 }
 
-fn signed_in(login: &'static str) -> MockAccount {
-    let mut account = MockAccount::new();
+fn signed_in(login: &'static str) -> MockGitHost {
+    let mut account = MockGitHost::new();
     account
         .expect_login()
         .returning(move |_| Ok(login.parse().unwrap()));
     account
 }
 
-fn merges(writes: &mut MockPrWrites, number: u64, said: Wrote, times: usize) {
+fn merges(writes: &mut MockGitHost, number: u64, said: Wrote, times: usize) {
     writes
         .expect_merge()
         .withf(move |_, merged, _, _| *merged == prw_types::PrNumber::new(number))
@@ -49,7 +48,7 @@ fn merges(writes: &mut MockPrWrites, number: u64, said: Wrote, times: usize) {
         .returning(|_, _| Ok(()));
 }
 
-fn run(world: &mut World, writes: &MockPrWrites, account: &MockAccount, now: i64) {
+fn run(world: &mut World, writes: &MockGitHost, account: &MockGitHost, now: i64) {
     let merge = Merge { writes, account };
     merge.run(&mut world.ctx(now), &[]).unwrap();
 }
@@ -57,7 +56,7 @@ fn run(world: &mut World, writes: &MockPrWrites, account: &MockAccount, now: i64
 #[test]
 fn a_merging_pr_is_merged_once_with_the_head_it_read() {
     let mut world = merging("merged");
-    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
     writes
         .expect_merge()
         .withf(|repo, number, method, head| {
@@ -81,7 +80,7 @@ fn a_merging_pr_is_merged_once_with_the_head_it_read() {
 #[test]
 fn a_refused_merge_counts_a_refusal_and_moves_to_refused() {
     let mut world = merging("refused");
-    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
     let said = Wrote::Refused(Why("the base branch policy prohibits the merge".into()));
     merges(&mut writes, 167, said, 1);
     run(&mut world, &writes, &account, NOON);
@@ -95,7 +94,7 @@ fn a_refused_merge_counts_a_refusal_and_moves_to_refused() {
 #[test]
 fn an_unanswered_merge_counts_no_refusal_and_stays_merging() {
     let mut world = merging("unanswered");
-    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
     let said = Wrote::Unsure(Why("gh was stopped: its check ran past its limit".into()));
     merges(&mut writes, 167, said, 2);
     run(&mut world, &writes, &account, NOON);
@@ -108,7 +107,7 @@ fn an_unanswered_merge_counts_no_refusal_and_stays_merging() {
 fn one_merge_per_repo_at_a_run() {
     let mut world = merging("one-per-repo");
     world.pr(NEXT, Pr::Merging, approved("a000168"));
-    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
     merges(&mut writes, 167, Wrote::Done(String::new()), 1);
     run(&mut world, &writes, &account, NOON);
     writes.checkpoint();
@@ -120,7 +119,7 @@ fn one_merge_per_repo_at_a_run() {
 #[test]
 fn a_repo_not_read_this_run_merges_nothing() {
     let mut world = merging("unread");
-    let (writes, account) = (MockPrWrites::new(), MockAccount::new());
+    let (writes, account) = (MockGitHost::new(), MockGitHost::new());
     let merge = Merge {
         writes: &writes,
         account: &account,
@@ -137,7 +136,7 @@ fn nothing_is_merged_outside_the_working_hours_and_inside_it_is() {
     let mut world = merging("hours");
     let hours = json!({"on": true, "from": "08:00", "to": "19:00"});
     Settings::put(&world.state_dir, &["working_hours"], hours).unwrap();
-    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
     run(&mut world, &writes, &account, DAY_BEGAN + 22 * 3600);
     assert_eq!(world.state(KEY), Pr::Merging);
     merges(&mut writes, 167, Wrote::Done(String::new()), 1);
@@ -170,7 +169,7 @@ fn nothing_is_merged_while_gh_is_someone_else() {
         .to_string(),
     )
     .unwrap();
-    let (writes, account) = (MockPrWrites::new(), signed_in("mallory"));
+    let (writes, account) = (MockGitHost::new(), signed_in("mallory"));
     run(&mut world, &writes, &account, NOON);
     assert_eq!(world.state(KEY), Pr::Merging);
 }
@@ -188,7 +187,7 @@ fn a_merging_pr_merges_without_me_in_config() {
         .to_string(),
     )
     .unwrap();
-    let (mut writes, account) = (MockPrWrites::new(), signed_in("me"));
+    let (mut writes, account) = (MockGitHost::new(), signed_in("me"));
     writes
         .expect_merge()
         .withf(|repo, number, _, _| {

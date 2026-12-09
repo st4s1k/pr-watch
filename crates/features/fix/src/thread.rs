@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use prw_core::branches::Branches;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::session::Kind;
 use prw_pr::engine::Beats;
 use prw_sessions::owner::{Looked, Owner};
@@ -319,7 +319,7 @@ impl Lines {
         conn: &Connection,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
-        branches: Option<&dyn Branches>,
+        branches: Option<&dyn GitHost>,
         now: i64,
         status: &mut Value,
     ) -> Result<(), Error> {

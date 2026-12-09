@@ -1,6 +1,5 @@
 use prw_core::git::{Failed, MockGit};
 use prw_core::githost::MockGitHost;
-use prw_core::prwrites::MockPrWrites;
 use prw_pr::pr::Pr;
 use prw_store::pushoutcome::PushOutcome;
 
@@ -43,9 +42,9 @@ fn rebased(range: &'static str) -> MockGit {
 
 fn stage(world: &mut World, git: &MockGit) -> Result<Staged, Failure> {
     let (writes, reads, branches) = (
-        MockPrWrites::new(),
         MockGitHost::new(),
-        prw_core::branches::MockBranches::new(),
+        MockGitHost::new(),
+        prw_core::githost::MockGitHost::new(),
     );
     let (sessions, programs) = (
         prw_core::sessions::MockSessions::new(),

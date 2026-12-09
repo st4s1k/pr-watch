@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::prwrites::PrWrites;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, PR};
 use prw_pr::picture::Picture;
@@ -22,7 +22,7 @@ struct Stale<'a> {
 impl Stale<'_> {
     fn take_down(
         &self,
-        writes: &dyn PrWrites,
+        writes: &dyn GitHost,
         repo: &Repo,
         picture: &Picture,
         state_dir: &StateDir,
@@ -65,11 +65,11 @@ impl Stale<'_> {
 }
 
 pub struct Clear<'a> {
-    writes: Option<&'a dyn PrWrites>,
+    writes: Option<&'a dyn GitHost>,
 }
 
 impl<'a> Clear<'a> {
-    pub fn of(writes: Option<&'a dyn PrWrites>) -> Self {
+    pub fn of(writes: Option<&'a dyn GitHost>) -> Self {
         Self { writes }
     }
 

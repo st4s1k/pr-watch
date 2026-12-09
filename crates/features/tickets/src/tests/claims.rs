@@ -470,9 +470,9 @@ mod own_and_give_back {
     use std::path::PathBuf;
 
     use mockall::predicate::eq;
-    use prw_core::branches::MockBranches;
     use prw_core::cli::provider::MockProvider;
     use prw_core::git::MockGit;
+    use prw_core::githost::MockGitHost;
     use prw_core::notifier::MockNotifier;
     use prw_core::programs::MockPrograms;
     use prw_core::session::{ClientError, Kind};
@@ -929,7 +929,7 @@ mod own_and_give_back {
             .expect_docker_prune()
             .returning(|_| Ok(String::new()));
         let git = MockGit::new();
-        let branches = MockBranches::new();
+        let branches = MockGitHost::new();
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {

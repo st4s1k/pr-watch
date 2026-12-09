@@ -1,9 +1,10 @@
+use crate::chataddress::ChatAddress;
 use crate::chattable::Column;
 use eframe::egui::text::{LayoutJob, TextFormat};
 use eframe::egui::text_selection::LabelSelectionState;
 use eframe::egui::{
-    Align, Color32, CursorIcon, Frame, Margin, OpenUrl, Pos2, Response, Role, ScrollArea, Sense,
-    Stroke, Ui, Vec2, WidgetInfo,
+    Align, Color32, CursorIcon, Frame, Margin, Pos2, Response, Role, ScrollArea, Sense, Stroke, Ui,
+    Vec2, WidgetInfo,
 };
 use prw_ui::codeblock::CodeBlock;
 use prw_ui::theme::{self, Palette};
@@ -90,17 +91,22 @@ impl ChatText {
         let url = body[close..].strip_prefix("](")?;
         let end = url.find(')')?;
         let address = &url[..end];
-        let web = address.starts_with("http://") || address.starts_with("https://");
-        (web && !label.is_empty() && !label.contains('[') && !address.contains(char::is_whitespace))
-            .then(|| {
-                (
-                    close + end + 4,
-                    Span {
-                        link: Some(address.to_string()),
-                        ..Span::plain(label)
-                    },
-                )
-            })
+        let known = ["http://", "https://", "file://"]
+            .iter()
+            .any(|scheme| address.starts_with(scheme));
+        (known
+            && !label.is_empty()
+            && !label.contains('[')
+            && !address.contains(char::is_whitespace))
+        .then(|| {
+            (
+                close + end + 4,
+                Span {
+                    link: Some(address.to_string()),
+                    ..Span::plain(label)
+                },
+            )
+        })
     }
 
     pub fn spans(line: &str) -> Vec<Span> {
@@ -425,7 +431,7 @@ impl ChatView<'_> {
         }
         if response.clicked() && !response.dragged() {
             if let Some(address) = response.interact_pointer_pos().and_then(at_link) {
-                ui.ctx().open_url(OpenUrl::new_tab(address));
+                ChatAddress(address).open(ui.ctx());
             }
         }
         response

@@ -679,3 +679,112 @@ fn a_small_table_draws_and_a_narrow_bubble_keeps_words_whole() {
     );
     assert_eq!(broken_words(&narrow), Vec::<String>::new());
 }
+
+fn message_links(text: &str) -> Vec<(String, String)> {
+    let body = json!({"messages": [
+        {"n": 1, "at": "2026-11-23T14:31:00Z", "who": "session", "kind": "say", "text": text}
+    ]});
+    let thread = Thread::parse(&body).expect("a valid thread");
+    let mut found = Vec::new();
+    for block in &thread.messages[0].blocks {
+        if let Block::Paragraph(lines) | Block::Bullets(lines) = block {
+            for span in lines.iter().flatten() {
+                assert!(
+                    !span.text.contains("]("),
+                    "raw markdown shown: {}",
+                    span.text
+                );
+                if let Some(link) = &span.link {
+                    found.push((span.text.clone(), link.clone()));
+                }
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn a_file_link_a_web_link_and_bare_paths_show_their_labels_as_links() {
+    let found = message_links(
+        "- [the folder](file:///tmp/x/)\n- [a page](https://example.com/a)\n- see /tmp/x/run.md\n- and ~/notes/run.md",
+    );
+    let labels: Vec<_> = found.iter().map(|(text, _)| text.as_str()).collect();
+    assert_eq!(
+        labels,
+        ["the folder", "a page", "/tmp/x/run.md", "~/notes/run.md"]
+    );
+    assert_eq!(found[0].1, "file:///tmp/x/");
+    assert_eq!(found[3].1, "~/notes/run.md");
+}
+
+#[test]
+fn text_that_only_looks_like_a_path_has_no_link() {
+    assert_eq!(
+        message_links("1/2 of it, and/or a lone / and `/tmp/x/run.md` too"),
+        Vec::<(String, String)>::new()
+    );
+}
+
+#[test]
+fn a_markdown_link_is_one_linked_span_and_a_trailing_mark_stays_out_of_a_path() {
+    use prw_window::chatlinks::ChatLinks;
+    let links = ChatLinks::default();
+    let linked = |text: &str, link: &str| Span {
+        link: Some(link.into()),
+        ..plain(text)
+    };
+    assert_eq!(
+        links.spans(ChatText::spans("Open [the folder](file:///tmp/x/) now")),
+        [
+            plain("Open "),
+            linked("the folder", "file:///tmp/x/"),
+            plain(" now"),
+        ]
+    );
+    assert_eq!(
+        links.spans(ChatText::spans("Wrote /tmp/x/run.md.")),
+        [
+            plain("Wrote "),
+            linked("/tmp/x/run.md", "/tmp/x/run.md"),
+            plain("."),
+        ]
+    );
+}
+
+fn pressed(text: &str, label: &str, home: &std::path::Path) -> (String, Vec<String>) {
+    let log = home.join("open.log");
+    std::env::set_var("HOME", home);
+    std::env::set_var("PRW_OPEN_LOG", &log);
+    let mut harness = bubble_harness("session", text, &SPRING_NIGHT);
+    harness.get_by_label(label).click();
+    harness.step();
+    let urls = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|command| match command {
+            egui::OutputCommand::OpenUrl(open) => Some(open.url.clone()),
+            _ => None,
+        })
+        .collect();
+    (std::fs::read_to_string(&log).unwrap_or_default(), urls)
+}
+
+#[test]
+fn a_press_on_a_path_opens_it_and_a_press_on_a_web_link_opens_the_browser() {
+    let home = std::env::temp_dir().join(format!("prw-chatpress-{}", std::process::id()));
+    std::fs::create_dir_all(&home).unwrap();
+    let (opened, urls) = pressed("~/notes/run.md", "~/notes/run.md", &home);
+    let line: serde_json::Value = serde_json::from_str(opened.trim()).expect("one open");
+    assert_eq!(line["what"], "open");
+    assert_eq!(
+        line["path"],
+        home.join("notes/run.md").to_string_lossy().as_ref()
+    );
+    assert!(urls.is_empty(), "{urls:?}");
+    std::fs::remove_file(home.join("open.log")).ok();
+    let (opened, urls) = pressed("[a page](https://example.com/a)", "a page", &home);
+    assert_eq!(opened, "");
+    assert_eq!(urls, ["https://example.com/a"]);
+}

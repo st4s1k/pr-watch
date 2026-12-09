@@ -95,6 +95,7 @@ impl ChatLinks {
 
     fn found(&self, rest: &str) -> Option<(usize, String)> {
         Self::address(rest)
+            .or_else(|| Self::path(rest))
             .or_else(|| self.key(rest))
             .or_else(|| self.pull(rest))
     }
@@ -103,6 +104,17 @@ impl ChatLinks {
         let scheme = ["https://", "http://"]
             .into_iter()
             .find(|scheme| rest.starts_with(scheme))?;
+        Self::trimmed(rest, scheme.len())
+    }
+
+    fn path(rest: &str) -> Option<(usize, String)> {
+        let start = ["~/", "/"]
+            .into_iter()
+            .find(|start| rest.starts_with(start))?;
+        Self::trimmed(rest, start.len())
+    }
+
+    fn trimmed(rest: &str, least: usize) -> Option<(usize, String)> {
         let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
         let mut address = &rest[..end];
         while let Some(last) = address.chars().last() {
@@ -112,7 +124,7 @@ impl ChatLinks {
             }
             address = &address[..address.len() - 1];
         }
-        (address.len() > scheme.len()).then(|| (address.len(), address.to_string()))
+        (address.len() > least).then(|| (address.len(), address.to_string()))
     }
 
     fn digits(rest: &str) -> Option<&str> {

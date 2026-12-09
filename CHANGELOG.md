@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat links file paths and markdown links
+
+- **Fixed** A chat shows `[text](file:///…)` as `text`, a link, and a bare path such as `/…` or `~/…` as a link too.
+  A press opens the file in its app or the folder in Finder. Before, the raw markdown and the path stayed plain
+  text.
+
 ### The check reads its PRs, base tips and compares through the git host port
 
 - **Changed** Nothing changes for you, only fewer calls. The check reads the tips of all base branches in one call,

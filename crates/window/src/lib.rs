@@ -21,6 +21,7 @@ pub mod cardbar;
 pub mod cardouts;
 pub mod cardquestion;
 pub mod chat;
+pub mod chataddress;
 pub mod chatbox;
 pub mod chatchips;
 pub mod chatinput;

@@ -4819,6 +4819,7 @@ dependencies = [
  "prw-cards",
  "prw-chat",
  "prw-core",
+ "prw-dev",
  "prw-errors",
  "prw-firstrun",
  "prw-fix",

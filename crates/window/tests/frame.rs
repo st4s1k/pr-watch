@@ -893,8 +893,8 @@ fn no_release_build_has_puffin() {
     );
     assert_eq!(
         package("prw")["features"]["dev"],
-        serde_json::json!(["prw-window/dev", "prw-updates/dev"]),
-        "prw forwards its dev feature to the window and updates"
+        serde_json::json!(["prw-window/dev", "prw-updates/dev", "dep:prw-dev"]),
+        "prw forwards its dev feature to the window, updates and prw-dev"
     );
 
     let release = cargo_says(

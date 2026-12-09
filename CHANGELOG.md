@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed the dev app's PATH and tmux read errors
+
+- **Fixed** The developer edition now adds Homebrew and standard folders to `PATH` on start, so the devboard finds `tmux` under launchd.
+- **Fixed** When `tmux` cannot run, runner rows show the red error instead of `Not running`, and `revive-watchdog` leaves the watchdog alone.
+
 ### Cleared shape guard strays in testkit
 
 - **Changed** Nothing changes for you, only internal test helpers. `crates/testkit` now has its own `clippy.toml` and drops its six `allow(clippy::disallowed_methods)` lines.

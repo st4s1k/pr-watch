@@ -110,7 +110,7 @@ impl Lanes {
         let lines = self.log(said);
         let with = runner::Inputs {
             table: &Ok(self.table.clone()),
-            panes: &self.panes,
+            panes: &Ok(self.panes.clone()),
             sessions: &self.sessions,
             held: &self.held,
             gate: self.gate.clone(),

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refuse file paths passed as reply text
+
+- **Fixed** Passing a local file path to `--reply` in `prw settled`, `prw your-call` or `prw reply` is now refused before anything is stored. The error tells the session to pass the text itself, such as `--reply "$(cat <file>)"`.
+- **Fixed** A stored reply whose body is only a local file path is no longer posted to GitHub and fails at the post step instead.
+
 ### Your own PR leaves In review when no review is coming
 
 - **Fixed** Your own PR now leaves In review by itself when no review is running or coming. After two checks it moves

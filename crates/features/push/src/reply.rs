@@ -114,3 +114,41 @@ impl ReplyDraft {
         keep::Keep::on(ctx.conn).note_get("said", &format!("{key}/{thread}"))
     }
 }
+
+pub struct LocalPath;
+
+impl LocalPath {
+    pub const REFUSED: &'static str =
+        "your reply is a file path, not the reply text: pass the text itself, for example --reply \"$(cat <file>)\"";
+
+    pub fn of(text: &str) -> bool {
+        let token = text.trim();
+        if token.is_empty() || token.contains(char::is_whitespace) || token.contains("://") {
+            return false;
+        }
+        token.starts_with('/')
+            || token.starts_with("~/")
+            || token.starts_with("./")
+            || token.starts_with("../")
+            || Self::windows_drive(token)
+    }
+
+    fn windows_drive(token: &str) -> bool {
+        let bytes = token.as_bytes();
+        bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/')
+    }
+
+    pub fn refuse(reply: Option<&str>) -> Result<(), Failure> {
+        if reply.is_some_and(Self::of) {
+            return Err(refused(Self::REFUSED));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/localpath.rs"]
+mod tests;

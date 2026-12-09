@@ -4,6 +4,7 @@ use prw_pr::engine::Ctx;
 use prw_pr::picture::Thread;
 use prw_pr::request::PullRequest;
 use prw_push::post::{Post, Sent, TAKEN};
+use prw_push::reply::LocalPath;
 use prw_push::reword::Reword;
 use prw_store::keep::{self, SayEvent, SayMove};
 use prw_types::failure::{refused, Failure};
@@ -81,6 +82,7 @@ impl Comments {
         let open = Self::named_thread(ctx, &key, id)?
             .ok_or_else(|| refused(format!("{key} has no open comment {id}")))?;
         let reworded = Reword(&key).kept(ctx)?.is_some();
+        LocalPath::refuse(reply)?;
         Promise::kept_to(reply, || Ok(reworded))?;
         let posted = Self::say(ctx, state_dir, &key, &open, "your call", why, reply)?;
         Ok(format!("{key}: {id} your call, {posted}\n"))

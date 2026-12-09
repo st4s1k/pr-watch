@@ -193,7 +193,7 @@ Read `references/parts.md` when you work with another PR Watch part.
 - **`git commit` and `git push` make trouble PR Watch avoids.** A commit with no amend is a second commit, a push
   without the lease can drop a push made meanwhile. PR Watch does both steps right: stage and say `fixes staged`.
 - **A reply posted on GitHub before the push says "fixed" about code nobody can see yet.** Draft it with `--reply`;
-  PR Watch posts it right after its push.
+  PR Watch posts it right after its push. `--reply` takes the text itself, never a file path (pass a file as `--reply "$(cat <file>)"`).
 - **Read `prw waiting $REPO $PR` before you say a reply is stuck, and before you post one with `gh`.** It lists each
   reply as written, due, posted (with its time) or unsure, and the staged push and the kept note. Why: on 2026-11-09 a
   session called a reply stuck twice, 12 and 40 minutes after it was posted, because nothing said "posted".

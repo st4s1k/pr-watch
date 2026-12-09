@@ -196,7 +196,7 @@ fn the_ships_free_steps_also_run_clippy_with_the_dev_feature_and_a_failure_names
     let line = warning("clippy::needless_return", "src/a.rs", 12);
     program(
         &cargo,
-        &format!("#!/bin/sh\necho \"$*\" >> '{0}/said'\n[ \"$1\" = clippy ] && [ \"$5\" = --features ] && echo '{line}'\nexit 0\n", dir.display()),
+        &format!("#!/bin/sh\necho \"$*\" >> '{0}/said'\n[ \"$1\" = clippy ] && [ \"$7\" = --features ] && echo '{line}'\nexit 0\n", dir.display()),
     );
     let log = dir.join("sessions/cargo-abc1234.log");
     let bad = Cargo {
@@ -214,7 +214,9 @@ fn the_ships_free_steps_also_run_clippy_with_the_dev_feature_and_a_failure_names
     assert_eq!(bad, ["dev clippy"]);
     let said = fs::read_to_string(dir.join("said")).unwrap();
     assert!(
-        said.contains("clippy -p prw-window --all-targets --features dev --message-format=json\n"),
+        said.contains(
+            "clippy -p prw-window -p prw --all-targets --features dev --message-format=json\n"
+        ),
         "{said}"
     );
 }

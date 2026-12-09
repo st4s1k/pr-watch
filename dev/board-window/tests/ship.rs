@@ -1093,7 +1093,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
-        "clippy -p prw-window --all-targets --features dev --message-format=json",
+        "clippy -p prw-window -p prw --all-targets --features dev --message-format=json",
         GUARD_PRW,
         GUARD_RULES,
         APP_TEST,
@@ -1254,7 +1254,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
-        "clippy -p prw-window --all-targets --features dev --message-format=json",
+        "clippy -p prw-window -p prw --all-targets --features dev --message-format=json",
         GUARD_PRW,
         GUARD_RULES,
         APP_TEST,

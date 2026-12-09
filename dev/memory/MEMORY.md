@@ -1,36 +1,36 @@
-- [Talking to the maintainer](talking-to-the-maintainer.md) — ASD-STE100 test run from 2026-11-24, table or diagram before prose; short and plain; debate then quiz; in remote decide alone and write why; tag every question [topic-N]; answer every question; check claims, open pictures, files as links never plain paths, no assumed balances
-- [Dev chat role](dev-chat-role.md) — this chat analyzes, agents work (Sonnet); sessions keep their jobs; the chain review/fix > story > dev; agent kebab names; ticket tools built apart
-- [Initiative](initiative.md) — suggest unasked; order is the goal; automate repeats; fix own breakage; decide what my findings settle; save a correction at once
-- [Queuing](queuing.md) — thin items, the lane plans; mockup or three lines and a yes before queuing; check overlap and fold; DECISIONS the same day; queue-add forms; small jobs now
-- [Machine and tools](machine-and-tools.md) — delegate with the Agent tool, model my pick (Fable too), worker tabs gone; gvmux terminal; Mac awake on charger; load limits; dev board edits go live; size reminder; zsh traps; unpark by hand
-- [Git and GitHub](git-and-github.md) — origin is the private st4s1k copy since 2026-11-17, Claude may push; the company copy was deleted 2026-11-18; delete only on the word; GH_HOST for job repos; company repo settings out of reach
-- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; the last Fable reset was pressed 2026-11-12 17:59, none left, not everything on Fable; the maintainer's asks start at once
-- [Fable role](fable-role.md) — Fable plans, orchestrates, decides; never implements or researches
-- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, an agent's push to main, ref deletes on origin, prw serve, forced reset, forced worktree removal, killing a lane's ship, a release cut, a picture yes in the maintainer's name
-- [Session names](session-names.md) — this chat is always pr-watch-dev; ticket board names sessions <title number>-<repo>; the live-session rule
-- [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool, our own tool or crate before designing; build our own only when none fits
-- [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features; say what a proposal adds and deletes; a port lists old controls
-- [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in one line first and wait; ask for "Back to /effort medium" once settled
-- [Reviewers](reviewers.md) — the maintainer's PRs get only their team's Java developers, never .NET or DevOps
-- [Devboard look](dev-board-instrument-look.md) — dense like Blender or IntelliJ: 22 px rows, flat buttons, radius 3; judge layout by alignment and boxes; say "the devboard"
-- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs; no timers; but code is written clean the first time
-- [Rust for everything](rust-everything.md) — UI too since egui; no Python, no new TS/JS, no shell; a new script is a Rust command
-- [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by the post-merge hook; a commit runs here only once main has it; /reload-plugins
-- [No approvals, no connecting](delegation-no-approvals.md) — delegated work runs unattended; the maintainer does no sign-ins or token passing
-- [Settle reminder](settle-reminder.md) — clear by topic, not size; run /settle myself at once; waiting topics live in ~/.pr-watch-dev/topics/; always ask to address open topics, few open
-- [Notes in my words](notes-in-my-words.md) — reasons in my words with the date; quotes only in three places; times from date; new text passes prw writing check
-- [Job first](job-first.md) — the paid job comes first; job-session asks jump the line; questions go out when ready, workday too; weekends quiet; job ticket states are not mine to report
-- [Plan by owner](plan-by-owner.md) — fix by who owns the action: correct, consistent, organic; no guard widening or relays
-- [Checks](checks.md) — the few rules only memory enforces; add a row when a mistake teaches one
-- [Machine always moves](machine-always-moves.md) — every state moves towards something; a stuck card is an app bug, name who moves next
-- [Never block the user](never-block-the-user.md) — a guard on what the maintainer asked for only asks in the chat with buttons, never refuses
-- [Docs as markdown](claude-docs-markdown.md) — add .md to any docs URL that takes it (Claude, AI Studio, Antigravity) and fetch that first; the llms.txt indexes of Antigravity and Claude; the two model pages the maintainer named
-- [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into its owner item, or remove
-- [Source order](source-order.md) — the Sources card lists are the maintainer's; Claude subscription first in Plan and Build since 2026-12-07; Antigravity Claude subscription is the Google plan's Claude pool
+- [Talking to the maintainer](talking-to-the-maintainer.md) — STE replies (test 2026-11-24), shorthand to agents/notes (2026-12-09); table/diagram before prose; debate → quiz; picks w/ reason + downside; away: decide alone + write why; tag + answer every question; check claims; open pictures, file links never plain paths; no assumed balances
+- [Dev chat role](dev-chat-role.md) — chat analyzes, agents work (Sonnet); sessions keep own jobs; chain review/fix > story > dev; dig-add for digs; kebab agent names; ticket tools built apart
+- [Initiative](initiative.md) — suggest unasked; order = goal; automate repeats; fix own breakage; decide what own findings settle; save a correction at once
+- [Queuing](queuing.md) — thin items, lane plans; mockup/3 lines + yes before queuing; overlap + fold; DECISIONS same day; queue-add forms; small jobs now
+- [Machine and tools](machine-and-tools.md) — Agent-tool delegation (model my pick, Fable too), worker tabs gone; gvmux; Mac awake on charger; load limits; edits go live; size reminder; zsh traps; unpark/land by hand
+- [Git and GitHub](git-and-github.md) — origin = private st4s1k copy since 2026-11-17 (Claude may push); company copy deleted 2026-11-18; delete only on the word; GH_HOST for job repos; company repo settings out of reach; hand push rules
+- [Usage](usage.md) — week only, in %; gate read live; short sessions; API credit used up 2026-11-14; last Fable reset pressed 2026-11-12 17:59, none left, not everything on Fable; maintainer's asks start at once
+- [Fable role](fable-role.md) — Fable plans/orchestrates/decides; never implements/researches
+- [Auto mode refusals](auto-mode-refusals.md) — what auto mode refuses here: Jira writes, agent push to main, origin ref deletes, prw serve, forced reset, forced worktree removal, kill of ship, release, picture yes in maintainer's name
+- [Session names](session-names.md) — this chat = pr-watch-dev always; ticket board names <title number>-<repo>; live-session rule
+- [Reuse tested designs](reuse-tested-designs.md) — name the time-tested tool/crate/own tool before designing; own only when none fits
+- [Least code, same features](least-code-same-features.md) — cut accidental complexity, never features; say what a proposal adds/deletes; port lists old controls
+- [Flag max effort](flag-max-effort.md) — say "Worth /effort max" in 1 line first, wait; ask "Back to /effort medium" once settled
+- [Reviewers](reviewers.md) — maintainer's PRs get only their team's Java devs, never .NET/DevOps
+- [Devboard look](dev-board-instrument-look.md) — dense like Blender/IntelliJ: 22 px rows, flat buttons, radius 3; judge layout by alignment + boxes; say "the devboard"
+- [Fast and cheap](fast-and-cheap.md) — not production code: take risks, cheapest path; no trial runs/timers; code clean the first time
+- [Rust for everything](rust-everything.md) — UI too since egui; no Python, no new TS/JS, no shell; new script = Rust command
+- [Live after setup](live-after-setup.md) — "Live after prw-dev run setup <part>" runs by post-merge hook; a commit runs here only once main has it; /reload-plugins
+- [No approvals, no connecting](delegation-no-approvals.md) — delegated work unattended; maintainer does no sign-ins/token passing
+- [Settle reminder](settle-reminder.md) — clear by topic not size; run /settle myself at once; waiting topics in ~/.pr-watch-dev/topics/; ask to address open topics, few open
+- [Notes in my words](notes-in-my-words.md) — reasons in my words + date; quotes only in 3 places; times from date; plain text passes prw writing check
+- [Job first](job-first.md) — paid job first; job-session asks jump the line; questions out when ready, workday too; weekends quiet; job ticket states not mine
+- [Plan by owner](plan-by-owner.md) — fix by action's owner: correct, consistent, organic; no guard widening/relays
+- [Checks](checks.md) — memory-only rules (past mistakes); add a row when a mistake teaches one; <45 KiB
+- [Machine always moves](machine-always-moves.md) — every state moves toward something; stuck card = app bug, name who moves next
+- [Never block the user](never-block-the-user.md) — guard on what maintainer asked only asks in chat w/ buttons, never refuses
+- [Docs as markdown](claude-docs-markdown.md) — add .md to docs URLs (Claude, AI Studio, Antigravity), fetch first; llms.txt indexes; 2 named model pages
+- [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into owner, remove
+- [Source order](source-order.md) — Sources card lists are the maintainer's; Claude subscription first in Plan + Build since 2026-12-07; Antigravity Claude subscription = Google plan's Claude pool
 - [Training: company data only](training-job-data-only.md) — company data never trains a model; pr-watch data may go to a free tier that trains
-- [Dev chat may set urgent](dev-chat-may-set-urgent.md) — urgent allowed when needed; away = root fixes, keep things moving, build blockers here with an agent
-- [Outside advice](outside-advice.md) — shared posts and videos are ideas to check against our facts, not rules; decide myself
-- [Claude plan ends](claude-plan-ends.md) — Google plan is a trial of agy since 2026-12-04; Claude period ends 2026-12-22; build for both CLIs, no switch
-- [agy fallback hand-over](agy-fallback-handover.md) — Claude week out → agy goes on by itself; topics State lines = the hand-over, keep current; handover-agy.md = rules only
-- [acli analytics on](acli-analytics-on.md) — acli has no analytics switch; the maintainer left it on (2026-12-05), do not raise it again
-- [Dev speed goal](dev-speed-goal.md) — since 2026-12-08 the goal is development 100 times faster; the cloud check is step one; the week is the cap, so step two cuts the tokens of an item, never a weaker model
+- [Dev chat may set urgent](dev-chat-may-set-urgent.md) — urgent allowed when needed; away = root fixes, keep moving, build blockers here w/ an agent
+- [Outside advice](outside-advice.md) — shared posts/videos = ideas to check vs our facts, not rules; decide myself
+- [Claude plan ends](claude-plan-ends.md) — Google plan = agy trial since 2026-12-04; Claude period ends 2026-12-22; build for both CLIs, no switch
+- [agy fallback hand-over](agy-fallback-handover.md) — gate whole since 2026-12-04; keep topics/handover-agy.md current; 1 agy command takes over when Claude week ends
+- [acli analytics on](acli-analytics-on.md) — acli has no analytics switch; maintainer left it on (2026-12-05), don't raise again
+- [Dev speed goal](dev-speed-goal.md) — since 2026-12-08 goal = dev 100x faster; cloud check = step 1; week = cap → step 2 cuts tokens per item, never a weaker model

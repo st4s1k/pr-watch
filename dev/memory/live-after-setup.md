@@ -1,28 +1,22 @@
 ---
 name: live-after-setup
-description: "A tools push saying 'Live after prw-dev run setup <part>' runs by the post-merge hook; a commit runs here only once this checkout's main has it; a mod needs /reload-plugins"
+description: "A tools push saying 'Live after prw-dev run setup <part>' runs by post-merge hook; a commit runs here only once this checkout has it (check program newer than commit); a mod needs /reload-plugins"
 metadata:
   type: feedback
 ---
 
-## The hook runs the parts
+## Hook runs the parts
 
-A commit message with "Live after prw-dev run setup <parts>" gets those parts run by the post-merge hook when this checkout pulls or fast-forwards (since 2026-11-07, detached, main checkout only). Output goes to ~/.pr-watch-dev/state/live-after.log.
+Commit msg "Live after prw-dev run setup <parts>" → post-merge hook runs those parts when this checkout pulls/fast-forwards (since 2026-11-07, detached, main checkout only); output `~/.pr-watch-dev/state/live-after.log`.
+Why: 2026-11-02 /settle shipped 12:01, live 12:55. 2026-11-07 da902b426 14:02 → 14:26.
+How: don't run the parts; check live-after.log once this checkout has the commit, and that the built program is newer than the commit (ticket board's program stayed at 07:46 through 5 Live-after commits until the maintainer asked). Reset, update-ref, a pull that rebases don't fire it → run parts by hand. The push adding the hook (githooks) is run once by hand. Devboard restarts itself on new code.
 
-**Why:** 2026-11-02 /settle shipped 12:01, live 12:55. 2026-11-07 da902b426, 14:02 to 14:26.
+## Live only when this checkout has the commit
 
-**How:** do not run the parts. Check live-after.log once this checkout has the commit. A reset, update-ref or a pull that rebases does not fire it, run the parts by hand then. The push that adds the hook (githooks) is run once by hand. The devboard restarts itself on new code.
+Runners run this checkout's `dev/`. A commit on origin main runs here only after the tools runner moves main to it. Before saying a loop runs a commit: `git merge-base --is-ancestor <sha> main`; same before giving the word for a one-time step (cleanup).
+Why: 2026-11-04 10:33 cleanup ran old code, deleted runners' id files from before Oct 28; work day learned 18.9 % instead of 11.2 %.
+Hand build ends its push by fast-forwarding the main checkout (dev/agents/build.md): after its report check `git status -sb` shows no "behind" (2026-11-05 ticket board 0.38.0). After a push to main from a worktree: `git pull --ff-only` in the main checkout so the post-merge hook builds it (2026-11-22 5 worktree pushes sat unbuilt, runners ran 2bd9dc07f until 17:41, maintainer asked if devboard needed restart).
 
-## A commit is live only when this checkout has it
+## Mod needs /reload-plugins
 
-The runners run this checkout's `dev/`. A commit on origin's main runs here only after the tools runner moves main to it. Before saying a loop runs a commit, check `git merge-base --is-ancestor <sha> main`. Check before giving the word for a one-time step such as a cleanup.
-
-**Why:** 2026-11-04 the 10:33 cleanup ran the old code and deleted the runners' id files from before Oct 28. The work day then learned 18.9 % instead of 11.2 %.
-
-A hand build ends its push by fast-forwarding the main checkout (dev/agents/build.md). After a hand build reports a push, check `git status -sb` shows no "behind" (2026-11-05 ticket board 0.38.0).
-
-## A mod needs /reload-plugins
-
-A chat runs a changed or new mod (dev/settle-mod) only after `/reload-plugins` or a restart. /clear does not load it. After such a push, ask the maintainer in one line to type it in each open chat. `ps -o lstart= -p <claude pid>` shows whether a chat started before the commit. A mod loaded with `--plugin-dir` reloads its hooks on save. New top-level skills need `/reload-skills`.
-
-**Why:** 2026-11-05 I said restart, a reload was enough, and the settle mod sat unloaded all day.
+A chat runs a changed/new mod (dev/settle-mod) only after `/reload-plugins` or restart; /clear doesn't load it. After such a push ask the maintainer in 1 line to type it in each open chat. `ps -o lstart= -p <claude pid>` shows if a chat started before the commit. Mod loaded w/ `--plugin-dir` reloads hooks on save. New top-level skills need `/reload-skills`. Why: 2026-11-05 said restart, reload was enough; settle mod sat unloaded all day.

@@ -1,6 +1,6 @@
 ---
 name: dev-board-instrument-look
-description: "The devboard (egui window, prw-dev) is a dense technical instrument like Blender or IntelliJ; how to judge a layout; name it 'the devboard'"
+description: "Devboard (egui window, prw-dev) = dense technical instrument like Blender/IntelliJ: sizes, how to judge a layout, say 'the devboard', marks not lines, count stepper idiom"
 metadata:
   node_type: memory
   type: feedback
@@ -10,22 +10,19 @@ metadata:
 
 ## Look
 
-Since 2026-12-06 the devboard's panes take the app's widgets and theme from prw-ui (the Then in decision "The app's look has one page of rules", item `the-devboard-s-panes-draw-with-the-app-s`). The maintainer wants the developer edition to work like the standard edition. Until that item lands, the rules below hold. Its picture yes shows each pane before and after.
-
-The devboard (dev/board-window, egui) is a technical instrument. It has dense rows, small flat buttons, small radius, text-size labels, no big display numbers, no web pills. Start every window mockup from IntelliJ's new UI and Blender ([[reuse-tested-designs]]). Use about 13 px text, 22 px rows, 20-22 px buttons with radius 3, 16 px icons, 8 px panel padding. Keep egui's defaults. Separate things as egui's own demo does. Use framed panels with a header strip, 1 px separators, aligned two-column grids with striped rows, tables with a header row. The PR Watch page keeps its own look.
-
-**Why:** 2026-10-29 "too much spacing ... not web UI where we need big buttons and very round corners, look at blender or intellij", then "things are not clearly separated, take a look at egui website".
+Since 2026-12-06 devboard panes take app widgets + theme from prw-ui (Then in decision "The app's look has one page of rules", item `the-devboard-s-panes-draw-with-the-app-s`): maintainer wants developer edition to work like standard edition. Until it lands the rules below hold; its picture yes shows each pane before/after.
+Devboard (dev/board-window, egui) = technical instrument: dense rows, small flat buttons, small radius, text-size labels, no big display numbers, no web pills. Window mockups start from IntelliJ new UI + Blender ([[reuse-tested-designs]]). ~13 px text, 22 px rows, 20-22 px buttons radius 3, 16 px icons, 8 px panel padding. Keep egui defaults; separate as egui's demo does: framed panels w/ header strip, 1 px separators, aligned 2-col grids w/ striped rows, tables w/ header row. PR Watch page keeps its own look.
+Why: 2026-10-29 "too much spacing ... not web UI where we need big buttons and very round corners, look at blender or intellij", then "things are not clearly separated, take a look at egui website".
 
 ## Judging a layout
 
-Look before measuring. Check alignment on a shared edge. Switches at the end of their labels zigzag. Check table lines too. Row lines meeting a divider read as a spreadsheet, so give each control its own box with a gap. Compare two pictures only in the same theme (2026-11-07 a "blue checkbox" was the default theme). Add alignment and boxes to every ux-check next to distance (2026-11-07 Settings two columns, A rated on distance, B won).
+Look before measuring. Check alignment on a shared edge: switches at end of labels zigzag; check table lines too; row lines meeting a divider read as a spreadsheet → each control its own box w/ a gap. Compare 2 pictures only in the same theme (2026-11-07 "blue checkbox" = default theme). Add alignment + boxes to every ux-check beside distance (2026-11-07 Settings 2 columns: A rated on distance, B won).
 
 ## Name
 
-Say "the devboard", never "the board window" or "the window". The program is `prw-dev`, the folder `board-window` stays a code path (2026-10-30, 2026-11-04).
+Say "the devboard", never "the board window"/"the window". Program `prw-dev`; folder `board-window` stays a code path (2026-10-30, 11-04).
 
 ## Marks, not lines
 
-The pause mark and the release mark sit on the row where the hold starts. That row and all under it are held. Never call them a line or draw a line row (2026-11-09 19:41).
-
-In a dense single row, the known idiom wins over a new one: a count is "Label  −  n  +" with 22 px buttons. Small stacked arrows are hard to hit, left and right arrows read as paging, and boxes, segments, dropdowns and sliders do not fit the row. 2026-11-22, Workers stepper: I picked a Blender field; the maintainer: "only C works in a single row and on this size ... everything from D-E is stupid".
+Pause mark + release mark sit on the row where the hold starts; that row + all under it held. Never call them a line, no line row (2026-11-09 19:41: called pause mark a line, proposed a release line row).
+Dense single row: known idiom wins: count = "Label  −  n  +" w/ 22 px buttons (stacked arrows hard to hit, left/right arrows read as paging, boxes/segments/dropdowns/sliders don't fit). 2026-11-22 Workers stepper: I picked a Blender field; maintainer: "only C works in a single row and on this size ... everything from D-E is stupid".

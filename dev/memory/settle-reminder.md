@@ -1,6 +1,6 @@
 ---
 name: settle-reminder
-description: "Clear by topic, not chat size; run /settle myself at once when a topic settles; a new topic waits in ~/.pr-watch-dev/topics/; the hand-over points at the waiting ones"
+description: "Clear by topic, not chat size; run /settle myself at once when a topic settles; a new topic waits in ~/.pr-watch-dev/topics/; hand-over points at waiting ones; topic states; away/night settle; ask to address open topics"
 metadata:
   node_type: memory
   type: feedback
@@ -8,29 +8,22 @@ metadata:
   modified: 2026-11-14T01:30:40.905Z
 ---
 
-Clear by topic, not by size. A topic is settled when its decision is in DECISIONS.md, its item is queued and the maintainer's last reply raises nothing more. Then I run the settle skill myself, at once (2026-11-01, 2026-11-08 "settle after every settled topic"). The 15 MB size hook is only a backstop.
-
-**Why:** 2026-11-08 about fifteen topics settled in one chat with no /settle, and the dev chat's replies cost 22.6 % of the week in context reread. 2026-11-03 I waited for agents on a settled topic and hit 15 MB.
-
-**How:**
-- Never ask the maintainer to type /settle. The settle mod clears and sends resume itself (2026-11-05, "Time to /settle" twice).
-- Discern a new topic myself, even without the word "topic". A hook asks the topic question on every message (2026-11-02).
-- A new topic while one is open waits in `~/.pr-watch-dev/topics/<name>.md` (state waiting, their words word for word, pictures in ~/.pr-watch-dev/topics/images). A background dig starts on it at once (2026-11-03). Steps are in dev/skills/settle/SKILL.md and DECISIONS "Chats settle by topic, not by size". ~/.pr-watch-dev/topics is git-ignored (work names, screenshots).
-- A topic that waits only on agents counts as settled. Save and clear at once, carrying the new message. Never work the new topic in the old chat.
-- A big chat gets /handover (saves the open topic, clears, continues the same topic). Hand over as soon as the topic waits only on agents and its State lines hold everything, with `settle save` and done false. No size bar: the maintainer on 2026-12-09 03:30, "clear the context often as soon as it is possible, without compromising information transfer, large sessions consume a lot of tokens".
-- A topic's states are open, digging, waiting, settled, closed (the maintainer, 2026-11-19, topics-1, renamed decided to settled and the old settled to closed). Settled means the fix is picked and the item queued or built. Closed means /settle ran. /topics and the devboard fold the closed ones.
-- Changing a topic's state line to closed by hand is not closing it. Each settled topic gets the settle skill at once, and the skill closes it. On 2026-11-13 seven topics were set closed (then called settled) by hand in one chat, with no hand-over and no clear.
-- The settle sweep keeps a topic whose state holds "follow-up", whatever word comes first (2026-11-08 fixing-not-freed).
-- Always check the open topics (`/topics`, ~/.pr-watch-dev/topics/) and ask the maintainer to address them, so few stay open. They do not want 20+ open: too much decision making. While they are away, decide alone with the Recommended pick and write the reasons in the topic and DECISIONS (2026-11-13 03:00).
-- Never bring a bare topic: each one gets a dig first (facts, options each with pros and cons, a pick argued and defended against each other option, at most three questions; enough to decide from alone, 03:22), and I ask with the pick as Recommended. A topic a runner writes (a test red after two fixes, DECISIONS 2026-11-13 03:20) gets its dig as soon as I see it (2026-11-13 03:21).
-- At night, while the maintainer sleeps, settle each topic as it closes, and hand over as soon as the state is saved, even with no topic open. That stops the chat growing all night and wasting usage (2026-11-14 03:30, "don't forget to settle, handover and clear sometimes").
-- 2026-11-13 02:45-03:27: I worked six topics in one chat and marked them closed (then called settled) only when the maintainer asked "when should settle happen?". The moment a decision is written and its queue agent is started, run /settle in that same reply; a new message then rides along as `carried`, never worked here.
-- Once the modes are Normal and Away (tools item one-away-mode, DECISIONS 2026-11-14), the dev chat sets Away itself when the maintainer goes to bed, and Normal when they are back (2026-11-14 04:06, "don't forget to set away mode").
-- When the maintainer says "enough topics for the day", they mean topics they raise. Stop offering new ones and close the one in hand. Topics a runner writes (a test red after two fixes) still get their dig (2026-11-17 01:27). Why: the queues were already full, and "we can keep doing it forever and never clear the queues" (2026-11-17 01:26).
-
-- A resume turn is not "away". When the maintainer writes, open topics move. On 2026-11-19 I answered "nothing to do"
-  to a flow-watch note while 8 topics waited.
-
-- A topic whose goal is met settles at once, without asking (2026-11-23, "why do you need me to say it?"). Leftovers go to their owner, never kept in the done topic.
-
-- A topic the maintainer puts off ("later") leaves topics/ in the same reply. It becomes a later/ item in its lane, beside the item it waits on. On 2026-12-02 app-name stayed "waiting" after "app name and split later", and the next resume asked about it again.
+Clear by topic, not size. Topic settled = decision in DECISIONS.md + item queued + maintainer's last reply raises nothing more → I run the settle skill myself at once (2026-11-01; 2026-11-08 "settle after every settled topic"). 15 MB size hook = backstop only.
+Why: 2026-11-08 ~15 topics settled in 1 chat w/o /settle; dev chat's replies cost 22.6 % of the week in context reread. 2026-11-03 waited for agents on a settled topic, hit 15 MB.
+How:
+- Never ask the maintainer to type /settle; settle mod clears + sends resume itself (2026-11-05 "Time to /settle" x2). Never ask whether to settle or how to pick (topics-tree-1): run /settle at once, decide what findings settle ([[initiative]]).
+- Discern a new topic myself, also w/o the word "topic"; a hook asks the topic question on every message (2026-11-02).
+- New topic while one is open → waits in `~/.pr-watch-dev/topics/<name>.md` (state waiting, their words word for word, pictures in ~/.pr-watch-dev/topics/images); background dig starts at once (2026-11-03). Steps: dev/skills/settle/SKILL.md + DECISIONS "Chats settle by topic, not by size". Dir is git-ignored (work names, screenshots).
+- Topic waiting only on agents = settled: save + clear at once, carrying the new message; never work the new topic in the old chat. Same moment a decision is written + its queue agent started: /settle in that reply, new message rides as `carried` (2026-11-13 02:45-03:27 worked 6 topics in 1 chat, marked closed only when asked "when should settle happen?").
+- Big chat → /handover (saves open topic, clears, continues same topic): as soon as topic waits only on agents + State lines hold everything, `settle save` w/ done false. No size bar: 2026-12-09 03:30 "clear the context often as soon as it is possible, without compromising information transfer, large sessions consume a lot of tokens".
+- States: open, digging, waiting, settled, closed (2026-11-19 topics-1; old settled → closed, decided → settled). Settled = fix picked + item queued/built. Closed = /settle ran. /topics + devboard fold closed ones. A State line starts w/ one of these words ("all parts decided" made devboard count a state "all"); no background command writes a closed topic's file.
+- Setting state closed by hand ≠ closing: each settled topic gets the settle skill at once, it closes it (2026-11-13 7 topics set closed by hand in 1 chat, no hand-over, no clear; again 2026-11-19). Settle sweep keeps a topic whose state holds "follow-up", whatever word first (2026-11-08 fixing-not-freed). Closed topics move to `~/.pr-watch-dev/topics/done/` (17 stayed in topics/).
+- Topic whose goal is met settles at once w/o asking (2026-11-23 "why do you need me to say it?"); leftovers go to their owner topic, never kept in the done topic (neon-builds kept egui item's).
+- Topic put off ("later") leaves topics/ in the same reply → later/ item in its lane beside the item it waits on (2026-12-02 app-name stayed "waiting" after "app name and split later", next resume asked again).
+- Held settle isn't open-ended: near chat size limit settle + clear even w/ no resume, tell maintainer to type after (see checks).
+- Topic that says settled gets /settle at once, no nudge: settle mod asks again at each reply end until closed. 2026-12-08 deep-ux-sweep said settled 01:45-03:10, mod asked once, no chat settled it; 2026-11-19 topics-tree + jira-comment-bug stayed open until asked.
+- Always check open topics (`/topics`, ~/.pr-watch-dev/topics/), ask the maintainer to address them, few stay open; they don't want 20+ open (too much decision making). While away: decide alone, see [[talking-to-the-maintainer]] Away (2026-11-13 03:00).
+- Never a bare topic: each gets a dig first (facts, options w/ pros/cons, pick argued vs each other option, ≤ 3 questions; enough to decide from alone, 03:22), ask w/ pick as Recommended. A topic a runner writes (test red after 2 fixes, DECISIONS 2026-11-13 03:20) gets its dig as soon as seen (03:21).
+- Night, maintainer asleep: settle each topic as it closes; hand over as soon as state is saved, even w/ no topic open (stops chat growing all night, wasting usage; 2026-11-14 03:30 "don't forget to settle, handover and clear sometimes"). With Normal/Away modes (tools item one-away-mode, DECISIONS 2026-11-14) dev chat sets Away itself when the maintainer goes to bed, Normal when back (2026-11-14 04:06 "don't forget to set away mode").
+- "Enough topics for the day" = topics they raise: stop offering new, close the one in hand; runner-written topics still get digs (2026-11-17 01:27). Why: queues already full, "we can keep doing it forever and never clear the queues" (01:26).
+- Resume turn ≠ away: when the maintainer writes, open topics move (2026-11-19 answered "nothing to do" to a flow-watch note while 8 topics waited).

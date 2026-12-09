@@ -1,6 +1,6 @@
 ---
 name: no-long-parking
-description: "parked items go stale; settle each one soon, by unparking, folding into its owner item, or removing"
+description: "Parked items go stale; settle each soon: unpark, fold into owner item, or remove"
 metadata:
   node_type: memory
   type: feedback
@@ -8,8 +8,6 @@ metadata:
   modified: 2026-11-20T00:14:56.455Z
 ---
 
-A parked item never waits long. Each time the queue is reviewed, settle every parked item: unpark it (rewrite what blocked it), fold its rest into the item that owns it, or remove it.
-
-**Why:** the maintainer, 2026-11-20: parked things "become stale, outdated". The two parked then had waited 8 and 18 days on a mockup and on the Windows work.
-
-**How to apply:** a park waiting on a mockup gets three lines and a yes instead. A park waiting on another item becomes a line in that item, and the park is removed. Related: [[machine-always-moves]], [[queuing]].
+Parked item never waits long: at each queue review settle every parked item: unpark (rewrite what blocked it), fold its rest into its owner item, or remove.
+Why: 2026-11-20 parked things "become stale, outdated"; the 2 parked had waited 8 + 18 days (a mockup, the Windows work).
+How: park waiting on a mockup → 3 lines + a yes instead; park waiting on another item → a line in that item, park removed. Related: [[machine-always-moves]], [[queuing]].

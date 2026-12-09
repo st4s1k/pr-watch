@@ -134,6 +134,14 @@ impl Jira {
     }
 
     fn answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
+        let span =
+            tracing::info_span!(target: "spans", "jira.call", ok = tracing::field::Empty).entered();
+        let answered = self.read_answer(request, limit);
+        span.record("ok", answered.is_ok());
+        answered
+    }
+
+    fn read_answer(&self, request: RequestBuilder, limit: Duration) -> Result<Vec<u8>, Fail> {
         let sent = request.timeout(limit).send().map_err(|why| Fail::Failed {
             status: None,
             line: format!("no answer from {}: {}", self.site, short(&why.to_string())),

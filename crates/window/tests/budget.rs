@@ -43,6 +43,14 @@ fn a_screen_over_its_limit_is_named_with_its_count() {
 }
 
 #[test]
+fn a_fast_frame_writes_nothing_and_allocates_nothing() {
+    let allocated = Counting::during(|| {
+        prw_window::frames::Frames::after(std::time::Duration::from_millis(15));
+    });
+    assert_eq!(allocated, 0, "a fast frame allocates nothing");
+}
+
+#[test]
 fn a_fold_is_read_with_no_allocation() {
     let mut folds = Folds::default();
     folds.keep(&Folds::ticket("API-31"), true);

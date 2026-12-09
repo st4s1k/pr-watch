@@ -45,6 +45,7 @@ prw-updates.workspace = true
 prw-window.workspace = true
 prw-writing.workspace = true
 serde_json.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 num-traits.workspace = true

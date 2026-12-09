@@ -216,6 +216,30 @@ fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_sessio
     assert!(launcher.first_skill_loads(Kind::Review, &session).is_ok());
 }
 
+#[test]
+fn a_session_that_cannot_start_writes_its_start_span_with_the_result() {
+    let dir = std::env::temp_dir().join(format!("prw-start-span-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let (sessions, programs, claude, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let state = StateDir::new("/no/such/state");
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let job = job_of(Kind::Chat, "", "");
+    let (started, lines) = prw_core::spans::Spans::caught(&StateDir::new(&dir), || {
+        launcher.start_chat(&job, None, "")
+    });
+    assert!(started.is_err());
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "session.start");
+    assert_eq!(lines[0]["kind"], "chat");
+    assert_eq!(lines[0]["ok"], false);
+}
+
 fn job_of(kind: Kind, ticket: &'static str, pr: &'static str) -> Job<'static> {
     Job {
         kind,

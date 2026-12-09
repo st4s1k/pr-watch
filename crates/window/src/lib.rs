@@ -67,6 +67,7 @@ pub mod fold;
 pub mod foldbody;
 pub mod folds;
 pub mod framelayout;
+pub mod frames;
 pub mod handsteps;
 pub mod health;
 pub mod heard;

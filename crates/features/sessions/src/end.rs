@@ -107,6 +107,7 @@ impl<'a> End<'a> {
     }
 
     pub fn finish(&self, conn: &mut Connection, session: &Record) {
+        let _span = tracing::info_span!(target: "spans", "session.end").entered();
         if let Some(ref sid) = session.host {
             let _ = self.sessions.end(sid);
             self.wait_gone(sid, CLOSING);

@@ -52,6 +52,23 @@ fn rest_board_adds_and_edits_comments_once() {
 }
 
 #[test]
+fn a_jira_call_writes_one_span() {
+    let jira = FakeJira::start(&[("POST /rest/api/3/issue/PRJ-1/comment", r#"{"id": "77"}"#)]);
+    let rest = board(&jira);
+    let dir = std::env::temp_dir().join(format!("prw-jira-span-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = prw_types::statedir::StateDir::new(&dir);
+    let (_, lines) = prw_core::spans::Spans::caught(&state, || {
+        rest.add_comment(&tk("PRJ-1"), &json!({"type": "doc"}).into(), None)
+            .expect("posted")
+    });
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "jira.call");
+    assert_eq!(lines[0]["ok"], true);
+}
+
+#[test]
 fn rest_board_reads_every_page_of_comments() {
     let fake = FakeJira::start(&[
         (

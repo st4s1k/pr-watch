@@ -4400,10 +4400,7 @@ mod tickets_my_session {
         let prompt =
             |launched: &Value| launched["args"].as_array().unwrap().last().unwrap().clone();
         let said: Vec<Value> = w.launches("mine", 2).iter().map(prompt).collect();
-        assert!(
-            said.contains(&json!("Use the my-style skill: let's work on PRJ-1")),
-            "{said:?}"
-        );
+        assert!(said.contains(&json!("let's work on PRJ-1")), "{said:?}");
         let yours = w
             .sessions()
             .into_iter()

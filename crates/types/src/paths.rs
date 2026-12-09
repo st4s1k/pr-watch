@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 30] = [
+pub const ENTRIES: [Entry; 33] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -154,6 +154,21 @@ pub const ENTRIES: [Entry; 30] = [
         path: "backups/claude-settings-<stamp>.json",
         owner: "prw-settings: ~/.claude/settings.json as it was before Add them for me",
         lifetime: "a week, then the next start deletes it",
+    },
+    Entry {
+        path: "instructions/list.json, instructions/list.json.before-steps, instructions/mine.json, instructions/<name>.md",
+        owner: "prw-sessions' instructions: your step layers, texts and Start in my session pick",
+        lifetime: "kept",
+    },
+    Entry {
+        path: "instructions/seen.json",
+        owner: "prw-sessions' seen: hashes of the pieces each step last loaded",
+        lifetime: "kept; updated on each start",
+    },
+    Entry {
+        path: "instructions/pages/<name>.md",
+        owner: "prw-sessions' compose: the composed step page loaded into a session's system prompt",
+        lifetime: "rewritten on each start of that step, kind and repo",
     },
 ];
 

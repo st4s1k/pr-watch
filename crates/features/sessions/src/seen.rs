@@ -1,7 +1,7 @@
 use std::fmt::Write;
 use std::path::PathBuf;
 
-use prw_guard::Step;
+use prw_guard::StepKind;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
@@ -37,13 +37,13 @@ impl Seen<'_> {
             })
     }
 
-    pub fn changed(&self, step: Step, id: &Value, bytes: &[u8]) -> bool {
+    pub fn changed(&self, step: StepKind, id: &Value, bytes: &[u8]) -> bool {
         self.kept()[step.key()][id.to_string()]
             .as_str()
             .is_some_and(|saved| saved != Self::hash(bytes))
     }
 
-    pub fn record(&self, step: Step, pieces: &[Piece]) -> std::io::Result<()> {
+    pub fn record(&self, step: StepKind, pieces: &[Piece]) -> std::io::Result<()> {
         let mut kept = self.kept();
         let mut hashes: Map<String, Value> =
             kept[step.key()].as_object().cloned().unwrap_or_default();

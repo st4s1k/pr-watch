@@ -56,7 +56,7 @@ fn the_build_frame_leads_any_main_to_the_plan_lines_pr_watch_reads() {
         "/../../../skills-prw/prw-pr-implement"
     );
     let frame = prw_guard::Frame {
-        step: prw_guard::Step::Build,
+        step: prw_guard::StepKind::Build,
         kind: prw_core::session::Kind::Plan,
     }
     .text(own);

@@ -11,6 +11,23 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Each step of a ticket's flow loads one page: PR Watch's start and end, one main piece, then your appends
+
+- **Added** Every session PR Watch starts gets one page for its step in its system prompt. The steps are plan and
+  build, the private review, fix, the review of others' PRs, conflict and check. The page holds PR Watch's start and
+  end of the step, the step's main rules, then your own pieces.
+- **Added** Each of your pieces now has a step and a slot, main or append. One main piece replaces PR Watch's own for
+  that step. A row for push, the PR, merge or Jira is refused, as they stay PR Watch's.
+- **Changed** A review, fix, conflict or check session no longer carries the build's skills. A plan page from four
+  of your pieces fell from about 47 KB to about 31 KB.
+- **Changed** What a step must leave behind left PR Watch's skills. The step words, the PR, the claim and the Jira
+  words are now PR Watch's own start and end. A session you started by hand reads them with `prw guard words <kind>`.
+- **Changed** Start in my session opens with the same page and your picked skill as its last piece. Its first prompt
+  is now only "let's work on <KEY>".
+- **Changed** Your instructions from before become appends of the plan and build step at the first start. The old
+  list stays as `instructions/list.json.before-steps`.
+- **Changed** A piece that is gone stops that step's start with "Could not start: your layer is gone", and its name.
+
 ### PR Watch logs the exact quit trigger in actions.log and dashboard.log
 
 - **Fixed** PR Watch now logs what triggered an exit in `actions.log` and `dashboard.log`. Both logs include the trigger reason, such as `cmd-q / macos`, `tray menu`, `prw quit / api`, `update swap`, or `window close`.

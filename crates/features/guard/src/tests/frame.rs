@@ -13,7 +13,7 @@ fn words_in(text: &str) -> Vec<String> {
 fn every_word_a_frame_names_is_a_word_of_the_kind_that_loads_it() {
     for kind in Kind::ALL {
         for private in [true, false] {
-            let Some(step) = Step::of(kind, private) else {
+            let Some(step) = StepKind::of(kind, private) else {
                 continue;
             };
             let words: Vec<&str> = spec(kind)

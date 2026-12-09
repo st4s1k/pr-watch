@@ -23,6 +23,13 @@ pub struct Launch {
 }
 
 impl Launch {
+    pub fn system_file(file: &std::path::Path) -> [String; 2] {
+        [
+            "--append-system-prompt-file".into(),
+            file.display().to_string(),
+        ]
+    }
+
     pub fn command(&self, cli: Cli) -> Vec<String> {
         match cli {
             Cli::Claude => self.claude_command(),
@@ -59,10 +66,7 @@ impl Launch {
             }
         }
         if let Some(file) = &self.system {
-            command.extend([
-                "--append-system-prompt-file".into(),
-                file.display().to_string(),
-            ]);
+            command.extend(Self::system_file(file));
         }
         if let Some(dir) = &self.tickets {
             command.extend(["--add-dir".into(), dir.display().to_string()]);

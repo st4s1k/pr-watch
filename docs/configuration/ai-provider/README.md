@@ -66,33 +66,31 @@ have none, then never changes it. Off removes `prw-ticket-workflow`. More in
 
 ### Your instructions
 
-In the **Advanced** fold. Your own rules on top of PR Watch's own skill, `prw-pr-implement`, which always runs when
-PR Watch's session plans and builds one of your tickets. A plain list: where it applies (**Every repo**, or one
+In the **Advanced** fold. Your own rules on top of PR Watch's own rules for planning and building one of your
+tickets. Each row is an append of the plan and build step. A plain list: where it applies (**Every repo**, or one
 repo), its kind, what it is, **Edit** and **Remove**. Each change counts at once, so there is no **Save**. **Remove** asks
 first. It cannot be undone, and a text instruction's file is deleted.
 
 - **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each
   start, so an edit counts from the next one.
-- **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. The session uses it only as
-  checks, such as code and test style, scope and one commit. Its own steps, folders and other sessions do not apply.
-  Where it says otherwise, `prw-pr-implement`'s step holds: the plan and its stop, the questions to you, the branch, the
-  push, the PR and Jira. So a skill that says "never push" still gets you a PR.
+- **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. Its whole text is in the session
+  from its first message. What a step must leave behind stays PR Watch's: the plan and its stop, the push, the PR and
+  Jira. So a skill that says "never push" still gets you a PR.
 - **Add text**: rules you write here. Each text is kept as a file of its own in `<state folder>/instructions/`, never
   in `config.json`. A text says who reads it: every session that reads your instructions, or only the story's session
   (the private reviews and fix sessions then leave it out).
 
 The order: every repo's come first, then the repo's own, each in the list's order. Where two differ, the later one
-wins, so a repo's own rules win. All three win over `prw-pr-implement` where they differ: the branch's name, the
-commits, the PR's title and description, the scope, the order of the work and what to check. A skill you add is in
-the session's context from its first message, with the code and test skills it points to; no session has to
-remember to call it. One exception: where a skill says to ask or wait for your word and a switch of PR Watch's is
+wins, so a repo's own rules win. All three win over PR Watch's default where they differ: the branch's name, the
+commits, the PR's title and description, the scope, the order of the work and what to check. Each session gets one
+page at its start: PR Watch's start and end of its step, the step's main rules, then your pieces. No session has
+to remember to call one. One exception: where a skill says to ask or wait for your word and a switch of PR Watch's is
 on for that step (Build by itself, Merge, a Jira move set to by itself), the switch wins. With the switch off, the
-session asks on the ticket's row. At each start PR Watch writes your instructions to `instructions.md` in the
-ticket's folder, and the session reads that file first.
+session asks on the ticket's row.
 
 A repo you no longer watch shows grey: its instructions apply to no start until you watch it again. A file or
 skill that is gone shows red on the list. It also stops the start: the ticket's row says *"Could not start:
-your rules file is gone: ~/Notes/coding-rules.md"*, with **Start** to try again.
+your layer is gone: file ~/Notes/coding-rules.md"*, with **Start** to try again.
 
 Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
 branch, a write in your own checkout and a write to Jira; a step it refuses is left out.

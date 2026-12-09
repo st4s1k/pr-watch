@@ -6,6 +6,7 @@ use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::log;
 use prw_core::session::Kind;
+use prw_sessions::compose::Compose;
 use prw_sessions::mine::Mine;
 use prw_sessions::record::Record;
 use prw_store::registry::Registry;
@@ -108,10 +109,11 @@ impl MySession<'_> {
             ))
         })?;
         let folder = repo.your_folder_or_why()?;
+        let page = Compose::write_mine(state_dir, &named, key, &skill)?;
         let made = Claims::held(conn, key).is_none();
         let claims = self.run.claims();
         claims.claim(reg, conn, key, Holder::Session(BY.into()), now)?;
-        let prompt = format!("Use the {skill} skill: let's work on {key}");
+        let prompt = format!("let's work on {key}");
         match Mine::of(
             state_dir,
             self.run.sessions,
@@ -120,6 +122,7 @@ impl MySession<'_> {
             &folder,
             &prompt,
         )
+        .with_page(&page)
         .open_ticket(key, &named)
         {
             Ok(id) => {

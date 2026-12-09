@@ -2,7 +2,7 @@ use prw_core::session::Kind;
 use prw_types::statedir::StateDir;
 
 use crate::kinds::spec;
-use crate::{SkillFolder, Step};
+use crate::{SkillFolder, StepKind};
 
 const BUILD: &str = include_str!("frames/build.md");
 const PR: &str = include_str!("frames/pr.md");
@@ -16,14 +16,14 @@ const CONFLICT: &str = include_str!("frames/conflict.md");
 const CHECK: &str = include_str!("frames/check.md");
 
 pub struct Frame {
-    pub step: Step,
+    pub step: StepKind,
     pub kind: Kind,
 }
 
 impl Frame {
-    pub const WORDS: [(Step, &'static [&'static str]); 6] = [
+    pub const WORDS: [(StepKind, &'static [&'static str]); 6] = [
         (
-            Step::Build,
+            StepKind::Build,
             &[
                 "prw step",
                 "prw pr-staged",
@@ -31,30 +31,31 @@ impl Frame {
                 "prw jira transition",
             ],
         ),
-        (Step::Review, &["self-start", "self-end"]),
+        (StepKind::Review, &["self-start", "self-end"]),
         (
-            Step::Others,
+            StepKind::Others,
             &["start-pass", "end-pass", "review claim", "review release"],
         ),
-        (Step::Fix, &["prw fixes-staged", "prw settled"]),
+        (StepKind::Fix, &["prw fixes-staged", "prw settled"]),
         (
-            Step::Conflict,
+            StepKind::Conflict,
             &["prw conflicts-solved", "prw conflicts-call"],
         ),
-        (Step::Check, &["prw check-staged", "prw check-call"]),
+        (StepKind::Check, &["prw check-staged", "prw check-call"]),
     ];
 
     fn parts(&self) -> &'static [&'static str] {
         match (self.kind, self.step) {
             (Kind::Local, _) => &[],
+            (Kind::Mine, _) => &[JIRA],
             (Kind::Plan, _) => &[BUILD, JIRA, POSTED],
             (Kind::Build, _) => &[BUILD, PR, JIRA, POSTED, STAGED],
-            (_, Step::Build) => &[BUILD, PR, JIRA, POSTED],
-            (_, Step::Review) => &[REVIEW],
-            (_, Step::Others) => &[OTHERS],
-            (_, Step::Fix) => &[STAGED, FIX],
-            (_, Step::Conflict) => &[CONFLICT],
-            (_, Step::Check) => &[CHECK],
+            (_, StepKind::Build) => &[BUILD, PR, JIRA, POSTED],
+            (_, StepKind::Review) => &[REVIEW],
+            (_, StepKind::Others) => &[OTHERS],
+            (_, StepKind::Fix) => &[STAGED, FIX],
+            (_, StepKind::Conflict) => &[CONFLICT],
+            (_, StepKind::Check) => &[CHECK],
         }
     }
 
@@ -75,7 +76,7 @@ impl Frame {
     }
 
     pub fn of_kind(kind: Kind) -> Option<Frame> {
-        Step::of(kind, false).map(|step| Frame { step, kind })
+        StepKind::of(kind, false).map(|step| Frame { step, kind })
     }
 }
 

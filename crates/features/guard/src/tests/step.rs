@@ -2,20 +2,24 @@ use super::*;
 
 #[test]
 fn step_of_each_kind() {
-    let steps: Vec<(Kind, Option<Step>, Option<Step>)> = Kind::ALL
+    let steps: Vec<(Kind, Option<StepKind>, Option<StepKind>)> = Kind::ALL
         .into_iter()
-        .map(|kind| (kind, Step::of(kind, true), Step::of(kind, false)))
+        .map(|kind| (kind, StepKind::of(kind, true), StepKind::of(kind, false)))
         .collect();
     assert_eq!(
         steps,
         [
-            (Kind::Review, Some(Step::Review), Some(Step::Others)),
-            (Kind::Fix, Some(Step::Fix), Some(Step::Fix)),
-            (Kind::Conflict, Some(Step::Conflict), Some(Step::Conflict)),
-            (Kind::Check, Some(Step::Check), Some(Step::Check)),
-            (Kind::Plan, Some(Step::Build), Some(Step::Build)),
-            (Kind::Build, Some(Step::Build), Some(Step::Build)),
-            (Kind::Local, Some(Step::Build), Some(Step::Build)),
+            (Kind::Review, Some(StepKind::Review), Some(StepKind::Others)),
+            (Kind::Fix, Some(StepKind::Fix), Some(StepKind::Fix)),
+            (
+                Kind::Conflict,
+                Some(StepKind::Conflict),
+                Some(StepKind::Conflict)
+            ),
+            (Kind::Check, Some(StepKind::Check), Some(StepKind::Check)),
+            (Kind::Plan, Some(StepKind::Build), Some(StepKind::Build)),
+            (Kind::Build, Some(StepKind::Build), Some(StepKind::Build)),
+            (Kind::Local, Some(StepKind::Build), Some(StepKind::Build)),
             (Kind::Chat, None, None),
             (Kind::Watch, None, None),
             (Kind::Mine, None, None),
@@ -25,10 +29,10 @@ fn step_of_each_kind() {
 
 #[test]
 fn each_steps_key_reads_back_and_a_guarded_word_is_no_step() {
-    for step in Step::ALL {
-        assert_eq!(Step::parse(step.key()), Some(step));
+    for step in StepKind::ALL {
+        assert_eq!(StepKind::parse(step.key()), Some(step));
     }
-    for word in Step::GUARDED {
-        assert_eq!(Step::parse(word), None, "{word}");
+    for word in StepKind::GUARDED {
+        assert_eq!(StepKind::parse(word), None, "{word}");
     }
 }

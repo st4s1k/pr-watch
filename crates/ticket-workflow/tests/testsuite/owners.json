@@ -350,7 +350,7 @@
       "match_as_str": 1
     },
     "tickets": {
-      "contains_as_str": 8,
+      "contains_as_str": 7,
       "match_as_str": 3
     },
     "writing": {

@@ -1485,7 +1485,7 @@ fn a_plan_job_gets_its_steps_page() {
     let world = SessionWorld::new("plan-page");
     let mut sessions = MockSessions::new();
     let flag = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let seen = flag.clone();
+    let seen = std::sync::Arc::clone(&flag);
     sessions
         .expect_start()
         .once()
@@ -1533,7 +1533,14 @@ fn a_gone_piece_starts_no_session() {
         "Could not start: your layer is gone: text be-brief"
     );
     let conn = prw_store::store::open(&world.state.db()).unwrap();
-    assert!(Record::live(&conn).unwrap().is_empty());
+    assert_eq!(
+        Record::live(&conn)
+            .unwrap()
+            .iter()
+            .map(|one| one.id.to_string())
+            .collect::<Vec<_>>(),
+        Vec::<String>::new()
+    );
 }
 
 #[test]

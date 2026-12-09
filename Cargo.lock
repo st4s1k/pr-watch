@@ -5339,6 +5339,7 @@ dependencies = [
  "prw-action",
  "prw-core",
  "prw-errors",
+ "prw-guard",
  "prw-jira",
  "prw-pr",
  "prw-sessions",

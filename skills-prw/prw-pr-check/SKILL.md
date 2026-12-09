@@ -17,7 +17,7 @@ other check, no other PR. Below, `$REPO` and `$PR` are the repo name and the PR 
 ## The job
 
 1. Read why it fails: `ticket-workflow read run-log $REPO <run> <scratchpad>/<run>.log` (the run id is in the check's Details link in the prompt), and
-   `ticket-workflow read checks $REPO $PR` for the rest. If the prompt has the failing-check pass's reading, start from it, but check it.
+   `ticket-workflow read checks $REPO $PR` for the rest. Put the log in your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused). If the prompt has the failing-check pass's reading, start from it, but check it.
 2. A red required check is yours to fix, whoever broke it: the PR's code, main's, a flaky test. Find the cause by the
    `diagnose` skill and make the smallest fix, with a test by the `tests` skill when the fix
    is code.

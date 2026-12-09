@@ -113,7 +113,7 @@ pub fn code_commands(text: &str) -> BTreeSet<(String, String, String)> {
                     continue;
                 }
                 let mut form = String::new();
-                if ["jira", "review", "read", "writing"].contains(&word.as_str()) {
+                if ["guard", "jira", "review", "read", "writing"].contains(&word.as_str()) {
                     if let Some(next) = rest[word.len()..].strip_prefix(' ') {
                         form = take_word(next);
                     }

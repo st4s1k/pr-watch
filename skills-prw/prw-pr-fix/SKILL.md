@@ -164,7 +164,7 @@ threads to resolve after it. Write the note and each reply by the writing-std sk
 or a quoted heredoc (`<<'EOF'`), never `echo -e` or `printf`: they turn `\u0000` into a real NUL and `\t` into a tab.
 *Why:* a description once held `\^@` instead of `\u0000`. No Claude or AI line, footer or trailer in the note, the
 description or a reply ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own
-default. PR Watch never resolves a thread: that is yours.
+default. PR Watch never resolves a thread: that is yours. With Private review your session is closed before the push; PR Watch reopens it with this word, which names the threads to resolve.
 
 ## Every PR Watch part you work with
 

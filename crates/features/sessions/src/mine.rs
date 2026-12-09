@@ -22,6 +22,7 @@ pub struct Mine<'a> {
     jira: Option<&'a dyn TicketBoard>,
     folder: &'a Path,
     prompt: &'a str,
+    page: Option<&'a Path>,
 }
 
 impl<'a> Mine<'a> {
@@ -40,6 +41,15 @@ impl<'a> Mine<'a> {
             jira,
             folder,
             prompt,
+            page: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_page(self, page: &'a Path) -> Self {
+        Self {
+            page: Some(page),
+            ..self
         }
     }
 
@@ -116,6 +126,9 @@ impl<'a> Mine<'a> {
             "--name".into(),
             id.to_string(),
         ];
+        if let Some(page) = self.page {
+            command.extend(prw_core::cli::launch::Launch::system_file(page));
+        }
         command.push(prompt.to_string());
         let setup = start::Setup {
             dir: Some(folder.to_path_buf()),

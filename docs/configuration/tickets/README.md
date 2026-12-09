@@ -124,11 +124,22 @@ switch and working hours; one held back by them comes at the next check inside t
 
 Key `tickets.remind_hours`, default `4`. Rule: a whole number from 1 to 168.
 
+### What each session loads
+
+Each session PR Watch starts on a ticket or a PR loads one page for its step. The steps are plan and build, the
+private review, fix, the review of others' PRs, conflict and check. The page holds PR Watch's start and end of the
+step, then one main piece, then your appends. The main piece is PR Watch's own, unless you replaced it. Every repo's
+appends come first, then the repo's own, and the later one wins where two differ. A review loads only its own step's
+pieces, never the build's. A piece that is gone stops that step's start. The ticket's row names it, with **Start** to try
+again. The pages are kept in `<state folder>/instructions/pages/`.
+
 ### Start in my session
 
 A skill of yours, such as `ticket-workflow`, picked from the ones installed in `~/.claude/skills`. With one picked,
 each row of **My tickets** gets a **⋯** menu at its right end, with **Start in my session**. It opens your own Claude
-session on that ticket. Its first prompt is *"Use the ticket-workflow skill: let's work on ABC-123"*, and you drive it.
+session on that ticket. Its first prompt is *"let's work on ABC-123"*, and you drive it. It starts with a page of
+its own. Its main piece is PR Watch's ticket steps, or yours for plan and build, then come your appends of that step. The skill
+you picked comes as its last piece. PR Watch's own sessions' limits and step words are not on it.
 
 The session is yours, not PR Watch's: your settings and your permission rules, and no guard. It opens in your local
 folder of the repo PR Watch picks for the ticket. Set that folder behind the repo's **Details** link in Repos & rules. Its terminal

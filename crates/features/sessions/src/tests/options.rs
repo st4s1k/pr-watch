@@ -420,7 +420,7 @@ fn a_new_chat_takes_the_chat_row() {
     );
 }
 
-fn step_of(kind: Kind, pass: Pass) -> Option<Step> {
+fn step_of(kind: Kind, pass: Pass) -> Option<StepKind> {
     Job {
         pass,
         ..job(kind, false)
@@ -430,7 +430,7 @@ fn step_of(kind: Kind, pass: Pass) -> Option<Step> {
 
 #[test]
 fn a_private_review_takes_review_and_a_review_of_others_takes_others() {
-    let steps: Vec<Option<Step>> = [
+    let steps: Vec<Option<StepKind>> = [
         Pass::MineFirst,
         Pass::MineRecheck,
         Pass::Full,
@@ -443,24 +443,28 @@ fn a_private_review_takes_review_and_a_review_of_others_takes_others() {
     assert_eq!(
         steps,
         [
-            Some(Step::Review),
-            Some(Step::Review),
-            Some(Step::Others),
-            Some(Step::Others),
-            Some(Step::Review),
+            Some(StepKind::Review),
+            Some(StepKind::Review),
+            Some(StepKind::Others),
+            Some(StepKind::Others),
+            Some(StepKind::Review),
         ]
     );
 }
 
 #[test]
 fn fix_conflict_and_check_each_get_their_own_page() {
-    let steps: Vec<Option<Step>> = [Kind::Fix, Kind::Conflict, Kind::Check]
+    let steps: Vec<Option<StepKind>> = [Kind::Fix, Kind::Conflict, Kind::Check]
         .into_iter()
         .map(|kind| step_of(kind, Pass::Full))
         .collect();
     assert_eq!(
         steps,
-        [Some(Step::Fix), Some(Step::Conflict), Some(Step::Check)]
+        [
+            Some(StepKind::Fix),
+            Some(StepKind::Conflict),
+            Some(StepKind::Check)
+        ]
     );
 }
 

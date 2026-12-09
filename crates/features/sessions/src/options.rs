@@ -14,7 +14,7 @@ use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 use crate::compose::Compose;
 use crate::keepgoing::{self, Nudges};
 use crate::InstructionsError;
-use prw_guard::Step;
+use prw_guard::StepKind;
 use std::fmt::Write;
 
 const PAGE: &str = "Your step's page is in your system prompt: follow it.";
@@ -105,8 +105,8 @@ impl Job<'_> {
         }
     }
 
-    pub fn step(&self) -> Option<Step> {
-        Step::of(self.kind, self.pass.mine())
+    pub fn step(&self) -> Option<StepKind> {
+        StepKind::of(self.kind, self.pass.mine())
     }
 
     fn compose<'a>(&'a self, state_dir: &'a StateDir) -> Option<Compose<'a>> {

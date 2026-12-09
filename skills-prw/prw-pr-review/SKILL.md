@@ -56,7 +56,7 @@ started by hand reads this step's start and end with `pr-watch guard words revie
 
 ## Private mode: a review of your own PR, nothing on GitHub
 Your own PR gets a private review: nothing of it goes to GitHub, its report goes to the story's session.
-PR Watch's start and end of this step names the file to read before it.
+Read `references/private.md` before it. PR Watch's start and end of this step says how it starts and ends.
 
 ## The review advises; it never has the last word
 

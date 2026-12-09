@@ -1,7 +1,7 @@
 use crate::seen::Seen;
 use crate::InstructionsError;
 use prw_core::config::Settings;
-use prw_guard::Step;
+use prw_guard::StepKind;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -99,7 +99,7 @@ impl Instructions<'_> {
             let _ = std::fs::copy(&list, &before);
         }
         for one in rows.iter_mut().filter(|one| one["step"].is_null()) {
-            one["step"] = json!(Step::Build.key());
+            one["step"] = json!(StepKind::Build.key());
             one["mode"] = json!(APPEND);
         }
         let _ = self.save(&rows);
@@ -117,7 +117,7 @@ impl Instructions<'_> {
         self.migrated()
     }
 
-    fn of_step(one: &Value, step: Step) -> bool {
+    fn of_step(one: &Value, step: StepKind) -> bool {
         one["step"] == step.key()
     }
 
@@ -130,7 +130,7 @@ impl Instructions<'_> {
         place.is_empty() || place == repo
     }
 
-    pub fn pieces(&self, step: Step, repo: &str) -> Pieces {
+    pub fn pieces(&self, step: StepKind, repo: &str) -> Pieces {
         let rows: Vec<Value> = self
             .items()
             .into_iter()
@@ -159,7 +159,7 @@ impl Instructions<'_> {
     fn build_appends(&self) -> impl Iterator<Item = Value> {
         self.items()
             .into_iter()
-            .filter(|one| Self::of_step(one, Step::Build) && !Self::is_main(one))
+            .filter(|one| Self::of_step(one, StepKind::Build) && !Self::is_main(one))
     }
 
     fn skills() -> Vec<String> {
@@ -206,7 +206,7 @@ impl Instructions<'_> {
             .map(|mut one| {
                 let place = one["where"].as_str().unwrap_or("").to_string();
                 one["gone"] = json!(self.gone(&one));
-                one["changed"] = json!(Step::parse(one["step"].as_str().unwrap_or(""))
+                one["changed"] = json!(StepKind::parse(one["step"].as_str().unwrap_or(""))
                     .zip(self.bytes_of(&one))
                     .is_some_and(|(step, bytes)| seen.changed(step, &one["id"], &bytes)));
                 one["watched"] = json!(place.is_empty() || repos.contains(&place));
@@ -418,7 +418,7 @@ impl Instructions<'_> {
 
     pub fn add(&self, asked: &Value) -> Result<(), InstructionsError> {
         let kind = Self::asked_text(asked, "kind");
-        if !KINDS.contains(&kind.as_str()) {
+        if !KINDS.iter().any(|one| *one == kind) {
             return Err(InstructionsError::Refused(format!(
                 "No kind {kind}: {}",
                 KINDS.join(", ")
@@ -454,24 +454,24 @@ impl Instructions<'_> {
         })
     }
 
-    fn slot(asked: &Value) -> Result<(Step, String), InstructionsError> {
+    fn slot(asked: &Value) -> Result<(StepKind, String), InstructionsError> {
         let key = Self::asked_text(asked, "step");
         let key = if key.is_empty() {
-            Step::Build.key().into()
+            StepKind::Build.key().into()
         } else {
             key
         };
-        if Step::GUARDED.contains(&key.as_str()) {
+        if StepKind::GUARDED.iter().any(|one| *one == key) {
             return Err(InstructionsError::Refused(format!(
                 "PR Watch's guard owns {key}: no layer reaches it"
             )));
         }
-        let step = Step::parse(&key).ok_or_else(|| {
-            InstructionsError::Refused(format!("No step {key}: {}", Step::keys()))
+        let step = StepKind::parse(&key).ok_or_else(|| {
+            InstructionsError::Refused(format!("No step {key}: {}", StepKind::keys()))
         })?;
         let mode = Self::asked_text(asked, "mode");
         let mode = if mode.is_empty() { APPEND.into() } else { mode };
-        if !MODES.contains(&mode.as_str()) {
+        if !MODES.iter().any(|one| *one == mode) {
             return Err(InstructionsError::Refused(format!(
                 "No slot {mode}: {}",
                 MODES.join(", ")
@@ -480,7 +480,7 @@ impl Instructions<'_> {
         Ok((step, mode))
     }
 
-    fn drop_main(&self, kept: &mut Vec<Value>, step: Step) {
+    fn drop_main(&self, kept: &mut Vec<Value>, step: StepKind) {
         if let Some(at) = kept
             .iter()
             .position(|one| Self::of_step(one, step) && Self::is_main(one))

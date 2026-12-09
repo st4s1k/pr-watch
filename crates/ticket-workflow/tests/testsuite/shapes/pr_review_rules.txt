@@ -31,7 +31,7 @@ Spec check in the checklist | Outside skills: we take nine changes | references/
 Standards check in the checklist | Outside skills: we take nine changes | references/checklist.md | Standards check. `code-style-rules` first | github
 blast radius in the checklist | Outside skills: we take nine changes | references/checklist.md | Blast radius on a risky diff | github
 a comment about behaviour carries its proof or says not run | Outside skills: we take nine changes | references/checklist.md | or says "not run" | github
-the Verdict step prints the checklist, ticked before end-pass | - | SKILL.md | Tick each of its lines before `end-pass` | github: Tick each line before `end-pass`
+the Verdict step prints the checklist, ticked before end-pass | - | SKILL.md | Tick each of its lines before the end word | github: Tick each line before `end-pass`
 a review session's folder is not a git checkout: read through pr-watch read | - | SKILL.md | A review session's folder is not a git checkout | local
 a search pattern goes in single quotes | - | SKILL.md | A search pattern (an extended regex) goes in single quotes | local
 $REPO, $ME and $TICKETS resolved once, one command per call | - | SKILL.md | resolve these values once | local

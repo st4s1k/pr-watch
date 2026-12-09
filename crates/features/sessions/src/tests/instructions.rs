@@ -201,11 +201,11 @@ fn a_second_main_replaces_the_first() {
             .add(&json!({"kind": "text", "where": "", "value": words, "step": "conflict", "mode": "main"}))
             .unwrap();
     }
-    let (main, appends) = texts(&instructions.pieces(Step::Conflict, ""), &instructions);
+    let (main, appends) = texts(&instructions.pieces(StepKind::Conflict, ""), &instructions);
     let first_kept = instructions.text_path("first-main").exists();
     std::fs::remove_dir_all(&path).unwrap();
     assert_eq!(main.as_deref(), Some("Second main"));
-    assert!(appends.is_empty());
+    assert_eq!(appends, Vec::<String>::new());
     assert!(!first_kept);
 }
 
@@ -220,7 +220,7 @@ fn removing_the_main_leaves_none() {
         .unwrap();
     let id = instructions.items()[0]["id"].clone();
     instructions.remove(&json!({"id": id})).unwrap();
-    let main = instructions.pieces(Step::Fix, "").main;
+    let main = instructions.pieces(StepKind::Fix, "").main;
     std::fs::remove_dir_all(&path).unwrap();
     assert!(main.is_none());
 }
@@ -234,7 +234,7 @@ fn a_row_that_takes_the_id_of_one_gone_is_never_changed_before_its_first_start()
     let seen = Seen {
         state_dir: &state_dir,
     };
-    let started = |step: Step| {
+    let started = |step: StepKind| {
         let pieces: Vec<crate::seen::Piece> = instructions
             .items()
             .iter()
@@ -252,14 +252,14 @@ fn a_row_that_takes_the_id_of_one_gone_is_never_changed_before_its_first_start()
             .unwrap();
     };
     add("Old rule", "fix", "append");
-    started(Step::Fix);
+    started(StepKind::Fix);
     let id = instructions.items()[0]["id"].clone();
     instructions.remove(&json!({"id": id})).unwrap();
     add("New rule", "fix", "append");
     let after_remove = changed();
     instructions.remove(&json!({"id": id})).unwrap();
     add("Old main", "check", "main");
-    started(Step::Check);
+    started(StepKind::Check);
     add("New main", "check", "main");
     let after_replace = changed();
     std::fs::remove_dir_all(&path).unwrap();
@@ -311,8 +311,8 @@ fn pieces_come_every_repo_first_then_the_repos_own_and_hold_no_other_step() {
             .add(&json!({"kind": "text", "where": place, "value": words, "step": step}))
             .unwrap();
     }
-    let (main, appends) = texts(&instructions.pieces(Step::Build, "api"), &instructions);
-    let (_, elsewhere) = texts(&instructions.pieces(Step::Build, "web"), &instructions);
+    let (main, appends) = texts(&instructions.pieces(StepKind::Build, "api"), &instructions);
+    let (_, elsewhere) = texts(&instructions.pieces(StepKind::Build, "web"), &instructions);
     std::fs::remove_dir_all(&path).unwrap();
     assert_eq!(main, None);
     assert_eq!(appends, ["Every one", "Every two", "Own one"]);

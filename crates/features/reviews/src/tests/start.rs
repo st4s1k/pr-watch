@@ -704,10 +704,10 @@ mod parts {
         .unwrap();
         std::fs::remove_file(&rules).unwrap();
 
-        let mut reads = prw_core::prreads::MockPrReads::new();
+        let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
-        let writes = prw_core::prwrites::MockPrWrites::new();
-        let branches = prw_core::branches::MockBranches::new();
+        let writes = prw_core::githost::MockGitHost::new();
+        let branches = prw_core::githost::MockGitHost::new();
         w.sessions.expect_start().times(0);
 
         let (link, notifier) = (MockProvider::new(), MockNotifier::new());

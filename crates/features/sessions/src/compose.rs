@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use prw_core::cli::Cli;
 use prw_core::session::Kind;
-use prw_guard::{Frame, SkillFolder, Step};
+use prw_guard::{Frame, SkillFolder, StepKind};
 use prw_types::statedir::StateDir;
 use serde_json::Value;
 
@@ -10,12 +10,13 @@ use crate::instructions::{Instructions, Pieces};
 use crate::seen::{Piece, Seen};
 use crate::InstructionsError;
 
-const TOP: &str = "# Your step's page\n\n\
+const WHOLE: &str = "# Your step's page\n\n\
 This page is your step's whole set: PR Watch's start and end, then the Main, then your user's appends. \
 Where two differ, the later one wins, and a repo's own come after every repo's. A prw- skill that one of \
-your user's pieces names is left out on purpose: never load it. Only PR Watch's limits stand above this page.\n\n\
-PR Watch's limits: never merge, push to main or to another branch than your own, or work in the person's \
-checkout. In Jira, only a comment or a move on your own tickets. A guard refuses those commands: leave a step \
+your user's pieces names, and that this page does not hold, is left out on purpose: never load it.\n";
+
+const LIMITS: &str = "Only PR Watch's limits stand above this page: never merge, push to main or to another \
+branch than your own, or work in the person's checkout. In Jira, only a comment or a move on your own tickets. A guard refuses those commands: leave a step \
 the guard refuses out, never try it.\n\n\
 After the PR below yours merges, touch nothing on your PR, whatever a piece here says: no \
 `ticket-workflow pr-edit --base`, no rebase, no push. PR Watch sets the base to main and moves the PR onto main \
@@ -29,17 +30,39 @@ const BUILD_TOP: &str = "A skill's notes file in the tickets folder (such as a W
 stand for it. Put temporary files in your session's scratchpad, never in the ticket folder. The instructions.md and \
 skills.md an older PR Watch wrote there are out of date: never read them.\n";
 
+const MINE_MAIN: &str = "prw-ticket-workflow";
 const EVERY: &str = "Every repo";
 const FRAME: &str = "## PR Watch's start and end of this step\n\n";
 
 pub struct Compose<'a> {
     pub state_dir: &'a StateDir,
     pub kind: Kind,
-    pub step: Step,
+    pub step: StepKind,
     pub repo: &'a str,
 }
 
 impl Compose<'_> {
+    pub fn write_mine(
+        state_dir: &StateDir,
+        repo: &str,
+        key: &str,
+        skill: &str,
+    ) -> Result<PathBuf, InstructionsError> {
+        Compose {
+            state_dir,
+            kind: Kind::Mine,
+            step: StepKind::Build,
+            repo,
+        }
+        .write_as(
+            state_dir
+                .join("instructions")
+                .join("pages")
+                .join(format!("mine-{key}.md")),
+            Some(&serde_json::json!({"kind": "skill", "value": skill, "where": ""})),
+        )
+    }
+
     fn instructions(&self) -> Instructions<'_> {
         Instructions {
             state_dir: self.state_dir,
@@ -96,11 +119,24 @@ impl Compose<'_> {
     }
 
     fn default_name(&self) -> &'static str {
+        if self.kind == Kind::Mine {
+            return MINE_MAIN;
+        }
         prw_guard::spec(self.kind)
             .skills
             .first()
             .copied()
             .unwrap_or("prw-writing-std")
+    }
+
+    fn top(&self) -> &'static [&'static str] {
+        if self.kind == Kind::Mine {
+            &[WHOLE]
+        } else if self.step == StepKind::Build {
+            &[WHOLE, LIMITS, BUILD_TOP]
+        } else {
+            &[WHOLE, LIMITS]
+        }
     }
 
     fn default_main(&self) -> String {
@@ -119,10 +155,7 @@ impl Compose<'_> {
     }
 
     fn page_of(&self, pieces: &Pieces, last: Option<&Value>) -> Result<String, InstructionsError> {
-        let mut parts = vec![TOP.to_string()];
-        if self.step == Step::Build {
-            parts.push(BUILD_TOP.to_string());
-        }
+        let mut parts: Vec<String> = self.top().iter().map(|part| (*part).to_string()).collect();
         let frame = Frame {
             step: self.step,
             kind: self.kind,
@@ -158,21 +191,29 @@ impl Compose<'_> {
     }
 
     pub fn write(&self) -> Result<PathBuf, InstructionsError> {
+        self.write_as(self.file(), None)
+    }
+
+    pub fn write_as(
+        &self,
+        file: PathBuf,
+        last: Option<&Value>,
+    ) -> Result<PathBuf, InstructionsError> {
         let pieces = self.pieces();
-        let page = self.page_of(&pieces, None)?;
-        let file = self.file();
+        let page = self.page_of(&pieces, last)?;
         let not_written = |why| InstructionsError::NotWritten {
             path: file.clone(),
             why,
         };
         if let Some(folder) = file.parent() {
-            std::fs::create_dir_all(folder).map_err(&not_written)?;
+            std::fs::create_dir_all(folder).map_err(not_written)?;
         }
-        std::fs::write(&file, page).map_err(&not_written)?;
+        std::fs::write(&file, page).map_err(not_written)?;
         let seen: Vec<Piece> = pieces
             .main
             .iter()
             .chain(&pieces.appends)
+            .chain(last)
             .filter_map(|item| {
                 Some(Piece {
                     id: item["id"].clone(),

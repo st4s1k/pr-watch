@@ -2030,7 +2030,7 @@ mod session_skills {
             );
             let args = w.launched(tag)["args"].clone();
             let page = common::flag(args.as_array().unwrap(), "--append-system-prompt-file");
-            let page = std::fs::read_to_string(&page).unwrap_or_default();
+            let page = std::fs::read_to_string(page).unwrap_or_default();
             assert!(
                 page.contains(&format!("## Skill: prw-pr-{kind}")),
                 "{kind}: {page}"

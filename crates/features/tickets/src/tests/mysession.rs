@@ -61,9 +61,7 @@ fn start_claims_the_ticket_and_opens_your_session_once() {
         .times(1)
         .withf(|id, _job, _setup, command| {
             id.as_str() == "PRJ-1-orders-mine"
-                && command
-                    .iter()
-                    .any(|arg| arg == "Use the my-skill skill: let's work on PRJ-1")
+                && command.iter().any(|arg| arg == "let's work on PRJ-1")
         })
         .returning(|_, _, _, _| Ok(()));
     let programs = MockPrograms::new();
@@ -232,4 +230,161 @@ fn menu_is_empty_when_claude_unused() {
 
     assert_eq!(menu, json!([]));
     assert!(usable.is_err());
+}
+
+fn opened(name: &str, rows: &[serde_json::Value]) -> (Vec<String>, String) {
+    let (path, dir, mut conn, reg) = world(name);
+    for row in rows {
+        Instructions { state_dir: &dir }.add(row).unwrap();
+    }
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let flag = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let seen = std::sync::Arc::clone(&flag);
+    sessions
+        .expect_start()
+        .times(1)
+        .returning(move |_, _, _, command| {
+            seen.lock().unwrap().extend(command.iter().cloned());
+            Ok(())
+        });
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    MySession {
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+    }
+    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .unwrap();
+    let command = flag.lock().unwrap().clone();
+    let at = command
+        .iter()
+        .position(|arg| arg == "--append-system-prompt-file")
+        .expect("the page");
+    let page = std::fs::read_to_string(&command[at + 1]).unwrap();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    (command, page)
+}
+
+#[test]
+fn the_picked_skill_is_the_pages_last_append() {
+    let (command, page) = opened(
+        "page",
+        &[json!({"kind": "text", "where": "", "value": "Use AssertJ"})],
+    );
+    let text = page.find("Use AssertJ").expect("the append");
+    let skill = page.find("## Skill: my-skill").expect("the picked skill");
+    assert!(text < skill, "{page}");
+    assert!(
+        page.contains("## PR Watch's start and end of this step"),
+        "{page}"
+    );
+    assert_eq!(
+        command.last().map(String::as_str),
+        Some("let's work on PRJ-1")
+    );
+}
+
+#[test]
+fn your_own_sessions_page_holds_no_word_its_claim_refuses_and_no_limit_of_pr_watchs_sessions() {
+    let (_, page) = opened("own", &[]);
+    for refused in [
+        "`prw step",
+        "`prw pr-staged",
+        "$WORK",
+        "the person's checkout",
+    ] {
+        assert!(!page.contains(refused), "{refused}: {page}");
+    }
+    assert!(page.contains("`prw jira transition <key>`"), "{page}");
+    assert!(page.contains("## Skill: prw-ticket-workflow"), "{page}");
+}
+
+#[test]
+fn a_gone_piece_opens_no_session_and_makes_no_claim() {
+    let (path, dir, mut conn, reg) = world("gone");
+    Instructions { state_dir: &dir }
+        .add(&json!({"kind": "text", "where": "", "value": "Use AssertJ"}))
+        .unwrap();
+    std::fs::remove_file(dir.join("instructions/use-assertj.md")).unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    sessions.expect_start().times(0);
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let said = MySession {
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+    }
+    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .unwrap_err()
+    .to_string();
+    let claimed = Claims::held(&conn, "PRJ-1").is_some();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    assert_eq!(
+        said,
+        "Could not start: your layer is gone: text use-assertj"
+    );
+    assert!(!claimed);
+}
+
+#[test]
+fn nothing_picked_still_refuses() {
+    let (path, dir, mut conn, reg) = world("none");
+    std::fs::write(
+        dir.join("instructions/mine.json"),
+        json!({"skill": ""}).to_string(),
+    )
+    .unwrap();
+    let sessions = MockSessions::new();
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let said = MySession {
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+    }
+    .start(&reg, &mut conn, "PRJ-1", 1_000_000)
+    .unwrap_err()
+    .to_string();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+    assert!(said.starts_with("Pick your skill first"), "{said}");
 }

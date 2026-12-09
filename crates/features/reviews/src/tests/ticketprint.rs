@@ -41,9 +41,7 @@ fn reviewed(name: &str, board: Option<&MockTicketBoard>) -> World {
         TicketPrint::of(board.map(|board| board as &dyn TicketBoard))
             .take(ctx, KEY, "ORD-5")
             .unwrap();
-        keep::Keep::on(ctx.conn)
-            .note_put(PRIVATE, KEY, "abc1230")
-            .unwrap();
+        PrivateHead::set(ctx.conn, KEY, "abc1230").unwrap();
     });
     world
 }
@@ -60,10 +58,7 @@ fn a_ticket_edited_after_the_review_marks_it_once() {
         TicketPrint::marked(&world.conn, KEY).as_deref(),
         Some("ORD-5 edited")
     );
-    assert_eq!(
-        keep::Keep::on(&world.conn).note_get(PRIVATE, KEY).unwrap(),
-        None
-    );
+    assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
     watch(&mut world, &MockTicketBoard::new());
     assert_eq!(
         TicketPrint::marked(&world.conn, KEY).as_deref(),

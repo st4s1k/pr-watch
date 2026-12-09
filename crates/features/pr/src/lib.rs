@@ -28,12 +28,14 @@ pub mod picture;
 pub mod pictures;
 pub mod pr;
 pub mod prchange;
+pub mod rangediff;
 pub mod read;
 pub mod refusal;
 pub mod replaced;
 pub mod request;
 pub mod reread;
 pub mod rerun;
+pub mod treeread;
 pub mod waits;
 
 pub use error::Error;

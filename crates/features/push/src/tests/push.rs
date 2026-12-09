@@ -4,7 +4,7 @@ use prw_core::git::{Failed, MockGit};
 use prw_core::githost::{MockGitHost, ThreadTalk, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
-use prw_pr::engine::{PRIVATE, PUSH_NOTE};
+use prw_pr::engine::{PrivateHead, PUSH_NOTE};
 use prw_pr::item::ItemEvent;
 use prw_pr::pr::Pr;
 use prw_store::keep::{self, Say, SayEvent};
@@ -218,7 +218,7 @@ fn a_lost_lease_marks_nothing_and_drops_the_note() {
     assert!(world.note("read-tree", KEY).is_some());
     quietly(&mut world, &lost()).unwrap();
     assert_eq!(world.note("read-tree", KEY), None);
-    assert_eq!(world.note(PRIVATE, KEY), None);
+    assert_eq!(PrivateHead::get(&world.conn, KEY).unwrap(), None);
     assert_eq!(world.item_state(KEY, "f1"), "open");
 }
 
@@ -234,7 +234,10 @@ fn a_push_that_failed_keeps_the_note_and_the_next_try_marks_the_head() {
     git.expect_tree_of().returning(|_, _| Ok("tree".into()));
     quietly(&mut world, &git).unwrap();
     assert_eq!(world.item_state(KEY, "f1"), "done");
-    assert_eq!(world.note(PRIVATE, KEY).as_deref(), Some("bbbb222"));
+    assert_eq!(
+        PrivateHead::get(&world.conn, KEY).unwrap().as_deref(),
+        Some("bbbb222")
+    );
 }
 
 fn checkout(clean: bool) -> MockGit {

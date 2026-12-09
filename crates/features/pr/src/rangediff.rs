@@ -100,7 +100,7 @@ impl Compared {
             {
                 name
             }
-            _ => section,
+            Some(_) | None => section,
         };
         let name = named.rsplit(" => ").next().unwrap_or(named);
         touched.iter().find(|file| *file == name).or_else(|| {

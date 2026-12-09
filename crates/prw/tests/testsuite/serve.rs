@@ -3291,3 +3291,26 @@ mod welcome_rows {
         );
     }
 }
+
+#[test]
+fn logs_spans_prints_the_kept_day_with_the_wire_version_the_finder_reads() {
+    let sandbox = Sandbox::new(PRW);
+    let none = sandbox.prw(&["logs", "spans", "--json"]);
+    assert_eq!(none.code, 0, "{}", none.err);
+    assert_eq!(none.json()["version"], 1);
+    assert_eq!(none.json()["day"], Value::Null);
+
+    let logs = sandbox.state().join("logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(
+        logs.join("spans.log"),
+        "2026-12-08T06:00:00Z {\"ms\":412.3,\"ok\":true,\"span\":\"check.round\"}\n",
+    )
+    .unwrap();
+    assert_eq!(sandbox.prw_at("2026-12-09", &["logs", "rotate"]).code, 0);
+    let kept = sandbox.prw(&["logs", "spans", "--json"]).json();
+    assert_eq!(kept["version"], 1);
+    assert_eq!(kept["day"], "2026-12-08");
+    assert_eq!(kept["spans"][0]["span"], "check.round");
+    assert!(kept["spans"][0]["p95_ms"].is_number());
+}

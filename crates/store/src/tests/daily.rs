@@ -1,4 +1,5 @@
 use super::*;
+use serde_json::Value;
 use std::fs::{File, FileTimes};
 use std::time::{Duration, SystemTime};
 
@@ -64,5 +65,31 @@ fn the_daily_step_keeps_the_pr_links_lines() {
         )
     );
     drop(conn);
+    let _ = std::fs::remove_dir_all(state.join(""));
+}
+
+#[test]
+fn daily_keeps_the_spans_day() {
+    let state =
+        StateDir::new(std::env::temp_dir().join(format!("prw-daily-spans-{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(state.join(""));
+    std::fs::create_dir_all(state.log("spans").parent().unwrap()).unwrap();
+    std::fs::write(
+        state.log("spans"),
+        "2026-01-02T10:00:00Z {\"ms\":40.0,\"span\":\"github.call\"}\n",
+    )
+    .unwrap();
+    let conn = store::open(&state.db()).unwrap();
+    let none: Value = serde_json::from_str(&Daily::kept_spans(&conn)).unwrap();
+    assert_eq!(none["day"], Value::Null);
+    drop(conn);
+
+    Daily::new(&state).run(&Registry::default()).unwrap();
+
+    let conn = store::open(&state.db()).unwrap();
+    let kept: Value = serde_json::from_str(&Daily::kept_spans(&conn)).unwrap();
+    assert_eq!(kept["day"], "2026-01-02");
+    assert_eq!(kept["spans"][0]["span"], "github.call");
+    assert_eq!(kept["spans"][0]["count"], 1);
     let _ = std::fs::remove_dir_all(state.join(""));
 }

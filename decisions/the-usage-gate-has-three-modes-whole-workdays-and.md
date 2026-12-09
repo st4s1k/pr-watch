@@ -30,3 +30,9 @@ Changed 2026-12-04: `calendar` has a toggle, "Follow the week's line". On, build
 maintainer asked for a toggle in calendar mode on 2026-12-04 ("I just want a toggle").
 
 Changed 2026-12-09: the three modes pace every weekly subscription source, each by its own week. These are the Claude week, the Antigravity Claude pool and the Antigravity Gemini pool. One mode and one set of numbers hold for all three. At a pool's line a session takes the next source in the list, as at the Claude week's line. A gate wait never moves onto a paid API source. On an Antigravity pool, `workdays` keeps `keep_day` % for each workday left, because agy cannot tell builds from your own sessions. The modes read the 7-day week only. A pool at 0 % of its 5 hours still rests until its refill. Paid API sources stay unpaced. Why: the Antigravity Claude pool ran dry midweek while the modes paced only the Claude week. The dev chat picked one rule for all three over one rule per source while the mode was away. It adds no picker, and the modes stay three (topic pace-every-source).
+
+Changed 2026-12-09 (later): the source in use is the one that runs after its fallbacks. A source that is used up,
+off or at its line is not the source anymore, so every place that names a source, a CLI or a model names the one
+that runs: the bottom bar, the Usage card, the chat's model picker and the in-flight cards. The bottom bar's second
+word says "Sessions: <CLI>", next to "Builds: <source>". Why: the maintainer, 2026-12-09, "if a source has fallen
+back on another source it is not the source anymore", and they picked "Sessions: Claude Code" for the bar.

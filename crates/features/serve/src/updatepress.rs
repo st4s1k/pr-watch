@@ -8,7 +8,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde_json::{json, Value};
-use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 
 use crate::app::{App, Shared};
 
@@ -108,7 +108,7 @@ impl UpdatePress {
             {
                 prw_core::log::action(&format!("serve: not started again after the update: {why}"));
             }
-            let _ = shared.quit.send(true);
+            shared.quit.cancel();
         });
     }
 
@@ -120,7 +120,7 @@ impl UpdatePress {
         Json(Self::work(move || prw_updates::Updates::whats_new(&ask, parts.git())).await)
     }
 
-    pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+    pub async fn follow(shared: Arc<Shared>, stop: CancellationToken) {
         loop {
             let (dir, parts) = (shared.state_dir.clone(), Arc::clone(&shared.parts));
             if let Ok(true) = tokio::task::spawn_blocking(move || {
@@ -139,7 +139,7 @@ impl UpdatePress {
             }
             tokio::select! {
                 () = tokio::time::sleep(prw_types::clock::real(TURN)) => {}
-                _ = stop.changed() => return,
+                () = stop.cancelled() => return,
             }
         }
     }

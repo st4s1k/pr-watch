@@ -41,6 +41,10 @@ impl StateDir {
         self.join("window-layout.json")
     }
 
+    pub fn app_lock(&self) -> PathBuf {
+        self.join("app.lock")
+    }
+
     pub fn serve_lock(&self) -> PathBuf {
         self.join("serve.lock")
     }

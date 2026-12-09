@@ -22,7 +22,7 @@ impl InstallPress {
                 .await??;
         tokio::spawn(async move {
             tokio::time::sleep(Duration::from_secs(1)).await;
-            let _ = shared.quit.send(true);
+            shared.quit.cancel();
         });
         Ok(done)
     }

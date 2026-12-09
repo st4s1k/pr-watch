@@ -83,7 +83,7 @@ impl Buttons {
         match button {
             Button::Loop(button) => Self::loop_answer(app, watcher.act(button).await).await,
             Button::Quit => {
-                let _ = app.shared.quit.send(true);
+                app.shared.quit.cancel();
                 Json(json!({"ok": true})).into_response()
             }
             Button::RevealLog(name) => LogActs::reveal_log(app, name),

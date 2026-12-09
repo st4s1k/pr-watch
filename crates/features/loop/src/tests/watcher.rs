@@ -71,7 +71,7 @@ impl Clock for Stepped {
 struct TwoChecks {
     clock: Arc<Stepped>,
     after: Mutex<Vec<u64>>,
-    stop: watch::Sender<bool>,
+    stop: CancellationToken,
 }
 
 impl Check for TwoChecks {
@@ -79,7 +79,7 @@ impl Check for TwoChecks {
         let mut after = self.after.lock().unwrap();
         after.push(self.clock.slept());
         if after.len() == 2 {
-            self.stop.send(true).unwrap();
+            self.stop.cancel();
         }
         Ok(report_of(Vec::new()))
     }
@@ -134,16 +134,16 @@ fn the_status_says_after_hours_from_the_clock() {
 async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
     let dir = hourly_after_hours("wait");
     let clock = Arc::new(Stepped::at(OUTSIDE));
-    let (stop, heard) = watch::channel(false);
+    let stop = CancellationToken::new();
     let checks = Arc::new(TwoChecks {
         clock: Arc::clone(&clock),
         after: Mutex::default(),
-        stop,
+        stop: stop.clone(),
     });
     let watcher = watcher(&dir, Arc::<TwoChecks>::clone(&checks), clock);
     watcher.mark().daily = clock::day(clock::parse(OUTSIDE).unwrap());
 
-    let _ = tokio::time::timeout(Duration::from_secs(30), watcher.run(heard)).await;
+    let _ = tokio::time::timeout(Duration::from_secs(30), watcher.run(stop)).await;
     assert_eq!(*checks.after.lock().unwrap(), [0, 3600]);
 
     std::fs::remove_dir_all(&dir).unwrap();

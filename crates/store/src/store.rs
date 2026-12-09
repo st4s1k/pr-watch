@@ -180,7 +180,7 @@ pub(crate) fn broken(why: rusqlite::Error) -> Failure {
     Failure::from(why)
 }
 
-pub(crate) const STEPS: [&str; 23] = ["
+pub(crate) const STEPS: [&str; 24] = ["
 CREATE TABLE states (
     tbl TEXT NOT NULL, key TEXT NOT NULL, state TEXT NOT NULL, version INTEGER NOT NULL, since INTEGER NOT NULL,
     \"by\" TEXT NOT NULL, why TEXT NOT NULL, owner_job TEXT NOT NULL DEFAULT '', parked INTEGER NOT NULL DEFAULT 0,
@@ -300,6 +300,19 @@ FROM serve AS note WHERE name GLOB 'note:push_note:*';
 DELETE FROM serve WHERE name GLOB 'note:push_note_due:*';
 ", "
 ALTER TABLE sessions ADD COLUMN ended_why TEXT NOT NULL DEFAULT '';
+", "
+CREATE TABLE asks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    body TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+CREATE TABLE ask_answers (
+    id INTEGER PRIMARY KEY,
+    ok INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    at TEXT NOT NULL
+);
 "];
 
 pub const SCHEMA: usize = STEPS.len();
@@ -364,12 +377,32 @@ impl Store {
 }
 
 pub fn open(path: &Path) -> Result<Db, StoreError> {
-    if path != Path::new(":memory:") {
-        if let Some(role @ (Role::PrWatch | Role::TicketWorkflow)) = PROCESS_ROLE.get() {
-            return open_cli_at(path, *role);
+    match PROCESS_ROLE.get() {
+        _ if path == Path::new(":memory:") => open_app_at(path),
+        Some(Role::App) => open_app_at(path),
+        Some(role) => open_cli_at(path, *role),
+        None => open_unset_at(path),
+    }
+}
+
+fn open_unset_at(path: &Path) -> Result<Db, StoreError> {
+    let broken = |why| StoreError::NotOpened {
+        path: path.to_path_buf(),
+        why,
+    };
+    let mut conn = open_raw(path, true)?;
+    match Store::schema(&conn).map_err(broken)? {
+        0 => Store::migrate(&mut conn).map_err(broken)?,
+        found if found as usize == SCHEMA => {}
+        found => {
+            return Err(StoreError::VersionMismatch {
+                found,
+                expected: u32::try_from(SCHEMA).unwrap_or(u32::MAX),
+            })
         }
     }
-    open_app_at(path)
+    Authorizer::install(&mut conn, Role::App);
+    Ok(Db(conn))
 }
 
 pub fn read(path: &Path) -> Result<Db, StoreError> {
@@ -446,11 +479,9 @@ fn open_raw(path: &Path, create: bool) -> Result<Connection, StoreError> {
         let conn = Connection::open_with_flags(&target, flags).map_err(broken)?;
         #[cfg(unix)]
         if create {
-            fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).map_err(|why| {
-                StoreError::NotMade {
-                    folder: target.clone(),
-                    why,
-                }
+            set_private_file_mode(&target).map_err(|why| StoreError::NotMade {
+                folder: target.clone(),
+                why,
             })?;
         }
         conn
@@ -491,7 +522,19 @@ fn real_path(path: &Path, create: bool) -> Result<PathBuf, StoreError> {
     Ok(fs::canonicalize(folder).map_err(not_made)?.join(name))
 }
 
-fn create_private_dir(folder: &Path) -> std::io::Result<()> {
+pub(crate) fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o600))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+        Ok(())
+    }
+}
+
+pub(crate) fn create_private_dir(folder: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;

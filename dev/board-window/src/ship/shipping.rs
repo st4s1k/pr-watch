@@ -113,7 +113,7 @@ impl<'a> Shipping<'a> {
         true
     }
 
-    fn checked(&self, lane: &Lane, sha: &str) -> Result<Option<Wrong>, Shipped> {
+    fn checked(&self, lane: &Lane, sha: &str, cloud: bool) -> Result<Option<Wrong>, Shipped> {
         let check = Checked::of(self.w, self.release, sha);
         if !check.timed_out.is_empty() {
             self.release.say(&format!(
@@ -125,11 +125,21 @@ impl<'a> Shipping<'a> {
         if !check.bad.is_empty() {
             return Ok(Some(Wrong::not_parsing(sha, &check.bad, &check.log)));
         }
-        let (bad, log) =
-            Cargo::check(self.w, self.clock, self.release, sha).ok_or(Shipped::Stopping)?;
-        if !bad.is_empty() {
-            let checks = Checks::of(&self.w.changed(sha));
-            return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+        if cloud && self.cloud_covers(sha) {
+            self.release.say(&format!(
+                "  {} passed its full check in the cloud: no cargo tests here",
+                short(sha)
+            ));
+            if let Some(wrong) = self.short_check(sha)? {
+                return Ok(Some(wrong));
+            }
+        } else {
+            let (bad, log) =
+                Cargo::check(self.w, self.clock, self.release, sha).ok_or(Shipped::Stopping)?;
+            if !bad.is_empty() {
+                let checks = Checks::of(&self.w.changed(sha));
+                return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+            }
         }
         let missing = Covered::check(self.w, self.release, &lane.env, sha);
         Ok(match missing.is_empty() {
@@ -137,6 +147,40 @@ impl<'a> Shipping<'a> {
             false if lane.env.is_empty() => Some(Wrong::uncovered(sha, &missing)),
             false => Some(Wrong::page_tested(sha, &missing)),
         })
+    }
+
+    fn cloud_covers(&self, sha: &str) -> bool {
+        Cargo::cloud_covers(&Checks::of(&self.w.changed(sha)))
+    }
+
+    fn short_check(&self, sha: &str) -> Result<Option<Wrong>, Shipped> {
+        let checks = Checks::of(&self.w.changed(sha));
+        let build = short(sha);
+        let _held = Held::take(
+            self.release,
+            &format!("short check of {build}"),
+            &format!("checks {build}"),
+        );
+        self.git.fetch();
+        if !checks.frees() || !self.git.is_ancestor(MAIN, sha) {
+            return Ok(None);
+        }
+        if !self.git.ship_at(sha) {
+            self.release.say(&format!(
+                "  the ship folder could not be put at {build} for cargo: stopping"
+            ));
+            return Err(Shipped::Stopping);
+        }
+        match Push::free_checked(self.clock, self.release, sha, checks) {
+            Ok(()) => Ok(None),
+            Err(Some(broke)) => Ok(Some(Wrong::cargo_failing(
+                &broke.sha,
+                &broke.bad,
+                &broke.log,
+                &broke.checks,
+            ))),
+            Err(None) => Err(Shipped::Stopping),
+        }
     }
 
     fn onto_main(&self, sha: &str) -> Option<String> {
@@ -209,15 +253,19 @@ impl<'a> Shipping<'a> {
         let mut sha = sha.to_string();
         let mut seen = seen.map(str::to_string);
         let mut fixed: HashMap<&'static str, bool> = HashMap::new();
+        let mut cloud = !skip
+            && matches!(Lane::state_of(&lane.env), "bugs" | "refactor")
+            && self.git.cloud_checked(&sha);
         loop {
             MacWait::hold_while(self.clock, self.release, &mut Hold::default());
             let checked = if std::mem::take(&mut skip) {
                 Ok(None)
             } else {
-                if let Some(moved) = self.onto_main(&sha) {
+                let cloud = std::mem::take(&mut cloud);
+                if let Some(moved) = (!cloud).then(|| self.onto_main(&sha)).flatten() {
                     sha = moved;
                 }
-                self.checked(lane, &sha)
+                self.checked(lane, &sha, cloud)
             };
             let mut joined = None;
             let wrong = match checked {

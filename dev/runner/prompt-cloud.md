@@ -8,6 +8,6 @@ Test first. Write the test, run it alone with `cargo nextest run -E 'test(<name>
 
 Branch rule. Start from origin's main: `git fetch origin main`, then `git checkout -b <your branch> origin/main`. Your branch is named at the end of this task. Push only that branch. Never push main and never push another branch.
 
-End rule. Commit your change, then make one empty commit whose message's last line is `READY` (`git commit --allow-empty`), and push both. If the build cannot be done, push one empty commit whose message's last line is `FAILED <why>` (one line, no more). Write `macOS` in the why when the build or a test needs a Mac. Write `plan wrong: <why>` when a step of the plan cannot work as written.
+End rule. Commit your change, then make one empty commit whose message's last line is `READY` (`git commit --allow-empty`), and push both. If the build cannot be done, push one empty commit whose message's last line is `FAILED <why>` (one line, no more). Write `macOS` in the why when the build or a test needs a Mac. Write `plan wrong: <why>` when a step of the plan cannot work as written. If the runner note asks for the full check, its `CHECKED` line goes just before `READY`.
 
 Ask no questions. A session that waits for an answer goes idle and expires. Decide alone, and say your reason in the commit message.

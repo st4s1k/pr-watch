@@ -64,30 +64,38 @@ impl Push {
         old: &str,
         new: &str,
     ) -> Result<(), Option<Broke>> {
-        let checks = Self::moved(git, old, new);
+        Self::free_checked(clock, release, new, Self::moved(git, old, new))
+    }
+
+    pub(crate) fn free_checked(
+        clock: &dyn Clock,
+        release: &dyn ShipRelease,
+        sha: &str,
+        checks: Checks,
+    ) -> Result<(), Option<Broke>> {
         if !checks.frees() {
             return Ok(());
         }
         let (bad, log) = loop {
-            let (bad, log) = release.free_cargo(new, &checks);
+            let (bad, log) = release.free_cargo(sha, &checks);
             if !Cargo::no_room(&bad) {
                 break (bad, log);
             }
-            wait_for_room(clock, release, new);
+            wait_for_room(clock, release, sha);
         };
         if bad.first().is_some_and(|step| step == CARGO_MISSING) {
             release.say(&format!(
                 "  cargo is not installed for {}: stopping",
-                short(new)
+                short(sha)
             ));
             return Err(None);
         }
         if bad.is_empty() {
             return Ok(());
         }
-        release.say(&format!("  {} fails cargo: {}", short(new), bad.join("; ")));
+        release.say(&format!("  {} fails cargo: {}", short(sha), bad.join("; ")));
         Err(Some(Broke {
-            sha: new.to_string(),
+            sha: sha.to_string(),
             bad,
             log,
             checks,

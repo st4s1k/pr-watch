@@ -167,7 +167,7 @@ impl Build for OneItem<'_> {
         let branch = format!("{prefix}-{}", self.cloud.cloud_tries(&prefix) + 1);
         let own = self.cloud.cloud_prompt();
         Some(CloudTask {
-            task: On::cloud_prompt(&own, &self.pick.spec(), plan, &branch),
+            task: On::cloud_prompt(&own, &self.pick.spec(), plan, &branch, &self.queue.lane()),
             branch,
             wait_minutes: self.cloud.cloud_wait(),
         })

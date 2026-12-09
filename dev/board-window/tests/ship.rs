@@ -2048,3 +2048,132 @@ fn a_ship_writes_its_span_with_its_result() {
         json!({"lane": "app", "item": TITLE, "sha": SHA, "result": "shipped"})
     );
 }
+
+fn cloud_built(file: &str) -> Kit {
+    let mut w = changed(&[(file, "fn main() {}\n")]);
+    w.cloud_checked = vec![SHA.into()];
+    w
+}
+
+fn runs_only_the_short_check(name: &str, file: &str) {
+    let mut w = cloud_built(file);
+    assert_eq!(
+        shipkit::ship(&mut w, &lane(name), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo free abc1234def"]);
+    assert_eq!(w.steps_of("ship at"), ["ship at abc1234def"]);
+    assert_eq!(w.steps_of("replay"), Vec::<&str>::new());
+    assert_eq!(w.steps_of("push"), ["push abc1234def"]);
+    assert!(
+        said(
+            &w,
+            "  abc1234 passed its full check in the cloud: no cargo tests here"
+        ),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_cloud_checked_bugs_build_skips_its_first_cargo_check() {
+    runs_only_the_short_check("bugs", RUST_FILE);
+}
+
+#[test]
+fn a_cloud_checked_refactor_build_skips_its_first_cargo_check() {
+    runs_only_the_short_check("refactor", RUST_FILE);
+}
+
+#[test]
+fn a_build_not_cloud_checked_runs_its_first_cargo_check() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"]);
+}
+
+#[test]
+fn a_cloud_checked_build_in_another_lane_runs_its_first_cargo_check() {
+    for name in ["", "tools", "testfix"] {
+        let mut w = cloud_built(RUST_FILE);
+        shipkit::ship(&mut w, &lane(name), SHA, TITLE);
+        assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"], "{name}");
+    }
+}
+
+#[test]
+fn a_cloud_checked_build_still_replays_over_main_and_runs_the_free_check() {
+    let mut w = cloud_built(RUST_FILE);
+    w.ancestors = vec![false, false, true];
+    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo free abc1234def'"],
+        "{:?}",
+        w.steps
+    );
+    assert_eq!(w.steps_of("replay"), ["replay abc1234def"]);
+}
+
+#[test]
+fn a_cloud_checked_change_to_a_crate_the_devboard_uses_skips_its_first_cargo_check() {
+    runs_only_the_short_check("bugs", "crates/ui/src/lib.rs");
+}
+
+#[test]
+fn a_cloud_checked_ticketboard_change_runs_its_first_cargo_check() {
+    let mut w = cloud_built("dev/ticketboard/crates/ticketboard/src/lib.rs");
+    shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
+    assert_eq!(w.steps_of("cargo").len(), 1, "{:?}", w.steps);
+    assert!(!w.said.iter().any(|l| l.contains("in the cloud")));
+}
+
+#[test]
+fn a_cloud_checked_build_that_fails_the_short_check_gets_a_fix_session() {
+    let mut w = cloud_built(RUST_FILE);
+    w.cargos = vec![vec!["clippy".into()]];
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(
+        w.steps_of("cargo"),
+        ["cargo free abc1234def", "cargo fixed00"]
+    );
+    assert_eq!(w.steps_of("push"), ["push fixed00"]);
+}
+
+#[test]
+fn a_cloud_checked_build_with_no_ship_folder_is_not_pushed() {
+    let mut w = cloud_built(RUST_FILE);
+    w.no_ship_trees = vec![SHA.into()];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Stopping
+    );
+    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
+}
+
+#[test]
+fn a_resumed_cloud_checked_build_checks_its_fix_commit_with_cargo() {
+    let mut w = cloud_built(RUST_FILE);
+    let held = Flight {
+        titles: vec![TITLE.into()],
+        sha: SHA.into(),
+        subject: w.subject.clone(),
+        checked: true,
+        ..Default::default()
+    };
+    w.flights = vec![(lane("bugs").folder, held)];
+    w.joined = Some("Pass a repeat too.".into());
+    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    assert_eq!(
+        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped,
+        "{:?}",
+        w.said
+    );
+    assert_eq!(w.steps_of("cargo"), ["cargo fixed00"], "{:?}", w.steps);
+}

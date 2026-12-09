@@ -86,6 +86,8 @@ pub struct Kit {
     pub dropped_joined: bool,
     pub here_heads: Vec<String>,
     pub clash: Vec<String>,
+    pub cloud_checked: Vec<String>,
+    pub no_ship_trees: Vec<String>,
 }
 
 pub fn ended(result: &str, model: &str) -> SessionEnd {
@@ -166,6 +168,8 @@ pub fn kit() -> Kit {
         dropped_joined: false,
         here_heads: vec![],
         clash: vec![],
+        cloud_checked: vec![],
+        no_ship_trees: vec![],
     }
 }
 
@@ -394,12 +398,16 @@ impl Clock for Roles {
 }
 
 impl Git for Roles {
-    fn fetch(&self) {
-        self.borrow_mut().step("fetch".into());
+    fn cloud_checked(&self, sha: &str) -> bool {
+        self.borrow().cloud_checked.iter().any(|on| on == sha)
     }
     fn ship_at(&self, sha: &str) -> bool {
-        self.borrow_mut().step(format!("ship at {sha}"));
-        true
+        let mut w = self.borrow_mut();
+        w.step(format!("ship at {sha}"));
+        !w.no_ship_trees.iter().any(|on| on == sha)
+    }
+    fn fetch(&self) {
+        self.borrow_mut().step("fetch".into());
     }
     fn main_head(&self) -> String {
         let mut w = self.borrow_mut();

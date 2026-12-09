@@ -151,9 +151,9 @@ answering your session, planning a ticket, building a ticket, local work, chat, 
 
 - Without one, in a clone pr-watch keeps in `<state_dir>/checkouts/`. Your own folders are never touched.
 - A review reads code at origin/main of `checkouts/.repos/<repo>` with `prw read code`, so it compares with today's main.
-  A file the PR adds is read at the head the pass reviews, even after a push, with `prw read pr <repo> <n> file <path>`, a name it adds is searched with
-  `prw read pr <repo> <n> grep <pattern>`; a diff longer than 400 lines is
-  read page by page with `prw read pr <repo> <n> diff <line>`.
+  A file the PR adds is read with `prw read pr <repo> <n> file <path>`, a name it adds is searched with
+  `prw read pr <repo> <n> grep <pattern>`, and a diff longer than 400 lines is read page by page with
+  `prw read pr <repo> <n> diff <line>`. All three read the head the pass reviews, even after a push.
   Your files and branches are never touched.
 
 **What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `prw-pr-review` skill on

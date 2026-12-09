@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review pass reads its diff at the head it reviews
+
+- **Fixed** In a review pass, `prw read pr <repo> <n> diff` and `save` read the head the pass reviews, as `file` and
+  `grep` do. Before, a push during the pass showed the new head's diff next to the old head's files.
+- **Fixed** A pass that cannot post because the head was dropped writes each comment's text, file and line into the
+  ticket's `WORK.md`. Before, it named a file in its own job folder, and the next pass was refused reading it.
+
 ### A reviewer's question is answered from facts first
 
 - **Changed** A fix session now answers a teammate's question from facts. It reads the code, `git log`, `git blame`

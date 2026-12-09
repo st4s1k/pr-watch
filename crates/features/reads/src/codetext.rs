@@ -40,9 +40,30 @@ impl CodeText<'_> {
             .map_err(|why| usage(said(why)))
     }
 
-    pub(crate) fn save(&self, n: &str, path: &str, file: &str) -> Result<String, Failure> {
+    pub(crate) fn diff_at(&self, n: &str, at: &str, base: &str) -> Result<String, Failure> {
+        let (n, base) = (Arg(n).number()?, Arg(base).path()?);
+        let (clone, rev) = self.pr_rev(n, Some(at))?;
+        self.checkouts
+            .clone_fetch(self.repo, &[base])
+            .map_err(usage)?;
+        let base_sha = self
+            .git
+            .merge_base(&clone, &format!("origin/{base}"), &rev)
+            .map_err(|why| usage(said(why)))?;
+        self.git
+            .diff_range(&clone, &base_sha.to_string(), &rev)
+            .map_err(|why| usage(said(why)))
+    }
+
+    pub(crate) fn save(
+        &self,
+        n: &str,
+        path: &str,
+        file: &str,
+        at: Option<&str>,
+    ) -> Result<String, Failure> {
         let (n, path) = (Arg(n).number()?, Arg(path).path()?);
-        let (clone, rev) = self.pr_rev(n, None)?;
+        let (clone, rev) = self.pr_rev(n, at)?;
         self.git
             .save(&clone, &rev, path, Path::new(file))
             .map_err(|why| usage(said(why)))?;

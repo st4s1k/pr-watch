@@ -625,6 +625,18 @@ fn a_trial_merge_sees_a_conflict_beside_a_folder_both_sides_changed() {
 }
 
 #[test]
+fn a_trial_merge_check_reports_clean_and_conflicting_branches() {
+    let repos = Repos::new();
+    let (git, work) = (&repos.git, repos.work());
+    let base = git.head(&work).expect("the head");
+    let main = repos.commit(&work, "a.txt", "main's line\n");
+    repos.run(&work, &["checkout", "--quiet", "-b", "pr", base.as_str()]);
+    let head = repos.commit(&work, "a.txt", "the PR's line\n");
+    assert!(!git.merges(&work, main.as_str(), head.as_str()).unwrap());
+    assert!(git.merges(&work, base.as_str(), main.as_str()).unwrap());
+}
+
+#[test]
 fn the_diff_of_one_path_between_two_commits_holds_only_that_path() {
     let repos = Repos::new();
     let (git, work) = (&repos.git, repos.work());

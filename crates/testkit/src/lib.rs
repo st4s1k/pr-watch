@@ -1,4 +1,3 @@
-#![allow(clippy::disallowed_methods)]
 mod jira;
 mod line_log;
 mod sandbox;

@@ -155,8 +155,13 @@ fn profiles_all_seventeen_screens_over_long_lists() {
         );
         for (scope, rows) in screen.drawn {
             let calls = measured.calls(scope);
+            let fits = if screen.in_view {
+                0 < calls && calls < *rows
+            } else {
+                calls >= *rows
+            };
             assert!(
-                calls >= *rows,
+                fits,
                 "{} draws {calls} calls of {scope} a frame, its list holds {rows} rows",
                 measured.name
             );

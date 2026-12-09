@@ -69,7 +69,7 @@ impl App {
         after_listen: Box<dyn FnOnce() + Send>,
     ) -> Result<(), prw_types::failure::Failure> {
         let db = state_dir.db();
-        let mut conn = store::open(&db).map_err(usage)?;
+        let mut conn = store::open_migrating(&db).map_err(usage)?;
         let mut address = Address::of(&mut conn);
         let token = address.token()?;
         let listener = address.bind().await?;

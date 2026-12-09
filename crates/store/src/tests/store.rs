@@ -137,7 +137,7 @@ fn the_say_step_keeps_each_old_reply_meaning() {
     .unwrap();
     drop(old);
 
-    let conn = open(&folder.db()).unwrap();
+    let conn = super::open_migrating(&folder.db()).unwrap();
 
     let mut query = conn
         .prepare(
@@ -167,5 +167,71 @@ fn the_say_step_keeps_each_old_reply_meaning() {
     assert_eq!(
         said("SELECT group_concat(name, ', ') FROM (SELECT name FROM serve ORDER BY name)"),
         "note:push_note:orders#1, note:push_note:orders#2"
+    );
+}
+
+#[test]
+fn a_database_from_a_newer_build_is_refused_and_left_as_it_is() {
+    let folder = Folder::new("newer");
+    let newer = super::SCHEMA + 1;
+    drop(open(&folder.db()).unwrap());
+    rusqlite::Connection::open(folder.db())
+        .unwrap()
+        .execute_batch(&format!("PRAGMA user_version = {newer}"))
+        .unwrap();
+
+    let opened = open(&folder.db());
+
+    assert!(
+        matches!(opened, Err(StoreError::Newer { schema, known, .. }) if schema == newer && known == super::SCHEMA),
+        "{:?}",
+        opened.err()
+    );
+    let after = rusqlite::Connection::open(folder.db()).unwrap();
+    assert_eq!(
+        setting(&after, "user_version"),
+        i64::try_from(newer).unwrap()
+    );
+}
+
+fn make_older(folder: &Folder, version: usize) {
+    let conn = rusqlite::Connection::open(folder.db()).unwrap();
+    for (number, step) in super::STEPS.iter().enumerate().take(version) {
+        conn.execute_batch(step).unwrap();
+        conn.execute_batch(&format!("PRAGMA user_version = {}", number + 1))
+            .unwrap();
+    }
+}
+
+#[test]
+fn a_plain_open_leaves_an_older_database_and_its_writes_say_the_schemas() {
+    let folder = Folder::new("older");
+    make_older(&folder, super::SCHEMA - 2);
+
+    let mut conn = open(&folder.db()).unwrap();
+    let wrote: Result<(), rusqlite::Error> = Store::write(&mut conn, |_| Ok(()));
+
+    assert_eq!(
+        setting(&conn, "user_version"),
+        i64::try_from(super::SCHEMA - 2).unwrap()
+    );
+    let line = format!(
+        "the app's database is at schema {}, this build expects {}",
+        super::SCHEMA - 2,
+        super::SCHEMA
+    );
+    assert_eq!(wrote.err().map(|e| e.to_string()), Some(line));
+}
+
+#[test]
+fn the_app_s_open_takes_an_older_database_to_this_schema() {
+    let folder = Folder::new("moves");
+    make_older(&folder, super::SCHEMA - 2);
+
+    let conn = super::open_migrating(&folder.db()).unwrap();
+
+    assert_eq!(
+        setting(&conn, "user_version"),
+        i64::try_from(super::SCHEMA).unwrap()
     );
 }

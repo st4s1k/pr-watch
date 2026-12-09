@@ -169,6 +169,14 @@ impl Store {
         work: impl FnOnce(&Transaction) -> Result<T, E>,
     ) -> Result<T, E> {
         let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        let schema = Self::schema(&tx)? as usize;
+        if schema != SCHEMA && schema != 0 {
+            let behind = StoreError::Behind {
+                schema,
+                known: SCHEMA,
+            };
+            return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(behind)).into());
+        }
         let done = work(&tx)?;
         tx.commit()?;
         Ok(done)
@@ -182,18 +190,25 @@ impl Store {
         if Self::schema(conn)? as usize >= STEPS.len() {
             return Ok(());
         }
-        Self::write(conn, |tx| {
-            let done = Self::schema(tx)? as usize;
-            for (number, step) in STEPS.iter().enumerate().skip(done) {
-                tx.execute_batch(step)?;
-                tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
-            }
-            Ok(())
-        })
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        let done = Self::schema(&tx)? as usize;
+        for (number, step) in STEPS.iter().enumerate().skip(done) {
+            tx.execute_batch(step)?;
+            tx.execute_batch(&format!("PRAGMA user_version = {}", number + 1))?;
+        }
+        tx.commit()
     }
 }
 
 pub fn open(path: &Path) -> Result<Connection, StoreError> {
+    open_as(path, false)
+}
+
+pub fn open_migrating(path: &Path) -> Result<Connection, StoreError> {
+    open_as(path, true)
+}
+
+fn open_as(path: &Path, moves_older: bool) -> Result<Connection, StoreError> {
     let broken = |why| StoreError::NotOpened {
         path: path.to_path_buf(),
         why,
@@ -207,7 +222,17 @@ pub fn open(path: &Path) -> Result<Connection, StoreError> {
         "PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA trusted_schema = OFF;",
     )
     .map_err(broken)?;
-    Store::migrate(&mut conn).map_err(broken)?;
+    let schema = Store::schema(&conn).map_err(broken)? as usize;
+    if schema > SCHEMA {
+        return Err(StoreError::Newer {
+            path: path.to_path_buf(),
+            schema,
+            known: SCHEMA,
+        });
+    }
+    if moves_older || schema == 0 {
+        Store::migrate(&mut conn).map_err(broken)?;
+    }
     Ok(conn)
 }
 

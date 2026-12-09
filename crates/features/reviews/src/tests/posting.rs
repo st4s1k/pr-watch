@@ -1,5 +1,5 @@
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Facts, Why, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 
 use super::*;
@@ -7,7 +7,7 @@ use super::*;
 const HEAD: &str = "aaaa111aaaa111";
 const GONE: &str = "gh: end commit oid is not part of the pull request";
 
-fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
+fn send(wrote: Wrote, reads: &MockGitHost) -> Result<String, String> {
     let repo = Repo {
         repo: "acme/orders".parse().unwrap(),
         name: "orders".parse().unwrap(),
@@ -34,7 +34,7 @@ fn send(wrote: Wrote, reads: &MockPrReads) -> Result<String, String> {
     .map_err(|why| why.line)
 }
 
-fn moved_to(head: &str, status: &str) -> MockPrReads {
+fn moved_to(head: &str, status: &str) -> MockGitHost {
     let status = status.to_string();
     let mut reads = now_at(head);
     reads
@@ -45,7 +45,7 @@ fn moved_to(head: &str, status: &str) -> MockPrReads {
     reads
 }
 
-fn now_at(head: &str) -> MockPrReads {
+fn now_at(head: &str) -> MockGitHost {
     let facts = Facts {
         open: true,
         head: head.parse().unwrap(),
@@ -53,7 +53,7 @@ fn now_at(head: &str) -> MockPrReads {
         base: "main".into(),
         default_branch: "main".into(),
     };
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_facts()
         .times(1)
@@ -101,7 +101,7 @@ fn a_post_refused_after_a_plain_push_passes_githubs_words_on() {
 
 #[test]
 fn a_post_that_lands_reads_no_facts() {
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads.expect_facts().times(0);
 
     assert_eq!(send(Wrote::Done("7".into()), &reads), Ok("7".into()));

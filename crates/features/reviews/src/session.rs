@@ -3,10 +3,10 @@ use prw_core::branches::Branches;
 use prw_core::claude;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::githost::{Facts, Inline, Thread};
 use prw_core::log;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_errors::Report;
 use prw_pr::engine::Ctx;
@@ -48,7 +48,7 @@ pub struct Beat<'a> {
 
 pub struct SessionWords<'a> {
     state_dir: &'a StateDir,
-    reads: &'a dyn PrReads,
+    reads: &'a dyn GitHost,
     writes: &'a dyn PrWrites,
     branches: &'a dyn Branches,
     git: Option<&'a dyn Git>,
@@ -60,7 +60,7 @@ pub struct SessionWords<'a> {
 impl<'a> SessionWords<'a> {
     pub fn new(
         state_dir: &'a StateDir,
-        reads: &'a dyn PrReads,
+        reads: &'a dyn GitHost,
         writes: &'a dyn PrWrites,
         branches: &'a dyn Branches,
         git: Option<&'a dyn Git>,

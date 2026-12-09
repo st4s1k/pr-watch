@@ -48,7 +48,7 @@ fn an_open_pr_counts_and_a_merged_one_only_when_it_changed_code() {
 
 #[test]
 fn changes_code_ignores_docs_and_text_files_and_returns_false_without_reads() {
-    use prw_core::prreads::MockPrReads;
+    use prw_core::githost::MockGitHost;
     use serde_json::json;
 
     let root = std::env::temp_dir().join(format!("prw-prs-code-{}", std::process::id()));
@@ -62,7 +62,7 @@ fn changes_code_ignores_docs_and_text_files_and_returns_false_without_reads() {
     .unwrap();
     let one = pr("orders", true, false);
 
-    let mut docs_only = MockPrReads::new();
+    let mut docs_only = MockGitHost::new();
     docs_only.expect_files().times(1).returning(|_, _| {
         Ok(vec![
             "README.md".into(),
@@ -72,7 +72,7 @@ fn changes_code_ignores_docs_and_text_files_and_returns_false_without_reads() {
     });
     assert!(!one.changes_code(&dir, Some(&docs_only)));
 
-    let mut with_code = MockPrReads::new();
+    let mut with_code = MockGitHost::new();
     with_code
         .expect_files()
         .times(1)

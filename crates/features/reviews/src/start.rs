@@ -3,9 +3,9 @@ use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_errors::Report;
@@ -51,7 +51,7 @@ const FAULT_WAIT: i64 = 600;
 
 #[derive(Clone, Copy)]
 pub(crate) struct Github<'a> {
-    pub(crate) reads: &'a dyn PrReads,
+    pub(crate) reads: &'a dyn GitHost,
     pub(crate) writes: &'a dyn PrWrites,
     pub(crate) branches: &'a dyn Branches,
     pub(crate) git: Option<&'a dyn Git>,
@@ -139,7 +139,7 @@ impl<'a> Start<'a> {
     #[must_use]
     pub fn with_github(
         mut self,
-        reads: &'a dyn PrReads,
+        reads: &'a dyn GitHost,
         writes: &'a dyn PrWrites,
         branches: &'a dyn Branches,
         git: Option<&'a dyn Git>,

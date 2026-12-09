@@ -1,8 +1,8 @@
 use std::fmt::Write as _;
 
 use prw_action::wire::Args;
+use prw_core::githost::GitHost;
 use prw_core::githost::Summary;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_store::changed::Changed;
 use prw_types::failure::{refused, Failure};
@@ -41,7 +41,7 @@ impl Reviewers {
 pub struct PrChange<'a> {
     pub repo: &'a Repo,
     pub pr: &'a PrKey,
-    pub reads: &'a dyn PrReads,
+    pub reads: &'a dyn GitHost,
     pub writes: &'a dyn PrWrites,
 }
 

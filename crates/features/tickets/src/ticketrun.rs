@@ -5,9 +5,9 @@ use prw_core::check::{AutoBranch, AutoWork};
 use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::table::{Registry, Who};
@@ -52,7 +52,7 @@ pub struct TicketRun<'a> {
     pub jira: Option<&'a dyn TicketBoard>,
     pub git: Option<&'a dyn Git>,
     pub branches: Option<&'a dyn Branches>,
-    pub reads: Option<&'a dyn PrReads>,
+    pub reads: Option<&'a dyn GitHost>,
 }
 
 impl TicketRun<'_> {

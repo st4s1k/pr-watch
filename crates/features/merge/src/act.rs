@@ -3,10 +3,10 @@ use prw_core::branches::Branches;
 use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -17,7 +17,7 @@ use crate::checks::{CheckParts, Checks};
 use crate::merge::Merge;
 
 pub struct Act<'a> {
-    pub reads: Option<&'a dyn PrReads>,
+    pub reads: Option<&'a dyn GitHost>,
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
     pub account: Option<&'a dyn Account>,
@@ -56,7 +56,7 @@ impl Act<'_> {
         }
     }
 
-    pub fn base(round: &mut Round, reads: Option<&dyn PrReads>, writes: Option<&dyn PrWrites>) {
+    pub fn base(round: &mut Round, reads: Option<&dyn GitHost>, writes: Option<&dyn PrWrites>) {
         if let (Some(reads), Some(writes)) = (reads, writes) {
             Checks::of(reads, writes).main(round);
         }

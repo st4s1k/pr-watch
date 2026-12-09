@@ -1,5 +1,5 @@
+use prw_core::githost::MockGitHost;
 use prw_core::githost::Wrote;
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::engine::MAIN_RED;
 use prw_pr::picture::{Checks as Required, FailedCheck, Picture};
@@ -33,8 +33,8 @@ fn red(url: &str) -> Picture {
     }
 }
 
-fn failed_run() -> MockPrReads {
-    let mut reads = MockPrReads::new();
+fn failed_run() -> MockGitHost {
+    let mut reads = MockGitHost::new();
     reads
         .expect_failed_runs()
         .returning(|_, _| Ok(vec!["555".to_string()]));
@@ -90,7 +90,7 @@ fn a_check_without_an_actions_run_keeps_no_rerun() {
 fn a_pressed_rerun_reruns_its_run_and_keeps_by_you() {
     let mut world = World::new("pressed");
     world.pr(KEY, Pr::InReview, red(RUN));
-    let (reads, writes) = (MockPrReads::new(), reruns_once());
+    let (reads, writes) = (MockGitHost::new(), reruns_once());
     let checks = Checks {
         reads: &reads,
         writes: &writes,
@@ -124,7 +124,7 @@ fn a_red_base_is_kept_and_a_green_one_cleared() {
         base: "release/1.0".into(),
         ..red(RUN)
     }];
-    let (mut reads, writes) = (MockPrReads::new(), MockPrWrites::new());
+    let (mut reads, writes) = (MockGitHost::new(), MockPrWrites::new());
     for (failed, kept) in [(2, Some("1".to_string())), (0, None)] {
         reads.checkpoint();
         reads

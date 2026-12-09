@@ -30,7 +30,7 @@ impl PassWords<'_> {
         let adapters = self.app.adapters();
         Ok(SessionWords::new(
             self.app.state_dir(),
-            adapters.reads_or().map_err(refused)?,
+            adapters.host_or().map_err(refused)?,
             adapters.writes_or().map_err(refused)?,
             adapters.branches_or().map_err(refused)?,
             git,
@@ -44,7 +44,7 @@ impl PassWords<'_> {
         let adapters = self.app.adapters();
         Ok(EndPass::new(
             self.app.state_dir(),
-            adapters.reads_or().map_err(refused)?,
+            adapters.host_or().map_err(refused)?,
             adapters.writes_or().map_err(refused)?,
             adapters.programs(),
             close,
@@ -186,7 +186,7 @@ impl PassWords<'_> {
         let board = adapters.board();
         let review = PrivateReview::of(
             state_dir,
-            adapters.reads(),
+            adapters.host(),
             adapters.git(),
             board.signed_in().then_some(board),
             close,

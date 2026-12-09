@@ -1,5 +1,5 @@
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostComment, HostReview, Why, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::commentbefore::CommentBefore;
 use prw_store::caller::Caller;
@@ -66,7 +66,7 @@ fn pr() -> PrKey {
 fn on<'a>(
     conn: &'a mut Connection,
     (repo, pr, id): (&'a Repo, &'a PrKey, &'a str),
-    reads: &'a MockPrReads,
+    reads: &'a MockGitHost,
     writes: &'a MockPrWrites,
 ) -> CommentEdit<'a> {
     CommentEdit {
@@ -87,13 +87,13 @@ fn said_by(login: &str, id: u64, body: &str) -> HostComment {
     }
 }
 
-fn comments(id: u64, body: &str) -> MockPrReads {
+fn comments(id: u64, body: &str) -> MockGitHost {
     listed(said_by("me", id, body))
 }
 
-fn listed(one: HostComment) -> MockPrReads {
+fn listed(one: HostComment) -> MockGitHost {
     let found = vec![one];
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_conversation()
         .returning(move |_, _| Ok(found.clone()));
@@ -159,7 +159,7 @@ fn a_lock_edit_while_its_pass_runs_says_so_and_edits() {
     };
     lock.put(&mut conn, &pr.to_string()).unwrap();
     let body = Footer::Short.add("locked");
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads.expect_conversation().returning(|_, _| Ok(Vec::new()));
     reads.expect_reviews().returning(move |_, _| {
         Ok(vec![HostReview {

@@ -1,6 +1,6 @@
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use std::collections::HashMap;
@@ -133,7 +133,7 @@ impl Pr {
             .to_string()
     }
 
-    pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn PrReads>) -> bool {
+    pub fn changes_code(&self, state_dir: &StateDir, reads: Option<&dyn GitHost>) -> bool {
         let (Some(watched), Some(reads)) = (
             self.repo
                 .parse()

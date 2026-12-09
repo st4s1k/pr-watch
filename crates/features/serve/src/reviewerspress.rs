@@ -1,7 +1,7 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_pr::engine::{Ctx, ASKED};
 use prw_pr::picture::Picture;
@@ -13,7 +13,7 @@ use prw_types::prkey::PrKey;
 pub(crate) struct ReviewersPress<'a> {
     pub settings: &'a Settings,
     pub account: Option<&'a dyn Account>,
-    pub reads: &'a dyn PrReads,
+    pub reads: &'a dyn GitHost,
     pub writes: &'a dyn PrWrites,
 }
 

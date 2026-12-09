@@ -1,5 +1,5 @@
+use prw_core::githost::GitHost;
 use prw_core::githost::Wrote;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::HostError;
 use prw_pr::commentbefore::{Before, CommentBefore};
@@ -19,7 +19,7 @@ pub struct CommentEdit<'a> {
     pub repo: &'a Repo,
     pub pr: &'a PrKey,
     pub id: &'a str,
-    pub reads: &'a dyn PrReads,
+    pub reads: &'a dyn GitHost,
     pub writes: &'a dyn PrWrites,
 }
 

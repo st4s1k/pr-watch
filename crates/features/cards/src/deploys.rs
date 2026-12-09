@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use prw_core::branches::Branches;
 use prw_core::environment::Environment;
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_store::memory::Memory;
 use prw_store::store::Connection;
@@ -87,7 +87,7 @@ impl Deploys {
         &mut self,
         shown: &[Shown],
         envs: &dyn Fn(&RepoName) -> Vec<Environment>,
-        reads: &dyn PrReads,
+        reads: &dyn GitHost,
         branches: &dyn Branches,
     ) {
         let old_files = self.0["files"].as_object().cloned().unwrap_or_default();
@@ -155,7 +155,7 @@ impl Deploys {
         env: &Environment,
         file: &FileRead,
         before: Option<&Value>,
-        reads: &dyn PrReads,
+        reads: &dyn GitHost,
     ) -> Value {
         let chip = |state: &str, why: String| json!({"name": env.name, "state": state, "why": why, "revision": file.revision});
         if one.merge.is_empty() {

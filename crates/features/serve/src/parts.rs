@@ -4,9 +4,9 @@ use prw_core::account::Account;
 use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -18,8 +18,8 @@ use prw_types::statedir::StateDir;
 pub trait ServeParts: Send + Sync {
     fn git(&self) -> Option<&dyn Git>;
     fn git_or(&self) -> Result<&dyn Git, &str>;
-    fn reads(&self) -> Option<&dyn PrReads>;
-    fn reads_or(&self) -> Result<&dyn PrReads, &str>;
+    fn host(&self) -> Option<&dyn GitHost>;
+    fn host_or(&self) -> Result<&dyn GitHost, &str>;
     fn writes(&self) -> Option<&dyn PrWrites>;
     fn writes_or(&self) -> Result<&dyn PrWrites, &str>;
     fn branches(&self) -> Option<&dyn Branches>;
@@ -43,7 +43,7 @@ pub trait ServeParts: Send + Sync {
         Ok(Rebases {
             state_dir,
             git: self.git_or()?,
-            reads: self.reads_or()?,
+            reads: self.host_or()?,
             writes: self.writes_or()?,
             branches: self.branches_or()?,
             account: self.account_or()?,
@@ -63,7 +63,7 @@ pub trait ServeParts: Send + Sync {
         Ok(Fixes {
             state_dir,
             git: self.git_or()?,
-            reads: self.reads_or()?,
+            reads: self.host_or()?,
             writes: self.writes_or()?,
             branches: self.branches_or()?,
             account: self.account(),

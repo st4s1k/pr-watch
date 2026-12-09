@@ -54,7 +54,7 @@ fn github_and_git_are_retried_until_found_and_then_cached() {
     );
 
     assert!(adapters.account().is_none());
-    assert!(adapters.reads_or().is_err());
+    assert!(adapters.host_or().is_err());
     assert!(adapters.watcher_account().is_none());
     assert!(adapters.git().is_none());
     assert!(adapters.git_or().is_err());
@@ -63,7 +63,7 @@ fn github_and_git_are_retried_until_found_and_then_cached() {
     git_ready.store(true, Ordering::SeqCst);
 
     assert!(adapters.account().is_some());
-    assert!(adapters.reads().is_some());
+    assert!(adapters.host().is_some());
     assert!(adapters.writes().is_some());
     assert!(adapters.branches().is_some());
     assert!(adapters.watcher_account().is_some());

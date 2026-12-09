@@ -1,7 +1,7 @@
 use super::*;
 use crate::lockbody::StopCause;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, ReviewEvent, Standing, Why, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_store::store;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ const NOW: i64 = 1_000_000;
 struct World {
     dir: PathBuf,
     conn: Connection,
-    reads: MockPrReads,
+    reads: MockGitHost,
     writes: MockPrWrites,
 }
 
@@ -31,7 +31,7 @@ impl World {
         Self {
             dir,
             conn,
-            reads: MockPrReads::new(),
+            reads: MockGitHost::new(),
             writes: MockPrWrites::new(),
         }
     }

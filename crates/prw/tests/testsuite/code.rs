@@ -2281,6 +2281,25 @@ mod layers {
             .collect();
         assert!(named.is_empty(), "{named:?} name a host");
     }
+
+    #[test]
+    fn no_file_names_an_old_port() {
+        let old = [concat!("Pr", "Reads")];
+        let named: Vec<String> = super::code_shape::sources()
+            .into_iter()
+            .filter(|(_, path, _)| path.starts_with("crates/"))
+            .flat_map(|(_, path, text)| {
+                old.iter()
+                    .filter(|word| text.contains(*word))
+                    .map(|word| format!("{path}: {word}"))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        assert!(
+            named.is_empty(),
+            "{named:?} name an old port: name `GitHost`"
+        );
+    }
 }
 
 mod spans_stay_on_the_mac {
@@ -4233,7 +4252,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/prreads.rs",
+            file: "crates/core/src/githost.rs",
             fns: &[],
             params: &["repo"],
             ret_fns: &[],
@@ -4261,7 +4280,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/prreads.rs",
+            file: "crates/core/src/githost.rs",
             fns: &["compare", "failed_runs"],
             params: &["from", "to", "head"],
             ret_fns: &[],
@@ -4361,7 +4380,7 @@ mod adapter_id_types {
             fields: &[],
         },
         PortRule {
-            file: "crates/core/src/prreads.rs",
+            file: "crates/core/src/githost.rs",
             fns: &[],
             params: &[],
             ret_fns: &["commits", "thread_starter", "comment_author"],

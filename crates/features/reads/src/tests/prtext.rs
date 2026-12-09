@@ -1,5 +1,5 @@
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Check, Detail, FileChange, LineComment, Remark, Summary, Verdict};
-use prw_core::prreads::MockPrReads;
 use prw_types::settings::Repo;
 use std::fmt::Write as _;
 
@@ -15,8 +15,8 @@ fn orders() -> Repo {
     }
 }
 
-fn long_diff() -> MockPrReads {
-    let mut reads = MockPrReads::new();
+fn long_diff() -> MockGitHost {
+    let mut reads = MockGitHost::new();
     reads.expect_diff().returning(|_, _| {
         Ok((1..=728).fold(String::new(), |mut out, n| {
             let _ = writeln!(out, "+line {n}");
@@ -64,7 +64,7 @@ fn a_line_past_the_diff_or_no_number_is_a_usage_error() {
 
 #[test]
 fn a_jobs_log_is_written_whole_with_its_line_count() {
-    let (repo, mut reads) = (orders(), MockPrReads::new());
+    let (repo, mut reads) = (orders(), MockGitHost::new());
     reads
         .expect_job_log()
         .returning(|_, _| Ok("one\n\x1b[31mtwo\x1b[0m\nthree\n".into()));
@@ -100,7 +100,7 @@ fn check(name: &str, conclusion: &str) -> Check {
     }
 }
 
-fn a_pr() -> MockPrReads {
+fn a_pr() -> MockGitHost {
     let detail = Detail {
         summary: Summary {
             state: "OPEN".into(),
@@ -126,7 +126,7 @@ fn a_pr() -> MockPrReads {
         ],
         checks: vec![check("build", "FAILURE"), check("lint", "SUCCESS")],
     };
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_detail()
         .withf(|repo, n| repo.repo.as_str() == "acme/orders" && *n == prw_types::PrNumber::new(167))

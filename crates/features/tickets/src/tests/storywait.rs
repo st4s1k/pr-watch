@@ -55,7 +55,7 @@ fn running_wait_formats_queued_running_and_missing_started() {
 
 #[test]
 fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
-    use prw_core::prreads::MockPrReads;
+    use prw_core::githost::MockGitHost;
     use prw_pr::engine::PR;
     use prw_pr::picture::Picture;
     use prw_store::keep;
@@ -95,7 +95,7 @@ fn wait_of_reads_main_runs_through_prreads_and_reports_missing_gh_as_unread() {
     let unread = Wait::of(&dir, &conn, None, &read, "PRJ-1", 1_000_000).unwrap();
     assert!(matches!(unread, Wait::Unread(_)));
 
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads.expect_check_runs().times(1).returning(|_, _| {
         Ok(vec![prw_core::githost::CheckRun {
             name: Some("build".into()),

@@ -64,7 +64,7 @@ impl PushWords<'_> {
         let adapters = self.app.adapters();
         let git = adapters.git_or().map_err(usage)?;
         let writes = adapters.writes_or().map_err(usage)?;
-        let reads = adapters.reads_or().map_err(usage)?;
+        let reads = adapters.host_or().map_err(usage)?;
         let branches = adapters.branches_or().map_err(usage)?;
         let board = adapters.board();
         let private_review_on = PrAuto::of(ctx.conn, state_dir, &pr.to_string(), "", true).on;
@@ -138,7 +138,7 @@ impl PushWords<'_> {
             caller: &caller,
             branches: adapters.branches_or().map_err(usage)?,
             writes: adapters.writes_or().map_err(usage)?,
-            reads: adapters.reads_or().map_err(usage)?,
+            reads: adapters.host_or().map_err(usage)?,
             git: adapters.git(),
             account: adapters.account(),
         }
@@ -166,7 +166,7 @@ impl PushWords<'_> {
             repo: &repo,
             pr: &pr,
             id,
-            reads: adapters.reads_or().map_err(usage)?,
+            reads: adapters.host_or().map_err(usage)?,
             writes: adapters.writes_or().map_err(usage)?,
         }
         .edit(&body)?;

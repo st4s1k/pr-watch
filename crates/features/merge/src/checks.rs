@@ -3,10 +3,10 @@ use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -41,12 +41,12 @@ pub struct CheckParts<'a> {
 }
 
 pub struct Checks<'a> {
-    reads: &'a dyn PrReads,
+    reads: &'a dyn GitHost,
     writes: &'a dyn PrWrites,
 }
 
 impl<'a> Checks<'a> {
-    pub fn of(reads: &'a dyn PrReads, writes: &'a dyn PrWrites) -> Checks<'a> {
+    pub fn of(reads: &'a dyn GitHost, writes: &'a dyn PrWrites) -> Checks<'a> {
         Checks { reads, writes }
     }
 
@@ -163,7 +163,7 @@ impl<'a> Checks<'a> {
         ctx: &mut Ctx,
         pr: &PrKey,
         check: &str,
-        reads: Option<&dyn PrReads>,
+        reads: Option<&dyn GitHost>,
         writes: Result<&dyn PrWrites, &str>,
     ) -> (bool, String) {
         match (reads, writes) {

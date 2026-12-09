@@ -1,9 +1,9 @@
 use std::collections::HashSet;
 
 use prw_core::check::Round;
+use prw_core::githost::GitHost;
 use prw_core::githost::{HostReview, Post, Posted};
 use prw_core::log;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_errors::Report;
 use prw_pr::lockline;
@@ -18,12 +18,12 @@ const GONE: &str = "the Stale-main guard left pr-watch";
 const SOURCE: &str = "guard";
 
 pub(crate) struct OldGuard<'a> {
-    reads: &'a dyn PrReads,
+    reads: &'a dyn GitHost,
     writes: &'a dyn PrWrites,
 }
 
 impl<'a> OldGuard<'a> {
-    pub(crate) fn of(reads: &'a dyn PrReads, writes: &'a dyn PrWrites) -> Self {
+    pub(crate) fn of(reads: &'a dyn GitHost, writes: &'a dyn PrWrites) -> Self {
         Self { reads, writes }
     }
 

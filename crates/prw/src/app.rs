@@ -69,7 +69,7 @@ impl App {
             args,
             self.adapters.board(),
             self.adapters.git(),
-            self.adapters.reads(),
+            self.adapters.host(),
         )
         .run(said)
     }
@@ -101,7 +101,7 @@ impl App {
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Base, move |round| {
-            prw_merge::Act::base(round, a.reads(), a.writes());
+            prw_merge::Act::base(round, a.host(), a.writes());
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Cards, move |round| {
@@ -109,12 +109,12 @@ impl App {
         });
         let a = Arc::clone(adapters);
         registry.add_step(Place::Cards, move |round| {
-            prw_reviews::Act::sweep_old_guard(round, a.reads(), a.writes());
+            prw_reviews::Act::sweep_old_guard(round, a.host(), a.writes());
         });
         registry.add_step(Place::Cards, prw_reviews::Reread::run);
         let a = Arc::clone(adapters);
         registry.add_step(Place::Cards, move |round| {
-            prw_cards::DeployRead::run(round, a.reads(), a.branches());
+            prw_cards::DeployRead::run(round, a.host(), a.branches());
         });
         registry.add_step(Place::Before, prw_tickets::StoryLine::write);
         let a = Arc::clone(adapters);
@@ -122,7 +122,7 @@ impl App {
             let board = a.board();
             prw_push::Act {
                 git: a.git(),
-                reads: a.reads(),
+                reads: a.host(),
                 writes: a.writes(),
                 branches: a.branches(),
                 account: a.account(),
@@ -137,7 +137,7 @@ impl App {
             let board = a.board();
             prw_rebase::Act {
                 git: a.git(),
-                reads: a.reads(),
+                reads: a.host(),
                 writes: a.writes(),
                 branches: a.branches(),
                 account: a.account(),
@@ -154,7 +154,7 @@ impl App {
             let board = a.board();
             prw_fix::Act {
                 git: a.git(),
-                reads: a.reads(),
+                reads: a.host(),
                 writes: a.writes(),
                 branches: a.branches(),
                 account: a.account(),
@@ -172,7 +172,7 @@ impl App {
             prw_reviews::Act::run(
                 round,
                 &prw_reviews::RunParts {
-                    reads: a.reads(),
+                    reads: a.host(),
                     writes: a.writes(),
                     branches: a.branches(),
                     git: a.git(),
@@ -189,7 +189,7 @@ impl App {
         registry.add_step(Place::Merge, move |round| {
             let board = a.board();
             prw_merge::Act {
-                reads: a.reads(),
+                reads: a.host(),
                 writes: a.writes(),
                 branches: a.branches(),
                 account: a.account(),
@@ -221,8 +221,7 @@ impl App {
         registry.add_step(Place::After, prw_sessions::usage::SessionUsage::keep_series);
         let a = Arc::clone(adapters);
         registry.add_step(Place::After, move |round| {
-            let (Some(git), Some(branches), Some(reads)) = (a.git(), a.branches(), a.reads())
-            else {
+            let (Some(git), Some(branches), Some(reads)) = (a.git(), a.branches(), a.host()) else {
                 return;
             };
             let board = a.board();
@@ -433,7 +432,7 @@ impl App {
         repos: &[Repo],
         read: &mut Repos,
     ) -> Result<(usize, Vec<Answer>), Failure> {
-        let reads = (!repos.is_empty()).then(|| self.adapters.reads()).flatten();
+        let reads = (!repos.is_empty()).then(|| self.adapters.host()).flatten();
         read.finish(ctx, repos, reads);
         let names = keep::Keep::on(ctx.conn).put_names(&read.names, ctx.now)?;
         let answers = Pictures::of(&read.found).apply(ctx)?;
@@ -492,7 +491,7 @@ impl Check for App {
         }
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
         if !repos.is_empty() {
-            self.adapters.reads_or().map_err(usage)?;
+            self.adapters.host_or().map_err(usage)?;
         }
         let mut read = self.read(&mut ctx, &repos)?;
         progress(Progress::Read { repos: &read.timed });
@@ -512,7 +511,7 @@ impl Check for App {
             notifier: self.adapters.notifier(),
             git: self.adapters.git(),
             branches: self.adapters.branches(),
-            reads: self.adapters.reads(),
+            reads: self.adapters.host(),
             now: round.now,
         }
         .run(round.registry, round.conn, self.adapters.board());

@@ -1,6 +1,6 @@
 use prw_core::branches::MockBranches;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Edit, Summary, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::Picture;
 use prw_pr::pr::Pr;
@@ -27,7 +27,7 @@ fn run(
     edit: &Edit,
     branches: &MockBranches,
     writes: &MockPrWrites,
-    reads: &MockPrReads,
+    reads: &MockGitHost,
 ) -> Result<String, Failure> {
     let caller = Caller::Session("asker".into());
     let nobody = Reviewers::default();
@@ -40,7 +40,7 @@ fn run_as(
     (edit, reviewers): (&Edit, &Reviewers),
     branches: &MockBranches,
     writes: &MockPrWrites,
-    reads: &MockPrReads,
+    reads: &MockGitHost,
 ) -> Result<Done, Failure> {
     let state_dir = world.state_dir.clone();
     let pr: PrKey = KEY.parse().unwrap();
@@ -64,13 +64,13 @@ fn chat(world: &mut World) -> Caller {
     ))
 }
 
-fn requested(base: &str, logins: &[&str]) -> MockPrReads {
+fn requested(base: &str, logins: &[&str]) -> MockGitHost {
     let view = Summary {
         base: base.into(),
         requested: logins.iter().map(ToString::to_string).collect(),
         ..Summary::default()
     };
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_summary()
         .returning(move |_, _| Ok(view.clone()));
@@ -222,7 +222,7 @@ fn a_work_session_changes_no_reviewer() {
         (&Edit::default(), &reviewers),
         &MockBranches::new(),
         &MockPrWrites::new(),
-        &MockPrReads::new(),
+        &MockGitHost::new(),
     );
     assert!(why.is_err_and(|why| why.line.contains("never changes reviewers")));
 }
@@ -244,7 +244,7 @@ fn a_base_under_a_merged_pr_is_refused_and_nothing_is_edited() {
         base: Some("main".into()),
         ..Edit::default()
     };
-    let (writes, reads) = (MockPrWrites::new(), MockPrReads::new());
+    let (writes, reads) = (MockPrWrites::new(), MockGitHost::new());
     let why = run(&mut world, &edit, &branches, &writes, &reads);
     let why = why.unwrap_err().line;
     assert!(why.starts_with("#12 merged"), "{why}");
@@ -268,7 +268,7 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
         })
         .times(1)
         .returning(|_, _, _| Wrote::Done(String::new()));
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads.expect_summary().returning(|_, _| {
         Ok(Summary {
             body: "New words".into(),

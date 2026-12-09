@@ -1,5 +1,5 @@
+use prw_core::githost::GitHost;
 use prw_core::jira::adf;
-use prw_core::prreads::PrReads;
 use prw_core::ticketboard::richtext::RichText;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::{keep, store};
@@ -49,7 +49,7 @@ impl Comment<'_> {
         .send(body)
     }
 
-    fn draft(markdown: &str, reads: Option<&dyn PrReads>, first: bool) -> Value {
+    fn draft(markdown: &str, reads: Option<&dyn GitHost>, first: bool) -> Value {
         let mut body = adf::to_adf(&StatusTable::of(markdown, reads).filled());
         if first {
             Qa::first(&mut body);

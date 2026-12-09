@@ -1,9 +1,9 @@
 use super::*;
 use crate::claim::Triage;
 use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Facts, HostReview, Why};
 use prw_core::programs::MockPrograms;
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
@@ -155,7 +155,7 @@ struct World {
     dir: PathBuf,
     conn: Connection,
     reg: Registry,
-    reads: MockPrReads,
+    reads: MockGitHost,
     writes: MockPrWrites,
     programs: MockPrograms,
     sessions: MockSessions,
@@ -177,7 +177,7 @@ impl World {
             dir,
             conn,
             reg,
-            reads: MockPrReads::new(),
+            reads: MockGitHost::new(),
             writes: MockPrWrites::new(),
             programs: MockPrograms::new(),
             sessions: Self::sessions(),

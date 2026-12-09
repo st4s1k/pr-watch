@@ -81,7 +81,7 @@ impl ChatUndo {
             .ok_or(Undo::Gone)?;
         let reads = shared
             .parts
-            .reads_or()
+            .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let writes = shared
             .parts
@@ -118,7 +118,7 @@ impl ChatUndo {
             .ok_or(Undo::Gone)?;
         let reads = shared
             .parts
-            .reads_or()
+            .host_or()
             .map_err(|why| Undo::Refused(why.to_string()))?;
         let writes = shared
             .parts

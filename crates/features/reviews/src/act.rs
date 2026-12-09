@@ -4,10 +4,10 @@ use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
@@ -51,7 +51,7 @@ use crate::view::View;
 pub const NOT_STARTED: &str = "notstarted";
 
 pub struct RunParts<'a> {
-    pub reads: Option<&'a dyn PrReads>,
+    pub reads: Option<&'a dyn GitHost>,
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
     pub git: Option<&'a dyn Git>,
@@ -138,7 +138,7 @@ impl Act {
 
     pub fn sweep_old_guard(
         round: &mut Round,
-        reads: Option<&dyn PrReads>,
+        reads: Option<&dyn GitHost>,
         writes: Option<&dyn PrWrites>,
     ) {
         if let (Some(reads), Some(writes)) = (reads, writes) {

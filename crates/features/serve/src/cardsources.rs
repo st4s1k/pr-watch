@@ -43,7 +43,7 @@ impl CardParts for CardSources<'_> {
         GitHubRead {
             state_dir: self.state_dir,
             name: pr.repo(),
-            reads: self.parts.reads_or(),
+            reads: self.parts.host_or(),
             branches: self.parts.branches_or(),
             git: self.parts.git_or(),
         }

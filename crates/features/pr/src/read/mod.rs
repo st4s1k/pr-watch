@@ -22,7 +22,6 @@ use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notify::Notice;
 use prw_core::process;
-use prw_core::prreads::PrReads;
 use prw_core::reach::{reach, Reach};
 use prw_store::keep;
 use prw_types::failure::{usage, Failure};
@@ -214,7 +213,7 @@ impl Repos {
         }
     }
 
-    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo], reads: Option<&dyn PrReads>) {
+    pub fn finish(&mut self, ctx: &mut Ctx, repos: &[settings::Repo], reads: Option<&dyn GitHost>) {
         self.before = self
             .found
             .iter()

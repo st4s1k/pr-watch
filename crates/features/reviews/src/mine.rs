@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use prw_types::prkey::PrKey;
 use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
@@ -64,7 +64,7 @@ struct Written {
 
 pub struct PrivateReview<'a> {
     state_dir: &'a StateDir,
-    reads: Option<&'a dyn PrReads>,
+    reads: Option<&'a dyn GitHost>,
     git: Option<&'a dyn Git>,
     board: Option<&'a dyn TicketBoard>,
     close: &'a Close<'a>,
@@ -73,7 +73,7 @@ pub struct PrivateReview<'a> {
 impl<'a> PrivateReview<'a> {
     pub fn of(
         state_dir: &'a StateDir,
-        reads: Option<&'a dyn PrReads>,
+        reads: Option<&'a dyn GitHost>,
         git: Option<&'a dyn Git>,
         board: Option<&'a dyn TicketBoard>,
         close: &'a Close<'a>,

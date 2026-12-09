@@ -1,5 +1,5 @@
+use prw_core::githost::GitHost;
 use prw_core::githost::{Inline, ReviewEvent, Wrote};
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_types::commitsha::CommitSha;
 use prw_types::failure::{refused, Failure};
@@ -8,7 +8,7 @@ use prw_types::settings::Repo;
 
 pub(crate) struct Posting<'a> {
     pub(crate) writes: &'a dyn PrWrites,
-    pub(crate) reads: &'a dyn PrReads,
+    pub(crate) reads: &'a dyn GitHost,
 }
 
 impl Posting<'_> {

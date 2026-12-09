@@ -1,8 +1,8 @@
 use prw_core::account::Account;
 use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::githost::Wrote;
 use prw_core::log;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
@@ -29,12 +29,12 @@ pub const TAKEN: &str = "posted already, or another run posts it now";
 #[derive(Clone, Copy)]
 pub struct Post<'a> {
     pub(crate) writes: &'a dyn PrWrites,
-    pub(crate) reads: &'a dyn PrReads,
+    pub(crate) reads: &'a dyn GitHost,
     pub(crate) account: Option<&'a dyn Account>,
 }
 
 impl<'a> Post<'a> {
-    pub fn of(writes: &'a dyn PrWrites, reads: &'a dyn PrReads) -> Post<'a> {
+    pub fn of(writes: &'a dyn PrWrites, reads: &'a dyn GitHost) -> Post<'a> {
         Post {
             writes,
             reads,

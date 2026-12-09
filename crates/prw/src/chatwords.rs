@@ -170,7 +170,7 @@ impl ChatWords<'_> {
         let github = |name| GitHubRead {
             state_dir,
             name,
-            reads: adapters.reads_or(),
+            reads: adapters.host_or(),
             branches: adapters.branches_or(),
             git: adapters.git_or(),
         };

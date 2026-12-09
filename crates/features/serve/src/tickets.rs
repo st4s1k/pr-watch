@@ -247,7 +247,7 @@ impl TicketRoutes {
                         notifier: shared.parts.notifier(),
                         git: shared.parts.git(),
                         branches: shared.parts.branches(),
-                        reads: shared.parts.reads(),
+                        reads: shared.parts.host(),
                         reg: &shared.registry,
                         now: clock::now(),
                     }

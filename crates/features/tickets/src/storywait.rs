@@ -1,5 +1,5 @@
 use prw_core::config::Settings;
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_store::store::Connection;
 use prw_types::clock;
@@ -37,7 +37,7 @@ impl Wait {
     pub(crate) fn of(
         state_dir: &StateDir,
         conn: &Connection,
-        reads: Option<&dyn PrReads>,
+        reads: Option<&dyn GitHost>,
         read: &Value,
         key: &str,
         now: i64,

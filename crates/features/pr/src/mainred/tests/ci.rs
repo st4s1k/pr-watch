@@ -68,7 +68,7 @@ fn ci_of_keeps_going_jobs_earliest_first() {
 
 mod read {
     use prw_core::githost::CheckRun;
-    use prw_core::prreads::MockPrReads;
+    use prw_core::githost::MockGitHost;
     use prw_core::HostError;
 
     use super::super::Ci;
@@ -87,8 +87,8 @@ mod read {
 
     fn answering(
         answer: impl Fn() -> Result<Vec<CheckRun>, HostError> + Send + 'static,
-    ) -> MockPrReads {
-        let mut reads = MockPrReads::new();
+    ) -> MockGitHost {
+        let mut reads = MockGitHost::new();
         reads
             .expect_check_runs()
             .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == "main")

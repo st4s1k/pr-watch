@@ -1,6 +1,6 @@
 use prw_core::account::MockAccount;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::Summary;
-use prw_core::prreads::MockPrReads;
 use prw_core::HostError;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -20,13 +20,13 @@ fn world(name: &str) -> StateDir {
     state_dir
 }
 
-fn viewed(state: &str, author: &str) -> MockPrReads {
+fn viewed(state: &str, author: &str) -> MockGitHost {
     let seen = Summary {
         state: state.into(),
         author: author.into(),
         ..Summary::default()
     };
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_summary()
         .withf(|repo, number| {
@@ -44,7 +44,7 @@ fn signed_in() -> MockAccount {
     account
 }
 
-fn refused(state_dir: &StateDir, reads: &MockPrReads) -> String {
+fn refused(state_dir: &StateDir, reads: &MockGitHost) -> String {
     let pr = PrKey::new("orders".parse().unwrap(), prw_types::PrNumber::new(167));
     let account = signed_in();
     match PrSwitches::of(state_dir, &pr, Ok(reads))
@@ -95,7 +95,7 @@ fn a_teammates_pr_has_no_switches() {
 #[test]
 fn a_pr_github_did_not_read_says_why() {
     let state_dir = world("unread");
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_summary()
         .returning(|_, _| Err(HostError::Said("HTTP 502".into())));
@@ -120,7 +120,7 @@ fn with_no_gh_the_pr_is_not_read_and_says_so() {
 #[test]
 fn a_repo_that_is_not_watched_is_named_and_github_is_not_asked() {
     let state_dir = world("unknown");
-    let reads = MockPrReads::new();
+    let reads = MockGitHost::new();
     let pr = PrKey::new("billing".parse().unwrap(), prw_types::PrNumber::new(3));
     assert!(matches!(
         PrSwitches::of(&state_dir, &pr, Ok(&reads)).read(),

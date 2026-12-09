@@ -5,10 +5,10 @@ use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
@@ -33,7 +33,7 @@ pub struct Reread<'a> {
     pub state_dir: &'a StateDir,
     pub git: &'a dyn Git,
     pub branches: &'a dyn Branches,
-    pub reads: &'a dyn PrReads,
+    pub reads: &'a dyn GitHost,
     pub sessions: &'a dyn Sessions,
     pub programs: &'a dyn Programs,
     pub claude: &'a dyn Provider,

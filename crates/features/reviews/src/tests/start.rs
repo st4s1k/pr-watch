@@ -494,7 +494,7 @@ mod parts {
         .unwrap();
     }
 
-    fn fake_facts(reads: &mut prw_core::prreads::MockPrReads) {
+    fn fake_facts(reads: &mut prw_core::githost::MockGitHost) {
         reads.expect_facts().returning(|_, _| {
             Ok(prw_core::githost::Facts {
                 open: true,
@@ -514,7 +514,7 @@ mod parts {
         setup_launch(&mut w, false);
         let events = Arc::new(Mutex::new(Vec::<&'static str>::new()));
 
-        let mut reads = prw_core::prreads::MockPrReads::new();
+        let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
         let mut writes = prw_core::prwrites::MockPrWrites::new();
         let ev_lock = Arc::clone(&events);
@@ -584,7 +584,7 @@ mod parts {
         let mut w = World::new("pre-lock-rollback");
         setup_launch(&mut w, false);
 
-        let mut reads = prw_core::prreads::MockPrReads::new();
+        let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
         reads.expect_review_off().returning(|_, _, _| false);
         let mut writes = prw_core::prwrites::MockPrWrites::new();
@@ -636,7 +636,7 @@ mod parts {
     fn begin_skips_pre_lock_for_private_and_short_passes() {
         let mut w_mine = World::new("pre-lock-skip-mine");
         setup_launch(&mut w_mine, true);
-        let reads_mine = prw_core::prreads::MockPrReads::new();
+        let reads_mine = prw_core::githost::MockGitHost::new();
         let writes_mine = prw_core::prwrites::MockPrWrites::new();
         let branches_mine = prw_core::branches::MockBranches::new();
         w_mine
@@ -659,7 +659,7 @@ mod parts {
         prw_store::keep::Keep::on(&w_short.conn)
             .note_put("pass-short", KEY, "conflict\ta000301")
             .unwrap();
-        let reads_short = prw_core::prreads::MockPrReads::new();
+        let reads_short = prw_core::githost::MockGitHost::new();
         let writes_short = prw_core::prwrites::MockPrWrites::new();
         let branches_short = prw_core::branches::MockBranches::new();
         w_short
@@ -684,7 +684,7 @@ mod parts {
         w.live(ID, Kind::Review, "working", NOW - 60);
         w.gone_on_end();
 
-        let mut reads = prw_core::prreads::MockPrReads::new();
+        let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
         let mut writes = prw_core::prwrites::MockPrWrites::new();
         writes
@@ -725,7 +725,7 @@ mod parts {
         setup_launch(&mut w, false);
         let db_path = w.state_dir().db();
 
-        let mut reads = prw_core::prreads::MockPrReads::new();
+        let mut reads = prw_core::githost::MockGitHost::new();
         fake_facts(&mut reads);
         let mut writes = prw_core::prwrites::MockPrWrites::new();
         writes

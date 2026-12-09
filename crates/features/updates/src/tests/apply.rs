@@ -90,9 +90,12 @@ fn the_new_app_merges_the_skills_after_the_swap() {
     world
         .programs
         .expect_prw()
-        .withf(move |args| args == ["update", "skills", "--state-dir", state.as_str()])
+        .withf(move |tool, args| {
+            *tool == prw_core::session::Tool::TicketWorkflow
+                && args == ["update", "skills", "--state-dir", state.as_str()]
+        })
         .times(1)
-        .returning(|_| ran("true"));
+        .returning(|_, _| ran("true"));
 
     let said = apply(&world, &here).skills_by_new_app("v1.1.0");
 
@@ -103,7 +106,7 @@ fn the_new_app_merges_the_skills_after_the_swap() {
 fn a_new_app_that_cannot_merge_the_skills_says_not_merged() {
     let mut world = World::new("new-app-skills-fail");
     let here = world.app("github.com/acme/pr-watch");
-    world.programs.expect_prw().returning(|_| ran("false"));
+    world.programs.expect_prw().returning(|_, _| ran("false"));
 
     let said = apply(&world, &here).skills_by_new_app("v1.1.0");
 

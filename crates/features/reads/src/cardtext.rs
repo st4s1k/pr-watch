@@ -76,7 +76,7 @@ impl<'a> CardText<'a> {
         let ticket = subject.ticket(&cards);
         let prs = subject.prs(&cards);
         let mut out = format!(
-            "Card {target}, read {}. `prw read card {target}` reads it again.\n",
+            "Card {target}, read {}. `ticket-workflow read card {target}` reads it again.\n",
             clock::stamp(now)
         );
         if let Some(ticket) = &ticket {

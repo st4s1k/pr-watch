@@ -139,6 +139,9 @@ impl Sandbox {
         let mut sandbox = Sandbox::new(prw);
         let folder = sandbox.root.join("alone");
         fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("the alone folder: {why}"));
+        let Some(file_name) = Path::new(prw).file_name() else {
+            panic!("prw has a name: {prw}");
+        };
         let Some(built) = Path::new(prw).parent() else {
             panic!("prw has a folder: {prw}");
         };
@@ -155,7 +158,7 @@ impl Sandbox {
                     .or_else(|_| fs::copy(one.path(), &to).map(|_| ()));
             }
         }
-        sandbox.prw = folder.join(exe("prw"));
+        sandbox.prw = folder.join(file_name);
         sandbox
     }
 
@@ -526,4 +529,34 @@ pub fn git_remote(folder: &Path) -> PathBuf {
         .unwrap_or_else(|why| panic!("git runs: {why}"));
     assert!(status.success(), "git init --bare");
     remote
+}
+
+pub fn sibling_bin(beside: &Path, package: &str, bin: &str) -> PathBuf {
+    let sibling = beside.with_file_name(exe(bin));
+    if sibling.is_file() {
+        return sibling;
+    }
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut build = Command::new(cargo);
+    build
+        .current_dir(repo)
+        .args(["build", "-p", package, "--bin", bin]);
+    if beside.parent().and_then(Path::file_name) == Some("release".as_ref()) {
+        build.arg("--release");
+    }
+    let out = build
+        .output()
+        .unwrap_or_else(|why| panic!("cargo build {package} runs: {why}"));
+    assert!(
+        out.status.success(),
+        "{package} failed to build: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        sibling.is_file(),
+        "missing built binary at {}",
+        sibling.display()
+    );
+    sibling
 }

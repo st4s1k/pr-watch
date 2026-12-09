@@ -189,15 +189,6 @@ impl Instructions<'_> {
         }
     }
 
-    pub(crate) fn for_review(&self, repo: &str, cli: Cli) -> Vec<String> {
-        self.items()
-            .into_iter()
-            .filter(|one| one["where"].as_str().unwrap_or("").is_empty() || one["where"] == repo)
-            .filter(|one| self.gone(one).is_empty() && one["reach"] != "story")
-            .map(|one| self.words_of(&one, cli))
-            .collect()
-    }
-
     fn asked_text(asked: &Value, name: &str) -> String {
         asked[name].as_str().unwrap_or("").trim().to_string()
     }

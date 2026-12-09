@@ -1,0 +1,423 @@
+build ticket-workflow ask
+build ticket-workflow change
+build ticket-workflow chat
+build ticket-workflow config
+build ticket-workflow decided
+build ticket-workflow decision
+build ticket-workflow fixes-staged
+build ticket-workflow jira attachments
+build ticket-workflow jira changes
+build ticket-workflow jira comment
+build ticket-workflow jira description
+build ticket-workflow jira fetch
+build ticket-workflow jira line
+build ticket-workflow jira qa
+build ticket-workflow jira render
+build ticket-workflow jira root
+build ticket-workflow jira row
+build ticket-workflow jira search
+build ticket-workflow jira text
+build ticket-workflow jira transition
+build ticket-workflow libfile
+build ticket-workflow merge-after
+build ticket-workflow now
+build ticket-workflow open
+build ticket-workflow pr-edit --base --body-file --title
+build ticket-workflow pr-staged --body-file --message-file --title
+build ticket-workflow question
+build ticket-workflow read refs
+build ticket-workflow repo
+build ticket-workflow report
+build ticket-workflow step
+build ticket-workflow ticket-needed
+build ticket-workflow ticket-needed-done --why
+build ticket-workflow unask
+build ticket-workflow unwait
+build ticket-workflow wait
+build ticket-workflow wait --after
+build ticket-workflow wait-build
+build ticket-workflow waiting
+build ticket-workflow writing check
+build ticket-workflow yield
+check ticket-workflow check-call
+check ticket-workflow check-staged
+check ticket-workflow libfile
+check ticket-workflow merge-after
+check ticket-workflow now
+check ticket-workflow read refs
+check ticket-workflow report
+check ticket-workflow wait-build
+check ticket-workflow writing check
+conflict ticket-workflow conflicts-call
+conflict ticket-workflow conflicts-solved
+conflict ticket-workflow libfile
+conflict ticket-workflow merge-after
+conflict ticket-workflow now
+conflict ticket-workflow read refs
+conflict ticket-workflow report
+conflict ticket-workflow wait-build
+conflict ticket-workflow writing check
+fix ticket-workflow ack
+fix ticket-workflow change
+fix ticket-workflow claim
+fix ticket-workflow config
+fix ticket-workflow decided
+fix ticket-workflow fixes-staged
+fix ticket-workflow jira attachments
+fix ticket-workflow jira changes
+fix ticket-workflow jira description
+fix ticket-workflow jira fetch
+fix ticket-workflow jira render
+fix ticket-workflow jira root
+fix ticket-workflow jira search
+fix ticket-workflow jira text
+fix ticket-workflow libfile
+fix ticket-workflow merge-after
+fix ticket-workflow net-failed
+fix ticket-workflow now
+fix ticket-workflow open
+fix ticket-workflow post-replies
+fix ticket-workflow pr-edit --base --body-file --title
+fix ticket-workflow question
+fix ticket-workflow read refs
+fix ticket-workflow reply
+fix ticket-workflow reply --drop
+fix ticket-workflow report
+fix ticket-workflow resolve
+fix ticket-workflow settled --diff --folder --message-file --reply
+fix ticket-workflow settled --diff --folder --reply
+fix ticket-workflow step
+fix ticket-workflow threads
+fix ticket-workflow ticket-needed
+fix ticket-workflow ticket-needed-done
+fix ticket-workflow unask
+fix ticket-workflow unclaim
+fix ticket-workflow unwait
+fix ticket-workflow wait
+fix ticket-workflow wait --after
+fix ticket-workflow wait-build
+fix ticket-workflow waiting
+fix ticket-workflow writing check
+fix ticket-workflow your-call
+plan ticket-workflow ask
+plan ticket-workflow chat
+plan ticket-workflow config
+plan ticket-workflow decided
+plan ticket-workflow decision
+plan ticket-workflow jira attachments
+plan ticket-workflow jira changes
+plan ticket-workflow jira comment
+plan ticket-workflow jira description
+plan ticket-workflow jira fetch
+plan ticket-workflow jira line
+plan ticket-workflow jira qa
+plan ticket-workflow jira render
+plan ticket-workflow jira root
+plan ticket-workflow jira row
+plan ticket-workflow jira search
+plan ticket-workflow jira text
+plan ticket-workflow jira transition
+plan ticket-workflow libfile
+plan ticket-workflow merge-after
+plan ticket-workflow now
+plan ticket-workflow question
+plan ticket-workflow read refs
+plan ticket-workflow repo
+plan ticket-workflow report
+plan ticket-workflow step
+plan ticket-workflow ticket-needed
+plan ticket-workflow ticket-needed-done --why
+plan ticket-workflow unask
+plan ticket-workflow writing check
+plan ticket-workflow yield
+prompts-and-skills pr-watch config
+prompts-and-skills pr-watch config me
+prompts-and-skills pr-watch guard words
+prompts-and-skills pr-watch jira
+prompts-and-skills pr-watch jira fetch
+prompts-and-skills pr-watch jira search
+prompts-and-skills pr-watch libfile
+prompts-and-skills pr-watch merge-after
+prompts-and-skills pr-watch read
+prompts-and-skills pr-watch read code
+prompts-and-skills pr-watch read job
+prompts-and-skills pr-watch read log
+prompts-and-skills pr-watch read pr
+prompts-and-skills pr-watch read refs
+prompts-and-skills pr-watch read save
+prompts-and-skills pr-watch report
+prompts-and-skills pr-watch report --detail --pr
+prompts-and-skills pr-watch report --pr
+prompts-and-skills pr-watch review
+prompts-and-skills pr-watch review answer
+prompts-and-skills pr-watch review ask
+prompts-and-skills pr-watch review checks-end
+prompts-and-skills pr-watch review checks-end --none
+prompts-and-skills pr-watch review checks-start
+prompts-and-skills pr-watch review conflict-end
+prompts-and-skills pr-watch review conflict-end --none
+prompts-and-skills pr-watch review conflict-start
+prompts-and-skills pr-watch review edit
+prompts-and-skills pr-watch review end-pass --head
+prompts-and-skills pr-watch review end-pass --head --no-mark
+prompts-and-skills pr-watch review heartbeat
+prompts-and-skills pr-watch review heartbeat --step
+prompts-and-skills pr-watch review hide
+prompts-and-skills pr-watch review limit
+prompts-and-skills pr-watch review post
+prompts-and-skills pr-watch review release
+prompts-and-skills pr-watch review searched
+prompts-and-skills pr-watch review self-end
+prompts-and-skills pr-watch review self-start
+prompts-and-skills pr-watch review settle
+prompts-and-skills pr-watch review start-pass
+prompts-and-skills pr-watch review threads
+prompts-and-skills pr-watch review tidy
+prompts-and-skills pr-watch waiting
+prompts-and-skills pr-watch writing check
+prompts-and-skills ticket-workflow ack
+prompts-and-skills ticket-workflow ask
+prompts-and-skills ticket-workflow ask --again
+prompts-and-skills ticket-workflow ask --recommended --why
+prompts-and-skills ticket-workflow cards --json
+prompts-and-skills ticket-workflow change
+prompts-and-skills ticket-workflow change --finding --why
+prompts-and-skills ticket-workflow chat
+prompts-and-skills ticket-workflow chat --after-push
+prompts-and-skills ticket-workflow chat --catalog
+prompts-and-skills ticket-workflow chat --file
+prompts-and-skills ticket-workflow check-call
+prompts-and-skills ticket-workflow check-staged
+prompts-and-skills ticket-workflow check-staged --note
+prompts-and-skills ticket-workflow checkout
+prompts-and-skills ticket-workflow claim
+prompts-and-skills ticket-workflow claim-ticket
+prompts-and-skills ticket-workflow config
+prompts-and-skills ticket-workflow config me
+prompts-and-skills ticket-workflow config repos
+prompts-and-skills ticket-workflow config services
+prompts-and-skills ticket-workflow conflicts-call
+prompts-and-skills ticket-workflow conflicts-solved
+prompts-and-skills ticket-workflow db
+prompts-and-skills ticket-workflow decided
+prompts-and-skills ticket-workflow decision
+prompts-and-skills ticket-workflow decision --link
+prompts-and-skills ticket-workflow events --follow
+prompts-and-skills ticket-workflow fixes-staged
+prompts-and-skills ticket-workflow fixes-staged --folder
+prompts-and-skills ticket-workflow fixes-staged --folder --note
+prompts-and-skills ticket-workflow fixes-staged --note
+prompts-and-skills ticket-workflow guard words
+prompts-and-skills ticket-workflow jira
+prompts-and-skills ticket-workflow jira assign
+prompts-and-skills ticket-workflow jira changes
+prompts-and-skills ticket-workflow jira comment
+prompts-and-skills ticket-workflow jira comment --reply-to
+prompts-and-skills ticket-workflow jira comment --update
+prompts-and-skills ticket-workflow jira create
+prompts-and-skills ticket-workflow jira description
+prompts-and-skills ticket-workflow jira fetch
+prompts-and-skills ticket-workflow jira line
+prompts-and-skills ticket-workflow jira line --remove
+prompts-and-skills ticket-workflow jira login
+prompts-and-skills ticket-workflow jira parent
+prompts-and-skills ticket-workflow jira qa
+prompts-and-skills ticket-workflow jira render
+prompts-and-skills ticket-workflow jira render --comments
+prompts-and-skills ticket-workflow jira root
+prompts-and-skills ticket-workflow jira row
+prompts-and-skills ticket-workflow jira row --remove
+prompts-and-skills ticket-workflow jira search
+prompts-and-skills ticket-workflow jira sync
+prompts-and-skills ticket-workflow jira text
+prompts-and-skills ticket-workflow jira transition
+prompts-and-skills ticket-workflow libfile
+prompts-and-skills ticket-workflow merge-after
+prompts-and-skills ticket-workflow net-failed
+prompts-and-skills ticket-workflow now
+prompts-and-skills ticket-workflow now --clear
+prompts-and-skills ticket-workflow now --on --waits
+prompts-and-skills ticket-workflow open
+prompts-and-skills ticket-workflow post-replies
+prompts-and-skills ticket-workflow pr-comment --body-file
+prompts-and-skills ticket-workflow pr-edit
+prompts-and-skills ticket-workflow pr-edit --add-reviewer --base --body-file --remove-reviewer --title
+prompts-and-skills ticket-workflow pr-edit --base
+prompts-and-skills ticket-workflow pr-edit --body-file
+prompts-and-skills ticket-workflow pr-edit --title
+prompts-and-skills ticket-workflow pr-staged
+prompts-and-skills ticket-workflow pr-staged --body-file --message-file --title
+prompts-and-skills ticket-workflow press
+prompts-and-skills ticket-workflow press answer
+prompts-and-skills ticket-workflow press auto
+prompts-and-skills ticket-workflow press build
+prompts-and-skills ticket-workflow press check-again
+prompts-and-skills ticket-workflow press check-rerun
+prompts-and-skills ticket-workflow press choose
+prompts-and-skills ticket-workflow press conflict-solve
+prompts-and-skills ticket-workflow press jiramove
+prompts-and-skills ticket-workflow press mark
+prompts-and-skills ticket-workflow press mark-finding
+prompts-and-skills ticket-workflow press merge-again
+prompts-and-skills ticket-workflow press mine
+prompts-and-skills ticket-workflow press pr-push
+prompts-and-skills ticket-workflow press pr-ready
+prompts-and-skills ticket-workflow press question
+prompts-and-skills ticket-workflow press quiet-move
+prompts-and-skills ticket-workflow press rebase-now --ask
+prompts-and-skills ticket-workflow press review-busy --always
+prompts-and-skills ticket-workflow press review-close
+prompts-and-skills ticket-workflow press review-pause
+prompts-and-skills ticket-workflow press review-resume
+prompts-and-skills ticket-workflow press start
+prompts-and-skills ticket-workflow press thread-autofix
+prompts-and-skills ticket-workflow press thread-autopush
+prompts-and-skills ticket-workflow press thread-send
+prompts-and-skills ticket-workflow press thread-tell
+prompts-and-skills ticket-workflow question
+prompts-and-skills ticket-workflow question --blocks --file --for
+prompts-and-skills ticket-workflow question --blocks --file --for --pr
+prompts-and-skills ticket-workflow question --file --for --note
+prompts-and-skills ticket-workflow question --note
+prompts-and-skills ticket-workflow queue-order --auto
+prompts-and-skills ticket-workflow read
+prompts-and-skills ticket-workflow read board
+prompts-and-skills ticket-workflow read card
+prompts-and-skills ticket-workflow read code
+prompts-and-skills ticket-workflow read job
+prompts-and-skills ticket-workflow read list
+prompts-and-skills ticket-workflow read log
+prompts-and-skills ticket-workflow read pr
+prompts-and-skills ticket-workflow read refs
+prompts-and-skills ticket-workflow read save
+prompts-and-skills ticket-workflow read session --last
+prompts-and-skills ticket-workflow reply
+prompts-and-skills ticket-workflow reply --drop
+prompts-and-skills ticket-workflow repo
+prompts-and-skills ticket-workflow report
+prompts-and-skills ticket-workflow report --detail --pr
+prompts-and-skills ticket-workflow report --pr
+prompts-and-skills ticket-workflow resolve
+prompts-and-skills ticket-workflow review
+prompts-and-skills ticket-workflow review answer
+prompts-and-skills ticket-workflow review ask
+prompts-and-skills ticket-workflow review checks-end
+prompts-and-skills ticket-workflow review checks-end --none
+prompts-and-skills ticket-workflow review checks-start
+prompts-and-skills ticket-workflow review conflict-end
+prompts-and-skills ticket-workflow review conflict-end --none
+prompts-and-skills ticket-workflow review conflict-start
+prompts-and-skills ticket-workflow review edit
+prompts-and-skills ticket-workflow review end-pass --head
+prompts-and-skills ticket-workflow review end-pass --head --no-mark
+prompts-and-skills ticket-workflow review heartbeat
+prompts-and-skills ticket-workflow review heartbeat --step
+prompts-and-skills ticket-workflow review hide
+prompts-and-skills ticket-workflow review limit
+prompts-and-skills ticket-workflow review post
+prompts-and-skills ticket-workflow review release
+prompts-and-skills ticket-workflow review searched
+prompts-and-skills ticket-workflow review self-end
+prompts-and-skills ticket-workflow review self-start
+prompts-and-skills ticket-workflow review settle
+prompts-and-skills ticket-workflow review start-pass
+prompts-and-skills ticket-workflow review threads
+prompts-and-skills ticket-workflow review tidy
+prompts-and-skills ticket-workflow review-mine
+prompts-and-skills ticket-workflow review-now
+prompts-and-skills ticket-workflow review-stop
+prompts-and-skills ticket-workflow send
+prompts-and-skills ticket-workflow sessions
+prompts-and-skills ticket-workflow sessions --all
+prompts-and-skills ticket-workflow sessions --last
+prompts-and-skills ticket-workflow sessions restart
+prompts-and-skills ticket-workflow sessions start --pr --repo --ticket
+prompts-and-skills ticket-workflow settled
+prompts-and-skills ticket-workflow settled --diff
+prompts-and-skills ticket-workflow settled --folder
+prompts-and-skills ticket-workflow settled --folder --message-file --reply
+prompts-and-skills ticket-workflow settled --folder --reply
+prompts-and-skills ticket-workflow state list
+prompts-and-skills ticket-workflow state move --by
+prompts-and-skills ticket-workflow state moves --since
+prompts-and-skills ticket-workflow step
+prompts-and-skills ticket-workflow switches
+prompts-and-skills ticket-workflow tables
+prompts-and-skills ticket-workflow threads
+prompts-and-skills ticket-workflow ticket-draft
+prompts-and-skills ticket-workflow ticket-needed
+prompts-and-skills ticket-workflow ticket-needed --what --why
+prompts-and-skills ticket-workflow ticket-needed-done --why
+prompts-and-skills ticket-workflow ticket-reopen
+prompts-and-skills ticket-workflow ticket-start
+prompts-and-skills ticket-workflow unask
+prompts-and-skills ticket-workflow unclaim
+prompts-and-skills ticket-workflow unclaim-ticket
+prompts-and-skills ticket-workflow unwait
+prompts-and-skills ticket-workflow wait
+prompts-and-skills ticket-workflow wait-build
+prompts-and-skills ticket-workflow waiting
+prompts-and-skills ticket-workflow watch close
+prompts-and-skills ticket-workflow watch give-up-rebase
+prompts-and-skills ticket-workflow watch log
+prompts-and-skills ticket-workflow watch note
+prompts-and-skills ticket-workflow watch resume
+prompts-and-skills ticket-workflow watch review
+prompts-and-skills ticket-workflow watch tell
+prompts-and-skills ticket-workflow watch unblock
+prompts-and-skills ticket-workflow watch your-call
+prompts-and-skills ticket-workflow writing check
+prompts-and-skills ticket-workflow yield
+prompts-and-skills ticket-workflow your-call
+review pr-watch config
+review pr-watch jira attachments
+review pr-watch jira changes
+review pr-watch jira description
+review pr-watch jira fetch
+review pr-watch jira render
+review pr-watch jira root
+review pr-watch jira search
+review pr-watch jira text
+review pr-watch libfile
+review pr-watch merge-after
+review pr-watch read code
+review pr-watch read job
+review pr-watch read log
+review pr-watch read pr
+review pr-watch read prs
+review pr-watch read refs
+review pr-watch report
+review pr-watch review answer
+review pr-watch review ask
+review pr-watch review checks-end
+review pr-watch review checks-start
+review pr-watch review claim
+review pr-watch review conflict-end
+review pr-watch review conflict-start
+review pr-watch review edit
+review pr-watch review end-pass
+review pr-watch review heartbeat
+review pr-watch review hide
+review pr-watch review limit
+review pr-watch review post
+review pr-watch review release
+review pr-watch review resolve
+review pr-watch review searched
+review pr-watch review self-end
+review pr-watch review self-start
+review pr-watch review settle
+review pr-watch review start-pass
+review pr-watch review status
+review pr-watch review threads
+review pr-watch review tidy
+review pr-watch waiting
+review pr-watch writing check
+watch ticket-workflow watch close
+watch ticket-workflow watch give-up-rebase
+watch ticket-workflow watch log
+watch ticket-workflow watch note
+watch ticket-workflow watch resume
+watch ticket-workflow watch review
+watch ticket-workflow watch tell
+watch ticket-workflow watch unblock
+watch ticket-workflow watch your-call

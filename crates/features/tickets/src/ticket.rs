@@ -467,7 +467,7 @@ pub(crate) fn merged_word(key: &str, number: &str, story: &StoryRows, cli: Cli) 
     }
     if let Some(open) = story.open() {
         return format!(
-            "{head}. The story's QA note is not yours, because {open} is still open: skip the QA call and `prw jira \
+            "{head}. The story's QA note is not yours, because {open} is still open: skip the QA call and `ticket-workflow jira \
              qa`, and leave For QA as it is. {then}"
         );
     }

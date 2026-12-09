@@ -10,22 +10,22 @@ metadata:
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
 A widget saves your user the typing. Post one in these three cases, in place of a text message. A question with open
-answers stays `prw chat <id> ask`, and plain news stays `prw chat <id> say`.
+answers stays `ticket-workflow chat <id> ask`, and plain news stays `ticket-workflow chat <id> say`.
 
 ## Post it
 
-`prw chat <id> widget '<line>'`, with `<id>` this chat's id. Take the ready line of your case and change its words. You
+`ticket-workflow chat <id> widget '<line>'`, with `<id>` this chat's id. Take the ready line of your case and change its words. You
 need no catalogue run for these three.
 
 - Give each widget a `surfaceId` the chat does not have yet, such as `answer-2`. The chat refuses one it has.
-- When your words hold an apostrophe, write the line to a file and run `prw chat <id> widget --file <file>`.
+- When your words hold an apostrophe, write the line to a file and run `ticket-workflow chat <id> widget --file <file>`.
 - A line break inside a text is `\n`. The whole widget stays on one line.
 - The window adds "Chat about this" or "Dismiss", so send no close button.
 - A press comes back to you as one `action` line. Put each value you need in the event's `context`.
 - The event's `userMessage` is what your user's bubble says for the press. Without it, the bubble says the button's
   text.
 - Your user may type the answer instead. Act on that the same way.
-- For any other widget, `prw chat <id> widget --catalog` prints the components and how to use them.
+- For any other widget, `ticket-workflow chat <id> widget --catalog` prints the components and how to use them.
 
 ## A question with 2 to 4 fixed answers
 
@@ -50,7 +50,7 @@ Post nothing before the press. On the press, post the file to the target, once.
 ## A short list of things to act on
 
 One button for each thing, and one press acts on that thing. Say first what a press does, with
-`prw chat <id> say`. Put your own rows in `dataModel.items`; a press sends the row's `name` as `item`.
+`ticket-workflow chat <id> say`. Put your own rows in `dataModel.items`; a press sends the row's `name` as `item`.
 
 ```json
 {"version":"1.0","createSurface":{"surfaceId":"items","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json","components":[{"id":"root","component":"List","children":{"componentId":"pick","path":"/items"}},{"id":"pick","component":"Button","child":"label","action":{"event":{"name":"pick","context":{"item":{"@path":"name"}}}}},{"id":"label","component":"Text","text":{"@path":"name"}}],"dataModel":{"items":[{"name":"orders#12"},{"name":"billing#7"}]}}}

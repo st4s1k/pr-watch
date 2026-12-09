@@ -230,8 +230,8 @@ impl<'a> Checks<'a> {
         let (repo, number) = (key.repo(), key.number());
         format!(
             "PR Watch ran the red required check of {key} again and it is still red. Read the failed run's log, find why it \
-             fails, make the smallest fix with a test, run the repo's tests and `git add` the files, then run `prw \
-             check-staged {repo} {number}`. If it is not yours to settle (a secret, an outage, a flaky test), run `prw \
+             fails, make the smallest fix with a test, run the repo's tests and `git add` the files, then run `ticket-workflow \
+             check-staged {repo} {number}`. If it is not yours to settle (a secret, an outage, a flaky test), run `ticket-workflow \
              check-call {repo} {number} \"<why>\"`."
         )
     }

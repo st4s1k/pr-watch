@@ -220,7 +220,8 @@ impl<'a> GitCall<'a> {
         });
         match staged {
             Some(word) => format!(
-                "PR Watch pushes, you do not: stage your files and run `prw {}`",
+                "PR Watch pushes, you do not: stage your files and run `{} {}`",
+                self.call.limits.kind.binary(),
                 word.name
             ),
             None => "PR Watch pushes, you do not".into(),

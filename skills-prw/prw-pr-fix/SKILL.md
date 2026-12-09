@@ -36,13 +36,13 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    Merge is PR Watch's (Auto-merge). Behind main, a conflict or Stale main are PR Watch's too (Auto-rebase, Rebase
    now, the conflict pass): never rebase or merge main yourself, unless a change handed to you asks for the rebase.
 3. **Stage and say `fixes staged`; PR Watch pushes.** Never commit and never push yourself. Stage your fixes (`git add`),
-   then run `prw fixes-staged $REPO $PR` (see "The end of the fixes"). PR Watch folds them into the PR's one commit and
+   then run `ticket-workflow fixes-staged $REPO $PR` (see "The end of the fixes"). PR Watch folds them into the PR's one commit and
    pushes with a lease once the review read them and everything is settled. With Auto-push off they stay staged for your
    user. Why: the maintainer, 2026-10-27, "Yes, PR Watch pushes": on 2026-10-20 a push word read one way stalled five PRs.
-4. **Answer every message.** Take what PR Watch told you with `prw ack $REPO $PR`. A reply or a word on each item
+4. **Answer every message.** Take what PR Watch told you with `ticket-workflow ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
-   `prw settled`, reply or ack on an item you have not read, read it word for word with `prw open $REPO $PR`, never
-   from a summary. A reply to a comment is refused until you have `prw ack`ed the thread's newest comment; a teammate's
+   `ticket-workflow settled`, reply or ack on an item you have not read, read it word for word with `ticket-workflow open $REPO $PR`, never
+   from a summary. A reply to a comment is refused until you have `ticket-workflow ack`ed the thread's newest comment; a teammate's
    new reply in a thread you answered is told again, once. Why: the maintainer's session, 2026-10-19, closed h1-h3
    against a summary and guessed h2.
 5. **Write every reply, comment and note by the writing-std skill**: plain, short, the point first. PR Watch adds the AI note to every GitHub comment it
@@ -58,10 +58,10 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
    to delegate better".
 7. **A question to someone outside GitHub sets the wait mark.** Ask the architect, or anyone on Slack or Jira: run
-   `prw wait <repo> <pr> "<who>" "<what>"` at once, and `prw unwait <repo> <pr>` when the answer is in. PR Watch's
+   `ticket-workflow wait <repo> <pr> "<who>" "<what>"` at once, and `ticket-workflow unwait <repo> <pr>` when the answer is in. PR Watch's
    ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
    A wait on your user passes who "you", and what as their move: where, what to do, then what happens, under 25
-   words: `prw wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
+   words: `ticket-workflow wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
    Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
    their own name: "what should I do I DON'T UNDERSTAND".
    A hold with several things to check lists each on its own line after the first: `- <what> | <how to check> |
@@ -69,18 +69,18 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    once that PR merges. The card counts them and shows each one's state. Why: the maintainer, 2026-12-01, picked a
    hold that lists its conditions under the row.
 8. **A GitHub step that fails on the network is reported, not waited on.** Your reply posts or a description
-   edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `prw net-failed <repo> <pr>
+   edit that times out or cannot connect (timeout, DNS, refused or reset connection): run `ticket-workflow net-failed <repo> <pr>
    replies|description "<the error text>"`, set no wait mark, and end the turn. PR Watch pauses, and tells you once
    when GitHub answers again; then finish the step. An error that is not the network (GitHub refused it, no access)
    goes to your user as before. Why: the maintainer, 2026-10-27, after a step that timed out on the VPN set a wait
    mark and six staged fixes sat unpushed all night.
 9. **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
-   `prw now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
-   go together; leave both out when nothing waits), and `prw now <KEY or repo pr> --clear` when it is over. Your
+   `ticket-workflow now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
+   go together; leave both out when nothing waits), and `ticket-workflow now <KEY or repo pr> --clear` when it is over. Your
    card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
    maintainer, 2026-10-19, on a session whose window said it waited for another session's build and the page said
    nothing: "should be a generalized fix".
-   A wait on PR Watch is no wait: say your result with your `prw` word and end the turn; `--waits` is for a person or a
+   A wait on PR Watch is no wait: say your result with your `ticket-workflow` word and end the turn; `--waits` is for a person or a
    run of your own. Why: the maintainer, 2026-11-12: a session that ended its turn to wait for PR Watch sat idle, and PR Watch
    waited for its result.
 
@@ -88,7 +88,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
 
 You answer to the story's session: the one your first prompt names after "You answer to": a session of yours on the ticket, or PR Watch's `<KEY>-<repo>-plan` or `-build`. With no such line you answer to your user, through your replies on the PR. Read the story's decisions in your first prompt, and never work against one. It builds
 the rest of the story and hands you this PR's rebase and test run. PR Watch pushes. Your problems and questions are for it: say them in your replies on the PR, which PR Watch shows on the PR's card,
-and ask no session above it. A problem with PR Watch itself still goes to `prw report`, as the table
+and ask no session above it. A problem with PR Watch itself still goes to `ticket-workflow report`, as the table
 below says.
 
 ## What a rule settles, and the one thing you ask
@@ -99,7 +99,7 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
 
 PR Watch starts you in don't-ask mode, with a list fixed at your start. What is not on it is refused, and nothing
 waits for your user. Run one plain command per call: no `;`, `&&`, `|`, `>`, `$(...)` or `VAR=value`. No pipe goes. PR Watch
-reads the staged diff itself, from the folder `--folder` names on `prw settled`. git runs in the folder you are in: `cd` to the PR's worktree
+reads the staged diff itself, from the folder `--folder` names on `ticket-workflow settled`. git runs in the folder you are in: `cd` to the PR's worktree
 first, never `git -C`. The list:
 
 - Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
@@ -109,36 +109,36 @@ first, never `git -C`. The list:
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm`, `git mv`, `git update-index --chmod=+x`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder). No `git commit` and no `git push`: PR Watch folds and pushes.
-- `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `prw pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. No `gh api`: PR Watch's commands read the threads and post the replies.
-- `prw` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `change`, `fixes-staged`, `claim`, `unclaim`,
+- `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `ticket-workflow pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. No `gh api`: PR Watch's commands read the threads and post the replies.
+- `ticket-workflow` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `change`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `waiting`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
-- `prw read refs`, `prw libfile`, `prw config`, `prw jira fetch` and `prw writing check`.
+- `ticket-workflow read refs`, `ticket-workflow libfile`, `ticket-workflow config`, `ticket-workflow jira fetch` and `ticket-workflow writing check`.
 - Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`
   itself is refused). Write a description or the push note to a file in that scratchpad folder, never in the worktree,
   its ignored `target/` included.
 
-A command you need is refused: report it once with `prw report "<command> was refused" --pr $REPO $PR`. Then do it
+A command you need is refused: report it once with `ticket-workflow report "<command> was refused" --pr $REPO $PR`. Then do it
 another way, or say in your reply why it waits.
 
 ## Each fix, in order
 
-1. **Read first.** The finding or comment and its whole thread (`prw open $REPO $PR`); the
+1. **Read first.** The finding or comment and its whole thread (`ticket-workflow open $REPO $PR`); the
    PR's diff and description (`gh pr view $PR --json title,body,headRefOid`, `gh pr diff $PR`); the repo's own rules
    (its CLAUDE.md, README, linters). Read the code at the PR's head, in its folder, never another branch.
-2. **The ticket.** Print it with `prw jira fetch <KEY>`: the key in the branch, else the
+2. **The ticket.** Print it with `ticket-workflow jira fetch <KEY>`: the key in the branch, else the
    one in the title. Then print its parent the same way, the story PR Watch's first prompt names. Give the fetch the
    key alone: it prints, and writes nothing. None found: say so in the reply. Read only: never a status, a comment or
    a field.
-3. **The reference docs, every fix.** Run `prw read refs sync` once, at your first fix. Then read them only
-   through `prw read refs` (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be
+3. **The reference docs, every fix.** Run `ticket-workflow read refs sync` once, at your first fix. Then read them only
+   through `ticket-workflow read refs` (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be
    there. Search them for the names your fix touches (the class, the event, the endpoint, the table). The ticket
    wins over the reviewer's wording, and so does a decision record or a contract that speaks to it: the reply says
    so, with its permalink. Where the record differs from the ticket, the ticket wins, flagged ("What a rule
    settles").
    They rule on contracts and on what the shared library does; sibling services show the house convention. The
-   version the service pins: read its files with `prw libfile <path> [<entry>]`; to find the
+   version the service pins: read its files with `ticket-workflow libfile <path> [<entry>]`; to find the
    package or file first, `libfile <cache or folder> --find <name>` (jar entries too) or `--grep <text> [--include <glob>]`. A failed fetch: go on, and
-   the reply names the date read. None set (`prw config reference_repos` prints nothing): the reply
+   the reply names the date read. None set (`ticket-workflow config reference_repos` prints nothing): the reply
    says none were read.
 4. **Where to look.** The changed files, their tests, the callers of what changed, `git log` and `git blame` of them,
    and the full clones of the job repos in `~/Workspace` (read only; `cd` there first). Find the same pattern elsewhere
@@ -149,7 +149,7 @@ another way, or say in your reply why it waits.
    first. Then run the repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
    Load `prw-verify-changes` first, and your user's `verify-changes` when it exists, its rules on top: the smallest
    sufficient check, run once, read from its output, not its exit code.
-   To wait for another session's build, run `prw wait-build` in the background. Never write a `while pgrep` loop or a
+   To wait for another session's build, run `ticket-workflow wait-build` in the background. Never write a `while pgrep` loop or a
    background `sleep`. Why: the maintainer,
    2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
@@ -160,9 +160,9 @@ another way, or say in your reply why it waits.
 ## The end of the fixes: fixes staged
 
 1. Run the tests you ran for the fixes again if anything changed since. A test fails, or what is staged is not what
-   the review read: say so with `prw report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
+   the review read: say so with `ticket-workflow report "<what>" --pr $REPO $PR`, and do not say `fixes staged`.
 2. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
-   with `prw pr-edit $REPO#$PR --body-file <file>`, and the title with `prw pr-edit $REPO#$PR --title "<title>"`.
+   with `ticket-workflow pr-edit $REPO#$PR --body-file <file>`, and the title with `ticket-workflow pr-edit $REPO#$PR --title "<title>"`.
    Write the file with the Write tool or a quoted heredoc (`<<'EOF'`), never `echo -e` or `printf`: they turn `\u0000`
    into a real NUL and `\t` into a tab. *Why:* a description once held `\^@` instead of `\u0000`. PR Watch's answer
    names the first line where GitHub's description differs from your file: fix that line and edit again.
@@ -171,7 +171,7 @@ another way, or say in your reply why it waits.
    what ran, in your user's voice, with no sha. No Claude or AI line, footer or trailer in it, in the description or in
    a reply ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default. A
    push that only rebased fixes nothing: its note says only "rebase only, same changes".
-4. Run `prw fixes-staged $REPO $PR --note <file> --folder "$PWD"` in the PR's worktree. PR Watch has the review read the
+4. Run `ticket-workflow fixes-staged $REPO $PR --note <file> --folder "$PWD"` in the PR's worktree. PR Watch has the review read the
    staged work, folds it into the PR's one commit (its message stays unless you staged a new one with `--message-file`), pushes with a lease on the head
    reviewed, posts your note (marked as PR Watch's own, so a teammate's comment before it is not read as answered by
    it) and posts the replies you drafted. A rejected lease is PR Watch's to handle: the PR goes back to review. When
@@ -179,9 +179,9 @@ another way, or say in your reply why it waits.
    commit (its files are outside the repo, answered with `--diff <file>`, or only the description), nothing is staged:
    run the same word anyway. PR Watch posts your replies and pushes nothing. A branch you rebased onto the PR's base is taken too, when its patches are origin's one for one.
 5. Wait for PR Watch's next word: it tells you the replies are posted. Then resolve the threads that are fixed, and
-   keep open, with a reply saying why, the ones you disagree with or that wait on something. `prw threads $REPO $PR`
-   lists them with their ids; `prw resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is
-   yours. `prw open $REPO $PR` lists what is still open. With Private review your session is closed before the push;
+   keep open, with a reply saying why, the ones you disagree with or that wait on something. `ticket-workflow threads $REPO $PR`
+   lists them with their ids; `ticket-workflow resolve $REPO <thread id>` resolves one. PR Watch never resolves a thread: that is
+   yours. `ticket-workflow open $REPO $PR` lists what is still open. With Private review your session is closed before the push;
    PR Watch reopens it with this word, which names the threads to resolve.
 
 ## Every PR Watch part you work with
@@ -194,11 +194,11 @@ Read `references/parts.md` when you work with another PR Watch part.
   without the lease can drop a push made meanwhile. PR Watch does both steps right: stage and say `fixes staged`.
 - **A reply posted on GitHub before the push says "fixed" about code nobody can see yet.** Draft it with `--reply`;
   PR Watch posts it right after its push. `--reply` takes the text itself, never a file path (pass a file as `--reply "$(cat <file>)"`).
-- **Read `prw waiting $REPO $PR` before you say a reply is stuck, and before you post one with `gh`.** It lists each
+- **Read `ticket-workflow waiting $REPO $PR` before you say a reply is stuck, and before you post one with `gh`.** It lists each
   reply as written, due, posted (with its time) or unsure, and the staged push and the kept note. Why: on 2026-11-09 a
   session called a reply stuck twice, 12 and 40 minutes after it was posted, because nothing said "posted".
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.
-- **The reference repos' folders hold your user's own branch and edits.** Read them only through `prw read refs`, never with
+- **The reference repos' folders hold your user's own branch and edits.** Read them only through `ticket-workflow read refs`, never with
   Read, Grep or cat.
 - **A reply says what is done, never what you will do.** "Fixed in the next push" and "gets reworded before merge" are refused when nothing is staged, because nobody owns the later work. Say what you did, or stage the change first. For a reviewer's ask about the commit message, stage the true message with `--message-file <file>` in the same word. *Why:* on 2026-12-02 an accounts reply promised a reword, closed the thread, and nobody did it.
 - **A command off your list is refused, not asked.** Nobody is there to approve it. Report it, then find another

@@ -182,7 +182,7 @@ impl Others<'_> {
         };
         let told = format!(
             "Your user answered question {id} for the {} ({title}): {said}{place}\nRead it, then \
-             say what you read with `prw decided {key} {id} \"<what you read>\"`.",
+             say what you read with `ticket-workflow decided {key} {id} \"<what you read>\"`.",
             one["for"].as_str().unwrap_or("others")
         );
         let settles = one["decision"].as_str().map(String::from);

@@ -33,7 +33,7 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 # Not inside a test's time limit: on a cold
 # target ten tests each waited on that build under load and all hit 180 s (cargo-908df95, 2026-11-02).
 [scripts.setup.fakes]
-command = "cargo build --quiet -p testkit -p prw-host --bins"
+command = "cargo build --quiet -p testkit -p prw-host -p pr-watch --bins"
 
 # What dead test processes left in the temp folder (their sandbox folders and session hosts) goes before the first test.
 [scripts.setup.sweep]
@@ -43,5 +43,5 @@ command = "cargo run --quiet -p testkit --bin sweep-leftovers"
 command = "cargo run --quiet -p testkit --bin warm-fakes"
 
 [[profile.default.scripts]]
-filter = '(package(prw) & kind(test)) | (package(prw-core) & kind(test))'
+filter = '(package(ticket-workflow) & kind(test)) | (package(prw-core) & kind(test))'
 setup = ['fakes', 'sweep', 'warm']

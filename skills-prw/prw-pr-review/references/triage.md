@@ -24,7 +24,7 @@ triage notes". So:
 - A no to the merge question (§4, "The merge question") is an open ask. It leads the note, with what must happen first
   and who does it.
 - **A merge order is no ask.** When the PR must merge only after another ticket is deployed, the note gets one line,
-  "Merge after ABC-12.", and you run `prw merge-after <repo> <pr> ABC-12` once. The card shows it until that ticket
+  "Merge after ABC-12.", and you run `pr-watch merge-after <repo> <pr> ABC-12` once. The card shows it until that ticket
   is deployed; it holds neither the approval nor Merge. The merge question decides the verdict: a merge before the
   deploy that fails loud, or that a revert undoes, does not stop the approval. Why: on 2026-11-19 a clean PR ended
   with a comment for its merge order alone, and nothing on its card said why.
@@ -91,4 +91,4 @@ drop it and let the thread carry it.
 
 The note lists what is open under the same two heads as the record, **Spec** and **Standards**.
 A check with nothing open has no head.
-Another reviewer's open question goes under **Other reviewers**, by its link from `prw review threads`. It is theirs and holds no approval, but the note's first line then has no "Nothing outstanding.". A line whose linked threads are all resolved is left out.
+Another reviewer's open question goes under **Other reviewers**, by its link from `pr-watch review threads`. It is theirs and holds no approval, but the note's first line then has no "Nothing outstanding.". A line whose linked threads are all resolved is left out.

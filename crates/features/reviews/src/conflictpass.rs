@@ -109,7 +109,7 @@ impl<'a> ConflictPass<'a> {
         Self::kind().running(ctx, &key)?;
         let picture = ctx.picture(&key)?;
         let stop = format!(
-        "PR {number} has no conflict with main now: stop with `prw review conflict-end {} {number} --none`.\n",
+        "PR {number} has no conflict with main now: stop with `pr-watch review conflict-end {} {number} --none`.\n",
         repo.name
     );
         if !picture.main_diff.conflicts {

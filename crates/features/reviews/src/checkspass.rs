@@ -50,7 +50,7 @@ impl ChecksPass {
         let rows = &picture.checks.rows;
         if rows.is_empty() {
             return Ok(format!(
-            "PR {number} has no failing required check now: stop with `prw review checks-end {} {number} --none`.\n",
+            "PR {number} has no failing required check now: stop with `pr-watch review checks-end {} {number} --none`.\n",
             repo.name
         ));
         }

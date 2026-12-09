@@ -33,7 +33,9 @@ members = [
     "crates/features/updates",
     "crates/features/usage",
     "crates/features/writing",
-    "crates/prw",
+    "crates/cli",
+    "crates/pr-watch",
+    "crates/ticket-workflow",
     "crates/testkit",
     "crates/ui",
     "crates/window",
@@ -108,6 +110,7 @@ prw-adapters = { path = "crates/adapters" }
 prw-activity = { path = "crates/features/activity" }
 prw-cards = { path = "crates/features/cards" }
 prw-chat = { path = "crates/features/chat" }
+prw-cli = { path = "crates/cli" }
 prw-core = { path = "crates/core" }
 prw-errors = { path = "crates/features/errors" }
 prw-firstrun = { path = "crates/features/firstrun" }

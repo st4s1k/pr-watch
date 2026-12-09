@@ -85,7 +85,7 @@ impl RefsChange {
                     .collect();
                 if !files.is_empty() {
                     found.push(format!(
-                        "prw read refs diff {name} {commit} -- {}",
+                        "pr-watch read refs diff {name} {commit} -- {}",
                         files.join(" ")
                     ));
                 }

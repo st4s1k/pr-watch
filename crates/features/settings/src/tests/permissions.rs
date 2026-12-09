@@ -21,3 +21,19 @@ fn what_add_answered_is_told_in_a_line() {
         "Not added: x"
     );
 }
+
+#[test]
+fn the_rules_allow_both_tools_whichever_program_asks() {
+    let wanted: Vec<String> = [
+        prw_core::session::Tool::PrWatch,
+        prw_core::session::Tool::TicketWorkflow,
+    ]
+    .into_iter()
+    .map(|tool| {
+        let program = prw_core::session::start::tool(tool).unwrap();
+        format!("\"Bash({}:*)\"", program.to_string_lossy())
+    })
+    .collect();
+
+    assert_eq!(Permissions::rules(), wanted);
+}

@@ -4688,6 +4688,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "pr-watch"
+version = "0.1.0"
+dependencies = [
+ "prw-action",
+ "prw-cli",
+ "prw-core",
+ "prw-errors",
+ "prw-guard",
+ "prw-pr",
+ "prw-reviews",
+ "prw-sessions",
+ "prw-store",
+ "prw-types",
+ "serde_json",
+ "testkit",
+]
+
+[[package]]
 name = "predicates"
 version = "3.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4808,56 +4826,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "prw"
-version = "0.1.0"
-dependencies = [
- "num-traits",
- "portable-pty",
- "prw-action",
- "prw-activity",
- "prw-adapters",
- "prw-cards",
- "prw-chat",
- "prw-core",
- "prw-dev",
- "prw-errors",
- "prw-firstrun",
- "prw-fix",
- "prw-guard",
- "prw-health",
- "prw-install",
- "prw-jira",
- "prw-libfile",
- "prw-merge",
- "prw-newticket",
- "prw-pr",
- "prw-push",
- "prw-reads",
- "prw-rebase",
- "prw-reviews",
- "prw-serve",
- "prw-sessions",
- "prw-settings",
- "prw-store",
- "prw-switch",
- "prw-tickets",
- "prw-types",
- "prw-updates",
- "prw-window",
- "prw-writing",
- "regex",
- "rusqlite",
- "serde_json",
- "sha2",
- "stateright",
- "testkit",
- "tracing",
- "vt100",
- "winresource",
- "zip",
-]
-
-[[package]]
 name = "prw-action"
 version = "0.1.0"
 dependencies = [
@@ -4938,6 +4906,27 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "prw-cli"
+version = "0.1.0"
+dependencies = [
+ "prw-action",
+ "prw-adapters",
+ "prw-core",
+ "prw-errors",
+ "prw-guard",
+ "prw-jira",
+ "prw-libfile",
+ "prw-pr",
+ "prw-reads",
+ "prw-sessions",
+ "prw-settings",
+ "prw-store",
+ "prw-types",
+ "prw-writing",
+ "serde_json",
 ]
 
 [[package]]
@@ -6876,6 +6865,55 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1ad99c4c6d32803332c548b1af0540b357b3f5fc0be8f6c6bfe8b2e6ae784070"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "ticket-workflow"
+version = "0.1.0"
+dependencies = [
+ "num-traits",
+ "portable-pty",
+ "prw-action",
+ "prw-activity",
+ "prw-adapters",
+ "prw-cards",
+ "prw-chat",
+ "prw-cli",
+ "prw-core",
+ "prw-dev",
+ "prw-errors",
+ "prw-firstrun",
+ "prw-fix",
+ "prw-guard",
+ "prw-health",
+ "prw-install",
+ "prw-jira",
+ "prw-merge",
+ "prw-newticket",
+ "prw-pr",
+ "prw-push",
+ "prw-reads",
+ "prw-rebase",
+ "prw-reviews",
+ "prw-serve",
+ "prw-sessions",
+ "prw-settings",
+ "prw-store",
+ "prw-switch",
+ "prw-tickets",
+ "prw-types",
+ "prw-updates",
+ "prw-window",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "sha2",
+ "stateright",
+ "testkit",
+ "tracing",
+ "vt100",
+ "winresource",
+ "zip",
 ]
 
 [[package]]

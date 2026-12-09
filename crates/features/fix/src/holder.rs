@@ -23,7 +23,7 @@ use crate::nudge::{Nudge, NUDGED};
 const WAIT: i64 = 10 * 60;
 pub const TOLD: &str = once::TOLD;
 pub const SINCE: &str = autofix::HELD_SINCE;
-const COMMANDS: &str = ", one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
+const COMMANDS: &str = ", one command each: `ticket-workflow ack`, or `ticket-workflow settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).";
 
 pub struct Held<'a> {
     pub conn: &'a Connection,

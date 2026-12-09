@@ -284,7 +284,10 @@ fn chat_launch_has_no_guard_only_prw_allow_and_bypass_mode() {
         chat["hooks"]["PreToolUse"].is_null(),
         "a chat has no guard hook"
     );
-    assert_eq!(chat["permissions"]["allow"], json!(["Bash(prw:*)"]));
+    assert_eq!(
+        chat["permissions"]["allow"],
+        json!(["Bash(pr-watch:*)", "Bash(ticket-workflow:*)"])
+    );
     assert!(chat["attribution"].is_null() && chat["promptSuggestionEnabled"].is_null());
     let chat_cmd = Cli::Claude.command(&Launch {
         program: "/bin/claude".into(),

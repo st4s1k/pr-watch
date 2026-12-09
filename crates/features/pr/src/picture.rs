@@ -247,7 +247,7 @@ impl Thread {
         let newest = self.newest();
         let last = self.comments.iter().find(|say| say.id == newest);
         format!(
-            "{} commented at {} and you have not read it: run `prw open`, then `prw ack` for {}",
+            "{} commented at {} and you have not read it: run `ticket-workflow open`, then `ticket-workflow ack` for {}",
             last.map_or("a teammate", Say::who),
             last.map_or("", |say| say.at.as_str()),
             self.id

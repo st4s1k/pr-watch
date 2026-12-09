@@ -42,7 +42,7 @@ impl Nudge {
             [] => (String::new(), "wait"),
         };
         format!(
-            "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `prw ack`, or `prw settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).",
+            "PR Watch: {items} {verb} for your answer since {} (UTC). Answer now, one command each: `ticket-workflow ack`, or `ticket-workflow settled <repo> <pr> <id> <outcome>` (fixed, no-code, no-change, not-mine).",
             &stamp(told)[11..16]
         )
     }

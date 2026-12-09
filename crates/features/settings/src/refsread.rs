@@ -93,14 +93,14 @@ impl<'a> RefRead<'a> {
         if let Some(error) = record["error"].as_str() {
             eprintln!("note: {who}: {error}; {reading}");
         } else if record["fetchedAt"].is_null() {
-            eprintln!("note: {who}: never fetched here; {reading} as the folder has it (prw read refs sync fetches it)");
+            eprintln!("note: {who}: never fetched here; {reading} as the folder has it (ticket-workflow read refs sync fetches it)");
         } else if record["fetchedAt"]
             .as_str()
             .and_then(clock::parse)
             .is_some_and(|then| now - then > OLD)
         {
             eprintln!(
-                "note: {who}: {}; prw read refs sync reads the latest main",
+                "note: {who}: {}; ticket-workflow read refs sync reads the latest main",
                 line(&record, now)
             );
         }

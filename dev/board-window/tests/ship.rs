@@ -22,10 +22,10 @@ use std::time::Duration;
 const SHA: &str = "abc1234def";
 const TITLE: &str = "First item.";
 const RUST_FILE: &str = "crates/prw/src/lib.rs";
-const GUARD_PRW: &str = "nextest run --no-fail-fast -p prw -E test(/^code::/)";
+const GUARD_PRW: &str = "nextest run --no-fail-fast -p ticket-workflow -E test(/^code::/)";
 const GUARD_RULES: &str =
     "nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E test(/^rules::/)";
-const APP_TEST: &str = "nextest run --no-fail-fast -E not ((package(=prw) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))";
+const APP_TEST: &str = "nextest run --no-fail-fast -E not ((package(=ticket-workflow) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))";
 
 fn lane(name: &str) -> Lane {
     Lane::of(name, "", "", "")
@@ -1137,7 +1137,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
-        "clippy -p prw-window -p prw --all-targets --features dev --message-format=json",
+        "clippy -p prw-window -p ticket-workflow --all-targets --features dev --message-format=json",
         GUARD_PRW,
         GUARD_RULES,
         APP_TEST,
@@ -1298,7 +1298,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
-        "clippy -p prw-window -p prw --all-targets --features dev --message-format=json",
+        "clippy -p prw-window -p ticket-workflow --all-targets --features dev --message-format=json",
         GUARD_PRW,
         GUARD_RULES,
         APP_TEST,
@@ -1810,7 +1810,7 @@ const QUICK_CARGO: &str = r#"#!/bin/sh
 echo "$*" >> "${0%/*}/calls.txt"
 case "$*" in
   clippy*) echo "error: could not compile"; exit 101 ;;
-  "nextest run --no-fail-fast -p prw -E"*|"nextest run --no-fail-fast --test-threads"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
+  "nextest run --no-fail-fast -p ticket-workflow -E"*|"nextest run --no-fail-fast --test-threads"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
 esac
 echo ok
 "#;
@@ -1862,7 +1862,7 @@ fn a_clippy_and_guard_failure_are_both_named_and_no_slow_suite_runs() {
 
 const FLAKY_GUARD_CARGO: &str = r#"#!/bin/sh
 case "$*" in
-  "nextest run --no-fail-fast -p prw -E"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
+  "nextest run --no-fail-fast -p ticket-workflow -E"*) echo "        FAIL [   0.9s] ( 3/9) prw::testsuite code::one"; exit 100 ;;
 esac
 echo ok
 "#;

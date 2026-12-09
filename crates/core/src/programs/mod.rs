@@ -7,6 +7,7 @@ use std::process::Child;
 use std::time::Duration;
 
 use crate::process::Failed;
+use crate::session::Tool;
 use crate::ProgramsError;
 
 pub use fix::*;
@@ -36,6 +37,6 @@ pub trait Programs: Send + Sync {
         env: &[(String, String)],
     ) -> io::Result<Child>;
     fn docker_prune(&self, env: &[(String, String)]) -> Result<String, Failed>;
-    fn prw(&self, args: &[String]) -> io::Result<Child>;
+    fn prw(&self, tool: Tool, args: &[String]) -> io::Result<Child>;
     fn ps(&self, args: &[String]) -> Result<String, Failed>;
 }

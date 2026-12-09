@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cuts a release of this repo. Installs update to releases only (prw update), never to a branch head.
+# Cuts a release of this repo. Installs update to releases only (ticket-workflow update), never to a branch head.
 #   bin/release.sh vX.Y.Z                 check, then release
 #   bin/release.sh vX.Y.Z --dry-run       every check (the tests and the DMG build too), then what it would do;
 #                                         changes nothing
@@ -20,7 +20,7 @@
 # it. So a release always has its DMG, also where GitHub Actions has no macOS runner
 # (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
 # fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
-# or publish also goes to the dashboard's Errors panel (`prw report`), with what to do. While GitHub is not reachable
+# or publish also goes to the dashboard's Errors panel (`ticket-workflow report`), with what to do. While GitHub is not reachable
 # (a `git ls-remote` of the remote fails; RELEASE_REACH is another probe), a create, an upload or a publish that fails
 # is tried again every minute (RELEASE_WAIT seconds), with no limit, as the runner's push.
 # PR_WATCH_LOCAL_REMOTES_ONLY=1 refuses a remote that is not a local folder (the test sandbox).
@@ -45,7 +45,8 @@ done
 say()  { echo "• $*"; }
 fail() { echo "✗ $*" >&2; exit 1; }
 report() {   # a release or DMG step that failed also goes to the dashboard's Errors panel: <what failed> <fix> [<log file>]
-  local prw=${PRW:-"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/prw"}
+  local prw=${PRW:-"/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow"}
+  [ -x "$prw" ] || prw=bin/ticket-workflow
   [ -x "$prw" ] || prw=bin/prw
   [ -x "$prw" ] || return 0
   "$prw" report "Release $VERSION: $1" --detail "$2${3:+ (log: $3)}" > /dev/null 2>&1 || true
@@ -155,7 +156,7 @@ gh auth status --hostname "$host" >/dev/null 2>&1 \
 say "gh is logged in to $host"
 if [ $DMG = 1 ]; then
   command -v cargo > /dev/null || [ -x "${CARGO:-$HOME/.cargo/bin/cargo}" ] \
-    || fail "no cargo to build the desktop app's bin/prw: install Rust from https://rustup.rs (or --no-dmg)"
+    || fail "no cargo to build the desktop app's binaries: install Rust from https://rustup.rs (or --no-dmg)"
 fi
 DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
 trap 'rm -f "$NOTES"; rm -rf "$DIST"' EXIT
@@ -173,7 +174,8 @@ then run bin/release.sh again; or release with --no-dmg." "$DIST/build-dev.log"
     return 1
   }
   local f                                          # a release no updater can take is never cut
-  for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.dmg.sha256" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" "prw-$VERSION" \
+  for f in "PR-Watch-$VERSION.dmg" "PR-Watch-$VERSION.dmg.sha256" "PR-Watch-$VERSION.zip" "PR-Watch-$VERSION.zip.sha256" \
+           "pr-watch-$VERSION" "pr-watch-$VERSION.sha256" "ticket-workflow-$VERSION" "ticket-workflow-$VERSION.sha256" \
            "PR-Watch-Dev-$VERSION.dmg" "PR-Watch-Dev-$VERSION.dmg.sha256" "PR-Watch-Dev-$VERSION.zip" "PR-Watch-Dev-$VERSION.zip.sha256"; do
     [ -s "$DIST/$f" ] || { echo "the build made no $f, which the updater looks for" >&2; return 1; }
   done
@@ -204,7 +206,7 @@ if [ $DRY = 1 ]; then
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMGs from it"), push the commit and the tag to $upstream"
   echo "  run gh release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
-  [ $DMG = 0 ] || echo "  attach the DMGs ($(basename "$dmg"), $(basename "$dev_dmg")), zips, bin/prw (prw-$VERSION) and their .sha256 (gh release upload), then publish it (gh release edit)"
+  [ $DMG = 0 ] || echo "  attach the DMGs ($(basename "$dmg"), $(basename "$dev_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (gh release upload), then publish it (gh release edit)"
   exit 0
 fi
 BASE=$(git rev-parse HEAD)
@@ -236,9 +238,13 @@ push_release() {
 if [ $DMG = 1 ]; then
   dmg=$(build) || take_back "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
   dev_dmg="$DIST/PR-Watch-Dev-$VERSION.dmg"
-  prw="$DIST/prw-$VERSION"
-  symbols=(); [ ! -s "$prw.dSYM.zip" ] || symbols=("$prw.dSYM.zip")   # prw's symbols, for a `sample` of the installed app
-  say "built $(basename "$dmg"), $(basename "$dev_dmg") and $(basename "$prw")"
+  pr_watch="$DIST/pr-watch-$VERSION"
+  ticket_wf="$DIST/ticket-workflow-$VERSION"
+  symbols=()
+  for s in "$pr_watch.dSYM.zip" "$ticket_wf.dSYM.zip"; do
+    [ ! -s "$s" ] || symbols+=("$s")
+  done
+  say "built $(basename "$dmg"), $(basename "$dev_dmg"), $(basename "$pr_watch") and $(basename "$ticket_wf")"
 fi
 push_release \
   || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"
@@ -265,7 +271,7 @@ create_release() {   # a later try that finds the release: the first call reache
 through_outage create_release || {
   attach="" beta=""                                # app installs see it only with its DMG
   [ $DMG = 0 ] || attach="
-  gh release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $prw $prw.sha256 $dev_dmg $dev_dmg.sha256 ${dev_dmg%.dmg}.zip ${dev_dmg%.dmg}.zip.sha256"
+  gh release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $pr_watch $pr_watch.sha256 $ticket_wf $ticket_wf.sha256 $dev_dmg $dev_dmg.sha256 ${dev_dmg%.dmg}.zip ${dev_dmg%.dmg}.zip.sha256"
   [ $PRE = 0 ] || beta=" --prerelease"             # by hand too: a beta, or every install takes it untested
   report "gh release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
 its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
@@ -274,16 +280,16 @@ its DMG"), and so do git checkouts that read the release list. Make it by hand w
 }
 if [ $DMG = 1 ]; then
   through_outage gh release upload "$VERSION" --clobber \
-    "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$prw" "$prw.sha256" \
-    "$dev_dmg" "$dev_dmg.sha256" "${dev_dmg%.dmg}.zip" "${dev_dmg%.dmg}.zip.sha256" \
+    "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$pr_watch" "$pr_watch.sha256" \
+    "$ticket_wf" "$ticket_wf.sha256" "$dev_dmg" "$dev_dmg.sha256" "${dev_dmg%.dmg}.zip" "${dev_dmg%.dmg}.zip.sha256" \
     ${symbols[@]+"${symbols[@]}"} || {   # --clobber: a failed try's files
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
-  bin/build-app.sh --version $VERSION && bin/build-app.sh --dev --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/prw-$VERSION dist/prw-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
+  bin/build-app.sh --version $VERSION && bin/build-app.sh --dev --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
   gh release edit $VERSION --draft=false"
   }
-  say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$prw"), $(basename "$dev_dmg"), $(basename "${dev_dmg%.dmg}.zip") and their .sha256"
+  say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$pr_watch"), $(basename "$ticket_wf"), $(basename "$dev_dmg"), $(basename "${dev_dmg%.dmg}.zip") and their .sha256"
   through_outage gh release edit "$VERSION" --draft=false > /dev/null || {
     report "it is still a draft" "Publish it by hand: gh release edit $VERSION --draft=false"
     fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"

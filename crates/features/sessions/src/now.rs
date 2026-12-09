@@ -6,7 +6,7 @@ use prw_core::cli::Cli;
 
 use crate::record::Record;
 
-pub const SAY: &str = "Say what you wait for before you stop: prw now <KEY or repo pr> \"<what you do>\" --waits \"<what>\" --on \"<who>\". A run of yours is still going, and PR Watch shows your line on the card.";
+pub const SAY: &str = "Say what you wait for before you stop: ticket-workflow now <KEY or repo pr> \"<what you do>\" --waits \"<what>\" --on \"<who>\". A run of yours is still going, and PR Watch shows your line on the card.";
 
 pub struct Transcript<'a> {
     cli: Cli,

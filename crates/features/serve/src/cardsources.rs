@@ -1,6 +1,7 @@
 use prw_chat::card::Card;
 use prw_chat::members::Members;
 use prw_core::log::ACTIONS;
+use prw_core::session::Tool;
 use prw_reads::cardparts::CardParts;
 use prw_reads::github::GitHubRead;
 use prw_reads::jira::JiraRead;
@@ -46,6 +47,7 @@ impl CardParts for CardSources<'_> {
             reads: self.parts.host_or(),
             branches: self.parts.host_or(),
             git: self.parts.git_or(),
+            tool: Tool::TicketWorkflow,
         }
         .facts(&pr.number().to_string())
     }

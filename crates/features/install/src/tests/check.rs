@@ -128,7 +128,10 @@ fn the_report_names_a_signed_out_account_with_no_gh_fix() {
     assert!(missing);
     assert!(report.contains("Not signed in to github.com\n"), "{report}");
     assert!(!report.contains("gh auth login"), "{report}");
-    assert!(report.contains("fix: prw install\n"), "{report}");
+    assert!(
+        report.contains("fix: ticket-workflow install\n"),
+        "{report}"
+    );
 }
 
 #[test]

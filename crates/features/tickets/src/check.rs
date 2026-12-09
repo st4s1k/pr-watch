@@ -100,7 +100,7 @@ impl Check<'_> {
                 return JiraStep::skipped(if why.starts_with("no Jira site") {
                     "not set up"
                 } else {
-                    "no Jira login: run `prw jira login`"
+                    "no Jira login: run `ticket-workflow jira login`"
                 })
             }
             Err(fail) => return self.failed_read(conn, &fail, began),

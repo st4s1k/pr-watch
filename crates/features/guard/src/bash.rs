@@ -9,7 +9,7 @@ use crate::scripts::Scripts;
 use crate::shell::Words;
 use crate::tools::ToolCall;
 use crate::Error;
-use prw_core::session::Kind;
+use prw_core::session::{Kind, Tool};
 
 pub(crate) struct BashCall<'a> {
     pub(crate) call: &'a ToolCall<'a>,
@@ -31,8 +31,9 @@ impl BashCall<'_> {
             _ => String::new(),
         };
         format!(
-            "{program} is not one of this session's commands.{instead} Use `prw` with the words of your list, {git}, `gh` reads \
+            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, `gh` reads \
              ({}), grep, rg, find, ls, cat, pwd, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize or kustomize build (one flag: --load-restrictor LoadRestrictionsNone), rm of a file git tracks in a plan session, javap{}.",
+            self.call.limits.kind.binary(),
             spec.gh.join(", "),
             if spec.builds {
                 " and the repo's own build and test commands"
@@ -49,7 +50,8 @@ impl BashCall<'_> {
             return Ok(Pass::Plain);
         };
         let name = program.rsplit(['/', '\\']).next().unwrap_or(program);
-        if name.strip_suffix(".exe").unwrap_or(name) == "prw" {
+        let base = name.strip_suffix(".exe").unwrap_or(name);
+        if base == limits.kind.binary() {
             return PrwCall {
                 program,
                 args,
@@ -57,6 +59,13 @@ impl BashCall<'_> {
             }
             .check()
             .map(|()| Pass::Plain);
+        }
+        if Tool::parse(base).is_some() || base == "prw" {
+            return Err(Error::Refused(format!(
+                "run `{}`, not `{base}`, in a {} session",
+                limits.kind.binary(),
+                limits.kind.word()
+            )));
         }
         let scripts = Scripts(call);
         if program.contains('/') && !builds::own_script(program) {

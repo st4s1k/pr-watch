@@ -167,7 +167,7 @@ impl Address<'_> {
         let (path, query) = address.split_once('?').unwrap_or((address, ""));
         if !ADDRESSES.iter().any(|(known, _)| *known == path) {
             return Err(usage(format!(
-                "{path} is not an address a chat reads; `prw read list` names them"
+                "{path} is not an address a chat reads; `ticket-workflow read list` names them"
             )));
         }
         if !query

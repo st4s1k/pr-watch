@@ -36,33 +36,33 @@ const STEP: &str = "step";
 pub const PR_MOVES: &[(&str, &str)] = &[
     (
         "note",
-        "`prw watch note <key> \"<why>\"`: leave it, it ends by itself",
+        "`ticket-workflow watch note <key> \"<why>\"`: leave it, it ends by itself",
     ),
     (
         "unblock",
-        "`prw watch unblock <key>`: close the PR Watch session that holds its folder",
+        "`ticket-workflow watch unblock <key>`: close the PR Watch session that holds its folder",
     ),
     (
         "give-up-rebase",
-        "`prw watch give-up-rebase <key>`: give up a rebase left stopped in its folder",
+        "`ticket-workflow watch give-up-rebase <key>`: give up a rebase left stopped in its folder",
     ),
     (
         "review",
-        "`prw watch review <key>`: one more review pass, for a finding nobody can close",
+        "`ticket-workflow watch review <key>`: one more review pass, for a finding nobody can close",
     ),
     (
         "your-call",
-        "`prw watch your-call <key> \"<why>\"`: send it to Your call, when none fits",
+        "`ticket-workflow watch your-call <key> \"<why>\"`: send it to Your call, when none fits",
     ),
 ];
 pub const STEP_MOVES: &[(&str, &str)] = &[
     (
         "note",
-        "`prw watch note <key> \"<why>\"`: leave it, it ends by itself",
+        "`ticket-workflow watch note <key> \"<why>\"`: leave it, it ends by itself",
     ),
     (
         "your-call",
-        "`prw watch your-call <key> \"<why>\"`: send it to Your call, when none fits",
+        "`ticket-workflow watch your-call <key> \"<why>\"`: send it to Your call, when none fits",
     ),
 ];
 
@@ -318,7 +318,7 @@ impl Judge<'_> {
     fn prompt_key(look: &KeyLook) -> String {
         let moves = look.moves();
         format!(
-            "The key {key} has sat in {state} past its limit, and the read of the world did not move it: {found}. Run `prw watch log {key}`, then ask for exactly one move: {moves}.",
+            "The key {key} has sat in {state} past its limit, and the read of the world did not move it: {found}. Run `ticket-workflow watch log {key}`, then ask for exactly one move: {moves}.",
             key = look.key,
             state = look.state,
             found = look.found,
@@ -328,7 +328,7 @@ impl Judge<'_> {
 
     fn prompt(session: &Record, sign: Sign) -> String {
         format!(
-            "The session {id} ({kind}) shows a sign: {says}. Run `prw watch log {id}`, then ask for exactly one move: `prw watch note {id} \"<why>\"` to leave it, `tell`, `resume` or `close`.",
+            "The session {id} ({kind}) shows a sign: {says}. Run `ticket-workflow watch log {id}`, then ask for exactly one move: `ticket-workflow watch note {id} \"<why>\"` to leave it, `tell`, `resume` or `close`.",
             id = session.id,
             kind = session.kind,
             says = sign.says(),

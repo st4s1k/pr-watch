@@ -1,5 +1,31 @@
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Tool {
+    PrWatch,
+    TicketWorkflow,
+}
+
+impl Tool {
+    pub fn binary(self) -> &'static str {
+        match self {
+            Tool::PrWatch => "pr-watch",
+            Tool::TicketWorkflow => "ticket-workflow",
+        }
+    }
+
+    pub fn parse(name: &str) -> Option<Tool> {
+        let base = name.strip_suffix(".exe").unwrap_or(name);
+        if base == "pr-watch" {
+            Some(Tool::PrWatch)
+        } else if base == "ticket-workflow" {
+            Some(Tool::TicketWorkflow)
+        } else {
+            None
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Kind {
     #[default]
@@ -77,6 +103,25 @@ impl Kind {
 
     pub fn on_ticket(self) -> bool {
         matches!(self, Kind::Plan | Kind::Build | Kind::Local)
+    }
+
+    pub fn tool(self) -> Tool {
+        match self {
+            Kind::Review => Tool::PrWatch,
+            Kind::Fix
+            | Kind::Conflict
+            | Kind::Check
+            | Kind::Plan
+            | Kind::Build
+            | Kind::Local
+            | Kind::Chat
+            | Kind::Watch
+            | Kind::Mine => Tool::TicketWorkflow,
+        }
+    }
+
+    pub fn binary(self) -> &'static str {
+        self.tool().binary()
     }
 
     pub fn model_row(self) -> &'static str {

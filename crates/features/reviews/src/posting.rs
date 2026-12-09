@@ -40,7 +40,7 @@ impl Posting<'_> {
         Some(format!(
             "{pr}: nothing posted. Write each comment's text, file and line into the ticket's WORK.md first; the \
              next pass cannot read this folder. The PR moved from {short_old} to {short_new} during this pass, and GitHub takes no \
-             comments at {short_old}. End this pass with `prw review end-pass {name} {number} --head {head} \
+             comments at {short_old}. End this pass with `pr-watch review end-pass {name} {number} --head {head} \
              --no-mark`. The next pass reviews {short_new}."
         ))
     }

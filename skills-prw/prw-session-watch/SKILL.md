@@ -17,13 +17,13 @@ the move.
 
 ## The job for a session
 
-1. Run `prw watch log <session>`. It prints the watch log (a line every 10 minutes) and the session's last 20 calls.
+1. Run `ticket-workflow watch log <session>`. It prints the watch log (a line every 10 minutes) and the session's last 20 calls.
 2. Decide from that, not from the sign alone. Then run exactly one of these, with one line of why:
-   - `prw watch note <session> "<why>"`: it is fine or will end by itself (a long build, a slow answer). Leave it.
-   - `prw watch tell <session> "<text>"`: it can go on if told one thing: the next step, or what to stop doing.
-   - `prw watch resume <session>`: it is stuck in its window and a fresh start in the same conversation may free it.
+   - `ticket-workflow watch note <session> "<why>"`: it is fine or will end by itself (a long build, a slow answer). Leave it.
+   - `ticket-workflow watch tell <session> "<text>"`: it can go on if told one thing: the next step, or what to stop doing.
+   - `ticket-workflow watch resume <session>`: it is stuck in its window and a fresh start in the same conversation may free it.
      PR Watch closes it and starts it again, once; a second time it goes to Your call.
-   - `prw watch close <session> "<why>"`: nothing you can say helps; it needs your user (Your call). PR Watch ends it and
+   - `ticket-workflow watch close <session> "<why>"`: nothing you can say helps; it needs your user (Your call). PR Watch ends it and
      sends its PR or ticket to Your call.
 3. Stop. Your session ends after the move.
 
@@ -34,16 +34,16 @@ say its result and end.
 
 ## The job for a key
 
-1. Run `prw watch log <key>`. It prints the key's state, its last moves, what the read of the world found and the moves
+1. Run `ticket-workflow watch log <key>`. It prints the key's state, its last moves, what the read of the world found and the moves
    you may ask for.
 2. Decide from that. Then run exactly one of these, with one line of why where it asks for one:
-   - `prw watch unblock <key>`: a PR Watch session (fix, conflict or check) sits in the PR's folder and its job is not
+   - `ticket-workflow watch unblock <key>`: a PR Watch session (fix, conflict or check) sits in the PR's folder and its job is not
      this state. PR Watch closes it. Your user's own session is never closed.
-   - `prw watch give-up-rebase <key>`: a rebase is left stopped in the PR's folder and nothing works there. PR Watch
+   - `ticket-workflow watch give-up-rebase <key>`: a rebase is left stopped in the PR's folder and nothing works there. PR Watch
      gives it up.
-   - `prw watch review <key>`: a finding nobody can close keeps the PR in Fixing. PR Watch asks for one more review pass.
-   - `prw watch your-call <key> "<why>"`: none of these fits. The card goes to Your call, with your why.
-   - `prw watch note <key> "<why>"`: only when the key ends by itself (a check that still runs, a slow merge).
+   - `ticket-workflow watch review <key>`: a finding nobody can close keeps the PR in Fixing. PR Watch asks for one more review pass.
+   - `ticket-workflow watch your-call <key> "<why>"`: none of these fits. The card goes to Your call, with your why.
+   - `ticket-workflow watch note <key> "<why>"`: only when the key ends by itself (a check that still runs, a slow merge).
 3. Stop. Your session ends after the move. A move that fails says why; then pick `your-call`.
 
 ## Gotchas

@@ -32,7 +32,7 @@ impl Told<'_> {
         let text = format!(
             "{key} conflicts with {base} at {tip}. Your session holds it, so PR Watch starts no rebase. Rebase \
              `{branch}` onto origin/{base}, solve each file, run the tests, `git add` your fixes, then run \
-             `prw fixes-staged {repo} {number} --folder <your folder>`. PR Watch pushes it with a lease on \
+             `ticket-workflow fixes-staged {repo} {number} --folder <your folder>`. PR Watch pushes it with a lease on \
              origin's head."
         );
         let said = format!("told of the conflict with {base} {tip}");

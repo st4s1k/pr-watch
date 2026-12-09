@@ -223,6 +223,16 @@ impl Claims<'_> {
     pub fn by(&self, key: &TicketKey) -> Option<String> {
         Some(self.kept(&self.holder(key)?)?.name().to_string())
     }
+
+    pub fn children(&self, story: &str) -> Vec<String> {
+        let Some(data) = self.read() else {
+            return Vec::new();
+        };
+        rows(&data)
+            .filter(|row| row["parent"]["key"] == story)
+            .filter_map(|row| row["key"].as_str().map(String::from))
+            .collect()
+    }
 }
 
 #[cfg(test)]

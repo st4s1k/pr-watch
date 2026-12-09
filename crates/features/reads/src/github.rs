@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::session::Tool;
 use prw_store::checkouts::Checkouts;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
@@ -16,6 +17,7 @@ pub struct GitHubRead<'a> {
     pub reads: Result<&'a dyn GitHost, &'a str>,
     pub branches: Result<&'a dyn GitHost, &'a str>,
     pub git: Result<&'a dyn Git, &'a str>,
+    pub tool: Tool,
 }
 
 impl<'a> GitHubRead<'a> {
@@ -52,6 +54,7 @@ impl<'a> GitHubRead<'a> {
             name: self.name,
             repo: &repo,
             reads,
+            tool: self.tool,
         })
     }
 
@@ -104,6 +107,7 @@ impl<'a> GitHubRead<'a> {
                 reads: Err(""),
                 branches,
                 git: Err(""),
+                tool: Tool::TicketWorkflow,
             }
             .repo()?]
         };

@@ -70,7 +70,7 @@ fn a_head_ahead_of_the_last_review_reads_the_range_of_the_pr() {
     });
     assert_eq!(
         lines[1],
-        "range: `prw read pr orders 192 range 9ef10c3 abe13d0` (what changed since the last review)"
+        "range: `pr-watch read pr orders 192 range 9ef10c3 abe13d0` (what changed since the last review)"
     );
 }
 

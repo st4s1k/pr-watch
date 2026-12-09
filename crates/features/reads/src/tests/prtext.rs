@@ -1,5 +1,6 @@
 use prw_core::githost::MockGitHost;
 use prw_core::githost::{Check, Detail, FileChange, LineComment, Remark, Summary, Verdict};
+use prw_core::session::Tool;
 use prw_types::settings::Repo;
 use std::fmt::Write as _;
 
@@ -27,21 +28,30 @@ fn long_diff() -> MockGitHost {
 }
 
 fn diff_from(from: &str) -> Result<String, (u8, String)> {
+    diff_for(Tool::PrWatch, from)
+}
+
+fn diff_for(tool: Tool, from: &str) -> Result<String, (u8, String)> {
     let (repo, reads) = (orders(), long_diff());
     let text = PrText {
         name: "orders",
         repo: &repo,
         reads: &reads,
+        tool,
     };
     text.diff("190", from).map_err(|why| (why.code, why.line))
 }
 
 #[test]
 fn a_long_diff_is_cut_with_the_word_that_reads_the_rest() {
-    let first = diff_from("1").expect("the first page");
+    let first = diff_for(Tool::PrWatch, "1").expect("the first page");
     assert!(first.ends_with(
-        "+line 400\n[cut at 400 of 728 lines; read the rest with `prw read pr orders 190 diff 401`]\n"
+        "+line 400\n[cut at 400 of 728 lines; read the rest with `pr-watch read pr orders 190 diff 401`]\n"
     ), "{first}");
+    let delivery = diff_for(Tool::TicketWorkflow, "1").expect("the delivery page");
+    assert!(delivery.ends_with(
+        "+line 400\n[cut at 400 of 728 lines; read the rest with `ticket-workflow read pr orders 190 diff 401`]\n"
+    ), "{delivery}");
 }
 
 #[test]
@@ -72,6 +82,7 @@ fn a_jobs_log_is_written_whole_with_its_line_count() {
         name: "orders",
         repo: &repo,
         reads: &reads,
+        tool: Tool::PrWatch,
     };
     let file = std::env::temp_dir().join(format!("prw-reads-{}-x.log", std::process::id()));
     let path = file.to_str().expect("a path");
@@ -150,6 +161,7 @@ fn the_pr_text_holds_the_head_the_body_the_files_the_checks_the_diff_and_who_sai
         name: "orders",
         repo: &repo,
         reads: &reads,
+        tool: Tool::PrWatch,
     };
     assert_eq!(
         text.pr("167").expect("the text"),
@@ -167,6 +179,7 @@ fn the_facts_text_names_each_review_and_thread_without_its_words() {
         name: "orders",
         repo: &repo,
         reads: &reads,
+        tool: Tool::PrWatch,
     };
     assert_eq!(
         text.facts("167").expect("the text"),

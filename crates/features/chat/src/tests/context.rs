@@ -34,7 +34,10 @@ fn every_chat_first_message_says_you_read_only_the_chat() {
             first.contains("only through the chat") && first.contains("is not seen"),
             "{args}: {first}"
         );
-        assert!(first.contains("prw chat 0a1b2c3d say"), "{args}: {first}");
+        assert!(
+            first.contains("ticket-workflow chat 0a1b2c3d say"),
+            "{args}: {first}"
+        );
         assert_eq!(first.matches("prw-writing-std skill").count(), 1, "{args}");
     }
 }
@@ -86,20 +89,20 @@ fn one_chat_prompt_names_card_as_start_and_forbids_nothing() {
 fn the_first_prompt_gives_every_word_a_chat_used_to_have_as_advice() {
     let first = first_of(serde_json::json!({}), &[]);
     for word in [
-        "prw chat 0a1b2c3d say|ask|changed|working",
-        "prw ticket-draft 0a1b2c3d",
+        "ticket-workflow chat 0a1b2c3d say|ask|changed|working",
+        "ticket-workflow ticket-draft 0a1b2c3d",
         "`set <field>=<value>...`",
         "`body \"<markdown>\"`",
         "`edit <KEY>`",
         "`needs`",
         "`like <KEY>`",
         "`show`",
-        "prw read board",
+        "ticket-workflow read board",
         "looks-like=<KEY>",
-        "prw sessions 0a1b2c3d tell <who>",
-        "prw ticket-reopen <KEY>",
-        "prw ticket-start <KEY>",
-        "prw jira transition <KEY>",
+        "ticket-workflow sessions 0a1b2c3d tell <who>",
+        "ticket-workflow ticket-reopen <KEY>",
+        "ticket-workflow ticket-start <KEY>",
+        "ticket-workflow jira transition <KEY>",
         "Create it",
     ] {
         assert!(first.contains(word), "{word}: {first}");
@@ -110,8 +113,8 @@ fn the_first_prompt_gives_every_word_a_chat_used_to_have_as_advice() {
 fn the_first_prompt_names_the_widget_word_and_its_catalog() {
     let first = first_of(serde_json::json!({}), &[]);
     for words in [
-        "prw chat 0a1b2c3d widget '<one A2UI line>'",
-        "prw chat 0a1b2c3d widget --catalog",
+        "ticket-workflow chat 0a1b2c3d widget '<one A2UI line>'",
+        "ticket-workflow chat 0a1b2c3d widget --catalog",
         "\"Chat about this\" or \"Dismiss\"",
         "one `action` line",
         "prw-chat-widgets",
@@ -124,7 +127,7 @@ fn the_first_prompt_names_the_widget_word_and_its_catalog() {
 fn the_first_prompt_names_create_and_update_for_typed_words() {
     let first = first_of(serde_json::json!({}), &[]);
     for words in [
-        "When they type \"create it\" or \"update it\" instead, run `prw ticket-draft 0a1b2c3d create` or `update`",
+        "When they type \"create it\" or \"update it\" instead, run `ticket-workflow ticket-draft 0a1b2c3d create` or `update`",
         "`create anyway` is the press of Create anyway",
         "\"open a ticket\", start the draft; `show` puts its row above the box",
     ] {
@@ -136,8 +139,8 @@ fn the_first_prompt_names_create_and_update_for_typed_words() {
 fn the_first_prompt_names_the_jira_parent_and_assign_words() {
     let first = first_of(serde_json::json!({}), &[]);
     for word in [
-        "prw jira parent <KEY> <PARENT>",
-        "prw jira assign <KEY> <name|me>",
+        "ticket-workflow jira parent <KEY> <PARENT>",
+        "ticket-workflow jira assign <KEY> <name|me>",
     ] {
         assert!(first.contains(word), "{word}: {first}");
     }
@@ -148,7 +151,7 @@ fn the_sessions_line_says_it_lists_the_card_the_chat_started_on() {
     let first = first_of(serde_json::json!({}), &[]);
     assert!(
         first.contains(
-            "`prw sessions 0a1b2c3d list` names the sessions of the card the chat started on"
+            "`ticket-workflow sessions 0a1b2c3d list` names the sessions of the card the chat started on"
         ),
         "{first}"
     );
@@ -221,8 +224,8 @@ fn a_clean_chats_first_message_gives_the_apps_basics_and_no_card() {
     let first = first_of(serde_json::json!({}), &[]);
     for text in [
         "PR Watch is the Mac app",
-        "prw read /api/summary",
-        "prw read list",
+        "ticket-workflow read /api/summary",
+        "ticket-workflow read list",
         "started on the app alone, with no card",
     ] {
         assert!(first.contains(text), "{text}: {first}");
@@ -240,16 +243,16 @@ fn a_clean_chats_first_message_gives_the_apps_basics_and_no_card() {
 fn the_first_prompt_names_the_open_words_as_advice() {
     let first = first_of(serde_json::json!({}), &[]);
     for word in [
-        "prw read session <id>",
-        "prw read card <KEY|repo#n>",
-        "prw sessions --all",
-        "prw state list",
-        "prw state moves",
-        "prw tables",
-        "prw db",
-        "prw cards --json",
-        "prw events --follow",
-        "prw report",
+        "ticket-workflow read session <id>",
+        "ticket-workflow read card <KEY|repo#n>",
+        "ticket-workflow sessions --all",
+        "ticket-workflow state list",
+        "ticket-workflow state moves",
+        "ticket-workflow tables",
+        "ticket-workflow db",
+        "ticket-workflow cards --json",
+        "ticket-workflow events --follow",
+        "ticket-workflow report",
     ] {
         assert!(first.contains(word), "{word}: {first}");
     }
@@ -277,10 +280,16 @@ fn the_first_prompt_lists_a_cards_buttons_as_words() {
     for line in prw_action::action::Steer::lines().lines() {
         assert!(first.contains(line), "{line}");
     }
-    assert!(first.contains("prw state move"), "{first}");
-    assert!(first.contains("prw press build <KEY>"), "{first}");
-    assert!(first.contains("prw read /api/tickets"), "{first}");
-    assert!(!first.contains("prw press stop"), "{first}");
+    assert!(first.contains("ticket-workflow state move"), "{first}");
+    assert!(
+        first.contains("ticket-workflow press build <KEY>"),
+        "{first}"
+    );
+    assert!(
+        first.contains("ticket-workflow read /api/tickets"),
+        "{first}"
+    );
+    assert!(!first.contains("ticket-workflow press stop"), "{first}");
     assert!(!first.contains("reveal-log"), "{first}");
 }
 
@@ -435,11 +444,16 @@ fn the_chat_prompt_follows_a_chat_provider_rule() {
 fn the_first_prompt_hands_a_change_with_prw_change_and_names_no_sessions_start() {
     let first = first_of(serde_json::json!({"pr": "accounts#210"}), &[]);
     assert!(
-        first.contains("`prw change <repo> <n> \"<what>\" [--why <link>] [--finding <id>]`"),
+        first.contains(
+            "`ticket-workflow change <repo> <n> \"<what>\" [--why <link>] [--finding <id>]`"
+        ),
         "{first}"
     );
-    assert!(!first.contains("prw sessions start"), "{first}");
-    assert!(!first.contains("prw sessions restart"), "{first}");
+    assert!(!first.contains("ticket-workflow sessions start"), "{first}");
+    assert!(
+        !first.contains("ticket-workflow sessions restart"),
+        "{first}"
+    );
 }
 
 #[test]
@@ -455,18 +469,18 @@ fn every_prw_word_the_first_prompt_names_is_a_word_of_prw() {
         serde_json::json!({}),
     ] {
         let first = first_of(args.clone(), &[]);
-        for said in first.split("prw ").skip(1) {
+        for said in first.split("ticket-workflow ").skip(1) {
             let word = word_of(said);
             assert!(
                 prw_action::action::Word::parse(&word).is_some(),
-                "{args}: prw {word} is not a word of prw"
+                "{args}: ticket-workflow {word} is not a word of ticket-workflow"
             );
             let mut rest = said.split(' ').skip(1);
             if word == "sessions" && rest.next() == Some("0a1b2c3d") {
                 let sub = word_of(rest.next().unwrap_or(""));
                 assert!(
                     ["list", "read", "tell"].contains(&sub.as_str()),
-                    "{args}: prw sessions 0a1b2c3d {sub} is not a sessions word"
+                    "{args}: ticket-workflow sessions 0a1b2c3d {sub} is not a sessions word"
                 );
             }
         }

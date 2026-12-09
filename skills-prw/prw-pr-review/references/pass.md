@@ -30,8 +30,8 @@ If you find this only after claiming, end the pass with `--no-mark` (below): the
 and check `reviewDecision` is unchanged.
 
 **Every stop after the claim releases it.** A gate above, the re-check before a post, an error: once
-`prw review start-pass` (or `claim`) said yes, end the pass before you stop: `prw review end-pass <repo> <pr> --head <head>
---no-mark` (the lock off, the claim released), or `prw review release <repo> <pr>` when no lock went up. Why: a claim left behind blocks every pass on that head, also one the person asks for, for 3
+`pr-watch review start-pass` (or `claim`) said yes, end the pass before you stop: `pr-watch review end-pass <repo> <pr> --head <head>
+--no-mark` (the lock off, the claim released), or `pr-watch review release <repo> <pr>` when no lock went up. Why: a claim left behind blocks every pass on that head, also one the person asks for, for 3
 hours.
 
 ## 2. Pick one PR: the smallest, unless a stack says otherwise
@@ -72,7 +72,7 @@ claim before it posts the lock and refuses (exit 1, one line naming the holder) 
 live lock of yours is on this head: skip it and post nothing; a pass the person asked for: tell them who holds it and
 stop. Any other non-zero exit (a wrong call, something broken): stop and say why, never read it as "skip". A claim
 lasts 3 hours and is then taken over. Release it at the end of the pass, after `mark` (`end-pass` does both), **and on
-every stop after the claim** (the second guard, MERGED / CLOSED, an error): `prw review release <repo> <pr>`, or
+every stop after the claim** (the second guard, MERGED / CLOSED, an error): `pr-watch review release <repo> <pr>`, or
 `end-pass` with `--no-mark` when the lock is up. Only the holder can.
 
 **One plain command per Bash call.** The session runs in don't-ask mode: a Bash call that is not on its list is refused,
@@ -103,21 +103,21 @@ card". The re-check before every post is a call of its own; post only after it p
 repos and the ticket.
 <!-- one plain command per Bash call -->
 ```bash
-prw review start-pass <repo> <pr>
+pr-watch review start-pass <repo> <pr>
 gh pr view <pr> -R <owner/repo> --json state -q .state
-prw read refs sync
-prw jira fetch <ticket-key>
+pr-watch read refs sync
+pr-watch jira fetch <ticket-key>
 ```
 
 Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's history of review comments (page by page),
 a job's attempts; then the findings, a JSON file you wrote (`{"body": "", "comments": [...]}`); then main and the
-checks (only to read why one is red; never to wait for one). A job's log too big to print: save it with `prw read job`,
-then read parts with `sed -n`. A picture the PR adds (a screenshot): save it with `prw read save`, then read the
+checks (only to read why one is red; never to wait for one). A job's log too big to print: save it with `pr-watch read job`,
+then read parts with `sed -n`. A picture the PR adds (a screenshot): save it with `pr-watch read save`, then read the
 file; `curl` and `gh api --output` are refused.
 <!-- one plain command per Bash call -->
 ```bash
-prw read job <repo> <job-id> <scratchpad>/<job-id>.log
-prw read save <repo> <pr> <path> <scratchpad>/<name>.png
+pr-watch read job <repo> <job-id> <scratchpad>/<job-id>.log
+pr-watch read save <repo> <pr> <path> <scratchpad>/<name>.png
 git diff origin/main...origin/<branch> -- <path>
 gh api "repos/<owner/repo>/pulls/comments?per_page=100&sort=created&direction=desc&page=1" --jq '.[] | [.html_url, .body[0:300]]'
 gh api repos/<owner/repo>/actions/runs/<run-id>/attempts/<attempt>/jobs --jq '.jobs[] | [.name, .conclusion]'
@@ -125,15 +125,15 @@ gh api repos/<owner/repo>/branches/main --jq .commit.sha
 gh api "repos/<owner/repo>/actions/runs?head_sha=<head>&event=pull_request" --jq '.workflow_runs[] | [.name, .pull_requests[0].base.sha, .conclusion]'
 gh pr checks <pr> -R <owner/repo> --json workflow,name,bucket
 gh pr checks <pr> -R <owner/repo> --required --json name,bucket,link
-prw review post <repo> <pr> <review-file>
+pr-watch review post <repo> <pr> <review-file>
 ```
 
 A next round: the threads, a resolve, a round's review folded away.
 <!-- one plain command per Bash call -->
 ```bash
-prw review threads <repo> <pr>
-prw review resolve <repo> <thread-id>
-prw review hide <repo> <pr> <review-id>
+pr-watch review threads <repo> <pr>
+pr-watch review resolve <repo> <thread-id>
+pr-watch review hide <repo> <pr> <review-id>
 ```
 
 The end, in one call, after the findings' review is up: `end-pass` pushes the finished body, dismisses the lock (kept
@@ -143,8 +143,8 @@ A push during the pass does not change what you read: `--head` is always the hea
 mode, `self-start`), and your comment links name that head too. `end-pass` refuses another head. The new head gets its
 own pass. Why: a mark for a head the pass did not read says its lines were checked there when they were not.
 
-**The tools PR Watch gives a pass are its words.** `prw report "<what went wrong>" --pr <repo> <number>` reports a
-problem you cannot solve. `prw read refs` reads reference repos, and `prw read` (`code`, `pr`, `prs`, `log`, `job`,
-`save`) reads code, PRs and logs. `prw libfile` reads a pinned library, `prw config` reads settings, and
-`prw writing check` checks prose. `prw waiting` checks pending replies, read-only `prw jira` reads tickets, and
-`prw review ...` is the pass itself. Nothing else of PR Watch's is on the list.
+**The tools PR Watch gives a pass are its words.** `pr-watch report "<what went wrong>" --pr <repo> <number>` reports a
+problem you cannot solve. `pr-watch read refs` reads reference repos, and `pr-watch read` (`code`, `pr`, `prs`, `log`, `job`,
+`save`) reads code, PRs and logs. `pr-watch libfile` reads a pinned library, `pr-watch config` reads settings, and
+`pr-watch writing check` checks prose. `pr-watch waiting` checks pending replies, read-only `pr-watch jira` reads tickets, and
+`pr-watch review ...` is the pass itself. Nothing else of PR Watch's is on the list.

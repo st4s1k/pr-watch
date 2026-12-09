@@ -4,8 +4,8 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
 use prw_pr::engine::Ctx;
-use prw_pr::picture::Picture;
 use prw_pr::request::PullRequest;
+use prw_pr::waiting::Tally;
 use prw_store::keep::{self, Say, SayEvent, SayMove};
 use prw_types::failure::{refused, Failure};
 
@@ -44,43 +44,13 @@ impl ReplyDraft {
         }))
     }
 
-    fn push_due(ctx: &Ctx, key: &str, picture: &Picture) -> Result<bool, Failure> {
-        let mut push_due = picture.staged.fixes;
-        for open in picture.threads.iter().filter(|thread| !thread.answered) {
-            push_due |=
-                Self::said(ctx, key, &open.id)?.is_some_and(|word| word.starts_with("fixed"));
-        }
-        Ok(push_due)
-    }
-
-    fn not_changed_open(
-        ctx: &Ctx,
-        key: &str,
-        picture: &Picture,
-        thread: &str,
-    ) -> Result<bool, Failure> {
-        let open = picture
-            .threads
-            .iter()
-            .any(|open| open.id == thread && !open.answered);
-        Ok(open
-            && Self::said(ctx, key, thread)?.is_some_and(|word| word.starts_with("not changed")))
-    }
-
     pub fn posts_at_next_check(
         ctx: &Ctx,
         state_dir: &StateDir,
         key: &str,
         thread: &str,
     ) -> Result<bool, Failure> {
-        if !Settings::of(state_dir).post_every_reply() {
-            return Ok(false);
-        }
-        let picture = ctx.picture(key)?;
-        if Self::push_due(ctx, key, &picture)? {
-            return Ok(false);
-        }
-        Self::not_changed_open(ctx, key, &picture, thread)
+        Tally::posts_at_next_check(ctx, state_dir, key, thread)
     }
 
     pub fn not_changed_due(ctx: &mut Ctx, state_dir: &StateDir) -> Result<(), Failure> {
@@ -93,7 +63,7 @@ impl ReplyDraft {
                 continue;
             }
             let picture = ctx.picture(&key)?;
-            if Self::push_due(ctx, &key, &picture)? {
+            if Tally::push_due(ctx, &key, &picture)? {
                 continue;
             }
             let unchanged = SayMove {
@@ -102,16 +72,12 @@ impl ReplyDraft {
                 why: "not changed, so no push is due",
             };
             for reply in written {
-                if Self::not_changed_open(ctx, &key, &picture, &reply.thread)? {
+                if Tally::not_changed_open(ctx, &key, &picture, &reply.thread)? {
                     keep::Replies::on(ctx.conn).move_to(ctx.reg, reply.id, &unchanged, ctx.now)?;
                 }
             }
         }
         Ok(())
-    }
-
-    fn said(ctx: &Ctx, key: &str, thread: &str) -> Result<Option<String>, Failure> {
-        keep::Keep::on(ctx.conn).note_get("said", &format!("{key}/{thread}"))
     }
 }
 

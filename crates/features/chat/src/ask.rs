@@ -158,7 +158,7 @@ impl Ask {
             return format!("[chat {chat}] {words} (no reply is expected)");
         }
         format!(
-            "[chat {chat} · ask {}] {words} (reply with: prw chat {chat} ask \"<question>\" for a question, or prw chat {chat} say \"<result>\" for the result, while this ask is open)",
+            "[chat {chat} · ask {}] {words} (reply with: ticket-workflow chat {chat} ask \"<question>\" for a question, or ticket-workflow chat {chat} say \"<result>\" for the result, while this ask is open)",
             self.n,
         )
     }

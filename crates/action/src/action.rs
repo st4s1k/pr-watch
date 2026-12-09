@@ -489,15 +489,15 @@ impl<'a> Action<'a> {
         }
     }
 
-    pub fn not_written(word: Word) -> Failure {
+    pub fn not_written(binary: &str, word: Word) -> Failure {
         let how: Vec<String> = Self::forms(word)
             .iter()
             .map(|form| match form {
-                &"" => format!("`prw {word}`"),
-                form => format!("`prw {word} {form}`"),
+                &"" => format!("`{binary} {word}`"),
+                form => format!("`{binary} {word} {form}`"),
             })
             .collect();
-        not_how(word, &how.join(", "))
+        not_how_for(binary, word, &how.join(", "))
     }
 
     fn window(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {
@@ -555,8 +555,12 @@ fn two<'a>(rest: &'a [&'a str]) -> Option<(&'a str, &'a str)> {
     }
 }
 
+fn not_how_for(binary: &str, word: Word, how: &str) -> Failure {
+    usage(format!("that is not how {binary} {word} is written: {how}"))
+}
+
 fn not_how(word: Word, how: &str) -> Failure {
-    usage(format!("that is not how prw {word} is written: {how}"))
+    not_how_for("prw", word, how)
 }
 
 fn sessions<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {

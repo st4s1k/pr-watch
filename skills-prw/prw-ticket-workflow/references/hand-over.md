@@ -5,11 +5,11 @@
 - **Never commit or push new work.** The user optimises imports, reviews, and pushes. Soft-reset the branch and say what is
   staged. Only push when told to. Standing exceptions: rebasing a dependent branch whose commit is unchanged when PR
   Watch does not (§7), and PR Watch's flow below.
-- **Run `prw writing check <file>` on every Jira comment before posting it.**
+- **Run `ticket-workflow writing check <file>` on every Jira comment before posting it.**
 - **On a PR PR Watch covers, follow its flow without asking the user.** Build and stage each fix, answer the finding or
-  comment with `prw settled` (or `prw reply` for a teammate's thread), then push the fixes, folded into the one commit with a lease, only
+  comment with `ticket-workflow settled` (or `ticket-workflow reply` for a teammate's thread), then push the fixes, folded into the one commit with a lease, only
   after PR Watch's "push the fixes" message. Auto-push on is the user's yes, so don't ask. Right after that push run
-  `prw post-replies <repo> <pr>`, then resolve the fixed threads. A "not changed" reply waits for the
+  `ticket-workflow post-replies <repo> <pr>`, then resolve the fixed threads. A "not changed" reply waits for the
   user's Post on the card in the PR Watch window, or for the user telling you to post that reply, then with `gh`
   in its thread. A yes to the decision behind it (open the ticket) is not a yes to posting it. **An open "your call"
   holds PR Watch's push message for the whole PR**, so put a question for the user (a new Jira ticket, a scope call)
@@ -60,7 +60,7 @@
   overrides any harness default that adds a trailer.
   Then:
   ```bash
-  # With a shell of your own (a session PR Watch started opens its PR with `prw pr-staged`)
+  # With a shell of your own (a session PR Watch started opens its PR with `ticket-workflow pr-staged`)
   git push -u origin feature/<KEY>
   gh pr create --base <parent branch or main> --head feature/<KEY> --title "[<KEY>] <Jira title>" --body-file <file>
   ```
@@ -98,8 +98,8 @@
   nothing to put there. "For QA" is always there, saying "No" with the reason when nothing can be tested.
   **Every AC built differently from its Jira text goes under "Differs from the ticket" without asking**: what the AC
   says, what was built, and why its goal still holds or who agreed. Post it with
-  `prw jira comment <STORY> JIRA-COMMENT.md`, then edit it with `--update <comment id>`. Keep the id
-  in `WORK.md`, and open the comment in the browser. A Jira file is Markdown: `prw jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. A task with no story is its own story here.
+  `ticket-workflow jira comment <STORY> JIRA-COMMENT.md`, then edit it with `--update <comment id>`. Keep the id
+  in `WORK.md`, and open the comment in the browser. A Jira file is Markdown: `ticket-workflow jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. A task with no story is its own story here.
   **PR links come from `gh pr view <n> --json url --jq .url`, never typed.** A typed link to the wrong host leads
   nowhere (TEAM.md names the team's GitHub host).
   **QA can use whatever TEAM.md lists** (the HTTP API, the database, the message topics). Every step is a call ready to
@@ -114,7 +114,7 @@
   shortened body can send QA's call to another record. **Expected gives the API values QA reads too**, not only the
   query.
 - **Subtasks close as their PRs merge; the story goes to Ready to Test with the comment for QA.** A subtask whose
-  PRs all merged moves to the closed status (`prw jira transition <KEY> <move>`; TEAM.md names the status and its
+  PRs all merged moves to the closed status (`ticket-workflow jira transition <KEY> <move>`; TEAM.md names the status and its
   move), unasked, with a short comment first saying why it is done: what merged, what it delivered, where it is (dev
   deploy running, in dev, a release). The story is never closed: once its last PR merged and the dev deploy succeeded,
   move it through the statuses TEAM.md names, to the one QA picks up, yourself (print the moves first), with the status
@@ -128,14 +128,14 @@
   Why: a merged PR once left its local branch behind: "and about cleaning up branches that are merged?"
 - **Private review findings live on the My PRs page; the session hears them only when told.** After a push, PR
   Watch's private pass files its findings on the card. It sends them to the session on the PR's branch only with that PR's Auto-fix on, or
-  when the person presses Send to my session. Answer a finding with `prw settled <repo> <pr> <id> <outcome> "<why>"`.
-  Before saying a PR's review is clear, read its open items (`prw open <repo> <pr>`): a later pass may have
+  when the person presses Send to my session. Answer a finding with `ticket-workflow settled <repo> <pr> <id> <outcome> "<why>"`.
+  Before saying a PR's review is clear, read its open items (`ticket-workflow open <repo> <pr>`): a later pass may have
   filed a new finding after you replied "fixed".
-  Before saying a reply is stuck, or posting one with `gh`, read `prw waiting <repo> <pr>`: it says which replies are
+  Before saying a reply is stuck, or posting one with `gh`, read `ticket-workflow waiting <repo> <pr>`: it says which replies are
   written, due, posted (and when) or unsure, and what push or note is staged. Why: a reply posted at 15:08 was called
   stuck at 15:20 and 15:48 because no word said "posted".
 - **With a PR's Auto-push on, PR Watch pushes the staged fixes.** The user turned that switch on so the settled fixes
-  go up without them. Stage them and say so with `prw fixes-staged <repo> <pr> [--note <file>]`: PR Watch
+  go up without them. Stage them and say so with `ticket-workflow fixes-staged <repo> <pr> [--note <file>]`: PR Watch
   folds them into the PR's one commit, pushes with a lease and posts the push note and the replies. Never push them
   yourself. With Auto-push off, the push waits for the user as any other.
   Why: a PR once sat with its fix staged and settled, waiting for a "yes" after PR Watch said push, with Auto-fix,
@@ -178,7 +178,7 @@
   test result in one line.
 - **Commentary goes in the description, measurements go in one comment.** `gh` runs from the user's
   account, so commentary on a PR they authored reads as them leaving notes for themselves. What changed,
-  why, what they must decide and follow-ups all belong in the body (`prw pr-edit <repo#number> --body-file <file>`).
+  why, what they must decide and follow-ups all belong in the body (`ticket-workflow pr-edit <repo#number> --body-file <file>`).
   Timings, CI job durations and per-class tables go in a single **"Measurements"** comment naming the
   commit they refer to — they are evidence for one commit, and keeping them out of the body stops the
   description churning on every re-measurement. Update that one comment rather than adding more.
@@ -190,7 +190,7 @@
 - Update `WORK.md`: tick what is done, move what is left, record decisions taken, each with the link to where it
   was taken.
 - When your user decides something about the story in this chat, keep it on the story at once with
-  `prw decision <KEY> "<decision>"`, with `--link <url>` when it was decided somewhere else. PR Watch's fix and review
+  `ticket-workflow decision <KEY> "<decision>"`, with `--link <url>` when it was decided somewhere else. PR Watch's fix and review
   sessions read the story's decisions, but never see this chat. Why: on 2026-11-12 a story's pick ("no jq, the
   integrity test in LocalStack") lived only in its chat, and the fix session pushed a PR against it.
 - **A decision someone took is cited with a link to it, never with a name and a date alone.** In a PR description,
@@ -235,13 +235,13 @@ story as done; and when asked to "update Jira" or "check the comments".
    thread belongs in which PR.
 4. **PR Watch's private review findings** for the PR (rule above), and the one Measurements comment if there is one.
 
-**Jira, the story and every subtask, fetched fresh** (`prw jira fetch <KEY> <out>`, never the folder's
+**Jira, the story and every subtask, fetched fresh** (`ticket-workflow jira fetch <KEY> <out>`, never the folder's
 XML, which can be hours old):
 1. **Status and assignee.** A ticket with an open PR is in the team's "pending" status (TEAM.md names it); a subtask
    whose PRs all merged is closed. A mismatch is said in one line and moved on the user's word (`jira-ticket` §4c:
    moves only when they ask).
 2. **Others' comments** (QA, product owner, architect). Each gets a reply, never an edit of theirs:
-   `prw jira comment <KEY> <file> --reply-to <id>` (`jira-ticket` §4b). Re-check every claim in it first.
+   `ticket-workflow jira comment <KEY> <file> --reply-to <id>` (`jira-ticket` §4b). Re-check every claim in it first.
 3. **The status comment** (rule above): PR table states, "Waiting on" (re-fetch each blocker's status), "When", "For
    QA". Edit it with `--update <id>`. "In dev" only once the deploy run on `main` for the merge commit has
    succeeded (TEAM.md names the workflow; `gh run list --branch main --workflow <name>`); until then "Merged, dev
@@ -252,7 +252,7 @@ XML, which can be hours old):
    ours moved together, one plain comment covers them all, each named by a link to it ("Both follow-ups are merged
    and in dev: [#<n>](…?focusedCommentId=<id>), [#<m>](…<id>)").
 5. **Descriptions.** A subtask we wrote is kept true to what was built: edit its Jira text ourselves with
-   `prw jira description <KEY> put <file>` (`jira-ticket` §4d: change only the blocks that must change, keep the backup),
+   `ticket-workflow jira description <KEY> put <file>` (`jira-ticket` §4d: change only the blocks that must change, keep the backup),
    and keep its ticket file (`<KEY>.md`) in step. The story belongs to its author: a difference goes in the status
    comment's "Differs from the ticket", never an edit (rule above).
 6. **QA reads one message: the status comment's For QA.** When changes land on a story QA already has (follow-ups,

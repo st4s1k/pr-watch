@@ -169,7 +169,7 @@ impl Options {
         prompt.push('\n');
         prompt.push_str(&prw_guard::KindWords(job.kind).block());
         if job.kind.on_ticket() {
-            prompt.push_str(cli.provider().info().refused_words);
+            prompt.push_str(&cli.provider().info().refused_line(job.kind.binary()));
             prompt.push('\n');
         }
         prompt

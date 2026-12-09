@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use prw_core::githost::{ReviewEvent, Thread, Wrote};
 use prw_core::log;
+use prw_core::session::Tool;
 use prw_core::table::Who;
 use prw_pr::engine::Ctx;
 use prw_store::pass::PassEvent;
@@ -105,7 +106,7 @@ impl<'a> EndPass<'a> {
             let plan = Plan::load(ctx.conn, &key)?;
             if plan.questions.is_empty() && plan.limits.is_empty() {
                 return Err(refused(
-                    "record what this pass checked first: prw review ask/answer, or prw review limit",
+                    "record what this pass checked first: pr-watch review ask/answer, or pr-watch review limit",
                 ));
             }
             if let Some(why) =
@@ -211,7 +212,7 @@ impl<'a> EndPass<'a> {
             self.state_dir.to_string_lossy().into_owned(),
         ];
         self.programs
-            .prw(&args)
+            .prw(Tool::PrWatch, &args)
             .map_err(|why| usage(format!("the posting cannot start: {why}")))
     }
 

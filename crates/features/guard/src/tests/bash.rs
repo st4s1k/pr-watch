@@ -115,12 +115,17 @@ fn a_plan_session_prints_the_numbers_of_matching_lines_with_sed_n_equals() {
 fn a_build_kind_may_wait_for_another_build_but_not_sleep() {
     let (s, folder) = world();
     for kind in KINDS {
+        let bin = if kind == "review" {
+            "pr-watch"
+        } else {
+            "ticket-workflow"
+        };
         let limits = limits(kind, &folder, &[]);
-        let run = bash(&s, &limits, &folder, "prw wait-build");
+        let run = bash(&s, &limits, &folder, &format!("{bin} wait-build"));
         let background = hook(
             &s,
             &limits,
-            &json!({"tool_name": "Bash", "tool_input": {"command": "prw wait-build", "run_in_background": true}, "cwd": folder}),
+            &json!({"tool_name": "Bash", "tool_input": {"command": format!("{bin} wait-build"), "run_in_background": true}, "cwd": folder}),
         );
         if ["fix", "conflict", "check", "build"].contains(&kind) {
             assert_eq!(run.code, 0, "{kind}: {}", run.err);
@@ -135,4 +140,31 @@ fn a_build_kind_may_wait_for_another_build_but_not_sleep() {
         &json!({"tool_name": "Bash", "tool_input": {"command": "sleep 180", "run_in_background": true}, "cwd": folder}),
     );
     assert!(refused(&sleep), "{}", sleep.err);
+}
+
+#[test]
+fn a_session_may_only_run_its_own_binary_and_never_prw_or_the_other_binary() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let fix = limits("fix", &folder, &[]);
+    assert_eq!(bash(&s, &review, &folder, "pr-watch --help").code, 0);
+    assert_eq!(bash(&s, &fix, &folder, "ticket-workflow --help").code, 0);
+    for bad in ["ticket-workflow --help", "prw --help"] {
+        let refused_call = bash(&s, &review, &folder, bad);
+        assert!(refused(&refused_call), "{bad}: {}", refused_call.err);
+        assert!(
+            refused_call.err.contains("run `pr-watch`"),
+            "{}",
+            refused_call.err
+        );
+    }
+    for bad in ["pr-watch --help", "prw --help"] {
+        let refused_call = bash(&s, &fix, &folder, bad);
+        assert!(refused(&refused_call), "{bad}: {}", refused_call.err);
+        assert!(
+            refused_call.err.contains("run `ticket-workflow`"),
+            "{}",
+            refused_call.err
+        );
+    }
 }

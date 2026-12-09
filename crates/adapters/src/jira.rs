@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use prw_core::config::Settings;
 use prw_core::jira::{adf, Fail, Wrote};
+use prw_types::binary::Binary;
 use prw_types::clock;
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
@@ -69,7 +70,9 @@ fn save(email: &str, token: &str) -> io::Result<PathBuf> {
     Ok(file)
 }
 
-const LOGIN_HINT: &str = "run `prw jira login`";
+fn login_hint() -> String {
+    Binary::said("run `{bin} jira login`")
+}
 
 struct Jira {
     site: String,
@@ -99,12 +102,13 @@ impl Jira {
     fn credentials(state_dir: &StateDir) -> Result<(String, Login), Fail> {
         let site = Self::site_of(state_dir);
         if site.is_empty() {
-            return Err(Fail::NoLogin(
-                "no Jira site: set jira_site in Settings, then run `prw jira login`".into(),
-            ));
+            return Err(Fail::NoLogin(format!(
+                "no Jira site: set jira_site in Settings, then {}",
+                login_hint()
+            )));
         }
-        let login =
-            saved().ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {LOGIN_HINT}")))?;
+        let login = saved()
+            .ok_or_else(|| Fail::NoLogin(format!("no Jira login saved: {}", login_hint())))?;
         Ok((site, login))
     }
 
@@ -165,7 +169,7 @@ impl Jira {
             line = format!("{line}: {detail}");
         }
         Err(if code == 401 || code == 403 {
-            Fail::Refused(format!("Jira refused the login ({line}): {LOGIN_HINT}"))
+            Fail::Refused(format!("Jira refused the login ({line}): {}", login_hint()))
         } else {
             Fail::Failed {
                 status: Some(code),
@@ -300,3 +304,7 @@ fn detail_of(body: &[u8]) -> String {
     }
     found.join("; ").chars().take(300).collect()
 }
+
+#[cfg(test)]
+#[path = "tests/jira.rs"]
+mod tests;

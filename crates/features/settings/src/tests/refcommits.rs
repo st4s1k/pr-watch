@@ -109,7 +109,7 @@ fn nothing_fetched_and_no_origin_branch_is_refused_with_the_sync_word() {
         .commit_read(&folder, "platform")
         .unwrap_err()
         .to_string();
-    assert!(why.contains("prw read refs sync"), "{why}");
+    assert!(why.contains("ticket-workflow read refs sync"), "{why}");
 }
 
 #[test]

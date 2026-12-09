@@ -939,7 +939,7 @@ fn a_red_suite_of_page_tests_only_releases() {
 
     let mut gallery = kit();
     gallery.suites = vec![red(
-        "prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme",
+        "ticket-workflow::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme",
     )];
     shipkit::release_cut(&mut gallery);
     assert_eq!(gallery.steps_of("queue "), Vec::<&str>::new());

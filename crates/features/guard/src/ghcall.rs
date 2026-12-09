@@ -82,7 +82,7 @@ impl GhCall<'_> {
         }
     }
 
-    fn full_name_hint(&self) -> &'static str {
+    fn full_name_hint(&self) -> String {
         let reads_log = self
             .limits
             .spec
@@ -90,9 +90,12 @@ impl GhCall<'_> {
             .iter()
             .any(|word| word.name == Word::Read && word.forms.contains(&"log"));
         if reads_log {
-            ". A watched repo's full name, for `-R` and `gh api`, is the first line of `prw read log <repo>`"
+            format!(
+                ". A watched repo's full name, for `-R` and `gh api`, is the first line of `{} read log <repo>`",
+                self.limits.kind.binary()
+            )
         } else {
-            ""
+            String::new()
         }
     }
 

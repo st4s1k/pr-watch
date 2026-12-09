@@ -12,7 +12,7 @@ pub struct World {
 
 impl World {
     pub fn live() -> World {
-        let sessions = Command::new("prw")
+        let sessions = Command::new(crate::ship::prw::Prw::fallback_program())
             .args(["sessions", "--json"])
             .output()
             .map(|o| o.stdout)

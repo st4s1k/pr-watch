@@ -1,0 +1,56 @@
+use prw_action::wire::{self, Args};
+use prw_errors::Report;
+use prw_store::store::Connection;
+use prw_types::failure::{usage, Reply};
+use prw_types::prkey::PrKey;
+use prw_types::statedir::StateDir;
+use serde_json::json;
+
+const REPORT: &str = "usage: prw report \"<what went wrong>\" [--pr <repo> <number> | --pr <repo>#<number>] [--detail <text>] [--json]";
+
+pub struct ReportWord<'a> {
+    pub state_dir: &'a StateDir,
+    pub args: &'a Args,
+}
+
+impl ReportWord<'_> {
+    pub fn run(
+        &self,
+        text: &str,
+        number: Option<&str>,
+        open: impl FnOnce() -> Option<Connection>,
+        on_reported: impl FnOnce(&Connection, &str, &str, &str),
+    ) -> Reply {
+        let args = self.args;
+        let mut error = Report::new("report", "error", text);
+        error.detail = args.flag("--detail").map(String::from);
+        error.reporter = Report::caller();
+        if let Some(pr) = args.flag("--pr") {
+            let not_a_number = || usage("the PR is a number");
+            let named = match (pr.contains('#'), number) {
+                (true, _) => pr.parse::<PrKey>().map_err(|_| not_a_number())?,
+                (false, Some(number)) => {
+                    PrKey::of(pr.parse()?, number.parse().map_err(|_| not_a_number())?)
+                }
+                (false, None) => return Err(usage(REPORT)),
+            };
+            error.repo = Some(named.repo().to_string());
+            error.pr = Some(i64::try_from(named.number().get()).map_err(|_| not_a_number())?);
+        } else if number.is_some() {
+            return Err(usage(REPORT));
+        }
+        let (record, new) = error
+            .send(self.state_dir)
+            .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
+        if let (Some(session), Some(conn)) = (Report::session(), open()) {
+            on_reported(&conn, &session, &record.id, text);
+        }
+        Ok(if args.json() {
+            let mut one = record.json();
+            one["new"] = json!(new);
+            wire::json(json!({"error": one}))
+        } else {
+            format!("{}: {}\n", record.id, record.message)
+        })
+    }
+}

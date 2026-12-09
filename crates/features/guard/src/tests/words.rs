@@ -11,14 +11,16 @@ fn words(kind: &str) -> Value {
 
 #[test]
 fn a_session_that_reads_a_ticket_is_told_which_call_prints_its_description() {
-    for kind in ["review", "fix"] {
+    for (kind, bin) in [("review", "pr-watch"), ("fix", "ticket-workflow")] {
         let block = words(kind)["block"].as_str().expect("block").to_string();
         let line = block
             .lines()
-            .find(|line| line.starts_with("- `prw jira description`:"))
+            .find(|line| line.starts_with(&format!("- `{bin} jira description`:")))
             .expect("the description word");
         assert!(
-            line.contains("`prw jira text <KEY>...` prints the description and comments"),
+            line.contains(&format!(
+                "`{bin} jira text <KEY>...` prints the description and comments"
+            )),
             "{kind}: {line}"
         );
         assert!(
@@ -71,6 +73,11 @@ fn a_shipped_skill_is_allowed_by_its_prw_name_and_by_your_small_skill_of_the_pla
 #[test]
 fn the_word_block_lists_exactly_the_kinds_table() {
     for kind in KINDS {
+        let bin = if kind == "review" {
+            "pr-watch"
+        } else {
+            "ticket-workflow"
+        };
         let table = words(kind);
         let names: Vec<String> = table["words"]
             .as_array()
@@ -80,13 +87,13 @@ fn the_word_block_lists_exactly_the_kinds_table() {
                 let name = word["name"].as_str().unwrap().to_string();
                 let forms = word["forms"].as_array().unwrap();
                 if forms.is_empty() {
-                    vec![format!("prw {name}")]
+                    vec![format!("{bin} {name}")]
                 } else {
                     forms
                         .iter()
                         .map(|form| match form.as_str().unwrap() {
-                            "" => format!("prw {name}"),
-                            form => format!("prw {name} {form}"),
+                            "" => format!("{bin} {name}"),
+                            form => format!("{bin} {name} {form}"),
                         })
                         .collect()
                 }
@@ -141,7 +148,7 @@ fn the_word_block_lists_exactly_the_kinds_table() {
         .contains("Bash(git update-index:*)"));
     let fix = words("fix")["block"].to_string();
     let review = words("review")["block"].to_string();
-    assert!(fix.contains("prw fixes-staged") && !review.contains("prw fixes-staged"));
+    assert!(fix.contains("ticket-workflow fixes-staged") && !review.contains("fixes-staged"));
     assert!(KindWords::kind_words(&Args::parse(&[]).unwrap(), "nothing").is_err());
 }
 
@@ -162,6 +169,11 @@ fn a_review_session_permissions_include_git_range_diff() {
 #[test]
 fn each_prw_command_in_a_group_has_its_own_line() {
     for kind in KINDS {
+        let bin = if kind == "review" {
+            "pr-watch"
+        } else {
+            "ticket-workflow"
+        };
         let block = words(kind)["block"].as_str().expect("block").to_string();
         let mut by_group: std::collections::BTreeMap<&str, Vec<(&str, &str)>> =
             std::collections::BTreeMap::new();
@@ -173,7 +185,7 @@ fn each_prw_command_in_a_group_has_its_own_line() {
                 continue;
             };
             let mut parts = command.split_whitespace();
-            if parts.next() != Some("prw") {
+            if parts.next() != Some(bin) {
                 continue;
             }
             let Some(group) = parts.next() else {
@@ -188,7 +200,7 @@ fn each_prw_command_in_a_group_has_its_own_line() {
             for (command, says) in entries {
                 if let Some(other) = seen.insert(says, command) {
                     panic!(
-                        "{kind} `prw {group}` repeats the same line for `{other}` and `{command}`: {says}"
+                        "{kind} `{bin} {group}` repeats the same line for `{other}` and `{command}`: {says}"
                     );
                 }
             }

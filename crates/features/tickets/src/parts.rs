@@ -59,10 +59,10 @@ fn newest<'a>(found: &'a [Pr], repo: &str) -> Option<&'a Pr> {
 fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> String {
     format!(
         "You build one part of {key} in {repo}: {change}. PR Watch's session on {key} in {} planned the ticket and \
-         builds the rest; its plan is $WORK/plan.md: read it, never write it, never run `prw step`. Your folder: \
+         builds the rest; its plan is $WORK/plan.md: read it, never write it, never run `ticket-workflow step`. Your folder: \
          {folder}. Your notes: $WORK/notes-{repo}.md, with a `Base:` line naming your base branch. Your part's tests \
-         are your own. Reach its PR with `prw change`. Build only on PR Watch's word Build it. Then open your PR with \
-         `prw pr-staged {key}@{repo} --title \"<title>\" --message-file $WORK/commit-{repo}.md --body-file \
+         are your own. Reach its PR with `ticket-workflow change`. Build only on PR Watch's word Build it. Then open your PR with \
+         `ticket-workflow pr-staged {key}@{repo} --title \"<title>\" --message-file $WORK/commit-{repo}.md --body-file \
          $WORK/description-{repo}.md`.",
         first.repo
     )

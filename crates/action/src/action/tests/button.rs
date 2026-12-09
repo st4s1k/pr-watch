@@ -632,9 +632,9 @@ fn a_word_in_a_wrong_shape_says_how_it_is_written() {
     };
     assert_eq!(
         said(&["conflict-solve", "orders"]),
-        "usage: prw press conflict-solve <repo> <pr>"
+        "usage: ticket-workflow press conflict-solve <repo> <pr>"
     );
-    assert!(said(&["review-now", "orders", "7"]).contains("prw review-now"));
+    assert!(said(&["review-now", "orders", "7"]).contains("ticket-workflow review-now"));
     assert!(said(&["reveal-log"]).contains("it shows a file"));
     assert!(said(&["thread-autofix", "orders", "7", "maybe"]).contains("on|off"));
     let all = said(&[]);

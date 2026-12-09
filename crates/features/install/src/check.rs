@@ -219,8 +219,8 @@ impl<'a> Check<'a> {
             missing |= item.state == State::Missing;
             let _ = writeln!(out, "  {word:<9} {}", item.text);
             let fix = item.fix.as_ref().map(Fix::text).or_else(|| match item.key {
-                "config" => Some("prw install".into()),
-                "skills" => Some("prw install --skills".into()),
+                "config" => Some("ticket-workflow install".into()),
+                "skills" => Some("ticket-workflow install --skills".into()),
                 _ => None,
             });
             if let Some(fix) = fix.filter(|_| item.state != State::Ok) {

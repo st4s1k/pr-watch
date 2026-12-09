@@ -2,6 +2,7 @@ use crate::Error;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::programs::Programs;
+use prw_core::session::Tool;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_sessions::launch::Launcher;
@@ -42,12 +43,15 @@ impl Restart {
                     .map_err(Error::from)
             }
             Restart::Detached => programs
-                .prw(&[
-                    "sessions".into(),
-                    "restart".into(),
-                    id.to_string(),
-                    text.into(),
-                ])
+                .prw(
+                    Tool::TicketWorkflow,
+                    &[
+                        "sessions".into(),
+                        "restart".into(),
+                        id.to_string(),
+                        text.into(),
+                    ],
+                )
                 .map(|_| ())
                 .map_err(|why| Error::Refused(format!("the move cannot start: {why}"))),
         }

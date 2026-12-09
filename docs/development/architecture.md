@@ -4,7 +4,7 @@ How the code is laid out today. The rules it follows are decisions: [The code ke
 and [The code is one tree of types under `App`](../../decisions/the-code-is-one-tree-of-types-under-app-each-job.md).
 Two tests hold this page's tables (below). Back to [Development](README.md).
 
-PR Watch is a Rust program, `prw`, one session host and the egui window (`prw window`), which is the macOS app too (`PR Watch.app` starts it as `prw window --app`) and took over every screen of the old web page. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
+PR Watch ships two Rust CLI tools inside the app off `PATH`, `pr-watch` (reviews) and `ticket-workflow` (delivery, the check and the window: `PR Watch.app` starts `ticket-workflow window --app`), plus one session host and the egui window that took over every screen of the old web page. The app adds its `bin/` folder to each session's `PATH`. The old Python app is gone; its rules live in [`DECISIONS.md`](../../DECISIONS.md) and in the tests.
 
 ## The map
 
@@ -15,8 +15,9 @@ crates/
                  only prw-types, so a new word rebuilds no core
   adapters/      prw-adapters: the adapters behind the core's ports: `gh`, `git`, Jira REST, the programs, the session
                  host, the notices and the model provider (`GhCli`, `GitCli`, `RestBoard`, `HostPrograms`,
-                 `SessionHost`, `HostNotifier`, and `HostProvider`: one-shot turns, messages, the plan read); only prw
-                 and prw-host name it
+                 `SessionHost`, `HostNotifier`, and `HostProvider`: one-shot turns, messages, the plan read); only `prw-cli`,
+                 `ticket-workflow`, `pr-watch` and `prw-host` name it
+  cli/           prw-cli: shared CLI plumbing (`Adapters`, `Places`, `guard`, `event`, `libfile`, and shared read/config/writing/jira words)
   core/          prw-core: the ports and the crate that touches the rest of the outside world (files, Claude,
                  Antigravity, the state folder), each with a stand-in for tests; its three ports are `Provider` for
                  the model, `TicketBoard` for the tickets and `GitHost` for the git host, which names no host, with
@@ -24,20 +25,20 @@ crates/
   features/<x>/  one crate per feature, prw-<x>: its tables, words, routes and check steps; it uses only the
                  crates its Cargo.toml names, so a circle does not build
   host/          "PR Watch Session": the session host (a terminal per Claude session), from prw-adapters' session module
-  prw/           the top, a binary only: `App` (src/app.rs) owns the tables and does each word, the check and the
-                 server; its tests (tests/testsuite) are one program
+  pr-watch/      the Reviews binary: review passes, review reads and shared review-session words, with zero Delivery crate dependencies; its integration tests (tests/all.rs) check binary word parity
   store/         prw-store: pr-watch.db, the door, and the rows kept in it; one write path, `Store::write`; it names
                  prw-types and prw-core
   testkit/       the tests' kit: the sandbox and the fakes (gh, claude, agy, tmux, launchctl, Jira); depends on no prw crate
+  ticket-workflow/ the Delivery and app binary: all Delivery commands, `App` (src/app.rs), the server and window launcher; its tests (tests/testsuite) are one program
   types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
                  names no other prw crate and no network crate, so an edit in core rebuilds none of it
   ui/            prw-ui: the shared egui toolkit (one theme, the dense row, the shared parts, tables, Usage drawing,
                  the UI kit catalog in kit.rs and kitparts/, and the other parts every window draws); it knows
                  nothing of PR Watch's state and depends on egui, egui_extras and egui_plot only; its tests (tests/all.rs) are one program
-  window/        prw-window: the egui window (`prw window`), on prw-ui; it reads state through
-                 `prw serve` (`/api/my-prs` for My PRs), keeps the layout of its panes and folds, and draws the app icon
+  window/        prw-window: the egui window (`ticket-workflow window`), on prw-ui; it reads state through
+                 `ticket-workflow serve` (`/api/my-prs` for My PRs), keeps the layout of its panes and folds, and draws the app icon
                  from assets/icon.svg and assets/icon-template.svg; its tests (tests/all.rs) are one program
-skills-prw/      the skills PR Watch ships, in prw's words
+skills-prw/      the skills PR Watch ships, in `pr-watch` and `ticket-workflow` words
 plugins/         a local Claude Code plugin; never shipped
 bin/             build-app.sh (the app and its DMG) and release.sh (the release cut)
 dev/             the development tools (the queue runner, the devboard, specs); never shipped
@@ -56,9 +57,9 @@ Owners (strays: places outside the owner that still do the job; each has an `all
 | PR key | `PrKey` (`prw_types::prkey`) | types | 6 functions that take `repo, number` as a pair and use only the number with a repo: `Checkouts::clone_fetch_pr`, `reread` (2), `oldguard::tidy`, `ask::request`, `changes::pr` | none queued |
 | PR and its state | `PullRequest`, `Pr` (`pr`, `tickets`) | pr | not counted | pull-request-everywhere |
 | action | `Action`, with its words in `Word`; the page's `Button`, with its words in `ButtonWord` | action | a finding's mark and the busy question's answer stay text in their `Button` | none queued |
-| root | `App` | prw | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
+| root | `App` | ticket-workflow | none: the read of `App::check` is `prw_pr::read` and main's CI is `prw_pr::mainred` | app-root |
 | look | `Palette` (`theme.rs`) | ui | 0 raw colours, 94 raw sizes and 0 hand-built tables stay in the files of `KEPT` in `crates/ui/tests/rules.rs` across `ui`, `window` and `board-window`, and that list only falls | none queued |
-| egui window | `Window`, `App` | window | none: every pane reads `prw serve` (the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |
+| egui window | `Window`, `App` | window | none: every pane reads `ticket-workflow serve` (the sample lines of `data.rs` went with part 34, when Recent moved) | none queued |
 
 Two tests hold the counts and only let them fall: `code.rs` block `code_shape` (loose functions, collection aliases, tuple arguments, per
 crate) and `code.rs` block `owners` (crate edges and depth, `.as_str()` matches, `_ =>` arms on our own enums).

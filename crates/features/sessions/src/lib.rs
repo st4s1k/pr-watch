@@ -1,4 +1,5 @@
 #![deny(clippy::wildcard_enum_match_arm)]
+pub mod afterword;
 pub mod called;
 pub mod did;
 mod doing;

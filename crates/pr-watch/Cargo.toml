@@ -1,0 +1,32 @@
+[package]
+name = "pr-watch"
+description = "PR Watch's review commands"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+autotests = false
+
+[lints]
+workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[dependencies]
+prw-action.workspace = true
+prw-cli.workspace = true
+prw-core.workspace = true
+prw-errors.workspace = true
+prw-guard.workspace = true
+prw-pr.workspace = true
+prw-reviews.workspace = true
+prw-sessions.workspace = true
+prw-store.workspace = true
+prw-types.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+testkit = { path = "../testkit" }

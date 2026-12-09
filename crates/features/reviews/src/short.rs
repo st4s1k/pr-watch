@@ -71,9 +71,9 @@ pub(crate) const CONFLICT: Kind = Kind {
     words: |repo, number| {
         format!(
             "Suggest how to resolve the conflicts of PR {number} of {repo} with main: one short pass, then stop. No lock, no review, no approval: one comment on the PR. Each Bash call is one plain command with its values written in (no ;, &&, $(...)).\n\
-             1. Run `prw review conflict-start {repo} {number}`: per conflicting file it prints the PR's change, main's change since the PR's base and the conflict hunks of the merge. Read more with `prw read code`, grep and git's reading commands when needed.\n\
+             1. Run `pr-watch review conflict-start {repo} {number}`: per conflicting file it prints the PR's change, main's change since the PR's base and the conflict hunks of the merge. Read more with `pr-watch read code`, grep and git's reading commands when needed.\n\
              2. Write the file it names with the Write tool: for each conflicting file a line \"## <path>\", then one line \"PR:\" (what the PR changes there), one line \"main:\" (what main changed), then \"Suggested resolution:\" and a short code block of the resolved lines. Plain words; suggestions only, the author decides. No other text.\n\
-             3. Run `prw review conflict-end {repo} {number}`: it posts the file unchanged as one PR comment. To stop early: `prw review conflict-end {repo} {number} --none`."
+             3. Run `pr-watch review conflict-end {repo} {number}`: it posts the file unchanged as one PR comment. To stop early: `pr-watch review conflict-end {repo} {number} --none`."
         )
     },
 };
@@ -101,9 +101,9 @@ pub(crate) const CHECKS: Kind = Kind {
     words: |repo, number| {
         format!(
             "Look into the failing required checks of PR {number} of {repo}: one short pass, then stop. No lock, no review, no approval: one comment on the PR. Each Bash call is one plain command with its values written in (no ;, &&, $(...)).\n\
-             1. Run `prw review checks-start {repo} {number}`: it names each failing required check with its run. Read the failing logs with the `its logs` command it prints (it names the repo), and the code with `prw read code`, grep and git's reading commands.\n\
+             1. Run `pr-watch review checks-start {repo} {number}`: it names each failing required check with its run. Read the failing logs with the `its logs` command it prints (it names the repo), and the code with `pr-watch read code`, grep and git's reading commands.\n\
              2. Write the file it names with the Write tool: for each check a line \"## <check name>\", then \"Verdict: <one sentence: is it this PR, flaky or the build's, and what to do>\", then what failed (the failing test first, in backticks), why, and the suggested fix. Plain words; suggestions only, the author decides. No other text.\n\
-             3. Run `prw review checks-end {repo} {number}`: it posts the file as one PR comment. To stop early: `prw review checks-end {repo} {number} --none`."
+             3. Run `pr-watch review checks-end {repo} {number}`: it posts the file as one PR comment. To stop early: `pr-watch review checks-end {repo} {number} --none`."
         )
     },
 };

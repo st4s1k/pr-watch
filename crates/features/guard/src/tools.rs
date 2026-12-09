@@ -103,8 +103,9 @@ impl<'a> ToolCall<'a> {
         let saves_a_log = command.contains("/actions/jobs/") && command.contains("/logs");
         match why {
             Error::Shell(line) if saves_a_log && self.limits.spec.has_form(Word::Read, "job") => {
+                let bin = self.limits.kind.binary();
                 Error::Shell(format!(
-                    "{line}; save a job's log with prw read job <repo> <job-id> <file in your scratchpad>"
+                    "{line}; save a job's log with {bin} read job <repo> <job-id> <file in your scratchpad>"
                 ))
             }
             other => other,

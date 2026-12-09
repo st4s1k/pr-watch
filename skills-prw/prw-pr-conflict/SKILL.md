@@ -21,7 +21,7 @@ no finding, no comment, no other PR. Below, `$REPO` and `$PR` are the repo name 
 2. Solve each file keeping what both sides meant, not only the text of one. Remove every conflict marker.
 3. Run the repo's tests for the files you touched. A failure that came from your resolution: fix it.
 4. `git add` each file you solved or changed (`git rm` one that is deleted). Stage nothing else.
-5. Run `prw conflicts-solved $REPO $PR`. PR Watch continues the rebase and pushes. Its answer:
+5. Run `ticket-workflow conflicts-solved $REPO $PR`. PR Watch continues the rebase and pushes. Its answer:
    - `pushed <sha>: your job is done`: stop.
    - the next commit conflicts in some files: go back to step 1 for those, then run it again.
    - not pushed, with a reason: stop. PR Watch asks your user.
@@ -29,13 +29,13 @@ no finding, no comment, no other PR. Below, `$REPO` and `$PR` are the repo name 
 ## When it is not yours to settle
 
 If neither the code nor the PR's commit messages say which side should win (two behaviours that cannot both stay), do not
-guess: run `prw conflicts-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch abandons the rebase and
+guess: run `ticket-workflow conflicts-call $REPO $PR "<why, in a sentence or two>"` and stop. PR Watch abandons the rebase and
 asks your user. Write that why by the `writing-std` skill.
 
 ## Never
 
 A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git checkout` of another branch; a change
 outside the conflicted files beyond what their resolution needs; a PR comment; a Jira write. Your list is fixed at
-your start: reads, git's reads, `git add`, `git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), the repo's build and test commands, `prw` with
+your start: reads, git's reads, `git add`, `git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), the repo's build and test commands, `ticket-workflow` with
 `conflicts-solved` and `conflicts-call` only. What is not on it is refused, and nobody is there to answer.
-Never end a turn to wait for PR Watch: say your result with your `prw` word and end the turn.
+Never end a turn to wait for PR Watch: say your result with your `ticket-workflow` word and end the turn.

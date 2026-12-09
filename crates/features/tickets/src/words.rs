@@ -32,7 +32,7 @@ const STEPS: [(&str, StepEvent, &str); 9] = [
 ];
 const LONGEST_REPLY: usize = 2000;
 
-const QUESTION_USAGE: &str = "usage: prw question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | prw question <KEY> --for <role> --file <json> [--pr <repo>#<PR>] --note (--note goes last; a note blocks nothing)";
+const QUESTION_USAGE: &str = "usage: ticket-workflow question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | ticket-workflow question <KEY> --for <role> --file <json> [--pr <repo>#<PR>] --note (--note goes last; a note blocks nothing)";
 
 pub struct Words<'a> {
     pub session: &'a str,
@@ -63,7 +63,7 @@ impl Words<'_> {
                 .unwrap_or_default();
             if FirstPr::open_one(conn, key, &repo).is_none() {
                 return Err(Error::Refused(format!(
-                    "{key}: no PR is open; `prw pr-staged` opens it and moves the step"
+                    "{key}: no PR is open; `ticket-workflow pr-staged` opens it and moves the step"
                 )));
             }
         }
@@ -176,11 +176,13 @@ impl Words<'_> {
     ) -> Result<String, Error> {
         let key = self.key;
         if text.trim().is_empty() {
-            return Err(Error::Usage("usage: prw ask <KEY> \"<question>\""));
+            return Err(Error::Usage(
+                "usage: ticket-workflow ask <KEY> \"<question>\"",
+            ));
         }
         if Question::asked(conn, key).is_some() {
             return Err(Error::Refused(format!(
-                "{key} has a question open: take it back with `prw unask` first"
+                "{key} has a question open: take it back with `ticket-workflow unask` first"
             )));
         }
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
@@ -203,7 +205,9 @@ impl Words<'_> {
         let key = self.key;
         let reply = reply.trim();
         if reply.is_empty() {
-            return Err(Error::Usage("usage: prw ask <KEY> --again \"<reply>\""));
+            return Err(Error::Usage(
+                "usage: ticket-workflow ask <KEY> --again \"<reply>\"",
+            ));
         }
         if reply.chars().count() > LONGEST_REPLY {
             return Err(Error::Refused(format!(
@@ -222,7 +226,7 @@ impl Words<'_> {
         }
         if !Question::answered_last(conn, key) {
             return Err(Error::Refused(format!(
-                "{key}: a step or a new ask came after the answer: ask with `prw ask`"
+                "{key}: a step or a new ask came after the answer: ask with `ticket-workflow ask`"
             )));
         }
         Question::advance(reg, conn, key, QuestionEvent::Ask, self.by(), now)?;
@@ -242,7 +246,7 @@ impl Words<'_> {
     ) -> Result<String, Error> {
         let key = self.key;
         if why.trim().is_empty() {
-            return Err(Error::Usage("usage: prw unask <KEY> \"<why>\""));
+            return Err(Error::Usage("usage: ticket-workflow unask <KEY> \"<why>\""));
         }
         if Question::asked(conn, key).is_none() {
             return Err(Error::Refused(format!("{key} has no open question")));
@@ -336,7 +340,7 @@ impl Words<'_> {
         now: i64,
     ) -> Result<String, Error> {
         const USAGE: &str =
-            "usage: prw ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"";
+            "usage: ticket-workflow ticket-needed <KEY> --what \"<one line>\" --why \"<one line>\"";
         let key = self.key;
         let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return Err(Error::Usage(USAGE));
@@ -372,7 +376,8 @@ impl Words<'_> {
         why: &str,
         now: i64,
     ) -> Result<String, Error> {
-        const USAGE: &str = "usage: prw ticket-needed-done <KEY> <id> --why \"<one line>\"";
+        const USAGE: &str =
+            "usage: ticket-workflow ticket-needed-done <KEY> <id> --why \"<one line>\"";
         let Self { session, key } = *self;
         let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
             return Err(Error::Usage(USAGE));

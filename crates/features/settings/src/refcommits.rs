@@ -104,7 +104,7 @@ impl<'a> RefCommits<'a> {
             .default_branch(record["branch"].as_str())
             .map_err(|_| {
                 Error::Refused(format!(
-                    "{name}: nothing fetched here yet; run prw read refs sync"
+                    "{name}: nothing fetched here yet; run ticket-workflow read refs sync"
                 ))
             })?;
         record["branch"] = json!(branch);

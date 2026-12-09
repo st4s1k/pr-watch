@@ -17,7 +17,7 @@ use prw_types::statedir::StateDir;
 
 use crate::error::Error;
 
-const SETTLE: &str = "resolve the threads that are fixed with `prw resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
+const SETTLE: &str = "resolve the threads that are fixed with `ticket-workflow resolve`, and keep open, with a reply saying why, the ones you disagree with or that wait on something";
 
 const TOLD: &str = "settle-told";
 
@@ -180,7 +180,7 @@ impl SettleWord<'_> {
             )
         };
         format!(
-            "PR Watch pushed {}{fixes}, and posted your replies. Now {SETTLE}. `prw threads {repo} {number}` lists them with their ids.{named}",
+            "PR Watch pushed {}{fixes}, and posted your replies. Now {SETTLE}. `ticket-workflow threads {repo} {number}` lists them with their ids.{named}",
             head.get(..7).unwrap_or(head)
         )
     }

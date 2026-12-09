@@ -65,4 +65,4 @@ A Jira comment to post:
   }
 ]
 ```
-On that action, run `prw jira comment <key> <file>` with the action's `key` and `file`, once. Post nothing before the press.
+On that action, run `ticket-workflow jira comment <key> <file>` with the action's `key` and `file`, once. Post nothing before the press.

@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use prw_core::claude::{self, ClaudeSettings};
+use prw_core::session::{start, Tool};
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
@@ -9,9 +10,11 @@ pub struct Permissions;
 
 impl Permissions {
     pub fn rules() -> Vec<String> {
-        std::env::current_exe()
-            .map(|exe| vec![format!("\"Bash({}:*)\"", exe.to_string_lossy())])
-            .unwrap_or_default()
+        [Tool::PrWatch, Tool::TicketWorkflow]
+            .into_iter()
+            .filter_map(|tool| start::tool(tool).ok())
+            .map(|program| format!("\"Bash({}:*)\"", program.to_string_lossy()))
+            .collect()
     }
 
     fn short(path: &Path) -> String {

@@ -30,7 +30,9 @@ mod tell {
         let id = w.chat.id.clone();
         let sessions = hears(
             STORY,
-            &format!("[chat {id} · ask 1] Check the flag (reply with: prw chat {id} ask"),
+            &format!(
+                "[chat {id} · ask 1] Check the flag (reply with: ticket-workflow chat {id} ask"
+            ),
             1,
         );
 

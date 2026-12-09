@@ -1,8 +1,8 @@
 use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
+use prw_pr::waiting::Tally;
 use prw_push::post::Post;
-use prw_push::waiting::Tally;
 use prw_sessions::event::Event;
 use prw_sessions::record::{Line, Record};
 use prw_store::keep;
@@ -92,7 +92,7 @@ impl Report {
             0 => parts.push("none is due".into()),
             due if sent >= due => parts.push(format!("{sent} of {due} due replies posted")),
             due => parts.push(format!(
-                "{sent} of {due} due replies posted, see prw waiting for the rest"
+                "{sent} of {due} due replies posted, see ticket-workflow waiting for the rest"
             )),
         }
         if before.next_check > 0 {

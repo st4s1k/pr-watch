@@ -2,8 +2,12 @@ use prw_action::action::Word;
 use prw_core::session::Kind;
 
 macro_rules! ticket_text {
-    () => {
-        "`prw jira text <KEY>...` prints the description and comments; `description <KEY> get <file>` only saves the backup before a `put`"
+    ($bin:expr) => {
+        concat!(
+            "`",
+            $bin,
+            " jira text <KEY>...` prints the description and comments; `description <KEY> get <file>` only saves the backup before a `put`"
+        )
     };
 }
 
@@ -14,24 +18,33 @@ pub struct Allowed {
 }
 
 impl Allowed {
-    pub fn command(&self, form: &str) -> String {
+    pub fn command(&self, binary: &str, form: &str) -> String {
         match form {
-            "" => format!("prw {}", self.name),
-            form => format!("prw {} {form}", self.name),
+            "" => format!("{binary} {}", self.name),
+            form => format!("{binary} {} {form}", self.name),
         }
     }
 
-    pub fn commands(&self) -> Vec<String> {
-        self.forms.iter().map(|form| self.command(form)).collect()
+    pub fn commands(&self, binary: &str) -> Vec<String> {
+        self.forms
+            .iter()
+            .map(|form| self.command(binary, form))
+            .collect()
     }
 
-    pub fn says_for(&self, form: &str) -> &'static str {
-        form_says(self.name, form).unwrap_or(self.says)
+    pub fn says_for(&self, binary: &str, form: &str) -> std::borrow::Cow<'static, str> {
+        form_says(binary, self.name, form).unwrap_or(std::borrow::Cow::Borrowed(self.says))
     }
 }
 
-fn form_says(name: Word, form: &str) -> Option<&'static str> {
-    Some(match (name, form) {
+fn form_says(binary: &str, name: Word, form: &str) -> Option<std::borrow::Cow<'static, str>> {
+    use std::borrow::Cow::Borrowed;
+    if (name, form) == (Word::Jira, "description") {
+        return Some(std::borrow::Cow::Owned(format!(
+            "`{binary} jira text <KEY>...` prints the description and comments; `description <KEY> get <file>` only saves the backup before a `put`"
+        )));
+    }
+    Some(Borrowed(match (name, form) {
         (Word::Jira, "fetch") => "fetch a ticket to XML: `<KEY> [<file>]`",
         (Word::Jira, "search") => "search tickets by text: `<text>`",
         (Word::Jira, "root") => "print the root parent key of a ticket: `<KEY>...`",
@@ -39,7 +52,6 @@ fn form_says(name: Word, form: &str) -> Option<&'static str> {
         (Word::Jira, "render") => "render a fetched ticket XML to plain text: `<file.xml>`",
         (Word::Jira, "attachments") => "download a ticket's attachments: `<KEY> <dir>`",
         (Word::Jira, "changes") => "show what changed on a ticket since the last check: `<KEY>...`",
-        (Word::Jira, "description") => ticket_text!(),
         (Word::Jira, "comment") => "post or update a comment on a ticket: `<KEY> <file>`",
         (Word::Jira, "qa") => "replace the story's For QA section: `<KEY> <file>`",
         (Word::Jira, "row") => "update or remove one PR row in the Pull requests table: `<KEY> <PR> <file>|--remove`",
@@ -86,7 +98,7 @@ fn form_says(name: Word, form: &str) -> Option<&'static str> {
         (Word::Watch, "review") => "trigger a review for a ticket key: `<key>`",
         (Word::Watch, "your-call") => "hand a stuck key to the maintainer: `<key> \"<why>\"`",
         _ => return None,
-    })
+    }))
 }
 
 const fn word(name: Word, forms: &'static [&'static str], says: &'static str) -> Allowed {
@@ -201,7 +213,7 @@ const NOW: Allowed = word(Word::Now, &[""], "set the line the card shows");
 const YIELD: Allowed = word(
     Word::Yield,
     &[""],
-    "hand back a ticket with nothing to code as your own task, with `prw yield`: `<KEY> \"<why>\"`, last, after plan.md and `prw now`; it ends this session",
+    "hand back a ticket with nothing to code as your own task, with `ticket-workflow yield`: `<KEY> \"<why>\"`, last, after plan.md and `ticket-workflow now`; it ends this session",
 );
 const OPEN: Allowed = word(Word::Open, &[""], "list the open items of the PR");
 const WAITING: Allowed = word(
@@ -225,6 +237,20 @@ const CHAT_SAY: Allowed = word(
     &[""],
     "show a message in the chat: `<id> say|ask|changed|working \"<text>\"`",
 );
+const JIRA_READS_REVIEW: Allowed = word(
+    Word::Jira,
+    &[
+        "fetch",
+        "search",
+        "root",
+        "text",
+        "render",
+        "attachments",
+        "changes",
+        "description",
+    ],
+    concat!("read a ticket: ", ticket_text!("pr-watch")),
+);
 const JIRA_READS: Allowed = word(
     Word::Jira,
     &[
@@ -237,7 +263,7 @@ const JIRA_READS: Allowed = word(
         "changes",
         "description",
     ],
-    concat!("read a ticket: ", ticket_text!()),
+    concat!("read a ticket: ", ticket_text!("ticket-workflow")),
 );
 const JIRA: Allowed = word(
     Word::Jira,
@@ -258,7 +284,7 @@ const JIRA: Allowed = word(
     ],
     concat!(
         "comment on your ticket, change or remove a line of its status comment, move it, or read any ticket: ",
-        ticket_text!()
+        ticket_text!("ticket-workflow")
     ),
 );
 
@@ -277,7 +303,7 @@ const JIRA_NOTES: Allowed = word(
     ],
     concat!(
         "comment on your ticket, or read any ticket: ",
-        ticket_text!()
+        ticket_text!("ticket-workflow")
     ),
 );
 
@@ -289,7 +315,7 @@ const REVIEW: Spec = Spec {
         LIBFILE,
         CONFIG,
         WRITING,
-        JIRA_READS,
+        JIRA_READS_REVIEW,
         word(
             Word::Read,
             &["refs", "code", "pr", "prs", "log", "job", "save"],

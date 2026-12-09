@@ -43,7 +43,7 @@ impl Status<'_> {
         let found = Issue::status_comment_on(board, &story).map_err(failure)?;
         let Some(comment) = found else {
             return Err(refused(format!(
-                "{story} has no status comment yet: post it with `prw jira comment` first"
+                "{story} has no status comment yet: post it with `ticket-workflow jira comment` first"
             )));
         };
         let id = &comment.id;

@@ -22,7 +22,7 @@ impl Refusal {
         if !program.is_file() {
             return Some(Refusal {
                 title: "PR Watch cannot find its program".into(),
-                text: "bin/prw is missing from this copy. Download PR Watch again, then open it."
+                text: "bin/ticket-workflow is missing from this copy. Download PR Watch again, then open it."
                     .into(),
             });
         }

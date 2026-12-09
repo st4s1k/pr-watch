@@ -19,17 +19,18 @@ pub(crate) struct PrwCall<'a> {
 impl PrwCall<'_> {
     pub(crate) fn check(&self) -> Result<(), Error> {
         let (program, args, limits) = (self.program, self.args, self.call.limits);
+        let bin = limits.kind.binary();
         if program.contains(['/', '\\']) && program != limits.prw {
-            return Err(Error::Refused(format!("run `prw`, not {program}")));
+            return Err(Error::Refused(format!("run `{bin}`, not {program}")));
         }
         if let Some(flag) = args.iter().find(|arg| FLAGS.contains(&arg.as_str())) {
             return Err(Error::Refused(format!(
-                "{flag} points prw at another state; leave it out"
+                "{flag} points {bin} at another state; leave it out"
             )));
         }
         let Some(name) = args.first() else {
             return Err(Error::Refused(format!(
-                "`prw` needs a word: {}",
+                "`{bin}` needs a word: {}",
                 self.names()
             )));
         };
@@ -57,7 +58,7 @@ impl PrwCall<'_> {
                 return Err(full);
             }
             return Err(Error::Refused(format!(
-                "prw {name} is not a word of a {} session. Your words: {}",
+                "{bin} {name} is not a word of a {} session. Your words: {}",
                 limits.kind.word(),
                 self.names()
             )));
@@ -89,7 +90,7 @@ impl PrwCall<'_> {
                 .filter(|form| !form.is_empty())
                 .collect();
             return Err(Error::WrongForm(format!(
-                "prw {name} takes {}",
+                "{bin} {name} takes {}",
                 forms.join(", ")
             )));
         }
@@ -106,6 +107,7 @@ impl PrwCall<'_> {
     }
 
     fn bare_form(&self, name: &str) -> Option<Error> {
+        let bin = self.call.limits.kind.binary();
         let word = self
             .call
             .limits
@@ -120,7 +122,7 @@ impl PrwCall<'_> {
             " ..."
         };
         Some(Error::WrongForm(format!(
-            "prw {name} is a form of prw {full}: run prw {full} {name}{tail}"
+            "{bin} {name} is a form of {bin} {full}: run {bin} {full} {name}{tail}"
         )))
     }
 
@@ -133,6 +135,7 @@ impl PrwCall<'_> {
     }
 
     fn guard_words(&self) -> Result<(), Error> {
+        let bin = self.call.limits.kind.binary();
         let rest: Vec<&str> = self.args[1..].iter().map(String::as_str).collect();
         match rest.as_slice() {
             ["words", kind] | ["words", kind, "--json"] | ["words", "--json", kind]
@@ -141,7 +144,7 @@ impl PrwCall<'_> {
                 Ok(())
             }
             _ => Err(Error::Refused(format!(
-                "prw guard takes words {}",
+                "{bin} guard takes words {}",
                 self.call.limits.kind.word()
             ))),
         }
@@ -149,6 +152,7 @@ impl PrwCall<'_> {
 
     fn job(&self) -> Result<(), Error> {
         let call = self.call;
+        let bin = call.limits.kind.binary();
         match self.args.get(4) {
             Some(file)
                 if call
@@ -158,7 +162,7 @@ impl PrwCall<'_> {
                 Ok(())
             }
             _ => Err(Error::WrongForm(format!(
-                "prw read job writes only into your session's scratchpad: prw read job <repo> <job-id> {}/<job-id>.log",
+                "{bin} read job writes only into your session's scratchpad: {bin} read job <repo> <job-id> {}/<job-id>.log",
                 self.scratchpad()
             ))),
         }
@@ -166,6 +170,7 @@ impl PrwCall<'_> {
 
     fn save(&self) -> Result<(), Error> {
         let call = self.call;
+        let bin = call.limits.kind.binary();
         match self.args.get(5) {
             Some(file)
                 if call
@@ -175,7 +180,7 @@ impl PrwCall<'_> {
                 Ok(())
             }
             _ => Err(Error::WrongForm(format!(
-                "prw read save writes only into your session's scratchpad: prw read save <repo> <pr> <path> {}/<name>",
+                "{bin} read save writes only into your session's scratchpad: {bin} read save <repo> <pr> <path> {}/<name>",
                 self.scratchpad()
             ))),
         }
@@ -232,7 +237,8 @@ impl PrwCall<'_> {
     }
 
     fn under_refs(&self, form: &str) -> Option<String> {
-        let usage = REFS_USAGE.strip_prefix("usage: prw read refs ")?;
+        let bin = self.call.limits.kind.binary();
+        let (_, usage) = REFS_USAGE.split_once(" read refs ")?;
         let part = usage
             .split(" | ")
             .find(|part| part.split(' ').next() == Some(form))
@@ -251,14 +257,14 @@ impl PrwCall<'_> {
         let Some(repo) = repo.filter(|named| own.as_deref().is_some_and(|own| is_own(named, own)))
         else {
             return Some(format!(
-                "prw read {form} is under refs: prw read refs {part}"
+                "{bin} read {form} is under refs: {bin} read refs {part}"
             ));
         };
         let mut line = format!("{repo} is your own repo. Read it in your checkout");
         if self.call.limits.spec.has_form(Word::Read, "code") {
             let _ = write!(
                 line,
-                ", or run `prw read code {repo} <pattern>` or `prw read code {repo} show <path>`"
+                ", or run `{bin} read code {repo} <pattern>` or `{bin} read code {repo} show <path>`"
             );
         }
         Some(line)

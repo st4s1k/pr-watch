@@ -26,9 +26,9 @@ description.
 - **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
   description.
 - **A teammate's comment after the PR merged, inside its ticket:** change nothing, ask for no ticket and reply in no
-  thread yet. Run `prw question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
-  a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `prw step <KEY> done` after that
-  PR's merge. New ticket: `prw ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
+  thread yet. Run `ticket-workflow question <KEY>` naming the comments, with the choices "New PR on <KEY>" and "New ticket". New PR:
+  a branch of its own, `<merged branch>-review`; one reply in each thread linking it; `ticket-workflow step <KEY> done` after that
+  PR's merge. New ticket: `ticket-workflow ticket-needed` as below. A comment outside the ticket: `ticket-needed`, no question.
   Why: the maintainer, 2026-10-29, ABC-1: 8 comments came after #169 merged and the session asked for a ticket at
   once.
 - **A rename or removal another service reads** (a column, a REST field or endpoint, a Kafka field): three changes,

@@ -84,6 +84,10 @@ impl ProviderInfo {
         out
     }
 
+    pub fn refused_line(&self, binary: &str) -> String {
+        self.refused_words.replace("{bin}", binary)
+    }
+
     pub fn skill_name(&self, skill: &str) -> String {
         match self.session_skill_prefix {
             Some(prefix) if prw_types::paths::SESSION_ONLY.contains(&skill) => {

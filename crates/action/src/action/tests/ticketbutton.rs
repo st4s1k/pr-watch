@@ -114,10 +114,13 @@ fn a_ticket_word_with_no_press_says_why() {
     let stop = line(TicketWord::Stop, &["PRJ-1"]);
     assert!(stop.contains("session-no-end"), "{stop}");
     let unclaim = line(TicketWord::Unclaim, &["PRJ-1"]);
-    assert!(unclaim.contains("prw unclaim-ticket <KEY>"), "{unclaim}");
+    assert!(
+        unclaim.contains("ticket-workflow unclaim-ticket <KEY>"),
+        "{unclaim}"
+    );
     let auto = line(TicketWord::Auto, &["PRJ-1", "maybe"]);
     assert!(
-        auto.contains("usage: prw press auto <KEY> on|off"),
+        auto.contains("usage: ticket-workflow press auto <KEY> on|off"),
         "{auto}"
     );
 }

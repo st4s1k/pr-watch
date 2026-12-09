@@ -28,7 +28,7 @@ Your team's own details are not in this file. Read `TEAM.md` before step 1: in t
 there, with its own rules, which win over this file where they differ); with no such skill, in this skill's folder. It has six parts:
 the Jira site and projects, the teams, the repos and their services, the people and their roles, the dev
 environment, and how to create a ticket (the write-ticket skill reads it). The Jira site, the tickets folder and the watched repos also come from PR Watch's settings
-(`prw config jira_site`, `tickets_dir`, `services`).
+(`ticket-workflow config jira_site`, `tickets_dir`, `services`).
 
 - No `TEAM.md`, or a part of it empty: say which part is missing, ask the user for it, and write the answer into
   `TEAM.md`. Never guess a site, a repo or a person.
@@ -54,8 +54,8 @@ folder and its `WORK.md`, branches with the key (local and on origin), its PRs (
 4's survey). Start at the first step that is not done. If everything is done, say so and stop.
 
 **A ticket that is done, and the user wants it reopened or fixed.** Only when the user asks, in the ticket's own PR Watch
-chat: `prw ticket-reopen <KEY>` reopens it in Jira (PR Watch makes the call; a session never writes to Jira), and
-`prw ticket-start <KEY>` starts its fix session on a `-fix` branch. Never run either by yourself. Why: a ticket Jira
+chat: `ticket-workflow ticket-reopen <KEY>` reopens it in Jira (PR Watch makes the call; a session never writes to Jira), and
+`ticket-workflow ticket-start <KEY>` starts its fix session on a `-fix` branch. Never run either by yourself. Why: a ticket Jira
 reopened after its PR merged had no way back, and the chat answered "I have no write access to Jira".
 
 **Started from the board.** The board can start a ticket (a Stories row with no branch yet, a typed key, or
@@ -67,7 +67,7 @@ in a loop.
 **Move the ticket to In Progress when work starts, unasked.** On every start, once step 1 has the export: the subtask
 being started (or a task with no subtasks), and its story too while the story is still open. Only from the first
 statuses (TEAM.md names them): a ticket already further on stays where it is. List the moves first
-(`prw jira transition <KEY>`), apply the one leading to In Progress, and say the new status in the reply. The
+(`ticket-workflow jira transition <KEY>`), apply the one leading to In Progress, and say the new status in the reply. The
 ticket's status should show that someone is working on it. A fix that has already shipped under other tickets has
 nothing left to build: TEAM.md says how the team moves such a ticket.
 
@@ -133,12 +133,12 @@ metrics console `TEAM.md` names, never inferred from the alert's name.
 
 Tickets live in `<tickets_dir>/<service>/<STORY>/` as Jira XML exports, grouped by the
 service whose repo the work lands in (another team's tickets sit under `_external/`). The
-`jira-ticket` skill fetches them: `prw jira sync <any-key>` resolves the story, downloads it plus every subtask into
-the right folder, and `prw jira render` turns the XML into readable text.
+`jira-ticket` skill fetches them: `ticket-workflow jira sync <any-key>` resolves the story, downloads it plus every subtask into
+the right folder, and `ticket-workflow jira render` turns the XML into readable text.
 
 - Read the **parent story** and **every subtask**. Subtask XMLs often come back with an empty
   description — that is a known export bug, not an empty ticket; use the comments and say so.
-- **The XMLs go stale.** If anything looks contradictory or thin, re-run `prw jira sync` before
+- **The XMLs go stale.** If anything looks contradictory or thin, re-run `ticket-workflow jira sync` before
   building — no need to ask anyone for a re-export.
 - Pull out: the goal in one sentence, the acceptance criteria, and the named integration tests.
 - Once the export is in the folder, open the ticket board, when you have it (`mcp__ticketboard__open`, see the top of this skill).

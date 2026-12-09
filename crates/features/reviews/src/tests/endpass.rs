@@ -325,7 +325,7 @@ impl World {
     fn asked(&mut self) {
         self.programs
             .expect_prw()
-            .returning(|_| Err(std::io::Error::other("not here")));
+            .returning(|_, _| Err(std::io::Error::other("not here")));
         let _ = self.end("comment");
     }
 
@@ -394,18 +394,20 @@ fn an_end_starts_the_posting_once_with_its_pr_and_state_folder() {
     let folder = w.dir.to_string_lossy().into_owned();
     w.programs
         .expect_prw()
-        .withf(move |args| {
-            args == [
-                "review",
-                "finish",
-                "orders",
-                "301",
-                "--state-dir",
-                folder.as_str(),
-            ]
+        .withf(move |tool, args| {
+            *tool == prw_core::session::Tool::PrWatch
+                && args
+                    == [
+                        "review",
+                        "finish",
+                        "orders",
+                        "301",
+                        "--state-dir",
+                        folder.as_str(),
+                    ]
         })
         .times(1)
-        .returning(|_| Err(std::io::Error::other("not here")));
+        .returning(|_, _| Err(std::io::Error::other("not here")));
     let said = w.end("comment");
     assert_eq!(said.unwrap_err().line, "the posting cannot start: not here");
 }
@@ -602,7 +604,7 @@ fn no_mark_keeps_the_last_finished_head() {
     prw_pr::engine::PassEnded::keep(&w.conn, KEY, "old0001", NOW - 100).unwrap();
     w.programs
         .expect_prw()
-        .returning(|_| Err(std::io::Error::other("not here")));
+        .returning(|_, _| Err(std::io::Error::other("not here")));
     let _ = w.run(|end, ctx| {
         end.run(
             ctx,

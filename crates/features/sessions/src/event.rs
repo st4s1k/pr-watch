@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::Error;
 use prw_core::cli::hookpayload::HookPayload;
@@ -6,6 +6,7 @@ use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::log::SessionLog;
 use prw_core::log;
 use prw_core::programs::Programs;
+use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_store::{keep, store};
@@ -18,8 +19,10 @@ use crate::images::Images;
 use crate::launch::Launcher;
 use crate::netstop::NetStop;
 use crate::now::Transcript;
+use crate::ownstop::OwnStop;
 use crate::record::{Change, Record};
 use crate::story::StoryLine;
+use crate::tail::Call;
 use crate::worked::Worked;
 use crate::{end::End, unanswered, Session};
 
@@ -94,6 +97,21 @@ impl<'a> Event<'a> {
                     .and_then(|id| SessionLog::of(session.cli, Path::new(&session.folder), id))
                     .and_then(|log| log.last_answer())
             })
+    }
+
+    fn last_call(session: &Record, payload: &HookPayload) -> Option<Call> {
+        let path = payload
+            .transcript_path
+            .as_deref()
+            .map(PathBuf::from)
+            .or_else(|| {
+                session
+                    .conversation
+                    .as_ref()
+                    .or(payload.conversation_id.as_ref())
+                    .and_then(|id| session.cli.conversation_log(Path::new(&session.folder), id))
+            })?;
+        Call::calls_for(session.cli, &path, 1, session.began).pop()
     }
 
     fn remember_conversation(
@@ -262,6 +280,9 @@ impl<'a> Event<'a> {
         Record::change(&mut conn, &session_id, &change, at)?;
         if word == "idle" || word == "stop" {
             NetStop::of(&conn, id).turn_ended(answer.as_deref())?;
+            if session.kind == Kind::Fix {
+                OwnStop::of(&conn, id).turn_ended(Self::last_call(&session, &payload).as_ref())?;
+            }
         }
         if word == "prompt" {
             let story = StoryLine::of(state_dir).block(&session);

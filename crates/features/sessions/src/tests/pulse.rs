@@ -888,3 +888,24 @@ fn closing() -> (MockSessions, MockPrograms) {
         .returning(|_| Err(prw_core::process::Failed::Said("no docker".into())));
     (sessions, programs)
 }
+
+#[test]
+fn ownstop_marked_idle_session_has_no_sign() {
+    let mut w = world("ownstop-idle");
+    let session = working(&mut w, "fix-1", Kind::Fix);
+    stopped(&mut w, "fix-1", T0);
+    crate::ownstop::OwnStop::of(&w.conn, "fix-1")
+        .put(&crate::ownstop::OwnStopMark {
+            state: crate::ownstop::OwnStop::WAITS.into(),
+            word: "settled".into(),
+            tried: None,
+        })
+        .unwrap();
+    let acts = look_at(&mut w, T0 + 16 * MINUTE);
+    assert_eq!(nudges(&acts), 0, "{acts:?}");
+    assert_eq!(looks(&acts), 0, "{acts:?}");
+    assert!(
+        Pulse::holds(&w.conn, &session, T0 + 60 * MINUTE),
+        "marked session stays held for reap"
+    );
+}

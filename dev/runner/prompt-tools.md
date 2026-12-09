@@ -78,5 +78,6 @@ Write ../docs/development/dev-tools.md, specs and follow-up items by the `writin
    proves nothing. A plain name or string is a grep, no agent. Every caller or user of a name is a grep or the code
    tools' find-usages, never Haiku. How things relate across repos or services is yours, on your own model. Haiku
    never edits, judges, reviews or builds.
+   egui work reads `dev/skills/egui/SKILL.md`.
 
 End with exactly one last line: READY <full sha of your commit> <your item's title>, or PARKED <why, in one line>.

@@ -75,7 +75,9 @@ impl<'a> Ready<'a> {
 
     fn wait_points(&self) -> Vec<Value> {
         let mut found = Vec::new();
-        if self.card.pic.flags.draft {
+        if self.card.pic.your_draft()
+            || (self.card.pic.flags.draft && self.card.state == Pr::YourCall)
+        {
             let mut item = point(4, "draft", "It is a draft", "you", Some(MARK_READY));
             item["again"] = press(
                 "pr-ready",

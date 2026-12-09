@@ -203,15 +203,14 @@ Read `references/other-repo.md` when a part is in another repo.
    repo's merged PRs use. Then run
    `prw pr-staged $KEY --title "<title>" --message-file $WORK/commit.md --body-file $WORK/description.md`.
    PR Watch makes the branch named after the key from your base, commits with your message in one commit, pushes it
-   and opens the PR ready for review, never a draft. A word that answers "Stop:" (exit 3) pushed nothing. A second
+   and opens the PR as a draft. PR Watch reviews it privately and marks it ready on GitHub once nothing is left. A word that answers "Stop:" (exit 3) pushed nothing. A second
    word opens no second PR. The description: what, why, how it was tested, the ticket's link. Where your user's
-   instructions give the title and description a shape, use that instead. Why ready, not a draft: your user merges
-   every PR, so no one else can merge it by accident; they said so on 2026-10-23 ("I don't need draft PRs"). No Claude
+   instructions give the title and description a shape, use that instead. No Claude
    or AI line, footer or trailer in the commit message or the description ("🤖 Generated with Claude Code",
    "Co-Authored-By: Claude"): this wins over Claude Code's own default. Check the last line of both files before you
    run the word. The same in each reply and push note. PR Watch lets go of the branch, so its fix session can take it.
-   Then, with Finish in Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
-   ("The status comment", below).
+   Then, with Finish in Jira on (the first prompt says), wait until PR Watch tells you the PR is ready for review on
+   GitHub. Only then post the story's status comment, or edit it if another session posted it ("The status comment", below).
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY>-<repo>-<PR>-fix": its findings, comments and
    failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A

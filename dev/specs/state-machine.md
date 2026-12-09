@@ -21,7 +21,7 @@ every move with no row is refused".
    again at each check. Only what no one owns is read fresh: To Do, Waits its turn, Yours by hand, the merge's
    blockers.
 2. **One owner.** A PR is in one state at a time, and that state owns it. The owner is one session or one app job
-   (or you, for the states that wait for you: Draft, Held, Your call). Only the owner moves it, and only to the few next states its row lists.
+   (or you, for the states that wait for you: Draft of a draft you opened, Held, Your call). Only the owner moves it, and only to the few next states its row lists.
 3. **Done picks the next.** A session ends by reporting done with its outcome ("fixes staged", "nothing to fix",
    "solved", "your call"). An app job ends the same way ("pushed", "lease lost", "rebased"). The table picks the next
    state for that outcome, and the app starts its owner. This repeats until an end state: Merged or Closed. No session

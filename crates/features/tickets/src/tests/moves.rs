@@ -131,12 +131,20 @@ fn set_step(conn: &mut Connection, reg: &Registry, key: &str, events: &[StepEven
 }
 
 fn add_pr(conn: &Connection, number: u32, key: &str, state: &str) {
+    add_pr_as(conn, number, key, state, false);
+}
+
+fn add_pr_as(conn: &Connection, number: u32, key: &str, state: &str, draft: bool) {
     let pr_key = format!("orders#{number}");
     let picture = Picture {
         mine: true,
         ticket: key.parse().ok(),
         merged: state == "merged",
         closed: state == "closed",
+        flags: prw_pr::picture::PrFlags {
+            draft,
+            ..Default::default()
+        },
         ..Picture::default()
     };
     keep::Keep::on(conn)
@@ -1042,4 +1050,61 @@ fn done_moves_by_the_merge_row_and_clears_the_line() {
         NOW,
     );
     let _ = fs::remove_dir_all(&state_dir);
+}
+
+fn pr_moves_made(name: &str, add: impl FnOnce(&mut Connection)) -> usize {
+    let (state_dir, mut conn, reg) = world(name, &json!({"me": "me"}));
+    let steps = [
+        StepEvent::Plan,
+        StepEvent::Written,
+        StepEvent::BuildIt,
+        StepEvent::Test,
+        StepEvent::PrOpened,
+    ];
+    set_step(&mut conn, &reg, "PRJ-2", &steps);
+    add(&mut conn);
+    let read = json!({"rows": [issue_row("PRJ-2", "To Do", "new", None)]});
+    let moves = Arc::new(AtomicU32::new(0));
+    let counted = Arc::clone(&moves);
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_ticket()
+        .returning(|_, _| Ok(ticket_state("To Do", "new", "Story")));
+    board
+        .expect_transitions()
+        .returning(|_| Ok(transition_list(&[("21", "Pending", "indeterminate")])));
+    board
+        .expect_status_samples()
+        .returning(|_, _, _| Ok(vec![]));
+    board.expect_move_ticket().returning(move |_, _| {
+        counted.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    });
+    let moves_of = Moves {
+        state_dir: &state_dir,
+    };
+    follow(&moves_of, &reg, &mut conn, &board, &read, NOW);
+    let _ = fs::remove_dir_all(&state_dir);
+    moves.load(Ordering::SeqCst) as usize
+}
+
+#[test]
+fn the_pr_move_waits_while_its_pr_is_a_draft() {
+    let stored =
+        |draft| move |conn: &mut Connection| add_pr_as(conn, 7, "PRJ-2", "waits_for_github", draft);
+    assert_eq!(pr_moves_made("pr-draft", stored(true)), 0);
+    assert_eq!(pr_moves_made("pr-ready", stored(false)), 1);
+}
+
+#[test]
+fn the_pr_move_waits_for_a_draft_just_opened_by_pr_staged() {
+    let opened = |conn: &mut Connection| {
+        Picture::opened(conn, "orders#7", &"PRJ-2".parse().unwrap(), NOW, true).unwrap();
+        conn.execute(
+            "INSERT OR REPLACE INTO states (tbl, key, state, version, since, by, why) VALUES (?1, 'orders#7', 'waits_for_github', 1, ?2, 'check', 'test')",
+            rusqlite::params![PR, NOW - 60],
+        )
+        .unwrap();
+    };
+    assert_eq!(pr_moves_made("pr-just-opened", opened), 0);
 }

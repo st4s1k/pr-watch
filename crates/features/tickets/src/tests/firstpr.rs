@@ -122,6 +122,13 @@ impl Drop for Env {
     }
 }
 
+fn app_drafted(conn: &Connection, key: &str) -> bool {
+    prw_store::keep::Keep::on(conn)
+        .note_get(prw_pr::engine::APP_DRAFT, key)
+        .unwrap()
+        .is_some()
+}
+
 #[test]
 fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
     let mut env = Env::new("ok", &["plan", "written", "build_it", "test"]);
@@ -178,6 +185,7 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
         FirstPr::open_one(&env.conn, "PRJ-1", "orders").as_deref(),
         Some("orders#42")
     );
+    assert!(app_drafted(&env.conn, "orders#42"));
 }
 
 #[test]
@@ -265,7 +273,8 @@ fn staged_changes_off_target_carry_over_stash_and_pop() {
 }
 
 #[test]
-fn retry_in_step_pr_reuses_an_already_open_pr_and_unsure_create_asks_to_try_again() {
+fn retry_in_step_pr_reuses_an_already_open_pr_marks_its_draft_and_unsure_create_asks_to_try_again()
+{
     let mut env = Env::new(
         "retry",
         &["plan", "written", "build_it", "test", "pr_opened"],
@@ -285,6 +294,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_and_unsure_create_asks_to_try_agai
         said,
         "PRJ-1: https://github.com/acme/orders/pull/99 is open, no second PR"
     );
+    assert!(app_drafted(&env.conn, "orders#99"));
 
     let mut env2 = Env::new("unsure", &["plan", "written", "build_it", "test"]);
     let mut git2 = MockGit::new();

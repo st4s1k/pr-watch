@@ -27,6 +27,8 @@ use crate::waits::Held;
 
 pub const PR: &str = "pr";
 pub const PRIVATE: &str = "privreviewed";
+pub const APP_DRAFT: &str = "app-draft";
+pub const APP_READY: &str = "app-ready";
 pub const STAGED_UNREAD: &str = "staged-unread";
 pub const REBASED_SAME: &str = "rebased-same";
 pub const ASKED: &str = "asked";
@@ -260,6 +262,7 @@ impl Ctx<'_> {
         picture.private_head = keep::Keep::on(self.conn)
             .note_get(PRIVATE, key)?
             .and_then(|sha| sha.parse().ok());
+        picture.read_app_draft(self.conn);
         let settings = Settings::of(self.state_dir);
         picture.pass.active = pass_active(self.conn, key)?;
         let own = keep::Keep::on(self.conn).switch(key, keep::AUTO_REVIEW)?;

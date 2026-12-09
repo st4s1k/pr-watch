@@ -5,7 +5,7 @@ use prw_types::optid::OptionId;
 use prw_types::{CommitSha, TicketKey};
 use serde::{Deserialize, Serialize};
 
-use crate::engine::{Ctx, PR};
+use crate::engine::{Ctx, APP_DRAFT, APP_READY, PR};
 use crate::fact::Fact;
 use crate::outcome::Outcome;
 use crate::pr::Pr;
@@ -270,6 +270,13 @@ impl Thread {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Drafter {
+    #[default]
+    You,
+    App,
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct PrFlags {
@@ -422,6 +429,8 @@ pub struct Picture {
     #[serde(skip)]
     pub ended_head: Option<CommitSha>,
     #[serde(skip)]
+    pub drafter: Drafter,
+    #[serde(skip)]
     pub marked: Mark,
 }
 
@@ -473,6 +482,26 @@ impl Picture {
     pub fn fix_staged(conn: &Connection, key: &str) -> Result<bool, Failure> {
         Ok(keep::Keep::on(conn).items_in(key, "staged")? > 0
             || keep::Keep::on(conn).staged(key)?.is_some())
+    }
+
+    pub fn read_app_draft(&mut self, conn: &Connection) {
+        let kept = keep::Keep::on(conn)
+            .note_get(APP_DRAFT, &self.key)
+            .ok()
+            .flatten();
+        self.drafter = if kept.is_some() {
+            Drafter::App
+        } else {
+            Drafter::You
+        };
+    }
+
+    pub fn by_app(&self) -> bool {
+        self.drafter == Drafter::App
+    }
+
+    pub fn your_draft(&self) -> bool {
+        self.flags.draft && !self.by_app()
     }
 
     pub fn settle_closed(&mut self, conn: &Connection) {
@@ -544,7 +573,19 @@ impl Picture {
         })
     }
 
+    pub fn end_app_draft(conn: &Connection, key: &str, ready: bool) -> Result<(), Failure> {
+        let kept = keep::Keep::on(conn);
+        if kept.note_get(APP_DRAFT, key)?.is_some() {
+            kept.note_del(APP_DRAFT, key)?;
+            if ready {
+                kept.note_put(APP_READY, key, "1")?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn clear_draft(ctx: &mut Ctx, key: &str) -> Result<(), Failure> {
+        Self::end_app_draft(ctx.conn, key, true)?;
         Self::rewrite(ctx, key, |_, picture| {
             Ok(std::mem::take(&mut picture.flags.draft))
         })
@@ -582,14 +623,23 @@ impl Picture {
         key: &str,
         ticket: &TicketKey,
         now: i64,
+        drafted: bool,
     ) -> Result<(), Failure> {
-        if keep::Keep::on(conn).picture(PR, key)?.is_some() {
+        let unseen = keep::Keep::on(conn).picture(PR, key)?.is_none();
+        if drafted || unseen {
+            keep::Keep::on(conn).note_put(APP_DRAFT, key, "1")?;
+        }
+        if !unseen {
             return Ok(());
         }
         let picture = Picture {
             key: key.into(),
             mine: true,
             ticket: Some(ticket.clone()),
+            flags: PrFlags {
+                draft: true,
+                ..PrFlags::default()
+            },
             ..Picture::default()
         };
         let kept = serde_json::to_string(&picture).map_err(|why| refused(why.to_string()))?;

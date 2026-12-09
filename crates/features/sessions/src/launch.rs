@@ -783,6 +783,13 @@ impl<'a> Launcher<'a> {
                     .to_string(),
             );
             folders.push("~/.claude/skills/verify-changes".into());
+            folders.extend(
+                Settings::of(self.state_dir)
+                    .watched()
+                    .iter()
+                    .filter_map(prw_types::settings::Repo::your_folder)
+                    .map(|clone| clone.display().to_string()),
+            );
         }
         folders
     }

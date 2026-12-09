@@ -1323,3 +1323,35 @@ fn resume_with_resumes_a_clean_worktree() {
         Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None).with_git(&git);
     launcher.resume_with(&id, "continue").unwrap();
 }
+
+#[test]
+fn a_fix_session_reads_the_clone_of_each_watched_repo_that_exists_and_no_checkout() {
+    let dir = std::env::temp_dir().join(format!("prw-launch-clones-{}", std::process::id()));
+    let state = StateDir::new(dir.join("state"));
+    let clone = dir.join("orders");
+    std::fs::create_dir_all(&clone).unwrap();
+    std::fs::create_dir_all(state.config().parent().unwrap()).unwrap();
+    let config = serde_json::json!({"repos": [
+        {"name": "orders", "repo": "acme/orders", "folder": clone.display().to_string()},
+        {"name": "gone", "repo": "acme/gone", "folder": dir.join("gone").display().to_string()},
+    ]});
+    std::fs::write(state.config(), config.to_string()).unwrap();
+    let folders = |kind| {
+        Launcher::of(
+            &state,
+            &MockSessions::new(),
+            &MockPrograms::new(),
+            &MockProvider::new(),
+            &MockNotifier::new(),
+            None,
+        )
+        .read_folders(kind, false)
+    };
+    let fix = folders(Kind::Fix);
+    assert!(fix.contains(&clone.display().to_string()));
+    assert!(!fix
+        .iter()
+        .any(|f| f.contains("gone") || f.contains(".pr-watch/checkouts")));
+    assert!(!folders(Kind::Review).contains(&clone.display().to_string()));
+    drop(std::fs::remove_dir_all(&dir));
+}

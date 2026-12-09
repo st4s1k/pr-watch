@@ -816,3 +816,45 @@ fn a_session_only_skill_links_only_to_session_only_skills() {
         }
     }
 }
+
+#[test]
+fn the_shared_rules_file_holds_the_reviewers_question_rule() {
+    for tree in trees() {
+        let text = fs::read_to_string(tree.join("prw-pr-implement/references/rules.md")).unwrap();
+        let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let rule = flat
+            .split("- **")
+            .find(|one| one.starts_with("A reviewer's question:**"))
+            .unwrap_or_else(|| panic!("no reviewer's question rule in {}", tree.display()));
+        let rule = rule.split(" - ").next().unwrap();
+        for phrase in [
+            "answer from facts",
+            "`git log`",
+            "`~/Workspace`",
+            "choice",
+            "Never `~/.pr-watch/checkouts`",
+            "A found fact is never \"your call\"",
+        ] {
+            assert!(rule.contains(phrase), "{}: {phrase}", tree.display());
+        }
+    }
+}
+
+#[test]
+fn the_fix_skill_points_to_the_reviewers_question_rule_and_hands_over_no_fact() {
+    for tree in trees() {
+        let fix = whole(&tree, "prw-pr-fix");
+        let flat = fix.split_whitespace().collect::<Vec<_>>().join(" ");
+        assert!(
+            flat.contains("\"A reviewer's question\""),
+            "{}",
+            tree.display()
+        );
+        assert!(
+            flat.contains("a question a fact answers is answered, never handed over"),
+            "{}",
+            tree.display()
+        );
+        assert!(flat.contains("the full clones of the job repos in `~/Workspace`"));
+    }
+}

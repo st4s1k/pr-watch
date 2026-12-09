@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A reviewer's question is answered from facts first
+
+- **Changed** A fix session now answers a teammate's question from facts. It reads the code, `git log`, `git blame`
+  and your clones in `~/Workspace`, read only. Its reply names where it found the fact.
+- **Changed** "Your call" is now only for a choice that no fact answers, like design, scope or preference.
+- **Changed** A fix session's guard lets `git log`, `git show` and `git blame` run in a clone it may read. It still
+  refuses every write outside the PR's worktree.
+
 ### PR Watch measures how long its calls, checks and sessions take
 
 - **Added** PR Watch notes how long each GitHub and Jira call, check round, session start and end, queue step and slow

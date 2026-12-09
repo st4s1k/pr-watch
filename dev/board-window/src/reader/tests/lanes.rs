@@ -202,3 +202,14 @@ fn in_release_suite_is_true_while_the_suite_runs() {
     ];
     assert!(!in_release_suite(&done));
 }
+
+#[test]
+fn since_ignores_a_line_shorter_than_a_stamp() {
+    let lines = [
+        "2026-12-03 15:36 start: X",
+        "short line 1",
+        "2026-12-03 16:12 paused by you: no session starts until Resume",
+        "2026-12-04 11:05 resumed: nothing paused, the health check is green",
+    ];
+    assert_eq!(since(&lines, true, &lines), at("2026-12-04 11:05"));
+}

@@ -374,7 +374,7 @@ impl<'a> Run<'a> {
             Some(p) => self.sessions.off_subscription_for(&p.size),
             None => self.sessions.off_subscription(),
         };
-        let shut = !off && GateWait::shut(self.pass, lifted.as_ref());
+        let shut = GateWait::shut(self.pass, lifted.as_ref(), off);
         if shut && self.shipping && !self.finish(false) {
             return Err(STOPPING);
         }

@@ -176,19 +176,6 @@ impl Chain {
         out
     }
 
-    pub fn credit_after_subscription(
-        src: &ChainSources,
-        pick: Source,
-        masters: Masters,
-        base: &Settings,
-        label: &str,
-    ) -> bool {
-        Self::candidates(src, pick, masters, base, label)
-            .iter()
-            .skip_while(|step| **step != Step::Subscription)
-            .any(|step| *step == Step::Api)
-    }
-
     pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
         match step {
             Step::Api => state.join("api-key.on").exists() && !Switches::credit_rests(state, now),

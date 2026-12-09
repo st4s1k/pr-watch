@@ -101,6 +101,7 @@ pub struct Fake {
     pub cells: Vec<(Step, &'static str)>,
     pub catalog: Option<AgyCatalog>,
     pub no_room: bool,
+    pub held_pools: Vec<Step>,
     pub no_room_looks: usize,
     pub full_waits: Vec<bool>,
     pub held: &'static str,
@@ -155,6 +156,7 @@ pub fn world(runs: &[Run]) -> Fake {
         cells: vec![],
         catalog: None,
         no_room: false,
+        held_pools: vec![],
         no_room_looks: 0,
         full_waits: vec![],
         held: "",
@@ -430,9 +432,12 @@ impl SessionSources for Roles {
             .any(|step| matches!(step, Step::Agy(..)) && w.rests(*step))
             .then_some(1793000000)
     }
-    fn no_room(&self) -> bool {
+    fn room_on(&self, pools: &[Step]) -> Option<Step> {
         let w = self.borrow();
-        w.no_room || w.slept.len() < w.no_room_looks
+        let gated = w.no_room || w.slept.len() < w.no_room_looks;
+        let held =
+            |step: &Step| gated && (*step == Step::Subscription || w.held_pools.contains(step));
+        pools.iter().copied().find(|step| !held(step))
     }
     fn week_full(&self) -> bool {
         let w = self.borrow();

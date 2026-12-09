@@ -10,7 +10,7 @@ pub const FILE: &str = ".progress-quota.json";
 pub const HISTORY_FILE: &str = "agy-quota-reads.json";
 const FILE_LOCK: &str = ".progress-quota.lock";
 const HISTORY_LOCK: &str = ".agy-quota-reads.lock";
-pub const MAX_HISTORY: usize = 200;
+const KEEP_HISTORY_SECS: i64 = 8 * 24 * 3600;
 pub const BRACKET_BEFORE_SECS: i64 = 2 * 3600;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -207,9 +207,9 @@ pub fn append_history(state: &Path, reading: QuotaReading) {
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
             Err(_) => return,
         };
+        let oldest = reading.at - KEEP_HISTORY_SECS;
         all.push(reading);
-        let drop = all.len().saturating_sub(MAX_HISTORY);
-        all.drain(..drop);
+        all.retain(|r| r.at >= oldest);
         let text = serde_json::to_string(&all).unwrap_or_default() + "\n";
         let _ = put_unique(&path, &text);
     });

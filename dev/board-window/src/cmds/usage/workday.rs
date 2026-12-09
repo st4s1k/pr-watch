@@ -203,6 +203,26 @@ impl Reserve {
         Reserve::of(own, now, reset, g.keep_day, Workday::now(w, now).end, &w.tz)
     }
 
+    pub fn pool(now: i64, reset: i64, keep_day: f64, end: f64, tz: &TimeZone) -> Reserve {
+        Reserve {
+            per_day: 0.0,
+            days_left: Clock::workdays_left(now, reset, end, tz)
+                .and_then(|n| n.to_f64())
+                .unwrap_or_default(),
+            kept: Clock::kept_left(now, reset, end, keep_day, None, 100.0, tz).unwrap_or(0.0),
+            keep_day,
+            measured: false,
+        }
+    }
+
+    pub fn pool_words(&self) -> String {
+        format!(
+            "{} work days left, {} % kept",
+            Reserve::said(self.days_left),
+            Reserve::said(self.kept)
+        )
+    }
+
     fn said(x: f64) -> String {
         let text = format!("{x:.1}");
         text.strip_suffix(".0").unwrap_or(&text).to_string()

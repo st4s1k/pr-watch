@@ -282,7 +282,7 @@ impl ToolsLoop {
                 Some(p) => w.off_subscription_for(&p.size),
                 None => w.off_subscription(),
             };
-            if !off && GateWait::shut(w, lifted.as_ref()) {
+            if GateWait::shut(w, lifted.as_ref(), off) {
                 GateWait::run(w);
                 continue;
             }

@@ -38,7 +38,7 @@ enum Source {
     Hand,
 }
 
-const ROWS: [Row; 42] = [
+const ROWS: [Row; 41] = [
     Row {
         path: "docs/configuration/advanced/settings-advanced.png",
         source: Source::Scene(|t| settings_at(t, Section::Advanced)),
@@ -66,10 +66,6 @@ const ROWS: [Row; 42] = [
     Row {
         path: "docs/configuration/my-prs/settings-my-prs.png",
         source: Source::Scene(|t| settings_at(t, Section::MyPrs)),
-    },
-    Row {
-        path: "docs/configuration/phone/settings-phone.png",
-        source: Source::Scene(|t| settings_at(t, Section::Phone)),
     },
     Row {
         path: "docs/configuration/repos-and-rules/settings-new-rule.png",

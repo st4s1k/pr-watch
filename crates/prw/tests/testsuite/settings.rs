@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use common::server::{request, Server};
+use common::server::Server;
 use common::PRW;
 use serde_json::{json, Value};
 use testkit::Sandbox;
@@ -386,48 +386,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
             .code
             <= 1
     );
-    server.stop();
-
-    let network = s.state().join("network.json");
-    fs::write(
-        &network,
-        r#"{"ip": "::1", "cidr": "::1/128", "kind": "Wi-Fi", "local_name": ""}"#,
-    )
-    .unwrap();
-    let net = network.to_string_lossy().into_owned();
-    let env = [
-        ("PRW_NETWORK", net.as_str()),
-        ("PRW_PHONE_CLIENTS", "::1/128"),
-        ("PRW_PHONE_EVERY", "0.2"),
-    ];
-    let server = Server::start(&s, &env);
-    assert_eq!(
-        server.api("POST", "/api/phone", &json!({"on": true})).code,
-        200
-    );
-    let ends = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    while server.api("GET", "/api/phone", &json!({})).json()["status"] != "listening" {
-        assert!(
-            std::time::Instant::now() < ends,
-            "the phone listener never came up"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    let to = format!("[::1]:{}", server.port);
-    let origin = format!("http://{to}");
-    let phone = |config: &Value| {
-        let body = json!({"config": config, "check": true}).to_string();
-        let path = format!("/api/config?t={}", server.token);
-        request(&to, &to, "POST", &path, &[("Origin", &origin)], &body).json()
-    };
-    let mut risky = saved(&s);
-    risky["label"] = json!("local.other");
-    let refused = phone(&risky);
-    assert_eq!(refused["ok"], false, "{refused}");
-    assert_eq!(refused["errors"]["label"], "change this on the Mac itself");
-    let mut fine = saved(&s);
-    fine["check_interval"] = json!(600);
-    assert_eq!(phone(&fine)["ok"], true);
     server.stop();
 }
 

@@ -15,15 +15,6 @@ use crate::file::ConfigFile;
 use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
 
-pub const RISKY: [&str; 7] = [
-    "label",
-    "tickets_dir",
-    "reference_repos",
-    "jira_site",
-    "update_branch",
-    "auto_update",
-    "session_list",
-];
 const TOP: [&str; 4] = [
     "groups",
     "default_reviewer_group",
@@ -62,45 +53,6 @@ impl<'a> Apply<'a> {
         ConfigFile::of(self.state_dir)
     }
 
-    fn checks(config: &Value) -> Vec<(String, String)> {
-        config["repos"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|repo| {
-                Some((
-                    repo["name"].as_str()?.to_string(),
-                    repo["auto_rebase"]["check"].as_str()?.to_string(),
-                ))
-            })
-            .collect()
-    }
-
-    fn phone_errors(&self, clean: &Value, git: Option<&dyn Git>) -> Map<String, Value> {
-        let Ok(Some(saved)) = self.file().read_raw() else {
-            return Map::new();
-        };
-        let (_, now) = validate(&saved, git, None);
-        let mut errors: Map<String, Value> = RISKY
-            .iter()
-            .filter(|key| clean[**key] != now[**key])
-            .map(|key| ((*key).to_string(), json!("change this on the Mac itself")))
-            .collect();
-        let before = Self::checks(&now);
-        if Self::checks(clean).iter().any(|(name, command)| {
-            before
-                .iter()
-                .find(|(n, _)| n == name)
-                .is_none_or(|(_, c)| c != command)
-        }) {
-            errors.insert(
-                "repos".into(),
-                json!("an Auto-rebase check runs on the Mac: change it on the Mac itself"),
-            );
-        }
-        errors
-    }
-
     fn read_turned_on(saved: Option<&Value>, clean: &mut Value) {
         let was_on = saved.is_some_and(|saved| saved["usage"]["read"] == json!(true));
         let none_set = ["week", "window", "stop_week", "stop_window"]
@@ -120,23 +72,21 @@ impl<'a> Apply<'a> {
         &self,
         raw: &Value,
         check_only: bool,
-        remote: bool,
         by: Option<&str>,
         git: Option<&dyn Git>,
         account: Result<&dyn Account, &str>,
     ) -> Value {
-        self.run(raw, check_only, remote, by, git, Some(account))
+        self.run(raw, check_only, by, git, Some(account))
     }
 
     pub fn keep(&self, raw: &Value, by: &str, git: Option<&dyn Git>) -> Value {
-        self.run(raw, false, false, Some(by), git, None)
+        self.run(raw, false, Some(by), git, None)
     }
 
     fn run(
         &self,
         raw: &Value,
         check_only: bool,
-        remote: bool,
         by: Option<&str>,
         git: Option<&dyn Git>,
         account: Option<Result<&dyn Account, &str>>,
@@ -161,10 +111,7 @@ impl<'a> Apply<'a> {
                 clean,
             )
         };
-        let (mut errors, notes) = (found.errors, found.notes);
-        if remote && errors.is_empty() {
-            errors = self.phone_errors(&clean, git);
-        }
+        let (errors, notes) = (found.errors, found.notes);
         if !errors.is_empty() || check_only {
             return json!({"ok": errors.is_empty(), "errors": errors, "notes": notes, "config": clean});
         }
@@ -174,11 +121,7 @@ impl<'a> Apply<'a> {
         Self::read_turned_on(saved.as_ref(), &mut clean);
         clean["phone_access"] = json!(phone_on);
         let existed = self.state_dir.config().exists();
-        let who = by.unwrap_or(if remote {
-            "phone: Settings"
-        } else {
-            "dashboard: Settings"
-        });
+        let who = by.unwrap_or("dashboard: Settings");
         if let Err(why) = self.file().save(&clean, true, who) {
             return json!({"ok": false, "errors": {"_": why.to_string()}, "config": clean});
         }

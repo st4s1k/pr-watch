@@ -1072,7 +1072,7 @@ mod sessions {
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
-    use common::loopworld::{check_once, get, log, serve, CONFIG};
+    use common::loopworld::{check_once, get, serve, CONFIG};
 
     #[test]
     fn a_session_is_exported_as_the_turns_of_its_claude_log() {
@@ -1454,91 +1454,5 @@ mod sessions {
                 .is_none(),
             "the ticket the chat made is not"
         );
-    }
-
-    #[test]
-    fn the_phone_switch_is_written_to_the_settings_log() {
-        let s = Sandbox::new(PRW);
-        s.config(CONFIG);
-        let network = s.state().join("network.json");
-        std::fs::write(
-            &network,
-            r#"{"ip": "::1", "cidr": "::1/128", "kind": "Wi-Fi", "local_name": ""}"#,
-        )
-        .unwrap();
-        let net = network.to_string_lossy().into_owned();
-        let server = serve(
-            &s,
-            &[
-                ("PRW_NETWORK", net.as_str()),
-                ("PRW_PHONE_CLIENTS", "::1/128"),
-                ("PRW_PHONE_EVERY", "0.2"),
-            ],
-        );
-        assert_eq!(
-            server.api("POST", "/api/phone", &json!({"on": true})).code,
-            200
-        );
-        assert_eq!(
-            server.api("POST", "/api/phone", &json!({"on": false})).code,
-            200
-        );
-        let written = log(&s, "settings");
-        assert!(
-            written.iter().any(|line| line.contains("phone access on")),
-            "{written:?}"
-        );
-        assert!(
-            written.iter().any(|line| line.contains("phone access off")),
-            "{written:?}"
-        );
-    }
-}
-
-mod phone_switch {
-    use crate::common;
-
-    use std::fs;
-    use std::net::TcpStream;
-
-    use common::server::{stops_listening, Server};
-    use common::PRW;
-    use serde_json::json;
-    use testkit::Sandbox;
-
-    #[test]
-    fn a_press_of_the_phone_switch_holds_against_a_check_that_read_the_switch_before_it() {
-        let s = Sandbox::new(PRW);
-        let network = s.state().join("network.json");
-        fs::write(
-            &network,
-            r#"{"ip": "::1", "cidr": "::1/128", "kind": "Wi-Fi", "local_name": ""}"#,
-        )
-        .unwrap();
-        let net = network.to_string_lossy().into_owned();
-        let server = Server::start(
-            &s,
-            &[("PRW_NETWORK", net.as_str()), ("PRW_PHONE_EVERY", "0.001")],
-        );
-        let to = format!("[::1]:{}", server.port);
-        for round in 0..30 {
-            let on = server.api("POST", "/api/phone", &json!({"on": true}));
-            assert_eq!(
-                on.json()["phone"]["status"],
-                "listening",
-                "round {round}: {}",
-                on.body
-            );
-            assert!(
-                TcpStream::connect(&to).is_ok(),
-                "round {round}: on, and nothing listens"
-            );
-            let off = server.api("POST", "/api/phone", &json!({"on": false}));
-            assert_eq!(off.json()["phone"]["status"], "off", "round {round}");
-            assert!(
-                stops_listening(&to),
-                "round {round}: off, and the listener is still there"
-            );
-        }
     }
 }

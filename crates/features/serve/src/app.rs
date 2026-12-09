@@ -28,7 +28,6 @@ use crate::address::Address;
 use crate::error::{Read, Start};
 use crate::once::Once;
 use crate::parts::ServeParts;
-use crate::phone::Phone;
 use crate::routes::Routes;
 use crate::slow::Slow;
 use crate::tasks::Tasks;
@@ -43,7 +42,6 @@ pub struct Shared {
     pub state_dir: StateDir,
     pub db: Mutex<Connection>,
     pub hub: broadcast::Sender<String>,
-    pub phone: Phone,
     pub terminals: Terminals,
     pub registry: Arc<Registry>,
     pub parts: Arc<dyn ServeParts>,
@@ -58,7 +56,6 @@ pub struct Shared {
 #[derive(Clone)]
 pub struct App {
     pub shared: Arc<Shared>,
-    pub lan: bool,
     pub stop: watch::Receiver<bool>,
 }
 
@@ -99,7 +96,6 @@ impl App {
             state_dir: state_dir.clone(),
             db: Mutex::new(conn),
             hub: hub.clone(),
-            phone: Phone::default(),
             terminals: Terminals::default(),
             registry,
             parts,
@@ -112,7 +108,6 @@ impl App {
         });
         let local = App {
             shared: Arc::clone(&shared),
-            lan: false,
             stop: quit_heard.clone(),
         };
         let mut tasks = Tasks::new(shared.quit.clone());
@@ -133,16 +128,10 @@ impl App {
             Arc::clone(&shared),
             quit_heard.clone(),
         ));
-        tasks.spawn(crate::phone::follow(
-            Arc::clone(&shared),
-            Routes::router,
-            quit_heard.clone(),
-        ));
         println!("http://127.0.0.1:{port}/?t={token}");
         let _ = std::io::stdout().flush();
         tokio::task::spawn_blocking(after_listen);
-        let service =
-            Routes::router(local).into_make_service_with_connect_info::<std::net::SocketAddr>();
+        let service = Routes::router(local);
         let ended = async move {
             tokio::select! {
                 _ = quit_heard.changed() => {}

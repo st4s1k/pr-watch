@@ -67,7 +67,7 @@ impl SettingsPress {
     }
 
     async fn save(State(app): State<App>, Json(request): Json<Value>) -> Response {
-        let (dir, parts, lan) = (Self::state(&app), Arc::clone(&app.shared.parts), app.lan);
+        let (dir, parts) = (Self::state(&app), Arc::clone(&app.shared.parts));
         let form = if request["config"].is_object() {
             request["config"].clone()
         } else {
@@ -75,7 +75,7 @@ impl SettingsPress {
         };
         let check = request["check"] == json!(true);
         let result = Self::blocking(move || {
-            Apply::of(&dir).apply(&form, check, lan, None, parts.git(), parts.account_or())
+            Apply::of(&dir).apply(&form, check, None, parts.git(), parts.account_or())
         })
         .await;
         Self::ok_or(
@@ -189,9 +189,7 @@ impl SettingsPress {
     }
 
     fn signed<'a>(app: &'a App, request: &Value) -> actions::Press<'a> {
-        let place = if app.lan {
-            "phone"
-        } else if request["panel"] == json!(true) {
+        let place = if request["panel"] == json!(true) {
             "panel"
         } else {
             "dashboard"

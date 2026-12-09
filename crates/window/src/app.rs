@@ -1140,10 +1140,6 @@ impl App {
                 self.on_screen(Pane::Chat),
                 self.on_screen(Pane::Draft),
             ),
-            self.state
-                .settings
-                .next_tool_wait(now)
-                .filter(|_| self.on_screen(Pane::Settings)),
             my_prs_wait,
         ];
         if let Some(soonest) = waits.into_iter().flatten().reduce(f64::min) {

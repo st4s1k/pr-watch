@@ -119,8 +119,6 @@ pub mod panelstate;
 pub mod panelview;
 pub mod panelwindow;
 pub mod pending;
-pub mod phone;
-pub mod phonesection;
 pub mod picturedialog;
 pub mod presence;
 pub mod presetsection;

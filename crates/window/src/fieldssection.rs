@@ -2,7 +2,6 @@ use crate::accounts::Login;
 use crate::claudesection::ClaudeSection;
 use crate::fields::{FieldKind, FieldPart, FieldSetting};
 use crate::folds::Folds;
-use crate::phonesection::PhoneSection;
 use crate::presetsection::PresetsSection;
 use crate::providerrules::ProviderRulesSection;
 use crate::reposection::ReposSection;
@@ -10,7 +9,7 @@ use crate::rulesection::RulesSection;
 use crate::settings::{Section, SettingsAsk, SettingsState};
 use crate::signinbox::SignInBox;
 use crate::statusessection::StatusesSection;
-use crate::tools::{ToolAsk, ToolKey};
+use crate::tools::ToolKey;
 use eframe::egui::{Label, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
@@ -469,15 +468,6 @@ impl FieldsSection<'_> {
         let tools = &mut self.settings.tools;
         let folds = &mut *self.folds;
         match key {
-            ToolKey::Phone => {
-                if let Some(on) = (PhoneSection {
-                    state: &tools.phone,
-                })
-                .ui(ui)
-                {
-                    tool.push(ToolAsk::Phone(on));
-                }
-            }
             ToolKey::Claude(which) => ClaudeSection {
                 state: &mut tools.claude,
                 folds,

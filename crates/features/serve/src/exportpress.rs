@@ -119,7 +119,7 @@ async fn export(State(app): State<App>, Json(request): Json<Value>) -> Response 
             let name = file
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned());
-            let shown = if !app.lan && Target(&file).reveal().is_ok() {
+            let shown = if Target(&file).reveal().is_ok() {
                 ", shown".to_string()
             } else {
                 format!(" in {}", file.parent().unwrap_or(&file).display())

@@ -1,6 +1,4 @@
-use std::net::SocketAddr;
-
-use axum::extract::{ConnectInfo, Request, State};
+use axum::extract::{Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -8,21 +6,6 @@ use axum::response::{IntoResponse, Response};
 use crate::app::App;
 
 const LOCAL_HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
-const LOCAL_ONLY: [&str; 13] = [
-    "/api/sessions/keys",
-    "/api/setup/",
-    "/api/update",
-    "/api/terminal/",
-    "/api/config/rollback",
-    "/api/config/undo",
-    "/api/quit",
-    "/api/keys",
-    "/api/welcome",
-    "/api/repos/",
-    "/api/settings",
-    "/api/settings/",
-    "/api/merged/branch",
-];
 const POLICY: &str = "default-src 'none'; frame-ancestors 'none'";
 
 pub struct Guard;
@@ -83,12 +66,7 @@ impl Guard {
             .is_some_and(|netloc| netloc.eq_ignore_ascii_case(host.trim()))
     }
 
-    pub async fn check(
-        State(app): State<App>,
-        ConnectInfo(peer): ConnectInfo<SocketAddr>,
-        request: Request,
-        next: Next,
-    ) -> Response {
+    pub async fn check(State(app): State<App>, request: Request, next: Next) -> Response {
         let path = request.uri().path().to_string();
         let host_header = request
             .headers()
@@ -97,23 +75,7 @@ impl Guard {
             .unwrap_or("")
             .to_string();
         let name = Self::host_name(&host_header);
-        if app.lan {
-            if !app.shared.phone.client_ok(peer.ip()) {
-                return Self::refuse(
-                    &path,
-                    "This PR Watch answers only devices on its own network.",
-                );
-            }
-            if !app.shared.phone.host_ok(&name) {
-                return Self::refuse(&path, "This address does not open PR Watch.");
-            }
-            if LOCAL_ONLY
-                .iter()
-                .any(|only| path == *only || (only.ends_with('/') && path.starts_with(only)))
-            {
-                return Self::refuse(&path, "This opens only on the computer itself.");
-            }
-        } else if !LOCAL_HOSTS.contains(&name.as_str()) {
+        if !LOCAL_HOSTS.contains(&name.as_str()) {
             return Self::refuse(&path, "This address does not open PR Watch.");
         }
         if request.method() == Method::POST && !Self::own_origin(request.headers(), &host_header) {

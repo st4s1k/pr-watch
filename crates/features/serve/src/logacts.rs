@@ -28,9 +28,6 @@ impl LogActs {
     }
 
     pub fn reveal_log(app: &App, name: &str) -> Response {
-        if app.lan {
-            return Self::said(false, "The logs are on the computer: open them there");
-        }
         let Some(file) = prw_activity::lines::LogFile {
             state_dir: &app.shared.state_dir,
             name,
@@ -45,9 +42,6 @@ impl LogActs {
     }
 
     pub fn reveal_logs(app: &App) -> Response {
-        if app.lan {
-            return Self::said(false, "The logs are on the computer: open them there");
-        }
         let folder = app.shared.state_dir.logs();
         Self::shown(
             Target(&folder).open(),
@@ -72,7 +66,7 @@ impl LogActs {
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default();
-                let shown = if !app.lan && Target(&file).reveal().is_ok() {
+                let shown = if Target(&file).reveal().is_ok() {
                     ", shown"
                 } else {
                     ""

@@ -1,5 +1,4 @@
 use crate::claudetool::{ClaudeState, Editor};
-use crate::phone::PhoneState;
 use crate::prw::Prw;
 use crate::repostool::ReposState;
 use crate::settings::Section;
@@ -11,7 +10,6 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAsk {
-    Phone(bool),
     ClaudeSwitch { which: String, on: bool },
     ClaudeHow(String),
     ClaudeReveal(String),
@@ -48,7 +46,6 @@ pub struct Polled {
 
 #[derive(Default)]
 pub struct Tools {
-    pub phone: PhoneState,
     pub claude: ClaudeState,
     pub statuses: StatusesState,
     pub repos: ReposState,
@@ -61,7 +58,6 @@ pub struct Tools {
 impl Tools {
     pub fn ensure(&mut self, section: Section, prw: &dyn Prw) {
         match section {
-            Section::Phone => self.phone.ensure(prw),
             Section::Claude => self.claude.ensure(prw),
             Section::Tickets => {
                 self.claude.ensure(prw);
@@ -84,7 +80,6 @@ impl Tools {
 
     pub fn send(&mut self, ask: ToolAsk, prw: &dyn Prw) {
         match ask {
-            ToolAsk::Phone(on) => self.phone.switch(on, prw),
             ToolAsk::ClaudeSwitch { which, on } => self.claude.switch(&which, on, prw),
             ToolAsk::ClaudeHow(name) => self.claude.show_how(&name, prw),
             ToolAsk::ClaudeReveal(name) => self.claude.reveal(&name, prw),
@@ -108,13 +103,8 @@ impl Tools {
         }
     }
 
-    pub fn next_wait(&self, now: f64, section: Section) -> Option<f64> {
-        self.phone.next_read(now, section == Section::Phone)
-    }
-
-    pub fn poll(&mut self, prw: &dyn Prw, now: f64, section: Section) -> Polled {
+    pub fn poll(&mut self, prw: &dyn Prw) -> Polled {
         let mut polled = Polled::default();
-        self.phone.poll(prw, now, section == Section::Phone);
         self.claude.poll(prw);
         polled.fields |= self.statuses.poll(prw);
         self.repos.poll(prw);
@@ -152,15 +142,11 @@ impl Tools {
         self.claude
             .feed
             .reread(|| prw.tool_read("/api/settings/ai-provider".into()));
-        self.phone
-            .feed
-            .reread(|| prw.tool_read("/api/phone".into()));
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ToolKey {
-    Phone,
     Claude(&'static str),
     Instructions,
     PermissionRules,
@@ -177,7 +163,6 @@ pub enum ToolKey {
 impl ToolKey {
     pub fn of(key: &str) -> Option<ToolKey> {
         Some(match key {
-            "tools.phone" => ToolKey::Phone,
             "tools.review_skills" => ToolKey::Claude("review_skills"),
             "tools.waiting_prs" => ToolKey::Claude("waiting_prs"),
             "tools.ticket_workflow" => ToolKey::Claude("ticket_workflow"),

@@ -46,10 +46,6 @@ impl Routes {
                     .post(|s, j| async move { Self::save_look(s, j) }),
             )
             .route(
-                "/api/phone",
-                get(|s| async move { Self::phone(s) }).post(Self::phone_switch),
-            )
-            .route(
                 "/api/quit",
                 axum::routing::post(|s| async move { Self::quit(s) }),
             )
@@ -106,8 +102,10 @@ impl Routes {
         State(app): State<App>,
         Query(ask): Query<HashMap<String, String>>,
     ) -> impl IntoResponse {
-        let hold =
-            (ask.get("app").is_some_and(|v| v == "1") && !app.lan).then(|| app.shared.app.hold());
+        let hold = ask
+            .get("app")
+            .is_some_and(|v| v == "1")
+            .then(|| app.shared.app.hold());
         Events::serve(&app.shared.hub, app.stop.clone(), hold)
     }
 
@@ -155,23 +153,6 @@ impl Routes {
         }
         let _ = app.shared.hub.send(r#"{"kind":"ui"}"#.into());
         Json(json!({"ok": true, "ui": ui})).into_response()
-    }
-
-    fn phone(State(app): State<App>) -> Json<Value> {
-        Json(app.shared.phone.answer(&app.shared))
-    }
-
-    async fn phone_switch(State(app): State<App>, Json(request): Json<Value>) -> Response {
-        let (code, answer) = app
-            .shared
-            .phone
-            .switch(&app.shared, Self::router, &request)
-            .await;
-        (
-            StatusCode::from_u16(code).unwrap_or(StatusCode::OK),
-            Json(answer),
-        )
-            .into_response()
     }
 
     fn quit(State(app): State<App>) -> Json<Value> {

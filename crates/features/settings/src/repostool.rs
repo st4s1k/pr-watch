@@ -249,7 +249,7 @@ impl<'a> ReposTool<'a> {
     fn save(&self, form: &Value, github: bool, rekey: &dyn Fn(&str) -> Option<String>) -> Done {
         let apply = Apply::of(self.state_dir);
         let done = if github {
-            apply.apply(form, false, false, Some(BY), self.git, self.account)
+            apply.apply(form, false, Some(BY), self.git, self.account)
         } else {
             apply.keep(form, BY, self.git)
         };

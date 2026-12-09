@@ -227,7 +227,9 @@ fn a_session_that_cannot_start_writes_its_start_span_with_the_result() {
         MockProvider::new(),
         MockNotifier::new(),
     );
-    let state = StateDir::new("/no/such/state");
+    let blocked = dir.join("not-a-dir");
+    std::fs::write(&blocked, "").unwrap();
+    let state = StateDir::new(blocked.join("state"));
     let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
     let job = job_of(Kind::Chat, "", "");
     let (started, lines) = prw_core::spans::Spans::caught(&StateDir::new(&dir), || {

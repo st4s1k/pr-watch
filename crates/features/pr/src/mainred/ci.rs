@@ -1,5 +1,5 @@
 use prw_core::githost::CheckRun;
-use prw_core::prreads::PrReads;
+use prw_core::githost::GitHost;
 use prw_core::HostError;
 use prw_types::clock;
 use prw_types::settings::Repo;
@@ -119,7 +119,7 @@ impl<'a> Ci<'a> {
         kept
     }
 
-    pub fn read(&self, reads: &dyn PrReads, repo: &Repo, commit: &str) -> Value {
+    pub fn read(&self, reads: &dyn GitHost, repo: &Repo, commit: &str) -> Value {
         match reads.check_runs(repo, commit) {
             Ok(runs) => self.of(&runs),
             Err(HostError::Garbled { .. }) => self.failed("GitHub's answer was no list of checks"),

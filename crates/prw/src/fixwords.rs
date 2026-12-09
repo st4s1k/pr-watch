@@ -68,7 +68,7 @@ impl FixWords<'_> {
             Fix::PostReplies(pr) => {
                 let post = Post::of(
                     adapters.writes_or().map_err(usage)?,
-                    adapters.reads_or().map_err(usage)?,
+                    adapters.host_or().map_err(usage)?,
                 )
                 .with_account(adapters.account());
                 Report::post_replies(&mut ctx, state_dir, &pr, post)
@@ -76,7 +76,7 @@ impl FixWords<'_> {
             Fix::Waiting(pr) => Self::waiting(&ctx, state_dir, &pr.to_string()),
             Fix::Threads(pr) => SessionWords::new(
                 state_dir,
-                adapters.reads_or().map_err(refused)?,
+                adapters.host_or().map_err(refused)?,
                 adapters.writes_or().map_err(refused)?,
                 adapters.branches_or().map_err(refused)?,
                 None,
@@ -87,7 +87,7 @@ impl FixWords<'_> {
             Fix::Resolve { repo, thread } => {
                 let said = SessionWords::new(
                     state_dir,
-                    adapters.reads_or().map_err(refused)?,
+                    adapters.host_or().map_err(refused)?,
                     adapters.writes_or().map_err(refused)?,
                     adapters.branches_or().map_err(refused)?,
                     None,

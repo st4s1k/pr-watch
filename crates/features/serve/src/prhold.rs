@@ -88,7 +88,7 @@ impl PrStarters for LiveStarters<'_> {
             jira: board.signed_in().then_some(board),
             git: self.parts.git(),
             branches: self.parts.branches(),
-            reads: self.parts.reads(),
+            reads: self.parts.host(),
         };
         run.resume_rework(ctx, key)
             .map_err(|err| Hold::Failed(err.to_string()))

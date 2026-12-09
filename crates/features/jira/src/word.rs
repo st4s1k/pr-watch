@@ -3,8 +3,8 @@ use std::io::{self, BufRead, Write};
 use prw_action::action::{JiraWord, Parsed};
 use prw_action::wire::Args;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::jira::Fail;
-use prw_core::prreads::PrReads;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::failure::{refused, usage, Failure, Reply};
 use prw_types::statedir::StateDir;
@@ -40,7 +40,7 @@ pub struct Word<'a> {
     args: &'a Args,
     board: &'a dyn TicketBoard,
     git: Option<&'a dyn Git>,
-    reads: Option<&'a dyn PrReads>,
+    reads: Option<&'a dyn GitHost>,
 }
 
 impl<'a> Word<'a> {
@@ -49,7 +49,7 @@ impl<'a> Word<'a> {
         args: &'a Args,
         board: &'a dyn TicketBoard,
         git: Option<&'a dyn Git>,
-        reads: Option<&'a dyn PrReads>,
+        reads: Option<&'a dyn GitHost>,
     ) -> Self {
         Self {
             state_dir,
@@ -68,7 +68,7 @@ impl<'a> Word<'a> {
         self.args
     }
 
-    pub(crate) fn reads(&self) -> Option<&'a dyn PrReads> {
+    pub(crate) fn reads(&self) -> Option<&'a dyn GitHost> {
         self.reads
     }
 

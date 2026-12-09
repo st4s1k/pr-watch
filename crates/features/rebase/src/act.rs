@@ -4,10 +4,10 @@ use prw_core::check::Round;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::log;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::sessions::Sessions;
 use prw_core::table::Who;
@@ -29,7 +29,7 @@ use crate::Error;
 
 pub struct Act<'a> {
     pub git: Option<&'a dyn Git>,
-    pub reads: Option<&'a dyn PrReads>,
+    pub reads: Option<&'a dyn GitHost>,
     pub writes: Option<&'a dyn PrWrites>,
     pub branches: Option<&'a dyn Branches>,
     pub account: Option<&'a dyn Account>,

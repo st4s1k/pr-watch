@@ -1,8 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use prw_core::config::Settings;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Summary, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::table::Registry;
 use prw_pr::engine::Ctx;
@@ -20,8 +20,8 @@ fn named(logins: &[GitLogin]) -> String {
     logins.join(",")
 }
 
-fn reads(asked: &'static [&'static str]) -> MockPrReads {
-    let mut reads = MockPrReads::new();
+fn reads(asked: &'static [&'static str]) -> MockGitHost {
+    let mut reads = MockGitHost::new();
     reads.expect_summary().returning(move |_, _| {
         Ok(Summary {
             requested: asked.iter().map(ToString::to_string).collect(),
@@ -50,7 +50,7 @@ fn writes(seen: &Seen) -> MockPrWrites {
     writes
 }
 
-fn press(name: &str, reads: &MockPrReads, writes: &MockPrWrites, add: &[&str], remove: &[&str]) {
+fn press(name: &str, reads: &MockGitHost, writes: &MockPrWrites, add: &[&str], remove: &[&str]) {
     let path = std::env::temp_dir().join(format!("prw-serve-asks-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&path).unwrap();
     let dir = StateDir::new(&path);

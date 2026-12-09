@@ -1,5 +1,5 @@
+use prw_core::githost::GitHost;
 use prw_core::githost::ThreadTalk;
-use prw_core::prreads::PrReads;
 use prw_core::HostError as Failed;
 use prw_pr::conversation::Conversation;
 use prw_pr::picture::Thread;
@@ -41,7 +41,7 @@ fn ask(answer: Result<Option<ThreadTalk>, Failed>) -> Result<Option<ThreadTalk>,
     }
 }
 
-fn line(reads: &dyn PrReads, repo: &Repo, reply: &Reply) -> Result<Result<Said, Unsaid>, Error> {
+fn line(reads: &dyn GitHost, repo: &Repo, reply: &Reply) -> Result<Result<Said, Unsaid>, Error> {
     let Some(talk) = ask(reads.thread_talk(repo, &reply.thread))? else {
         return Ok(Err(Unsaid::Gone(GONE)));
     };
@@ -65,7 +65,7 @@ fn line(reads: &dyn PrReads, repo: &Repo, reply: &Reply) -> Result<Result<Said, 
 }
 
 fn conversation(
-    reads: &dyn PrReads,
+    reads: &dyn GitHost,
     repo: &Repo,
     number: prw_types::PrNumber,
     thread: &Thread,
@@ -104,7 +104,7 @@ pub enum Refusal {
 }
 
 pub fn refusal(
-    reads: &dyn PrReads,
+    reads: &dyn GitHost,
     repo: &Repo,
     number: prw_types::PrNumber,
     reply: &Reply,

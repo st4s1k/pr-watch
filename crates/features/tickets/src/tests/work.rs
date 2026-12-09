@@ -1,7 +1,7 @@
 use mockall::predicate::eq;
 use prw_core::branches::MockBranches;
 use prw_core::git::MockGit;
-use prw_core::prreads::MockPrReads;
+use prw_core::githost::MockGitHost;
 use prw_pr::engine::PR;
 use prw_pr::picture::Picture;
 use prw_store::store;
@@ -81,7 +81,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
         )
         .unwrap();
 
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     reads
         .expect_files()
         .times(1)
@@ -95,7 +95,7 @@ fn pick_repo_uses_reads_for_sibling_code_changes_and_branches_for_code_search() 
         "accounts"
     );
 
-    let mut doc_reads = MockPrReads::new();
+    let mut doc_reads = MockGitHost::new();
     doc_reads
         .expect_files()
         .times(1)

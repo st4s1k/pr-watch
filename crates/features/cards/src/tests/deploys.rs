@@ -1,7 +1,7 @@
 use prw_core::branches::MockBranches;
 use prw_core::environment::Environment;
 use prw_core::githost::Compared;
-use prw_core::prreads::MockPrReads;
+use prw_core::githost::MockGitHost;
 use prw_core::HostError;
 use prw_types::reponame::RepoName;
 use prw_types::settings::Repo;
@@ -56,7 +56,7 @@ fn files(branches: &mut MockBranches, tags: &'static [(&'static str, &'static st
         });
 }
 
-fn compares(reads: &mut MockPrReads, behind: &'static [(&'static str, u32)]) {
+fn compares(reads: &mut MockGitHost, behind: &'static [(&'static str, u32)]) {
     reads.expect_behind().returning(move |_, _, head, _| {
         match behind.iter().find(|(tag, _)| *tag == head) {
             Some((_, behind)) => Ok(Compared {
@@ -93,7 +93,7 @@ fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
 fn two_environments_show_deployed_and_older() {
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v9"), ("stage", "v3")]);
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v9", 0), ("v3", 2)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &two, &reads, &branches);
@@ -107,7 +107,7 @@ fn two_environments_show_deployed_and_older() {
 fn an_unread_file_or_unknown_revision_shows_unknown_with_why() {
     let mut branches = MockBranches::new();
     files(&mut branches, &[("stage", "v-gone"), ("prod", "v9")]);
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v9", 0)]);
     let three = |_: &RepoName| vec![env("dev"), env("stage"), env("prod")];
     let mut deploys = Deploys(Value::Null);
@@ -129,7 +129,7 @@ fn an_unread_file_or_unknown_revision_shows_unknown_with_why() {
 #[test]
 fn a_repo_without_environments_reads_nothing() {
     let branches = MockBranches::new();
-    let reads = MockPrReads::new();
+    let reads = MockGitHost::new();
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &none, &reads, &branches);
     assert_eq!(deploys.chips("shop#7"), serde_json::json!([]));
@@ -140,7 +140,7 @@ fn a_moved_revision_turns_deployed_at_the_next_refresh() {
     let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v1")]);
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v1", 4)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
@@ -148,7 +148,7 @@ fn a_moved_revision_turns_deployed_at_the_next_refresh() {
 
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v2")]);
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v2", 0)]);
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
     assert_eq!(states(&deploys, "shop#7"), pairs(&[("dev", "yes")]));
@@ -159,13 +159,13 @@ fn a_pr_gone_from_the_page_reads_nothing_and_drops_its_chips() {
     let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v1")]);
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v1", 0)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
 
     let silent_branches = MockBranches::new();
-    let silent_reads = MockPrReads::new();
+    let silent_reads = MockGitHost::new();
     deploys.refresh(&[], &one, &silent_reads, &silent_branches);
     assert_eq!(deploys.chips("shop#7"), serde_json::json!([]));
 }
@@ -178,7 +178,7 @@ fn an_earlier_merge_is_deployed_when_the_later_one_is() {
         .expect_file_since()
         .times(1)
         .returning(|_, _, _, _| Ok((Some("e1".into()), "tag: v5\n".into())));
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v5", 0)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(8, "m8"), shown(7, "m7")], &one, &reads, &branches);
@@ -191,7 +191,7 @@ fn an_unchanged_file_reuses_the_verdict() {
     let one = |_: &RepoName| vec![env("dev")];
     let mut branches = MockBranches::new();
     files(&mut branches, &[("dev", "v1")]);
-    let mut reads = MockPrReads::new();
+    let mut reads = MockGitHost::new();
     compares(&mut reads, &[("v1", 0)]);
     let mut deploys = Deploys(Value::Null);
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
@@ -201,7 +201,7 @@ fn an_unchanged_file_reuses_the_verdict() {
         .expect_file_since()
         .withf(|_, _, _, etag| etag.as_deref() == Some("e1"))
         .returning(|_, _, _, _| Err(HostError::NotModified("HTTP 304".into())));
-    let reads = MockPrReads::new();
+    let reads = MockGitHost::new();
     deploys.refresh(&[shown(7, "m7")], &one, &reads, &branches);
     assert_eq!(states(&deploys, "shop#7"), pairs(&[("dev", "yes")]));
 }

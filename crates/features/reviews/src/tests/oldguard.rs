@@ -1,8 +1,8 @@
 use super::*;
 use crate::sessionworld::{World, NOW};
 use prw_core::check::Round;
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{HostReview, Post, Posted, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::picture::{Picture, Review};
 
@@ -54,14 +54,14 @@ fn picture(number: u64, mine: bool) -> Picture {
     }
 }
 
-fn listed(reads: &mut MockPrReads, number: u64, reviews: Vec<HostReview>) {
+fn listed(reads: &mut MockGitHost, number: u64, reviews: Vec<HostReview>) {
     reads
         .expect_reviews()
         .withf(move |_, asked| *asked == prw_types::PrNumber::new(number))
         .returning(move |_, _| Ok(reviews.clone()));
 }
 
-fn nodes(reads: &mut MockPrReads, reviews: Vec<Post>) {
+fn nodes(reads: &mut MockGitHost, reviews: Vec<Post>) {
     reads.expect_posted().returning(move |_, _| {
         Ok(Posted {
             reviews: reviews.clone(),
@@ -108,7 +108,7 @@ fn sweep(world: &mut World, guard: &OldGuard, found: &mut Vec<Picture>) {
 #[test]
 fn the_first_check_releases_a_standing_hold_folds_it_away_and_does_it_once() {
     let mut world = World::new("old-guard-once");
-    let (mut reads, mut writes) = (MockPrReads::new(), MockPrWrites::new());
+    let (mut reads, mut writes) = (MockGitHost::new(), MockPrWrites::new());
     listed(&mut reads, 80, vec![rest(8002, "me", 1, STALE)]);
     nodes(&mut reads, vec![node(8002, "DISMISSED", STALE)]);
     dismissed(&mut writes, 80, "8002");
@@ -136,7 +136,7 @@ fn the_first_check_releases_a_standing_hold_folds_it_away_and_does_it_once() {
 #[test]
 fn it_dismisses_only_the_guards_own_standing_hold() {
     let mut world = World::new("old-guard-own");
-    let (mut reads, mut writes) = (MockPrReads::new(), MockPrWrites::new());
+    let (mut reads, mut writes) = (MockGitHost::new(), MockPrWrites::new());
     listed(&mut reads, 80, vec![rest(8001, "me", 1, STALE)]);
     listed(
         &mut reads,

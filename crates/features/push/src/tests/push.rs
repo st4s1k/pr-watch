@@ -2,9 +2,8 @@ use std::path::PathBuf;
 
 use prw_core::branches::MockBranches;
 use prw_core::git::{Failed, MockGit};
-use prw_core::githost::Wrote;
+use prw_core::githost::{MockGitHost, ThreadTalk, Wrote};
 use prw_core::programs::MockPrograms;
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_core::sessions::MockSessions;
 use prw_pr::engine::{PRIVATE, PUSH_NOTE};
@@ -13,7 +12,6 @@ use prw_pr::pr::Pr;
 use prw_store::keep::{self, Say, SayEvent};
 use prw_store::pushoutcome::PushOutcome;
 use prw_types::footer::Footer;
-use serde_json::json;
 
 use crate::note::MARKER;
 use crate::pushworld::{no_local_branch, picture, quiet_thread, World, BRANCH, KEY, NOW};
@@ -82,7 +80,7 @@ fn run(
     world: &mut World,
     git: &MockGit,
     writes: &MockPrWrites,
-    reads: &MockPrReads,
+    reads: &MockGitHost,
 ) -> Result<(Outcome, Answer), Failure> {
     let job = world.job(KEY);
     let state_dir = world.state_dir.clone();
@@ -107,7 +105,7 @@ fn run(
 }
 
 fn quietly(world: &mut World, git: &MockGit) -> Result<(Outcome, Answer), Failure> {
-    run(world, git, &MockPrWrites::new(), &MockPrReads::new())
+    run(world, git, &MockPrWrites::new(), &MockGitHost::new())
 }
 
 fn posting_the_note() -> MockPrWrites {
@@ -213,7 +211,7 @@ fn a_lost_lease_posts_nothing_and_keeps_the_note_for_the_push_that_does_land() {
     world.enter(KEY, Pr::Pushing);
     world.staged(KEY, "aaaa111", "aaaa111");
     let git = lands(world.worktree());
-    run(&mut world, &git, &posting_the_note(), &MockPrReads::new()).unwrap();
+    run(&mut world, &git, &posting_the_note(), &MockGitHost::new()).unwrap();
     assert_eq!(world.note(PUSH_NOTE, KEY), None);
 }
 
@@ -255,7 +253,7 @@ fn checkout(clean: bool) -> MockGit {
 }
 
 fn held(world: &mut World, git: &MockGit) -> Option<String> {
-    let (writes, reads, branches) = (MockPrWrites::new(), MockPrReads::new(), MockBranches::new());
+    let (writes, reads, branches) = (MockPrWrites::new(), MockGitHost::new(), MockBranches::new());
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
     let post = Post {
         writes: &writes,
@@ -438,11 +436,14 @@ fn a_reply_whose_marker_is_on_github_is_posted_not_sent_again() {
     world.reply(KEY, "t-1", "Done.");
     let id = world.written(KEY)[0].id;
     world.move_reply(id, SayEvent::Due);
-    let mut reads = MockPrReads::new();
-    reads.expect_review_thread().returning(move |_, _| {
+    let mut reads = MockGitHost::new();
+    reads.expect_thread_talk().returning(move |_, _| {
         let body = format!("{}\nDone.", Say::marker(id));
-        Ok(json!({"isResolved": false, "comments": {"nodes": [
-            {"body": body, "author": {"login": "me"}, "createdAt": "2026-11-02T10:00:00Z"}]}}))
+        Ok(Some(ThreadTalk {
+            resolved: false,
+            said: vec![("me".into(), 1_793_613_600)],
+            bodies: vec![body],
+        }))
     });
     let mut writes = MockPrWrites::new();
     writes.expect_reply().never();

@@ -14,7 +14,6 @@ use prw_core::githost::{
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::reach::Reach;
 use prw_core::releasefeed::ReleaseFeed;
@@ -1064,124 +1063,6 @@ impl PrWrites for GhCli {
 
     fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {
         GitHost::resolve(self, repo, thread)
-    }
-}
-
-impl PrReads for GhCli {
-    fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<CommitAuthor>, Error> {
-        GitHost::commits(self, repo, number)
-    }
-
-    fn facts(&self, repo: &Repo, number: PrNumber) -> Result<Facts, Error> {
-        GitHost::facts(self, repo, number)
-    }
-
-    fn standing(&self, repo: &Repo, number: PrNumber, id: &str) -> Result<Standing, Error> {
-        GitHost::standing(self, repo, number, id)
-    }
-
-    fn review_off(&self, repo: &Repo, number: PrNumber, id: &str) -> bool {
-        GitHost::review_off(self, repo, number, id)
-    }
-
-    fn reviews(&self, repo: &Repo, number: PrNumber) -> Result<Vec<HostReview>, Error> {
-        GitHost::reviews(self, repo, number)
-    }
-
-    fn posted(&self, repo: &Repo, number: PrNumber) -> Result<Posted, Error> {
-        GitHost::posted(self, repo, number)
-    }
-
-    fn compare(
-        &self,
-        repo: &Repo,
-        number: PrNumber,
-        from: &CommitSha,
-        to: &CommitSha,
-    ) -> Result<String, Error> {
-        GitHost::compare(self, repo, number, from, to)
-    }
-
-    fn state(&self, repo: &Repo, number: PrNumber) -> PrState {
-        GitHost::state(self, repo, number)
-    }
-
-    fn threads(&self, repo: &Repo, number: PrNumber) -> Result<Vec<Thread>, Error> {
-        GitHost::threads(self, repo, number)
-    }
-
-    fn summary(&self, repo: &Repo, number: PrNumber) -> Result<Summary, Error> {
-        GitHost::summary(self, repo, number)
-    }
-
-    fn detail(&self, repo: &Repo, number: PrNumber) -> Result<Detail, Error> {
-        GitHost::detail(self, repo, number)
-    }
-
-    fn diff(&self, repo: &Repo, number: PrNumber) -> Result<String, Error> {
-        GitHost::diff(self, repo, number)
-    }
-
-    fn conversation(&self, repo: &Repo, number: PrNumber) -> Result<Vec<HostComment>, Error> {
-        GitHost::conversation(self, repo, number)
-    }
-
-    fn line_comments(&self, repo: &Repo, number: PrNumber) -> Result<Vec<LineComment>, Error> {
-        GitHost::line_comments(self, repo, number)
-    }
-
-    fn files(&self, repo: &Repo, number: PrNumber) -> Result<Vec<String>, Error> {
-        GitHost::files(self, repo, number)
-    }
-
-    fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<GitLogin>, Error> {
-        GitHost::thread_starter(self, repo, thread)
-    }
-
-    fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<GitLogin>, Error> {
-        GitHost::comment_author(self, repo, id)
-    }
-
-    fn thread_talk(&self, repo: &Repo, thread: &str) -> Result<Option<ThreadTalk>, Error> {
-        GitHost::thread_talk(self, repo, thread)
-    }
-
-    fn job_log(&self, repo: &Repo, id: &str) -> Result<String, Error> {
-        GitHost::job_log(self, repo, id)
-    }
-
-    fn failed_runs(&self, repo: &Repo, head: &CommitSha) -> Result<Vec<String>, Error> {
-        GitHost::failed_runs(self, repo, head)
-    }
-
-    fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, Error> {
-        GitHost::merged_reviews(self, repo, since)
-    }
-
-    fn failed_checks(&self, repo: &Repo, commit: &str) -> Result<u64, Error> {
-        GitHost::failed_checks(self, repo, commit)
-    }
-
-    fn check_runs(&self, repo: &Repo, commit: &str) -> Result<Vec<CheckRun>, Error> {
-        GitHost::check_runs(self, repo, commit)
-    }
-
-    fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, Error> {
-        GitHost::my_teams(self, repo)
-    }
-
-    fn talk(&self, repo: &Repo, number: PrNumber) -> Result<Talk, Error> {
-        GitHost::talk(self, repo, number)
-    }
-
-    fn behind(
-        &self,
-        repo: &Repo,
-        tip: &str,
-        head: &str,
-        limit: Duration,
-    ) -> Result<Compared, Error> {
-        GitHost::behind(self, repo, tip, head, limit)
     }
 }
 

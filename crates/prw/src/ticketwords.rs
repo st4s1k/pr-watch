@@ -83,7 +83,7 @@ impl TicketWords<'_> {
         };
         let git = adapters.git();
         let branches = adapters.branches();
-        let reads = adapters.reads();
+        let reads = adapters.host();
         let run = TicketRun {
             state_dir,
             sessions: adapters.sessions(),
@@ -239,7 +239,7 @@ impl TicketWords<'_> {
             notifier: adapters.notifier(),
             git: adapters.git(),
             branches: adapters.branches(),
-            reads: adapters.reads(),
+            reads: adapters.host(),
             reg: self.app.registry(),
             now: clock::now(),
         };

@@ -871,8 +871,10 @@ pub(crate) mod pr_fix {
         let ours = |words: &str| Footer::Short.add(words);
         let now = |base: &str, requested: Value, words: &str| {
             let mut all = vec![
-                view("baseRefName", json!({"baseRefName": base})),
-                view("reviewRequests", json!({"reviewRequests": requested})),
+                view(
+                    "state,author,baseRefName,body,reviewRequests",
+                    json!({"state": "OPEN", "author": {"login": "me"}, "baseRefName": base, "body": "", "reviewRequests": requested}),
+                ),
                 answer(
                     &["api", comments],
                     &[],

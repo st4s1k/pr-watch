@@ -3,9 +3,9 @@ use prw_core::branches::Branches;
 use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
-use prw_core::prreads::PrReads;
 use prw_core::prwrites::PrWrites;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -94,7 +94,7 @@ impl<'a> Press<'a> {
     #[must_use]
     pub fn with_github(
         mut self,
-        reads: &'a dyn PrReads,
+        reads: &'a dyn GitHost,
         writes: &'a dyn PrWrites,
         branches: &'a dyn Branches,
         git: Option<&'a dyn Git>,

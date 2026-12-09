@@ -1,5 +1,5 @@
+use prw_core::githost::MockGitHost;
 use prw_core::githost::{Why, Wrote};
-use prw_core::prreads::MockPrReads;
 use prw_core::prwrites::MockPrWrites;
 use prw_pr::engine::PUSH_NOTE;
 use prw_store::keep::Say;
@@ -17,7 +17,7 @@ fn noted(name: &str) -> World {
 }
 
 fn tried(world: &mut World, writes: &MockPrWrites, times: usize) {
-    let reads = MockPrReads::new();
+    let reads = MockGitHost::new();
     let note = PushNote {
         post: Post {
             writes,

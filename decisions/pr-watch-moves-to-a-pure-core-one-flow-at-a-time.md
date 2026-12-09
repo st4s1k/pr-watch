@@ -88,3 +88,7 @@ all branches. The check reads the chunks one after the other, so nothing waits t
 Then (2026-12-09, the plan's): the 8 reads that answered JSON or text answer typed values of the port. `view` is two
 reads, `summary` and `detail`, since a brief answer in the full type would hold empty lists that mean "not asked". A
 review or a comment with no numeric id is an error; any other missing field is its default, as before.
+
+Then (2026-12-09, the build's): `PrReads` is gone, and every read of a PR goes through `GitHost`. The wiring's
+`reads()` and `reads_or()` are `host()` and `host_or()`, in `Adapters` and in `ServeParts` alike. A type with a `reads`
+field and a `writes` field keeps both until the write ports go.

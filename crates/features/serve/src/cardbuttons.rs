@@ -65,7 +65,7 @@ impl CardButtons {
                 ctx,
                 &pr,
                 check,
-                parts.reads(),
+                parts.host(),
                 parts.writes_or(),
             ))),
             Button::CheckAgain(pr) => {
@@ -133,7 +133,7 @@ impl CardButtons {
         add: &[&str],
         remove: &[&str],
     ) -> (bool, String) {
-        match (parts.reads_or(), parts.writes_or()) {
+        match (parts.host_or(), parts.writes_or()) {
             (Ok(reads), Ok(writes)) => ReviewersPress {
                 settings: &Settings::of(state_dir),
                 account: parts.account(),
@@ -180,7 +180,7 @@ impl CardButtons {
         )
         .with_account(parts.account());
         if let (Some(reads), Some(writes), Some(branches)) =
-            (parts.reads(), parts.writes(), parts.branches())
+            (parts.host(), parts.writes(), parts.branches())
         {
             press = press.with_github(reads, writes, branches, parts.git());
         }

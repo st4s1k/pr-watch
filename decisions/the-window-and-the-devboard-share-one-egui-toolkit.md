@@ -10,6 +10,7 @@ state: in force
 The toolkit is one crate, `crates/ui` (package `prw-ui`). It holds the theme, the dense row, the buttons, the pills, the
 other parts, and the Usage drawing (week chart, week line, pace). The new window (`crates/window`) and the devboard
 (`dev/board-window`) both draw with it. No colour or size has a second home, and one rule test checks all three crates.
+A control that a second place needs moves into the toolkit first, and both places draw that part.
 The toolkit knows nothing of PR Watch's state. It takes what it draws as arguments, so the devboard imports no PR Watch
 module.
 The UI kit is a pane of the new window. It lists every part by kind, with a page per part. The page says what the part
@@ -24,3 +25,5 @@ Why: the web UI kit lives in `dashboard/`, which part 15 deletes, and nothing re
 asked for a kit "I can click, tinker with, see how each element acts". One toolkit keeps the window's parts and the
 devboard's from drifting apart. The maintainer, 2026-11-21: "your picks on every question". It is part 1 of the queue
 item "The window moves to egui", which folds in the web wiki item of 2026-11-19.
+On 2026-12-09 the devboard drew its Session button in five files and its Log button in three. A click on the Session
+button left its tip open, while a click on other buttons hides it. The maintainer asked why it was not one shared part.

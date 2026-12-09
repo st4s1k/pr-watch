@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A background session's refused reads pass, and a refused curl or mkdir is info
+
+- **Fixed** A plan session may now search PRs with `gh search prs`, run `pwd`, and print the numbers of matching
+  lines with `sed -n '/text/=' <file>`. Before, each was refused and left a warning in Errors.
+- **Fixed** A refused `curl` or `mkdir` now shows as info in Errors. The session hears what to use instead: `gh api`
+  for GitHub, the Write tool for a new folder.
+
 ### A ticket's PR opens as a draft and is marked ready after its private review
 
 - **Changed** A ticket's PR now opens as a draft on GitHub. PR Watch reviews it privately, sends the findings to the

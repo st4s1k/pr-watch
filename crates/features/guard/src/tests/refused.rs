@@ -97,14 +97,49 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
     let quoted = bash(&s, &review, &folder, "prw read code orders 'a|b'");
     assert_eq!(quoted.code, 0, "{}", quoted.err);
 
-    let curl = bash(&s, &review, &folder, "curl x");
-    assert!(refused(&curl), "{}", curl.err);
-    let gap = refusal_record(&s, "curl x");
+    let jq = bash(&s, &review, &folder, "jq x");
+    assert!(refused(&jq), "{}", jq.err);
+    let gap = refusal_record(&s, "jq x");
     assert_eq!(gap["severity"], "warning", "{gap}");
     assert!(gap["fixHint"]
         .as_str()
         .unwrap_or_default()
         .contains("lacks it"));
+}
+
+#[test]
+fn a_refused_curl_is_info_and_names_gh_api() {
+    let (s, folder) = world();
+    for kind in ["plan", "review"] {
+        let curl = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            "curl -s -m 15 https://example.com/api/v1/query",
+        );
+        assert!(refused(&curl), "{kind}: {}", curl.err);
+        assert!(curl.err.contains("gh api"), "{kind}: {}", curl.err);
+    }
+    let hint = nothing_to_add(&s, "curl -s");
+    assert!(hint.contains("gh api"), "{hint}");
+    assert_eq!(refusal_records(&s), 2);
+}
+
+#[test]
+fn a_refused_mkdir_is_info_and_names_the_write_tool() {
+    let (s, folder) = world();
+    for kind in ["build", "review"] {
+        let mkdir = bash(
+            &s,
+            &limits(kind, &folder, &[]),
+            &folder,
+            "mkdir -p docs/readiness/x",
+        );
+        assert!(refused(&mkdir), "{kind}: {}", mkdir.err);
+        assert!(mkdir.err.contains("Write tool"), "{kind}: {}", mkdir.err);
+    }
+    let hint = nothing_to_add(&s, "mkdir -p");
+    assert!(hint.contains("Write tool"), "{hint}");
 }
 
 #[test]

@@ -3081,3 +3081,62 @@ mod session_row {
         server.stop();
     }
 }
+
+#[cfg(unix)]
+mod session_host_reaped {
+    use super::{wait, PRW};
+    use prw_adapters::session::client::Client;
+    use prw_adapters::session::launch::Launch;
+    use prw_core::session::start::{use_program, Job, Setup};
+    use prw_types::sessionid::SessionId;
+    use prw_types::statedir::StateDir;
+    use std::process::Command;
+    use testkit::Sandbox;
+
+    fn dead_children() -> Vec<String> {
+        let own = std::process::id().to_string();
+        let listed = Command::new("ps")
+            .args(["-A", "-o", "ppid=,stat="])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&listed.stdout)
+            .lines()
+            .map(str::split_whitespace)
+            .filter_map(|mut words| Some((words.next()?.to_string(), words.next()?.to_string())))
+            .filter(|(parent, stat)| *parent == own && stat.starts_with('Z'))
+            .map(|(parent, stat)| format!("{parent} {stat}"))
+            .collect()
+    }
+
+    #[test]
+    fn an_ended_session_leaves_no_dead_host_behind() {
+        let s = Sandbox::new(PRW);
+        use_program(PRW.into());
+        let state = StateDir::new(s.state());
+        let id: SessionId = "t1".parse().unwrap();
+        let tty = s.fake("fake-tty");
+        Launch::new(&state)
+            .start(
+                &id,
+                &Job {
+                    job: "fix",
+                    ticket: "PRJ-1",
+                    pr: "121",
+                },
+                &Setup::default(),
+                &[tty.display().to_string()],
+            )
+            .unwrap();
+
+        Client::new(&state).end(&id).unwrap();
+        assert!(
+            wait(|| Client::new(&state).info(&id).is_err()),
+            "the session ended"
+        );
+        assert!(
+            wait(|| dead_children().is_empty()),
+            "dead hosts: {:?}",
+            dead_children()
+        );
+    }
+}

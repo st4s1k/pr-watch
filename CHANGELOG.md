@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch measures how long its calls, checks and sessions take
+
+- **Added** PR Watch notes how long each GitHub and Jira call, check round, session start and end, queue step and slow
+  window frame takes. The notes go to `logs/spans.log`, one line each, and nothing leaves your Mac.
+- **Added** The file is kept like every log. The daily step archives it, and the days past "Keep logs for" are deleted.
+- **Added** A step that runs over its limit shows as one quiet warning in Errors, at most once an hour for each kind.
+- **Added** `prw logs spans --json` prints the numbers of the last archived day. The Refactor finder reads them and
+  suggests a speed item for each span whose p95 passes its limit.
+
 ### Every long list draws only the rows in view, and no row pops in or out
 
 - **Changed** Long lists draw only the rows you can see, so they scroll with less work. This holds for My PRs, PR reviews, My tickets, Sessions, Review queue, Errors, Activity, Logs and Chat.

@@ -7,6 +7,7 @@ use crate::reader::jobclock::WEEK;
 use crate::session::cmd::SessionCmd;
 use crate::session::flags::Flags;
 use crate::session::{End, Opts};
+use crate::ship::prw::Prw;
 use crate::ship::release::ShipRelease as _;
 use crate::ship::warning::Warning;
 use crate::ship::world::Real as Ship;
@@ -26,6 +27,8 @@ const MACHETE_LIMIT: Duration = Duration::from_secs(120);
 const SHAPE: &str = "crates/prw/tests/testsuite/code_shape.json";
 const LANE: &str = "refactor";
 pub const READ_STAMP: &str = ".finder-read";
+const SPANS_STAMP: &str = ".finder-spans-day";
+const PRW_LIMIT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Kind {
@@ -36,6 +39,7 @@ pub enum Kind {
     Complex,
     Shape,
     Unused,
+    Span,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -98,6 +102,11 @@ fn ask(m: &Measure) -> (&'static str, String, String) {
             "unused",
             format!("Remove the unused dependencies of {what}."),
             format!("{n} unused dependencies removed"),
+        ),
+        Kind::Span => (
+            "span",
+            format!("Make the span {what} faster."),
+            format!("{n} ms saved at p95"),
         ),
     }
 }
@@ -165,7 +174,7 @@ fn crate_of(m: &Measure) -> Option<String> {
             .rsplit('/')
             .next()
             .map(str::to_string),
-        Kind::Slow | Kind::Lint => None,
+        Kind::Slow | Kind::Lint | Kind::Span => None,
     }
 }
 
@@ -390,6 +399,28 @@ pub fn slow_of(log: &str) -> Vec<Measure> {
     worst(all.collect())
 }
 
+pub fn spans_of(day: &Value, read_day: &str) -> Vec<Measure> {
+    if day["day"].as_str().is_none_or(|kept| kept == read_day) {
+        return vec![];
+    }
+    let over = |row: &Value| {
+        let over = row["p95_ms"].as_f64()? - row["budget_ms"].as_f64()?;
+        Some(Measure {
+            kind: Kind::Span,
+            what: row["span"].as_str()?.to_string(),
+            number: Whole::unsigned(over.round().max(0.0)),
+        })
+    };
+    worst(
+        day["spans"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(over)
+            .collect(),
+    )
+}
+
 pub fn shape_of(json: &str) -> Vec<Measure> {
     let Ok(Value::Object(crates)) = serde_json::from_str::<Value>(json) else {
         return vec![];
@@ -485,6 +516,29 @@ impl Real {
         ended.log
     }
 
+    fn spans(&mut self) -> Vec<Measure> {
+        let stamp = DevHome::of(&self.w.q.tools).join("state").join(SPANS_STAMP);
+        let read_day = fs::read_to_string(&stamp).unwrap_or_default();
+        let asked = Prw::ask(
+            &Prw::path(&self.w.q.tools),
+            &["logs", "spans", "--json"],
+            PRW_LIMIT,
+        );
+        match asked {
+            Ok(day) => {
+                let found = spans_of(&day, read_day.trim());
+                if let Some(kept) = day["day"].as_str() {
+                    drop(fs::write(&stamp, format!("{kept}\n")));
+                }
+                found
+            }
+            Err(why) => {
+                self.unread.push(format!("prw logs spans: {why}"));
+                vec![]
+            }
+        }
+    }
+
     fn unused(&mut self) -> Vec<Measure> {
         let mut machete = Command::new(crate::program::Program::cargo());
         machete
@@ -555,6 +609,7 @@ impl FinderWorld for Real {
         );
         let unused = self.unused();
         worst_first(vec![
+            self.spans(),
             functions,
             complex,
             shape,

@@ -279,7 +279,8 @@ prw review post <repo> <pr> <file>
 sends the verdict). It prints how many comments went up.
 
 **An answer of exit 1 can mean a line is not in the diff**, and the whole review is rejected, nothing posted. Anchor on
-a line inside a hunk of that file at the current head. Read the hunk headers of `gh pr diff <pr>`:
+a line inside a hunk of that file at the current head. Read the hunk headers of `prw read pr <repo> <pr> diff <line>`:
 `@@ -132,18 +147,14 @@` → new lines 147..160 are commentable. A file not in the diff goes in the body.
-When an amend or force-push dropped the head you review, `post` refuses and says so. End the pass as it says: the
-next pass reviews the new head.
+When an amend or force-push dropped the head you review, `post` refuses and says so. Before you end the pass, copy each
+unposted comment's file, line and full text into `WORK.md` under `## Unposted`. Never name a file of your own job folder
+there: the next pass runs in another folder and is refused. End the pass as it says: the next pass reviews the new head.

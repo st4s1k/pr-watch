@@ -78,8 +78,13 @@ impl<'a> GitHubRead<'a> {
         self.text(|text| text.facts(n))
     }
 
-    pub fn pr_diff(&self, n: &str, from: &str) -> Result<String, Failure> {
-        self.text(|text| text.diff(n, from))
+    pub fn pr_diff(&self, n: &str, from: &str, at: Option<&str>) -> Result<String, Failure> {
+        let Some(at) = at else {
+            return self.text(|text| text.diff(n, from));
+        };
+        let base = self.text(|text| text.base(n))?;
+        let diff = self.source(|code| code.diff_at(n, at, &base))?;
+        self.text(|text| text.paged(n, from, &diff))
     }
 
     pub fn job(&self, id: &str, file: &str) -> Result<String, Failure> {
@@ -115,8 +120,14 @@ impl<'a> GitHubRead<'a> {
         self.source(|code| code.file(n, path, at))
     }
 
-    pub fn pr_save(&self, n: &str, path: &str, file: &str) -> Result<String, Failure> {
-        self.source(|code| code.save(n, path, file))
+    pub fn pr_save(
+        &self,
+        n: &str,
+        path: &str,
+        file: &str,
+        at: Option<&str>,
+    ) -> Result<String, Failure> {
+        self.source(|code| code.save(n, path, file, at))
     }
 
     pub fn pr_grep(&self, n: &str, pattern: &str, at: Option<&str>) -> Result<String, Failure> {

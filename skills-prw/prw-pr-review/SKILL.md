@@ -11,7 +11,7 @@ metadata:
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
 A review session's folder is not a git checkout: `gh pr view` needs `-R <owner/repo>` and `git show` / `git diff` fail
-there; read with `prw read code`, `prw read pr <repo> <pr> file <path>` and `prw read pr <repo> <pr> grep <pattern>` (both read the
+there; read with `prw read code`, `prw read pr <repo> <pr> file <path>`, `prw read pr <repo> <pr> grep <pattern>` and `prw read pr <repo> <pr> diff <line>` (all three read the
 head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
 `prw read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. On someone else's PR, PR Watch claims the PR and posts the lock before the session starts, and puts `head:` and `lock:` in your opening prompt (calling `start-pass` again is idempotent). A manual pass starts with `start-pass` (§5): it prints
 the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one

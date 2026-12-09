@@ -74,6 +74,7 @@ fn a_post_refused_after_the_head_moved_says_it_moved() {
         why.contains("end-pass orders 7 --head aaaa111aaaa111 --no-mark"),
         "{why}"
     );
+    assert!(why.contains("WORK.md"), "{why}");
 }
 
 #[test]

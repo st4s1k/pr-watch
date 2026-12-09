@@ -23,7 +23,10 @@ story under an epic sits at `<service>/<EPIC>/<STORY>/`. Before writing a `WORK.
 ## Checked and clean   what was suspected and disproved, with the evidence; a risky diff's blast radius: what was
                   checked and cleared
 ## Todo            what is left, and who has to answer
+## Unposted   a pass that could not post: each comment's file:line, the head, its full text; the next pass posts or drops them
 ```
+
+`WORK.md` names no file in a job folder.
 
 The PR holds the conversation; the file holds the reasoning, so the next round does not start from
 zero and does not re-chase a ghost.

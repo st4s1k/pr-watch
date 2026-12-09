@@ -169,97 +169,19 @@ impl Look<'_> {
     }
 
     pub fn draw(&mut self, ui: &mut Ui, pane: Pane) {
-        let rect = ui.max_rect();
-        self.pane_rects.insert(pane, rect);
-        if ui.input(|input| input.pointer.any_pressed()) && ui.rect_contains_pointer(rect) {
-            *self.focused = Some(pane);
-        }
+        self.track_focus(ui, pane);
         match pane {
             Pane::Sidebar => (Sidebar { state: self.state }).ui(ui),
-            Pane::List => {
-                if let Some(action) = (List { state: self.state }).ui(ui) {
-                    self.asked.action = Some(action);
-                }
-            }
-            Pane::Reviews => {
-                if let Some(go) = (ReviewsPane {
-                    state: &self.state.reviews,
-                    folds: &mut self.state.folds,
-                    merged: &self.state.merged,
-                })
-                .ui(ui)
-                {
-                    self.asked.reviews_go = Some(go);
-                }
-            }
-            Pane::Queue => {
-                if let Some(go) = (QueuePane {
-                    state: &self.state.queue,
-                    pending: &self.state.pending,
-                })
-                .ui(ui)
-                {
-                    self.asked.queue_go = Some(go);
-                }
-            }
+            Pane::List => self.list(ui),
+            Pane::Reviews => self.reviews(ui),
+            Pane::Queue => self.queue(ui),
             Pane::Detail if self.view == MainView::Reviews => self.review_detail(ui),
-            Pane::Detail => {
-                if let Some(action) = (Detail {
-                    state: self.state,
-                    view: self.view,
-                })
-                .ui(ui)
-                {
-                    self.asked.card_action = Some(action);
-                }
-            }
-            Pane::Recent => {
-                if let Some(go) = (RecentPane {
-                    state: &self.state.recent,
-                })
-                .ui(ui)
-                {
-                    self.asked.recent_go = Some(go);
-                }
-            }
-            Pane::Logs => {
-                if let Some(go) = (LogsPane {
-                    state: &mut self.state.logs,
-                })
-                .ui(ui)
-                {
-                    self.asked.logs_go = Some(go);
-                }
-            }
-            Pane::Activity => {
-                if let Some(go) = (ActivityPane {
-                    state: &mut self.state.activity,
-                })
-                .ui(ui)
-                {
-                    self.asked.activity_go = Some(go);
-                }
-            }
-            Pane::Usage => {
-                if let Some(go) = (UsagePane {
-                    state: &self.state.usage,
-                    folds: &mut self.state.folds,
-                })
-                .ui(ui)
-                {
-                    self.asked.usage_go = Some(go);
-                }
-            }
-            Pane::Sessions => {
-                if let Some(go) = (SessionsPane {
-                    state: &mut self.state.sessions,
-                    pending: &self.state.pending,
-                })
-                .ui(ui)
-                {
-                    self.asked.sessions_go = Some(go);
-                }
-            }
+            Pane::Detail => self.detail(ui),
+            Pane::Recent => self.recent(ui),
+            Pane::Logs => self.logs(ui),
+            Pane::Activity => self.activity(ui),
+            Pane::Usage => self.usage(ui),
+            Pane::Sessions => self.sessions(ui),
             #[cfg(feature = "dev")]
             Pane::UiKit => UiKit {
                 state: &mut self.state.ui_kit,
@@ -277,76 +199,191 @@ impl Look<'_> {
             | Pane::Released
             | Pane::Lanes
             | Pane::Topics
-            | Pane::Digs => {
-                if let Some(card) = pane.dev_card() {
-                    self.state.dev_panes.draw(ui, card);
-                }
-            }
-            Pane::Settings => {
-                self.asked.settings_asks.extend(
-                    (Settings {
-                        state: &mut self.state.settings,
-                        folds: &mut self.state.folds,
-                    })
-                    .ui(ui),
-                );
-            }
-            Pane::Welcome => {
-                if let Some(go) = (WelcomePane {
-                    state: &self.state.welcome,
-                })
-                .ui(ui)
-                {
-                    self.asked.go = Some(go);
-                }
-            }
-            Pane::Errors => {
-                if let Some(ask) = (ErrorsPane {
-                    state: &mut self.state.errors,
-                })
-                .ui(ui)
-                {
-                    self.asked.errors_ask = Some(ask);
-                }
-            }
-            Pane::Tickets => {
-                if let Some(read) = (MyTickets {
-                    state: &mut self.state.tickets,
-                    folds: &mut self.state.folds,
-                    asking: &mut self.state.asking,
-                    starting: &mut self.state.starting,
-                    claim_wanted: &mut self.state.claim_wanted,
-                    pressed: &mut self.asked.card_action,
-                    watch: &mut self.state.watch,
-                    show: &mut self.state.show,
-                    pending: &self.state.pending,
-                })
-                .ui(ui)
-                {
-                    self.asked.tickets_read = Some(read);
-                }
-            }
-            Pane::Chat => {
-                if let Some(go) = (ChatPane {
-                    tabs: &mut self.state.chats,
-                })
-                .ui(ui)
-                {
-                    self.asked.chat_go = Some(go);
-                }
-            }
-            Pane::Draft => {
-                let Some(chat) = self.state.chats.current_mut() else {
-                    return;
-                };
-                if let Some(go) = (DraftPane {
-                    state: &mut chat.draft,
-                })
-                .ui(ui)
-                {
-                    self.asked.chat_go = Some(ChatGo::Draft(go));
-                }
-            }
+            | Pane::Digs => self.dev_card(ui, pane),
+            Pane::Settings => self.settings(ui),
+            Pane::Welcome => self.welcome(ui),
+            Pane::Errors => self.errors(ui),
+            Pane::Tickets => self.tickets(ui),
+            Pane::Chat => self.chat(ui),
+            Pane::Draft => self.draft(ui),
+        }
+    }
+
+    fn track_focus(&mut self, ui: &Ui, pane: Pane) {
+        let rect = ui.max_rect();
+        self.pane_rects.insert(pane, rect);
+        if ui.input(|input| input.pointer.any_pressed()) && ui.rect_contains_pointer(rect) {
+            *self.focused = Some(pane);
+        }
+    }
+
+    fn list(&mut self, ui: &mut Ui) {
+        if let Some(action) = (List { state: self.state }).ui(ui) {
+            self.asked.action = Some(action);
+        }
+    }
+
+    fn reviews(&mut self, ui: &mut Ui) {
+        if let Some(go) = (ReviewsPane {
+            state: &self.state.reviews,
+            folds: &mut self.state.folds,
+            merged: &self.state.merged,
+        })
+        .ui(ui)
+        {
+            self.asked.reviews_go = Some(go);
+        }
+    }
+
+    fn queue(&mut self, ui: &mut Ui) {
+        if let Some(go) = (QueuePane {
+            state: &self.state.queue,
+            pending: &self.state.pending,
+        })
+        .ui(ui)
+        {
+            self.asked.queue_go = Some(go);
+        }
+    }
+
+    fn detail(&mut self, ui: &mut Ui) {
+        if let Some(action) = (Detail {
+            state: self.state,
+            view: self.view,
+        })
+        .ui(ui)
+        {
+            self.asked.card_action = Some(action);
+        }
+    }
+
+    fn recent(&mut self, ui: &mut Ui) {
+        if let Some(go) = (RecentPane {
+            state: &self.state.recent,
+        })
+        .ui(ui)
+        {
+            self.asked.recent_go = Some(go);
+        }
+    }
+
+    fn logs(&mut self, ui: &mut Ui) {
+        if let Some(go) = (LogsPane {
+            state: &mut self.state.logs,
+        })
+        .ui(ui)
+        {
+            self.asked.logs_go = Some(go);
+        }
+    }
+
+    fn activity(&mut self, ui: &mut Ui) {
+        if let Some(go) = (ActivityPane {
+            state: &mut self.state.activity,
+        })
+        .ui(ui)
+        {
+            self.asked.activity_go = Some(go);
+        }
+    }
+
+    fn usage(&mut self, ui: &mut Ui) {
+        if let Some(go) = (UsagePane {
+            state: &self.state.usage,
+            folds: &mut self.state.folds,
+        })
+        .ui(ui)
+        {
+            self.asked.usage_go = Some(go);
+        }
+    }
+
+    fn sessions(&mut self, ui: &mut Ui) {
+        if let Some(go) = (SessionsPane {
+            state: &mut self.state.sessions,
+            pending: &self.state.pending,
+        })
+        .ui(ui)
+        {
+            self.asked.sessions_go = Some(go);
+        }
+    }
+
+    #[cfg(feature = "dev")]
+    fn dev_card(&mut self, ui: &mut Ui, pane: Pane) {
+        if let Some(card) = pane.dev_card() {
+            self.state.dev_panes.draw(ui, card);
+        }
+    }
+
+    fn settings(&mut self, ui: &mut Ui) {
+        self.asked.settings_asks.extend(
+            (Settings {
+                state: &mut self.state.settings,
+                folds: &mut self.state.folds,
+            })
+            .ui(ui),
+        );
+    }
+
+    fn welcome(&mut self, ui: &mut Ui) {
+        if let Some(go) = (WelcomePane {
+            state: &self.state.welcome,
+        })
+        .ui(ui)
+        {
+            self.asked.go = Some(go);
+        }
+    }
+
+    fn errors(&mut self, ui: &mut Ui) {
+        if let Some(ask) = (ErrorsPane {
+            state: &mut self.state.errors,
+        })
+        .ui(ui)
+        {
+            self.asked.errors_ask = Some(ask);
+        }
+    }
+
+    fn tickets(&mut self, ui: &mut Ui) {
+        if let Some(read) = (MyTickets {
+            state: &mut self.state.tickets,
+            folds: &mut self.state.folds,
+            asking: &mut self.state.asking,
+            starting: &mut self.state.starting,
+            claim_wanted: &mut self.state.claim_wanted,
+            pressed: &mut self.asked.card_action,
+            watch: &mut self.state.watch,
+            show: &mut self.state.show,
+            pending: &self.state.pending,
+        })
+        .ui(ui)
+        {
+            self.asked.tickets_read = Some(read);
+        }
+    }
+
+    fn chat(&mut self, ui: &mut Ui) {
+        if let Some(go) = (ChatPane {
+            tabs: &mut self.state.chats,
+        })
+        .ui(ui)
+        {
+            self.asked.chat_go = Some(go);
+        }
+    }
+
+    fn draft(&mut self, ui: &mut Ui) {
+        let Some(chat) = self.state.chats.current_mut() else {
+            return;
+        };
+        if let Some(go) = (DraftPane {
+            state: &mut chat.draft,
+        })
+        .ui(ui)
+        {
+            self.asked.chat_go = Some(ChatGo::Draft(go));
         }
     }
 

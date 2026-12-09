@@ -36,6 +36,7 @@ use prw_action::action::Word;
 use prw_action::wire::{finish, split_command, Args};
 use prw_adapters::notify::HostNotifier;
 use prw_core::log::Logs;
+use prw_core::spans::Spans;
 use prw_types::failure::{usage, Reply};
 use prw_types::statedir::StateDir;
 
@@ -105,6 +106,7 @@ fn run(raw: &[String]) -> Reply {
     };
     let args = Args::parse(raw)?;
     let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+    Spans::over_budget_to(prw_errors::Report::over_budget);
     Logs::new(&state_dir).init();
     prw_errors::Report::release_from(adapters::Adapters::running_version);
     App::new(state_dir).run(&args, command)

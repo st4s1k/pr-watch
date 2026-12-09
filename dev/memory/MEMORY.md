@@ -26,7 +26,7 @@
 - [Never block the user](never-block-the-user.md) — guard on what maintainer asked only asks in chat w/ buttons, never refuses
 - [Docs as markdown](claude-docs-markdown.md) — add .md to docs URLs (Claude, AI Studio, Antigravity), fetch first; llms.txt indexes; 2 named model pages
 - [No long parking](no-long-parking.md) — parked items go stale; settle each soon: unpark, fold into owner, remove
-- [Source order](source-order.md) — Sources card lists are the maintainer's; Claude subscription first in Plan + Build since 2026-12-07; Antigravity Claude subscription = Google plan's Claude pool
+- [Source order](source-order.md) — Sources card lists are the maintainer's; Antigravity first in Plan + Build since 2026-12-09 18:23; week room limits only this chat's agents + Claude fallbacks; Antigravity Claude subscription = Google plan's Claude pool
 - [Training: company data only](training-job-data-only.md) — company data never trains a model; pr-watch data may go to a free tier that trains
 - [Dev chat may set urgent](dev-chat-may-set-urgent.md) — urgent allowed when needed; away = root fixes, keep moving, build blockers here w/ an agent
 - [Outside advice](outside-advice.md) — shared posts/videos = ideas to check vs our facts, not rules; decide myself

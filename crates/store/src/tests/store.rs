@@ -111,7 +111,10 @@ fn a_write_that_fails_rolls_back() {
 #[test]
 fn the_say_step_keeps_each_old_reply_meaning() {
     let folder = Folder::new("say-step");
-    let before = super::STEPS.len() - 1;
+    let before = super::STEPS
+        .iter()
+        .position(|step| step.contains("ALTER TABLE replies DROP COLUMN status"))
+        .unwrap();
     let old = rusqlite::Connection::open(folder.db()).unwrap();
     for step in &super::STEPS[..before] {
         old.execute_batch(step).unwrap();

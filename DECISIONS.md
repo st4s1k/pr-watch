@@ -567,6 +567,7 @@ A check (`prw-dev run check`) fails on a line with no file, a file with no line,
 - **[The app and the devboard call one provider trait, and each model provider implements it.](decisions/the-app-and-the-devboard-call-one-provider-trait.md)** — 2026-12-05
 - **[Every visual component has a style sheet in every theme, and a test holds its contrast (2026-12-03).](decisions/every-visual-component-has-a-style-sheet-in-every.md)** — 2026-12-03
 - **[PR Watch moves to a pure core one flow at a time, the ticket flow first, behind three ports shaped by its needs (2026-12-06).](decisions/pr-watch-moves-to-a-pure-core-one-flow-at-a-time.md)** — 2026-12-06
+- **[Text that only sessions read is written in programmer shorthand, and every rule keeps its why (2026-12-09).](decisions/text-between-sessions-is-programmer-shorthand.md)** — 2026-12-09
 
 ## Retired
 

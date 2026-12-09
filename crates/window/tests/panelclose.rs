@@ -90,7 +90,7 @@ fn chat_with_one_tab_has_one_close_button_in_head_row() {
         "one Close button for chat"
     );
     assert_eq!(
-        harness.query_all_by_label(&format!("Hide {title}")).count(),
+        harness.query_all_by_label("Hide SHOP-4664").count(),
         0,
         "no Hide button for single-tab chat"
     );

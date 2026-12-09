@@ -67,7 +67,7 @@ fn hiding_a_tab_posts_nothing_and_the_cards_chat_brings_it_back() {
     let mut harness = dock(prw);
     opened(&mut harness, ChatUse::ticket("SHOP-4664"));
     opened(&mut harness, ChatUse::clean());
-    harness.get_by_label("Hide Chat \u{b7} SHOP-4664").click();
+    harness.get_by_label("Hide SHOP-4664").click();
     harness.run_steps(4);
     assert_eq!(tabs(&harness), 1);
     assert_eq!(posted(&seen, "/api/chat/close"), [] as [Value; 0]);
@@ -211,5 +211,19 @@ fn a_message_that_arrives_in_a_tab_behind_is_not_seen_until_you_pick_it() {
         told(&seen).last(),
         Some(&json!({"id": "ab12cd34", "n": 5})),
         "picked and shown, it is seen"
+    );
+}
+
+#[test]
+fn a_tab_name_has_no_chat_prefix() {
+    let (prw, _seen) = Watching::new();
+    let mut harness = dock(prw);
+    opened(&mut harness, ChatUse::clean());
+    opened(&mut harness, ChatUse::ticket("SHOP-4664"));
+    assert!(shown(&harness, "Hide SHOP-4664"));
+    assert!(!shown(&harness, "Hide Chat \u{b7} SHOP-4664"));
+    assert!(
+        shown(&harness, "Close Chat \u{b7} SHOP-4664"),
+        "the pane title keeps it"
     );
 }

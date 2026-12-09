@@ -16,6 +16,7 @@ mod spin;
 mod stepbar;
 mod surface;
 mod tabadd;
+mod tabrow;
 mod theme;
 mod themes;
 mod usage;

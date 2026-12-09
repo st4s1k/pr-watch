@@ -24,4 +24,4 @@ A new item has its sections in this order.
 A decision is linked, not copied. Old items stay as they are.
 Then (2026-12-01). `queue-add <item file>` sets the id from the title and writes the text to `items/<id>.md`.
 
-Then (2026-12-09, topic item-tokens): the body of a new item is written in programmer shorthand, and its title stays plain English. The sections above stay. Why: the maintainer does not read item bodies, and "Text that only sessions read is written in programmer shorthand" cuts their tokens.
+Then (2026-12-09, topic item-tokens): a new item has its body in programmer shorthand and its title in plain English, and its sections stay ("Text that only sessions read is written in programmer shorthand").

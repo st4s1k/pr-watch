@@ -31,3 +31,5 @@ spoilers inside spoilers", as scenario-rs's expandable does. Picture: ~/.pr-watc
 both" at 01:14. The search runs only while History is open: dev chat pick. Topic: `dev/topics/my-prs-history.md`.
 
 Then (2026-12-08): the search gives each PR's branch with its title, so a PR the table lacks gets its line from the search's answer, with no call per PR. Topic history-slow.
+
+Then (2026-12-09): a ticket missing from My tickets' Jira read gets its sprint from one Jira read of 100 tickets per call. The link table keeps it. A PR with no ticket key, or whose ticket never had a sprint, goes in the sprint whose dates hold its merge day. Why: after the branch fix, 101 of 292 PRs still sat in No sprint. The maintainer, 2026-12-09 19:26: "your picks", to both. Topic history-slow.

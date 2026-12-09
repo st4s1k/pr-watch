@@ -18,6 +18,7 @@ use prw_types::{clock, uncounted};
 use serde_json::{json, Value};
 use tokio::sync::{watch, Notify};
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 use crate::chip::Facts;
 use crate::pause::Pause;
@@ -109,9 +110,9 @@ impl Watcher {
         )
     }
 
-    pub async fn run(self: Arc<Self>, mut stop: watch::Receiver<bool>) {
+    pub async fn run(self: Arc<Self>, stop: CancellationToken) {
         loop {
-            if *stop.borrow() {
+            if stop.is_cancelled() {
                 return;
             }
             uncounted::tick();
@@ -122,7 +123,7 @@ impl Watcher {
                 continue;
             }
             tokio::select! {
-                changed = stop.changed() => if changed.is_err() { return },
+                () = stop.cancelled() => return,
                 () = self.wake.notified() => {}
                 () = self.clock.sleep(SLICE) => {}
             }

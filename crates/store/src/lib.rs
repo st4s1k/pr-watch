@@ -1,3 +1,5 @@
+pub mod applock;
+pub mod asks;
 pub mod authorizer;
 pub mod caller;
 pub mod changed;
@@ -25,6 +27,8 @@ mod storeerror;
 pub mod story;
 pub mod versioned;
 
+pub use applock::AppLock;
+pub use asks::{Ask, AskAnswer, AskRow, Asks};
 pub use authorizer::{Authorizer, Role, TableClass};
 pub use chaterror::ChatError;
 pub use checkoutserror::CheckoutsError;

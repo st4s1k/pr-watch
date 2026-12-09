@@ -156,7 +156,7 @@ impl Routes {
     }
 
     fn quit(State(app): State<App>) -> Json<Value> {
-        let _ = app.shared.quit.send(true);
+        app.shared.quit.cancel();
         Json(json!({"ok": true}))
     }
 

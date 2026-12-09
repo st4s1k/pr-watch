@@ -4,7 +4,12 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 30] = [
+pub const ENTRIES: [Entry; 31] = [
+    Entry {
+        path: "app.lock",
+        owner: "prw-store's app lock",
+        lifetime: "locked while the PR Watch app runs; the system drops the lock with the process",
+    },
     Entry {
         path: "pr-watch.db",
         owner: "prw-core's store",

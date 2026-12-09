@@ -38,6 +38,8 @@ pub const TABLE_CLASSES: &[(&str, TableClass)] = &[
     ("ticket_asks", TableClass::Delivery),
     ("memory", TableClass::Shared),
     ("pr_links", TableClass::Delivery),
+    ("asks", TableClass::Asks),
+    ("ask_answers", TableClass::Asks),
 ];
 
 const ALLOWED_READ_PRAGMAS: &[&str] = &[

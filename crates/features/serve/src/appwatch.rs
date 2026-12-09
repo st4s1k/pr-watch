@@ -13,7 +13,7 @@ use prw_core::open::Target;
 use prw_store::power::Power;
 use prw_types::window::Window;
 use serde_json::{json, Value};
-use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 
 use crate::app::{App, Shared};
 
@@ -139,7 +139,7 @@ fn open_app(window: Window, why: &str) {
     }
 }
 
-pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
+pub async fn follow(shared: Arc<Shared>, stop: CancellationToken) {
     let watch = Arc::clone(&shared.app);
     if let Some(window) = watch.reopen {
         open_app(window, "after the update");
@@ -150,7 +150,7 @@ pub async fn follow(shared: Arc<Shared>, mut stop: watch::Receiver<bool>) {
     loop {
         tokio::select! {
             () = tokio::time::sleep(prw_types::clock::real(TURN)) => {}
-            _ = stop.changed() => return,
+            () = stop.cancelled() => return,
         }
         let now = prw_types::clock::begin();
         if Power::of(&shared.state_dir).is_off() {

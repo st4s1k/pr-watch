@@ -889,6 +889,7 @@ impl Prw for Served {
 
 impl Served {
     pub(crate) fn record_draw_lag(state_dir: &StateDir, key: &str, state: &str, gap_secs: i64) {
+        tracing::info!(target: "spans", span = "window.lag", ms = gap_secs * 1000, key, state);
         prw_core::log::Logs::new(state_dir).line(
             prw_core::log::ACTIONS,
             &format!("draw lag: {key} {state} {gap_secs} s"),

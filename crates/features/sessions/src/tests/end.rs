@@ -297,6 +297,28 @@ fn a_closed_session_is_ended_once_and_its_unnamed_images_are_pruned() {
 }
 
 #[test]
+fn a_session_start_and_end_write_one_span_each() {
+    let dir = Dir::new("spans");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    insert_starting(&mut conn, "orders-167-review", &dir.0, 1_000_000);
+    let session = Record::get(&conn, &"orders-167-review".parse().unwrap())
+        .unwrap()
+        .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_end().returning(|_| Ok(()));
+    sessions
+        .expect_info()
+        .returning(|id| Err(ClientError::NotRunning(id.to_string())));
+    let (closed, lines) = prw_core::spans::Spans::caught(&state_dir, || {
+        End::of(&state_dir, &sessions, &quiet_docker(), None).close(&mut conn, &session)
+    });
+    closed.unwrap();
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "session.end");
+}
+
+#[test]
 fn a_prune_that_fails_ends_the_session_all_the_same_and_says_nothing() {
     let dir = Dir::new("noprune");
     let state_dir = StateDir::new(&dir.0);

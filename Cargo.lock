@@ -4850,6 +4850,7 @@ dependencies = [
  "sha2",
  "stateright",
  "testkit",
+ "tracing",
  "vt100",
  "winresource",
  "zip",
@@ -4898,6 +4899,7 @@ dependencies = [
  "testkit",
  "thiserror 2.0.21",
  "tokio",
+ "tracing",
  "which",
  "windows-sys 0.61.2",
 ]
@@ -5130,6 +5132,7 @@ dependencies = [
  "prw-types",
  "serde_json",
  "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -5246,6 +5249,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]
@@ -5303,6 +5307,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
  "vt100",
 ]
 
@@ -5464,6 +5469,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "tracing",
  "tray-icon",
 ]
 

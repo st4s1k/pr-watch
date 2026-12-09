@@ -1614,3 +1614,20 @@ fn draw_lag_writes_the_actions_log_and_warns_errors_only_over_two_seconds() {
     drop(conn);
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn draw_lag_writes_one_spans_line() {
+    let folder = std::env::temp_dir().join(format!("prw-window-lag-span-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let state_dir = StateDir::new(folder.clone());
+    let ((), lines) = prw_core::spans::Spans::caught(&state_dir, || {
+        Served::record_draw_lag(&state_dir, "auth#276", "reviewing", 1);
+    });
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "window.lag");
+    assert_eq!(lines[0]["ms"], 1000);
+    assert_eq!(lines[0]["key"], "auth#276");
+    assert_eq!(lines[0]["state"], "reviewing");
+    let _ = std::fs::remove_dir_all(&folder);
+}

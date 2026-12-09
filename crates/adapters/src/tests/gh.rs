@@ -35,3 +35,23 @@ fn github_com_adds_nothing() {
     assert_eq!(args, ["release", "download"]);
     assert_eq!(host_env, None);
 }
+
+#[test]
+fn gh_what_cuts_the_repo() {
+    let what = |args: &[&str]| {
+        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+        Gh::what(&args)
+    };
+    assert_eq!(
+        what(&["api", "repos/acme/orders/pulls/12/reviews?per_page=100"]),
+        "api reviews"
+    );
+    assert_eq!(what(&["api", "repos/acme/orders"]), "api repos");
+    assert_eq!(what(&["api", "graphql", "-f", "query=x"]), "api graphql");
+    assert_eq!(what(&["api", "orgs/acme"]), "api orgs");
+    assert_eq!(
+        what(&["pr", "view", "12", "--repo", "acme/orders"]),
+        "pr view"
+    );
+    assert_eq!(what(&["--version"]), "");
+}

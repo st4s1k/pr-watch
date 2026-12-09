@@ -49,12 +49,14 @@ impl Outcome {
                 ok: false,
             };
         }
+        let span = tracing::info_span!(target: "spans", "check.round", ok = tracing::field::Empty)
+            .entered();
         let steps = Steps::new(state_dir);
         steps.begin(clock.now());
         let report = checker
             .check(&mut |progress| Steps::new(state_dir).progressed(progress))
             .map_err(|failure| failure.line);
-        match report {
+        let outcome = match report {
             Err(why) if process::is_halted() => {
                 steps.failed(&why, clock.now());
                 Self::failed(why)
@@ -102,6 +104,12 @@ impl Outcome {
                     ok,
                 }
             }
-        }
+        };
+        span.record("ok", outcome.ok);
+        outcome
     }
 }
+
+#[cfg(test)]
+#[path = "tests/round.rs"]
+mod tests;

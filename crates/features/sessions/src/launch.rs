@@ -162,6 +162,21 @@ impl<'a> Launcher<'a> {
         own: Option<&SessionId>,
         named: Option<&str>,
     ) -> Result<Started, Error> {
+        let span = tracing::info_span!(target: "spans", "session.start", kind = job.kind.word(), ok = tracing::field::Empty)
+            .entered();
+        let started = self.begin(job, resumes, from, own, named);
+        span.record("ok", started.is_ok());
+        started
+    }
+
+    fn begin(
+        &self,
+        job: &Job,
+        resumes: bool,
+        from: Option<&ConversationId>,
+        own: Option<&SessionId>,
+        named: Option<&str>,
+    ) -> Result<Started, Error> {
         let state_dir = self.state_dir;
         let mut conn = store::open(&state_dir.db())?;
         self.end().reap(&mut conn)?;

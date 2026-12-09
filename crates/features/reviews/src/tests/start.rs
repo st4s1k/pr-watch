@@ -128,6 +128,21 @@ mod parts {
     }
 
     #[test]
+    fn a_queue_step_writes_one_span() {
+        let mut w = World::new("step-span");
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        w.ctx(|state_dir, sessions, programs, ctx| {
+            let (stepped, lines) = prw_core::spans::Spans::caught(state_dir, || {
+                Start::of(state_dir, sessions, programs, &link, &notifier).next(ctx)
+            });
+            stepped.unwrap();
+            assert_eq!(lines.len(), 1);
+            assert_eq!(lines[0]["span"], "queue.step");
+            assert_eq!(lines[0]["ok"], true);
+        });
+    }
+
+    #[test]
     fn a_paused_pass_goes_on_once_when_a_worker_is_free() {
         let mut w = World::new("goes-on");
         w.running(ID);

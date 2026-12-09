@@ -668,6 +668,14 @@ impl<'a> Start<'a> {
     }
 
     pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let span = tracing::info_span!(target: "spans", "queue.step", ok = tracing::field::Empty)
+            .entered();
+        let stepped = self.advance(ctx);
+        span.record("ok", stepped.is_ok());
+        stepped
+    }
+
+    fn advance(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let rules = Rules::read(self.state_dir);
         let close = self.close();
         let working = close.workers(ctx)?;

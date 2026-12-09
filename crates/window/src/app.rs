@@ -17,6 +17,7 @@ use crate::expand::ExpandView;
 use crate::expanddialog::ExpandDialog;
 use crate::folds::Folds;
 use crate::framelayout::FrameLayout;
+use crate::frames::Frames;
 use crate::heard::Heard;
 use crate::keys::{Act, DoubleShift, Keys};
 use crate::layout::Layout;
@@ -102,6 +103,7 @@ pub struct App {
     presence: Presence,
     shell: Option<Shell>,
     refusal: Option<Refusal>,
+    timing: Frames,
     #[cfg(feature = "dev")]
     pub profiler: Profiler,
 }
@@ -135,6 +137,7 @@ impl App {
             presence: Presence::default(),
             shell: None,
             refusal: None,
+            timing: Frames::default(),
             #[cfg(feature = "dev")]
             profiler: Profiler::new(profile),
         };
@@ -1712,11 +1715,13 @@ impl App {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
+        self.timing.begin();
         self.run_logic(ctx);
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
         self.show(ui);
+        self.timing.end();
     }
 
     fn on_exit(&mut self) {

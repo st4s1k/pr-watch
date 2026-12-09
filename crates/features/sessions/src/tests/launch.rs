@@ -1535,3 +1535,36 @@ fn a_gone_piece_starts_no_session() {
     let conn = prw_store::store::open(&world.state.db()).unwrap();
     assert!(Record::live(&conn).unwrap().is_empty());
 }
+
+#[test]
+fn a_missing_review_piece_starts_no_review_session() {
+    let world = SessionWorld::new("gone-review-piece");
+    Instructions {
+        state_dir: &world.state,
+    }
+    .add(&json!({"kind": "text", "where": "", "value": "Be fair", "step": "others"}))
+    .unwrap();
+    std::fs::remove_file(world.state.join("instructions/be-fair.md")).unwrap();
+    let skill = world.dir.join("release/skills/prw-pr-review");
+    std::fs::create_dir_all(&skill).unwrap();
+    std::fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: prw-pr-review\n---\nbody\n",
+    )
+    .unwrap();
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().times(0);
+    let (programs, claude, notifier) = (
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let launcher = Launcher::of(&world.state, &sessions, &programs, &claude, &notifier, None);
+    let err = launcher
+        .start(&job_of(Kind::Review, "", "201"))
+        .unwrap_err();
+    assert_eq!(
+        err.to_string(),
+        "Could not start: your layer is gone: text be-fair"
+    );
+}

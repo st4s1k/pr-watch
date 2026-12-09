@@ -5359,7 +5359,10 @@ mod reviews_second_pass_words {
         check(&w, T1);
         assert_eq!(running(&w), [session_id(Kind::Review, "", "orders", "201")]);
         let first = prompt(&w.launches("rev", 1)[0]);
-        assert!(first.contains("Use the prw-pr-review skill"), "{first}");
+        assert!(
+            first.contains("Your step's page is in your system prompt: follow it."),
+            "{first}"
+        );
         assert!(first.contains("head: a000201"), "{first}");
         assert!(first.contains("lock: 9001"), "{first}");
         assert!(first.contains("pass: a review\n"), "{first}");
@@ -5389,7 +5392,10 @@ mod reviews_second_pass_words {
             "ended"
         );
         let heard = prompt(&second);
-        assert!(heard.contains("Use the prw-pr-review skill"), "{heard}");
+        assert!(
+            heard.contains("Your step's page is in your system prompt: follow it."),
+            "{heard}"
+        );
         assert!(heard.contains("head: a000201"), "{heard}");
         assert!(heard.contains("lock: 9001"), "{heard}");
         assert!(heard.contains("pass: a full review\n"), "{heard}");

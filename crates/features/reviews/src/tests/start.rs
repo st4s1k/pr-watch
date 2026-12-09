@@ -49,6 +49,35 @@ fn a_pass_is_chosen_from_what_was_seen() {
 }
 
 #[test]
+fn every_pass_of_the_users_own_pr_loads_the_private_review_step() {
+    let others = |ended, by_hand| Seen::Others { ended, by_hand };
+    let mine = |text_only, recheck| Seen::Mine { text_only, recheck };
+    let step = |seen: Seen| {
+        Job {
+            kind: Kind::Review,
+            pass: seen.pass(),
+            ..Job::default()
+        }
+        .step()
+        .map_or(String::new(), |step| format!("{step:?}"))
+    };
+    let cases = [
+        (mine(false, false), "Review"),
+        (mine(false, true), "Review"),
+        (mine(true, false), "Review"),
+        (mine(true, true), "Review"),
+        (others(false, false), "Others"),
+        (others(true, false), "Others"),
+        (others(false, true), "Others"),
+        (others(true, true), "Others"),
+        (Seen::Short, "Others"),
+    ];
+    for (number, (seen, step_name)) in cases.into_iter().enumerate() {
+        assert_eq!(step(seen), step_name, "case {number}");
+    }
+}
+
+#[test]
 fn a_stop_after_a_finished_pass_still_rechecks() {
     use crate::sessionworld::{World, KEY};
     let mut w = World::new("stop-then-recheck");
@@ -658,6 +687,47 @@ mod parts {
             crate::runs::Runs::list(&w.conn, KEY).unwrap(),
             Vec::<serde_json::Value>::new()
         );
+    }
+
+    #[test]
+    fn a_gone_piece_of_the_others_step_posts_no_lock_and_starts_no_session() {
+        let mut w = World::new("pre-lock-gone-piece");
+        setup_launch(&mut w, false);
+        let rules = w.dir.join("review-rules.md");
+        std::fs::write(&rules, "be kind").unwrap();
+        prw_sessions::Instructions {
+            state_dir: &w.state_dir(),
+        }
+        .add(&serde_json::json!({
+            "kind": "file", "where": "", "value": rules.display().to_string(), "step": "others"
+        }))
+        .unwrap();
+        std::fs::remove_file(&rules).unwrap();
+
+        let mut reads = prw_core::prreads::MockPrReads::new();
+        fake_facts(&mut reads);
+        let writes = prw_core::prwrites::MockPrWrites::new();
+        let branches = prw_core::branches::MockBranches::new();
+        w.sessions.expect_start().times(0);
+
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let said = w
+            .ctx(|state_dir, sessions, programs, ctx| {
+                Start::of(state_dir, sessions, programs, &link, &notifier)
+                    .with_github(&reads, &writes, &branches, None)
+                    .begin(ctx, KEY)
+            })
+            .unwrap_err()
+            .to_string();
+
+        assert!(
+            said.contains("Could not start: your layer is gone: file"),
+            "{said}"
+        );
+        assert!(crate::lock::Lock::get(&w.conn, KEY).unwrap().is_none());
+        assert!(crate::claim::Claim::held(&w.conn, KEY, NOW)
+            .unwrap()
+            .is_none());
     }
 
     #[test]

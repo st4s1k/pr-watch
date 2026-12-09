@@ -419,3 +419,56 @@ fn a_new_chat_takes_the_chat_row() {
         ("haiku".into(), "low".into())
     );
 }
+
+fn step_of(kind: Kind, pass: Pass) -> Option<Step> {
+    Job {
+        pass,
+        ..job(kind, false)
+    }
+    .step()
+}
+
+#[test]
+fn a_private_review_takes_review_and_a_review_of_others_takes_others() {
+    let steps: Vec<Option<Step>> = [
+        Pass::MineFirst,
+        Pass::MineRecheck,
+        Pass::Full,
+        Pass::Recheck,
+        Pass::Description,
+    ]
+    .into_iter()
+    .map(|pass| step_of(Kind::Review, pass))
+    .collect();
+    assert_eq!(
+        steps,
+        [
+            Some(Step::Review),
+            Some(Step::Review),
+            Some(Step::Others),
+            Some(Step::Others),
+            Some(Step::Review),
+        ]
+    );
+}
+
+#[test]
+fn fix_conflict_and_check_each_get_their_own_page() {
+    let steps: Vec<Option<Step>> = [Kind::Fix, Kind::Conflict, Kind::Check]
+        .into_iter()
+        .map(|kind| step_of(kind, Pass::Full))
+        .collect();
+    assert_eq!(
+        steps,
+        [Some(Step::Fix), Some(Step::Conflict), Some(Step::Check)]
+    );
+}
+
+#[test]
+fn chat_and_watch_get_none() {
+    let state = StateDir::new("/no/such/state");
+    for kind in [Kind::Chat, Kind::Watch] {
+        assert_eq!(step_of(kind, Pass::Full), None, "{kind:?}");
+        assert_eq!(job(kind, false).page(&state).unwrap(), None, "{kind:?}");
+    }
+}

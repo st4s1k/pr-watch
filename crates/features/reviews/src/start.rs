@@ -427,6 +427,14 @@ impl<'a> Start<'a> {
         }
         let gh_repo = crate::checkspass::ChecksPass::gh_repo(state_dir, repo);
         let pass = Self::seen(ctx, key, &picture, by_hand, short.is_some())?.pass();
+        Job {
+            kind: Kind::Review,
+            repo,
+            pass,
+            ..Job::default()
+        }
+        .ready(state_dir)
+        .map_err(prw_sessions::Error::from)?;
         let (pre_locked, pass_info) = if !picture.mine && short.is_none() {
             match self.pre_lock(ctx, key, &pr_key, pass, resuming, by_hand)? {
                 PreLock::None => (None, None),

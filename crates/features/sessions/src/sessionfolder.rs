@@ -76,12 +76,10 @@ impl SessionFolder {
             .iter()
             .map(|skill| (*skill).to_string())
             .collect();
-        if options.words.on_ticket() {
-            if let Some(system) = &options.system {
-                for extra in Self::ticket_skills(system) {
-                    if !wanted.iter().any(|one| one == &extra) {
-                        wanted.push(extra);
-                    }
+        if let Some(system) = &options.system {
+            for extra in Self::page_skills(system) {
+                if !wanted.iter().any(|one| one == &extra) {
+                    wanted.push(extra);
                 }
             }
         }
@@ -175,7 +173,7 @@ impl SessionFolder {
             .find(|path| path.join("SKILL.md").is_file())
     }
 
-    fn ticket_skills(system: &Path) -> Vec<String> {
+    fn page_skills(system: &Path) -> Vec<String> {
         let Ok(text) = fs::read_to_string(system) else {
             return Vec::new();
         };

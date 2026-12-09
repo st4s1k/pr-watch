@@ -2029,10 +2029,11 @@ mod session_skills {
                 "{kind}"
             );
             let args = w.launched(tag)["args"].clone();
-            let prompt = args.as_array().unwrap().last().unwrap().to_string();
+            let page = common::flag(args.as_array().unwrap(), "--append-system-prompt-file");
+            let page = std::fs::read_to_string(&page).unwrap_or_default();
             assert!(
-                prompt.contains(&format!("Use the prw:prw-pr-{kind} skill")),
-                "{prompt}"
+                page.contains(&format!("## Skill: prw-pr-{kind}")),
+                "{kind}: {page}"
             );
         }
         w.start(
@@ -2742,7 +2743,11 @@ mod jobs {
         assert_eq!(flag(args, "--model"), "sonnet");
         assert_eq!(flag(args, "--effort"), "high");
         let prompt = args.last().unwrap().as_str().unwrap();
-        assert!(prompt.contains("pr-fix"), "the skill it uses: {prompt}");
+        let page = std::fs::read_to_string(flag(args, "--append-system-prompt-file")).unwrap();
+        assert!(
+            page.contains("## Skill: prw-pr-fix"),
+            "the skill it uses: {page}"
+        );
         assert!(prompt.contains("orders#121"), "{prompt}");
         let words = w.s.prw(&["guard", "words", "fix"]).out;
         assert!(prompt.contains(&words), "the kind's whole words block");

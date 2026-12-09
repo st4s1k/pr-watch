@@ -47,6 +47,13 @@ impl Pass {
             Pass::Description => "description",
         }
     }
+
+    pub fn mine(self) -> bool {
+        matches!(
+            self,
+            Pass::MineFirst | Pass::MineRecheck | Pass::Description
+        )
+    }
 }
 
 impl ToSql for Pass {
@@ -99,23 +106,26 @@ impl Job<'_> {
     }
 
     pub fn step(&self) -> Option<Step> {
-        self.kind
-            .on_ticket()
-            .then(|| Step::of(self.kind, false))
-            .flatten()
+        Step::of(self.kind, self.pass.mine())
+    }
+
+    fn compose<'a>(&'a self, state_dir: &'a StateDir) -> Option<Compose<'a>> {
+        self.step().map(|step| Compose {
+            state_dir,
+            kind: self.kind,
+            step,
+            repo: self.repo,
+        })
+    }
+
+    pub fn ready(&self, state_dir: &StateDir) -> Result<(), InstructionsError> {
+        self.compose(state_dir)
+            .map_or(Ok(()), |compose| compose.page(None).map(drop))
     }
 
     pub fn page(&self, state_dir: &StateDir) -> Result<Option<PathBuf>, InstructionsError> {
-        self.step()
-            .map(|step| {
-                Compose {
-                    state_dir,
-                    kind: self.kind,
-                    step,
-                    repo: self.repo,
-                }
-                .write()
-            })
+        self.compose(state_dir)
+            .map(|compose| compose.write())
             .transpose()
     }
 

@@ -187,3 +187,21 @@ fn writing_the_page_records_what_was_seen() {
     );
     assert!(std::fs::read_to_string(file).unwrap().contains("be kinder"));
 }
+
+#[test]
+fn a_reviews_page_holds_no_build_main_and_a_builds_page_no_review_main() {
+    let home = Home::new("apart");
+    home.shipped("prw-pr-implement", "BUILD-MAIN");
+    home.shipped("prw-pr-review", "REVIEW-MAIN");
+    home.add(json!({"kind": "text", "where": "", "value": "BUILD-APPEND"}));
+    home.add(json!({"kind": "text", "where": "", "value": "OTHERS-APPEND", "step": "others"}));
+    let review = home
+        .compose(Kind::Review, Step::Others, "api")
+        .page(None)
+        .unwrap();
+    let build = home.page("api");
+    assert!(review.contains("REVIEW-MAIN") && review.contains("OTHERS-APPEND"));
+    assert!(!review.contains("BUILD-MAIN") && !review.contains("BUILD-APPEND"));
+    assert!(build.contains("BUILD-MAIN") && build.contains("BUILD-APPEND"));
+    assert!(!build.contains("REVIEW-MAIN") && !build.contains("OTHERS-APPEND"));
+}

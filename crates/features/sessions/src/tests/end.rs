@@ -239,13 +239,86 @@ fn reap_closes_starting_session_without_trust_question_at_limit() {
     assert!(host.trusted.borrow().is_empty());
     assert!(host.pressed.borrow().is_empty());
     assert_eq!(*host.ended.borrow(), 1);
+    let ended = Record::get(&conn, &sid("orders-167-review"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(ended.state, "ended");
+    assert_eq!(ended.ended_why, "starting too long");
+}
+
+#[test]
+fn a_reaped_idle_session_keeps_idle_too_long_as_its_reason() {
+    let dir = Dir::new("idle-why");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let began = 1_000_000;
+    let rec = Record {
+        kind: prw_core::session::Kind::Plan,
+        key: crate::sessionkey::SessionKey::parse("T-20-plan"),
+        job: "plan".into(),
+        host: Some(sid("T-20-plan")),
+        since: began,
+        began,
+        state: "idle".into(),
+        folder: dir.0.display().to_string(),
+        ..Record::new(sid("T-20-plan"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    conn.execute("UPDATE sessions SET state = 'idle'", [])
+        .unwrap();
+
+    std::env::set_var("PRW_NOW", (began + 100_000).to_string());
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+        .reap_with(&mut conn, &FakeHost::new(&[]))
+        .unwrap();
+
+    let ended = Record::get(&conn, &sid("T-20-plan")).unwrap().unwrap();
+    assert_eq!(ended.state, "ended");
+    assert_eq!(ended.ended_why, "idle too long");
+}
+
+#[test]
+fn a_starting_agy_session_whose_transcript_moves_is_not_reaped() {
+    let dir = Dir::new("agy-moves");
+    let state_dir = StateDir::new(&dir.0);
+    let mut conn = store::open(&state_dir.db()).unwrap();
+    let home = dir.0.join("home");
+    std::env::set_var("HOME", &home);
+    let now = prw_types::clock::now() + 60;
+    let began = now - 11 * 60;
+    let conversation: prw_types::ConversationId = "conv-agy-moves".parse().unwrap();
+    let rec = Record {
+        kind: prw_core::session::Kind::Chat,
+        key: crate::sessionkey::SessionKey::parse("chat-9"),
+        job: "chat".into(),
+        host: Some(sid("chat-9")),
+        conversation: Some(conversation.clone()),
+        since: began,
+        began,
+        state: "starting".into(),
+        folder: dir.0.display().to_string(),
+        cli: prw_core::cli::Cli::Agy,
+        ..Record::new(sid("chat-9"))
+    };
+    Record::claim(&mut conn, &rec, false).unwrap();
+    let logs = home
+        .join(".gemini/antigravity-cli/brain")
+        .join(conversation.as_str())
+        .join(".system_generated/logs");
+    std::fs::create_dir_all(&logs).unwrap();
+    std::fs::write(logs.join("transcript_full.jsonl"), "{}\n").unwrap();
+
+    let host = FakeHost::new(&[]);
+    std::env::set_var("PRW_NOW", prw_types::clock::stamp(now));
+    End::of(&state_dir, &MockSessions::new(), &quiet_docker(), None)
+        .reap_with(&mut conn, &host)
+        .unwrap();
+
     assert_eq!(
-        Record::get(&conn, &sid("orders-167-review"))
-            .unwrap()
-            .unwrap()
-            .state,
-        "ended"
+        Record::get(&conn, &sid("chat-9")).unwrap().unwrap().state,
+        "starting"
     );
+    assert_eq!(*host.ended.borrow(), 0);
 }
 
 fn quiet_docker() -> MockPrograms {

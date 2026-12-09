@@ -30,7 +30,7 @@ impl ToolsPassWorld for Fake {
 }
 
 fn run(mut w: Fake) -> Fake {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/trace-day.log");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/trace-day.jsonl");
     pass(&mut w, &fs::read_to_string(path).unwrap(), DAY);
     w
 }

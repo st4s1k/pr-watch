@@ -327,9 +327,10 @@ fn a_chat_idle_for_30_minutes_stops_with_its_line_and_its_host_is_ended_once() {
 }
 
 #[test]
-fn a_started_chat_whose_session_is_gone_stops_and_says_its_window_went() {
+fn a_started_chat_whose_session_is_gone_stops_and_says_why_it_ended() {
     let mut w = World::new("gone");
     w.live("chat", "ended");
+    ended_as(&w, "its window closed");
     let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
 
     ChatSession::sweep(
@@ -345,8 +346,143 @@ fn a_started_chat_whose_session_is_gone_stops_and_says_its_window_went() {
     assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
     assert_eq!(
         w.said("status"),
-        ["Its session ended: its window went. Your next message starts it again."]
+        ["Its session ended: its window closed. Your next message starts it again."]
     );
+}
+
+fn ended_as(w: &World, why: &str) {
+    w.conn
+        .execute(
+            "UPDATE sessions SET state = 'ended', ended_why = ?2 WHERE id = ?1",
+            [MINE, why],
+        )
+        .unwrap();
+}
+
+fn cut(name: &str, why: &str) -> World {
+    let mut w = World::new(name);
+    w.live("chat", "working");
+    talked(&mut w);
+    ended_as(&w, why);
+    w
+}
+
+fn started_once(w: &mut World) -> String {
+    let started = Arc::new(Mutex::new(Vec::new()));
+    let sessions = restarting(w, &started);
+    swept(w, &sessions, NOW + 60);
+    let command = started.lock().unwrap().first().cloned().unwrap_or_default();
+    command.last().cloned().unwrap_or_default()
+}
+
+#[test]
+fn a_cut_order_starts_the_session_again_once_and_names_the_reason() {
+    let mut w = cut("cut-order", "starting too long");
+    line(&mut w, "you", "Do it here now");
+
+    let input = started_once(&mut w);
+
+    assert!(input.contains("You: Do it here now"), "{input}");
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+    assert_eq!(
+        w.said("status"),
+        ["Its session ended: starting too long. PR Watch starts it again for your last message."]
+    );
+}
+
+#[test]
+fn a_cut_working_line_starts_the_session_again_once() {
+    let mut w = cut("cut-working", "idle too long");
+    line(&mut w, "you", "Do it here now");
+    Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "working",
+        "Running the tests",
+        &json!({}),
+        NOW,
+    )
+    .unwrap();
+
+    let input = started_once(&mut w);
+
+    assert!(input.contains("You: Do it here now"), "{input}");
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+}
+
+#[test]
+fn a_cut_working_line_after_an_answered_order_starts_again_though_the_order_was_cut_before() {
+    let mut w = cut("cut-after-answer", "idle too long");
+    line(&mut w, "you", "Do it here now");
+    let n = w.thread().last().unwrap()["n"].as_i64().unwrap();
+    Chat::mark(&mut w.conn, &w.chat.id, n, CUT, json!("starting too long"));
+    line(&mut w, "session", "Done");
+    Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "session",
+        "working",
+        "Pushing",
+        &json!({}),
+        NOW,
+    )
+    .unwrap();
+
+    started_once(&mut w);
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+}
+
+#[test]
+fn an_app_line_written_during_the_order_does_not_hide_the_cut_order() {
+    let mut w = cut("cut-edited", "idle too long");
+    line(&mut w, "you", "Do it here now");
+    Chat::add(
+        &mut w.conn,
+        &w.chat.id,
+        "app",
+        "edited",
+        "Edited a file",
+        &json!({}),
+        NOW,
+    )
+    .unwrap();
+
+    let input = started_once(&mut w);
+
+    assert!(input.contains("You: Do it here now"), "{input}");
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+}
+
+#[test]
+fn a_second_cut_of_the_same_order_names_both_reasons_and_does_not_start() {
+    let mut w = cut("cut-twice", "idle too long");
+    line(&mut w, "you", "Do it here now");
+    let n = w.thread().last().unwrap()["n"].as_i64().unwrap();
+    Chat::mark(&mut w.conn, &w.chat.id, n, CUT, json!("starting too long"));
+    let mut sessions = MockSessions::new();
+    sessions.expect_start().never();
+
+    swept(&mut w, &sessions, NOW + 60);
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "stopped");
+    assert_eq!(
+        w.said("status"),
+        ["Its session ended again: idle too long. The first time: starting too long. Your next message starts it again."]
+    );
+}
+
+#[test]
+fn a_session_read_error_leaves_the_chat_started() {
+    let mut w = World::new("read-error");
+    w.live("chat", "working");
+    w.conn.execute("DROP TABLE sessions", []).unwrap();
+
+    swept(&mut w, &MockSessions::new(), NOW + 60);
+
+    assert_eq!(Chat::get(&w.conn, &w.chat.id).unwrap().state, "started");
+    assert_eq!(w.said("status").len(), 0);
 }
 
 fn picked(w: &mut World, model: &str, effort: &str) {

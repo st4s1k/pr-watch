@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 fn day() -> Vec<Line> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/trace-day.log");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/trace-day.jsonl");
     let lines: Vec<Line> = fs::read_to_string(path)
         .unwrap()
         .lines()

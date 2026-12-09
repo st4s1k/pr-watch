@@ -4,6 +4,7 @@ use crate::Error;
 use prw_core::cli::hookpayload::HookPayload;
 use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::log::SessionLog;
+use prw_core::log;
 use prw_core::programs::Programs;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
@@ -123,9 +124,13 @@ impl<'a> Event<'a> {
         }
         let session_id: SessionId = id.parse().map_err(|_| Error::NoSession(id.into()))?;
         let hook: Value = serde_json::from_str(input).unwrap_or_default();
-        let mut conn = store::open(&state_dir.db())?;
-        let session =
-            Record::get(&conn, &session_id)?.ok_or_else(|| Error::NoSession(id.into()))?;
+        let unread = |why: &dyn std::fmt::Display| {
+            log::action(&format!("{id}: its {word} hook was not read: {why}"));
+        };
+        let mut conn = store::open(&state_dir.db()).inspect_err(|why| unread(why))?;
+        let session = Record::get(&conn, &session_id)
+            .inspect_err(|why| unread(why))?
+            .ok_or_else(|| Error::NoSession(id.into()))?;
         if word == "status" {
             let shown = StoryLine::of(state_dir).lines(&session.key.to_string());
             return Ok(if shown.is_empty() {

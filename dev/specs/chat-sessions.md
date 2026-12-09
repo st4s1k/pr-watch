@@ -35,6 +35,10 @@ and no ask stays open. Your own session has no hooks, so it gets the text at onc
 The roles are `story`, `story@<repo>`, `fix#<PR>`, `review#<PR>` and `yours`. A Resume gives a new id, and the role
 follows it.
 
+An end that cuts your open order (your message last, or the session's working line with no answer) starts the
+session again once with the thread, and its line names the end's reason (`ended_why` on the session's row). A second
+cut of the same message starts nothing: its line names both reasons and that your next message starts it again.
+
 The window shows the chats as tabs of the Chat panel (`ChatTabs` in prw-window). A tab's × hides it and posts nothing,
 **+** opens a clean chat, and **Clear** (`POST /api/chat/clear`, `Api::clear`) ends the tab's session and opens a clean
 chat under the same tab. The read of a chat gives `waits`, `unread` and `session`, the name its session has or will have

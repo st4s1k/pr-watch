@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A chat's session cut during your order starts again once
+
+- **Fixed** A chat whose session ended during your order starts it again once to finish it; an agy session that works
+  is no longer closed as starting too long.
+
 ### A background session's refused reads pass, and a refused curl or mkdir is info
 
 - **Fixed** A plan session may now search PRs with `gh search prs`, run `pwd`, and print the numbers of matching

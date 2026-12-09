@@ -246,3 +246,17 @@ fn claude_needs_no_folder_and_end_removes_agy_folder() {
     assert!(!state.session_agents(&"ended-1".parse().unwrap()).exists());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_failed_session_read_sweeps_no_folder() {
+    let (dir, state) = temp_state("read-failed");
+    let conn = prw_store::store::open(&state.db()).unwrap();
+    let sid: prw_types::SessionId = "live-2".parse().unwrap();
+    fs::create_dir_all(state.session_agents(&sid)).unwrap();
+    conn.execute("DROP TABLE sessions", []).unwrap();
+
+    SessionFolder::sweep(&state, &conn);
+
+    assert!(state.session_agents(&sid).is_dir());
+    let _ = fs::remove_dir_all(&dir);
+}

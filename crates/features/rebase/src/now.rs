@@ -190,7 +190,11 @@ impl Pressed<'_> {
             Pr::BehindMain => leftovers(),
             Pr::Staged | Pr::Pushing => Some(staged.into()),
             Pr::YourCall if picture.staged.fixes => Some(staged.into()),
-            Pr::YourCall | Pr::MergeRefused if picture.main_diff.behind_main => leftovers(),
+            Pr::YourCall | Pr::MergeRefused | Pr::WaitsForGitHub
+                if picture.main_diff.behind_main =>
+            {
+                leftovers()
+            }
             Pr::ConflictsWithMain if merged_under => leftovers(),
             other if picture.main_diff.behind_main => Some(format!(
                 "its card is {}, so no rebase can start now: {}",
@@ -232,7 +236,7 @@ impl Pressed<'_> {
         let key = self.key;
         let pr = PullRequest::load(ctx, key)?;
         let in_conflict = merged && pr.state() == Pr::ConflictsWithMain;
-        if pr.is_your_call() || pr.is_merge_refused() || in_conflict {
+        if pr.is_your_call() || pr.is_merge_refused() || pr.waits_for_github() || in_conflict {
             pr.fall_behind(ctx, Who::You, "Rebase now")?;
         }
         Ok(())

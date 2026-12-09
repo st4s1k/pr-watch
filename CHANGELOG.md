@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Rebase now takes a PR at Waits for GitHub that is behind main
+- **Fixed** Rebase now and Rebase all behind now rebase a PR whose card says Behind main but whose state is still
+  Waits for GitHub. Before, they refused it with "its card is Waits for GitHub".
+- **Changed** At Waits for GitHub level with main, Rebase now still says "not behind main". Auto-rebase keeps its 2-check rule.
+
 ### An older PR Watch stops on a newer database instead of failing on its replies
 
 - **Fixed** When a newer build has moved `pr-watch.db` on, an older `prw` or app no longer runs its commands against

@@ -24,7 +24,7 @@ fn install(world: &World, here: &Here) -> Result<PathBuf, &'static str> {
     AppSwap {
         state_dir: &world.state_dir,
         here,
-        branches: &world.branches,
+        feed: &world.feed,
         programs: &world.programs,
     }
     .install(&release())
@@ -35,7 +35,7 @@ fn refusal(world: &World, here: &Here) -> String {
     let swap = AppSwap {
         state_dir: &world.state_dir,
         here,
-        branches: &world.branches,
+        feed: &world.feed,
         programs: &world.programs,
     };
     swap.install(&release())
@@ -76,7 +76,7 @@ fn the_download_asks_the_apps_upstream_host_and_repo() {
     let archive = zipped("v1.1.0");
     let digest = AppSwap::sha256_hex(&archive);
     world
-        .branches
+        .feed
         .expect_download()
         .withf(|host, repo, tag, _, _| {
             host == "git.example.com" && repo.as_str() == "acme/pr-watch" && tag == "v1.1.0"

@@ -670,7 +670,7 @@ mod github_owner_repo {
     use prw_adapters::github::GhCli;
     use prw_core::account::Account;
     use prw_core::branches::Branches;
-    use prw_core::githost::Wrote;
+    use prw_core::githost::{VisibleRepo, Wrote};
     use prw_core::prwrites::PrWrites;
     use prw_core::reach::Reach;
     use serde_json::json;
@@ -731,7 +731,8 @@ mod github_owner_repo {
         let page = |next: bool, number: u64, branch: &str| {
             json!({"data": {"search": {
                 "pageInfo": {"hasNextPage": next, "endCursor": "C1"},
-                "nodes": [{"number": number, "headRefName": branch}]}}})
+                "nodes": [{"number": number, "headRefName": branch,
+                    "repository": {"nameWithOwner": "acme/orders"}}]}}})
             .to_string()
         };
         let s = testkit::Sandbox::answering(&json!([
@@ -739,17 +740,29 @@ mod github_owner_repo {
             {"args": ["api", "graphql"], "stdout": page(true, 1, "PRJ-1-a")}
         ]));
         let github = GhCli::find().expect("the fake gh");
-        let nodes = github
-            .searched_prs("git.x.com", "is:pr author:@me is:closed")
-            .unwrap();
-        let branches: Vec<&str> = nodes
-            .iter()
-            .map(|node| node["headRefName"].as_str().unwrap_or(""))
-            .collect();
-        assert_eq!(branches, vec!["PRJ-1-a", "PRJ-2-b"]);
+        let ended = github.my_ended("git.x.com", None).unwrap();
+        let heads: Vec<&str> = ended.iter().map(|pr| pr.head.as_str()).collect();
+        assert_eq!(heads, vec!["PRJ-1-a", "PRJ-2-b"]);
         let seen = s.gh_seen();
         assert_eq!(seen.len(), 2);
         assert!(seen[0].contains("q=is:pr author:@me is:closed"));
+    }
+
+    #[test]
+    fn a_since_narrows_the_search_of_ended_prs() {
+        let page = json!({"data": {"search": {"pageInfo": {"hasNextPage": false}, "nodes": []}}});
+        let s = testkit::Sandbox::answering(
+            &json!([{"args": ["api", "graphql"], "stdout": page.to_string()}]),
+        );
+        let github = GhCli::find().expect("the fake gh");
+        github
+            .my_ended("git.x.com", Some("2026-11-15T12:00:00Z".into()))
+            .unwrap();
+        let seen = s.gh_seen();
+        assert!(
+            seen[0].contains("q=is:pr author:@me is:closed closed:>=2026-11-15T12:00:00Z"),
+            "{seen:?}"
+        );
     }
 
     #[test]
@@ -758,7 +771,6 @@ mod github_owner_repo {
             {"args": ["api", "user"], "stdout": "me\n"},
             {"args": ["api", "repos/acme/orders"], "stderr": "HTTP 404", "code": 1},
             {"args": ["api", "repos/acme/away"], "stderr": "error connecting to git.x.com", "code": 1},
-            {"args": ["api", "search/issues"], "stdout": "u\t2026-11-01\n"},
             {"args": ["api"], "has": ["user/repos"], "stdout": "acme/orders\ttrue\n"}
         ]));
         let github = GhCli::find().expect("the fake gh");
@@ -773,18 +785,14 @@ mod github_owner_repo {
             .expect("no answer");
         assert_eq!(away.reach, Reach::Offline);
         assert_eq!(
-            github
-                .searched("git.x.com", "is:pr", &["created_at"])
-                .unwrap(),
-            "u\t2026-11-01\n".to_string()
-        );
-        assert_eq!(
             github.visible("git.x.com").unwrap(),
-            "acme/orders\ttrue\n".to_string()
+            [VisibleRepo {
+                repo: "acme/orders".into(),
+                private: true,
+            }]
         );
         let calls = s.gh_seen();
         assert_eq!(calls[0], "api user --jq .login --hostname git.x.com");
-        assert!(calls[3].starts_with("api search/issues --paginate -X GET -f q=is:pr"));
     }
 
     #[test]
@@ -883,6 +891,7 @@ mod github_owner_reviews {
     use prw_core::branches::Branches;
     use prw_core::githost::{Inline, PrState, ReviewEvent, Standing, Wrote};
     use prw_core::prwrites::PrWrites;
+    use prw_core::releasefeed::ReleaseFeed;
     use prw_core::HostError;
     use prw_types::prkey::PrNumber;
     use serde_json::{json, Value};
@@ -1452,14 +1461,13 @@ mod github_owner_reviews {
     fn the_releases_of_a_repo_are_one_page_and_its_latest_one_read() {
         let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "[]"}]));
         let github = GhCli::find().expect("the fake gh");
+        let feed: &dyn ReleaseFeed = &github;
         assert_eq!(
-            github
-                .release_list("github.com", &"acme/orders".parse().unwrap())
+            feed.list("github.com", &"acme/orders".parse().unwrap())
                 .expect("the list"),
             "[]"
         );
-        github
-            .latest_release("github.com", &"acme/orders".parse().unwrap())
+        feed.latest("github.com", &"acme/orders".parse().unwrap())
             .expect("the latest");
         assert_eq!(
             s.gh_seen(),
@@ -1475,8 +1483,9 @@ mod github_owner_reviews {
         let said = "HTTP/2.0 200 OK\r\nEtag: W/\"v2\"\r\n\r\n[]";
         let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": said}]));
         let github = GhCli::find().expect("the fake gh");
-        let (etag, body) = github
-            .release_list_since(
+        let feed: &dyn ReleaseFeed = &github;
+        let (etag, body) = feed
+            .list_since(
                 "github.com",
                 &"acme/orders".parse().unwrap(),
                 Some("W/\"v1\"".into()),
@@ -1495,8 +1504,9 @@ mod github_owner_reviews {
             &json!([{"args": ["api"], "stderr": "gh: HTTP 304", "code": 1}]),
         );
         let github = GhCli::find().expect("the fake gh");
+        let feed: &dyn ReleaseFeed = &github;
         assert!(matches!(
-            github.release_list_since("github.com", &"acme/orders".parse().unwrap(), None),
+            feed.list_since("github.com", &"acme/orders".parse().unwrap(), None),
             Err(prw_core::HostError::NotModified(_))
         ));
     }
@@ -1506,15 +1516,15 @@ mod github_owner_reviews {
         let s =
             testkit::Sandbox::answering(&json!([{"args": ["release", "download"], "stdout": ""}]));
         let github = GhCli::find().expect("the fake gh");
-        github
-            .download(
-                "git.example.com",
-                &"acme/pr-watch".parse().unwrap(),
-                "v1.1.0",
-                "PR-Watch-v1.1.0.zip",
-                std::path::Path::new("work"),
-            )
-            .expect("the download");
+        let feed: &dyn ReleaseFeed = &github;
+        feed.download(
+            "git.example.com",
+            &"acme/pr-watch".parse().unwrap(),
+            "v1.1.0",
+            "PR-Watch-v1.1.0.zip",
+            std::path::Path::new("work"),
+        )
+        .expect("the download");
         assert_eq!(
             s.gh_seen(),
             ["release download v1.1.0 -R git.example.com/acme/pr-watch -p PR-Watch-v1.1.0.zip -D work --clobber"]

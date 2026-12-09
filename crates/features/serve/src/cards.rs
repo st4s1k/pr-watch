@@ -427,7 +427,7 @@ impl CardRoutes {
             prw_updates::Updates::of(
                 &dir,
                 parts.git(),
-                parts.branches(),
+                parts.feed(),
                 parts.programs(),
                 parts.notifier(),
             )
@@ -446,7 +446,7 @@ impl CardRoutes {
             prw_updates::Updates::of(
                 &dir,
                 parts.git(),
-                parts.branches(),
+                parts.feed(),
                 parts.programs(),
                 parts.notifier(),
             )

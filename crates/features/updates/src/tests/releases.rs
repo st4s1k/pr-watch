@@ -1,4 +1,4 @@
-use prw_core::branches::MockBranches;
+use prw_core::releasefeed::MockReleaseFeed;
 use serde_json::json;
 
 use super::{Edition, Release};
@@ -71,15 +71,13 @@ fn each_edition_skips_releases_without_its_own_zip() {
 
 #[test]
 fn a_list_with_no_full_release_reads_the_latest_too() {
-    let mut branches = MockBranches::new();
-    branches
-        .expect_release_list()
+    let mut feed = MockReleaseFeed::new();
+    feed.expect_list()
         .returning(|_, _| Ok(json!([{"tag_name": "v1.1.0", "prerelease": true}]).to_string()));
-    branches
-        .expect_latest_release()
+    feed.expect_latest()
         .returning(|_, _| Ok(json!({"tag_name": "v1.0.0"}).to_string()));
 
-    let listed = Release::list(&branches, "github.com", "acme/pr-watch").expect("a list");
+    let listed = Release::list(&feed, "github.com", "acme/pr-watch").expect("a list");
 
     let tags: Vec<_> = listed.iter().map(|one| &one["tag_name"]).collect();
     assert_eq!(tags, ["v1.1.0", "v1.0.0"]);

@@ -16,7 +16,7 @@ impl UpdateWords<'_> {
         let updates = prw_updates::Updates::of(
             self.app.state_dir(),
             adapters.git(),
-            adapters.branches(),
+            adapters.feed(),
             adapters.programs(),
             adapters.notifier(),
         );

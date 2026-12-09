@@ -8,6 +8,7 @@ use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
 use prw_core::programs::Programs;
 use prw_core::prwrites::PrWrites;
+use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_fix::Fixes;
@@ -20,6 +21,7 @@ pub trait ServeParts: Send + Sync {
     fn git_or(&self) -> Result<&dyn Git, &str>;
     fn host(&self) -> Option<&dyn GitHost>;
     fn host_or(&self) -> Result<&dyn GitHost, &str>;
+    fn feed(&self) -> Option<&dyn ReleaseFeed>;
     fn writes(&self) -> Option<&dyn PrWrites>;
     fn writes_or(&self) -> Result<&dyn PrWrites, &str>;
     fn branches(&self) -> Option<&dyn Branches>;

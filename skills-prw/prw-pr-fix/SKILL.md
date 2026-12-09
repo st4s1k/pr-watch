@@ -140,8 +140,9 @@ another way, or say in your reply why it waits.
    package or file first, `libfile <cache or folder> --find <name>` (jar entries too) or `--grep <text> [--include <glob>]`. A failed fetch: go on, and
    the reply names the date read. None set (`prw config reference_repos` prints nothing): the reply
    says none were read.
-4. **Where to look.** The changed files, their tests, the callers of what changed. Find the same pattern elsewhere in
-   the repo, and make the fix follow it.
+4. **Where to look.** The changed files, their tests, the callers of what changed, `git log` and `git blame` of them,
+   and the full clones of the job repos in `~/Workspace` (read only; `cd` there first). Find the same pattern elsewhere
+   in the repo, and make the fix follow it. A reviewer's question is answered from these facts before it is "your call".
 5. **Fix.** The smallest change that answers it, in the repo's style. You disagree: answer with evidence (the code, a
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
 6. **Test.** A test by the `tests` skill; a cause you do not know yet: the `diagnose` skill

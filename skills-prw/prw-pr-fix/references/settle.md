@@ -2,7 +2,9 @@
 
 Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
 reason, in your notes or the PR's description; your notes are your reply. Leave it to your user as "your call" only
-when no rule here answers it and it blocks: a wrong guess would change an API, data or money. A comment takes "your
+when no rule here answers it and it blocks: a wrong guess would change an API, data or money. A reviewer's question is
+answered from facts first, by "A reviewer's question" in the shared rules below: a question a fact answers is answered,
+never handed over. A comment takes "your
 call" by `prw your-call`; a finding becomes it after 3 rounds. "Not in this PR" is `prw settled <id> no-change` with the
 why. `prw settled` is your word; the review's own word is `review settle`, not yours. The prw-pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".

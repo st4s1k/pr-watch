@@ -122,11 +122,8 @@ impl<'a> GitCall<'a> {
         }
         let remote_read = sub == "remote" && is_remote_read(&args[1..]);
         let branch_read = sub == "branch" && is_branch_read(&args[1..]);
-        if !READS.contains(&sub.as_str())
-            && !remote_read
-            && !branch_read
-            && !spec.git_writes.contains(&sub.as_str())
-        {
+        let is_read = READS.contains(&sub.as_str()) || remote_read || branch_read;
+        if !is_read && !spec.git_writes.contains(&sub.as_str()) {
             return Err(Error::Refused(format!(
                 "PR Watch does git {sub}. You may read ({}, {REMOTE_READS}, {BRANCH_READS}){}",
                 READS.join(", "),
@@ -149,10 +146,9 @@ impl<'a> GitCall<'a> {
         {
             return Err(Error::DeniedOption(option.clone()));
         }
-        if !call
-            .limits
-            .may_write(&self.folder.to_string_lossy(), &call.cwd)
-        {
+        let folder = self.folder.to_string_lossy();
+        let reads_here = is_read && call.limits.may_read(&folder, &call.cwd);
+        if !reads_here && !call.limits.may_write(&folder, &call.cwd) {
             return Err("git runs only in your own folder".into());
         }
         Ok(Pass::Plain)

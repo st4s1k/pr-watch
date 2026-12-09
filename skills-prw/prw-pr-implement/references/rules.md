@@ -39,6 +39,11 @@ description.
   it is small and inside the ticket: folded into the one commit and pushed as any fix. The push loses the approval,
   Ask again asks the reviewer again, and Merge waits for it. Otherwise it is answered `"not changed"` with why (outside
   the ticket, or too big: the follow-up named), and the approval stands. Never skipped without a reply.
+- **A reviewer's question:** answer from facts, then draft the reply. Facts are the code at the PR's head, `git log`,
+  `git show`, `git blame`, and the full clones of the job repos in `~/Workspace`, read only (`cd` there first). Never
+  `~/.pr-watch/checkouts`: those are PR Watch's own copies, not a source. Mark "your call" only when the question is a
+  choice (design, scope, preference) and no fact in those sources answers it; its reply then sets out the options. A
+  found fact is never "your call". The reply says where the fact was found: the file or the commit.
 - **A dispute about behaviour:** settled by the ticket, else by a decision record or a contract. The reply names its
   source, with a link.
 - **3 rounds with the review and no agreement:** before the third, settle it by these rules: the answer names the

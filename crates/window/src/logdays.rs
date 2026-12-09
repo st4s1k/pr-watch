@@ -31,6 +31,14 @@ impl Day {
     pub fn lines<'a>(&'a self, all: &'a [LogLine]) -> impl Iterator<Item = &'a LogLine> {
         self.lines.iter().map(move |&at| &all[at])
     }
+
+    pub fn count(&self) -> usize {
+        self.lines.len()
+    }
+
+    pub fn line<'a>(&self, all: &'a [LogLine], at: usize) -> &'a LogLine {
+        &all[self.lines[at]]
+    }
 }
 
 #[derive(Default)]

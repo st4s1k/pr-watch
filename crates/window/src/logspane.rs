@@ -2,7 +2,8 @@ use crate::errors::Severity;
 use crate::logdays::Day;
 use crate::logrow::{self, LogRow};
 use crate::logs::{LogLine, LogName, LogsState, ALL, SCROLLED_DOWN};
-use eframe::egui::{self, Frame, Margin, OpenUrl, RichText, ScrollArea, TextEdit, Ui};
+use crate::longlist::LongList;
+use eframe::egui::{self, Frame, IdSalt, Margin, OpenUrl, RichText, TextEdit, Ui};
 use prw_types::clock;
 use prw_ui::controls::{self, Barred};
 use prw_ui::icons::Icon;
@@ -24,6 +25,13 @@ pub enum LogsGo {
 
 pub struct LogsPane<'a> {
     pub state: &'a mut LogsState,
+}
+
+struct DayList<'a> {
+    name: LogName,
+    at: usize,
+    lines: &'a [LogLine],
+    now: i64,
 }
 
 impl LogsPane<'_> {
@@ -147,7 +155,7 @@ impl LogsPane<'_> {
 
     fn list(&mut self, ui: &mut Ui, go: &mut Option<LogsGo>) {
         let name = self.state.picked;
-        let mut area = ScrollArea::vertical()
+        let mut area = LongList::area()
             .id_salt(("logs_scroll", name.key()))
             .auto_shrink([false, false]);
         if let Some(to) = self.state.scroll.to.take() {
@@ -188,8 +196,14 @@ impl LogsPane<'_> {
             ui.add_space(theme::KIT_SECTION_GAP);
             ui.vertical_centered(|ui| ui.label(RichText::new(words).color(t.muted)));
         }
-        for day in days {
-            Self::day(ui, name, day, &follow.lines, now, &mut details);
+        for (at, day) in days.iter().enumerate() {
+            let list = DayList {
+                name,
+                at,
+                lines: &follow.lines,
+                now,
+            };
+            list.day(ui, day, &mut details);
         }
         self.state.details = details;
         let follow = self.state.follow();
@@ -202,32 +216,6 @@ impl LogsPane<'_> {
                 .inner;
             if button.clicked() {
                 *go = Some(LogsGo::Older);
-            }
-        }
-    }
-
-    fn day(
-        ui: &mut Ui,
-        name: LogName,
-        day: &Day,
-        lines: &[LogLine],
-        now: i64,
-        details: &mut HashSet<i64>,
-    ) {
-        let t = theme::tokens(ui.ctx());
-        ui.add_space(theme::ROW_GAP);
-        ui.horizontal(|ui| {
-            ui.add_space(theme::PAD);
-            ui.label(
-                RichText::new(&day.name)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.muted),
-            );
-        });
-        for line in day.lines(lines) {
-            match name {
-                LogName::Events => Self::event(ui, line, now),
-                LogName::Errors => Self::error(ui, line, now, details),
             }
         }
     }
@@ -330,5 +318,32 @@ impl LogsPane<'_> {
                     }
                 });
             });
+    }
+}
+
+impl DayList<'_> {
+    fn day(&self, ui: &mut Ui, day: &Day, details: &mut HashSet<i64>) {
+        let t = theme::tokens(ui.ctx());
+        ui.add_space(theme::ROW_GAP);
+        ui.horizontal(|ui| {
+            ui.add_space(theme::PAD);
+            ui.label(
+                RichText::new(&day.name)
+                    .font(theme::semibold(theme::BODY))
+                    .color(t.muted),
+            );
+        });
+        LongList::new(("logs", self.name.key(), self.at), &day.name, "line").show(
+            ui,
+            day.count(),
+            |at| IdSalt::new(day.line(self.lines, at).n),
+            |ui, at| {
+                let line = day.line(self.lines, at);
+                match self.name {
+                    LogName::Events => LogsPane::event(ui, line, self.now),
+                    LogName::Errors => LogsPane::error(ui, line, self.now, details),
+                }
+            },
+        );
     }
 }

@@ -28,11 +28,7 @@ fn every_screen_draws_a_frame_within_its_limit() {
 
 #[test]
 fn a_screen_over_its_limit_is_named_with_its_count() {
-    let activity = Screen::all()
-        .into_iter()
-        .find(|screen| screen.name == "Activity")
-        .expect("the Activity screen")
-        .allowed(0);
+    let activity = Screen::named("Activity").allowed(0);
     let said = activity
         .over(Counting::a_frame(&mut activity.warmed()))
         .expect("a limit of 0 allocations is always over");

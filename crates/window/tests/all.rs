@@ -56,6 +56,7 @@ mod iconbar;
 mod keys;
 mod logdays;
 mod logs;
+mod longlist;
 mod look;
 mod menubar;
 mod merged;

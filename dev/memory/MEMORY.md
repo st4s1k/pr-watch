@@ -31,6 +31,6 @@
 - [Dev chat may set urgent](dev-chat-may-set-urgent.md) — urgent allowed when needed; away = root fixes, keep things moving, build blockers here with an agent
 - [Outside advice](outside-advice.md) — shared posts and videos are ideas to check against our facts, not rules; decide myself
 - [Claude plan ends](claude-plan-ends.md) — Google plan is a trial of agy since 2026-12-04; Claude period ends 2026-12-22; build for both CLIs, no switch
-- [agy fallback hand-over](agy-fallback-handover.md) — gate whole since 2026-12-04; keep topics/handover-agy.md current; one agy command takes over when the Claude week ends
+- [agy fallback hand-over](agy-fallback-handover.md) — Claude week out → agy goes on by itself; topics State lines = the hand-over, keep current; handover-agy.md = rules only
 - [acli analytics on](acli-analytics-on.md) — acli has no analytics switch; the maintainer left it on (2026-12-05), do not raise it again
 - [Dev speed goal](dev-speed-goal.md) — since 2026-12-08 the goal is development 100 times faster; the cloud check is step one; the week is the cap, so step two cuts the tokens of an item, never a weaker model

@@ -1,7 +1,8 @@
 use prw_dev::cmds::limited::Ended;
 use prw_dev::cmds::linuxtest::{
-    awaited, container_name, linux_test, log_path, zone_of, LinuxJob, LinuxWorld, SCRIPT,
+    awaited, container_name, linux_test, log_path, script, zone_of, LinuxJob, LinuxWorld,
 };
+use prw_dev::ship::cargo::Cargo;
 use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -157,7 +158,11 @@ fn a_run_that_ends_with_no_result_is_never_green() {
 
 #[test]
 fn the_copy_gets_a_git_index_and_the_zone_is_the_macs() {
-    assert!(SCRIPT.contains("git init -q . && git add -A"), "{SCRIPT}");
+    assert!(
+        script().contains("git init -q . && git add -A"),
+        "{}",
+        script()
+    );
     assert_eq!(
         zone_of(Path::new("/var/db/timezone/zoneinfo/Europe/Chisinau")).as_deref(),
         Some("Europe/Chisinau")
@@ -166,15 +171,23 @@ fn the_copy_gets_a_git_index_and_the_zone_is_the_macs() {
 }
 
 #[test]
-fn the_run_checks_the_devboard_and_the_window_dev_feature() {
-    for line in [
-        "cargo clippy -p prw-window --features dev --all-targets",
-        "cargo nextest run --no-fail-fast -p prw-window --features dev",
-        "cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets",
-        "cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml",
-    ] {
-        assert!(SCRIPT.contains(line), "{line} not in {SCRIPT}");
+fn the_script_runs_every_step_of_the_cloud_check_and_ends_with_the_red_flag() {
+    let script = script();
+    let steps = Cargo::cloud_steps();
+    assert!(
+        steps
+            .iter()
+            .any(|step| step.contains("--manifest-path dev/board-window/Cargo.toml")),
+        "{steps:?}"
+    );
+    for step in &steps {
+        assert!(
+            script.contains(&format!("{step} || red=1\n")),
+            "{step} not in {script}"
+        );
     }
+    assert!(script.starts_with("mkdir /w && "), "{script}");
+    assert!(script.ends_with("exit $red\n"), "{script}");
 }
 
 #[test]

@@ -68,6 +68,16 @@ const LOCKED: [(&str, &[&str]); 3] = [
     ("doctest", &["test", "--doc"]),
 ];
 
+const CLOUD_CLIPPY: [&str; 7] = [
+    "--",
+    "-D",
+    "warnings",
+    "-A",
+    "clippy::unwrap_used",
+    "-A",
+    "clippy::expect_used",
+];
+
 const BOARD_MANIFEST: &str = "dev/board-window/Cargo.toml";
 
 const BOARD_TEST: (&str, &[&str]) = (
@@ -185,6 +195,24 @@ fn of_crate(step: (&'static str, &[&str]), dir: &str) -> Step {
     (name, words)
 }
 
+fn shell_word(word: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || "-_=./".contains(c);
+    if word.chars().all(plain) {
+        word.to_string()
+    } else {
+        format!("'{word}'")
+    }
+}
+
+fn cloud_checks() -> Checks {
+    Checks {
+        app: true,
+        guard: true,
+        devboard: true,
+        crates: vec![BOARD_CRATE],
+    }
+}
+
 fn phases(checks: &Checks, tests: bool) -> [Vec<Step>; 3] {
     let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
     if checks.app {
@@ -214,6 +242,32 @@ pub struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
+    pub fn cloud_steps() -> Vec<String> {
+        phases(&cloud_checks(), true)
+            .into_iter()
+            .flatten()
+            .map(|(_, args)| {
+                let mut words: Vec<String> = args
+                    .iter()
+                    .filter(|arg| *arg != "--message-format=json")
+                    .map(|arg| shell_word(arg))
+                    .collect();
+                if args.first().is_some_and(|word| word == "clippy") {
+                    words.extend(CLOUD_CLIPPY.map(String::from));
+                }
+                format!("cargo {}", words.join(" "))
+            })
+            .collect()
+    }
+
+    pub fn cloud_covers(checks: &Checks) -> bool {
+        let cloud = phases(&cloud_checks(), true);
+        phases(checks, true)
+            .iter()
+            .flatten()
+            .all(|step| cloud.iter().flatten().any(|held| held == step))
+    }
+
     pub fn is_rust(path: &str) -> bool {
         RUST.is_match(path)
     }

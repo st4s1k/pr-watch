@@ -2,6 +2,7 @@ pub mod cargo;
 pub mod checked;
 pub mod clash;
 pub mod clock;
+pub mod cloudcheck;
 pub mod covered;
 pub mod each;
 pub mod flight;

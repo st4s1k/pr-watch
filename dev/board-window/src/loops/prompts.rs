@@ -1,5 +1,7 @@
 use super::plan::PlanBuild;
 use crate::program::PROGRAM;
+use crate::ship::cargo::Cargo;
+use crate::ship::cloudcheck::CloudCheck;
 
 pub const CARGO_NOTE: &str = " Use cargo by its path, `$HOME/.cargo/bin/cargo`, never through PATH. Before READY, at the build folder root: `cargo fmt --check`, `{TOOLS}/board-window/target/release/prw-dev run lints <folder>` (each workspace folder you changed: `.`, `dev/board-window`, `dev/ticketboard/crates/ticketboard`) and `cargo nextest run <each test you wrote, by name>` must pass, never the whole suite (the runner's check runs it, one at a time on this Mac); the runner checks the same before it ships. Also before READY, the fast guard tests your change touches, each alone by its own filter, never the whole suite: after a change under `dev/board-window/src`, `cargo nextest run --manifest-path dev/board-window/Cargo.toml -E '<filter>'` with `test(/^partsheet::/)`, `test(/^string_errors::/)` and `test(/^world_roles::/)`; after a change to a Rust file under `crates/` or `dev/`, `cargo nextest run -p prw -E '<filter>'` with `test(/^code::code_shape::/)` and `test(/^code::code_comments::/)`. Windows and Linux run after each release, on main's head (board-window/src/cmds/systemsday.rs), never before a ship; if you must test on Linux, only through `prw-dev run linux-test <your build folder>` (one named container, always removed), never your own `docker run`. Your push is released at once (the maintainer, 2026-11-06): when it changes what the app ships, put its lines under `## Unreleased` in CHANGELOG.md; no version bump of your own.";
 
@@ -114,15 +116,28 @@ impl On<'_> {
         )
     }
 
-    pub fn cloud_prompt(prompt: &str, item: &str, plan: &str, branch: &str) -> String {
+    pub fn cloud_prompt(prompt: &str, item: &str, plan: &str, branch: &str, lane: &str) -> String {
         let plan = if plan.is_empty() {
             String::new()
         } else {
             PlanBuild::note(plan, "FAILED ")
         };
+        let check = if matches!(lane, "bugs" | "refactor") {
+            Self::full_check_note()
+        } else {
+            String::new()
+        };
         format!(
-            "{}\n\nYour item: {item}{plan}\n\nYour branch: {branch}",
+            "{}\n\nYour item: {item}{plan}{check}\n\nYour branch: {branch}",
             prompt.trim_end()
+        )
+    }
+
+    fn full_check_note() -> String {
+        format!(
+            "\n\nRUNNER NOTE, the full check: before READY, with your change committed, run each of these lines at the repo root:\n{}\nEach clippy line fails on any warning. All green: put `{CHECKED} <tree>` on the line before `READY`, where <tree> is what `git rev-parse HEAD^{{tree}}` prints for your change commit. Anything red or not run: leave that line out and still end READY. Never edit a test to make it pass on Linux.",
+            Cargo::cloud_steps().join("\n"),
+            CHECKED = CloudCheck::CHECKED
         )
     }
 

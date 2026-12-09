@@ -21,18 +21,17 @@ pub const WAIT: Duration = Duration::from_mins(8);
 const LOOK: Duration = Duration::from_secs(10);
 const ENDED: &str = "Linux: ";
 const STILL: i32 = 3;
-pub const SCRIPT: &str = "\
-mkdir /w && tar -C /src --exclude=target --exclude=.git -cf - . | tar -C /w -xmf - && cd /w && git init -q . && git add -A || exit 1
-export PR_WATCH_TOOLS=/w/dev
-red=0
-cargo nextest run --no-fail-fast || red=1
-cargo test --doc || red=1
-cargo clippy -p prw-window --features dev --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used || red=1
-cargo nextest run --no-fail-fast -p prw-window --features dev || red=1
-cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used || red=1
-cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml || red=1
-exit $red
-";
+const COPY: &str = "mkdir /w && tar -C /src --exclude=target --exclude=.git -cf - . | tar -C /w -xmf - && cd /w && git init -q . && git add -A || exit 1\nexport PR_WATCH_TOOLS=/w/dev\nred=0\n";
+
+pub fn script() -> String {
+    let mut script = String::from(COPY);
+    for step in Cargo::cloud_steps() {
+        script.push_str(&step);
+        script.push_str(" || red=1\n");
+    }
+    script.push_str("exit $red\n");
+    script
+}
 
 static SIGNAL: AtomicI32 = AtomicI32::new(0);
 
@@ -275,6 +274,8 @@ impl LinuxWorld for Real {
             &mount,
             "-v",
             "prw-linux-target:/target",
+            "-v",
+            "prw-linux-registry:/usr/local/cargo/registry",
             "-e",
             "CARGO_TARGET_DIR=/target",
             "-e",
@@ -290,7 +291,8 @@ impl LinuxWorld for Real {
         {
             run.extend(["-e".into(), format!("TZ={zone}")]);
         }
-        run.extend(["-w", "/src", IMAGE, "sh", "-c", SCRIPT].map(String::from));
+        run.extend(["-w", "/src", IMAGE, "sh", "-c"].map(String::from));
+        run.push(script());
         let run: Vec<&str> = run.iter().map(String::as_str).collect();
         let ended = self.limited(
             self.docker(&run),

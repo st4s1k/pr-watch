@@ -1,0 +1,179 @@
+use std::fmt::Debug;
+use std::sync::{Mutex, OnceLock};
+use std::time::Instant;
+
+use serde_json::{Map, Value};
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::{Event, Subscriber};
+use tracing_subscriber::filter::filter_fn;
+use tracing_subscriber::layer::{Context, SubscriberExt};
+use tracing_subscriber::registry::LookupSpan;
+use tracing_subscriber::Layer;
+
+use prw_types::clock;
+use prw_types::statedir::StateDir;
+
+use crate::budget::{Budget, Over, BUDGETS};
+use crate::log::{Logs, SPANS};
+use crate::overs::Overs;
+
+pub type OverHook = fn(&StateDir, &Over);
+
+static HOOK: OnceLock<OverHook> = OnceLock::new();
+
+struct Fields<'a>(&'a mut Map<String, Value>);
+
+impl Visit for Fields<'_> {
+    fn record_f64(&mut self, field: &Field, value: f64) {
+        self.0.insert(field.name().into(), value.into());
+    }
+
+    fn record_i64(&mut self, field: &Field, value: i64) {
+        self.0.insert(field.name().into(), value.into());
+    }
+
+    fn record_u64(&mut self, field: &Field, value: u64) {
+        self.0.insert(field.name().into(), value.into());
+    }
+
+    fn record_bool(&mut self, field: &Field, value: bool) {
+        self.0.insert(field.name().into(), value.into());
+    }
+
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.0.insert(field.name().into(), value.into());
+    }
+
+    fn record_debug(&mut self, field: &Field, value: &dyn Debug) {
+        self.0
+            .insert(field.name().into(), format!("{value:?}").into());
+    }
+}
+
+struct Open {
+    began: Instant,
+    fields: Map<String, Value>,
+}
+
+pub struct Spans {
+    state: StateDir,
+    overs: Mutex<Overs>,
+    budgets: &'static [Budget],
+    hook: Option<OverHook>,
+}
+
+impl Spans {
+    pub fn new(state: &StateDir) -> Self {
+        Self {
+            state: state.clone(),
+            overs: Mutex::new(Overs::default()),
+            budgets: BUDGETS,
+            hook: HOOK.get().copied(),
+        }
+    }
+
+    pub fn over_budget_to(hook: OverHook) {
+        let _ = HOOK.set(hook);
+    }
+
+    #[must_use]
+    pub fn with_budgets(mut self, budgets: &'static [Budget]) -> Self {
+        self.budgets = budgets;
+        self
+    }
+
+    #[must_use]
+    pub fn with_hook(mut self, hook: OverHook) -> Self {
+        self.hook = Some(hook);
+        self
+    }
+
+    pub fn layer<S: Subscriber + for<'a> LookupSpan<'a>>(self) -> impl Layer<S> {
+        self.with_filter(filter_fn(|meta| meta.target() == SPANS))
+    }
+
+    pub fn caught<T>(state: &StateDir, work: impl FnOnce() -> T) -> (T, Vec<Map<String, Value>>) {
+        let subscriber = tracing_subscriber::registry().with(Self::new(state).layer());
+        let done = tracing::subscriber::with_default(subscriber, work);
+        let text = std::fs::read_to_string(state.log(SPANS)).unwrap_or_default();
+        (done, Self::parsed(&text))
+    }
+
+    pub fn parsed(text: &str) -> Vec<Map<String, Value>> {
+        text.lines()
+            .filter_map(|line| line.split_once(' '))
+            .filter_map(|(_, json)| serde_json::from_str(json).ok())
+            .collect()
+    }
+
+    fn write(&self, fields: Map<String, Value>) {
+        let name = fields.get("span").and_then(Value::as_str).map(String::from);
+        let ms = fields.get("ms").and_then(Value::as_f64);
+        Logs::new(&self.state).line(SPANS, &Value::Object(fields).to_string());
+        if let (Some(name), Some(ms)) = (name, ms) {
+            self.check(&name, ms);
+        }
+    }
+
+    fn check(&self, name: &str, ms: f64) {
+        let Some(over) = Budget::of(self.budgets, name).and_then(|budget| budget.passed_by(ms))
+        else {
+            return;
+        };
+        let Some(hook) = self.hook else { return };
+        let due = self
+            .overs
+            .lock()
+            .is_ok_and(|mut overs| overs.due(name, clock::now()));
+        if due {
+            hook(&self.state, &over);
+        }
+    }
+}
+
+impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Spans {
+    fn on_new_span(&self, attrs: &Attributes<'_>, id: &Id, ctx: Context<'_, S>) {
+        let mut fields = Map::new();
+        attrs.record(&mut Fields(&mut fields));
+        if let Some(span) = ctx.span(id) {
+            span.extensions_mut().insert(Open {
+                began: Instant::now(),
+                fields,
+            });
+        }
+    }
+
+    fn on_record(&self, id: &Id, values: &Record<'_>, ctx: Context<'_, S>) {
+        if let Some(span) = ctx.span(id) {
+            if let Some(open) = span.extensions_mut().get_mut::<Open>() {
+                values.record(&mut Fields(&mut open.fields));
+            }
+        }
+    }
+
+    fn on_event(&self, event: &Event<'_>, _: Context<'_, S>) {
+        let mut fields = Map::new();
+        event.record(&mut Fields(&mut fields));
+        if fields.contains_key("span") && fields.contains_key("ms") {
+            self.write(fields);
+        }
+    }
+
+    fn on_close(&self, id: Id, ctx: Context<'_, S>) {
+        let Some(span) = ctx.span(&id) else { return };
+        let name = span.name();
+        let Some(open) = span.extensions_mut().remove::<Open>() else {
+            return;
+        };
+        let mut fields = open.fields;
+        fields.insert("span".into(), name.into());
+        let ms = (open.began.elapsed().as_secs_f64() * 10_000.0).round() / 10.0;
+        fields.insert("ms".into(), ms.into());
+        self.write(fields);
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/spans.rs"]
+mod tests;

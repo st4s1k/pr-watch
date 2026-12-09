@@ -1,0 +1,105 @@
+use std::time::Instant;
+
+use super::*;
+
+fn state(name: &str) -> StateDir {
+    let dir = std::env::temp_dir().join(format!("prw-spans-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    StateDir::new(dir)
+}
+
+const TEST_BUDGETS: &[Budget] = &[Budget {
+    span: "slow.thing",
+    words: "A slow thing",
+    limit: "1 ms",
+    ms: 1.0,
+}];
+
+fn count_hook(state: &StateDir, over: &Over) {
+    Logs::new(state).line("hooked", over.words);
+}
+
+fn hooked(state: &StateDir) -> usize {
+    std::fs::read_to_string(state.log("hooked")).map_or(0, |text| text.lines().count())
+}
+
+fn with_hook<T>(state: &StateDir, work: impl FnOnce() -> T) -> T {
+    let layer = Spans::new(state)
+        .with_budgets(TEST_BUDGETS)
+        .with_hook(count_hook)
+        .layer();
+    tracing::subscriber::with_default(tracing_subscriber::registry().with(layer), work)
+}
+
+#[test]
+fn a_closed_span_writes_one_line_with_its_name_time_and_result() {
+    let state = state("closed");
+    let ((), lines) = Spans::caught(&state, || {
+        let span = tracing::info_span!(target: "spans", "github.call", what = "api pulls", ok = tracing::field::Empty)
+            .entered();
+        span.record("ok", true);
+    });
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "github.call");
+    assert_eq!(lines[0]["what"], "api pulls");
+    assert_eq!(lines[0]["ok"], true);
+    assert!(lines[0]["ms"].as_f64().is_some());
+}
+
+#[test]
+fn an_event_with_ms_writes_its_line() {
+    let state = state("event");
+    let ((), lines) = Spans::caught(&state, || {
+        tracing::info!(target: "spans", span = "window.frame", ms = 23.5);
+    });
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["span"], "window.frame");
+    assert_eq!(lines[0]["ms"], 23.5);
+}
+
+#[test]
+fn another_target_writes_no_span_line() {
+    let state = state("other");
+    let ((), lines) = Spans::caught(&state, || {
+        tracing::info!(target: "prw_review::press", span = "x", ms = 1.0);
+        drop(tracing::info_span!("elsewhere").entered());
+    });
+    assert_eq!(lines.len(), 0);
+}
+
+#[test]
+fn two_spans_over_budget_in_one_hour_call_the_hook_once() {
+    let state = state("over");
+    with_hook(&state, || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 5.0);
+        tracing::info!(target: "spans", span = "slow.thing", ms = 6.0);
+    });
+    assert_eq!(hooked(&state), 1);
+}
+
+#[test]
+fn a_span_under_its_budget_calls_no_hook() {
+    let state = state("under");
+    with_hook(&state, || {
+        tracing::info!(target: "spans", span = "slow.thing", ms = 0.5);
+        tracing::info!(target: "spans", span = "no.budget", ms = 900.0);
+    });
+    assert_eq!(hooked(&state), 0);
+}
+
+#[test]
+fn a_written_span_costs_under_1_ms() {
+    let state = state("cost");
+    let began = Instant::now();
+    let ((), lines) = Spans::caught(&state, || {
+        for _ in 0..1000 {
+            let span = tracing::info_span!(target: "spans", "github.call", what = "api pulls", ok = tracing::field::Empty)
+                .entered();
+            span.record("ok", true);
+        }
+    });
+    let each = began.elapsed().as_secs_f64() * 1000.0 / 1000.0;
+    assert_eq!(lines.len(), 1000);
+    assert!(each <= 1.0, "a written span cost {each} ms");
+}

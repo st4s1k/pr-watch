@@ -60,3 +60,28 @@ fn a_report_sends_its_notice_through_the_set_notifier() {
     assert_eq!(told[0].1.message, record.notice_words().0);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn an_over_budget_span_keeps_one_quiet_slow_row() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let over = |ms| Over {
+        words: "A GitHub call",
+        limit: "10 s",
+        ms,
+    };
+    let keep = |conn: &mut Connection, ms, at| {
+        let report = Report::slow(&over(ms));
+        report.keep(conn, at, 0, report.quiet, None).unwrap()
+    };
+    keep(&mut conn, 12_000.0, NOON);
+    let (record, _, said) = keep(&mut conn, 15_000.0, NOON + 60);
+    let rows: i64 = conn
+        .query_row("SELECT COUNT(*) FROM errors", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(rows, 1);
+    assert_eq!(record.count, 2);
+    assert!(!said, "a slow span gives no notification");
+    assert_eq!(record.severity, "warning");
+    assert_eq!(record.message, "A GitHub call took longer than 10 s");
+    assert_eq!(record.detail.as_deref(), Some("It took 15000 ms."));
+}

@@ -544,6 +544,7 @@ const PLAN: Spec = Spec {
         "issue view",
         "run list",
         "search code",
+        "search prs",
         "api",
     ],
     builds: false,

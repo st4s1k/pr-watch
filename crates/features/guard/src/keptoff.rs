@@ -7,7 +7,7 @@ pub(crate) struct KeptOff {
     line: &'static str,
 }
 
-const STEPS: [KeptOff; 11] = [
+const STEPS: [KeptOff; 13] = [
     KeptOff {
         step: "cd",
         line: "cd stays off. Put the full path in the command, or run git on a folder of your session with \
@@ -56,6 +56,15 @@ const STEPS: [KeptOff; 11] = [
         step: "gh repo clone",
         line: "gh repo clone stays off. Read another repo with `gh api repos/<owner>/<repo>/contents/<path>` or \
                `gh search code <text> --repo <owner>/<repo>`",
+    },
+    KeptOff {
+        step: "curl",
+        line: "curl stays off, because nobody watches what this session sends to other addresses. Read GitHub with \
+               `gh api`. For any other address, write in your notes what still needs checking",
+    },
+    KeptOff {
+        step: "mkdir",
+        line: "mkdir stays off. The Write tool makes the parent folders of the file it writes",
     },
 ];
 

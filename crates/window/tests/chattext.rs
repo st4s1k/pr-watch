@@ -790,3 +790,42 @@ fn a_press_on_a_path_opens_it_and_a_press_on_a_web_link_opens_the_browser() {
     assert_eq!(opened, "");
     assert_eq!(urls, ["https://example.com/a"]);
 }
+
+#[test]
+fn a_link_whose_label_is_code_is_one_code_styled_link() {
+    let spans = ChatText::spans("[`Foo.bar`](https://example.com/Foo.java)");
+    assert_eq!(
+        spans,
+        vec![Span {
+            code: true,
+            link: Some("https://example.com/Foo.java".into()),
+            ..plain("Foo.bar")
+        }]
+    );
+}
+
+#[test]
+fn the_preview_and_the_ticket_body_show_the_same_text_and_links() {
+    let bodies = [
+        "See [`Foo.bar`](https://example.com/Foo.java) now",
+        "See [the page](https://example.com/p) now",
+        "See **bold** now",
+        "See *italic* now",
+        "See `code` now",
+        "See [https://example.com/x](https://example.com/x) now",
+    ];
+    for body in bodies {
+        let spans = ChatText::spans(body);
+        let doc = prw_core::jira::adf::to_adf(body);
+        let links: Vec<_> = spans
+            .iter()
+            .filter_map(|span| span.link.as_deref())
+            .collect();
+        assert_eq!(
+            ChatText::plain(&spans),
+            prw_core::jira::adf::plain(&doc).trim_end(),
+            "{body}"
+        );
+        assert_eq!(links, prw_core::jira::adf::links(&doc), "{body}");
+    }
+}

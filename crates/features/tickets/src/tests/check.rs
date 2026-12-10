@@ -218,6 +218,94 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
 }
 
 #[test]
+fn read_now_closes_questions_on_jira_done_tickets() {
+    let dir = std::env::temp_dir().join(format!("prw-check-closed-q-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let now = 1_762_074_000;
+
+    let parts = json!({"title": "Old note"});
+    crate::question::Question::add(
+        &mut conn,
+        "PRJ-9",
+        &crate::question::NewQuestion {
+            role: "architect",
+            blocks: "none",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: true,
+        },
+        100,
+    )
+    .unwrap();
+
+    let mut board = MockTicketBoard::new();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| Ok(Vec::new()));
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(|_| {
+        Ok(TicketList {
+            tickets: vec![Ticket {
+                summary: "Closed".into(),
+                status: TicketStatus {
+                    name: "Done".into(),
+                    category: "done".into(),
+                },
+                issue_type: IssueType {
+                    name: "Story".into(),
+                    subtask: false,
+                },
+                assignee: Some(Person {
+                    account_id: "me".parse().ok(),
+                    display_name: "Me".into(),
+                    ..Person::default()
+                }),
+                ..Ticket::stub("PRJ-9".parse().unwrap())
+            }],
+            ..TicketList::default()
+        })
+    });
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    Check {
+        state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        git: None,
+        branches: None,
+        reads: None,
+        now,
+    }
+    .read_now(&mut conn, &board);
+
+    let kept = crate::question::Question::all(&conn, "PRJ-9");
+    assert_eq!(kept[0]["decided"], json!("Ticket closed in Jira"));
+    assert_eq!(
+        crate::others::Others::questions(&conn, &["PRJ-9"]),
+        Vec::<Value>::new()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
     let dir = std::env::temp_dir().join(format!("prw-check-handover-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

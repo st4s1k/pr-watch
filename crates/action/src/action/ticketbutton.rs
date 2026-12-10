@@ -20,6 +20,7 @@ prw_types::worded! {
         CommentSeen = "comment-seen",
         Steps = "steps",
         Question = "question",
+        QuestionDismiss = "question-dismiss",
     }
 }
 
@@ -71,6 +72,10 @@ pub enum TicketButton<'a> {
         id: &'a str,
         text: &'a str,
         link: &'a str,
+    },
+    QuestionDismiss {
+        key: &'a str,
+        id: &'a str,
     },
 }
 
@@ -124,6 +129,10 @@ impl<'a> TicketButton<'a> {
                 id: text(request, "id"),
                 text: text(request, "text"),
                 link: text(request, "link"),
+            },
+            TicketWord::QuestionDismiss => TicketButton::QuestionDismiss {
+                key,
+                id: text(request, "id"),
             },
         }
     }
@@ -179,6 +188,9 @@ impl<'a> TicketButton<'a> {
                 text,
                 link,
             }),
+            (TicketWord::QuestionDismiss, [key, id]) => {
+                Ok(TicketButton::QuestionDismiss { key, id })
+            }
             (TicketWord::Choose, [key, id, question, choice]) => Ok(TicketButton::Choose {
                 key,
                 asked: json!({"id": id, "question": number(question)?, "choice": number(choice)?}),
@@ -203,7 +215,8 @@ impl<'a> TicketButton<'a> {
             | TicketButton::Choose { key, .. }
             | TicketButton::Decision { key, .. }
             | TicketButton::Steps { key, .. }
-            | TicketButton::Question { key, .. } => key,
+            | TicketButton::Question { key, .. }
+            | TicketButton::QuestionDismiss { key, .. } => key,
         }
     }
 }

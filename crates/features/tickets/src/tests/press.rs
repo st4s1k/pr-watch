@@ -86,4 +86,7 @@ fn each_press_calls_its_own_owner() {
         }),
         Err("An answer is 1 to 20000 characters".into())
     );
+    assert!(said(TicketButton::QuestionDismiss { key, id: "q1" })
+        .unwrap_err()
+        .contains("q1"));
 }

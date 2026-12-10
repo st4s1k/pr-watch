@@ -2884,6 +2884,7 @@ mod json_answers {
         "/api/tickets/mark",
         "/api/tickets/mine",
         "/api/tickets/question",
+        "/api/tickets/question-dismiss",
         "/api/tickets/read",
         "/api/tickets/steps",
         "/api/tickets/stop",

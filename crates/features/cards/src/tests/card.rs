@@ -55,3 +55,19 @@ fn a_ticket_with_only_a_note_does_not_wait_for_a_decision() {
         vec!["lead"]
     );
 }
+
+#[test]
+fn a_decided_blocking_question_does_not_wait_for_a_decision() {
+    let conn = prw_store::store::open(std::path::Path::new(":memory:")).unwrap();
+    let kept = json!([
+        {"id": "q1", "for": "architect", "blocks": "the build", "answer": null, "decided": "Ticket closed in Jira"},
+        {"id": "q2", "for": "lead", "blocks": "the build", "answer": null, "decided": null}
+    ]);
+    keep::Keep::on(&conn)
+        .note_put(QUESTIONS, "PRJ-3", &kept.to_string())
+        .unwrap();
+    assert_eq!(
+        Card::blocking_questions(&conn, Some(&"PRJ-3".parse().unwrap())),
+        vec!["lead"]
+    );
+}

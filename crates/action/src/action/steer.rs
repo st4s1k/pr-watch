@@ -193,6 +193,10 @@ impl Steer {
                 "`ticket-workflow press question <KEY> <id> \"<answer>\" [<link>]`",
                 "Your user's answer to the ticket's question `<id>`, decided in the chat: the asking session hears it. The link to where it was decided is optional.",
             ),),
+            TicketWord::QuestionDismiss => Ok(Steer::new(
+                "`ticket-workflow press question-dismiss <KEY> <id>`",
+                "Dismiss a note or question `<id>` without waking a session.",
+            ),),
         }
     }
 

@@ -87,6 +87,11 @@ fn a_ticket_word_is_the_same_button_as_the_press() {
             &["PRJ-1", "q1", "Default false", "https://example.test/d"],
             json!({"key": "PRJ-1", "id": "q1", "text": "Default false", "link": "https://example.test/d"}),
         ),
+        shape(
+            TicketWord::QuestionDismiss,
+            &["PRJ-1", "q1"],
+            json!({"key": "PRJ-1", "id": "q1"}),
+        ),
     ];
     for Shape {
         word,

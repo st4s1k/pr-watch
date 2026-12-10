@@ -37,6 +37,7 @@ use crate::mergedlines::MergedLines;
 use crate::moves::Moves;
 use crate::newcomments::NewComments;
 use crate::onbase::OnBase;
+use crate::others::Others;
 use crate::parts::Parts;
 use crate::read::Read;
 use crate::remind::Remind;
@@ -147,6 +148,7 @@ impl Check<'_> {
             }
             .follow(conn, &data),
         );
+        Others::close_done(state_dir, conn, &data);
         let claims = Claims {
             state_dir,
             sessions,
@@ -289,7 +291,10 @@ impl Check<'_> {
         if board.check_login().is_ok() {
             let testing = Testing::read(state_dir, conn, board);
             match Read::fetch(board, &Read::kept(conn), now, &testing) {
-                Ok(data) => Read::keep(conn, &data),
+                Ok(data) => {
+                    Read::keep(conn, &data);
+                    Others::close_done(state_dir, conn, &data);
+                }
                 Err(fail) => {
                     self.failed_read(conn, &fail, began);
                 }

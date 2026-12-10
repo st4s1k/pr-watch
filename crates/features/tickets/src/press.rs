@@ -147,6 +147,7 @@ impl Press<'_> {
                 text,
                 link,
             } => Others { key }.answer(conn, &run, id, text, link, now),
+            TicketButton::QuestionDismiss { key, id } => Others::dismiss(conn, key, id),
         }
     }
 }

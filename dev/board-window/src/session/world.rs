@@ -700,6 +700,15 @@ impl Sessions for Real {
         run.env_remove("PR_WATCH_TOOLS")
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");
+        let ttl = (!on_agy)
+            .then(|| {
+                LaneSet::in_file(&self.state().join("sessions.json"), &self.ship.lane.env).cache_ttl
+            })
+            .flatten();
+        match ttl {
+            Some(ttl) => run.env("CLAUDE_CODE_PROMPT_CACHE_TTL", ttl),
+            None => run.env_remove("CLAUDE_CODE_PROMPT_CACHE_TTL"),
+        };
         if on_agy {
             run.env("PRW_SCREENGUARD_CLI", Cli::Agy.word())
                 .env_remove("PRW_RUNNER");

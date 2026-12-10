@@ -13,7 +13,7 @@ use serde_json::{json, Map, Value};
 use std::path::Path;
 
 pub const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
-const PARTS: [&str; 8] = [
+const PARTS: [&str; 9] = [
     "plan.model",
     "plan.effort",
     "build.model",
@@ -21,13 +21,14 @@ const PARTS: [&str; 8] = [
     "workflows",
     "source",
     "runs_on",
+    "cache-ttl",
     "workers",
 ];
 pub const SOURCES: [&str; 4] = ["subscription", "api", "antigravity", "order"];
 const KEEP_DAYS: i64 = 7;
 const MAX_DAYS: i64 = 365;
 pub const USAGE: &str = "usage: set-setting <runner|bugs|testfix|tools|refactor> \
-<plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on> [value] | \
+<plan.model|plan.effort|build.model|build.effort|workflows|source|runs_on|cache-ttl> [value] | \
 <runner|bugs|testfix|tools|refactor> workers <1 or more> | \
 <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <model|effort|source> <value> | \
 <groom|dig|docsweep|docsfull|doctor|triage|finder|retry|queue-add> <source word> <model|effort> <value> | \
@@ -95,6 +96,13 @@ impl SetSetting {
                 Some("cloud") => lane["runs_on"] = json!("cloud"),
                 _ => {}
             },
+            "cache-ttl" => match value {
+                Some("default") => {
+                    lane.as_object_mut().map(|l| l.remove("cache-ttl"));
+                }
+                Some(v) => lane["cache-ttl"] = json!(v),
+                None => {}
+            },
             "source" => match value {
                 Some("order") => {
                     lane.as_object_mut().map(|l| l.remove("source"));
@@ -120,6 +128,7 @@ impl SetSetting {
             None if part == "workers" => "1".into(),
             None if part == "source" => "order".into(),
             None if part == "runs_on" => "mac".into(),
+            None if part == "cache-ttl" => "default".into(),
             None => "undefined".into(),
         }
     }
@@ -251,6 +260,12 @@ impl SetSetting {
             return Err(Self::wrong());
         }
         let (key, id) = LANES[at.unwrap_or_default()];
+        if part == "cache-ttl" && !matches!(value, Some("5m" | "1h" | "default")) {
+            return Err(Error::Refused(format!(
+                "{runner} cache-ttl \"{}\": use 5m, 1h or default",
+                value.unwrap_or_default()
+            )));
+        }
         if part == "workers" {
             value
                 .and_then(|v| v.parse::<u32>().ok())

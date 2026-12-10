@@ -17,7 +17,7 @@ for look in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
   sleep 0.1
 done
 echo $$ > "$OUT/own"
-echo "who=$WHO fold=$QUEUE_NO_FOLD incremental=$CARGO_INCREMENTAL tools=${PR_WATCH_TOOLS-none} held=${HELD-none} key=${ANTHROPIC_API_KEY-none} runner=${PRW_RUNNER-none}" > "$OUT/env"
+echo "who=$WHO fold=$QUEUE_NO_FOLD incremental=$CARGO_INCREMENTAL tools=${PR_WATCH_TOOLS-none} held=${HELD-none} key=${ANTHROPIC_API_KEY-none} runner=${PRW_RUNNER-none} ttl=${CLAUDE_CODE_PROMPT_CACHE_TTL-none}" > "$OUT/env"
 echo "${ANTHROPIC_AUTH_TOKEN-none}" > "$OUT/token"
 echo "${GEMINI_API_KEY-none}" > "$OUT/gemini"
 echo '{"type":"system","subtype":"init","session_id":"s1","model":"claude-opus-5-5"}'
@@ -241,7 +241,7 @@ fn a_session_writes_its_end_its_pid_and_its_files() {
     assert_eq!(h.out("own-words"), format!("run\nlive\n{answer}\nbuild\n"));
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1 ttl=none\n"
     );
 
     assert_eq!(
@@ -1142,4 +1142,49 @@ fn a_held_antigravity_runner_waits_instead_of_falling_back_to_claude() {
     );
     let got: Value = serde_json::from_str(&text(&end)).unwrap();
     assert_eq!(got["result"], "WAITS for a source");
+}
+
+fn build_in(h: &Home, more: &[(&str, &str)]) -> String {
+    let (repo, end, started) = (
+        h.repo.display().to_string(),
+        h.top.join("end.json").display().to_string(),
+        h.top.join("started").display().to_string(),
+    );
+    let ran = h.run_with(
+        &[
+            "session",
+            "build",
+            &repo,
+            &end,
+            "Do the task.",
+            "--started",
+            &started,
+            "--tag",
+            "watchdog: ",
+            "--pauses",
+            "",
+        ],
+        more,
+    );
+    assert!(ran.status.success(), "{}", h.log());
+    h.out("env")
+}
+
+#[test]
+fn a_lane_set_to_5m_gives_its_claude_session_that_cache_time() {
+    let h = home("ttl-set");
+    fs::write(
+        h.tools.join("state/sessions.json"),
+        r#"{"app":{"cache-ttl":"5m"}}"#,
+    )
+    .unwrap();
+    let env = build_in(&h, &[]);
+    assert!(env.contains("ttl=5m"), "{env}");
+}
+
+#[test]
+fn a_lane_not_set_keeps_the_runners_cache_time_out_of_its_session() {
+    let h = home("ttl-unset");
+    let env = build_in(&h, &[("CLAUDE_CODE_PROMPT_CACHE_TTL", "1h")]);
+    assert!(env.contains("ttl=none"), "{env}");
 }

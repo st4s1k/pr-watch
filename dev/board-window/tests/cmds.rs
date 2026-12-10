@@ -1678,3 +1678,24 @@ fn limit_alert_reports_exhausted_agy_pool() {
         .contains("Antigravity Claude"));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn set_setting_cache_ttl_writes_the_time_and_default_removes_it() {
+    let t = tools("cache-ttl");
+    fs::write(
+        t.join("state/sessions.json"),
+        r#"{"tools":{"workflows":true}}"#,
+    )
+    .unwrap();
+    let refused = press(&t, &["set-setting", "tools", "cache-ttl", "10m"]).unwrap_err();
+    assert!(
+        ["5m", "1h", "default"].iter().all(|w| refused.contains(w)),
+        "{refused}"
+    );
+    let file = || json_of(&t.join("state/sessions.json"));
+    press(&t, &["set-setting", "tools", "cache-ttl", "5m"]).unwrap();
+    assert_eq!(file()["tools"]["cache-ttl"], "5m");
+    assert_eq!(file()["tools"]["workflows"], true);
+    press(&t, &["set-setting", "tools", "cache-ttl", "default"]).unwrap();
+    assert!(file()["tools"].get("cache-ttl").is_none());
+}

@@ -1,9 +1,11 @@
 use prw_store::keep::Keep;
 use prw_store::store::Connection;
 use prw_types::failure::Failure;
-use serde_json::Value;
+use prw_types::prkey::PrKey;
+use serde_json::{json, Value};
 
 use crate::mergeafterread::MergeAfterRead;
+use crate::picture::Picture;
 
 const KIND: &str = "merge-after";
 
@@ -19,8 +21,20 @@ impl MergeAfter {
             .notes_under(KIND, &Self::under(pr))
             .unwrap_or_default()
             .into_iter()
-            .map(|(_, key)| MergeAfterRead::shown(conn, &key))
+            .filter_map(|(_, key)| Self::shown(conn, &key))
             .collect()
+    }
+
+    fn shown(conn: &Connection, key: &str) -> Option<Value> {
+        if key.parse::<PrKey>().is_err() {
+            return Some(MergeAfterRead::shown(conn, key));
+        }
+        let status = match Picture::kept(conn, key) {
+            Some(picture) if picture.merged || picture.closed => return None,
+            Some(_) => "open",
+            None => "",
+        };
+        Some(json!({"key": PrKey::shown_of(key), "status": status, "url": ""}))
     }
 
     pub fn all(conn: &Connection) -> Vec<(String, String)> {

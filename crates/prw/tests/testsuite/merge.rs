@@ -1477,6 +1477,21 @@ mod merge_after {
     }
 
     #[test]
+    fn a_merge_after_pr_shows_on_the_card_and_never_reads_jira() {
+        let (w, jira) = world_reading(&[]);
+        let set = say(&w, &[], &["orders", "219", "orders#220"]);
+        assert_eq!(set.code, 0, "{}", set.err);
+        check(&w, "2026-11-02T09:02:00Z");
+        assert_eq!(line(&w)["text"], "Merge after orders #220 · open");
+        assert_eq!(kept(&w), 1);
+        assert_eq!(reads(&jira), 0);
+        let itself = say(&w, &[], &["orders", "219", "orders#219"]);
+        assert_ne!(itself.code, 0, "{}", itself.out);
+        let unknown = say(&w, &[], &["orders", "219", "orders#999"]);
+        assert_ne!(unknown.code, 0, "{}", unknown.out);
+    }
+
+    #[test]
     fn merge_after_none_clears_and_a_bad_key_is_refused() {
         let (w, _jira) = world_reading(&[]);
         assert_eq!(say(&w, &[], &["orders", "219", "PRJ-9"]).code, 0);

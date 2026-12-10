@@ -1,9 +1,9 @@
 use crate::cards::split;
 use crate::cmds::usage::gate::GateRun;
-use crate::cmds::usage::look::Pace;
 use crate::controls::Controls;
 use crate::gatewords::GateWords;
-use crate::read::{next_build, quota as quota_of, quota_history, usage as usage_of};
+use crate::paceview::PaceView;
+use crate::read::{next_build, quota as quota_of, usage as usage_of};
 use crate::reader::gaterule::{Mode, MODES};
 use crate::reader::quota::{Quota, Span};
 use crate::reader::settings::Settings;
@@ -12,13 +12,11 @@ use crate::reader::usage::Usage;
 use crate::reader::when::When;
 use crate::run::cmd;
 use crate::sources::Sources;
-use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::Board;
 use eframe::egui::{RichText, Ui};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use num_traits::ToPrimitive;
 use prw_ui::theme::{self, Palette, Tone};
 pub use prw_ui::usage::{legend, swatch, Mark, Swatch};
 use prw_ui::usage::{Figure, FigurePill};
@@ -44,39 +42,6 @@ impl UsageCard {
             Pool::Claude => "Antigravity Claude",
             Pool::Gemini => "Antigravity Gemini",
         }
-    }
-
-    pub fn pool_tone(used: f64, calendar: f64) -> Tone {
-        if used >= 100.0 {
-            Tone::Red
-        } else if used > calendar {
-            Tone::Amber
-        } else {
-            Tone::Plain
-        }
-    }
-
-    fn pool_tone_of(pool: Pool, quota: Option<&Quota>) -> Tone {
-        let Some(q) = quota.filter(|q| q.error.is_none()) else {
-            return Tone::Plain;
-        };
-        let Some(lim) = q
-            .limits
-            .iter()
-            .find(|l| l.matches_pool(pool) && l.span == Span::Week)
-        else {
-            return Tone::Plain;
-        };
-        let Some(left) = lim.left else {
-            return Tone::Plain;
-        };
-        let Ok(end) = lim.refill.parse::<Timestamp>() else {
-            return Tone::Plain;
-        };
-        let start = end.as_second() - 7 * 24 * 3600;
-        let cal = ((q.at - start).to_f64().unwrap_or(0.0) / (7.0 * 24.0 * 3600.0) * 100.0)
-            .clamp(0.0, 100.0);
-        Self::pool_tone(f64::from(100_u8.saturating_sub(left)), cal)
     }
 
     pub fn head_facts(u: &Usage, pool: Option<Pool>, q: Option<&Quota>) -> Vec<crate::parts::Fact> {
@@ -119,51 +84,42 @@ impl UsageCard {
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
         let tok = theme::tokens(ui.ctx());
-        let u = usage_of(&b.read);
+        let claude = usage_of(&b.read);
+        let u = PaceView::of(&b.read);
         let s = crate::read::settings(&b.read);
         let q = quota_of(&b.read);
-        if let Some(pool) = Self::active_pool(&s) {
-            let history = quota_history(&b.read);
-            Self::pool_figures(ui, pool, q.as_ref());
-            split(ui);
-            let tone = Self::pool_tone_of(pool, q.as_ref());
-            ui.horizontal_wrapped(|ui| {
-                legend(ui, &WeekChart::pool_legend(tone, tok));
-            });
-            WeekChart::pool(ui, pool, q.as_ref(), &history);
-            let mut rows = vec![Self::claude_row(&u, tok)];
-            rows.extend(Self::agy_rows_except(
-                s.on.any_agy(),
-                q.as_ref(),
-                Some(pool),
-                tok,
-            ));
-            rows.extend(Self::source_rows(&u, s.on.is_on(Step::Api), tok));
-            Self::sources(ui, &rows);
-            split(ui);
-            ui.label(RichText::new("Claude subscription").color(tok.muted));
-            ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
-            Self::gate(ui, b, &u);
-            return;
-        }
+        let pool = u.pool;
         Self::figures(ui, &u);
         split(ui);
-        let day = b.picks.get("chart").is_some_and(|p| p == "Day");
+        let day = pool.is_none() && b.picks.get("chart").is_some_and(|p| p == "Day");
+        let blank = pool.is_some() && u.series().is_none();
         if let Err(why) = &u.series {
             ui.label(RichText::new(why).color(tok.red));
+        }
+        if u.series.is_err() || blank {
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
         } else if day {
             crate::dayview::DayView::day(ui, b, &u);
         } else {
             ui.horizontal_wrapped(|ui| {
-                Self::chart_pick(ui, b);
+                if pool.is_none() {
+                    Self::chart_pick(ui, b);
+                }
                 Self::mode_pick(ui, b, &u);
                 legend(ui, &WeekChart::legend(&u, tok));
             });
             WeekChart::week(ui, b, &u);
         }
-        let mut rows = Self::source_rows(&u, s.on.is_on(Step::Api), tok);
-        rows.extend(Self::agy_rows(s.on.any_agy(), q.as_ref(), tok));
+        let source = Self::source_rows(&claude, s.on.is_on(Step::Api), tok);
+        let agy = Self::agy_rows_except(s.on.any_agy(), q.as_ref(), pool, tok);
+        let rows: Vec<SourceRow> = if pool.is_some() {
+            [vec![Self::claude_row(&claude, tok)], agy, source]
+                .into_iter()
+                .flatten()
+                .collect()
+        } else {
+            source.into_iter().chain(agy).collect()
+        };
         Self::sources(ui, &rows);
         split(ui);
         Self::gate(ui, b, &u);
@@ -406,132 +362,9 @@ impl UsageCard {
             return ("Out".into(), Tone::Red);
         }
         match WeekChart::runs_out(u) {
-            Some(x) => (WeekAxis::when(x), Tone::Red),
+            Some(x) => (WeekChart::when(u, x), Tone::Red),
             None => (format!("Not before {reset}"), Tone::Green),
         }
-    }
-
-    fn pool_runs_words(
-        week_used: Option<f64>,
-        calendar: Option<f64>,
-        week_end: Option<Timestamp>,
-        week_reset: &str,
-        tz: &TimeZone,
-    ) -> (String, Tone) {
-        if week_used.is_some_and(|u| u >= 100.0) {
-            return ("Out".into(), Tone::Red);
-        }
-        let (Some(used), Some(cal), Some(end)) = (week_used, calendar, week_end) else {
-            return ("unknown".into(), Tone::Plain);
-        };
-        if let Some(x) = WeekChart::pool_run_out_x(used, cal) {
-            let start = end.as_second() - 7 * 24 * 3600;
-            let offset = (x / 100.0 * (7.0 * 24.0 * 3600.0))
-                .round()
-                .to_i64()
-                .unwrap_or(0);
-            if let Ok(ts) = Timestamp::from_second(start + offset) {
-                let label = ts.to_zoned(tz.clone()).strftime("%a %H:%M").to_string();
-                return (label, Tone::Red);
-            }
-        }
-        (format!("Not before {week_reset}"), Tone::Green)
-    }
-
-    pub fn pool_figures(ui: &mut Ui, pool: Pool, quota: Option<&Quota>) {
-        let t = theme::tokens(ui.ctx());
-        let Some(q) = quota else {
-            ui.label(RichText::new("not read yet").color(t.faint));
-            return;
-        };
-        if let Some(err) = &q.error {
-            ui.label(RichText::new(err).color(t.red));
-            return;
-        }
-        let matching: Vec<_> = q.limits.iter().filter(|l| l.matches_pool(pool)).collect();
-        if matching.is_empty() {
-            ui.label(RichText::new("not read yet").color(t.faint));
-            return;
-        }
-        let tz = TimeZone::system();
-        let at = Timestamp::from_second(q.at).unwrap_or_else(|_| Timestamp::now());
-        let five_h = matching
-            .iter()
-            .find(|l| l.span == Span::FiveHours)
-            .and_then(|l| {
-                let left = l.left?;
-                let used = 100_u8.saturating_sub(left);
-                let note = l
-                    .refill
-                    .parse::<Timestamp>()
-                    .ok()
-                    .map_or_else(String::new, |end| {
-                        format!("Resets {}", When::ends(end, at, &tz, ""))
-                    });
-                Some(Figure {
-                    name: "5-hour window".into(),
-                    value: format!("{used} %"),
-                    tone: Tone::Plain,
-                    pills: vec![],
-                    note,
-                })
-            });
-        let week_lim = matching.iter().find(|l| l.span == Span::Week);
-        let week_used = week_lim
-            .and_then(|l| l.left)
-            .map(|left| f64::from(100_u8.saturating_sub(left)));
-        let week_end = week_lim.and_then(|l| l.refill.parse::<Timestamp>().ok());
-        let week_reset = week_end
-            .map(|end| When::ends(end, at, &tz, ""))
-            .unwrap_or_default();
-        let calendar = week_end.map(|end| {
-            let start = end.as_second() - 7 * 24 * 3600;
-            let elapsed = (at.as_second() - start).to_f64().unwrap_or(0.0);
-            (elapsed / (7.0 * 24.0 * 3600.0) * 100.0).clamp(0.0, 100.0)
-        });
-        let week_pills = week_used
-            .zip(calendar)
-            .map(|(used, cal)| {
-                vec![FigurePill {
-                    words: Pace::side(used, cal),
-                    tone: Self::pool_tone(used, cal),
-                    hover: String::new(),
-                }]
-            })
-            .unwrap_or_default();
-        let (runs, runs_tone) =
-            Self::pool_runs_words(week_used, calendar, week_end, &week_reset, &tz);
-        let all: Vec<Figure> = five_h
-            .into_iter()
-            .chain([
-                Figure {
-                    name: "This week".into(),
-                    value: week_used.map_or("unknown".into(), |u| format!("{u:.0} %")),
-                    tone: Tone::Plain,
-                    pills: week_pills,
-                    note: if week_reset.is_empty() {
-                        String::new()
-                    } else {
-                        format!("Resets {week_reset}")
-                    },
-                },
-                Figure {
-                    name: "Calendar".into(),
-                    value: calendar.map_or("unknown".into(), |c| format!("{c:.1} %")),
-                    tone: Tone::Plain,
-                    pills: vec![],
-                    note: "of the week gone".into(),
-                },
-                Figure {
-                    name: "Runs out".into(),
-                    value: runs,
-                    tone: runs_tone,
-                    pills: vec![],
-                    note: "at this week's pace".into(),
-                },
-            ])
-            .collect();
-        prw_ui::usage::figures(ui, &all);
     }
 
     pub fn figures(ui: &mut Ui, u: &Usage) {
@@ -551,7 +384,7 @@ impl UsageCard {
         let runs_note = if active {
             match WeekChart::runs_out_base(u) {
                 Some(base) => {
-                    let was = WeekAxis::when(base);
+                    let was = WeekChart::when(u, base);
                     if was == runs {
                         "at this week's pace".into()
                     } else {
@@ -674,7 +507,12 @@ impl UsageCard {
                 ui.label(RichText::new(words).color(colour));
             }
         });
-        if let Some(line) = Self::who_line(u) {
+        let line = if u.pool.is_some() {
+            Some("Paces every weekly subscription source.".to_string())
+        } else {
+            Self::who_line(u)
+        };
+        if let Some(line) = line {
             ui.label(RichText::new(line).color(t.faint));
         }
     }

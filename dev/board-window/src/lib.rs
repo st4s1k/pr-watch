@@ -64,6 +64,7 @@ mod nosession;
 pub mod notes;
 mod notetime;
 mod now;
+pub mod paceview;
 mod pages;
 pub mod panes;
 pub mod parts;

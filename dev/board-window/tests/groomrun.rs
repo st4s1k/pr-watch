@@ -466,6 +466,17 @@ fn the_prompts_name_their_lists_and_never_ask() {
 }
 
 #[test]
+fn a_fold_or_rewrite_writes_its_body_in_shorthand_and_its_title_plain() {
+    for scope in ["queues", "tools"] {
+        let task = groom_prompt("/t", "/r", scope, &titles(&["New."]));
+        assert!(
+            task.contains("A merged or rewritten item body is programmer shorthand, its title plain English, its sections and every why kept"),
+            "{scope}: {task}"
+        );
+    }
+}
+
+#[test]
 fn an_add_and_a_sweep_start_the_groom_row() {
     let mut add = world("queues");
     assert_eq!(groom_on(&mut add, "Queue", &titles(&["One."])), 1);

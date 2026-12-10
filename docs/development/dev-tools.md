@@ -106,6 +106,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   `prw-dev run release-mirror` copies each
   release the personal copy lacks, and `bin/release.sh` runs it through `prwatch.afterRelease`. `defaults/`: the runner's state a new Mac starts from.
 - `runner/`: `prompt*.md` (the sessions' prompts) and `charter.md` (who does what; every runner session's prompt opens with it).
+  The runner notes, the agent files, the plans and the item bodies are programmer shorthand. Titles, commit messages, docs and the CHANGELOG stay plain. `specs/runner-notes-rules.md` lists each note's rules with their reasons, for later edits.
   The runner's TypeScript is gone since 2026-11-12, and node's tests with it.
   One runner session and the `settings` tool run in Rust (`prw-dev run session`, `prw-dev run settings`, `board-window/src/session/`).
   Every runner's loop runs in Rust, as `prw-dev run loop`, in `board-window/src/loops/` (since 2026-11-12). LANE names the runner.

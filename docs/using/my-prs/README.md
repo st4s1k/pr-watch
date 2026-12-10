@@ -165,7 +165,7 @@ never before.
   reviewed"*. With checks still running it reads *"waits for checks and approval"*. With nobody asked it says *"nobody
   asked yet"*, after *"waits for checks"* while they run. The time is left out when GitHub no longer lists each request. In the Detail pane, hover the fold's
   heading for the names.
-- Under that fold, the **Reviewers** row names who is asked. A **✓** marks an approval, which stays. **×** takes a
+- Under that fold, the **Reviewers** row names who is asked, one login per line. A **✓** marks an approval, which stays. **×** takes a
   person off, and GitHub stops asking them. **Undo** asks them again. **+ Add** takes a login or a group, with your
   groups first, then those you took off. A group asks only those not asked or approved yet. With nobody asked, **Ask**
   and the group's name asks [the repo's group, else the default group](../../configuration/repos-and-rules/README.md#groups).

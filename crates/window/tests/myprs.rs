@@ -3788,3 +3788,75 @@ fn review_fold_picture() {
         .save(PathBuf::from(folder).join("review-fold.png"))
         .unwrap();
 }
+
+fn stacked_card() -> Card {
+    let mut card = calm_card("Retry upload on timeout");
+    card.reviewers = serde_json::from_value(serde_json::json!({
+        "people": [{"login": "oswin-larkspur-hallow", "approved": false},
+            {"login": "pia-thornquist", "approved": false},
+            {"login": "ines-marchand", "approved": true},
+            {"login": "wren-calloway", "approved": false},
+            {"login": "ottoline-brackwell", "approved": false}],
+        "askedLine": "harbor-crew asked 01:12",
+        "off": [{"login": "juno-reedmarsh", "at": "01:20"}],
+        "groups": [],
+    }))
+    .ok();
+    card
+}
+
+fn top_of(harness: &Harness<'_, State>, text: &str) -> f32 {
+    painted_texts(harness)
+        .iter()
+        .find(|shape| shape.galley.text() == text)
+        .unwrap_or_else(|| panic!("{text} not painted"))
+        .pos
+        .y
+}
+
+#[test]
+fn each_reviewer_login_sits_on_its_own_row_under_the_title() {
+    let harness = detail_of(stacked_card(), 470.0);
+    let logins = [
+        "oswin-larkspur-hallow",
+        "pia-thornquist",
+        "ines-marchand",
+        "wren-calloway",
+        "ottoline-brackwell",
+    ];
+    let title = top_of(&harness, "Reviewers");
+    let rows: Vec<f32> = logins.iter().map(|login| top_of(&harness, login)).collect();
+    assert!(rows[0] > title, "the title row holds no login");
+    assert!(rows.windows(2).all(|pair| pair[1] > pair[0]), "{rows:?}");
+    let x = |label: &str| {
+        harness
+            .get_by_role_and_label(egui::Role::Button, label)
+            .rect()
+            .left()
+    };
+    assert_eq!(x("Take pia-thornquist off"), x("Take wren-calloway off"));
+    assert!(harness.query_by_label("ines-marchand approved").is_some());
+}
+
+#[test]
+fn below_the_logins_come_add_then_undo_then_the_asked_line() {
+    let harness = detail_of(stacked_card(), 470.0);
+    let last_login = top_of(&harness, "ottoline-brackwell");
+    let add = top_of(&harness, "+ Add");
+    let undo = top_of(&harness, "Undo");
+    let asked = top_of(&harness, "harbor-crew asked 01:12");
+    assert!(last_login < add && add < undo && undo < asked);
+}
+
+#[test]
+fn reviewers_stacked_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut harness = detail_of(stacked_card(), 470.0);
+    std::fs::create_dir_all(&folder).unwrap();
+    let image = harness.render().expect("draw the pane");
+    image
+        .save(PathBuf::from(folder).join("reviewers-stacked.png"))
+        .unwrap();
+}

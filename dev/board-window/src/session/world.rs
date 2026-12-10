@@ -754,7 +754,7 @@ impl Sessions for Real {
         ram
     }
 
-    fn agy_signed_in(&self, answer: &str) -> bool {
+    fn agy_signed_in(&self, answer: &str, step: Step) -> bool {
         let sid = self.read(&format!("{answer}.sid"));
         let Ok(since) = fs::metadata(format!("{answer}.how")).and_then(|how| how.modified()) else {
             return false;
@@ -763,9 +763,11 @@ impl Sessions for Real {
         let Some(log) = AgyLog::signed_in(&AgyLog::dir(&Self::home()), conversation, since) else {
             return false;
         };
-        Switches::off_for_sign_in(&self.state(), Timestamp::now());
-        let said = "Antigravity ran on the Google sign-in, so it is off now";
-        self.say(&format!("  {said} (agy log {log})"));
+        Switches::off_for_sign_in(&self.state(), step, Timestamp::now());
+        self.say(&format!(
+            "  {} ran on the Google sign-in, so it is off now (agy log {log})",
+            step.label()
+        ));
         true
     }
 

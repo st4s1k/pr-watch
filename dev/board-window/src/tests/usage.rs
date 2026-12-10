@@ -2,6 +2,7 @@ use super::*;
 use crate::cmds::usage::figures::Figures as Line;
 use crate::reader::gateheld::GatePause;
 use crate::reader::series::WeekSeries;
+use crate::session::masters::Masters;
 use eframe::egui::vec2;
 use prw_ui::theme::{regular, BODY, SPRING_NIGHT};
 
@@ -374,7 +375,7 @@ fn the_antigravity_row_shows_not_read_yet_before_the_first_read() {
 
 fn gemini_settings() -> Settings {
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     s.orders.build = vec![
@@ -523,7 +524,7 @@ fn pacing_controls_show_claude_subscription_label_for_pool() {
 fn claude_in_use_keeps_existing_card_layout() {
     use egui_kittest::kittest::Queryable;
     let settings = Settings {
-        antigravity_on: false,
+        on: Masters::two(false, false),
         ..Settings::default()
     };
     let line = Line {

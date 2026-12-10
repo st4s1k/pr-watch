@@ -213,6 +213,42 @@ fn with_the_switch_off_a_stale_list_is_not_read() {
 }
 
 #[test]
+fn a_stale_list_is_not_read_while_every_antigravity_source_is_off() {
+    let w = World::new("slow-list-store-off");
+    let calls = Calls {
+        fetch: sh(&format!("{WAIT}; touch fetched")),
+        usage: sh(&format!("{WAIT}; touch used")),
+        series: sh("true"),
+        list_dir: w.path().to_path_buf(),
+        catalog: |_| Ok(AgyCatalog::fallback("")),
+    };
+    let state = w.path().join("state");
+    fs::write(state.join("antigravity.on"), "x").unwrap();
+    fs::write(
+        state.join("sources-on.json"),
+        json!({
+            "subscription": true,
+            "api": true,
+            "antigravity-claude-subscription": false,
+            "antigravity-gemini-subscription": false,
+            "antigravity-claude-api": false,
+            "antigravity-gemini-api": false,
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let kept = || fs::read_to_string(state.join("agy-models.json")).ok();
+    let (wake, woken) = std::sync::mpsc::channel();
+    let _slow = slow::start_polling(w.path(), calls, wake);
+    assert!(!until(2, || kept().is_some()), "every source is off");
+    fs::write(w.path().join("release"), "").unwrap();
+    assert!(woken.recv_timeout(Duration::from_secs(10)).is_ok());
+    assert!(until(10, || ["fetched", "used"]
+        .iter()
+        .all(|m| w.path().join(m).exists())));
+}
+
+#[test]
 fn the_series_call_is_prw_dev() {
     let tools = Path::new("/x/tools");
     let calls = Calls::of(tools);

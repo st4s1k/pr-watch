@@ -184,7 +184,8 @@ fn read_check(b: &Board) -> Check {
 
 pub fn source_check(s: &Settings) -> Check {
     let active = Sources::in_use(s);
-    let tone = if s.orders.of("build").first().copied() == Some(active) {
+    let off = s.on.none();
+    let tone = if s.on.is_on(active) && s.orders.of("build").first().copied() == Some(active) {
         Tone::Plain
     } else {
         Tone::Amber
@@ -199,7 +200,11 @@ pub fn source_check(s: &Settings) -> Check {
     Check {
         name: "Source",
         tone,
-        state: active.label().to_string(),
+        state: if off {
+            "no source on".to_string()
+        } else {
+            active.label().to_string()
+        },
         more: String::new(),
         lines,
         things: 0,

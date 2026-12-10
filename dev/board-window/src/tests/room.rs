@@ -3,6 +3,7 @@ use crate::loops::gate::GateAsk;
 use crate::reader::gateheld::GatePause;
 use crate::reader::runner::{Runner, State};
 use crate::reader::settings::{Settings, Source};
+use crate::session::masters::Masters;
 
 fn runner() -> Runner {
     Runner {
@@ -28,7 +29,7 @@ fn world(features_on_agy: bool, switch: bool) -> Value {
         ..QueueRow::default()
     };
     let mut set = Settings {
-        antigravity_on: switch,
+        on: Masters::two(false, switch),
         ..Settings::default()
     };
     set.orders.plan = set.orders.build.clone();

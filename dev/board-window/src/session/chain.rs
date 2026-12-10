@@ -131,17 +131,19 @@ impl Chain {
             .order
             .iter()
             .copied()
-            .filter(|step| match step {
-                Step::Api => masters.api,
-                Step::Agy(..) => {
-                    masters.agy && src.keys.holds(step) && Self::listed(*step, base, label, src)
-                }
-                Step::Subscription => true,
+            .filter(|step| {
+                masters.is_on(*step)
+                    && match step {
+                        Step::Agy(..) => {
+                            src.keys.holds(step) && Self::listed(*step, base, label, src)
+                        }
+                        _ => true,
+                    }
             })
             .collect();
         match pick {
             Source::Api => {
-                if masters.api {
+                if masters.is_on(Step::Api) {
                     vec![Step::Api]
                 } else {
                     vec![]
@@ -154,12 +156,15 @@ impl Chain {
                 .collect(),
             Source::Order => {
                 let mut steps = available;
-                if !steps.contains(&Step::Subscription) {
+                if masters.is_on(Step::Subscription) && !steps.contains(&Step::Subscription) {
                     steps.push(Step::Subscription);
                 }
                 steps
             }
             Source::Subscription => {
+                if !masters.is_on(Step::Subscription) {
+                    return vec![];
+                }
                 let mut steps = vec![Step::Subscription];
                 for step in &available {
                     if step.cli() != Cli::Claude && !steps.contains(step) {
@@ -171,10 +176,13 @@ impl Chain {
         }
     }
 
-    pub fn api_agy(src: &ChainSources, _pick: Source) -> Vec<Step> {
+    pub fn api_agy(src: &ChainSources, masters: Masters) -> Vec<Step> {
         let mut steps: Vec<Step> = vec![];
         for step in src.order {
-            if matches!(step, Step::Agy(_, Way::Api)) && !steps.contains(step) {
+            if matches!(step, Step::Agy(_, Way::Api))
+                && masters.is_on(*step)
+                && !steps.contains(step)
+            {
                 steps.push(*step);
             }
         }
@@ -198,7 +206,7 @@ impl Chain {
         base: &Settings,
         label: &str,
     ) -> Vec<(Step, String)> {
-        if !masters.agy {
+        if !masters.any_agy() {
             return vec![];
         }
         let mut out = vec![];
@@ -209,6 +217,7 @@ impl Chain {
             }
             seen.push(*step);
             if matches!(step, Step::Agy(..))
+                && masters.is_on(*step)
                 && src.keys.holds(step)
                 && !Self::listed(*step, base, label, src)
             {
@@ -221,13 +230,13 @@ impl Chain {
 
     pub fn ready(step: &Step, state: &Path, now: Timestamp) -> bool {
         match step {
-            Step::Api => state.join("api-key.on").exists() && !Switches::credit_rests(state, now),
+            Step::Api => Masters::of(state).is_on(Step::Api) && !Switches::credit_rests(state, now),
             Step::Agy(..) => {
                 KeyRest::ready(state, *step, now)
                     && !crate::reader::quota::read_file(state)
                         .is_some_and(|q| super::quota::PoolQuota::step_exhausted_at(&q, *step, now))
             }
-            Step::Subscription => true,
+            Step::Subscription => Masters::of(state).is_on(Step::Subscription),
         }
     }
 

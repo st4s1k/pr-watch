@@ -129,7 +129,7 @@ fn a_missing_value_is_the_runners_default() {
     assert_eq!(sub(&s).plan["XL"].model, Ok("fable".to_string()));
     assert_eq!(sub(&s).build["XL"].effort, Ok("high".to_string()));
     assert_eq!(
-        (s.api_credit, s.antigravity_on, s.used_up.clone()),
+        (s.on.is_on(Step::Api), s.on.any_agy(), s.used_up.clone()),
         (false, false, Ok(None))
     );
     for step in Step::AGY {
@@ -504,7 +504,11 @@ fn the_switches_until_and_used_up_read() {
     );
     let s = read_in(&t);
     assert_eq!(
-        (s.api_credit, s.antigravity_on, s.rest_of(GEMINI_API).until),
+        (
+            s.on.is_on(Step::Api),
+            s.on.any_agy(),
+            s.rest_of(GEMINI_API).until
+        ),
         (true, true, Ok(Some(1793386606)))
     );
     assert_eq!(s.used_up, Ok(Some(1792920208)));

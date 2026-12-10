@@ -11,6 +11,7 @@ use prw_dev::header::Header;
 use prw_dev::live::Live;
 use prw_dev::loadmeter::Meter;
 use prw_dev::reader::stuck::{StuckRow, Tone as Row};
+use prw_dev::session::masters::Masters;
 use prw_dev::{summary, Board};
 use prw_ui::theme::{Tone, SPRING_NIGHT};
 use serde_json::{json, Value};
@@ -461,8 +462,7 @@ fn source_row_names_the_active_source_and_matches_picker_notes() {
     let csub = Step::Agy(Pool::Claude, Way::Subscription);
 
     let mut s = Settings {
-        antigravity_on: true,
-        api_credit: true,
+        on: Masters::two(true, true),
         ..Settings::default()
     };
     s.agy.keys.claude = true;

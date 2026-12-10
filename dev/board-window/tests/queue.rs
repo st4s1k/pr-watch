@@ -13,6 +13,7 @@ use prw_dev::reader::runner::{Runner, State};
 use prw_dev::reader::sessions::Cost;
 use prw_dev::reader::settings::{BySizes, LaneSet};
 use prw_dev::reader::{tools, Kept, Moment};
+use prw_dev::session::masters::Masters;
 use prw_dev::Error;
 use prw_dev::{Board, Recorder};
 use serde_json::json;
@@ -1235,7 +1236,7 @@ fn queue_row_shows_first_ready_source_and_falls_back_when_resting() {
     t.item("bugs", "a", json!({"kind": "bug", "size": "S"}));
     let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
     let mut set = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     set.orders.build = vec![agy_gemini, Step::Subscription];

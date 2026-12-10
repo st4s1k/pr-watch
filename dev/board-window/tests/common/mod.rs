@@ -235,7 +235,7 @@ pub fn choose(h: &mut H, dropdown: &str, option: &str) {
     h.get_by_label(dropdown).click();
     settle(h);
     h.query_all(By::new().label(option))
-        .find(|n| n.accesskit_node().role() != Role::Label)
+        .find(|n| !matches!(n.accesskit_node().role(), Role::Label | Role::Switch))
         .unwrap_or_else(|| panic!("no {option} in {dropdown}"))
         .click();
     settle(h);

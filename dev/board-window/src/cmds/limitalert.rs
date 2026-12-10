@@ -71,7 +71,7 @@ impl LimitAlert {
     }
 
     pub fn read_quota(state_dir: &Path) -> Option<Quota> {
-        if !state_dir.join("antigravity.on").exists() {
+        if !crate::session::masters::Masters::of(state_dir).any_agy() {
             return None;
         }
         crate::reader::quota::read_file(state_dir)

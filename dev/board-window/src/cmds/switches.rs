@@ -1,6 +1,8 @@
 use super::files::{object, pretty, put_beside};
 use crate::cmds::devhome::DevHome;
 use crate::error::Error;
+use crate::reader::sources::{Step, Way};
+use crate::session::masters::Masters;
 use serde_json::{json, Map, Value};
 use std::fs;
 use std::path::Path;
@@ -16,19 +18,27 @@ impl Switches {
         }
     }
 
-    pub fn api_credit(tools: &Path, args: &[String]) -> Result<String, Error> {
-        let on =
-            Self::on_off(args).ok_or_else(|| Error::Usage("usage: api-credit on|off".into()))?;
+    pub fn source(tools: &Path, args: &[String]) -> Result<String, Error> {
+        let usage = || Error::Usage("usage: source-switch <source word> on|off".into());
+        let step = args
+            .first()
+            .and_then(|word| {
+                Step::ALL
+                    .into_iter()
+                    .find(|step| step.word() == word.as_str())
+            })
+            .ok_or_else(usage)?;
+        let on = Self::on_off(&args[1..]).ok_or_else(usage)?;
         let state = DevHome::of(tools).join("state");
-        let flag = state.join("api-key.on");
-        if !on {
-            let _ = fs::remove_file(&flag);
-            return Ok(String::new());
+        if on && step == Step::Api {
+            let (spent, sessions, _) = Self::old_credit(&state);
+            let credit = json!({"since": Self::stamp(jiff::Timestamp::now()), "spent": spent, "sessions": sessions});
+            put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
         }
-        let (spent, sessions, _) = Self::old_credit(&state);
-        let credit = json!({"since": Self::stamp(jiff::Timestamp::now()), "spent": spent, "sessions": sessions});
-        put_beside(&state.join("api-credit.json"), &(pretty(&credit) + "\n"))?;
-        fs::write(&flag, "x")?;
+        if on && matches!(step, Step::Agy(_, Way::Api)) {
+            let _ = fs::remove_file(state.join("antigravity-off.json"));
+        }
+        Masters::set(&state, step, on)?;
         Ok(String::new())
     }
 
@@ -59,7 +69,7 @@ impl Switches {
     }
 
     pub fn spend(state: &Path, usd: f64, now: jiff::Timestamp) {
-        if !state.join("api-key.on").exists() {
+        if !Masters::of(state).is_on(Step::Api) {
             return;
         }
         let usd = if usd.is_finite() && usd >= 0.0 {
@@ -87,7 +97,7 @@ impl Switches {
     }
 
     pub fn used_up(state: &Path, now: jiff::Timestamp) -> bool {
-        if !state.join("api-key.on").exists() {
+        if !Masters::of(state).is_on(Step::Api) {
             return false;
         }
         let (spent, sessions, words) = Self::old_credit(state);
@@ -105,21 +115,8 @@ impl Switches {
         used.is_some_and(|at| now < at + jiff::SignedDuration::from_hours(1))
     }
 
-    pub fn antigravity(tools: &Path, args: &[String]) -> Result<String, Error> {
-        let state = DevHome::of(tools).join("state");
-        let on =
-            Self::on_off(args).ok_or_else(|| Error::Usage("usage: antigravity on|off".into()))?;
-        if !on {
-            let _ = fs::remove_file(state.join("antigravity.on"));
-            return Ok(String::new());
-        }
-        let _ = fs::remove_file(state.join("antigravity-off.json"));
-        fs::write(state.join("antigravity.on"), "x")?;
-        Ok(String::new())
-    }
-
-    pub fn off_for_sign_in(state: &Path, now: jiff::Timestamp) {
-        let _ = fs::remove_file(state.join("antigravity.on"));
+    pub fn off_for_sign_in(state: &Path, step: Step, now: jiff::Timestamp) {
+        let _ = Masters::set(state, step, false);
         let _ = put_beside(
             &state.join("antigravity-off.json"),
             &(pretty(&json!({"at": Self::stamp(now)})) + "\n"),

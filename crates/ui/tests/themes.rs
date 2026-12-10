@@ -97,6 +97,22 @@ fn a_theme_is_dark_when_its_ground_is() {
 }
 
 #[test]
+fn off_ink_reads_on_the_stripe_and_the_panel() {
+    let mut short = vec![];
+    for scheme in Scheme::ALL {
+        let p = scheme.palette;
+        let ink = theme::off_ink(p);
+        for (name, ground) in [("stripe", p.stripe), ("panel", p.panel)] {
+            let got = theme::contrast(ink, ground);
+            if got < 4.5 {
+                short.push(format!("{}: off_ink on {name} is {got:.2}:1", scheme.name));
+            }
+        }
+    }
+    assert!(short.is_empty(), "{}", short.join("\n"));
+}
+
+#[test]
 fn each_palettes_text_reads_on_its_ground() {
     let mut short = vec![];
     let check =

@@ -3,6 +3,7 @@ use common::Tools;
 use prw_dev::reader::sources::{
     default_equal, first_start, through_equal, Orders, Pool, Step, Way,
 };
+use prw_dev::session::masters::Masters;
 use serde_json::{json, Value};
 
 const SIX: [&str; 6] = [
@@ -391,4 +392,42 @@ fn an_old_level_is_found_by_its_alias_and_effort_else_neon_at_the_same_effort() 
         found("opus", "medium"),
         ("gemini-4-neon".into(), "medium".into())
     );
+}
+
+#[test]
+fn two_flags_read_as_six_switches_and_a_press_moves_them() {
+    let t = Tools::new("six-switches");
+    let state = t.path().join("state");
+    t.file("state/api-key.on", "x");
+    t.file("state/antigravity.on", "x");
+    let want = Masters::SUBSCRIPTION
+        .with(Step::Api, true)
+        .with(Step::Agy(Pool::Claude, Way::Subscription), true)
+        .with(Step::Agy(Pool::Gemini, Way::Subscription), true)
+        .with(Step::Agy(Pool::Gemini, Way::Api), true);
+    assert_eq!(Masters::of(&state), want);
+    assert!(!Masters::of(&state).is_on(Step::Agy(Pool::Claude, Way::Api)));
+    Masters::set(&state, Step::Subscription, true).unwrap();
+    assert!(!state.join("api-key.on").exists());
+    assert!(!state.join("antigravity.on").exists());
+    let stored: Value =
+        serde_json::from_str(&std::fs::read_to_string(state.join("sources-on.json")).unwrap())
+            .unwrap();
+    assert_eq!(stored.as_object().unwrap().len(), 6);
+    assert_eq!(stored["api"], true);
+    assert_eq!(stored["antigravity-claude-api"], false);
+    assert_eq!(Masters::of(&state), want);
+    assert_eq!(Masters::read(&state).1, None);
+}
+
+#[test]
+fn a_store_that_does_not_parse_reads_as_the_subscription_and_says_so() {
+    let (masters, why) = Masters::of_text(Some("{"), (true, true));
+    assert_eq!(masters, Masters::SUBSCRIPTION);
+    assert!(why
+        .unwrap()
+        .starts_with("state/sources-on.json: does not parse"));
+    let (masters, why) = Masters::of_text(Some("{\"api\": true}"), (false, false));
+    assert_eq!(masters, Masters::SUBSCRIPTION.with(Step::Api, true));
+    assert_eq!(why, None);
 }

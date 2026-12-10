@@ -2,6 +2,7 @@ use super::*;
 use crate::reader::agy::{self, Keys};
 use crate::reader::settings::Rest;
 use crate::reader::sources::{Pool, Way};
+use crate::session::masters::Masters;
 
 const GEMINI: Step = Step::Agy(Pool::Gemini, Way::Subscription);
 
@@ -23,13 +24,32 @@ fn rest_all(s: &mut Settings, until: i64) {
 
 fn read(on: bool, until: i64) -> Settings {
     let mut s = Settings {
-        antigravity_on: on,
-        api_credit: true,
+        on: Masters::two(true, on),
         ..Settings::default()
     };
     rest_all(&mut s, until);
     s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
     s
+}
+
+fn rest_lines(s: &Settings) -> Vec<String> {
+    Step::AGY
+        .iter()
+        .filter_map(|step| {
+            let note = Sources::step_rest_note(s, *step)?;
+            Some(format!("{} {note}", step.label()))
+        })
+        .collect()
+}
+
+fn no_key_lines(s: &Settings) -> Vec<String> {
+    Step::AGY
+        .iter()
+        .filter_map(|step| {
+            let why = Sources::step_no_key(s, *step)?;
+            Some(format!("{}, {why}", step.label()))
+        })
+        .collect()
 }
 
 fn with_orders(s: &mut Settings, order: &[Step]) {
@@ -94,8 +114,7 @@ fn a_lane_is_on_antigravity_only_when_it_runs() {
 #[test]
 fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
     let mut s = Settings {
-        antigravity_on: true,
-        api_credit: true,
+        on: Masters::two(true, true),
         ..Settings::default()
     };
     s.orders.plan = vec![Step::Api, Step::Subscription];
@@ -104,7 +123,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
         Sources::off_subscription(&s, "bugs"),
         "the credit is the first step of both orders and runs: the Claude week is not asked"
     );
-    s.api_credit = false;
+    s.on = Masters::two(false, s.on.any_agy());
     assert!(
         !Sources::off_subscription(&s, "bugs"),
         "no credit: the Plan order has no Antigravity step, so a plan runs on the subscription"
@@ -115,7 +134,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
         "Gemini subscription is next in both orders"
     );
     s.used_up = Ok(Some(Timestamp::now().as_second()));
-    s.api_credit = true;
+    s.on = Masters::two(true, s.on.any_agy());
     assert!(
         Sources::off_subscription(&s, "bugs"),
         "the credit rests an hour"
@@ -130,7 +149,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
 #[test]
 fn a_resting_antigravity_puts_the_lane_on_the_subscription() {
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     assert!(Sources::off_subscription(&s, "bugs"));
@@ -142,7 +161,7 @@ fn a_resting_antigravity_puts_the_lane_on_the_subscription() {
 fn a_step_is_judged_by_its_own_sources_rest() {
     let ahead = Timestamp::now().as_second() + 3600;
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         agy: agy::AgyCatalog::fallback("test"),
         ..Settings::default()
     };
@@ -191,7 +210,7 @@ fn a_step_whose_pool_agy_does_not_list_is_never_on_antigravity() {
     })
     .to_string();
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         agy: agy::cached(Some(&only_gemini)),
         ..Settings::default()
     };
@@ -211,10 +230,10 @@ fn a_step_whose_pool_agy_does_not_list_is_never_on_antigravity() {
 fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     let ahead = Timestamp::now().as_second() + 3600;
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
-    assert!(Sources::rest_notes(&s).is_empty(), "no source rests");
+    assert!(rest_lines(&s).is_empty(), "no source rests");
     rest(
         &mut s,
         Step::Agy(Pool::Claude, Way::Subscription),
@@ -223,7 +242,7 @@ fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     );
     let when = Sources::back(&s, "").unwrap();
     assert_eq!(
-        Sources::rest_notes(&s),
+        rest_lines(&s),
         [format!(
             "Antigravity Claude subscription refused, billing, back {when}"
         )]
@@ -236,7 +255,7 @@ fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     );
     let later = When::back(ahead + 60, Timestamp::now(), &TimeZone::system(), "").unwrap();
     assert_eq!(
-        Sources::rest_notes(&s),
+        rest_lines(&s),
         [
             format!("Antigravity Claude subscription refused, billing, back {when}"),
             format!("Antigravity Gemini API refused, rate limit, back {later}")
@@ -245,12 +264,12 @@ fn the_antigravity_row_says_which_sources_rest_one_line_each_and_why() {
     );
     rest(&mut s, Step::Agy(Pool::Gemini, Way::Api), ahead + 60, "");
     assert_eq!(
-        Sources::rest_notes(&s)[1],
+        rest_lines(&s)[1],
         format!("Antigravity Gemini API refused, back {later}"),
         "back stands alone when no reason is known"
     );
     assert!(
-        Sources::rest_notes(&read(true, ahead - 7200)).is_empty(),
+        rest_lines(&read(true, ahead - 7200)).is_empty(),
         "a time gone"
     );
 }
@@ -260,7 +279,7 @@ fn an_api_source_with_no_key_in_the_keychain_has_its_own_line() {
     let mut s = read(true, 0);
     s.agy.keys = Keys::default();
     assert_eq!(
-        Sources::no_key_notes(&s),
+        no_key_lines(&s),
         [
             "Antigravity Claude API, no key in the keychain",
             "Antigravity Gemini API, no key in the keychain"
@@ -268,20 +287,20 @@ fn an_api_source_with_no_key_in_the_keychain_has_its_own_line() {
     );
     s.agy.keys.gemini = true;
     assert_eq!(
-        Sources::no_key_notes(&s),
+        no_key_lines(&s),
         ["Antigravity Claude API, no key in the keychain"]
     );
     s.agy.keys = Keys::ALL;
-    assert_eq!(Sources::no_key_notes(&s), Vec::<String>::new());
+    assert_eq!(no_key_lines(&s), Vec::<String>::new());
     s.agy.keys = Keys::default();
-    s.antigravity_on = false;
-    assert_eq!(Sources::no_key_notes(&s), Vec::<String>::new(), "it is off");
+    s.on = Masters::two(s.on.is_on(Step::Api), false);
+    assert_eq!(no_key_lines(&s), Vec::<String>::new(), "it is off");
 }
 
 #[test]
 fn a_missing_gemini_key_puts_the_lane_on_the_subscription() {
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     with_orders(
@@ -302,8 +321,7 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
     let gapi = Step::Agy(Pool::Gemini, Way::Api);
 
     let mut s = Settings {
-        antigravity_on: true,
-        api_credit: true,
+        on: Masters::two(true, true),
         ..Settings::default()
     };
     s.agy.keys = Keys::ALL;
@@ -338,7 +356,7 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
 
     s.orders.build = vec![Step::Api, Step::Subscription];
     check(&s, Step::Api, Source::Api);
-    s.api_credit = false;
+    s.on = Masters::two(false, s.on.any_agy());
     check(&s, Step::Subscription, Source::Subscription);
     assert_eq!(Sources::note_of(&s, Step::Api).as_deref(), Some("off"));
     assert_eq!(
@@ -347,20 +365,19 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
     );
 
     s.orders.build = vec![csub, GEMINI, Step::Subscription, Step::Api];
-    s.antigravity_on = false;
+    s.on = Masters::two(s.on.is_on(Step::Api), false);
     s.rests.clear();
     check(&s, Step::Subscription, Source::Subscription);
     assert_eq!(Sources::note_of(&s, csub).as_deref(), Some("off"));
     assert_eq!(Sources::note_of(&s, GEMINI).as_deref(), Some("off"));
-    assert_eq!(Sources::note_of(&s, Step::Api), None);
+    assert_eq!(Sources::note_of(&s, Step::Api).as_deref(), Some("off"));
 }
 
 #[test]
 fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
     let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
     let mut s = Settings {
-        antigravity_on: true,
-        api_credit: false,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     s.orders.plan = vec![agy_claude, Step::Subscription];
@@ -388,7 +405,7 @@ fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
 
 fn order_with_gemini() -> Settings {
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     with_orders(&mut s, &[Step::Subscription, GEMINI]);
@@ -428,7 +445,7 @@ fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
 fn a_pool_over_its_line_is_not_the_source_in_use() {
     let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
     let mut s = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
@@ -440,7 +457,7 @@ fn a_pool_over_its_line_is_not_the_source_in_use() {
 #[test]
 fn a_gate_wait_names_the_step_it_waits_on_never_the_api() {
     let mut s = Settings {
-        api_credit: true,
+        on: Masters::two(true, false),
         ..Settings::default()
     };
     with_orders(&mut s, &[Step::Subscription, Step::Api]);
@@ -449,4 +466,43 @@ fn a_gate_wait_names_the_step_it_waits_on_never_the_api() {
     s.held.pools.clear();
     s.held.week_full = true;
     assert_eq!(Sources::in_use(&s), Step::Api);
+}
+
+#[test]
+fn off_words() {
+    let mut s = Settings {
+        on: Masters::SUBSCRIPTION.with(GEMINI, true),
+        ..Settings::default()
+    };
+    with_orders(&mut s, &[GEMINI, Step::Subscription, Step::Api]);
+    assert_eq!(Sources::note_of(&s, GEMINI).as_deref(), Some("in use"));
+    assert_eq!(Sources::note_of(&s, Step::Subscription), None);
+    assert_eq!(Sources::note_of(&s, Step::Api).as_deref(), Some("off"));
+    let before = Step::Agy(Pool::Claude, Way::Subscription);
+    assert_eq!(Sources::note_of(&s, before).as_deref(), Some("off"));
+
+    s.on = Masters::NONE;
+    assert_eq!(Sources::builds_label(&s), "Builds: no source on");
+    assert!(Sources::builds_hover(&s)
+        .iter()
+        .all(|line| line.ends_with(": no source on")));
+    let check = crate::status::source_check(&s);
+    assert_eq!(check.state, "no source on");
+    assert!(matches!(check.tone, prw_ui::theme::Tone::Amber));
+
+    s.on = Masters::NONE.with(Step::Api, true);
+    assert_eq!(Sources::builds_label(&s), "Builds: Claude API credit");
+    assert_ne!(crate::status::source_check(&s).state, "no source on");
+
+    s.on = Masters::SUBSCRIPTION.with(Step::Subscription, false);
+    s.lanes.get_mut("tools").unwrap().source = Ok(Source::Subscription);
+    assert_eq!(
+        Sources::hover(&s, "tools").as_deref(),
+        Some("Your pick is Claude subscription. It is off for all, so this runner waits until you turn it on.")
+    );
+    s.lanes.get_mut("tools").unwrap().source = Ok(Source::Api);
+    assert_eq!(
+        Sources::hover(&s, "tools").as_deref(),
+        Some("Your pick is Claude API credit. It is off for all, so this runner waits until you turn it on.")
+    );
 }

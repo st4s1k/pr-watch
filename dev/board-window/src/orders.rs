@@ -13,15 +13,15 @@ use egui_extras::Column;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
-const STEP_WIDE: f32 = 34.0;
+pub(crate) const STEP_WIDE: f32 = 34.0;
 const ICON_GAP: f32 = 4.0;
 const ACTIONS_WIDE: f32 = CONTROL_HIGH * 3.0 + ICON_GAP * 2.0;
-const TABLE_GAP: f32 = 10.0;
+pub(crate) const TABLE_GAP: f32 = 10.0;
 const FOOT_GAP: f32 = 4.0;
 const CHEVRON_WIDE: f32 = 20.0;
 
-struct Cols {
-    source: f32,
+pub(crate) struct Cols {
+    pub(crate) source: f32,
 }
 
 pub struct OrdersTable;
@@ -73,7 +73,7 @@ impl OrdersTable {
         });
     }
 
-    fn widths(ui: &Ui) -> Cols {
+    pub(crate) fn widths(ui: &Ui) -> Cols {
         let pad = ui.spacing().button_padding.x * 2.0 + CHEVRON_WIDE;
         let text = |w: &str| Widths::text(ui.ctx(), w, regular(BODY)) + pad;
         let source = Self::labels()
@@ -106,17 +106,23 @@ impl OrdersTable {
             .body(|mut body| {
                 for (i, step) in steps.iter().enumerate() {
                     let n = (i + 1).to_string();
+                    let on = s.on.is_on(*step);
+                    let ink = if on { tok.text } else { theme::off_ink(tok) };
                     body.row(CONTROL_HIGH, |mut row| {
                         row.col(|ui| {
-                            ui.label(RichText::new(&n).color(tok.faint));
+                            let number = if on { tok.faint } else { ink };
+                            ui.label(RichText::new(&n).color(number));
                         });
                         row.col(|ui| {
                             ui.add_space(ui.spacing().button_padding.x);
-                            let said = ui.label(step.label());
+                            let said = ui.label(RichText::new(step.label()).color(ink));
                             ui.ctx().accesskit_node_builder(said.id, |node| {
                                 node.set_role(Role::Cell);
                                 node.set_label(id("source", i));
                                 node.set_value(step.label());
+                                if !on {
+                                    node.set_description("off");
+                                }
                             });
                         });
                         row.col(|ui| {

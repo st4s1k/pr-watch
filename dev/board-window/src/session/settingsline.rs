@@ -89,11 +89,7 @@ impl SettingsLine {
     }
 
     pub fn line(args: &[String], json: Option<&Value>, masters: Masters) -> String {
-        let ready = |step: &Step| match step {
-            Step::Api => masters.api,
-            Step::Agy(..) => masters.agy,
-            Step::Subscription => true,
-        };
+        let ready = |step: &Step| masters.is_on(*step);
         Self::line_in(
             args,
             json,

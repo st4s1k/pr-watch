@@ -5,10 +5,7 @@ use prw_dev::session::chain::{Chain, ChainSources};
 use prw_dev::session::masters::Masters;
 use prw_dev::session::Settings;
 
-const ON: Masters = Masters {
-    api: true,
-    agy: true,
-};
+const ON: Masters = Masters::two(true, true);
 const NEON: &str = "gemini-4-neon";
 const FLASH: &str = "gemini-3.8-flash";
 const CSUB: Step = Step::Agy(Pool::Claude, Way::Subscription);
@@ -102,10 +99,7 @@ fn a_changed_table_changes_the_chain() {
         chain_of(&asked, Source::Order, ON, "sonnet", "build", &cat),
         [GSUB, CSUB, SUB, API]
     );
-    let no_credit = Masters {
-        api: false,
-        agy: true,
-    };
+    let no_credit = Masters::two(false, true);
     assert_eq!(
         chain_of(&asked, Source::Order, no_credit, "sonnet", "build", &cat),
         [GSUB, CSUB, SUB]
@@ -143,18 +137,9 @@ fn a_switch_off_drops_its_steps() {
     let chain = |masters: Masters, pick: Source, model: &str| {
         chain_of(&o.build, pick, masters, model, "build", &cat)
     };
-    let no_api = Masters {
-        api: false,
-        agy: true,
-    };
-    let no_agy = Masters {
-        api: true,
-        agy: false,
-    };
-    let none = Masters {
-        api: false,
-        agy: false,
-    };
+    let no_api = Masters::two(false, true);
+    let no_agy = Masters::two(true, false);
+    let none = Masters::two(false, false);
     assert_eq!(
         chain(no_api, Source::Order, "sonnet"),
         [CSUB, GSUB, SUB, GAPI]
@@ -420,14 +405,7 @@ fn no_key_drops_the_steps_that_need_them() {
         [CSUB, GSUB]
     );
     assert_eq!(
-        chain(
-            Keys::ALL,
-            Source::Order,
-            Masters {
-                api: true,
-                agy: false
-            }
-        ),
+        chain(Keys::ALL, Source::Order, Masters::two(true, false)),
         [SUB, API]
     );
     assert!(
@@ -626,4 +604,16 @@ fn retry_and_queue_add_obey_source_picks() {
     assert_eq!(all["retry"]["source"], "api");
     assert_eq!(all["queue-add"]["source"], "subscription");
     let _ = std::fs::remove_dir_all(&top);
+}
+
+#[test]
+fn an_order_chain_ends_on_the_subscription_only_while_it_is_on() {
+    let cat = AgyCatalog::fallback("test");
+    let order = [GSUB];
+    let chain =
+        |masters: Masters| chain_of(&order, Source::Order, masters, "sonnet", "build", &cat);
+    assert_eq!(chain(Masters::ALL).last(), Some(&SUB));
+    assert!(!chain(Masters::ALL.with(SUB, false)).contains(&SUB));
+    assert_eq!(chain(Masters::NONE), Vec::<Step>::new());
+    assert_eq!(chain(Masters::ALL.with(GSUB, false)), [SUB]);
 }

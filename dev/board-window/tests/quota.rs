@@ -198,10 +198,7 @@ impl SessionSources for QuotaWorld {
         self.pick
     }
     fn masters(&self) -> Masters {
-        Masters {
-            api: true,
-            agy: true,
-        }
+        Masters::two(true, true)
     }
     fn ready(&self, step: &Step) -> bool {
         self.refused_until
@@ -431,7 +428,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
     assert_eq!(all[0].quota_pct, Some(4.0));
 
     let mut set = BoardSettings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..BoardSettings::default()
     };
     set.orders.build = vec![agy_gemini, Step::Subscription];

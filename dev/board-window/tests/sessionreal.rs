@@ -1,5 +1,6 @@
 use prw_dev::errors::world::Real as ErrorsWorld;
 use prw_dev::reader::sources::{Pool, Step, Way};
+use prw_dev::session::masters::Masters;
 use prw_dev::session::sources::SessionSources as _;
 use prw_dev::session::world::Real as SessionWorld;
 use serde_json::Value;
@@ -7,6 +8,8 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+
+const GEMINI_API: Step = Step::Agy(Pool::Gemini, Way::Api);
 
 const CLAUDE: &str = r#"#!/bin/sh
 case "$2" in "You are pr-watch's messenger"*) printf '%s\n' "$2" >> "$OUT/tell"; echo SENT; exit 0 ;; esac
@@ -756,9 +759,9 @@ fn on_the_google_log(name: &str, key: bool) -> (Home, Output) {
 #[test]
 fn a_run_on_the_google_sign_in_turns_antigravity_off_on_the_key_and_says_so() {
     let (h, _) = on_the_google_log("agy-signedin", true);
-    let said = "Antigravity ran on the Google sign-in";
+    let said = "Antigravity Gemini API ran on the Google sign-in";
     assert!(
-        !h.tools.join("state/antigravity.on").exists(),
+        !Masters::of(&h.tools.join("state")).is_on(GEMINI_API),
         "{}",
         h.log()
     );
@@ -775,9 +778,13 @@ fn a_run_on_the_google_sign_in_turns_antigravity_off_on_the_key_and_says_so() {
 #[test]
 fn a_run_on_the_google_sign_in_leaves_antigravity_on_when_the_sign_in_is_the_way() {
     let (h, _) = on_the_google_log("agy-signin-log", false);
-    assert!(h.tools.join("state/antigravity.on").exists(), "{}", h.log());
+    assert!(
+        Masters::of(&h.tools.join("state")).is_on(GEMINI_API),
+        "{}",
+        h.log()
+    );
     assert!(!h.tools.join("state/antigravity-off.json").exists());
-    assert!(!h.log().contains("Antigravity ran on the Google sign-in"));
+    assert!(!h.log().contains("ran on the Google sign-in"));
     assert_eq!(h.out("tell"), "");
 }
 

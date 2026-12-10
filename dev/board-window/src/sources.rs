@@ -1,18 +1,19 @@
 use crate::cards::{section, Head};
 use crate::controls::{web_link, Controls};
-use crate::orders::OrdersTable;
-use crate::parts::{fill, grid};
+use crate::orders::{OrdersTable, STEP_WIDE, TABLE_GAP};
 use crate::reader::settings::{Settings, Source, JOBS, LANES};
-use crate::reader::sources::Step;
+use crate::reader::sources::{Pool, Step, Way};
 use crate::reader::when::When;
-use crate::run::{cmd, Cmd};
+use crate::run::cmd;
 use crate::session::chain::Chain;
-use crate::settings::{owner, red_pick};
+use crate::settings::{head_name, owner, red_pick};
+use crate::tables::{inset, Table, HEAD_HIGH};
 use crate::Board;
-use eframe::egui::{Label, RichText, Ui};
+use eframe::egui::{Align, Label, Layout, RichText, Ui};
+use egui_extras::Column;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use prw_ui::theme::{self, Tone};
+use prw_ui::theme::{self, Tone, CONTROL_HIGH};
 
 type Base = (
     crate::session::Settings,
@@ -63,26 +64,7 @@ impl Sources {
     }
 
     fn step_no_key(s: &Settings, step: Step) -> Option<&'static str> {
-        (s.antigravity_on && s.agy.keys.shown_missing(&step)).then_some("no key in the keychain")
-    }
-
-    fn master_off(s: &Settings, step: Step) -> bool {
-        match step {
-            Step::Agy(..) => !s.antigravity_on,
-            Step::Api => !s.api_credit,
-            Step::Subscription => false,
-        }
-    }
-
-    fn before_in_use(s: &Settings, step: Step, active: Step) -> bool {
-        let order = s.orders.of("build");
-        let Some(pos) = order.iter().position(|x| *x == step) else {
-            return false;
-        };
-        order
-            .iter()
-            .position(|x| *x == active)
-            .is_none_or(|active_pos| pos < active_pos)
+        (s.on.is_on(step) && s.agy.keys.shown_missing(&step)).then_some("no key in the keychain")
     }
 
     pub fn in_use(s: &Settings) -> Step {
@@ -98,8 +80,18 @@ impl Sources {
         .0
     }
 
+    const NO_SOURCE_ON: &str = "no source on";
+
+    fn named(s: &Settings, step: Step) -> &'static str {
+        if s.on.none() {
+            Self::NO_SOURCE_ON
+        } else {
+            step.short_name()
+        }
+    }
+
     pub fn builds_label(s: &Settings) -> String {
-        format!("Builds: {}", Self::in_use(s).short_name())
+        format!("Builds: {}", Self::named(s, Self::in_use(s)))
     }
 
     pub fn builds_hover(s: &Settings) -> Vec<String> {
@@ -107,53 +99,23 @@ impl Sources {
         let mut lines = Vec::with_capacity(LANES.len() + JOBS.len());
         for &(key, id) in &LANES {
             let step = s.first_step(key, "build", "M", now).0;
-            lines.push(format!("{id}: {}", step.short_name()));
+            lines.push(format!("{id}: {}", Self::named(s, step)));
         }
         for &(key, name, stage) in &JOBS {
             let step = s.first_step(key, stage, "M", now).0;
-            lines.push(format!("{name}: {}", step.short_name()));
+            lines.push(format!("{name}: {}", Self::named(s, step)));
         }
         lines
     }
 
     pub fn note_of(s: &Settings, step: Step) -> Option<String> {
-        let active = Self::in_use(s);
-        if step == active {
-            return Some("in use".into());
-        }
-        if let Some(rest) = Self::step_rest_note(s, step) {
-            return Some(rest);
-        }
-        if let Some(why) = Self::step_no_key(s, step) {
-            return Some(why.into());
-        }
-        if Self::master_off(s, step) && Self::before_in_use(s, step, active) {
+        if !s.on.is_on(step) {
             return Some("off".into());
         }
-        None
-    }
-
-    pub fn rest_notes(s: &Settings) -> Vec<String> {
-        Step::AGY
-            .iter()
-            .filter_map(|step| {
-                let note = Self::step_rest_note(s, *step)?;
-                Some(format!("{} {note}", step.label()))
-            })
-            .collect()
-    }
-
-    pub fn no_key_notes(s: &Settings) -> Vec<String> {
-        let mut notes: Vec<String> = vec![];
-        for step in s.orders.plan.iter().chain(&s.orders.build) {
-            if let Some(why) = Self::step_no_key(s, *step) {
-                let note = format!("{}, {why}", step.label());
-                if !notes.contains(&note) {
-                    notes.push(note);
-                }
-            }
+        if step == Self::in_use(s) {
+            return Some("in use".into());
         }
-        notes
+        Self::step_rest_note(s, step).or_else(|| Self::step_no_key(s, step).map(Into::into))
     }
 
     fn stage_settings(s: &Settings, key: &str, stage: &str) -> Base {
@@ -218,15 +180,28 @@ impl Sources {
         )
     }
 
-    pub fn hover(s: &Settings, key: &str) -> Option<String> {
-        if Self::picked(s, key) != Some(Source::Antigravity) {
-            return None;
+    fn off_for_all(s: &Settings, pick: Source) -> bool {
+        match pick {
+            Source::Subscription => !s.on.is_on(Step::Subscription),
+            Source::Api => !s.on.is_on(Step::Api),
+            Source::Antigravity => !s.on.any_agy(),
+            Source::Order => false,
         }
-        if !s.antigravity_on {
-            return Some(
-                "Your pick is Antigravity. It is off for all, so this runner waits until you turn it on."
-                    .to_string(),
-            );
+    }
+
+    pub fn hover(s: &Settings, key: &str) -> Option<String> {
+        let pick = Self::picked(s, key)?;
+        if Self::off_for_all(s, pick) {
+            let label = Self::ALL
+                .iter()
+                .find(|(v, ..)| *v == pick)
+                .map(|(.., l)| *l)?;
+            return Some(format!(
+                "Your pick is {label}. It is off for all, so this runner waits until you turn it on."
+            ));
+        }
+        if pick != Source::Antigravity {
+            return None;
         }
         Self::back(s, "")
             .filter(|_| !Self::off_subscription(s, key))
@@ -274,10 +249,6 @@ impl Sources {
         }
     }
 
-    fn on_off(what: &str, on: bool) -> Cmd {
-        cmd(&[what, if on { "on" } else { "off" }])
-    }
-
     pub(crate) fn red_note(ui: &mut Ui, why: &str) {
         let t = theme::tokens(ui.ctx());
         ui.add(Label::new(RichText::new(why).color(t.red)).truncate())
@@ -306,7 +277,7 @@ impl Sources {
         let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
         match When::back(at + 3600, now, &zone, "at ") {
             Some(again) => format!(
-                "Used up {said}, tries again {again}\nSessions run on the subscription meanwhile."
+                "Used up {said}, tries again {again}. Sessions run on the subscription meanwhile."
             ),
             None => format!("Used up {said}"),
         }
@@ -316,67 +287,104 @@ impl Sources {
         let (now, zone) = (Timestamp::now(), TimeZone::system());
         let said = When::ends(Timestamp::from_second(at).unwrap_or(now), now, &zone, "at ");
         format!(
-            "Switched off {said}\nAn Antigravity Gemini API session ran on the Google sign-in. Check the key, then turn it on."
+            "Switched off {said}. An Antigravity Gemini API session ran on the Google sign-in. Check the key, then turn it on."
         )
     }
 
-    fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
+    fn capital(text: &str) -> String {
+        let mut chars = text.chars();
+        chars
+            .next()
+            .map(|first| first.to_uppercase().chain(chars).collect())
+            .unwrap_or_default()
+    }
+
+    fn row_note(s: &Settings, step: Step) -> Option<(String, Tone)> {
+        if let Err(why) = &s.rest_of(step).until {
+            return Some((why.clone(), Tone::Red));
+        }
+        if step == Step::Api {
+            match &s.used_up {
+                Err(why) => return Some((why.clone(), Tone::Red)),
+                Ok(Some(at)) => return Some((Self::used_up_note(*at), Tone::Muted)),
+                Ok(None) => {}
+            }
+        }
+        let on = s.on.is_on(step);
+        if let (false, Step::Agy(Pool::Gemini, Way::Api), Ok(Some(at))) =
+            (on, step, &s.antigravity_off_at)
+        {
+            return Some((Self::off_note(*at), Tone::Amber));
+        }
+        if !on {
+            return None;
+        }
+        Self::note_of(s, step).map(|note| (Self::capital(&note), Tone::Muted))
+    }
+
+    fn note_cell(ui: &mut Ui, s: &Settings, step: Step) {
         let t = theme::tokens(ui.ctx());
-        grid(ui, "credit and antigravity", 3, |ui| {
-            ui.label(RichText::new("Claude API credit").color(t.muted));
-            Controls::flip(ui, b, "Claude API credit", s.api_credit, |on| {
-                Self::on_off("api-credit", on)
-            });
-            ui.horizontal(|ui| {
-                fill(ui);
-                match &s.used_up {
-                    Ok(Some(at)) => {
-                        ui.label(RichText::new(Self::used_up_note(*at)).color(t.faint));
-                    }
-                    Ok(None) => {}
-                    Err(why) => Self::red_note(ui, why),
-                }
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if step == Step::Api {
                 web_link(
                     ui,
                     "Billing",
                     "https://platform.claude.com/settings/billing",
                 );
-            });
-            ui.end_row();
-            ui.label(RichText::new("Antigravity").color(t.muted));
-            Controls::flip(ui, b, "antigravity", s.antigravity_on, |on| {
-                Self::on_off("antigravity", on)
-            });
-            ui.horizontal(|ui| {
-                fill(ui);
-                let unread: Vec<String> = Step::AGY
-                    .iter()
-                    .filter_map(|step| s.rest_of(*step).until.err())
-                    .collect();
-                if !unread.is_empty() {
-                    ui.vertical(|ui| {
-                        for why in &unread {
-                            Self::red_note(ui, why);
-                        }
-                    });
+            }
+            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                let Some((text, tone)) = Self::row_note(s, step) else {
                     return;
-                }
-                let notes = Self::no_key_notes(s)
-                    .into_iter()
-                    .chain(Self::rest_notes(s))
-                    .collect::<Vec<_>>();
-                if !notes.is_empty() {
-                    ui.vertical(|ui| {
-                        for note in notes {
-                            ui.label(RichText::new(note).color(t.faint));
-                        }
-                    });
-                } else if let (false, Ok(Some(at))) = (s.antigravity_on, &s.antigravity_off_at) {
-                    ui.label(RichText::new(Self::off_note(*at)).color(Tone::Amber.colour(t)));
-                }
+                };
+                let colour = if matches!(tone, Tone::Muted) {
+                    t.faint
+                } else {
+                    tone.colour(t)
+                };
+                ui.add(Label::new(RichText::new(&text).color(colour)).truncate())
+                    .on_hover_text(&text);
             });
-            ui.end_row();
         });
+    }
+
+    fn switches(ui: &mut Ui, b: &mut Board, s: &Settings) {
+        if let Some(why) = &s.on_unread {
+            Self::red_note(ui, why);
+        }
+        let cols = OrdersTable::widths(ui);
+        inset(ui, |ui| {
+            ui.spacing_mut().item_spacing = theme::GAP;
+            Table::striped(ui, "source switches")
+                .column(Column::exact(STEP_WIDE))
+                .column(Column::exact(cols.source))
+                .column(Column::remainder().clip(true))
+                .header(HEAD_HIGH, |mut h| {
+                    for (i, name) in ["", "Source", "Note"].into_iter().enumerate() {
+                        h.col(|ui| head_name(ui, name, i == 1));
+                    }
+                })
+                .body(|mut body| {
+                    for step in Step::ALL {
+                        body.row(CONTROL_HIGH, |mut row| {
+                            row.col(|ui| {
+                                Controls::flip(ui, b, step.label(), s.on.is_on(step), |on| {
+                                    cmd(&[
+                                        "source-switch",
+                                        step.word(),
+                                        if on { "on" } else { "off" },
+                                    ])
+                                });
+                            });
+                            row.col(|ui| {
+                                ui.add_space(ui.spacing().button_padding.x);
+                                ui.label(step.label());
+                            });
+                            row.col(|ui| Self::note_cell(ui, s, step));
+                        });
+                    }
+                });
+        });
+        ui.add_space(TABLE_GAP);
     }
 }
 

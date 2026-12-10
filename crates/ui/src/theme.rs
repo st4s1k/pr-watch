@@ -297,6 +297,12 @@ pub fn ink_on(bg: Color32) -> Color32 {
     on_const(bg)
 }
 
+pub const OFF_INK_PCT: u32 = 76;
+
+pub fn off_ink(p: &Palette) -> Color32 {
+    mix(p.stripe, p.text, OFF_INK_PCT)
+}
+
 const fn mix(a: Color32, b: Color32, pct: u32) -> Color32 {
     Color32::from_rgb(
         part(a.r(), b.r(), pct),

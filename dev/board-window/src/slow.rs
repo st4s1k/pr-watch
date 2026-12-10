@@ -182,7 +182,7 @@ fn start_watching(tools: &Path, calls: Calls, wake: Sender<()>, poll: bool) -> S
     );
     std::thread::spawn(move || loop {
         let state = DevHome::of(&list_in).join("state");
-        if Masters::of(&state).agy && agy::stale(&state, jiff::Timestamp::now().as_second()) {
+        if Masters::of(&state).any_agy() && agy::stale(&state, jiff::Timestamp::now().as_second()) {
             agy::keep_read(
                 &list_in,
                 catalog(&list_dir),

@@ -51,7 +51,7 @@ impl KeyRest {
     }
 
     pub fn ready(state: &Path, step: Step, now: Timestamp) -> bool {
-        state.join("antigravity.on").exists() && Self::until(state, step, now).is_none()
+        super::masters::Masters::of(state).is_on(step) && Self::until(state, step, now).is_none()
     }
 
     pub fn earliest(state: &Path, steps: &[Step], now: Timestamp) -> Option<i64> {

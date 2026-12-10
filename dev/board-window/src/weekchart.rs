@@ -187,15 +187,22 @@ impl WeekChart {
     }
 
     fn day_at(u: &Usage, x: f64) -> Option<&Value> {
-        if u.pool.is_some() {
-            return None;
-        }
         list(&Self::chart(u)["days"])
             .iter()
             .find(|d| x >= num(d, "from") && x < num(d, "to").min(100.0))
     }
 
     pub fn day_name(u: &Usage, day: &Value) -> String {
+        let start = DayView::start(day);
+        if start > 0 {
+            if let Ok(ts) = Timestamp::from_millisecond(start) {
+                return ts
+                    .to_zoned(TimeZone::system())
+                    .date()
+                    .strftime("%a %-d %b")
+                    .to_string();
+            }
+        }
         let d = Whole::of(((num(day, "from") + 0.01) / DAY_X).floor());
         WeekAxis::date(u.pace_line.as_ref().map_or("", |l| l.from.as_str()), d)
     }

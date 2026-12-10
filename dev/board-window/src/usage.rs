@@ -91,7 +91,7 @@ impl UsageCard {
         let pool = u.pool;
         Self::figures(ui, &u);
         split(ui);
-        let day = pool.is_none() && b.picks.get("chart").is_some_and(|p| p == "Day");
+        let day = b.picks.get("chart").is_some_and(|p| p == "Day");
         let blank = pool.is_some() && u.series().is_none();
         if let Err(why) = &u.series {
             ui.label(RichText::new(why).color(tok.red));
@@ -102,9 +102,7 @@ impl UsageCard {
             crate::dayview::DayView::day(ui, b, &u);
         } else {
             ui.horizontal_wrapped(|ui| {
-                if pool.is_none() {
-                    Self::chart_pick(ui, b);
-                }
+                Self::chart_pick(ui, b);
                 Self::mode_pick(ui, b, &u);
                 legend(ui, &WeekChart::legend(&u, tok));
             });

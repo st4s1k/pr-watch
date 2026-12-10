@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::binary::Binary;
 
 fn on_pr(step: Parsed<PassMove<'_>>) -> Pass<'_> {
     Pass::OnPr {
@@ -62,7 +63,7 @@ fn resolve_with_a_pr_number_says_it_wants_a_thread_id_and_the_usage_names_its_fo
     assert_eq!(
         failure,
         usage(
-            "prw review resolve wants a thread id from `prw review threads`, not a PR number: prw review resolve <repo> <thread-id>"
+            "ticket-workflow review resolve wants a thread id from `ticket-workflow review threads`, not a PR number: ticket-workflow review resolve <repo> <thread-id>"
                 .to_string()
         )
     );
@@ -75,7 +76,8 @@ fn a_wrong_shape_parses_into_its_line_and_a_wrong_word_on_a_pr_into_one_said_aft
         assert_eq!(
             parse(rest),
             Err(usage(format!(
-                "that is not how prw review is written: {USAGE}"
+                "that is not how ticket-workflow review is written: {}",
+                Binary::said(USAGE)
             ))),
             "{rest:?}"
         );
@@ -88,7 +90,8 @@ fn a_wrong_shape_parses_into_its_line_and_a_wrong_word_on_a_pr_into_one_said_aft
         assert_eq!(
             parse(rest),
             Ok(on_pr(Err(usage(format!(
-                "that is not how prw review {word} is written: {USAGE}"
+                "that is not how ticket-workflow review {word} is written: {}",
+                Binary::said(USAGE)
             ))))),
             "{rest:?}"
         );
@@ -179,8 +182,8 @@ fn a_word_of_the_plan_in_a_wrong_shape_parses_into_its_line_and_a_wrong_number_i
         assert_eq!(
             planned(rest),
             Err(usage(format!(
-                "that is not how prw review {word} is written: {}",
-                PlanWord::USAGE
+                "that is not how ticket-workflow review {word} is written: {}",
+                Binary::said(PlanWord::USAGE)
             ))),
             "{rest:?}"
         );
@@ -193,7 +196,7 @@ fn a_word_of_the_plan_in_a_wrong_shape_parses_into_its_line_and_a_wrong_number_i
             planned(rest),
             Err(usage(format!(
                 "{text} is not a number: {}",
-                PlanWord::USAGE
+                Binary::said(PlanWord::USAGE)
             ))),
             "{rest:?}"
         );

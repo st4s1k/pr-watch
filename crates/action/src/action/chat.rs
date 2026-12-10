@@ -1,5 +1,6 @@
 use super::Parsed;
 use crate::wire::Args;
+use prw_types::binary::Binary;
 use prw_types::failure::usage;
 
 prw_types::worded! {
@@ -19,13 +20,13 @@ pub struct ChatPost<'a> {
     pub text: Option<&'a str>,
 }
 
-const POST_USAGE: &str = "usage: prw chat <id> say|ask|changed|working \"<text>\" [--after-push <repo#n>] [--file <path>] [--old <before> --new <after> --undo <token>] [--source <label>=<link>]... | prw chat <id> widget '<one A2UI message>' | widget --file <JSON lines> | widget --catalog";
+const POST_USAGE: &str = "usage: {bin} chat <id> say|ask|changed|working \"<text>\" [--after-push <repo#n>] [--file <path>] [--old <before> --new <after> --undo <token>] [--source <label>=<link>]... | {bin} chat <id> widget '<one A2UI message>' | widget --file <JSON lines> | widget --catalog";
 
 pub(super) fn post<'a>(rest: &'a [&'a str]) -> Parsed<ChatPost<'a>> {
     let (chat, kind, text) = match rest {
         [chat, kind] => (chat, kind, None),
         [chat, kind, text] => (chat, kind, Some(*text)),
-        _ => return Err(usage(POST_USAGE)),
+        _ => return Err(usage(Binary::said(POST_USAGE))),
     };
     let kind = ChatTool::parse(kind).ok_or_else(|| {
         let tools: Vec<&str> = ChatTool::ALL.iter().map(|tool| tool.as_str()).collect();
@@ -51,7 +52,7 @@ pub enum TalkWord<'a> {
 }
 
 const TALK_USAGE: &str =
-    "usage: prw sessions <chat> list | read <who> [--last <n>] | tell <who> \"<text>\"";
+    "usage: {bin} sessions <chat> list | read <who> [--last <n>] | tell <who> \"<text>\"";
 
 pub(super) fn talk<'a>(chat: &'a str, rest: &'a [&'a str], args: &Args) -> CardTalk<'a> {
     let asks = match rest {
@@ -61,9 +62,9 @@ pub(super) fn talk<'a>(chat: &'a str, rest: &'a [&'a str], args: &Args) -> CardT
             .map(str::parse)
             .transpose()
             .map(|last| TalkWord::Read { who, last })
-            .map_err(|_| usage(TALK_USAGE)),
+            .map_err(|_| usage(Binary::said(TALK_USAGE))),
         ["tell", who, text @ ..] if !text.is_empty() => Ok(TalkWord::Tell { who, text }),
-        _ => Err(usage(TALK_USAGE)),
+        _ => Err(usage(Binary::said(TALK_USAGE))),
     };
     CardTalk { chat, asks }
 }
@@ -87,11 +88,11 @@ pub enum DraftWord<'a> {
 }
 
 impl TicketDraft<'_> {
-    pub const USAGE: &'static str = "usage: prw ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | body @<file> | edit <KEY> | needs | like <KEY> | show | create [anyway] | update";
+    pub const USAGE: &'static str = "usage: {bin} ticket-draft <chat> set <field>=<value>... | body \"<markdown, line breaks as \\n>\" | body @<file> | edit <KEY> | needs | like <KEY> | show | create [anyway] | update";
 }
 
 pub(super) fn draft<'a>(rest: &'a [&'a str]) -> Parsed<TicketDraft<'a>> {
-    let wrong = || usage(TicketDraft::USAGE);
+    let wrong = || usage(Binary::said(TicketDraft::USAGE));
     let [chat, word, rest @ ..] = rest else {
         return Err(wrong());
     };

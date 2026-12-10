@@ -19,6 +19,7 @@ prw-jira.workspace = true
 prw-libfile.workspace = true
 prw-pr.workspace = true
 prw-reads.workspace = true
+prw-reviews.workspace = true
 prw-sessions.workspace = true
 prw-settings.workspace = true
 prw-store.workspace = true

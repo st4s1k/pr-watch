@@ -1,0 +1,331 @@
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use prw_app::backend::BackendPrw;
+use prw_app::parts::AppParts;
+use prw_backend::{AppRuntime, Backend};
+use prw_store::applock::AppLock;
+use prw_store::asks::{Ask, Asks};
+use prw_store::keep::Keep;
+use prw_store::store::Store;
+use prw_store::Role;
+use prw_types::statedir::StateDir;
+use prw_window::prw::Prw;
+use prw_window::wake::Wake;
+use serde_json::{json, Value};
+use testkit::Sandbox;
+
+const APP: &str = env!("CARGO_BIN_EXE_pr-watch-app");
+
+fn worker_tag(prefix: &str, worker: usize, iter: usize) -> String {
+    let w = char::from(b'a' + u8::try_from(worker).unwrap());
+    let i = char::from(b'a' + u8::try_from(iter).unwrap());
+    format!("{prefix}-{w}-{i}")
+}
+
+fn sibling(name: &str) -> PathBuf {
+    let bin = Path::new(APP).with_file_name(name);
+    assert!(bin.is_file(), "missing sibling binary: {}", bin.display());
+    bin
+}
+
+#[test]
+fn second_app_start_enqueues_show_window_and_exits_zero() {
+    let s = Sandbox::new(APP);
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    assert!(AppLock::is_running(&state_dir));
+
+    let first = s
+        .command(Path::new(APP))
+        .args(["window", "--app"])
+        .output()
+        .expect("runs second app");
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let db = Store::open_app(&state_dir).unwrap();
+    let asks = Asks::on(&db).list().unwrap();
+    assert_eq!(asks.len(), 1, "{asks:?}");
+    assert_eq!(asks[0].kind, Ask::ShowWindow);
+    Asks::on(&db).finish_no_answer(asks[0].id).unwrap();
+
+    let again = s
+        .command(Path::new(APP))
+        .output()
+        .expect("runs second app without args");
+    assert!(
+        again.status.success(),
+        "{}",
+        String::from_utf8_lossy(&again.stderr)
+    );
+    let asks_again = Asks::on(&db).list().unwrap();
+    assert_eq!(asks_again.len(), 1, "{asks_again:?}");
+    assert_eq!(asks_again[0].kind, Ask::ShowWindow);
+    drop(db);
+    drop(lock);
+}
+
+#[test]
+fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+
+    let prw = BackendPrw::new(Arc::clone(&runtime), Wake::default());
+    let changes = prw.changes().expect("change channel");
+
+    let external = Store::open_app(&state_dir).unwrap();
+    Keep::on(&external)
+        .serve_put("ui", r#"{"mode":"dark"}"#)
+        .unwrap();
+    drop(external);
+
+    assert!(
+        changes.recv_timeout(Duration::from_secs(3)).is_ok(),
+        "DbWatch did not fire changes() after external DB write"
+    );
+    let look = prw.look().recv().unwrap().unwrap();
+    assert_eq!(look.body()["mode"], json!("dark"));
+
+    tokio.block_on(runtime.shutdown());
+}
+
+#[test]
+fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    let notify = s.root().join("notify.log");
+    std::env::set_var("PRW_NOTIFY_LOG", &notify);
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+
+    let pr_watch = sibling("pr-watch");
+    let ticket_workflow = sibling("ticket-workflow");
+    let state_str = s.state().to_string_lossy().into_owned();
+    let notify_str = notify.to_string_lossy().into_owned();
+
+    let mut handles = Vec::with_capacity(20);
+    for worker in 0..10usize {
+        let bin = pr_watch.clone();
+        let mut cmds = Vec::with_capacity(5);
+        for iter in 0..5usize {
+            let mut cmd = s.command(&bin);
+            cmd.env("PRW_STATE_DIR", &state_str)
+                .env("PRW_NOTIFY_LOG", &notify_str)
+                .args(["report", &worker_tag("pw", worker, iter), "--json"]);
+            cmds.push(cmd);
+        }
+        handles.push(std::thread::spawn(move || {
+            for mut cmd in cmds {
+                let out = cmd.output().expect("pr-watch runs");
+                let err = String::from_utf8_lossy(&out.stderr);
+                assert!(
+                    !err.contains("SQLITE_BUSY") && !err.contains("database is locked"),
+                    "pr-watch SQLITE_BUSY: {err}"
+                );
+                assert!(out.status.success(), "pr-watch failed: {err}");
+            }
+        }));
+    }
+
+    for worker in 0..10usize {
+        let bin = ticket_workflow.clone();
+        let mut cmds = Vec::with_capacity(10);
+        for iter in 0..5usize {
+            let mut report = s.command(&bin);
+            report
+                .env("PRW_STATE_DIR", &state_str)
+                .env("PRW_NOTIFY_LOG", &notify_str)
+                .args(["report", &worker_tag("tw", worker, iter), "--json"]);
+            cmds.push((false, report));
+
+            let mut status = s.command(&bin);
+            status
+                .env("PRW_STATE_DIR", &state_str)
+                .env("PRW_NOTIFY_LOG", &notify_str)
+                .args(["status", "--json"]);
+            cmds.push((true, status));
+        }
+        handles.push(std::thread::spawn(move || {
+            for (is_status, mut cmd) in cmds {
+                let out = cmd.output().expect("ticket-workflow runs");
+                let err = String::from_utf8_lossy(&out.stderr);
+                assert!(
+                    !err.contains("SQLITE_BUSY") && !err.contains("database is locked"),
+                    "ticket-workflow SQLITE_BUSY: {err}"
+                );
+                assert!(out.status.success(), "ticket-workflow failed: {err}");
+                if is_status {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    let parsed: Value = serde_json::from_str(&text)
+                        .unwrap_or_else(|why| panic!("status not json ({why}): {text}"));
+                    assert_eq!(parsed["ok"], json!(true), "{parsed}");
+                }
+            }
+        }));
+    }
+
+    for handle in handles {
+        handle.join().expect("worker joined");
+    }
+
+    let db = Store::open_read(&state_dir.db()).unwrap();
+    let seen: BTreeSet<String> = db
+        .rx()
+        .query_map(
+            "SELECT message FROM error_history WHERE source = 'report'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+        .into_iter()
+        .collect();
+    let distinct_errors: i64 = db
+        .rx()
+        .query_row(
+            "SELECT COUNT(*) FROM errors WHERE source = 'report'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(distinct_errors, 100, "lost distinct rows in errors");
+    for worker in 0..10usize {
+        for iter in 0..5usize {
+            let pw = worker_tag("pw", worker, iter);
+            let tw = worker_tag("tw", worker, iter);
+            assert!(seen.contains(&pw), "lost report row {pw}");
+            assert!(seen.contains(&tw), "lost report row {tw}");
+        }
+    }
+    let left_asks: i64 = db
+        .rx()
+        .query_row("SELECT COUNT(*) FROM asks", [], |row| row.get(0))
+        .unwrap();
+    let left_answers: i64 = db
+        .rx()
+        .query_row("SELECT COUNT(*) FROM ask_answers", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left_asks, 0, "unfinished asks left");
+    assert_eq!(left_answers, 0, "unconsumed ask_answers left");
+    drop(db);
+
+    tokio.block_on(runtime.shutdown());
+}
+
+fn started(
+    state_dir: &StateDir,
+    quit_window: Option<std::sync::mpsc::Sender<()>>,
+) -> (tokio::runtime::Runtime, Arc<AppRuntime>) {
+    let lock = AppLock::acquire(state_dir, false)
+        .unwrap()
+        .expect("initial lock");
+    let tokio = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            AppParts::new(state_dir),
+            lock,
+            None,
+            quit_window,
+        ))
+        .unwrap();
+    (tokio, runtime)
+}
+
+#[test]
+fn a_quit_left_from_before_the_start_does_not_run() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    let state_dir = StateDir::new(s.state());
+    let db = Store::open_app(&state_dir).unwrap();
+    Asks::on(&db)
+        .enqueue(Ask::Quit, &json!({}), "2020-01-01T00:00:00Z")
+        .unwrap();
+    drop(db);
+    let (quit_tx, quit_rx) = std::sync::mpsc::channel();
+
+    let (tokio, runtime) = started(&state_dir, Some(quit_tx));
+
+    let db = Store::open_read(&state_dir.db()).unwrap();
+    let left: i64 = db
+        .rx()
+        .query_row("SELECT COUNT(*) FROM asks", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(left, 0, "the old quit is still queued");
+    assert!(quit_rx.try_recv().is_err(), "the old quit ran");
+    drop(db);
+    tokio.block_on(runtime.shutdown());
+}
+
+#[test]
+fn the_usage_read_answers_while_the_writer_is_busy() {
+    Store::set_process_role(Role::App);
+    let s = Sandbox::answering(&json!([]));
+    let state_dir = StateDir::new(s.state());
+    let (tokio, runtime) = started(&state_dir, None);
+    let (release, held) = std::sync::mpsc::channel::<()>();
+    let (busy_tx, busy) = std::sync::mpsc::channel::<()>();
+    let writer = runtime.write_handle().unwrap();
+    let holder = std::thread::spawn(move || {
+        writer.write_blocking(move |_| {
+            let _ = busy_tx.send(());
+            let _ = held.recv();
+        })
+    });
+    busy.recv().unwrap();
+
+    let reader = Arc::clone(&runtime);
+    let (said_tx, said) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = said_tx.send(Backend::get(&reader, "/api/usage"));
+    });
+    let answer = said.recv_timeout(Duration::from_secs(20));
+
+    let _ = release.send(());
+    assert!(holder.join().unwrap().is_ok());
+    assert!(answer.is_ok(), "the usage read waited for the writer");
+    tokio.block_on(runtime.shutdown());
+}

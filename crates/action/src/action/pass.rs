@@ -1,4 +1,5 @@
 use super::{not_how, Parsed, Word};
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -74,19 +75,18 @@ pub enum PlanWord<'a> {
 }
 
 impl PlanWord<'_> {
-    pub const USAGE: &'static str = "prw review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
+    pub const USAGE: &'static str = "{bin} review ask <repo> <pr> <source> <question>, answer <repo> <pr> <n> yes|no <answer> [<comment link>], searched <repo> <pr> <files> <lines> <found> [<earlier comments, one line>], limit <repo> <pr> <what was not checked>";
 }
 
-const USAGE: &str = "prw review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|reply|hide|post|edit|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., prw review resolve <repo> <thread-id> (the id from prw review threads), prw review tidy";
+const USAGE: &str = "{bin} review <claim|start-pass|heartbeat|ask|answer|searched|limit|threads|resolve|reply|hide|post|edit|end-pass|release|status|self-start|self-end|settle|conflict-start|conflict-end|checks-start|checks-end> <repo> <pr> ..., {bin} review resolve <repo> <thread-id> (the id from {bin} review threads), {bin} review tidy";
 
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
     match rest {
         ["tidy"] => Ok(Pass::Tidy),
         ["status", repo, pr] => Ok(Pass::Status { repo, pr }),
-        ["resolve", _, number] if number.bytes().all(|b| b.is_ascii_digit()) => Err(usage(
-            "prw review resolve wants a thread id from `prw review threads`, not a PR number: prw review resolve <repo> <thread-id>"
-                .to_string(),
-        )),
+        ["resolve", _, number] if number.bytes().all(|b| b.is_ascii_digit()) => Err(usage(Binary::said(
+            "{bin} review resolve wants a thread id from `{bin} review threads`, not a PR number: {bin} review resolve <repo> <thread-id>",
+        ))),
         ["resolve", repo, thread] => Ok(Pass::Resolve { repo, thread }),
         [word, repo, pr, more @ ..] => Ok(Pass::OnPr {
             repo,
@@ -128,7 +128,9 @@ fn step<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PassMove<'a>> {
 
 fn not_how_said(word: &str, how: &str) -> Failure {
     usage(format!(
-        "that is not how prw review {word} is written: {how}"
+        "that is not how {} review {word} is written: {}",
+        Binary::name(),
+        Binary::said(how)
     ))
 }
 
@@ -159,9 +161,12 @@ fn plan<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PlanWord<'a>> {
 }
 
 fn number(text: &str) -> Parsed<usize> {
-    text.trim()
-        .parse()
-        .map_err(|_| usage(format!("{text} is not a number: {}", PlanWord::USAGE)))
+    text.trim().parse().map_err(|_| {
+        usage(format!(
+            "{text} is not a number: {}",
+            Binary::said(PlanWord::USAGE)
+        ))
+    })
 }
 
 #[cfg(test)]

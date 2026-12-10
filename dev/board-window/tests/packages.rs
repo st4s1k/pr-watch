@@ -51,9 +51,9 @@ fn today_s_tree_keeps_prw_and_prw_window() {
 #[test]
 fn no_metadata_means_the_old_names() {
     assert_eq!(Packages::of("nonsense"), None);
-    assert_eq!(Packages::default().guard, "prw");
+    assert_eq!(Packages::default().guard, "ticket-workflow");
     assert_eq!(
         Packages::default().dev_clippy().join(" "),
-        "clippy -p prw-window -p prw --all-targets --features dev --message-format=json"
+        "clippy -p prw-app -p prw-window --all-targets --features dev --message-format=json"
     );
 }

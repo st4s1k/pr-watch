@@ -386,11 +386,11 @@ fn catching_up_moves_a_stale_now_by_the_time_spent() {
         state_dir: &state_dir,
         reg: &reg,
         now: 1_000_000,
-        auto_work: prw_core::check::AutoWork {
+        auto_work: prw_store::check::AutoWork {
             fix: false,
             push: false,
         },
-        auto_branch: prw_core::check::AutoBranch {
+        auto_branch: prw_store::check::AutoBranch {
             merge: false,
             rebase: false,
         },

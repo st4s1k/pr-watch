@@ -1,8 +1,5 @@
 use crate::common;
 
-use std::path::Path;
-use std::time::Duration;
-
 use common::ghworld::world_for;
 use common::server::Server;
 use common::shape::reads;
@@ -11,109 +8,34 @@ use serde_json::{json, Value};
 use testkit::Sandbox;
 
 #[test]
-fn prw_serve_answers_with_its_token_and_keeps_its_port() {
+fn app_backend_saves_ui_refuses_unknown_and_stops_on_quit() {
     let s = Sandbox::new(PRW);
     s.config(r#"{"title": "Test <PR> Watch"}"#);
-    let first = Server::start(&s, &[]);
+    let server = Server::start(&s, &[]);
 
-    assert_eq!(first.ask("GET", "/api/ui", &[], "").code, 403);
-    assert_eq!(first.ask("GET", "/", &[], "").code, 403);
-    let theme = json!({"theme": "cosmic"});
-    let url = format!("/api/ui?t={}", first.token);
-    let other = [("Origin", "http://evil.example")];
     assert_eq!(
-        first.ask("POST", &url, &other, &theme.to_string()).code,
-        403
+        server
+            .api("POST", "/api/ui", &json!({"theme": "cosmic"}))
+            .json()["ok"],
+        true
     );
-    assert_eq!(first.ask("POST", &url, &[], &theme.to_string()).code, 403);
-    assert_eq!(first.api("POST", "/api/ui", &theme).json()["ok"], true);
     assert_eq!(
-        first
+        server
             .api("POST", "/api/ui", &json!({"theme": "No Good"}))
             .code,
         400
     );
 
-    let nothing = first.api("GET", "/api/nothing-yet", &json!({}));
+    let nothing = server.api("GET", "/api/nothing-yet", &json!({}));
     assert_eq!(nothing.code, 404);
     assert!(nothing.json()["message"].as_str().unwrap().len() > 3);
 
-    let line = first.line.clone();
-    first.stop();
-    let again = Server::start(&s, &[]);
-    assert_eq!(again.line, line);
     let quit = s.prw(&["quit"]);
     assert_eq!(quit.code, 0, "{}", quit.err);
-    let mut again = again;
     assert!(
-        again.child.wait().unwrap().success(),
-        "prw quit ends prw serve"
+        common::wait(|| !server.is_running()),
+        "ticket-workflow quit stops the runtime"
     );
-    let port = line
-        .split(':')
-        .nth(2)
-        .and_then(|rest| rest.split('/').next())
-        .unwrap();
-    let holder = std::net::TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
-    let mut taken = s.command(Path::new(PRW));
-    let run = taken
-        .env("PRW_PORT_WAIT_SECS", "1")
-        .args(["serve"])
-        .output()
-        .expect("runs");
-    let said = String::from_utf8_lossy(&run.stderr);
-    assert!(!run.status.success() && said.contains(port), "{said}");
-    drop(holder);
-
-    let third = Server::start(&s, &[]);
-    assert_eq!(third.line, line);
-
-    let event = third.heard_after(false, "", || {
-        let body =
-            json!({"pictures": [{"key": "orders#1", "mine": true, "head": "a000001", "base": "main"}]});
-        let run = s.prw_with(&[], &body.to_string(), &["state", "pictures", "--json"]);
-        assert_eq!(run.code, 0, "{}", run.err);
-    });
-    assert!(event.contains(r#""kind":"pr""#), "{event}");
-    third.stop();
-}
-
-#[test]
-fn prw_serve_listens_on_the_computer_only_with_the_phone_on() {
-    let s = Sandbox::new(PRW);
-    s.config(r#"{"phone_access": true}"#);
-    Server::start(&s, &[]).stop();
-    let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
-    db.write(|tx| tx.exec(
-        "INSERT OR REPLACE INTO serve (name, value) VALUES ('phone', 'on'), ('phone_network', '::1/128')",
-        [],
-    ))
-    .unwrap();
-    drop(db);
-    let network = s.state().join("network.json");
-    std::fs::write(
-        &network,
-        r#"{"ip": "::1", "cidr": "::1/128", "kind": "Wi-Fi", "local_name": ""}"#,
-    )
-    .unwrap();
-    let net = network.to_string_lossy().into_owned();
-    let server = Server::start(
-        &s,
-        &[
-            ("PRW_NETWORK", net.as_str()),
-            ("PRW_PHONE_CLIENTS", "::1/128"),
-            ("PRW_PHONE_EVERY", "0.2"),
-        ],
-    );
-    let to = format!("[::1]:{}", server.port);
-    for _ in 0..20 {
-        assert!(
-            std::net::TcpStream::connect(&to).is_err(),
-            "prw serve listens on {to}, not only on the computer's own address"
-        );
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    assert_eq!(server.api("GET", "/api/phone", &json!({})).code, 404);
     server.stop();
 }
 
@@ -413,54 +335,6 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
     assert_eq!(behind_fold_row["owner"]["name"], "a terminal");
     assert_eq!(behind_fold_row["opens"]["now"], Value::Null);
     assert_eq!(behind_row("orders#170")["say"], "Behind main · PR Watch");
-}
-
-mod serve_once {
-    use crate::common;
-
-    use std::fs;
-
-    use common::server::Server;
-    use common::PRW;
-    use serde_json::json;
-    use testkit::Sandbox;
-
-    #[test]
-    fn a_second_serve_started_by_the_app_hands_it_the_running_ones_address() {
-        let s = Sandbox::new(PRW);
-        let first = Server::start(&s, &[]);
-        let log = s.root().join("opened.log");
-        let second = s.prw_with(&[("PRW_OPEN_LOG", log.to_str().unwrap())], "", &["serve"]);
-        assert_eq!(second.code, 0, "{}{}", second.out, second.err);
-        let address = format!("http://127.0.0.1:{}/?t={}", first.port, first.token);
-        assert_eq!(
-            second.out.lines().next(),
-            Some(address.as_str()),
-            "{}",
-            second.out
-        );
-        assert!(!log.exists(), "nothing is opened");
-        assert_eq!(first.api("GET", "/api/ui", &json!({})).code, 200);
-    }
-
-    #[test]
-    fn a_serve_on_another_folder_runs() {
-        let s = Sandbox::new(PRW);
-        let first = Server::start(&s, &[]);
-        let other = s.root().join("other-settings");
-        fs::create_dir_all(&other).unwrap();
-        let second = Server::start(&s, &[("PRW_STATE_DIR", other.to_str().unwrap())]);
-        assert_ne!(first.port, second.port);
-    }
-
-    #[test]
-    fn a_stale_lock_does_not_block_a_start() {
-        let s = Sandbox::new(PRW);
-        fs::create_dir_all(s.state()).unwrap();
-        fs::write(s.state().join("serve.lock"), "99999999\n").unwrap();
-        let server = Server::start(&s, &[]);
-        assert!(server.port > 0);
-    }
 }
 
 mod ground_and_door {
@@ -2824,83 +2698,6 @@ mod status_threads {
     }
 }
 
-mod app_kept {
-    use super::*;
-
-    fn serve_on_app(s: &Sandbox, scale: &str, words: &[&str]) -> (Server, String) {
-        let app = s.root().join("Apps/PR Watch.app");
-        let release = app.join("Contents/Resources/pr-watch");
-        std::fs::create_dir_all(&release).unwrap();
-        std::fs::write(release.join("VERSION"), "v1.0.0").unwrap();
-        let mut command = s.command(Path::new(PRW));
-        command
-            .arg("serve")
-            .args(words)
-            .env("PRW_RELEASE_DIR", &release)
-            .env("PRW_TIME_SCALE", scale);
-        let app = std::fs::canonicalize(&app).unwrap();
-        (Server::spawn(command), app.to_string_lossy().into_owned())
-    }
-
-    fn app_calls(s: &Sandbox) -> Vec<Value> {
-        s.open_calls()
-            .into_iter()
-            .filter(|call| call["what"] == "app")
-            .collect()
-    }
-
-    #[test]
-    fn with_no_app_stream_the_app_opens_hidden() {
-        let s = Sandbox::new(PRW);
-        let (_server, app) = serve_on_app(&s, "120", &["--app"]);
-        assert!(common::wait(|| !app_calls(&s).is_empty()));
-        assert_eq!(
-            app_calls(&s)[0],
-            json!({"what": "app", "path": app, "window": "hidden"})
-        );
-    }
-
-    #[test]
-    fn an_app_stream_held_keeps_the_app_from_opening() {
-        let s = Sandbox::new(PRW);
-        let (server, _) = serve_on_app(&s, "120", &["--app"]);
-        let _stream = server.app_stream();
-        std::thread::sleep(Duration::from_secs(2));
-        assert_eq!(app_calls(&s), Vec::<Value>::new());
-    }
-
-    #[test]
-    fn a_serve_started_by_hand_never_opens_an_app() {
-        let s = Sandbox::new(PRW);
-        let (_server, _) = serve_on_app(&s, "120", &[]);
-        std::thread::sleep(Duration::from_secs(2));
-        assert_eq!(app_calls(&s), Vec::<Value>::new());
-    }
-
-    #[test]
-    fn while_shut_down_nothing_opens_until_power_on() {
-        let s = Sandbox::new(PRW);
-        assert_eq!(s.prw(&["shutdown"]).code, 0);
-        let (_server, _) = serve_on_app(&s, "120", &["--app"]);
-        std::thread::sleep(Duration::from_secs(2));
-        assert_eq!(app_calls(&s), Vec::<Value>::new());
-        assert_eq!(s.prw(&["power-on"]).code, 0);
-        assert!(common::wait(|| !app_calls(&s).is_empty()));
-    }
-
-    #[test]
-    fn after_prw_quit_nothing_opens() {
-        let s = Sandbox::new(PRW);
-        let (mut server, _) = serve_on_app(&s, "30", &["--app"]);
-        let stream = server.app_stream();
-        drop(stream);
-        assert_eq!(s.prw(&["quit"]).code, 0);
-        assert!(server.child.wait().is_ok());
-        std::thread::sleep(Duration::from_secs(3));
-        assert_eq!(app_calls(&s), Vec::<Value>::new());
-    }
-}
-
 mod window_look {
     use super::*;
 
@@ -3021,7 +2818,6 @@ mod json_answers {
 
     const POSTS: &[&str] = &[
         "/api/action",
-        "/api/app/leaving",
         "/api/approve",
         "/api/chat/clear",
         "/api/chat/close",
@@ -3070,10 +2866,7 @@ mod json_answers {
         "/api/setup/rules",
         "/api/teamcomments/mark",
         "/api/teamcomments/post",
-        "/api/terminal/close",
         "/api/terminal/export",
-        "/api/terminal/input",
-        "/api/terminal/resize",
         "/api/tickets/answer",
         "/api/tickets/auto",
         "/api/tickets/choose",
@@ -3101,12 +2894,11 @@ mod json_answers {
     ];
 
     const SKIPPED: &[(&str, &str)] = &[
-        ("/api/quit", "stops the server"),
+        ("/api/quit", "stops the app"),
         ("/api/settings/github/token", "checks and saves a token"),
         ("/api/settings/sign-in", "starts a CLI sign-in"),
         ("/api/update", "starts the update"),
         ("/api/setup/uninstall", "removes the install"),
-        ("/api/terminal/open", "starts a terminal"),
         ("/api/tickets/build", "starts a build session"),
         ("/api/tickets/start", "starts a session on a ticket"),
         ("/api/tickets/resume", "resumes a session"),
@@ -3134,47 +2926,40 @@ mod json_answers {
         ),
     ];
 
-    fn has_get(route: &str) -> bool {
-        route.match_indices("get(").any(|(at, _)| {
-            !route[..at].ends_with(|c: char| c == '.' || c.is_alphanumeric() || c == '_')
-        })
-    }
-
     fn registered() -> (Vec<String>, Vec<String>) {
-        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/serve/src");
-        let (mut gets, mut posts) = (Vec::new(), Vec::new());
-        for entry in std::fs::read_dir(src).unwrap() {
-            let path = entry.unwrap().path();
-            if path.extension().is_none_or(|e| e != "rs")
-                || path.ends_with("guard.rs")
-                || path.ends_with("quit.rs")
-            {
-                continue;
-            }
-            let text = std::fs::read_to_string(&path).unwrap();
-            let mut rest = text.as_str();
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/backend/src");
+        let routes = std::fs::read_to_string(dir.join("routes.rs")).unwrap();
+        let mergepress = std::fs::read_to_string(dir.join("mergepress.rs")).unwrap();
+        let settingspress = std::fs::read_to_string(dir.join("settingspress.rs")).unwrap();
+
+        let extract = |text: &str| -> Vec<String> {
+            let mut found = Vec::new();
+            let mut rest = text;
             while let Some(at) = rest.find("\"/api/") {
                 let after = &rest[at + 1..];
-                let address = &after[..after.find('"').unwrap()];
-                let route = &after[address.len() + 1..];
-                let end = [".route(", ";", "\n    }", "\n}", "\"/api/"]
-                    .iter()
-                    .filter_map(|stop| route.find(stop))
-                    .min()
-                    .unwrap_or(route.len());
-                let route = &route[..end];
-                if route.contains("post(")
-                    || route.contains("Self::change(")
-                    || route.starts_with(", |")
-                {
-                    posts.push(address.to_string());
-                }
-                if has_get(route) {
-                    gets.push(address.to_string());
-                }
-                rest = &after[address.len()..];
+                let end = after.find('"').unwrap();
+                found.push(after[..end].to_string());
+                rest = &after[end + 1..];
             }
-        }
+            found
+        };
+
+        let get_start = routes.find("fn get_inner(").unwrap();
+        let get_end = routes[get_start..].find("fn post_ticket(").unwrap() + get_start;
+        let mut gets = extract(&routes[get_start..get_end]);
+
+        let post_async_start = routes.find("pub async fn post_async(").unwrap();
+        let post_async_end = routes[post_async_start..]
+            .find("pub(crate) fn get_inner(")
+            .unwrap()
+            + post_async_start;
+        let post_ticket_start = routes.find("fn post_ticket(").unwrap();
+        let has_post_start = routes.find("fn has_post(").unwrap();
+        let mut posts = extract(&routes[post_async_start..post_async_end]);
+        posts.extend(extract(&routes[post_ticket_start..has_post_start]));
+        posts.extend(extract(&mergepress));
+        posts.extend(extract(&settingspress));
+
         for found in [&mut gets, &mut posts] {
             found.sort();
             found.dedup();
@@ -3219,10 +3004,6 @@ mod json_answers {
     }
 
     const NOT_READ: &[(&str, &str)] = &[
-        (
-            "/api/stream",
-            "runs until the server stops; `prw events --follow` is its word",
-        ),
         (
             "/api/map/diagram",
             "a picture of the map; `/api/map` holds its facts",

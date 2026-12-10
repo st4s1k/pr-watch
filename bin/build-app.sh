@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the desktop app (the egui window of ticket-workflow, crates/window; no Xcode project, no Swift) and, for a release, its DMG.
+# Builds the desktop app (the egui window of pr-watch-app, crates/app + crates/window; no Xcode project, no Swift) and, for a release, its DMG.
 #   bin/build-app.sh [--version vX.Y.Z] [--out DIR] [--arch "arm64 x86_64"] [--no-dmg]
 #       the app of a release: <out>/PR Watch.app (out: dist/ by default). Its program, Contents/MacOS/PR Watch, is
-#       ticket-workflow itself: started with no word it runs `ticket-workflow window --app`. The app also carries
+#       pr-watch-app: started with no word it runs the single-process app. The app also carries
 #       pr-watch, ticket-workflow and the session host (bin/pr-watch, bin/ticket-workflow and bin/pr-watch-session) and the
 #       files they read (dashboard, skills-prw, ...; no Python and no shell script) in Contents/Resources/pr-watch, its
 #       version in the VERSION file there and the repo it takes updates from (host/owner/repo) in UPSTREAM. Then
@@ -15,9 +15,9 @@
 #   bin/build-app.sh --link <path>.app
 #       the app of this git checkout: it runs the checkout's own files with its config
 #       (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG. The checkout's tools and session host
-#       are built here with cargo into its bin/ (signed ad hoc); the app's first start runs `ticket-workflow install --switch`
-#       once, as every serve does. The old app is swapped out only once the new one is built. The programs carry
-#       the release they were built from; the app's serve runs this again when the checkout has another one.
+#       are built here with cargo into its bin/ (signed ad hoc); the app's first start runs switch/old-files cleanup
+#       once. The old app is swapped out only once the new one is built. The programs carry
+#       the release they were built from; the app's updater runs this again when the checkout has another one.
 #   bin/build-app.sh --list
 #       the files a release app carries from this copy, one a line, and nothing is built.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
@@ -67,20 +67,23 @@ release_files() {
 }
 if [ $LIST = 1 ]; then release_files | tr '\0' '\n'; exit 0; fi
 
-# pr-watch, ticket-workflow and the session host for each CPU in $1 (a list), as one file each in $2: cargo, then lipo for both
+# pr-watch-app, pr-watch, ticket-workflow and the session host for each CPU in $1 (a list), as one file each in $2: cargo, then lipo for both
 build_prw() {
-  local archs=$1 into=$2 cargo triple name program
+  local archs=$1 into=$2 cargo triple name
   cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
   [ -x "$cargo" ] || fail "no cargo: install Rust from https://rustup.rs"
-  for name in pr-watch ticket-workflow pr-watch-session; do
+  for arch in $archs; do
+    case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
+    local dev_flags=()
+    [ $DEV = 0 ] || dev_flags=(--features dev)
+    PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host ${dev_flags[@]+"${dev_flags[@]}"} --target "$triple" \
+      --manifest-path "$REPO_DIR/Cargo.toml" \
+      || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
+  done
+  for name in pr-watch-app pr-watch ticket-workflow pr-watch-session; do
     local built=()
     for arch in $archs; do
       case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
-      local feat=()
-      [ $DEV = 0 ] || feat=(--features dev)
-      PRW_BUILT_FOR="$BUILT_FOR" CARGO_TARGET_DIR="$REPO_DIR/target" "$cargo" build --release --locked -p pr-watch -p ticket-workflow -p prw-host ${feat[@]+"${feat[@]}"} --target "$triple" \
-        --manifest-path "$REPO_DIR/Cargo.toml" \
-        || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
       built+=("$REPO_DIR/target/$triple/release/$name")
       if [ $DEV = 0 ] && { [ "$name" = pr-watch ] || [ "$name" = ticket-workflow ]; } && [ -d "$REPO_DIR/target/$triple/release/$name.dSYM" ]; then
         mkdir -p "$into/dSYM-$name/$arch" && ditto "$REPO_DIR/target/$triple/release/$name.dSYM" "$into/dSYM-$name/$arch/$name.dSYM"
@@ -114,10 +117,9 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # them in the app (an app has no Rust to build them with); a checkout's app runs the ones in the checkout's bin/ (this Mac's CPU).
 build_prw "$ARCHS" "$WORK"
 
-# 1b. The app's own program is ticket-workflow too: the egui window. Started by the system with no word it runs `ticket-workflow window --app`
-# (crates/ticket-workflow/src/main.rs, by its name). It must be a file of its own in Contents/MacOS: the system knows the app, and its
-# notifications, by the program in the bundle.
-cp "$WORK/ticket-workflow" "$APP/Contents/MacOS/$EXECUTABLE"
+# 1b. The app's own program is pr-watch-app: the one-process app with the egui window and background loops.
+# Started by the system with no word it runs `window --app` (crates/app/src/runner.rs, by its name).
+cp "$WORK/pr-watch-app" "$APP/Contents/MacOS/$EXECUTABLE"
 
 # 2. Info.plist; the app of a checkout names the checkout and its config for the program the system starts (LSEnvironment)
 sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__EXECUTABLE__|$EXECUTABLE|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
@@ -132,8 +134,8 @@ if [ -n "$LINK" ]; then
 fi
 plutil -lint -s "$APP/Contents/Info.plist"
 
-# 3. The icon: ticket-workflow draws the .icns from the bundled SVG
-"$WORK/ticket-workflow" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "ticket-workflow could not draw the app icon"
+# 3. The icon: pr-watch-app draws the .icns from the bundled SVG
+"$WORK/pr-watch-app" window icon "$APP/Contents/Resources/AppIcon.icns" || fail "pr-watch-app could not draw the app icon"
 
 # 4. A release carries a copy of the files the tools read (release_files), pr-watch, ticket-workflow and the session host
 if [ -z "$LINK" ]; then
@@ -143,6 +145,7 @@ if [ -z "$LINK" ]; then
   install -m 755 "$WORK/pr-watch" "$RES/bin/pr-watch"
   install -m 755 "$WORK/ticket-workflow" "$RES/bin/ticket-workflow"
   install -m 755 "$WORK/pr-watch-session" "$RES/bin/pr-watch-session"
+  ln -sf ticket-workflow "$RES/bin/prw"                     # one release: sessions started before the split call bin/prw
   echo "$VERSION" > "$RES/VERSION"
   UPSTREAM=${PR_WATCH_UPSTREAM:-}
   if [ -z "$UPSTREAM" ]; then          # host/owner/repo of the origin remote: git@host:owner/repo(.git) or https://host/owner/repo(.git)
@@ -156,6 +159,7 @@ else                                                   # a checkout: tools and t
   install -m 755 "$WORK/pr-watch" "$REPO_DIR/bin/pr-watch"
   install -m 755 "$WORK/ticket-workflow" "$REPO_DIR/bin/ticket-workflow"
   install -m 755 "$WORK/pr-watch-session" "$REPO_DIR/bin/pr-watch-session"
+  ln -sf ticket-workflow "$REPO_DIR/bin/prw"
 fi
 
 # 5. Signed: Developer ID with the hardened runtime, or ad hoc; the tools and the host first, then the app that seals them

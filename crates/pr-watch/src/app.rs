@@ -1,16 +1,18 @@
-use prw_action::action::{Action, Fix, Merge, Word};
+use prw_action::action::{Action, Fix, Merge};
 use prw_action::wire::{self, Args};
 use prw_cli::adapters::Adapters;
 use prw_cli::after::MergeAfterWord;
 use prw_cli::event::EventWord;
+use prw_cli::help::Help;
 use prw_cli::jira::JiraReads;
 use prw_cli::read::SharedRead;
 use prw_cli::report::ReportWord;
+use prw_cli::review::ReviewWords;
 use prw_cli::settings::SharedSettings;
 use prw_cli::waiting::WaitingWord;
 use prw_core::config::Settings;
 use prw_pr::engine::Ctx;
-use prw_reviews::{PassParts, PassWord, QueueParts, QueueWord, Reported, ReviewPass, SessionWords};
+use prw_reviews::{ReviewPass, SessionWords};
 use prw_store::registry::Registry;
 use prw_store::store::{self, Db, Store};
 use prw_store::Role;
@@ -20,7 +22,7 @@ use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
-use crate::help::Help;
+use crate::help::OwnWords;
 
 pub struct ReviewApp {
     state_dir: StateDir,
@@ -44,6 +46,14 @@ impl ReviewApp {
 
     fn open(&self) -> Result<Db, Failure> {
         Store::open_cli(&self.state_dir, Role::PrWatch).map_err(usage)
+    }
+
+    fn reviews<'a>(&'a self, args: &'a Args) -> ReviewWords<'a> {
+        ReviewWords {
+            state_dir: &self.state_dir,
+            adapters: &self.adapters,
+            args,
+        }
     }
 
     fn session() -> String {
@@ -71,59 +81,47 @@ impl ReviewApp {
 
     pub fn run(self, args: &Args) -> Reply {
         let words = args.words();
+        let help = Help {
+            list: &OwnWords::LIST,
+            words: &words,
+        };
         if args.has("--help") || matches!(words.as_slice(), ["help" | "-h"]) {
-            return Help { words: &words }.answer();
+            return help.answer();
         }
-        let allowed = words
-            .first()
-            .and_then(|first| Word::parse(first))
-            .is_some_and(Help::allows);
-        if !allowed {
-            return Err(Help { words: &words }.refused());
+        if !words.first().is_some_and(|first| help.known(first)) {
+            return Err(help.refused());
         }
         match Action::parse(&words, args) {
             Some(action) => self.act(&words, args, action),
-            None => Err(Help { words: &words }.refused()),
+            None => Err(help.refused()),
         }
     }
 
     fn act(self, words: &[&str], args: &Args, action: Action) -> Reply {
         let state_dir = &self.state_dir;
         let adapters = &self.adapters;
-        let refused_unknown = || usage(Help { words }.unknown());
+        let refused_unknown = || {
+            usage(
+                Help {
+                    list: &OwnWords::LIST,
+                    words,
+                }
+                .unknown(),
+            )
+        };
         match action {
             Action::Version => Ok(Self::version(args)),
             Action::ReviewQueue(said) => {
                 let mut conn = self.open()?;
                 let settings = Settings::of(state_dir);
                 let mut ctx = Ctx::new(&mut conn, &self.registry, state_dir, &settings);
-                QueueWord::of(QueueParts {
-                    state_dir,
-                    sessions: adapters.sessions(),
-                    programs: adapters.programs(),
-                    claude: adapters.claude(),
-                    notifier: adapters.notifier(),
-                    host: adapters.host(),
-                    git: adapters.git(),
-                })
-                .run(&mut ctx, said)
+                self.reviews(args).queue(&mut ctx, said)
             }
             Action::Review(said) => {
                 let mut conn = self.open()?;
                 let settings = Settings::of(state_dir);
                 let mut ctx = Ctx::new(&mut conn, &self.registry, state_dir, &settings);
-                PassWord::of(
-                    PassParts {
-                        state_dir,
-                        sessions: adapters.sessions(),
-                        programs: adapters.programs(),
-                        host: adapters.host_or(),
-                        git: adapters.git_or(),
-                        board: adapters.board(),
-                    },
-                    args,
-                )
-                .run(&mut ctx, said)
+                self.reviews(args).pass(&mut ctx, said)
             }
             Action::Fix(said) => match said? {
                 Fix::Waiting(pr) => {
@@ -163,14 +161,12 @@ impl ReviewApp {
                     Err(refused_unknown())
                 }
             },
-            Action::Report { text, number } => ReportWord { state_dir, args }.run(
-                text,
-                number,
-                || self.open().ok(),
-                |conn, session, id, said| {
-                    Reported::of(state_dir, adapters.sessions()).told(conn, session, id, said);
-                },
-            ),
+            Action::Report { text, number } => ReportWord {
+                state_dir,
+                adapters,
+                args,
+            }
+            .run(text, number),
             Action::Config(key) => SharedSettings {
                 state_dir,
                 adapters,

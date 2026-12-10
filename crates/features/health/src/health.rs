@@ -243,6 +243,12 @@ impl Health {
         }
         found
     }
+
+    pub fn clear_cache() {
+        if let Ok(mut last) = LAST.lock() {
+            *last = None;
+        }
+    }
 }
 
 static LAST: Mutex<Option<Value>> = Mutex::new(None);

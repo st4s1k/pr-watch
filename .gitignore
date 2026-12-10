@@ -12,6 +12,8 @@ config.json.bak
 *.bak
 dist/
 /bin/prw
+/bin/pr-watch
+/bin/ticket-workflow
 /bin/pr-watch-session
 /target/
 # A build folder the disk sweep is deleting, or could not delete (prw-dev run target-sweep): never uncommitted work.

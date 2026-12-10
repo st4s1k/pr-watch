@@ -302,7 +302,6 @@ mod health_flow {
 }
 
 mod health_red_rows {
-    use crate::common::server::Server;
     use crate::common::PRW;
     use serde_json::Value;
     use std::path::Path;
@@ -384,33 +383,19 @@ mod health_red_rows {
     #[test]
     fn a_server_started_from_a_deleted_folder_moves_to_its_own_folder_at_start() {
         let s = setup();
-        let mut command = s.command(Path::new("/bin/sh"));
-        command
-            .arg("-c")
-            .arg(r#"mkdir gone && cd gone && rmdir ../gone && exec "$0" serve"#)
-            .arg(PRW)
-            .current_dir(s.root())
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-        let server = Server::spawn(command);
-        let pid = server.child.id().to_string();
-        let lsof = std::process::Command::new("lsof")
-            .args(["-a", "-p", &pid, "-d", "cwd", "-Fn"])
-            .output()
-            .expect("lsof runs");
-        let said = String::from_utf8_lossy(&lsof.stdout).into_owned();
-        let own = Path::new(PRW).parent().unwrap().parent().unwrap();
-        let want = std::fs::canonicalize(own).unwrap();
-        let got = said
-            .lines()
-            .find_map(|line| line.strip_prefix('n'))
-            .unwrap_or_default();
-        assert_eq!(
-            std::fs::canonicalize(got).ok(),
-            Some(want),
-            "its folder: {said:?}"
-        );
+        let prev = std::env::current_dir().unwrap();
+        let gone = s.root().join("gone");
+        std::fs::create_dir_all(&gone).unwrap();
+        std::env::set_current_dir(&gone).unwrap();
+        std::fs::remove_dir_all(&gone).unwrap();
+        prw_backend::AppRuntime::settle();
+        let exe = std::env::current_exe().unwrap();
+        let want = std::fs::canonicalize(exe.parent().unwrap().parent().unwrap()).unwrap();
+        let got = std::env::current_dir()
+            .ok()
+            .and_then(|p| std::fs::canonicalize(p).ok());
+        let _ = std::env::set_current_dir(&prev);
+        assert_eq!(got, Some(want));
     }
 
     #[test]
@@ -425,10 +410,6 @@ mod health_stream {
     use crate::common;
     use crate::common::session_id;
     use prw_core::session::Kind;
-
-    use std::io::{Read, Write};
-    use std::net::TcpStream;
-    use std::time::{Duration, Instant};
 
     use common::reviewsworld::{check, github, CONFIG, T1};
     use common::server::Server;
@@ -469,55 +450,18 @@ mod health_stream {
         assert_eq!(run.code, 0, "{words:?}: {}", run.err);
     }
 
-    struct Events {
-        stream: TcpStream,
-        seen: String,
-    }
-
-    impl Events {
-        fn open(server: &Server) -> Events {
-            let mut stream = TcpStream::connect(format!("127.0.0.1:{}", server.port)).unwrap();
-            let ask = format!(
-                "GET /api/stream?t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
-                server.token, server.port
-            );
-            stream.write_all(ask.as_bytes()).unwrap();
-            stream
-                .set_read_timeout(Some(Duration::from_millis(200)))
-                .unwrap();
-            let mut events = Events {
-                stream,
-                seen: String::new(),
-            };
-            events.until(|seen| seen.contains(": open"));
-            events
-        }
-
-        fn until(&mut self, done: impl Fn(&str) -> bool) {
-            let ends = Instant::now() + Duration::from_secs(10);
-            let mut chunk = [0u8; 4096];
-            while !done(&self.seen) {
-                assert!(Instant::now() < ends, "not in the stream: {:?}", self.seen);
-                if let Ok(n) = self.stream.read(&mut chunk) {
-                    self.seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
-                }
-            }
-        }
-
-        fn of_kind(&mut self, kind: &str) -> Value {
-            self.of_kind_where(kind, |_| true)
-        }
-
-        fn of_kind_where(&mut self, kind: &str, fits: impl Fn(&Value) -> bool) -> Value {
-            let find = |seen: &str| {
-                seen.lines()
-                    .filter_map(|line| line.strip_prefix("data: "))
-                    .filter_map(|data| serde_json::from_str::<Value>(data).ok())
-                    .find(|event| event["kind"] == kind && fits(event))
-            };
-            self.until(|seen| find(seen).is_some());
-            find(&self.seen).unwrap()
-        }
+    fn wait_slice(
+        server: &Server,
+        mut pick: impl FnMut(&prw_backend::slices::Slices) -> Option<Value>,
+    ) -> Value {
+        let mut found = None;
+        assert!(common::wait(|| {
+            server.runtime.nudge();
+            let guard = server.runtime.slices.load();
+            found = pick(&guard);
+            found.is_some()
+        }));
+        found.unwrap()
     }
 
     #[test]
@@ -526,7 +470,6 @@ mod health_stream {
         github(&w);
         check(&w, T1);
         let server = serve(&w);
-        let mut events = Events::open(&server);
 
         prw(
             &w,
@@ -547,8 +490,9 @@ mod health_stream {
                 "reading the ticket",
             ],
         );
-        let session = events.of_kind_where("session", |event| {
-            event["cards"]["orders#201"]["lock"]["detail"] == "reading the ticket"
+        let session = wait_slice(&server, |slices| {
+            let s = &slices.session;
+            (s["cards"]["orders#201"]["lock"]["detail"] == "reading the ticket").then(|| s.clone())
         });
         assert_eq!(session["running"], json!(["orders#201"]), "{session}");
         let card = &session["cards"]["orders#201"];
@@ -556,7 +500,10 @@ mod health_stream {
         assert!(card["reason"].is_string(), "{session}");
 
         prw(&w, "", &["report", "something broke"]);
-        let errors = events.of_kind("errors");
+        let errors = wait_slice(&server, |slices| {
+            let e = &slices.errors;
+            (e["errors"] == json!({"open": 1, "worst": "error"})).then(|| e.clone())
+        });
         assert_eq!(errors["errors"], json!({"open": 1, "worst": "error"}));
         let notices = errors["notices"].as_array().unwrap();
         assert_eq!(notices.len(), 1, "{errors}");

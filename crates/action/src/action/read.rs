@@ -1,5 +1,6 @@
 use super::Parsed;
 use crate::wire::Args;
+use prw_types::binary::Binary;
 use prw_types::failure::usage;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -139,7 +140,7 @@ pub enum Refs<'a> {
     },
 }
 
-pub const REFS_USAGE: &str = "usage: prw read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
+pub const REFS_USAGE: &str = "usage: {bin} read refs sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>] [-- <path>...] | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]";
 
 const GREP_VALUED: [&str; 8] = [
     "-A",
@@ -218,7 +219,7 @@ pub(super) fn refs<'a>(rest: &'a [&'a str]) -> Parsed<Refs<'a>> {
             path,
             lines: Some(lines),
         },
-        _ => return Err(usage(REFS_USAGE)),
+        _ => return Err(usage(Binary::said(REFS_USAGE))),
     })
 }
 

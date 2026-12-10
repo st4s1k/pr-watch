@@ -21,7 +21,9 @@ impl StateWords<'_> {
         let registry = self.app.registry();
         match said? {
             State::Move { tbl, key, event } => {
-                let by = args.flag("--by").ok_or_else(|| usage(State::MOVE))?;
+                let by = args
+                    .flag("--by")
+                    .ok_or_else(|| usage(prw_types::binary::Binary::said(State::MOVE)))?;
                 let version = args
                     .flag("--version")
                     .map(|v| v.parse::<i64>().map_err(|_| usage("--version is a number")))

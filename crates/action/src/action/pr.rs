@@ -1,5 +1,6 @@
 use super::{not_how, Word};
 use crate::wire::Args;
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 
@@ -68,9 +69,9 @@ pub enum ReviewQueue<'a> {
     Order(&'a [&'a str]),
 }
 
-pub(super) const FIX_WORDS: &str = "see prw guard words fix";
-pub(super) const CONFLICT_WORDS: &str = "see prw guard words conflict";
-pub(super) const QUEUE_WORDS: &str = "prw review-now|review-mine <repo> <pr> [--auto], prw mine-review-on|mine-review-off, prw review-stop <repo> <pr>, prw queue-order [<repo>#<pr> ... | --auto]";
+pub(super) const FIX_WORDS: &str = "see {bin} guard words fix";
+pub(super) const CONFLICT_WORDS: &str = "see {bin} guard words conflict";
+pub(super) const QUEUE_WORDS: &str = "{bin} review-now|review-mine <repo> <pr> [--auto], {bin} mine-review-on|mine-review-off, {bin} review-stop <repo> <pr>, {bin} queue-order [<repo>#<pr> ... | --auto]";
 
 pub(super) fn fix<'a>(
     word: Word,
@@ -78,7 +79,10 @@ pub(super) fn fix<'a>(
     shape: impl FnOnce(PrKey, &'a [&'a str]) -> Option<Fix<'a>>,
 ) -> Parsed<Fix<'a>> {
     let [repo, number, rest @ ..] = rest else {
-        return Err(usage(format!("usage: prw {word} <repo> <pr> ...")));
+        return Err(usage(format!(
+            "usage: {} {word} <repo> <pr> ...",
+            Binary::name()
+        )));
     };
     let pr = PrKey::said(repo, number)?;
     shape(pr, rest).ok_or_else(|| not_how(word, FIX_WORDS))
@@ -87,7 +91,9 @@ pub(super) fn fix<'a>(
 pub(super) fn resolve<'a>(rest: &'a [&'a str]) -> Parsed<Fix<'a>> {
     match rest {
         [repo, thread] => Ok(Fix::Resolve { repo, thread }),
-        _ => Err(usage("usage: prw resolve <repo> <thread id>")),
+        _ => Err(usage(Binary::said(
+            "usage: {bin} resolve <repo> <thread id>",
+        ))),
     }
 }
 
@@ -121,9 +127,9 @@ pub(super) fn doing<'a>(rest: &'a [&'a str], args: &Args) -> Parsed<&'a str> {
         _ => "",
     };
     if text.is_empty() && !clear {
-        return Err(usage(
-            "usage: prw now <repo> <pr> \"<doing>\" [--waits <what> --on <who>] | --clear",
-        ));
+        return Err(usage(Binary::said(
+            "usage: {bin} now <repo> <pr> \"<doing>\" [--waits <what> --on <who>] | --clear",
+        )));
     }
     Ok(text)
 }

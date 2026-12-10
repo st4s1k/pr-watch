@@ -1,5 +1,6 @@
 use prw_action::action::{CardTalk, ChatPost, Parsed, Read, TicketDraft, Word, REFS_USAGE};
 use prw_action::wire::Args;
+use prw_backend::cardsources::CardSources;
 use prw_chat::card_words::CardWords;
 use prw_chat::words::{ChatWord, Flags};
 use prw_cli::read::SharedRead;
@@ -7,7 +8,6 @@ use prw_reads::addresses::Address;
 use prw_reads::cardtext::CardText;
 use prw_reads::jira::JiraRead;
 use prw_reviews::SessionWords;
-use prw_serve::cardsources::CardSources;
 use prw_sessions::history::History;
 use prw_sessions::record::Record;
 use prw_types::clock;
@@ -15,9 +15,9 @@ use prw_types::failure::{usage, Reply};
 use prw_types::prkey::PrKey;
 
 use crate::app::App;
-use crate::help::KIND_VAR;
+use prw_cli::help::KIND_VAR;
 
-const REFS_FORMS: &str = REFS_USAGE.split_at("usage: prw read ".len()).1;
+const REFS_FORMS: &str = REFS_USAGE.split_at("usage: {bin} read ".len()).1;
 
 const READS: [(&str, &str); 13] = [
     ("list", "list"),
@@ -134,7 +134,14 @@ impl ChatWords<'_> {
     }
 
     fn address(&self, at: &str) -> Reply {
-        Address(at).read(|path| prw_serve::Serve::of(self.app.state_dir()).read(path))
+        Address(at).read(|path| {
+            prw_backend::ReadPath::read(
+                self.app.state_dir(),
+                self.app.adapters(),
+                self.app.registry(),
+                path,
+            )
+        })
     }
 
     fn history(&self, id: &str, last: Option<usize>) -> Reply {
@@ -190,9 +197,10 @@ impl ChatWords<'_> {
             }
             .board(words),
             Read::Session { id, last } => self.history(id, last),
-            Read::Card(target) => {
-                CardText::of(&CardSources::of(state_dir, adapters)).text(target, clock::now())
-            }
+            Read::Card(target) => CardText::of(
+                &CardSources::of(state_dir, adapters).with_registry(self.app.registry()),
+            )
+            .text(target, clock::now()),
             Read::Pr { .. }
             | Read::PrDiff { .. }
             | Read::PrRange { .. }

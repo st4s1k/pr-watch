@@ -13,7 +13,7 @@ use common::{World, PRW};
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-const NOT_YET: &str = "not built into this prw yet";
+const NOT_YET: &str = "not built into this app yet";
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -44,7 +44,13 @@ fn tokens(text: &str) -> (BTreeSet<String>, BTreeSet<String>) {
         }
         match rest.strip_prefix("/api/action ") {
             Some(word) => words.insert(word.trim().to_string()),
-            None => addresses.insert(rest.trim().to_string()),
+            None => addresses.insert(
+                rest.split_whitespace()
+                    .next()
+                    .unwrap_or(rest)
+                    .trim()
+                    .to_string(),
+            ),
         };
     }
     (addresses, words)
@@ -82,7 +88,7 @@ fn prw_serve_answers_every_listed_control() {
             lacking.push(format!("action {word}"));
         }
     }
-    assert!(lacking.is_empty(), "prw serve lacks: {lacking:#?}");
+    assert!(lacking.is_empty(), "the app lacks: {lacking:#?}");
 }
 
 const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}],
@@ -207,11 +213,15 @@ fn the_word_refuses_as_send_does() {
     assert_eq!(word.code, 1, "{}", word.out);
     assert_eq!(
         word.err.trim(),
-        format!("prw: {}", button["message"].as_str().unwrap())
+        format!("ticket-workflow: {}", button["message"].as_str().unwrap())
     );
     let all = s.prw(&["press"]);
     assert_eq!(all.code, 2);
-    assert!(all.err.contains("prw press rebase-now"), "{}", all.err);
+    assert!(
+        all.err.contains("ticket-workflow press rebase-now"),
+        "{}",
+        all.err
+    );
 }
 
 #[test]

@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
@@ -25,7 +26,10 @@ impl Archive<'_> {
         let mut found = archive.by_name(entry).map_err(|why| match why {
             ZipError::FileNotFound => fail(
                 1,
-                format!("no {entry} in {shown}; its list: prw libfile <path>"),
+                format!(
+                    "no {entry} in {shown}; its list: {} libfile <path>",
+                    Binary::name()
+                ),
             ),
             other => unreadable(&other),
         })?;

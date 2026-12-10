@@ -51,13 +51,13 @@ mod read_repo_name {
         let review = said("review");
         assert!(refused(&review), "{}", review.err);
         assert!(
-            review.err.contains("`prw read log <repo>`"),
+            review.err.contains("`pr-watch read log <repo>`"),
             "{}",
             review.err
         );
         let fix = said("fix");
         assert!(refused(&fix), "{}", fix.err);
-        assert!(!fix.err.contains("prw read log"), "{}", fix.err);
+        assert!(!fix.err.contains("read log"), "{}", fix.err);
     }
 }
 
@@ -98,7 +98,7 @@ mod read_usage {
         for read in ["refs", "code <repo>", "pr <repo>", "prs", "log <repo>"] {
             assert!(line.contains(read), "{read} is missing: {line}");
         }
-        for other in ["list", "<address>", "ticket", "board", "session <id>"] {
+        for other in ["list", "<address>", "ticket <KEY>", "board", "session <id>"] {
             assert!(!line.contains(other), "{other} is not a review's: {line}");
         }
     }
@@ -134,7 +134,7 @@ mod read_usage {
         let s = Sandbox::new(PRW);
         let line = usage(&s, session_id(Kind::Fix, "", "orders", "190"), "fix");
         assert!(
-            line.contains("usage: prw read refs sync | refs status | refs ls <repo> [<dir>] | refs show <repo> <path> | refs grep"),
+            line.contains("usage: ticket-workflow read refs sync | refs status | refs ls <repo> [<dir>] | refs show <repo> <path> | refs grep"),
             "{line}"
         );
         assert!(
@@ -425,6 +425,10 @@ mod read_session {
         }
         let run = s.prw(&["read", "session", "no-such-one"]);
         assert_eq!(run.code, 2, "{}", run.out);
-        assert!(run.err.contains("prw sessions --all"), "{}", run.err);
+        assert!(
+            run.err.contains("ticket-workflow sessions --all"),
+            "{}",
+            run.err
+        );
     }
 }

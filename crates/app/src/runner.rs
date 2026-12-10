@@ -1,0 +1,216 @@
+use std::path::Path;
+use std::process::ExitCode;
+use std::sync::mpsc::channel;
+use std::sync::Arc;
+
+use prw_action::action::{Action, Word};
+use prw_action::wire::{finish, Args};
+use prw_backend::AppRuntime;
+use prw_cli::adapters::Adapters;
+use prw_cli::front::Front;
+use prw_core::here::Here;
+use prw_core::log::{self, Logs};
+use prw_core::spans::Spans;
+use prw_store::applock::AppLock;
+use prw_store::asks::{Ask, Asks};
+use prw_store::store::Store;
+use prw_store::Role;
+use prw_switch::{OldFiles, Switch};
+use prw_types::clock;
+#[cfg(target_os = "macos")]
+use prw_types::failure::refused;
+use prw_types::failure::{usage, Reply};
+use prw_types::statedir::StateDir;
+use prw_types::window;
+use prw_window::appstart::AppStart;
+use prw_window::banner::Banner;
+use prw_window::icon::AppIcon;
+#[cfg(target_os = "macos")]
+use prw_window::notifier::{Notifier, Posted};
+use prw_window::refusal::Refusal;
+use prw_window::window::Window;
+use serde_json::json;
+
+use crate::appshell::AppAround;
+use crate::backend::BackendPrw;
+use crate::parts::AppParts;
+
+pub struct Runner;
+
+impl Runner {
+    pub fn main() -> ExitCode {
+        Adapters::init_notices();
+        let mut args = std::env::args_os();
+        let program = args.next();
+        let raw = Self::as_the_app(
+            program.as_deref(),
+            args.map(|arg| arg.to_string_lossy().into_owned()).collect(),
+        );
+        if let Some(code) = Front::early(&raw) {
+            return code;
+        }
+        finish(Self::run(&raw))
+    }
+
+    pub fn as_the_app(program: Option<&std::ffi::OsStr>, raw: Vec<String>) -> Vec<String> {
+        let own = program
+            .and_then(|program| Path::new(program).file_name())
+            .is_some_and(|name| {
+                #[cfg(feature = "dev")]
+                {
+                    name == "PR Watch" || name == "PR Watch (Dev)" || name == "pr-watch-app"
+                }
+                #[cfg(not(feature = "dev"))]
+                {
+                    name == "PR Watch" || name == "pr-watch-app"
+                }
+            });
+        if !own || raw.first().and_then(|first| Word::parse(first)).is_some() {
+            return raw;
+        }
+        ["window".to_string(), "--app".to_string()]
+            .into_iter()
+            .chain(raw.into_iter().filter(|arg| !arg.starts_with("-psn_")))
+            .collect()
+    }
+
+    fn run(raw: &[String]) -> Reply {
+        let args = Args::parse(raw)?;
+        let words = args.words();
+        match Action::parse(&words, &args) {
+            Some(Action::WindowNotify(json)) => Self::notify(json),
+            Some(Action::WindowIcon { path, size }) => Self::icon(path, size),
+            Some(Action::Window { relaunched, .. }) => {
+                let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+                Self::open(&state_dir, relaunched)
+            }
+            _ => Err(usage(
+                "usage: pr-watch-app [window [--app] [--relaunched shown|hidden] | window notify <json> | window icon <path> [--size <n>]]",
+            )),
+        }
+    }
+
+    pub fn notify(json: &str) -> Reply {
+        let banner = Banner::parse(json)
+            .map_err(|why| usage(format!("the notification is not read: {why}")))?;
+        Self::post(&banner)
+    }
+
+    #[cfg(target_os = "macos")]
+    fn post(banner: &Banner) -> Reply {
+        match Notifier::post(banner) {
+            Posted::Done => Ok(String::new()),
+            other => Err(refused(other.said())),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn post(_banner: &Banner) -> Reply {
+        Err(usage("notifications are posted by the Mac app only"))
+    }
+
+    pub fn icon(path: &str, size: Option<u32>) -> Reply {
+        AppIcon::write_file(Path::new(path), size)
+            .map_err(|failed| usage(format!("the app icon could not be written: {failed}")))?;
+        Ok(String::new())
+    }
+
+    fn install_panic_hook(state_dir: StateDir) {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let said = format!("app: panicked: {info}");
+            log::action(&said);
+            prw_errors::Report::new("app", "error", &said).send(&state_dir);
+            previous(info);
+        }));
+    }
+
+    pub fn enqueue_show_window(state_dir: &StateDir) -> Result<(), prw_types::failure::Failure> {
+        let db = Store::open_cli(state_dir, Role::App).map_err(usage)?;
+        Asks::on(&db).enqueue(Ask::ShowWindow, &json!({}), &clock::stamp(clock::now()))?;
+        Ok(())
+    }
+
+    fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
+        Store::set_process_role(Role::App);
+        let Some(lock) = AppLock::acquire(state_dir, relaunched.is_some())? else {
+            if relaunched != Some(window::Window::Hidden) {
+                Self::enqueue_show_window(state_dir)?;
+            }
+            return Ok(String::new());
+        };
+        Spans::over_budget_to(prw_errors::Report::over_budget);
+        Logs::new(state_dir).init();
+        prw_errors::Report::release_from(Adapters::running_version);
+        Self::install_panic_hook(state_dir.clone());
+
+        let here = Here::find().map_err(|why| usage(why.to_string()))?;
+        let parts: Arc<dyn prw_backend::BackendParts> = AppParts::new(state_dir);
+        let program = std::env::current_exe().map_err(|why| usage(why.to_string()))?;
+        let bundle = AppAround::bundle_of(&program);
+        let refusal = Refusal::of(
+            bundle.as_deref().unwrap_or(&program),
+            &here.dir.join("bin/pr-watch"),
+            &here.dir.join("bin/ticket-workflow"),
+        );
+
+        let registry = prw_backend::Checker::full_registry(&parts);
+        Switch::new(state_dir, &registry, parts.programs(), parts.git()).on_start();
+
+        let tokio = Arc::new(
+            tokio::runtime::Builder::new_multi_thread()
+                .enable_all()
+                .build()
+                .map_err(|why| usage(format!("no runtime: {why}")))?,
+        );
+        let (show_tx, show_rx) = channel();
+        let (quit_tx, quit_rx) = channel();
+        let runtime = tokio.block_on(AppRuntime::start(
+            state_dir.clone(),
+            Arc::clone(&parts),
+            lock,
+            Some(show_tx),
+            Some(quit_tx),
+        ))?;
+
+        let old_dir = state_dir.clone();
+        let old_parts = Arc::clone(&parts);
+        tokio.spawn(async move {
+            let _ = tokio::task::spawn_blocking(move || {
+                OldFiles::new(&old_dir, old_parts.programs(), old_parts.git()).on_listen();
+            })
+            .await;
+        });
+
+        let around = AppAround::new(
+            state_dir.clone(),
+            &program,
+            here.app.as_deref(),
+            Arc::clone(&tokio),
+            Arc::clone(&runtime),
+        );
+        let start = AppStart {
+            around: Box::new(around),
+            refusal,
+            relaunched: relaunched.map(|w| w == window::Window::Shown),
+            state_dir: state_dir.to_path_buf(),
+            program,
+            checkout: here.app.is_none(),
+            show_window: Some(show_rx),
+            quit_window: Some(quit_rx),
+        };
+        let open_rt = Arc::clone(&runtime);
+        let outcome = Window::open(
+            state_dir.window_layout(),
+            |wake| Box::new(BackendPrw::new(open_rt, wake)),
+            Some(start),
+        );
+        tokio.block_on(runtime.shutdown());
+        outcome.map_err(|failed| usage(format!("the window did not open: {failed}")))?;
+        Ok(String::new())
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/runner.rs"]
+mod tests;

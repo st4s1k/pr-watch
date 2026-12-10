@@ -141,7 +141,7 @@ impl Words<'_> {
 
     pub fn open_log(&self, name: &str) -> Reply {
         if ![log::EVENTS, log::ACTIONS].contains(&name) {
-            return Err(usage("usage: prw logs open events|actions"));
+            return Err(usage("usage: ticket-workflow logs open events|actions"));
         }
         let file = self.app.state_dir().log(name);
         if let Some(folder) = file.parent() {

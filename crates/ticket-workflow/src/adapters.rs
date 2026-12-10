@@ -1,6 +1,7 @@
 use std::ops::Deref;
 use std::sync::Arc;
 
+use prw_backend::BackendParts;
 use prw_cli::adapters::Adapters;
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
@@ -10,7 +11,6 @@ use prw_core::programs::Programs;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
-use prw_serve::ServeParts;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -53,7 +53,7 @@ impl Deref for AppAdapters {
     }
 }
 
-impl ServeParts for AppAdapters {
+impl BackendParts for AppAdapters {
     fn git(&self) -> Option<&dyn Git> {
         Adapters::git(self)
     }

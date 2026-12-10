@@ -28,6 +28,7 @@ mod chartpress;
 mod check;
 mod checklog;
 mod checklogview;
+mod cicheck;
 mod cloudcheck;
 mod cloudcompare;
 mod cloudsession;

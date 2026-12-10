@@ -2,6 +2,7 @@
 
 use prw_dev::ship::cargo::{Cargo, Checks};
 use prw_dev::ship::checked::Checked;
+use prw_dev::ship::cicheck::CiOutcome;
 use prw_dev::ship::clock::Clock;
 use prw_dev::ship::covered::Covered;
 use prw_dev::ship::flight::Flight;
@@ -88,6 +89,8 @@ pub struct Kit {
     pub here_heads: Vec<String>,
     pub clash: Vec<String>,
     pub cloud_checked: Vec<String>,
+    pub ci_checks: Vec<CiOutcome>,
+    pub ci_calls: Vec<String>,
     pub no_ship_trees: Vec<String>,
 }
 
@@ -171,6 +174,8 @@ pub fn kit() -> Kit {
         here_heads: vec![],
         clash: vec![],
         cloud_checked: vec![],
+        ci_checks: vec![],
+        ci_calls: vec![],
         no_ship_trees: vec![],
     }
 }
@@ -402,6 +407,15 @@ impl Clock for Roles {
 impl Git for Roles {
     fn cloud_checked(&self, sha: &str) -> bool {
         self.borrow().cloud_checked.iter().any(|on| on == sha)
+    }
+    fn ci_check(&self, sha: &str) -> CiOutcome {
+        let mut w = self.borrow_mut();
+        w.ci_calls.push(sha.to_string());
+        if w.ci_checks.is_empty() {
+            CiOutcome::Unavailable(String::new())
+        } else {
+            w.ci_checks.remove(0)
+        }
     }
     fn ship_at(&self, sha: &str) -> bool {
         let mut w = self.borrow_mut();

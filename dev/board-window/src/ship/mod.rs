@@ -1,5 +1,7 @@
 pub mod cargo;
 pub mod checked;
+pub mod cicheck;
+pub mod ciworld;
 pub mod clash;
 pub mod clock;
 pub mod cloudcheck;

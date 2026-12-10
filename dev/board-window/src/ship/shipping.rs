@@ -1,5 +1,6 @@
 use super::cargo::{Cargo, Checks};
 use super::checked::Checked;
+use super::cicheck::CiOutcome;
 use super::clock::Clock;
 use super::covered::Covered;
 use super::each::Each;
@@ -8,7 +9,8 @@ use super::git::Git;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
 use super::park::Park;
-use super::push::{Broke, Push};
+use super::push::Broke;
+use super::push::Push;
 use super::queue::ShipQueue;
 use super::queueby::QueueBy;
 use super::release::ShipRelease;
@@ -129,15 +131,33 @@ impl<'a> Shipping<'a> {
                 "  {} passed its full check in the cloud: no cargo tests here",
                 short(sha)
             ));
-            if let Some(wrong) = self.short_check(sha)? {
-                return Ok(Some(wrong));
-            }
         } else {
-            let (bad, log) =
-                Cargo::check(self.w, self.clock, self.release, sha).ok_or(Shipped::Stopping)?;
-            if !bad.is_empty() {
-                let checks = Checks::of(&self.w.changed(sha));
-                return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+            let checks = Checks::of(&self.w.changed(sha));
+            if !checks.is_empty() && Cargo::cloud_covers(&checks) {
+                match self.git.ci_check(sha) {
+                    CiOutcome::Green { .. } => {
+                        self.release.say(&format!(
+                            "  {} passed Linux CI: no cargo tests here",
+                            short(sha)
+                        ));
+                    }
+                    CiOutcome::Red { bad, log } => {
+                        return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+                    }
+                    CiOutcome::Unavailable(_) => {
+                        let (bad, log) = Cargo::check(self.w, self.clock, self.release, sha)
+                            .ok_or(Shipped::Stopping)?;
+                        if !bad.is_empty() {
+                            return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+                        }
+                    }
+                }
+            } else {
+                let (bad, log) =
+                    Cargo::check(self.w, self.clock, self.release, sha).ok_or(Shipped::Stopping)?;
+                if !bad.is_empty() {
+                    return Ok(Some(Wrong::cargo_failing(sha, &bad, &log, &checks)));
+                }
             }
         }
         let missing = Covered::check(self.w, self.release, &lane.env, sha);
@@ -150,31 +170,6 @@ impl<'a> Shipping<'a> {
 
     fn cloud_covers(&self, sha: &str) -> bool {
         Cargo::cloud_covers(&Checks::of(&self.w.changed(sha)))
-    }
-
-    fn short_check(&self, sha: &str) -> Result<Option<Wrong>, Shipped> {
-        let checks = Checks::of(&self.w.changed(sha));
-        let build = short(sha);
-        self.git.fetch();
-        if !checks.frees() || !self.git.is_ancestor(MAIN, sha) {
-            return Ok(None);
-        }
-        if !self.git.ship_at(sha) {
-            self.release.say(&format!(
-                "  the ship folder could not be put at {build} for cargo: stopping"
-            ));
-            return Err(Shipped::Stopping);
-        }
-        match Push::free_checked(self.clock, self.release, sha, checks) {
-            Ok(()) => Ok(None),
-            Err(Some(broke)) => Ok(Some(Wrong::cargo_failing(
-                &broke.sha,
-                &broke.bad,
-                &broke.log,
-                &broke.checks,
-            ))),
-            Err(None) => Err(Shipped::Stopping),
-        }
     }
 
     fn onto_main(&self, sha: &str) -> Option<String> {
@@ -242,9 +237,7 @@ impl<'a> Shipping<'a> {
         let mut sha = sha.to_string();
         let mut seen = seen.map(str::to_string);
         let mut fixed: HashMap<&'static str, bool> = HashMap::new();
-        let mut cloud = !skip
-            && matches!(Lane::state_of(&lane.env), "bugs" | "refactor")
-            && self.git.cloud_checked(&sha);
+        let mut cloud = !skip && self.git.cloud_checked(&sha);
         loop {
             MacWait::hold_while(self.clock, self.release, &mut Hold::default());
             let checked = if std::mem::take(&mut skip) {

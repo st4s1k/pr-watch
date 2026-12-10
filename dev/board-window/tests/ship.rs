@@ -2065,34 +2065,30 @@ fn cloud_built(file: &str) -> Kit {
     w
 }
 
-fn runs_only_the_short_check(name: &str, file: &str) {
-    let mut w = cloud_built(file);
-    assert_eq!(
-        shipkit::ship(&mut w, &lane(name), SHA, TITLE),
-        Shipped::Shipped
-    );
-    assert_eq!(w.steps_of("cargo"), ["cargo free abc1234def"]);
-    assert_eq!(w.steps_of("ship at"), ["ship at abc1234def"]);
-    assert_eq!(w.steps_of("replay"), Vec::<&str>::new());
-    assert_eq!(w.steps_of("push"), ["push abc1234def"]);
-    assert!(
-        said(
-            &w,
-            "  abc1234 passed its full check in the cloud: no cargo tests here"
-        ),
-        "{:?}",
-        w.said
-    );
-}
-
 #[test]
-fn a_cloud_checked_bugs_build_skips_its_first_cargo_check() {
-    runs_only_the_short_check("bugs", RUST_FILE);
-}
-
-#[test]
-fn a_cloud_checked_refactor_build_skips_its_first_cargo_check() {
-    runs_only_the_short_check("refactor", RUST_FILE);
+fn a_cloud_checked_build_skips_cargo_and_takes_no_slot_across_all_lanes() {
+    for name in ["", "bugs", "refactor", "testfix", "tools"] {
+        for file in [RUST_FILE, "crates/ui/src/lib.rs"] {
+            let mut w = cloud_built(file);
+            assert_eq!(
+                shipkit::ship(&mut w, &lane(name), SHA, TITLE),
+                Shipped::Shipped,
+                "{name} {file}"
+            );
+            assert_eq!(w.steps_of("cargo"), Vec::<&str>::new(), "{name} {file}");
+            assert_eq!(w.steps_of("ship at"), Vec::<&str>::new(), "{name} {file}");
+            assert_eq!(w.steps_of("replay"), Vec::<&str>::new(), "{name} {file}");
+            assert_eq!(w.steps_of("push"), ["push abc1234def"], "{name} {file}");
+            assert!(
+                said(
+                    &w,
+                    "  abc1234 passed its full check in the cloud: no cargo tests here"
+                ),
+                "{name} {file}: {:?}",
+                w.said
+            );
+        }
+    }
 }
 
 #[test]
@@ -2103,18 +2099,9 @@ fn a_build_not_cloud_checked_runs_its_first_cargo_check() {
 }
 
 #[test]
-fn a_cloud_checked_build_in_another_lane_runs_its_first_cargo_check() {
-    for name in ["", "tools", "testfix"] {
-        let mut w = cloud_built(RUST_FILE);
-        shipkit::ship(&mut w, &lane(name), SHA, TITLE);
-        assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"], "{name}");
-    }
-}
-
-#[test]
 fn a_cloud_checked_build_still_replays_over_main_and_runs_the_free_check() {
     let mut w = cloud_built(RUST_FILE);
-    w.ancestors = vec![false, false, true];
+    w.ancestors = vec![false, true, true];
     shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
     assert_eq!(
         w.steps_of("cargo"),
@@ -2126,11 +2113,6 @@ fn a_cloud_checked_build_still_replays_over_main_and_runs_the_free_check() {
 }
 
 #[test]
-fn a_cloud_checked_change_to_a_crate_the_devboard_uses_skips_its_first_cargo_check() {
-    runs_only_the_short_check("bugs", "crates/ui/src/lib.rs");
-}
-
-#[test]
 fn a_cloud_checked_ticketboard_change_runs_its_first_cargo_check() {
     let mut w = cloud_built("dev/ticketboard/crates/ticketboard/src/lib.rs");
     shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE);
@@ -2139,31 +2121,43 @@ fn a_cloud_checked_ticketboard_change_runs_its_first_cargo_check() {
 }
 
 #[test]
-fn a_cloud_checked_build_that_fails_the_short_check_gets_a_fix_session() {
-    let mut w = cloud_built(RUST_FILE);
-    w.cargos = vec![vec!["clippy".into()]];
-    w.ends = vec![ended("READY fixed00 fix", "sonnet")];
+fn off_mac_ci_green_ships_without_mac_cargo_and_red_enters_fix() {
+    use prw_dev::ship::cicheck::CiOutcome;
+
+    let mut green = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    green.ci_checks = vec![CiOutcome::Green {
+        tree: "tree1".into(),
+    }];
     assert_eq!(
-        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
+        shipkit::ship(&mut green, &lane(""), SHA, TITLE),
         Shipped::Shipped
     );
-    assert_eq!(
-        w.steps_of("cargo"),
-        ["cargo free abc1234def", "cargo fixed00"]
-    );
-    assert_eq!(w.steps_of("push"), ["push fixed00"]);
-}
+    assert_eq!(green.ci_calls, [SHA]);
+    assert_eq!(green.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(green.steps_of("push"), ["push abc1234def"]);
+    assert!(said(
+        &green,
+        "  abc1234 passed Linux CI: no cargo tests here"
+    ));
 
-#[test]
-fn a_cloud_checked_build_with_no_ship_folder_is_not_pushed() {
-    let mut w = cloud_built(RUST_FILE);
-    w.no_ship_trees = vec![SHA.into()];
+    let mut red = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    red.ci_checks = vec![
+        CiOutcome::Red {
+            bad: vec!["prw::a b::c".into()],
+            log: "/t/ci.log".into(),
+        },
+        CiOutcome::Green {
+            tree: "tree2".into(),
+        },
+    ];
+    red.ends = vec![ended("READY fixed00 fix", "sonnet")];
     assert_eq!(
-        shipkit::ship(&mut w, &lane("bugs"), SHA, TITLE),
-        Shipped::Stopping
+        shipkit::ship(&mut red, &lane("bugs"), SHA, TITLE),
+        Shipped::Shipped
     );
-    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new());
-    assert_eq!(w.steps_of("push"), Vec::<&str>::new());
+    assert_eq!(red.ci_calls, [SHA, "fixed00"]);
+    assert_eq!(red.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(red.steps_of("push"), ["push fixed00"]);
 }
 
 #[test]

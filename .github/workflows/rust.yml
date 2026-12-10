@@ -7,8 +7,11 @@ name: rust
 
 on:
   push:
-    branches: ["ci/**"]
+    branches: ["ci/**", "!ci/check/**"]
   workflow_dispatch:
+
+env:
+  RUST_VERSION: "1.99.1"
 
 jobs:
   cargo:
@@ -33,7 +36,8 @@ jobs:
         run: |
           [ -x "$HOME/.cargo/bin/cargo" ] \
             || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
-          "$HOME/.cargo/bin/rustup" component add rustfmt clippy
+          "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+          "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
 
       - name: Nextest                                # a pinned prebuilt binary, not a long cargo install
         run: |

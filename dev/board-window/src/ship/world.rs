@@ -1,7 +1,9 @@
 use super::cargo::{Cargo, Checks, Run};
+use super::cicheck::{CiCheck, CiOutcome};
+use super::ciworld::RealCi;
 use super::clash::Clash;
 use super::clock::Clock;
-use super::cloudcheck::{CloudCheck, CloudTip};
+use super::cloudcheck::CloudCheck;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
@@ -526,23 +528,24 @@ impl Git for Real {
         if full.is_empty() || tree.is_empty() {
             return false;
         }
-        let refs = self.out(&[
-            "for-each-ref",
-            "--format=%(objectname)",
-            "refs/remotes/origin/cloud/",
-        ]);
-        let tips: Vec<CloudTip> = refs
-            .lines()
-            .filter_map(|tip| {
-                let said = self.out(&["log", "-1", "--format=%P%x00%B", tip]);
-                let (parents, message) = said.split_once('\0')?;
-                Some(CloudTip {
-                    parents: parents.to_string(),
-                    message: message.to_string(),
-                })
-            })
-            .collect();
+        let checked_ref = CiCheck::checked_ref_of(&full);
+        let raw = self
+            .git(&[
+                "for-each-ref",
+                "--format=%(parent)%00%(contents)%1e",
+                "refs/remotes/origin/cloud/",
+                &checked_ref,
+            ])
+            .stdout;
+        let tips = CloudCheck::tips_from_refs(&raw);
         CloudCheck::trusts(&tips, &full, &tree)
+    }
+
+    fn ci_check(&self, sha: &str) -> CiOutcome {
+        if !RealCi::has_github_origin(self) {
+            return CiOutcome::Unavailable("no github origin".to_string());
+        }
+        CiCheck::run(&RealCi::from(self, sha), sha)
     }
 
     fn fetch(&self) {

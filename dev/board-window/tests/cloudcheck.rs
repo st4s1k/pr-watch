@@ -1,4 +1,6 @@
 use crate::common::{ago, git};
+use prw_dev::ship::cicheck::CiWorld;
+use prw_dev::ship::ciworld::{RealCi, MAX_CHECKED_REFS};
 use prw_dev::ship::cloudcheck::{CloudCheck, CloudTip};
 use prw_dev::ship::git::Git;
 use prw_dev::ship::world::Real;
@@ -59,5 +61,109 @@ fn the_ship_reads_the_check_from_the_cloud_branch_it_fetched() {
     ]);
     assert!(world.cloud_checked(&sha[..7]));
     assert!(!world.cloud_checked(&before));
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn the_ship_trusts_local_ci_checked_ref() {
+    let base = std::env::temp_dir().join(format!("prw-ci-checked-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let dir = base.as_path();
+    let run = |args: &[&str]| git(dir, &ago(0), args);
+    run(&["init", "-q", "-b", "main"]);
+    run(&["commit", "-q", "--allow-empty", "-m", "base"]);
+    std::fs::write(dir.join("a.txt"), "a").unwrap();
+    run(&["add", "a.txt"]);
+    run(&["commit", "-q", "-m", "work"]);
+    let sha = run(&["rev-parse", "HEAD"]);
+    let tree = run(&["rev-parse", "HEAD^{tree}"]);
+    let world = Real::at(&dir.join("dev"), "");
+    assert!(!world.cloud_checked(&sha));
+
+    let wrong = run(&[
+        "commit-tree",
+        &tree,
+        "-p",
+        &sha,
+        "-m",
+        "CHECKED wrongtree\nREADY",
+    ]);
+    run(&[
+        "update-ref",
+        &format!("refs/ci-checked/{}", &sha[..7]),
+        &wrong,
+    ]);
+    assert!(!world.cloud_checked(&sha));
+
+    let tip = run(&[
+        "commit-tree",
+        &tree,
+        "-p",
+        &sha,
+        "-m",
+        &format!("CHECKED {tree}\nREADY"),
+    ]);
+    run(&[
+        "update-ref",
+        &format!("refs/ci-checked/{}", &sha[..7]),
+        &tip,
+    ]);
+    assert!(world.cloud_checked(&sha[..7]));
+    std::fs::remove_dir_all(&base).unwrap();
+}
+
+#[test]
+fn cloud_checked_reads_for_each_ref_records_in_one_parse() {
+    let raw = "\nsha0\x00first\n\nCHECKED tree0\nREADY\n\x1e\nsha1\x00second\n\nCHECKED tree1\nREADY\n\x1e\n";
+    let tips = CloudCheck::tips_from_refs(raw);
+    assert_eq!(tips.len(), 2);
+    assert!(CloudCheck::trusts(&tips, "sha0", "tree0"));
+    assert!(CloudCheck::trusts(&tips, "sha1", "tree1"));
+    assert!(!CloudCheck::trusts(&tips, "sha1", "tree0"));
+}
+
+#[test]
+fn record_checked_prunes_old_ci_checked_refs() {
+    let base = std::env::temp_dir().join(format!("prw-ci-prune-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::fs::create_dir_all(&base).unwrap();
+    let dir = base.as_path();
+    let run = |args: &[&str]| git(dir, &ago(0), args);
+    run(&["init", "-q", "-b", "main"]);
+    let mut last_sha = String::new();
+    let mut last_tree = String::new();
+    for i in 0..=(MAX_CHECKED_REFS + 3) {
+        std::fs::write(dir.join("a.txt"), format!("{i}\n")).unwrap();
+        run(&["add", "a.txt"]);
+        run(&["commit", "-q", "-m", &format!("c{i}")]);
+        last_sha = run(&["rev-parse", "HEAD"]);
+        last_tree = run(&["rev-parse", "HEAD^{tree}"]);
+        let tip = run(&[
+            "commit-tree",
+            &last_tree,
+            "-p",
+            &last_sha,
+            "-m",
+            &format!("CHECKED {last_tree}\nREADY"),
+        ]);
+        run(&[
+            "update-ref",
+            &format!("refs/ci-checked/{}", &last_sha[..7]),
+            &tip,
+        ]);
+    }
+    let world = Real::at(&dir.join("dev"), "");
+    assert!(RealCi::from(&world, &last_sha).record_checked(&last_sha, &last_tree));
+    let refs = run(&["for-each-ref", "--format=%(refname)", "refs/ci-checked/"]);
+    let count = refs.lines().filter(|l| !l.is_empty()).count();
+    assert!(
+        count <= MAX_CHECKED_REFS,
+        "expected <= {MAX_CHECKED_REFS} refs, got {count}"
+    );
+    assert!(refs
+        .lines()
+        .any(|r| r == format!("refs/ci-checked/{}", &last_sha[..7])));
+    assert!(world.cloud_checked(&last_sha));
     std::fs::remove_dir_all(&base).unwrap();
 }

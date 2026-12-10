@@ -1,0 +1,81 @@
+name: linux-check
+
+on:
+  push:
+    branches: ["ci/check/**"]
+
+jobs:
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      RUST_VERSION: "1.99.1"
+      PR_WATCH_TOOLS: ${{ github.workspace }}/dev
+      RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+      CARGO_BUILD_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev lld zsh rsync lsof procps
+          sudo mkdir -p /opt/claude-stub/bin
+          printf '#!/bin/sh\nexit 0\n' | sudo tee /opt/claude-stub/bin/claude > /dev/null
+          sudo chmod +x /opt/claude-stub/bin/claude
+          echo "/opt/claude-stub/bin" >> "$GITHUB_PATH"
+          git config --global init.defaultBranch main
+          git config --global user.name linux-check
+          git config --global user.email linux-check@example.invalid
+
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
+          rustup default "$RUST_VERSION"
+
+      - name: Nextest
+        run: |
+          mkdir -p "$HOME/.cargo/bin"
+          curl -LsSf "https://get.nexte.st/0.9.150/linux" | tar zxf - -C "$HOME/.cargo/bin"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+            dev/board-window/target
+          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'dev/board-window/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Board format
+        run: cargo fmt --manifest-path dev/board-window/Cargo.toml --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+      - name: Dev clippy
+        run: cargo clippy -p prw-app -p prw-window --all-targets --features dev -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+      - name: Board clippy
+        run: cargo clippy --manifest-path dev/board-window/Cargo.toml --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
+
+      - name: Guard tests
+        run: cargo nextest run --no-fail-fast -p ticket-workflow -E 'test(/^code::/)'
+
+      - name: Rules tests
+        run: cargo nextest run --no-fail-fast -p prw-ui --test all --no-tests=fail -E 'test(/^rules::/)'
+
+      - name: Nextest
+        run: cargo nextest run --no-fail-fast -E 'not ((package(=ticket-workflow) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))'
+
+      - name: Dev tests
+        run: cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | (package(=prw-window) & (test(/^(devchat|devpanes|profile|uikit|windowhosts|devchatbutton::developer)::/) | test(/^icon::dev_/) | test(/^iconbar::build_notifications_uses_bell_icon$/) | test(/^look::ui_kit_picture$/) | test(/^frame::(a_developer_build_lists_the_ui_kit_in_the_view_menu|keys_show_the_nth_pane_and_the_next_one|ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps)$/) | test(/^tray::.*the_status_item_is_made_with_the_fixed_autosave_name$/))) | not (package(=prw-app) | package(=prw-window))'
+
+      - name: Board nextest
+        run: cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml

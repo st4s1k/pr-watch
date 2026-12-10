@@ -392,8 +392,8 @@ fn sigterm_removes_the_container_and_the_lock() {
     }
     assert!(container.exists(), "the container was started and named");
     assert!(
-        s.root.join(".cargo/prw-test.lock").exists(),
-        "the cargo lock is held while it runs"
+        !s.root.join(".cargo/prw-test.lock").exists(),
+        "linux-test takes no Mac cargo slot"
     );
     unsafe { libc::kill(child.0.id().cast_signed(), libc::SIGTERM) };
     let status = child.0.wait().unwrap();

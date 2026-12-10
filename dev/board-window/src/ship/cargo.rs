@@ -243,6 +243,8 @@ pub struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
+    pub const RUST_VERSION: &'static str = "1.99.1";
+
     pub fn has_doctests(root: &Path) -> bool {
         dir_has_doctests(&root.join("crates"), false)
     }

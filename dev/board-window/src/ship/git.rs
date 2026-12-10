@@ -1,3 +1,4 @@
+use super::cicheck::CiOutcome;
 use super::Replayed;
 
 pub trait Git {
@@ -14,4 +15,7 @@ pub trait Git {
     fn ship_at(&self, sha: &str) -> bool;
     fn cut(&self, version: &str, sha: &str, behind: bool) -> bool;
     fn cloud_checked(&self, sha: &str) -> bool;
+    fn ci_check(&self, _sha: &str) -> CiOutcome {
+        CiOutcome::Unavailable(String::new())
+    }
 }

@@ -854,3 +854,60 @@ fn findings_already_there_are_named_and_need_nobody() {
     assert_eq!(s["needs"], false);
     assert_eq!(s["word"], "2 findings · 2 already there");
 }
+
+#[test]
+fn rerequested_reviewer_without_open_threads_on_new_head_clears_changes_requested() {
+    use prw_pr::picture::{Picture, Review, Thread};
+    use prw_pr::pr::Pr;
+
+    let cr = |head: &str| Review {
+        by: "lena".into(),
+        state: "CHANGES_REQUESTED".into(),
+        head: head.parse().ok(),
+        ..Review::default()
+    };
+    let pic = Picture {
+        head: "abc1234".parse().ok(),
+        reviews: vec![cr("01d1234")],
+        requested: vec!["Lena".into()],
+        ..Picture::default()
+    };
+    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", pic.clone())).json();
+    assert_eq!(team["changesRequested"], json!([]));
+    let s = state(&reviewed(json!([]), json!({"fromReviewers": team})));
+    assert_eq!(
+        (&s["kind"], &s["word"], &s["colour"], &s["needs"]),
+        (
+            &json!("clean"),
+            &json!("Nothing found"),
+            &json!("green"),
+            &json!(false)
+        )
+    );
+
+    let same_head = Picture {
+        head: "01d1234".parse().ok(),
+        ..pic.clone()
+    };
+    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", same_head)).json();
+    assert_eq!(team["changesRequested"], json!(["lena"]));
+
+    let with_thread = Picture {
+        threads: vec![Thread {
+            id: "t1".into(),
+            by: "Lena".into(),
+            ..Thread::default()
+        }],
+        ..pic.clone()
+    };
+    let team = crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", with_thread)).json();
+    assert_eq!(team["changesRequested"], json!(["lena"]));
+
+    let not_requested = Picture {
+        requested: Vec::new(),
+        ..pic
+    };
+    let team =
+        crate::team::Team::new(&crate::onecard::card(Pr::InReview, "", not_requested)).json();
+    assert_eq!(team["changesRequested"], json!(["lena"]));
+}

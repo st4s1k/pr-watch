@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clear stale Changes requested after re-requesting a reviewer
+
+- **Fixed** A PR card no longer stays amber with `Changes requested` after you push, resolve the reviewer's threads, and re-request them.
+- **Fixed** When a PR had a review on an earlier push, the approval line now says `nobody has reviewed this push yet`.
+
 ### Restore dropped approval after a clean re-review
 
 - **Fixed** A clean re-review on an already approved commit now restores your approval on GitHub automatically, even when

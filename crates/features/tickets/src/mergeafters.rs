@@ -49,6 +49,7 @@ impl MergeAfters<'_> {
         let held: BTreeSet<String> = MergeAfter::all(conn)
             .into_iter()
             .map(|(_, key)| key)
+            .filter(|key| key.parse::<TicketKey>().is_ok())
             .collect();
         for gone in MergeAfterRead::keys(conn)
             .into_iter()

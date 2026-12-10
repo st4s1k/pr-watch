@@ -44,3 +44,30 @@ fn a_claim_costs_the_estimate_left_for_the_parts_after_the_running_one() {
     assert_eq!(at(false, Some((4, 6))).claim_cost(), 3.0);
     assert!((at(true, Some((13, 15))).claim_cost() - 0.4).abs() < 1e-9);
 }
+
+fn picture_row(drawn: bool, no_agent: bool) -> QueueRow {
+    QueueRow {
+        picture: vec!["sheet".into()],
+        drawn,
+        no_agent,
+        ..QueueRow::default()
+    }
+}
+
+#[test]
+fn a_row_whose_picture_is_drawn_waits_for_the_yes() {
+    assert_eq!(
+        picture_row(true, true).picture_words(),
+        "picture drawn, waits for your Yes"
+    );
+}
+
+#[test]
+fn a_row_whose_picture_is_missing_says_it_needs_one() {
+    assert_eq!(
+        picture_row(false, true).picture_words(),
+        "needs a picture, start the mockup agent"
+    );
+    assert_eq!(picture_row(false, false).picture_words(), "needs a picture");
+    assert_eq!(QueueRow::default().picture_words(), "");
+}

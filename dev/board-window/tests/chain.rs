@@ -176,6 +176,7 @@ fn a_job_on_order_follows_its_stage() {
     );
     let mut o = Orders::defaults();
     o.plan = vec![API, SUB];
+    o.mirror = false;
     let cat = AgyCatalog::fallback("test");
     let of = |key: &str| {
         chain_of(

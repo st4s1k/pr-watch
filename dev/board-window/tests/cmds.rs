@@ -1428,6 +1428,33 @@ fn set_order_adds_moves_changes_and_removes_steps() {
 }
 
 #[test]
+fn set_order_build_mirror_writes_the_flag_and_guards_build() {
+    use prw_dev::reader::sources::Orders;
+    let t = tools("setorder-mirror");
+    let state = t.join("state");
+    assert!(Orders::read(&state).0.mirror);
+    press(&t, &["set-order", "build", "mirror", "off"]).unwrap();
+    assert!(!Orders::read(&state).0.mirror);
+    assert_eq!(json_of(&state.join("sources.json"))["mirror"], false);
+    press(&t, &["set-order", "build", "remove", "6"]).unwrap();
+    press(&t, &["set-order", "build", "mirror", "on"]).unwrap();
+    assert!(Orders::read(&state).0.mirror);
+    let before = fs::read_to_string(state.join("sources.json")).unwrap();
+    let said = why(&t, &["set-order", "build", "add", "antigravity-gemini-api"]).to_string();
+    assert!(said.contains("Mirror Plan is on"), "{said}");
+    assert!(why(&t, &["set-order", "plan", "mirror", "off"])
+        .to_string()
+        .starts_with("usage: set-order"));
+    assert!(why(&t, &["set-order", "build", "mirror", "maybe"])
+        .to_string()
+        .starts_with("usage: set-order"));
+    assert_eq!(
+        fs::read_to_string(state.join("sources.json")).unwrap(),
+        before
+    );
+}
+
+#[test]
 fn set_order_add_refuses_a_source_already_in_the_order() {
     let t = tools("setorder-add-twice");
     let said = why(&t, &["set-order", "plan", "add", "api"]).to_string();

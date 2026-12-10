@@ -210,6 +210,12 @@ impl Step {
 pub struct Orders {
     pub plan: Vec<Step>,
     pub build: Vec<Step>,
+    #[serde(default = "yes")]
+    pub mirror: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 impl Orders {
@@ -217,11 +223,12 @@ impl Orders {
         Orders {
             plan: Step::ALL.to_vec(),
             build: Step::ALL.to_vec(),
+            mirror: true,
         }
     }
 
     pub fn of(&self, stage: &str) -> &[Step] {
-        if stage == "plan" {
+        if stage == "plan" || self.mirror {
             &self.plan
         } else {
             &self.build
@@ -238,7 +245,7 @@ impl Orders {
 
     fn json(&self) -> Value {
         let texts = |steps: &[Step]| steps.iter().map(Step::text).collect::<Vec<_>>();
-        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build)})
+        json!({"order_version": ORDER_VERSION, "plan": texts(&self.plan), "build": texts(&self.build), "mirror": self.mirror})
     }
 
     pub fn of_text(text: Option<&str>) -> (Orders, Option<String>) {
@@ -264,7 +271,17 @@ impl Orders {
                 .collect()
         };
         match (order("plan"), order("build")) {
-            (Ok(plan), Ok(build)) => (Orders { plan, build }, None),
+            (Ok(plan), Ok(build)) => {
+                let mirror = all.get("mirror").and_then(Value::as_bool).unwrap_or(true);
+                (
+                    Orders {
+                        plan,
+                        build,
+                        mirror,
+                    },
+                    None,
+                )
+            }
             (Err(why), _) | (_, Err(why)) => bad(why.to_string()),
         }
     }

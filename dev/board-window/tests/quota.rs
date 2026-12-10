@@ -432,6 +432,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
         ..BoardSettings::default()
     };
     set.orders.build = vec![agy_gemini, Step::Subscription];
+    set.orders.mirror = false;
     set.orders.plan = set.orders.build.clone();
     let mut rows = [QueueRow {
         size: Some(Size::S),

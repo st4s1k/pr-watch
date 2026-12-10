@@ -249,6 +249,7 @@ fn written_orders_read_back() {
             Step::Agy(Pool::Gemini, Way::Api),
             Step::Api,
         ],
+        mirror: false,
     };
     own.write(&state).unwrap();
     let text: Value =
@@ -259,7 +260,8 @@ fn written_orders_read_back() {
         json!({
             "plan": ["subscription"],
             "order_version": 2,
-            "build": ["antigravity-gemini-subscription", "antigravity-gemini-api", "api"]
+            "build": ["antigravity-gemini-subscription", "antigravity-gemini-api", "api"],
+            "mirror": false
         })
     );
     assert_eq!(Orders::read(&state), (own, None));
@@ -430,4 +432,37 @@ fn a_store_that_does_not_parse_reads_as_the_subscription_and_says_so() {
     let (masters, why) = Masters::of_text(Some("{\"api\": true}"), (false, false));
     assert_eq!(masters, Masters::SUBSCRIPTION.with(Step::Api, true));
     assert_eq!(why, None);
+}
+
+#[test]
+fn mirror_on_gives_the_plan_list_for_build() {
+    let mut orders = Orders::defaults();
+    orders.plan = vec![Step::Subscription];
+    orders.build = vec![Step::Api, Step::Subscription];
+    assert!(orders.mirror);
+    assert_eq!(orders.of("build"), [Step::Subscription]);
+    assert_eq!(orders.of("plan"), [Step::Subscription]);
+    orders.mirror = false;
+    assert_eq!(orders.of("build"), [Step::Api, Step::Subscription]);
+    assert_eq!(orders.build, [Step::Api, Step::Subscription]);
+}
+
+#[test]
+fn a_file_with_no_mirror_key_reads_as_on() {
+    let t = Tools::new("src-mirror");
+    let state = t.path().join("state");
+    t.file(
+        "state/sources.json",
+        r#"{"order_version":2,"plan":["api"],"build":["subscription"]}"#,
+    );
+    let (orders, why) = Orders::read(&state);
+    assert_eq!(why, None);
+    assert!(orders.mirror);
+    assert_eq!(orders.of("build"), [Step::Api]);
+    let mut off = orders;
+    off.mirror = false;
+    off.write(&state).unwrap();
+    let (back, _) = Orders::read(&state);
+    assert!(!back.mirror);
+    assert_eq!(back.of("build"), [Step::Subscription]);
 }

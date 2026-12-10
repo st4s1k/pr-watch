@@ -20,8 +20,14 @@ fn open(read: Value, rec: &Recorder) -> H {
 
 const LEFT_OUT: Step = Step::Agy(Pool::Claude, Way::Api);
 
-fn plan_without_one() -> Value {
+fn unmirrored() -> Value {
     let mut r = saved();
+    set(&mut r, |s| s.orders.mirror = false);
+    r
+}
+
+fn plan_without_one() -> Value {
+    let mut r = unmirrored();
     set(&mut r, |s| s.orders.plan.retain(|step| *step != LEFT_OUT));
     r
 }
@@ -33,7 +39,7 @@ fn dropdowns(h: &H, label: &str) -> usize {
 
 #[test]
 fn with_six_steps_a_table_has_no_add_step_row() {
-    let h = open(saved(), &Recorder::new());
+    let h = open(unmirrored(), &Recorder::new());
     for stage in ["Plan", "Build"] {
         assert_eq!(
             h.query_all(By::new().label_contains(&format!("{stage} add step")))
@@ -69,7 +75,7 @@ fn the_add_step_menu_holds_only_the_sources_not_in_the_table() {
 
 #[test]
 fn a_step_shows_its_source_as_plain_text_with_no_dropdown() {
-    let h = open(saved(), &Recorder::new());
+    let h = open(unmirrored(), &Recorder::new());
     for stage in ["Plan", "Build"] {
         for i in 1..=6 {
             let name = format!("{stage} step {i} source");
@@ -141,7 +147,7 @@ fn the_order_tables_hold_the_six_sources_with_no_model_column() {
         "Antigravity Claude API",
         "Antigravity Gemini API",
     ];
-    let h = open(saved(), &Recorder::new());
+    let h = open(unmirrored(), &Recorder::new());
     for stage in ["Plan", "Build"] {
         for (i, label) in labels.iter().enumerate() {
             assert_eq!(
@@ -286,6 +292,7 @@ fn switches_in(h: &H) -> Vec<(f32, String)> {
                 n.accesskit_node().label().unwrap_or_default(),
             )
         })
+        .filter(|(_, name)| name != "Mirror Plan")
         .collect();
     found.sort_by(|a, b| a.0.total_cmp(&b.0));
     found
@@ -353,4 +360,52 @@ fn an_off_source_fades_and_its_controls_still_run_set_order() {
         .click();
     wait_for(&mut h, &rec, 1);
     assert_eq!(rec.calls(), ["set-order plan up 4"]);
+}
+
+#[test]
+fn mirror_on_hides_the_build_table() {
+    let rec = Recorder::new();
+    let mut h = open(saved(), &rec);
+    h.get_by_label("Builds follow the Plan order.");
+    for name in ["Build step 1 source", "Build add step"] {
+        assert_eq!(h.query_all(By::new().label(name)).count(), 0, "{name}");
+    }
+    switch_named(&h, "Mirror Plan").click();
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-order build mirror off"]);
+
+    let rec = Recorder::new();
+    let mut h = open(unmirrored(), &rec);
+    assert_eq!(
+        h.query_all(By::new().label("Builds follow the Plan order."))
+            .count(),
+        0
+    );
+    for step in Step::ALL {
+        assert_eq!(
+            h.query_all(By::new().label_contains("Build step"))
+                .filter(|n| n.accesskit_node().value().as_deref() == Some(step.label()))
+                .count(),
+            1,
+            "{}",
+            step.label()
+        );
+    }
+    let frame = card(&h, "SOURCES").frame;
+    let row = h.get_by_label("Build step 1 source").rect();
+    h.query_all(By::new().label("Move down").role(Role::Button))
+        .find(|n| frame.contains(n.rect().center()) && row.y_range().contains(n.rect().center().y))
+        .expect("Move down on Build step 1")
+        .click();
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-order build down 1"]);
+}
+
+#[test]
+fn the_mirror_switch_keeps_its_rect_when_it_flips() {
+    let at = |read: Value| {
+        let h = open(read, &Recorder::new());
+        switch_named(&h, "Mirror Plan").rect()
+    };
+    assert_eq!(at(saved()), at(unmirrored()));
 }

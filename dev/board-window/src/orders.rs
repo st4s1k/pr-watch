@@ -8,7 +8,7 @@ use crate::tables::{head_cell, inset, Table, HEAD_HIGH};
 use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::accesskit::Role;
-use eframe::egui::{Label, RichText, Ui};
+use eframe::egui::{vec2, Align2, Label, RichText, Sense, Ui};
 use egui_extras::Column;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
@@ -56,7 +56,10 @@ impl OrdersTable {
             ui.spacing_mut().item_spacing = theme::GAP;
             Self::table(ui, b, "plan", &cols, s);
             ui.add_space(TABLE_GAP);
-            Self::table(ui, b, "build", &cols, s);
+            Self::build_line(ui, b, s);
+            if !s.orders.mirror {
+                Self::table(ui, b, "build", &cols, s);
+            }
         });
         ui.add_space(FOOT_GAP);
         ui.horizontal_wrapped(|ui| {
@@ -71,6 +74,38 @@ impl OrdersTable {
                 .wrap(),
             );
         });
+    }
+
+    fn build_line(ui: &mut Ui, b: &mut Board, s: &Settings) {
+        let t = theme::tokens(ui.ctx());
+        let mirror = s.orders.mirror;
+        ui.horizontal(|ui| {
+            let (rect, _) = ui.allocate_exact_size(vec2(STEP_WIDE, CONTROL_HIGH), Sense::hover());
+            if mirror {
+                ui.painter().text(
+                    rect.left_center(),
+                    Align2::LEFT_CENTER,
+                    "Build",
+                    semibold(BODY),
+                    t.muted,
+                );
+            }
+            Controls::flip(ui, b, "Mirror Plan", mirror, |on| {
+                cmd(&[
+                    "set-order",
+                    "build",
+                    "mirror",
+                    if on { "on" } else { "off" },
+                ])
+            });
+            ui.label("Mirror Plan");
+        });
+        if mirror {
+            ui.horizontal(|ui| {
+                ui.add_space(STEP_WIDE);
+                ui.label(RichText::new("Builds follow the Plan order.").color(t.faint));
+            });
+        }
     }
 
     pub(crate) fn widths(ui: &Ui) -> Cols {

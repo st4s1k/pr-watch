@@ -1,4 +1,4 @@
-use prw_dev::ship::packages::Packages;
+use prw_dev::ship::packages::{Packages, DEV_FILTER};
 use serde_json::json;
 
 fn metadata(guard: &str, dev: &[&str]) -> String {
@@ -23,7 +23,9 @@ fn a_renamed_guard_and_new_dev_packages_are_found() {
     );
     assert_eq!(
         found.dev_test().join(" "),
-        "nextest run --no-fail-fast -p prw-window -p prw-app --features dev"
+        format!(
+            "nextest run --no-fail-fast -p prw-window -p prw-app --features dev -E {DEV_FILTER}"
+        )
     );
     assert_eq!(
         found.guard_test("test(/^code::/)").join(" "),
@@ -40,7 +42,7 @@ fn today_s_tree_keeps_prw_and_prw_window() {
     assert_eq!(found.guard, "prw");
     assert_eq!(
         found.dev_test().join(" "),
-        "nextest run --no-fail-fast -p prw-window --features dev"
+        format!("nextest run --no-fail-fast -p prw-window --features dev -E {DEV_FILTER}")
     );
     assert_eq!(
         found,
@@ -55,5 +57,26 @@ fn no_metadata_means_the_old_names() {
     assert_eq!(
         Packages::default().dev_clippy().join(" "),
         "clippy -p prw-app -p prw-window --all-targets --features dev --message-format=json"
+    );
+}
+
+#[test]
+fn dev_test_filter_selects_only_dev_tests() {
+    let args = Packages::default().dev_test();
+    let pos = args
+        .iter()
+        .position(|arg| arg == "-E")
+        .expect("dev_test must pass -E filter");
+    assert_eq!(args[pos + 1], DEV_FILTER);
+    assert!(DEV_FILTER.contains("package(=prw-app)"), "{DEV_FILTER}");
+    assert!(DEV_FILTER.contains("binary(=pr-watch-app)"), "{DEV_FILTER}");
+    assert!(DEV_FILTER.contains("package(=prw-window)"), "{DEV_FILTER}");
+    assert!(
+        DEV_FILTER.contains("devchat|devpanes|profile|uikit|windowhosts"),
+        "{DEV_FILTER}"
+    );
+    assert!(
+        DEV_FILTER.contains("not (package(=prw-app) | package(=prw-window))"),
+        "{DEV_FILTER}"
     );
 }

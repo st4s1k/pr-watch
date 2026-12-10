@@ -19,6 +19,7 @@ impl UsagePress {
                     conn,
                     state_dir,
                     parts.claude(),
+                    &prw_usage::answer::RealAgyUsage,
                     clock::now(),
                     &passes,
                 )

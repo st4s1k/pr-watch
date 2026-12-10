@@ -292,6 +292,42 @@ fn chat_ask_not_needed_dismisses_the_ask() {
     );
 }
 
+#[test]
+fn needed_card_sits_below_last_subtask() {
+    let mut tickets = world();
+    row(&mut tickets, "API-301").subtasks = vec![
+        TicketRow {
+            key: "API-311".into(),
+            title: "First subtask".into(),
+            status: "Closed".into(),
+            ..TicketRow::default()
+        },
+        TicketRow {
+            key: "API-312".into(),
+            title: "Last subtask".into(),
+            status: "Closed".into(),
+            ..TicketRow::default()
+        },
+    ];
+    let (mut harness, _, handles) = window_answering(
+        "asks-below-subtask.json",
+        vec![Ok(tickets.clone()), Ok(tickets)],
+    );
+    *handles.needed.lock().unwrap() = NEEDED_WORLD;
+    click(&mut harness, "Refresh My tickets");
+    harness.run_steps(6);
+    click(&mut harness, "Refund after check-in");
+    harness.run_steps(6);
+    let last_subtask = harness.get_by_label("Last subtask").rect();
+    let card = harness
+        .get_by_label("Close the payment check when an order is voided")
+        .rect();
+    assert!(
+        card.min.y > last_subtask.max.y,
+        "needed card ({card:?}) sits below last subtask ({last_subtask:?})"
+    );
+}
+
 fn needed_window(name: &str, needed: &'static str) -> (Harness<'static, App>, Handles) {
     let (mut harness, handles) = window(name);
     *handles.needed.lock().unwrap() = needed;

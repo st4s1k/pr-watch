@@ -477,7 +477,6 @@ impl Opening<'_> {
                     None => {}
                 }
             }
-            self.needed(ui, &row.key);
             let kid_level = depth + 1;
             for line in &row.prs {
                 let pr_rect = PrRow {
@@ -495,10 +494,9 @@ impl Opening<'_> {
                     subtask.opens(),
                 ));
             }
-        } else {
-            self.needed(ui, &row.key);
         }
         Branch::from_head(head.left(), head_cy, depth, &kids).paint(ui);
+        self.needed(ui, &row.key);
         head
     }
 

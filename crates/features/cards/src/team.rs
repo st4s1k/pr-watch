@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use prw_pr::picture::{Say, Thread};
+use prw_pr::picture::{Review, Say, Thread};
 
 use crate::card::Card;
 
@@ -52,19 +52,42 @@ impl<'a> Team<'a> {
     }
 
     fn changes_asked(&self) -> Vec<&str> {
-        let mut last: Vec<(&str, &str)> = Vec::new();
+        let mut last: Vec<&Review> = Vec::new();
         for review in
             self.card.pic.reviews.iter().filter(|r| {
                 ["APPROVED", "CHANGES_REQUESTED", "DISMISSED"].contains(&r.state.as_str())
             })
         {
-            last.retain(|(by, _)| *by != review.by);
-            last.push((&review.by, &review.state));
+            last.retain(|prev| !prev.by.eq_ignore_ascii_case(&review.by));
+            last.push(review);
         }
+        let head = self.card.pic.head_str();
         last.into_iter()
-            .filter(|(_, state)| *state == "CHANGES_REQUESTED")
-            .map(|(by, _)| by)
+            .filter(|review| review.state == "CHANGES_REQUESTED")
+            .filter(|review| !self.stale_changes_asked(review, head))
+            .map(|review| review.by.as_str())
             .collect()
+    }
+
+    fn stale_changes_asked(&self, review: &Review, head: &str) -> bool {
+        let old_head = !head.is_empty()
+            && review
+                .head
+                .as_ref()
+                .is_some_and(|commit| commit.as_str() != head);
+        let no_open_threads = !self
+            .card
+            .pic
+            .threads
+            .iter()
+            .any(|t| t.open() && t.by.eq_ignore_ascii_case(&review.by));
+        let rerequested = self
+            .card
+            .pic
+            .requested
+            .iter()
+            .any(|login| login.eq_ignore_ascii_case(&review.by));
+        old_head && no_open_threads && rerequested
     }
 
     fn groups(&self) -> Vec<Value> {

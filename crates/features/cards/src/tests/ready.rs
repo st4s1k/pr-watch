@@ -174,6 +174,31 @@ fn asked_by_hand_reads_timeline() {
     );
 }
 
+#[test]
+fn prior_review_on_older_head_says_nobody_has_reviewed_this_push_yet() {
+    let item = waiting(
+        &["ann"],
+        vec![asked("ann", ASKED_AT)],
+        vec![review("ann", "01d1234")],
+    );
+    assert_eq!(
+        item["say"],
+        "waits for approval · 1 asked since Dec 3 10:11 · nobody has reviewed this push yet"
+    );
+
+    let mut mine = review("bo", "01d1234");
+    mine.mine = true;
+    let ignored = waiting(
+        &["ann"],
+        vec![asked("ann", ASKED_AT)],
+        vec![review("ci[bot]", "01d1234"), review("me", "01d1234"), mine],
+    );
+    assert_eq!(
+        ignored["say"],
+        "waits for approval · 1 asked since Dec 3 10:11 · nobody has reviewed yet"
+    );
+}
+
 fn draft(app_draft: bool) -> Picture {
     Picture {
         flags: prw_pr::picture::PrFlags {

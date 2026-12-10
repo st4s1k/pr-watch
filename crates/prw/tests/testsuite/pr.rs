@@ -254,7 +254,7 @@ mod pr_edit {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, mine, open_prs_with};
+    use common::ghworld::{again, answer, mine, open_prs_with, pr_list};
     use serde_json::{json, Value};
     use testkit::{Run, Sandbox};
 
@@ -278,7 +278,7 @@ mod pr_edit {
         s.config(CONFIG);
         let mut answers = more;
         answers.extend([
-            answer(&["pr", "list"], &["--head"], listed),
+            pr_list(&serde_json::from_str(listed).unwrap(), &[]),
             answer(&["pr", "edit"], &[], ""),
         ]);
         open_prs_with(
@@ -410,8 +410,8 @@ mod pr_edit {
 
     #[test]
     fn a_description_that_differs_on_github_is_named_on_the_answer() {
-        let shown = json!({"body": "one\ntwo\u{0}\nthree"}).to_string();
-        let s = world_with("[]", vec![answer(&["pr", "view"], &[], &shown)]);
+        let shown = json!({"body": "one\ntwo\u{0}\nthree"});
+        let s = world_with("[]", vec![again(&shown)]);
         let file = s.home().join("body.md");
         std::fs::write(&file, "one\ntwo\\u0000\nthree").unwrap();
         let run = ask(
@@ -429,8 +429,8 @@ mod pr_edit {
 
     #[test]
     fn a_description_that_matches_on_github_says_only_edited() {
-        let shown = json!({"body": "one\ntwo\n"}).to_string();
-        let s = world_with("[]", vec![answer(&["pr", "view"], &[], &shown)]);
+        let shown = json!({"body": "one\ntwo\n"});
+        let s = world_with("[]", vec![again(&shown)]);
         let file = s.home().join("body.md");
         std::fs::write(&file, "one\ntwo\n").unwrap();
         let run = ask(
@@ -1095,10 +1095,9 @@ mod pr_state {
     }
 
     fn graphql_calls(s: &Sandbox) -> usize {
-        s.gh_calls()
+        s.github_seen()
             .iter()
-            .filter(|c| c.get(1).map(String::as_str) == Some("graphql"))
-            .filter(|c| c.iter().any(|arg| arg.contains("pullRequest(number")))
+            .filter(|call| call.starts_with("POST graphql") && call.contains("pullRequest(number"))
             .count()
     }
 

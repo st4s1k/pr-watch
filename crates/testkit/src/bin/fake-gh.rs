@@ -42,20 +42,24 @@ fn main() -> ExitCode {
         return clone(&args[2..], &world);
     }
     let answers = world["answers"].as_array().cloned().unwrap_or_default();
-    let found = answers.iter().find(|answer| {
-        let wanted: Vec<&str> = answer["args"]
-            .as_array()
-            .map(|list| list.iter().filter_map(Value::as_str).collect())
-            .unwrap_or_default();
-        let joined = args.join("\n");
-        let has = answer["has"].as_array().is_none_or(|texts| {
-            texts
-                .iter()
-                .filter_map(Value::as_str)
-                .all(|text| joined.contains(text))
+    let found = answers
+        .iter()
+        .filter(|answer| answer["args"].is_array())
+        .find(|answer| {
+            let wanted: Vec<&str> = answer["args"]
+                .as_array()
+                .map(|list| list.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
+            let joined = args.join("\n");
+            let has = answer["has"].as_array().is_none_or(|texts| {
+                texts
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .all(|text| joined.contains(text))
+            });
+            has && args.len() >= wanted.len()
+                && wanted.iter().zip(&args).all(|(want, got)| want == got)
         });
-        has && args.len() >= wanted.len() && wanted.iter().zip(&args).all(|(want, got)| want == got)
-    });
     let Some(answer) = found else {
         eprintln!("fake gh: no answer in the world for: {}", args.join(" "));
         return ExitCode::from(1);

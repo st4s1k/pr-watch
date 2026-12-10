@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 
 fn user(status: u16, scopes: Option<&str>, body: &Value) -> String {
     let headers = scopes.map_or(json!({}), |scopes| json!({"X-OAuth-Scopes": scopes}));
-    json!({"answers": [], "http": [
+    json!({"answers": [
         {"call": "GET user", "status": status, "headers": headers, "body": body}
     ]})
     .to_string()
@@ -90,7 +90,7 @@ fn a_token_without_a_scopes_header_is_taken() {
 #[test]
 fn a_host_that_does_not_answer_says_so_and_saves_nothing() {
     let s = testkit::Sandbox::answering(&json!([]));
-    s.world(&json!({"http": [{"call": "GET user", "drop": true}]}).to_string());
+    s.world(&json!({"answers": [{"call": "GET user", "drop": true}]}).to_string());
 
     let refused = github().sign_in("ghe.example.com", "token-1");
 

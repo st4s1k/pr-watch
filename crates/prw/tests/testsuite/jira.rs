@@ -492,7 +492,6 @@ mod jira_words {
     use crate::common;
     use std::fmt::Write as _;
 
-    use common::ghworld::answer;
     use common::jiraworld::SEARCH;
     use common::PRW;
     use serde_json::{json, Value};
@@ -950,19 +949,10 @@ mod jira_words {
             } else {
                 json!({"state": state, "mergeCommit": {"oid": sha}})
             };
-            answer(
-                &[
-                    "pr",
-                    "view",
-                    number,
-                    "--repo",
-                    repo,
-                    "--json",
-                    "state,mergeCommit",
-                ],
-                &[],
-                &body.to_string(),
-            )
+            let name = repo.rsplit('/').next().unwrap_or_default();
+            json!({"call": "POST graphql",
+                "has": [format!("pullRequest(number: {number})"), format!("name={name}")],
+                "body": {"data": {"repository": {"again": body}}}})
         };
         s.world(
             &json!({"answers": [

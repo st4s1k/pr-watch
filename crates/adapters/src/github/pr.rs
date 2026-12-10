@@ -106,7 +106,7 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn requests_now(&self) -> Option<Value> {
-        self.view("state,mergeCommit,reviewRequests").ok()
+        self.view(ViewAnswer::REQUESTS).ok()
     }
 
     pub(super) fn ended(&self) -> bool {
@@ -206,7 +206,7 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn ready(&self) -> Wrote {
-        if let Ok(now) = self.view("state,isDraft,mergeCommit") {
+        if let Ok(now) = self.view(&format!("{} isDraft", ViewAnswer::STATE)) {
             match StateAnswer::parse(&now) {
                 PrState::Merged { .. } => {
                     return Wrote::Refused(Why("PR is already merged".into()));
@@ -414,7 +414,7 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn state(&self) -> PrState {
-        self.view("state,mergeCommit")
+        self.view(ViewAnswer::STATE)
             .map_or(PrState::Unknown, |pr| StateAnswer::parse(&pr))
     }
 
@@ -423,31 +423,15 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn view(&self, fields: &str) -> Result<Value, Error> {
-        serde_json::from_str(&self.view_out(fields)?).map_err(|_| Error::NotJson)
+        self.github.pr_fields(self.repo, self.number, fields)
     }
 
     pub(super) fn summary(&self) -> Result<Summary, Error> {
-        ViewAnswer::summary(&self.view_out(ViewAnswer::SUMMARY)?).map_err(|_| Error::NotJson)
+        Ok(ViewAnswer::summary(&self.view(ViewAnswer::SUMMARY)?))
     }
 
     pub(super) fn detail(&self) -> Result<Detail, Error> {
-        ViewAnswer::detail(&self.view_out(ViewAnswer::DETAIL)?).map_err(|_| Error::NotJson)
-    }
-
-    fn view_out(&self, fields: &str) -> Result<String, Error> {
-        let number = self.number.to_string();
-        self.github.read(
-            self.repo,
-            &[
-                "pr",
-                "view",
-                &number,
-                "--repo",
-                self.repo.repo.as_str(),
-                "--json",
-                fields,
-            ],
-        )
+        Ok(ViewAnswer::detail(&self.view(ViewAnswer::DETAIL)?))
     }
 
     pub(super) fn diff(&self) -> Result<String, Error> {
@@ -487,11 +471,11 @@ fn refused(why: &str) -> Wrote {
 }
 
 fn needless(now: &Value, logins: &[GitLogin]) -> bool {
-    let asked: Vec<&str> = now["reviewRequests"]
+    let asked: Vec<&str> = now["reviewRequests"]["nodes"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|one| one["login"].as_str())
+        .filter_map(|one| one["requestedReviewer"]["login"].as_str())
         .collect();
     let all_asked = logins.iter().all(|login| {
         asked

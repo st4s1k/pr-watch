@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch reads PRs, reviews and threads with your token
+
+- **Changed** PR lists, PR pages, reviews, threads and branch tips now come from GitHub's API. They use the token you pasted in Settings › GitHub, not `gh`. A host without a token shows "Not signed in".
+
 ### Cleared four strays of the shape check in settings
 
 - **Changed** Nothing changes for you, only the code. The settings crate no longer has two collection aliases

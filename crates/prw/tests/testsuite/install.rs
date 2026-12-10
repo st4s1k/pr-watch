@@ -13,14 +13,13 @@ fn signed_in() -> String {
     json!({"answers": [
         {"args": ["api", "user"], "stdout": "octo\n"},
         {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"acme/api\"}"},
-    ], "http": [
         {"call": "GET user", "body": {"login": "octo"}},
     ]})
     .to_string()
 }
 
 fn signed_out() -> String {
-    json!({"answers": [], "http": [
+    json!({"answers": [
         {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
     ]})
     .to_string()

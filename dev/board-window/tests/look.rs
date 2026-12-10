@@ -304,10 +304,57 @@ fn pool_limits(used: u8, five: u8, refill: i64) -> Vec<Limit> {
     ]
 }
 
+#[derive(Clone, Copy)]
 enum Wait {
     None,
     Rest,
-    AllWait,
+    All,
+}
+
+struct PoolCase {
+    used: u8,
+    five: u8,
+    history: [(i64, u8); 4],
+}
+
+impl Wait {
+    fn pool(self) -> PoolCase {
+        match self {
+            Wait::None => PoolCase {
+                used: 61,
+                five: 34,
+                history: [(10, 6), (30, 21), (50, 38), (64, 52)],
+            },
+            Wait::Rest => PoolCase {
+                used: 100,
+                five: 100,
+                history: [(10, 9), (30, 35), (50, 70), (64, 100)],
+            },
+            Wait::All => PoolCase {
+                used: 85,
+                five: 34,
+                history: [(10, 8), (30, 30), (50, 58), (64, 78)],
+            },
+        }
+    }
+}
+
+fn clear_next_build(read: &mut serde_json::Value, until: &str) {
+    let paused = if until.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::json!({ "until": until, "next_look": "" })
+    };
+    for lane in read["runners"]
+        .as_object_mut()
+        .into_iter()
+        .flatten()
+        .map(|(_, v)| v)
+    {
+        if lane["Ok"].is_object() {
+            lane["Ok"]["paused"] = paused.clone();
+        }
+    }
 }
 
 fn usage_card_case(f: &str, name: &str, wait: Wait) {
@@ -315,6 +362,7 @@ fn usage_card_case(f: &str, name: &str, wait: Wait) {
     let now = Timestamp::now().as_second();
     let refill = now + week * 3 / 10;
     let pool = Step::Agy(Pool::Claude, Way::Subscription);
+    let case = wait.pool();
     let mut settings = Settings {
         on: prw_dev::session::masters::Masters::two(false, true),
         ..Settings::default()
@@ -322,36 +370,50 @@ fn usage_card_case(f: &str, name: &str, wait: Wait) {
     settings.orders.build = vec![pool, Step::Subscription];
     settings.orders.plan = settings.orders.build.clone();
     let mut held = serde_json::Map::new();
+    let mut next_build = String::new();
+    let mut claude_week = None;
     match wait {
         Wait::None => {}
         Wait::Rest => {
             settings.rests.insert(
                 pool.word().into(),
                 Rest {
-                    until: Ok(Some(now + 24 * 3600)),
+                    until: Ok(Some(refill)),
                     why: String::new(),
                 },
             );
         }
-        Wait::AllWait => {
+        Wait::All => {
+            let back = Timestamp::from_second(now + 12 * 3600)
+                .expect("a time")
+                .to_zoned(jiff::tz::TimeZone::system());
+            let until = back.strftime("%a %H:%M").to_string();
             settings.held.week_full = true;
             settings.held.pools.push(pool);
             held.insert(
                 pool.word().into(),
-                serde_json::json!({ "until": "Fri 17:02", "next_look": "" }),
+                serde_json::json!({ "until": until, "next_look": "" }),
             );
+            next_build = until;
+            claude_week = Some(100.0);
         }
     }
     let mut read = mode_read(Mode::Calendar, false);
     read["settings"] = serde_json::json!(settings);
     read["usage"]["pools"] = serde_json::Value::Object(held);
     read["usage"]["held"] = serde_json::Value::Null;
+    if let Some(full) = claude_week {
+        read["usage"]["line"]["Ok"]["week"] = serde_json::json!(full);
+        read["usage"]["line"]["Ok"]["week_used"] = serde_json::json!(full);
+    }
+    clear_next_build(&mut read, &next_build);
     read["quota"] = serde_json::json!(Quota {
         at: now,
-        limits: pool_limits(61, 34, refill),
+        limits: pool_limits(case.used, case.five, refill),
         error: None,
     });
-    let history: Vec<QuotaReading> = [(10, 6), (30, 21), (50, 38), (64, 52)]
+    let history: Vec<QuotaReading> = case
+        .history
         .into_iter()
         .map(|(gone, used)| QuotaReading {
             at: refill - week + week * gone / 100,
@@ -378,5 +440,5 @@ fn usage_card_picture() {
     };
     usage_card_case(&f, "usage-card", Wait::None);
     usage_card_case(&f, "usage-card-resting", Wait::Rest);
-    usage_card_case(&f, "usage-card-all-wait", Wait::AllWait);
+    usage_card_case(&f, "usage-card-all-wait", Wait::All);
 }

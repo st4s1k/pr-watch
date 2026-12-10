@@ -2487,7 +2487,6 @@ mod my_prs_band {
         assert_ne!(*cards, Vec::<Value>::new());
         let mut saw_fold = false;
         let mut saw_soft = false;
-        let mut saw_review = false;
         for card in cards {
             assert!(card.get("open").is_none(), "{card}");
             assert!(card.get("planOpen").is_none(), "{card}");
@@ -2510,7 +2509,6 @@ mod my_prs_band {
                 }
             }
             if card["review"].is_object() {
-                saw_review = true;
                 assert!(card["review"].get("open").is_none(), "{}", card["review"]);
             }
         }
@@ -2521,10 +2519,6 @@ mod my_prs_band {
         assert!(
             saw_soft,
             "expected at least one card with optional checks: {cards:?}"
-        );
-        assert!(
-            saw_review,
-            "expected at least one card with a review: {cards:?}"
         );
         let groups = my_prs_json["band"]["groups"].as_array().unwrap();
         assert_ne!(*groups, Vec::<Value>::new());

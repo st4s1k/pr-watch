@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The Review fold waits for a review and shows its summary, and the Reviewers row lists one login per line
+- **Fixed** A PR with no review no longer shows an empty Review fold in its Detail. After a review the
+  fold opens on its summary, the criteria, what was pushed since, the fixes and a closed Settled fold.
+- **Fixed** The Reviewers row lists one login per line under its title. The × or approval tick sits in
+  one column. Below come `+ Add`, a taken-off login with `Undo`, and the asked line.
+
 ### The check lists ticket branches in one request per repo and fetches each clone once
 
 - **Fixed** A check takes about 50 to 75 s, not about 2 minutes. It asks each repo for your open tickets' branches

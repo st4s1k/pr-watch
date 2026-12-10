@@ -99,7 +99,6 @@ fn take_off(who: &str) -> MinePress {
 
 struct Line {
     pressed: Option<MinePress>,
-    indent: f32,
     add: Response,
 }
 
@@ -126,7 +125,7 @@ impl ReviewersRow<'_> {
         let mut pressed = None;
         ui.add_enabled_ui(!place.waits(), |ui| {
             let line = self.line(ui);
-            pressed = self.under(ui, line.indent).or(line.pressed);
+            pressed = self.under(ui).or(line.pressed);
             Popup::menu(&line.add)
                 .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| {
@@ -149,10 +148,8 @@ impl ReviewersRow<'_> {
     fn line(&self, ui: &mut Ui) -> Line {
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
-        let row = ui.horizontal_wrapped(|ui| {
-            let left = ui.cursor().left();
+        ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Reviewers").font(theme::semibold(theme::BODY)));
-            let indent = ui.cursor().left() - left;
             if self.reviewers.people.is_empty() {
                 ui.label(RichText::new("Nobody asked yet").color(t.amber));
                 if let Some(offer) = &self.reviewers.default {
@@ -161,39 +158,39 @@ impl ReviewersRow<'_> {
                     }
                 }
             }
-            for person in &self.reviewers.people {
-                let login = &person.login;
-                ui.label(login);
-                if person.approved {
-                    let (rect, tick) =
-                        ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::hover());
-                    Icon::Check.paint(ui, rect, t.green);
-                    tick.widget_info(|| {
-                        WidgetInfo::labeled(Role::Label, true, format!("{login} approved"))
-                    });
-                } else if widgets::icon_button_tip(
-                    ui,
-                    Icon::Cross,
-                    &format!("Take {login} off"),
-                    &format!("GitHub stops asking {login}"),
-                    false,
-                )
-                .clicked()
-                {
-                    pressed = Some(take_off(login));
-                }
-            }
-            (indent, widgets::link(ui, "+ Add", false))
         });
-        let (indent, add) = row.inner;
-        Line {
-            pressed,
-            indent,
-            add,
-        }
+        egui::Grid::new(("reviewers", &self.card.key))
+            .num_columns(2)
+            .show(ui, |ui| {
+                for person in &self.reviewers.people {
+                    let login = &person.login;
+                    ui.label(login);
+                    if person.approved {
+                        let (rect, tick) =
+                            ui.allocate_exact_size(egui::Vec2::splat(theme::ICON), Sense::hover());
+                        Icon::Check.paint(ui, rect, t.green);
+                        tick.widget_info(|| {
+                            WidgetInfo::labeled(Role::Label, true, format!("{login} approved"))
+                        });
+                    } else if widgets::icon_button_tip(
+                        ui,
+                        Icon::Cross,
+                        &format!("Take {login} off"),
+                        &format!("GitHub stops asking {login}"),
+                        false,
+                    )
+                    .clicked()
+                    {
+                        pressed = Some(take_off(login));
+                    }
+                    ui.end_row();
+                }
+            });
+        let add = widgets::link(ui, "+ Add", false);
+        Line { pressed, add }
     }
 
-    fn under(&self, ui: &mut Ui, indent: f32) -> Option<MinePress> {
+    fn under(&self, ui: &mut Ui) -> Option<MinePress> {
         let t = theme::tokens(ui.ctx());
         let reviewers = self.reviewers;
         let muted = |words: String| RichText::new(words).color(t.muted);
@@ -205,29 +202,22 @@ impl ReviewersRow<'_> {
                 "the default group"
             };
             let words = format!("{} is {kind} · {} people", offer.group, offer.count);
-            ui.horizontal_wrapped(|ui| {
-                ui.add_space(indent);
-                ui.label(muted(words));
-            });
+            ui.label(muted(words));
         }
         if reviewers.asked_line.is_empty() && reviewers.off.is_empty() {
             return None;
         }
-        ui.horizontal_wrapped(|ui| {
-            ui.add_space(indent);
-            let mut after = !reviewers.asked_line.is_empty();
-            if after {
-                ui.label(muted(reviewers.asked_line.clone()));
-            }
-            for off in &reviewers.off {
-                let dot = if after { "· " } else { "" };
-                ui.label(muted(format!("{dot}{} taken off ·", off.login)));
-                after = true;
+        for off in &reviewers.off {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(muted(format!("{} taken off ·", off.login)));
                 if widgets::link(ui, "Undo", false).clicked() {
                     pressed = Some(ask(&off.login));
                 }
-            }
-        });
+            });
+        }
+        if !reviewers.asked_line.is_empty() {
+            ui.label(muted(reviewers.asked_line.clone()));
+        }
         pressed
     }
 

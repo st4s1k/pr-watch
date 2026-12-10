@@ -5,8 +5,6 @@ use crate::limits::Limits;
 use crate::parts::record;
 use crate::paths::Paths;
 use crate::read::{list, num, point, points};
-use crate::reader::quota::{Quota, QuotaReading, Span};
-use crate::reader::sources::Pool;
 use crate::reader::usage::Usage;
 use crate::usage::{money, swatch, Swatch, UsageCard};
 use crate::week::WeekAxis;
@@ -17,7 +15,7 @@ use jiff::civil::Weekday;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan};
 use num_traits::ToPrimitive;
-use prw_ui::theme::{self, regular, semibold, Palette, Tone, SMALL};
+use prw_ui::theme::{self, regular, semibold, Palette, SMALL};
 use prw_ui::weekchart::{RunOut, SpendBand, WeekChart as SharedWeekChart, WeekPlot};
 use serde_json::Value;
 
@@ -29,13 +27,17 @@ pub struct WeekChart;
 
 impl WeekChart {
     pub fn legend(u: &Usage, t: &Palette) -> Vec<Swatch> {
-        let mut all = vec![
-            Swatch::line("Week used", UsageCard::tone(u).colour(t)),
-            Swatch::line("Builds", t.builds),
-            Swatch::line("PR Watch", t.prwatch),
-            Swatch::line("Calendar", t.faint),
-            Swatch::dashed("Week's line", t.builds),
-        ];
+        let mut all = vec![Swatch::line("Week used", UsageCard::tone(u).colour(t))];
+        for (name, key, colour) in [
+            ("Builds", "builds", t.builds),
+            ("PR Watch", "prwatch", t.prwatch),
+        ] {
+            if !Self::series(u, key).is_empty() {
+                all.push(Swatch::line(name, colour));
+            }
+        }
+        all.push(Swatch::line("Calendar", t.faint));
+        all.push(Swatch::dashed("Week's line", t.builds));
         all.push(Swatch::dashed("Builds stop", t.red));
         all.push(Swatch::dashed("The week allows", t.muted));
         for (key, name, colour) in [("pause", "Pause", t.amber), ("go_on", "Go on", t.green)] {
@@ -53,84 +55,6 @@ impl WeekChart {
             all.push(Swatch::line(Self::extra_name(u), t.violet));
         }
         all
-    }
-
-    pub fn pool_legend(tone: Tone, t: &Palette) -> Vec<Swatch> {
-        vec![
-            Swatch::line("Week used", tone.colour(t)),
-            Swatch::line("Calendar", t.faint),
-        ]
-    }
-
-    pub(crate) fn pool_run_out_x(used: f64, calendar: f64) -> Option<f64> {
-        if used <= 0.0 || calendar <= 0.0 || used <= calendar || used >= 100.0 {
-            return None;
-        }
-        let x = calendar * 100.0 / used;
-        (x < 100.0).then_some(x)
-    }
-
-    fn pool_week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) -> Option<i64> {
-        let from_quota = quota
-            .filter(|q| q.error.is_none())
-            .and_then(|q| {
-                q.limits
-                    .iter()
-                    .find(|l| l.matches_pool(pool) && l.span == Span::Week)
-            })
-            .and_then(|l| l.refill.parse::<Timestamp>().ok())
-            .map(Timestamp::as_second);
-        from_quota.or_else(|| {
-            history.iter().rev().find_map(|r| {
-                r.limits
-                    .iter()
-                    .find(|l| l.matches_pool(pool) && l.span == Span::Week)
-                    .and_then(|l| l.refill.parse::<Timestamp>().ok())
-                    .map(Timestamp::as_second)
-            })
-        })
-    }
-
-    fn pool_points(
-        pool: Pool,
-        quota: Option<&Quota>,
-        history: &[QuotaReading],
-        start: i64,
-        end: i64,
-    ) -> Vec<[f64; 2]> {
-        let mut raw: Vec<(i64, f64)> = history
-            .iter()
-            .filter(|r| r.at >= start && r.at <= end)
-            .filter_map(|r| {
-                let left = r
-                    .limits
-                    .iter()
-                    .find(|l| l.matches_pool(pool) && l.span == Span::Week)
-                    .and_then(|l| l.left)?;
-                Some((r.at, f64::from(100_u8.saturating_sub(left))))
-            })
-            .collect();
-        raw.sort_by_key(|(at, _)| *at);
-        if let Some(q) = quota.filter(|q| q.error.is_none() && q.at >= start && q.at <= end) {
-            if let Some(left) = q
-                .limits
-                .iter()
-                .find(|l| l.matches_pool(pool) && l.span == Span::Week)
-                .and_then(|l| l.left)
-            {
-                let used = f64::from(100_u8.saturating_sub(left));
-                if raw.last().is_none_or(|(at, _)| q.at > *at) {
-                    raw.push((q.at, used));
-                }
-            }
-        }
-        raw.into_iter()
-            .map(|(at, used)| {
-                let x = ((at - start).to_f64().unwrap_or(0.0) / WEEK_SECS_F64 * 100.0)
-                    .clamp(0.0, 100.0);
-                [x, used]
-            })
-            .collect()
     }
 
     fn weekday_short(day: Weekday) -> &'static str {
@@ -178,99 +102,17 @@ impl WeekChart {
         )
     }
 
-    fn pool_hover(
-        ui: &mut Ui,
-        start: i64,
-        x: f64,
-        used: &[[f64; 2]],
-        colour: egui::Color32,
-        tz: &TimeZone,
-    ) {
-        let t = theme::tokens(ui.ctx());
-        let nearest = used
-            .iter()
-            .copied()
-            .min_by(|a, b| (a[0] - x).abs().total_cmp(&(b[0] - x).abs()))
-            .filter(|p| (p[0] - x).abs() < 2.0);
-        let at_x = nearest.map_or(x, |p| p[0]);
-        ui.add(
-            Label::new(
-                RichText::new(Self::pool_when(start, at_x, tz))
-                    .font(semibold(SMALL))
-                    .color(t.text),
-            )
-            .extend(),
-        );
-        if let Some([cal_x, used_y]) = nearest {
-            egui::Grid::new("pool chart point")
-                .num_columns(2)
-                .spacing([12.0, 2.0])
-                .show(ui, |ui| {
-                    for (name, value, c) in [
-                        ("Week used", format!("{used_y:.0} %"), colour),
-                        ("Calendar", format!("{cal_x:.1} %"), t.faint),
-                    ] {
-                        ui.label(RichText::new(name).font(regular(SMALL)).color(c));
-                        ui.label(RichText::new(value).font(semibold(SMALL)).color(t.text));
-                        ui.end_row();
-                    }
-                });
+    pub(crate) fn marks(u: &Usage) -> Vec<(f64, &'static str)> {
+        match u.pool.and(u.week_from()) {
+            Some(start) => Self::pool_day_marks(start, start + WEEK_SECS, &TimeZone::system()),
+            None => WeekAxis::days(),
         }
     }
 
-    pub fn pool(ui: &mut Ui, pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) {
-        let t = theme::tokens(ui.ctx());
-        let Some(end) = Self::pool_week_end(pool, quota, history) else {
-            return;
-        };
-        let tz = TimeZone::system();
-        let start = end - WEEK_SECS;
-        let used = Self::pool_points(pool, quota, history, start, end);
-        let tone = used
-            .last()
-            .map_or(Tone::Plain, |&[x, y]| UsageCard::pool_tone(y, x));
-        let week_colour = tone.colour(t);
-        let run_out = used
-            .last()
-            .and_then(|&[x, y]| Self::pool_run_out_x(y, x))
-            .map(|x| RunOut {
-                x,
-                label: Self::pool_when(start, x, &tz),
-            });
-        let plot = WeekPlot {
-            id: "pool-week",
-            top: 100.0,
-            week_colour,
-            day_marks: Self::pool_day_marks(start, end, &tz),
-            lit_day: None,
-            staircase: vec![],
-            plan_lines: vec![],
-            week_line: vec![],
-            quiet_from: None,
-            free_at: None,
-            pause_line: vec![],
-            go_on_line: vec![],
-            spend: None,
-            ring: None,
-            extra: vec![],
-            extra_label: None,
-            allowed: None,
-            prwatch: vec![],
-            builds: vec![],
-            used: used.clone(),
-            ahead: vec![],
-            wait_dot: None,
-            run_out,
-            lit_line: None,
-            tags: vec![],
-        };
-        let outcome = SharedWeekChart::show(ui, &plot);
-        let rect = outcome.response.rect;
-        record(ui, "WEEK CHART", rect, rect);
-        if let Some(at) = outcome.hover {
-            outcome.response.on_hover_ui_at_pointer(|ui| {
-                Self::pool_hover(ui, start, at.x, &used, week_colour, &tz);
-            });
+    pub(crate) fn when(u: &Usage, x: f64) -> String {
+        match u.pool.and(u.week_from()) {
+            Some(start) => Self::pool_when(start, x, &TimeZone::system()),
+            None => WeekAxis::when(x),
         }
     }
 
@@ -345,6 +187,9 @@ impl WeekChart {
     }
 
     fn day_at(u: &Usage, x: f64) -> Option<&Value> {
+        if u.pool.is_some() {
+            return None;
+        }
         list(&Self::chart(u)["days"])
             .iter()
             .find(|d| x >= num(d, "from") && x < num(d, "to").min(100.0))
@@ -365,13 +210,13 @@ impl WeekChart {
             .and_then(|x| Self::day_at(u, x).cloned());
         let extra = Self::series(u, "extra");
         let extra_label = (!extra.is_empty()).then(|| {
-            Self::cap(u).map_or_else(|| WeekAxis::when(100.0), |c| format!("{} cap", money(c)))
+            Self::cap(u).map_or_else(|| Self::when(u, 100.0), |c| format!("{} cap", money(c)))
         });
         let plot = WeekPlot {
             id: "week",
             top: Limits::top(u),
             week_colour: UsageCard::tone(u).colour(t),
-            day_marks: WeekAxis::days(),
+            day_marks: Self::marks(u),
             lit_day: lit
                 .as_ref()
                 .map(|d| [num(d, "from").max(0.0), num(d, "to").min(100.0)]),
@@ -394,7 +239,7 @@ impl WeekChart {
             wait_dot: None,
             run_out: Self::runs_out(u).map(|x| RunOut {
                 x,
-                label: WeekAxis::when(x),
+                label: Self::when(u, x),
             }),
             lit_line: Limits::lit(ui.ctx()),
             tags: LimitMarks::tags(u, t),
@@ -452,7 +297,7 @@ impl WeekChart {
         let Some(p) = at("points").filter(|p| (p[0] - x).abs() < 1.0) else {
             ui.add(
                 Label::new(
-                    RichText::new(WeekAxis::when(x))
+                    RichText::new(Self::when(u, x))
                         .font(semibold(SMALL))
                         .color(tok.text),
                 )
@@ -463,7 +308,7 @@ impl WeekChart {
         let y = |k| at(k).map_or(0.0, |q| q[1]);
         ui.add(
             Label::new(
-                RichText::new(WeekAxis::when(p[0]))
+                RichText::new(Self::when(u, p[0]))
                     .font(semibold(SMALL))
                     .color(tok.text),
             )
@@ -474,16 +319,18 @@ impl WeekChart {
             .spacing([12.0, 2.0])
             .show(ui, |ui| {
                 let yours = (p[1] - y("builds") - y("prwatch")).max(0.0);
-                let mut rows = vec![
-                    (
-                        "Week used",
-                        format!("{:.1} %", p[1]),
-                        UsageCard::tone(u).colour(tok),
-                    ),
-                    ("Builds", format!("{:.1} %", y("builds")), tok.builds),
-                    ("Your sessions", format!("{yours:.1} %"), tok.sessions),
-                    ("PR Watch", format!("{:.1} %", y("prwatch")), tok.prwatch),
-                ];
+                let mut rows = vec![(
+                    "Week used",
+                    format!("{:.1} %", p[1]),
+                    UsageCard::tone(u).colour(tok),
+                )];
+                if !Self::series(u, "builds").is_empty() {
+                    rows.extend([
+                        ("Builds", format!("{:.1} %", y("builds")), tok.builds),
+                        ("Your sessions", format!("{yours:.1} %"), tok.sessions),
+                        ("PR Watch", format!("{:.1} %", y("prwatch")), tok.prwatch),
+                    ]);
+                }
                 rows.extend(Self::extra_row(u, x, tok));
                 rows.extend(Self::reset_row(u, x).map(|levels| ("Reset", levels, tok.muted)));
                 rows.extend(Self::limit_rows(u, x, tok));
@@ -567,19 +414,19 @@ impl WeekChart {
         if let Some(from) = l["quiet"].as_f64() {
             rows.push((
                 "No pause",
-                format!("from {}", WeekAxis::when(from)),
+                format!("from {}", Self::when(u, from)),
                 tok.muted,
             ));
         }
         if let Some(from) = l["free"].as_f64() {
             rows.push((
                 "No limit",
-                format!("from {}", WeekAxis::when(from)),
+                format!("from {}", Self::when(u, from)),
                 tok.muted,
             ));
         }
         if let Some(ring) = point(&l["ring"]) {
-            rows.push(("Builds go on", WeekAxis::when(ring[0]), tok.green));
+            rows.push(("Builds go on", Self::when(u, ring[0]), tok.green));
         }
         rows
     }

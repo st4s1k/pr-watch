@@ -1,8 +1,14 @@
 use super::*;
+use crate::chart::Chart;
 use crate::cmds::usage::figures::Figures as Line;
+use crate::cmds::usage::workday::Reserve;
+use crate::curve::DAY_END;
+use crate::paceview::PaceView;
 use crate::reader::gateheld::GatePause;
+use crate::reader::gaterule::Gate;
 use crate::reader::series::WeekSeries;
 use crate::session::masters::Masters;
+use crate::week::WeekAxis;
 use eframe::egui::vec2;
 use prw_ui::theme::{regular, BODY, SPRING_NIGHT};
 
@@ -435,22 +441,66 @@ fn pool_top_shows_head_facts_and_both_reset_times() {
         (hm.as_str(), "read")
     );
 
-    let reset_5h = When::ends("2026-12-06T13:06:00Z".parse().unwrap(), at, &tz, "");
-    let reset_week = When::ends("2026-12-12T22:06:00Z".parse().unwrap(), at, &tz, "");
+    let tz = TimeZone::system();
+    let said = |refill: &str, pattern: &str| {
+        let t: Timestamp = refill.parse().unwrap();
+        t.to_zoned(tz.clone()).strftime(pattern).to_string()
+    };
+    let (reset_5h, reset_week) = (
+        said("2026-12-06T13:06:00Z", "%H:%M"),
+        said("2026-12-12T22:06:00Z", "%a %H:%M"),
+    );
+    let u = PaceView::pool(
+        &Usage::default(),
+        Pool::Gemini,
+        Some(&q),
+        &[],
+        &at.to_zoned(tz.clone()),
+    );
     let mut h = egui_kittest::Harness::builder()
         .with_size(vec2(900.0, 240.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(crate::fonts::Fonts::install)
-        .build_ui(move |ui| UsageCard::pool_figures(ui, Pool::Gemini, Some(&q)));
+        .build_ui(move |ui| UsageCard::figures(ui, &u));
     h.run_ok();
     assert!(h.query_by_label("19 %").is_some());
-    assert!(h.query_by_label("16 %").is_some());
+    assert!(h.query_by_label("16.0 %").is_some());
     assert!(h
         .query_by_label(format!("Resets {reset_5h}").as_str())
         .is_some());
     assert!(h
         .query_by_label(format!("Resets {reset_week}").as_str())
         .is_some());
+}
+
+#[test]
+fn a_pool_view_paces_its_own_week() {
+    let q = sample_quota();
+    let tz = TimeZone::system();
+    let now = Timestamp::from_second(q.at).unwrap().to_zoned(tz.clone());
+    let held = GatePause {
+        until: "17:02".into(),
+        next_look: "13:00".into(),
+    };
+    let mut claude = Usage {
+        gate: Gate {
+            mode: Mode::Workdays,
+            keep_day: 8.0,
+            ..Gate::default()
+        },
+        ..Usage::default()
+    };
+    claude.pools.insert(
+        Step::Agy(Pool::Gemini, Way::Subscription).word().into(),
+        held.clone(),
+    );
+    let u = PaceView::pool(&claude, Pool::Gemini, Some(&q), &[], &now);
+    let refill: Timestamp = "2026-12-12T22:06:00Z".parse().unwrap();
+    assert_eq!(u.used(), Some(16.0));
+    assert_eq!(u.week_from(), Some(refill.as_second() - 7 * 24 * 3600));
+    assert_eq!(u.held, Some(held));
+    let kept = Reserve::pool(q.at * 1000, refill.as_second() * 1000, 8.0, DAY_END, &tz).kept;
+    assert_eq!(u.keep, Some(kept));
 }
 
 #[test]
@@ -488,10 +538,22 @@ fn empty_pool_row_shows_back_day_and_time() {
 }
 
 #[test]
-fn pacing_controls_show_claude_subscription_label_for_pool() {
+fn pool_card_paces_the_pool() {
     use egui_kittest::kittest::Queryable;
-    let settings = gemini_settings();
-    let quota = sample_quota();
+    let now = Timestamp::now();
+    let refill = Timestamp::from_second(now.as_second() + 3 * 24 * 3600)
+        .unwrap()
+        .to_string();
+    let quota = Quota {
+        at: now.as_second(),
+        limits: vec![crate::reader::quota::Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(40),
+            refill,
+        }],
+        error: None,
+    };
     let line = Line {
         window: Some(45.0),
         week: 80.0,
@@ -499,24 +561,39 @@ fn pacing_controls_show_claude_subscription_label_for_pool() {
         week_resets: "Mon 14 07:00".into(),
         ..Line::default()
     };
-    let usage = Usage {
+    let mut usage = Usage {
         line: Ok(line),
         ..Usage::default()
     };
-    let read = serde_json::json!({
-        "settings": settings,
+    usage.pools.insert(
+        Step::Agy(Pool::Gemini, Way::Subscription).word().into(),
+        GatePause::default(),
+    );
+    let mut read = serde_json::json!({
+        "settings": gemini_settings(),
         "usage": usage,
         "quota": quota,
         "quota_history": [],
     });
+    Chart::fill_in(&mut read, &TimeZone::system());
+    assert!(
+        read["pace"]["chart"]["week_line"].is_array(),
+        "{}",
+        read["pace"]["chart"]
+    );
     let mut board = Board::new(read);
     let mut harness = egui_kittest::Harness::builder()
-        .with_size(vec2(900.0, 700.0))
+        .with_size(vec2(900.0, 900.0))
         .with_pixels_per_point(2.0)
         .with_context_setup(crate::fonts::Fonts::install)
         .build_ui(move |ui| UsageCard::body(ui, &mut board));
     harness.run_ok();
-    assert!(harness.query_by_label("Claude subscription").is_some());
+    assert!(harness.query_by_label("Builds may use").is_some());
+    assert!(harness
+        .query_by_label("Paces every weekly subscription source.")
+        .is_some());
+    assert!(harness.query_by_label("Waits for room").is_some());
+    assert!(harness.query_by_label("Claude subscription").is_none());
     assert!(harness.query_by_label("Claude").is_some());
 }
 

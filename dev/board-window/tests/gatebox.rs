@@ -29,6 +29,8 @@ fn reserve(kept: f64) -> Reserve {
         kept,
         keep_day: 8.0,
         measured: true,
+        end: None,
+        pool: false,
     }
 }
 

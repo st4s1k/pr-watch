@@ -3,7 +3,11 @@ use common::{pixels, saved};
 use eframe::egui::{self, Rect};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
+use jiff::Timestamp;
 use prw_dev::reader::gaterule::{Mode, MODES};
+use prw_dev::reader::quota::{Limit, Quota, QuotaReading, Span};
+use prw_dev::reader::settings::Settings;
+use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::reader::usage::Usage;
 use prw_dev::{drawn, Board};
 
@@ -276,4 +280,73 @@ fn measures() {
         "A lane's header, the fold target: {} wide, 34 high",
         fold.width().round()
     );
+}
+
+fn pool_limits(used: u8, five: u8, refill: i64) -> Vec<Limit> {
+    let at = |secs: i64| {
+        Timestamp::from_second(secs)
+            .map(|t| t.to_string())
+            .unwrap_or_default()
+    };
+    vec![
+        Limit {
+            family: "Claude".into(),
+            span: Span::FiveHours,
+            left: Some(100 - five),
+            refill: at(refill - 5 * 24 * 3600),
+        },
+        Limit {
+            family: "Claude".into(),
+            span: Span::Week,
+            left: Some(100 - used),
+            refill: at(refill),
+        },
+    ]
+}
+
+#[test]
+fn usage_card_picture() {
+    let Ok(f) = std::env::var("BOARD_PICTURES") else {
+        return;
+    };
+    let week = 7 * 24 * 3600;
+    let now = Timestamp::now().as_second();
+    let refill = now + week * 3 / 10;
+    let mut settings = Settings {
+        on: prw_dev::session::masters::Masters::two(false, true),
+        ..Settings::default()
+    };
+    settings.orders.build = vec![
+        Step::Agy(Pool::Claude, Way::Subscription),
+        Step::Subscription,
+    ];
+    settings.orders.plan = settings.orders.build.clone();
+    let mut read = mode_read(Mode::Calendar, false);
+    read["settings"] = serde_json::json!(settings);
+    read["usage"]["pools"] = serde_json::json!({
+        Step::Agy(Pool::Claude, Way::Subscription).word(): { "until": "Fri 17:02", "next_look": "" }
+    });
+    read["quota"] = serde_json::json!(Quota {
+        at: now,
+        limits: pool_limits(61, 34, refill),
+        error: None,
+    });
+    let history: Vec<QuotaReading> = [(10, 6), (30, 21), (50, 38), (64, 52)]
+        .into_iter()
+        .map(|(gone, used)| QuotaReading {
+            at: refill - week + week * gone / 100,
+            limits: pool_limits(used, 10, refill),
+        })
+        .collect();
+    read["quota_history"] = serde_json::json!(history);
+    prw_dev::chart::Chart::fill_in(
+        &mut read,
+        &jiff::tz::TimeZone::get("Europe/Chisinau").expect("the zone"),
+    );
+    let mut b = Board::new(read);
+    b.fold("RUNNERS");
+    let mut h = harness(b, 1100.0, 1100.0, 2.0);
+    tall(&mut h);
+    let usage = card(&h, "USAGE");
+    shot(&mut h, &f, "usage-card", Some(usage));
 }

@@ -61,14 +61,13 @@ impl Ask<'_> {
     fn workdays(&self, (cost, running): (f64, f64)) -> Option<Wait> {
         let PaceWeek { used, reset, .. } = *self.week;
         let (w, now) = (self.w, self.now);
-        let (kept, said) = if self.claude {
-            let r = Reserve::now(w, &self.week.rows, used, reset, now, self.g);
-            (r.kept, r.words())
+        let r = if self.claude {
+            Reserve::now(w, &self.week.rows, used, reset, now, self.g)
         } else {
             let end = Workday::now(w, now).end;
-            let r = Reserve::pool(now, reset, self.g.keep_day, end, &w.tz);
-            (r.kept, r.pool_words())
+            Reserve::pool(now, reset, self.g.keep_day, end, &w.tz)
         };
+        let (kept, said) = (r.kept, r.words());
         (used + cost + running > 100.0 - kept).then(|| Wait {
             words: format!(
                 "{}{} % of the week is used; {said}.{}",

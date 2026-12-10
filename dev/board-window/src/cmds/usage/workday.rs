@@ -172,6 +172,10 @@ pub struct Reserve {
     pub kept: f64,
     pub keep_day: f64,
     pub measured: bool,
+    #[serde(default)]
+    pub end: Option<f64>,
+    #[serde(default)]
+    pub pool: bool,
 }
 
 impl Reserve {
@@ -187,6 +191,8 @@ impl Reserve {
                 kept: (per_day * days_left).clamp(0.0, 100.0),
                 keep_day,
                 measured: true,
+                end: Some(end),
+                pool: false,
             };
         }
         Reserve {
@@ -195,6 +201,8 @@ impl Reserve {
             kept: Clock::kept_left(now, reset, end, keep_day, None, 100.0, tz).unwrap_or(0.0),
             keep_day,
             measured: false,
+            end: Some(end),
+            pool: false,
         }
     }
 
@@ -212,15 +220,9 @@ impl Reserve {
             kept: Clock::kept_left(now, reset, end, keep_day, None, 100.0, tz).unwrap_or(0.0),
             keep_day,
             measured: false,
+            end: Some(end),
+            pool: true,
         }
-    }
-
-    pub fn pool_words(&self) -> String {
-        format!(
-            "{} work days left, {} % kept",
-            Reserve::said(self.days_left),
-            Reserve::said(self.kept)
-        )
     }
 
     fn said(x: f64) -> String {
@@ -229,7 +231,13 @@ impl Reserve {
     }
 
     pub fn words(&self) -> String {
-        if self.measured {
+        if self.pool {
+            format!(
+                "{} work days left, {} % kept",
+                Reserve::said(self.days_left),
+                Reserve::said(self.kept)
+            )
+        } else if self.measured {
             format!(
                 "own sessions {} % a day, {} days left, {} % kept",
                 Reserve::said(self.per_day),

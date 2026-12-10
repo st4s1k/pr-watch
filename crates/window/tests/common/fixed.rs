@@ -251,6 +251,7 @@ impl Fixed {
                     TicketPress::Answer { .. } => "answer",
                     TicketPress::Choose { .. } => "choose",
                     TicketPress::Steps { .. } => "steps",
+                    TicketPress::QuestionDismiss { .. } => "question-dismiss",
                 };
                 format!("POST /api/tickets/{act}")
             }

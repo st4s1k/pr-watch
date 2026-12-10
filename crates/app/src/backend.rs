@@ -230,6 +230,10 @@ impl BackendPrw {
                 body["choice"] = json!(choice);
                 "/api/tickets/choose"
             }
+            TicketPress::QuestionDismiss { id } => {
+                body["id"] = json!(id);
+                "/api/tickets/question-dismiss"
+            }
         };
         (path, body)
     }

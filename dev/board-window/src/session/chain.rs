@@ -19,6 +19,49 @@ pub struct ChainSources<'a> {
 
 pub struct Chain;
 
+#[derive(Clone, Copy, Default)]
+pub struct WalkRule {
+    pub week_full: bool,
+    pub job_waits: bool,
+    pub urgent: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Take {
+    Yes,
+    Skip,
+    Gated,
+}
+
+impl WalkRule {
+    pub fn skips_subscription(self, steps: &[Step]) -> bool {
+        self.week_full && (self.job_waits || Chain::has_fallback(steps))
+    }
+
+    pub fn take(
+        self,
+        steps: &[Step],
+        step: Step,
+        gated: bool,
+        room: impl FnOnce() -> Option<Step>,
+    ) -> Take {
+        if step == Step::Subscription && self.skips_subscription(steps) {
+            return Take::Skip;
+        }
+        if step.is_api() {
+            return if gated { Take::Skip } else { Take::Yes };
+        }
+        if !step.paced() || self.urgent || !Chain::has_fallback(steps) {
+            return Take::Yes;
+        }
+        if room() == Some(step) {
+            Take::Yes
+        } else {
+            Take::Gated
+        }
+    }
+}
+
 impl Chain {
     pub fn claude_alias(model: &str) -> Option<&str> {
         model
@@ -186,10 +229,6 @@ impl Chain {
             }
             Step::Subscription => true,
         }
-    }
-
-    pub fn subscription_skipped(steps: &[Step], week_full: bool, held: bool) -> bool {
-        (week_full || held) && Self::has_fallback(steps)
     }
 
     pub fn has_fallback(steps: &[Step]) -> bool {

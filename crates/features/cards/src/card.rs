@@ -364,6 +364,7 @@ impl Card {
             .filter(|one| {
                 !matches!(one["blocks"].as_str(), None | Some("" | "none"))
                     && one["answer"].is_null()
+                    && one["decided"].is_null()
             })
             .map(|one| one["for"].as_str().unwrap_or_default().to_string())
             .collect()

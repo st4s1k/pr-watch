@@ -3,6 +3,7 @@ use crate::Error;
 use prw_store::store::Db;
 use prw_store::story::{Decision, Story};
 use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::answer::Answer;
@@ -10,6 +11,9 @@ use crate::prs::Pr;
 use crate::question::Question;
 use crate::questioncopy::QuestionCopy;
 use crate::read;
+use crate::reopen::Reopen;
+use crate::step::Step;
+use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
 const BAD_LINK: &str =
@@ -95,6 +99,79 @@ impl Others<'_> {
         found
     }
 
+    pub fn close_done(state_dir: &StateDir, conn: &mut Db, data: &Value) {
+        for row in read::all(data) {
+            if !read::done(row) {
+                continue;
+            }
+            let Some(key) = row["key"].as_str() else {
+                continue;
+            };
+            let ticket = Ticket::of(conn, key);
+            if !ticket.sessions(conn).is_empty() {
+                continue;
+            }
+            if ticket.step().is_some_and(|s| s != Step::Done)
+                && Reopen::fixing(conn, key)
+                && !(Reopen { state_dir, key }).waits(conn)
+            {
+                continue;
+            }
+            let mut all = Question::all(conn, key);
+            let mut changed = false;
+            for one in &mut all {
+                if one["decided"].is_null() {
+                    one["decided"] = json!("Ticket closed in Jira");
+                    changed = true;
+                }
+            }
+            if changed {
+                let _ = Question::keep_all(conn, key, &all);
+            }
+        }
+    }
+
+    pub fn dismiss(conn: &mut Db, key: &str, id: &str) -> Result<String, Error> {
+        let mut all = Question::all(conn, key);
+        let one = all
+            .iter_mut()
+            .find(|one| one["id"] == id)
+            .ok_or_else(|| Error::NoQuestion {
+                key: key.to_string(),
+                id: id.to_string(),
+            })?;
+        if one["decided"].is_null() {
+            one["decided"] = json!("Dismissed");
+            Question::keep_all(conn, key, &all)?;
+        }
+        Ok(format!("{key}/{id}: dismissed"))
+    }
+
+    fn has_live_session(conn: &Db, key: &str) -> bool {
+        if !Ticket::of(conn, key).sessions(conn).is_empty() {
+            return true;
+        }
+        let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
+            return false;
+        };
+        let story = Story::of(conn, &ticket).key;
+        story.as_str() != key && !Ticket::of(conn, story.as_str()).sessions(conn).is_empty()
+    }
+
+    fn has_session(conn: &Db, key: &str) -> bool {
+        if Ticket::of(conn, key).last_session(conn).is_some() {
+            return true;
+        }
+        let Ok(ticket) = key.parse::<prw_types::TicketKey>() else {
+            return false;
+        };
+        let story = Story::of(conn, &ticket).key;
+        story.as_str() != key
+            && Ticket::of(conn, story.as_str())
+                .last_session(conn)
+                .is_some()
+    }
+
     fn text_of(text: &str) -> Result<String, Error> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > Self::LONGEST {
@@ -166,24 +243,36 @@ impl Others<'_> {
                 key: key.to_string(),
                 id: id.to_string(),
             })?;
-        let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
-        let said =
-            Answer { key, text: &text }.carried(run.state_dir, &format!("answer-{id}.md"))?;
-        let place = if link.is_empty() {
-            String::new()
-        } else {
-            format!("\nWhere it was decided: {link}")
-        };
-        let told = format!(
-            "Your user answered question {id} for the {} ({title}): {said}{place}\nRead it, then \
-             say what you read with `ticket-workflow decided {key} {id} \"<what you read>\"`.",
-            one["for"].as_str().unwrap_or("others")
-        );
+        let blocks = one["note"] != true && !Question::blocks_of(one).is_empty();
+        let done = read::all(&Read::kept(conn))
+            .iter()
+            .any(|row| row["key"] == key && read::done(row));
+        let wake =
+            Self::has_live_session(conn, key) || (blocks && !done && Self::has_session(conn, key));
         let settles = one["decision"].as_str().map(String::from);
         one["answer"] = json!({"text": text, "link": link, "at": clock::stamp(now)});
-        let sent = run.tell(conn, key, &told).map_err(|why| {
-            Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
-        })?;
+        let reply = if wake {
+            let title = one["parts"]["title"].as_str().unwrap_or(id).to_string();
+            let said =
+                Answer { key, text: &text }.carried(run.state_dir, &format!("answer-{id}.md"))?;
+            let place = if link.is_empty() {
+                String::new()
+            } else {
+                format!("\nWhere it was decided: {link}")
+            };
+            let told = format!(
+                "Your user answered question {id} for the {} ({title}): {said}{place}\nRead it, then \
+                 say what you read with `ticket-workflow decided {key} {id} \"<what you read>\"`.",
+                one["for"].as_str().unwrap_or("others")
+            );
+            let sent = run.tell(conn, key, &told).map_err(|why| {
+                Error::Refused(format!("No session of PR Watch's took your answer: {why}"))
+            })?;
+            format!("Sent to {sent}")
+        } else {
+            one["decided"] = json!(text);
+            format!("{key}/{id}: decided")
+        };
         Question::keep_all(conn, key, &all)?;
         let from = format!("{key}/{id}");
         let ticket: prw_types::TicketKey =
@@ -195,7 +284,7 @@ impl Others<'_> {
             settles: settles.as_deref(),
         };
         Story::of(conn, &ticket).decide(conn, &said, now)?;
-        Ok(format!("Sent to {sent}"))
+        Ok(reply)
     }
 }
 

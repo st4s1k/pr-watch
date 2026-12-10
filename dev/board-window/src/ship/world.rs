@@ -68,6 +68,17 @@ const ASK_LIMIT: Duration = Duration::from_secs(10);
 const LOOK: Duration = Duration::from_secs(30);
 const ROOM_LOOK: u64 = 60;
 
+pub const CLEAN_IGNORED: [&str; 8] = [
+    "clean",
+    "-fdxq",
+    "-e",
+    "target",
+    "-e",
+    "**/target",
+    "-e",
+    "target.gone",
+];
+
 pub struct Real {
     pub q: Queue,
     pub lane: Lane,
@@ -1140,7 +1151,7 @@ impl ShipWorld for Real {
                 "kept what the fix folder had uncommitted: branch {branch}"
             ));
         }
-        self.tree_at(&fix, sha) && self.q.branch.run(&fix, &["clean", "-fdq"], "").ok()
+        self.tree_at(&fix, sha) && self.q.branch.run(&fix, &CLEAN_IGNORED, "").ok()
     }
 
     fn cargo(&self, sha: &str, log: &str, checks: &Checks) -> Vec<String> {

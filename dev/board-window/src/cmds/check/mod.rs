@@ -1,3 +1,4 @@
+pub mod fmt;
 mod lints;
 mod ticketboard;
 pub mod window;

@@ -24,6 +24,7 @@ use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
 use crate::ship::release::ShipRelease as _;
+use crate::ship::world::CLEAN_IGNORED;
 use crate::ship::world::{Real as Ship, LOCK as SHIP_LOCK};
 use crate::ship::{ShipJoins as _, MAIN};
 use std::cell::RefCell;
@@ -507,6 +508,10 @@ impl LandRun for Real {
                 .ok()
                 .filter(|text| !text.is_empty())
         })
+    }
+
+    fn drop_ignored(&self) {
+        self.git(&self.tree(), &CLEAN_IGNORED);
     }
 
     fn check(&self, log: &str) -> bool {

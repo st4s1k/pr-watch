@@ -350,6 +350,9 @@ impl LandRun for Roles {
     fn page_tests(&self) -> Vec<String> {
         self.borrow().page_test_files.clone()
     }
+    fn drop_ignored(&self) {
+        self.borrow_mut().step("drop ignored".into());
+    }
     fn check(&self, _log: &str) -> bool {
         let mut w = self.borrow_mut();
         w.step("check".into());
@@ -446,6 +449,7 @@ fn passes_and_lands() {
     land(&mut w, ITEM, BRANCH);
     let steps = [
         &format!("checkout {BRANCH}"),
+        "drop ignored",
         "check",
         "hold",
         "close joins",

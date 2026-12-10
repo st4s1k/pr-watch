@@ -225,6 +225,7 @@ impl ToolsLand<'_> {
             );
             return Ok(());
         }
+        self.run.drop_ignored();
         while !self.run.check(log) {
             if !DiskFull::in_log(&self.run.read(log)) {
                 return self.check_failed(log);

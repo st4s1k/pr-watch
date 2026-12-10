@@ -1,19 +1,10 @@
 use crate::away::Away;
-use crate::chatprovider::ChatProvider;
 use crate::cmds::usage::chatroom::ChatRoom;
 use crate::topics;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use prw_core::cli::hookreply::HookReply;
 use prw_core::cli::Cli;
-use prw_core::config::Settings;
-use prw_core::sessions::Sessions;
-use prw_sessions::record::Record;
-use prw_sessions::Session;
-use prw_store::chat::Chat;
-use prw_store::store::Connection;
-use prw_types::statedir::StateDir;
-use prw_types::SessionId;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -151,57 +142,6 @@ impl DevChat {
         Self::agy_has_room(home, Timestamp::now())
     }
 
-    pub fn active_cli(home: &Path, state_dir: &Path, now: Timestamp) -> Cli {
-        let pick = ChatProvider::load(state_dir);
-        pick.resolve(
-            Self::claude_has_room(home, now),
-            Self::agy_has_room(home, now),
-        )
-    }
-
-    pub fn prepare_provider(
-        state_dir: &StateDir,
-        sessions: &dyn Sessions,
-        conn: &mut Connection,
-        chat_id: Option<&str>,
-        pick: ChatProvider,
-        claude_has_room: bool,
-        agy_has_room: bool,
-    ) -> Cli {
-        let active = pick.resolve(claude_has_room, agy_has_room);
-        let _ = Settings::put(state_dir, &["sessions", "cli"], json!(active.word()));
-        let _ = Settings::put(
-            state_dir,
-            &["sessions", "usage_fallback"],
-            json!(pick == ChatProvider::Auto),
-        );
-        if let Some(id) = chat_id {
-            if let Some(chat) = Chat::get(conn, id) {
-                if let Ok(sid) = chat.session.parse::<SessionId>() {
-                    if let Ok(Some(record)) = Record::get(conn, &sid) {
-                        if record.cli != active {
-                            if record.state != "ended" {
-                                if let Err(why) =
-                                    Record::set_state(conn, &record.id, Session::Ended)
-                                {
-                                    eprintln!("{why}");
-                                    return active;
-                                }
-                                if let Some(ref host) = record.host {
-                                    let _ = sessions.end(host);
-                                }
-                            }
-                            if let Err(why) = Chat::set(conn, &chat.id, Some(""), "stopped", "") {
-                                eprintln!("{why}");
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        active
-    }
-
     pub fn usage_room_line(home: &Path, now: Timestamp) -> Option<String> {
         let usage = home.join("usage");
         for name in ["usage-live.json", "usage-anchor.json"] {
@@ -302,7 +242,3 @@ fn transcript_of(hook: &Value) -> Option<PathBuf> {
     let brain = info.brain_dir_in(&home)?;
     info.brain_log_in(&brain, &id)
 }
-
-#[cfg(test)]
-#[path = "tests/devchat.rs"]
-mod tests;

@@ -385,3 +385,41 @@ fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
     s.orders.build = vec![Step::Subscription, agy_claude];
     assert_eq!(Sources::builds_label(&s), "Builds: Claude subscription");
 }
+
+fn order_with_gemini() -> Settings {
+    let mut s = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    with_orders(&mut s, &[Step::Subscription, GEMINI]);
+    s
+}
+
+#[test]
+fn the_source_in_use_is_the_one_that_runs_when_the_claude_week_is_full() {
+    let mut s = order_with_gemini();
+    assert_eq!(Sources::in_use(&s), Step::Subscription);
+    s.held.week_full = true;
+    assert_eq!(Sources::in_use(&s), GEMINI);
+    assert!(
+        !Sources::off_subscription(&s, "bugs"),
+        "the gate's own check ignores the week"
+    );
+}
+
+#[test]
+fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
+    let mut s = order_with_gemini();
+    s.held.gate = true;
+    assert_eq!(Sources::in_use(&s), GEMINI);
+    assert!(
+        !Sources::off_subscription(&s, "bugs"),
+        "the gate's own check ignores the hold"
+    );
+    with_orders(&mut s, &[Step::Subscription]);
+    assert_eq!(
+        Sources::in_use(&s),
+        Step::Subscription,
+        "no other step: it waits on the subscription"
+    );
+}

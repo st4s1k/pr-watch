@@ -186,12 +186,12 @@ impl Sources {
         let now = Timestamp::now();
         if JOBS.iter().any(|(k, ..)| *k == settings_key) {
             return s
-                .first_step(settings_key, Chain::stage(settings_key), "M", now)
+                .first_step_open(settings_key, Chain::stage(settings_key), "M", now)
                 .0
                 != Step::Subscription;
         }
-        s.first_step(settings_key, "plan", "M", now).0 != Step::Subscription
-            && s.first_step(settings_key, "build", "M", now).0 != Step::Subscription
+        s.first_step_open(settings_key, "plan", "M", now).0 != Step::Subscription
+            && s.first_step_open(settings_key, "build", "M", now).0 != Step::Subscription
     }
 
     fn picked(s: &Settings, key: &str) -> Option<Source> {

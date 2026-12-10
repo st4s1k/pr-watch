@@ -188,6 +188,14 @@ impl Chain {
         }
     }
 
+    pub fn subscription_skipped(steps: &[Step], week_full: bool, held: bool) -> bool {
+        (week_full || held) && Self::has_fallback(steps)
+    }
+
+    pub fn has_fallback(steps: &[Step]) -> bool {
+        steps.iter().any(|step| *step != Step::Subscription)
+    }
+
     pub fn first_ready(steps: &[Step], mut ready: impl FnMut(&Step) -> bool) -> Option<Step> {
         steps.iter().find(|step| ready(step)).copied()
     }

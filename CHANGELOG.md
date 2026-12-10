@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session reads its story's notes folder, and a wait on you names the card's Chat
+- **Fixed** Fix sessions now read their story's notes folder (`$WORK`) as read-only and get its path beside story
+  decisions.
+- **Changed** A wait on you in `prw-pr-fix` now names the card's Chat instead of the fix session.
+- **Fixed** PR Detail now shows a wait mark's message once instead of twice.
+- **Changed** A card chat now hands finding fixes to the PR's fix session and reports a push only after `--after-push`.
+
 ### Tickets stuck in Pending find Ready to Test, and stuck rows open Jira
 
 - **Fixed** A ticket in Pending now finds its route to Ready to Test when only another issue type sits in the next status.

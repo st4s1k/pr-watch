@@ -343,7 +343,7 @@ fn a_wrong_call_says_its_usage_and_exits_2() {
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1 ttl=none\n"
     );
     fs::remove_file(h.tools.join("state/holds.json")).unwrap();
     fs::write(
@@ -381,7 +381,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=sk-made-up runner=1\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=sk-made-up runner=1 ttl=none\n"
     );
     assert_eq!(h.out("token"), "none\n");
     assert!(
@@ -404,7 +404,7 @@ fn a_session_on_the_api_credit_gets_its_key_and_says_so() {
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1 ttl=none\n"
     );
     assert_eq!(h.out("token"), "none\n");
     assert!(h.log().contains(" api key on, but neither the keychain nor the ant sign-in gave one: session starts on the subscription (fix)\n"), "{}", h.log());
@@ -433,7 +433,7 @@ fn a_session_on_the_api_credit_takes_the_ant_sign_in_when_the_keychain_is_empty(
     );
     assert_eq!(
         h.out("env"),
-        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1\n"
+        "who=the runner fold=1 incremental=0 tools=none held=none key=none runner=1 ttl=none\n"
     );
     assert_eq!(h.out("token"), "tok-made-up\n");
     assert!(

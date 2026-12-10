@@ -99,11 +99,18 @@ impl ChatText {
             && !label.contains('[')
             && !address.contains(char::is_whitespace))
         .then(|| {
+            let code = label.len() > 2 && label.starts_with('`') && label.ends_with('`');
+            let shown = if code {
+                &label[1..label.len() - 1]
+            } else {
+                label
+            };
             (
                 close + end + 4,
                 Span {
+                    code,
                     link: Some(address.to_string()),
-                    ..Span::plain(label)
+                    ..Span::plain(shown)
                 },
             )
         })
@@ -114,7 +121,15 @@ impl ChatText {
         let mut rest = line;
         while let Some(open) = rest.find('`') {
             let after = &rest[open + 1..];
-            if let Some(close) = after.find('`').filter(|close| *close > 0) {
+            let linked = rest[..open]
+                .ends_with('[')
+                .then(|| Self::marked(&rest[open - 1..]))
+                .flatten();
+            if let Some((taken, span)) = linked {
+                Self::inline(&rest[..open - 1], &mut out);
+                out.push(span);
+                rest = &rest[open - 1 + taken..];
+            } else if let Some(close) = after.find('`').filter(|close| *close > 0) {
                 Self::inline(&rest[..open], &mut out);
                 out.push(Span {
                     code: true,

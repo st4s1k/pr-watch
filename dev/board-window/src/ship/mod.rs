@@ -16,6 +16,7 @@ pub mod lane;
 pub mod leftovers;
 pub mod lints;
 pub mod macwait;
+pub mod packages;
 pub mod park;
 pub mod parsed;
 pub mod pictures;

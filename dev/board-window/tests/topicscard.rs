@@ -152,7 +152,9 @@ fn a_fold_opened_by_the_maintainer_stays_open_after_a_board_read() {
     unfold(&mut h, "Topics");
     unfold(&mut h, "waiting");
     assert!(row(&h, "b").is_some());
-    h.state_mut().reading(Ok(saved()));
+    let mut next = saved();
+    next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
+    h.state_mut().reading(Ok(next));
     settle(&mut h);
     assert!(
         !h.state().folded.contains("TOPICS"),
@@ -222,7 +224,9 @@ fn the_folder_is_read_at_the_board_read_and_not_at_each_frame() {
         row(&h, "a").is_some(),
         "the folder was read again without a board read"
     );
-    h.state_mut().reading(Ok(saved()));
+    let mut next = saved();
+    next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
+    h.state_mut().reading(Ok(next));
     settle(&mut h);
     assert!(
         row(&h, "a").is_none(),

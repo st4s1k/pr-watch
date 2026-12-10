@@ -56,3 +56,37 @@ fn an_agent_span_takes_its_tokens_from_a_fixed_agent_transcript() {
             "tokens_out": 120, "cache_read": 1200, "cache_write": 12, "tokens": 1344, "took_s": 120})
     );
 }
+
+#[test]
+fn reply_check_does_not_double_count_on_second_stop() {
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("reply-last-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let hook = json!({"session_id": "s1"});
+    let first_text = transcript("trace-reply.jsonl");
+
+    let (_, lines1) = traced("reply-stop-1", || {
+        ReplyCheck::checked_at(&hook, &first_text, &dir)
+    });
+    assert_eq!(lines1.len(), 1);
+    assert_eq!(lines1[0].fields["tokens"], json!(3380));
+
+    let (bare2, lines2) = traced("reply-stop-2", || {
+        ReplyCheck::checked_at(&hook, &first_text, &dir)
+    });
+    assert_eq!(bare2, Vec::<String>::new());
+    assert!(lines2.is_empty(), "second Stop logged again: {lines2:?}");
+
+    let third_text = format!(
+        "{first_text}\n{}",
+        r#"{"type":"assistant","timestamp":"2026-12-08T10:02:00.000Z","requestId":"rm3","message":{"id":"m3","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"All done."}],"usage":{"input_tokens":5,"output_tokens":50,"cache_read_input_tokens":500,"cache_creation_input_tokens":0}}}"#
+    );
+    let (_, lines3) = traced("reply-stop-3", || {
+        ReplyCheck::checked_at(&hook, &third_text, &dir)
+    });
+    assert_eq!(lines3.len(), 1);
+    assert_eq!(lines3[0].fields["turns"], json!(1));
+    assert_eq!(lines3[0].fields["tokens"], json!(555));
+    let _ = fs::remove_dir_all(&dir);
+}

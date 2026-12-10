@@ -57,7 +57,7 @@ struct Pressed {
 #[cfg(feature = "dev")]
 impl Profiler {
     pub fn new(file: PathBuf) -> Self {
-        puffin::set_scopes_on(true);
+        puffin::set_scopes_on(false);
         Profiler {
             view: GlobalFrameView::default(),
             open: false,
@@ -68,7 +68,9 @@ impl Profiler {
     }
 
     pub fn new_frame(&self) {
-        GlobalProfiler::lock().new_frame();
+        if puffin::are_scopes_on() {
+            GlobalProfiler::lock().new_frame();
+        }
     }
 
     pub fn press(&mut self, ctx: &Context) {
@@ -79,6 +81,7 @@ impl Profiler {
 
     pub fn toggle(&mut self) {
         self.open = !self.open;
+        puffin::set_scopes_on(self.open);
     }
 
     pub fn is_open(&self) -> bool {
@@ -188,6 +191,9 @@ impl Profiler {
             .and_then(|shown| shown.inner)
             .unwrap_or_default();
         self.open = open;
+        if !self.open {
+            puffin::set_scopes_on(false);
+        }
         if pressed.save {
             self.save();
         }

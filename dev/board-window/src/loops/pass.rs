@@ -1,5 +1,6 @@
 use super::gate::GateAsk;
 use super::lanequeue::LaneQueue;
+use super::nap::Nap;
 use super::passworld::PassWorld;
 use super::starts::LaneStart;
 use crate::cmds::devhome::DevHome;
@@ -18,18 +19,39 @@ use jiff::Zoned;
 use regex::Regex;
 use std::fs;
 use std::path::Path;
+use std::process::Command;
 use std::sync::LazyLock;
 
 pub struct Pass {
     pub waits: SessionWorld,
     refused: String,
+    start_sha: String,
+    last_stamp: String,
+    effective_code: String,
 }
 
 impl Pass {
+    fn head_sha(tools: &Path) -> String {
+        let repo = tools.parent().unwrap_or(tools);
+        Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["rev-parse", "HEAD"])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    }
+
     pub fn at(tools: &Path) -> Pass {
+        let stamp = Self::own_code();
         Pass {
             waits: SessionWorld::at(tools, tools, Flags::default()),
             refused: String::new(),
+            start_sha: Self::head_sha(tools),
+            last_stamp: stamp.clone(),
+            effective_code: stamp,
         }
     }
 
@@ -170,8 +192,55 @@ impl Pass {
         self.waits.waiting(why);
     }
 
+    pub fn lane_name(&self) -> &str {
+        self.name()
+    }
+
+    pub fn code_diff(&mut self) -> Option<Vec<String>> {
+        if self.start_sha.is_empty() {
+            return None;
+        }
+        let repo = self
+            .waits
+            .ship
+            .q
+            .tools
+            .parent()
+            .unwrap_or(&self.waits.ship.q.tools);
+        let range = format!("{}..HEAD", self.start_sha);
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(repo)
+            .args(["diff", "--name-only", &range])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        Some(
+            String::from_utf8_lossy(&out.stdout)
+                .lines()
+                .map(String::from)
+                .collect(),
+        )
+    }
+
     pub fn code(&mut self) -> String {
-        Self::own_code()
+        let stamp = Self::own_code();
+        if stamp == self.last_stamp {
+            return self.effective_code.clone();
+        }
+        self.last_stamp = stamp.clone();
+        if self.name() != "tools" {
+            if let Some(files) = self.code_diff() {
+                if !Nap::code_matters(self.name(), &files) {
+                    self.start_sha = Self::head_sha(&self.waits.ship.q.tools);
+                    return self.effective_code.clone();
+                }
+            }
+        }
+        self.effective_code = stamp;
+        self.effective_code.clone()
     }
 
     pub fn restart_me(&mut self) {
@@ -238,6 +307,12 @@ impl<T: HasPass> PassWorld for T {
     }
     fn restart_me(&mut self) {
         self.pass().restart_me();
+    }
+    fn lane_name(&mut self) -> String {
+        self.pass().lane_name().to_string()
+    }
+    fn code_diff(&mut self) -> Option<Vec<String>> {
+        self.pass().code_diff()
     }
 }
 

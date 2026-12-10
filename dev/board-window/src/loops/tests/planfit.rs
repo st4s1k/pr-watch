@@ -116,3 +116,45 @@ fn parts_built_but_not_shipped_set_the_part_to_build_next() {
     none.after_built(&[]);
     assert_eq!(none.n, 2);
 }
+
+#[test]
+fn a_plan_fits_when_part_one_moves_to_done() {
+    let built_mark = PlanFit::of(&Pick {
+        title: "Parts: the plan".into(),
+        text: "**Parts.** *(M · bug)* Built in 3 parts: 1 a (built); 2 b; 3 c.\nPart 1 built 2026-11-26: x.".into(),
+        size: "M".into(),
+        ..Pick::default()
+    });
+    assert_eq!(misfit(&built_mark, PLAN, &kept(), Some(vec![])), "");
+
+    let dropped_first = PlanFit::of(&Pick {
+        title: "Parts: the plan".into(),
+        text: "**Parts.** *(M · bug)* Built in 3 parts: 2 b; 3 c.\nPart 1 built 2026-11-26: x."
+            .into(),
+        size: "M".into(),
+        ..Pick::default()
+    });
+    assert_eq!(misfit(&dropped_first, PLAN, &kept(), Some(vec![])), "");
+
+    let changed_remaining = PlanFit::of(&Pick {
+        title: "Parts: the plan".into(),
+        text: "**Parts.** *(M · bug)* Built in 3 parts: 1 a (built); 2 b; 3 d.\nPart 1 built 2026-11-26: x.".into(),
+        size: "M".into(),
+        ..Pick::default()
+    });
+    assert_eq!(
+        misfit(&changed_remaining, PLAN, &kept(), Some(vec![])),
+        "the item's part list changed since the plan"
+    );
+
+    let changed_total = PlanFit::of(&Pick {
+        title: "Parts: the plan".into(),
+        text: "**Parts.** *(M · bug)* Built in 4 parts: 1 a (built); 2 b; 3 c; 4 d.\nPart 1 built 2026-11-26: x.".into(),
+        size: "M".into(),
+        ..Pick::default()
+    });
+    assert_eq!(
+        misfit(&changed_total, PLAN, &kept(), Some(vec![])),
+        "the item's part list changed since the plan"
+    );
+}

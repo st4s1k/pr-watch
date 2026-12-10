@@ -1,13 +1,14 @@
 use crate::cmds::devhome::DevHome;
 use crate::cmds::digadd::DigAdd;
 use crate::reader::items::Priority;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::cmp::Reverse;
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Topic {
     pub stem: String,
     pub name: String,

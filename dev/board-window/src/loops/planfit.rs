@@ -1,5 +1,7 @@
 use super::pick::Pick;
-use crate::reader::parts::{head_of, list_line, part_said, parts_of, Parts};
+use crate::reader::parts::{
+    head_of, list_line, part_said, parts_of, remaining_titles, total_of_item, Parts,
+};
 use crate::ship::short;
 use regex::Regex;
 use std::sync::LazyLock;
@@ -80,6 +82,20 @@ impl PlanFit {
         paths
     }
 
+    fn list_fits(&self, old: &str) -> bool {
+        if old == self.list {
+            return true;
+        }
+        let old_total = total_of_item(old);
+        let new_total = total_of_item(&self.list);
+        let old_left = remaining_titles(old, self.n);
+        let new_left = remaining_titles(&self.list, self.n);
+        if old_left.is_empty() && new_left.is_empty() {
+            return old_total.is_some() && old_total == new_total;
+        }
+        old_total == new_total && old_left == new_left
+    }
+
     pub fn misfit(&self, plan: &str, beside: &str, touched: &mut Touched) -> String {
         let Some(left) = self.left(plan) else {
             return format!("the plan has no section for part {}", self.n);
@@ -88,7 +104,7 @@ impl PlanFit {
         if sha.is_empty() {
             return "no commit is kept beside the plan".to_string();
         }
-        if Self::line(beside, 1) != self.list {
+        if !self.list_fits(&Self::line(beside, 1)) {
             return "the item's part list changed since the plan".to_string();
         }
         let paths = Self::paths(&format!("{}{left}", Self::shared(plan)));

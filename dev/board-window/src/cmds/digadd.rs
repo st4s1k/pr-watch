@@ -69,7 +69,7 @@ impl DigAdd {
             source,
         })?;
         Self::mark(&topic_file, true);
-        q.branch.save(&format!("dig queued: {topic}"));
+        q.save_locked(&format!("dig queued: {topic}"));
         Ok(())
     }
 

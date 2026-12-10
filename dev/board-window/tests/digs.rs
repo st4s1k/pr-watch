@@ -290,3 +290,64 @@ fn a_queued_dig_names_the_one_ahead() {
 fn a_dig_session_takes_no_runner_pause() {
     assert_eq!(prw_dev::loops::digs::flags().pauses, Some(String::new()));
 }
+
+fn held_while(
+    w: &World,
+    save: impl FnOnce() + Send,
+    on_origin_now: impl Fn() -> String,
+) -> (String, String) {
+    let lock = w.q.tools.join("state/queue-folder.lock.d");
+    let (told, heard) = std::sync::mpsc::channel();
+    std::thread::scope(|s| {
+        let mut during = String::new();
+        let held = prw_dev::cmds::files::with_lock(&lock, || {
+            let saver = s.spawn(move || {
+                told.send(()).unwrap();
+                save();
+            });
+            heard.recv().unwrap();
+            during = on_origin_now();
+            saver
+        })
+        .unwrap();
+        held.join().unwrap();
+        (during, on_origin_now())
+    })
+}
+
+#[test]
+fn a_dig_add_save_waits_for_the_queue_folder_lock() {
+    let w = ready("dig-add-lock");
+    topic_file(&w);
+    let tools = w.q.tools.clone();
+    let (during, after) = held_while(
+        &w,
+        move || {
+            let args = ["slow".to_string(), "why".to_string()];
+            assert_eq!(DigAdd::main(&tools, &args), 0);
+        },
+        || last(&w),
+    );
+    assert_ne!(during, "dig queued: slow");
+    assert_eq!(after, "dig queued: slow");
+}
+
+#[test]
+fn a_dig_put_and_drop_wait_for_the_queue_folder_lock() {
+    let w = ready("dig-put-lock");
+    let tools = w.q.tools.clone();
+    let mut d = dig("slow", "2026-11-01 10:00");
+    d.state = "parked".into();
+    let for_put = d.clone();
+    let put_tools = tools.clone();
+    let (during, after) = held_while(&w, move || Real::at(&put_tools).put(&for_put), || last(&w));
+    assert_ne!(during, "dig parked: slow");
+    assert_eq!(after, "dig parked: slow");
+    let (during, after) = held_while(
+        &w,
+        move || Real::at(&tools).drop_dig("slow", "dig dropped: slow"),
+        || last(&w),
+    );
+    assert_eq!(during, "dig parked: slow");
+    assert_eq!(after, "dig dropped: slow");
+}

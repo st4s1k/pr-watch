@@ -5,7 +5,6 @@ use super::covered::Covered;
 use super::each::Each;
 use super::flight::Flight;
 use super::git::Git;
-use super::held::Held;
 use super::lane::Lane;
 use super::macwait::{Hold, MacWait};
 use super::park::Park;
@@ -156,11 +155,6 @@ impl<'a> Shipping<'a> {
     fn short_check(&self, sha: &str) -> Result<Option<Wrong>, Shipped> {
         let checks = Checks::of(&self.w.changed(sha));
         let build = short(sha);
-        let _held = Held::take(
-            self.release,
-            &format!("short check of {build}"),
-            &format!("checks {build}"),
-        );
         self.git.fetch();
         if !checks.frees() || !self.git.is_ancestor(MAIN, sha) {
             return Ok(None);
@@ -189,11 +183,6 @@ impl<'a> Shipping<'a> {
             return None;
         }
         let build = short(sha);
-        let _held = Held::take(
-            self.release,
-            &format!("replay of {build}"),
-            &format!("replays {build}"),
-        );
         let moved = match self.git.replay(sha) {
             Replayed::On(moved) => moved,
             Replayed::WaitsForSource => {

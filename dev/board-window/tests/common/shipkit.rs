@@ -56,6 +56,7 @@ pub struct Kit {
     pub not_last: Vec<String>,
     pub done_whys: Vec<String>,
     pub changed: Vec<String>,
+    pub changed_ranges: Vec<(String, Vec<String>)>,
     pub files: Vec<(String, String)>,
     pub parses: Vec<Parsed>,
     pub written: Vec<(String, String)>,
@@ -138,6 +139,7 @@ pub fn kit() -> Kit {
         not_last: vec![],
         done_whys: vec![],
         changed: vec![],
+        changed_ranges: vec![],
         files: vec![],
         parses: vec![],
         written: vec![],
@@ -457,8 +459,13 @@ impl Git for Roles {
             moved => Replayed::On(moved),
         }
     }
-    fn changed_in(&self, _range: &str) -> Vec<String> {
-        self.borrow().changed.clone()
+    fn changed_in(&self, range: &str) -> Vec<String> {
+        let w = self.borrow();
+        w.changed_ranges
+            .iter()
+            .find(|(r, _)| r == range)
+            .map_or(&w.changed, |(_, files)| files)
+            .clone()
     }
     fn push(&self, sha: &str) -> bool {
         let mut w = self.borrow_mut();
@@ -625,8 +632,11 @@ impl ShipRelease for Roles {
         at.map_err(Error::Failed)
     }
     fn wait_for_source(&self) -> bool {
+        let held = self.borrow().locked;
         let (what, next) = self.borrow().holds.last().cloned().unwrap_or_default();
-        self.let_go();
+        if held {
+            self.let_go();
+        }
         let room = {
             let mut w = self.borrow_mut();
             w.step("wait for source".into());
@@ -636,7 +646,7 @@ impl ShipRelease for Roles {
                 w.rooms.remove(0)
             }
         };
-        if room {
+        if room && held {
             self.hold(&what, &next);
         }
         room

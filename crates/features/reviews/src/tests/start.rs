@@ -805,4 +805,59 @@ mod parts {
         let lock = crate::lock::Lock::get(&w.conn, KEY).unwrap().unwrap();
         assert_eq!(lock.session, id);
     }
+
+    #[test]
+    fn plan_checks_workers_and_holds_once_across_multiple_queued_prs() {
+        let mut w = World::new("plan-once");
+        std::env::set_var("CLAUDE_CONFIG_DIR", w.dir.join("claude"));
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["usage", "read"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        w.live("orders-99-review", Kind::Review, "idle", NOW - 60);
+        w.sessions
+            .expect_info()
+            .times(1)
+            .returning(|_| Ok(serde_json::json!({"attached": false})));
+        for key in ["orders#301", "orders#302", "orders#303"] {
+            let picture = Picture {
+                key: key.into(),
+                head: "aaaa001".parse().ok(),
+                ..Picture::default()
+            };
+            prw_store::keep::Keep::on(&w.conn)
+                .put_picture(
+                    prw_pr::engine::PR,
+                    key,
+                    NOW,
+                    &serde_json::to_string(&picture).unwrap(),
+                )
+                .unwrap();
+            w.ctx(|_, _, _, ctx| {
+                ReviewPass::of(key)
+                    .advance(ctx, PassEvent::Queue, Who::App)
+                    .unwrap();
+                Entry {
+                    at: NOW - 1000,
+                    event_at: NOW - 1000,
+                    ..Entry::default()
+                }
+                .put(ctx.conn, key)
+                .unwrap();
+            });
+        }
+        let mut link = MockProvider::new();
+        link.expect_plan()
+            .times(1)
+            .returning(|| Err(PlanError::NoNetwork));
+        let notifier = MockNotifier::new();
+        let (_, due) = w.ctx(|state_dir, sessions, programs, ctx| {
+            Start::of(state_dir, sessions, programs, &link, &notifier)
+                .plan(ctx)
+                .unwrap()
+        });
+        assert_eq!(due.len(), 3);
+    }
 }

@@ -85,6 +85,7 @@ mod read {
     fn batch(nodes: &[Value]) -> PrBatch {
         PrBatch {
             main: "main".into(),
+            main_sha: None,
             prs: nodes
                 .iter()
                 .map(|node| Keyed {
@@ -231,6 +232,7 @@ mod big {
     fn all(numbers: &[PrNumber]) -> PrBatch {
         PrBatch {
             main: "main".into(),
+            main_sha: None,
             prs: numbers
                 .iter()
                 .map(|number| Keyed {

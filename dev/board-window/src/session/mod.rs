@@ -912,7 +912,7 @@ impl<'a> Session<'a> {
     }
 
     fn has_fallback(steps: &[Step]) -> bool {
-        steps.iter().any(|step| *step != Step::Subscription)
+        Chain::has_fallback(steps)
     }
 
     fn skip_subscription_for_week(&self, steps: &[Step], walk: Walk) -> bool {

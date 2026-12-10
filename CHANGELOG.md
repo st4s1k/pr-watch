@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A fix session waiting on you is no longer re-sent open findings
+
+- **Fixed** A fix session that says it waits for you (`prw now --waits … --on …`) now stays undisturbed. PR Watch no
+  longer sends it the same open findings again or nudges it for an answer.
+- **Changed** `prw waiting` now lists such a session and what it waits for, instead of `nothing waits`.
+
 ### The Review fold waits for a review and shows its summary, and the Reviewers row lists one login per line
 - **Fixed** A PR with no review no longer shows an empty Review fold in its Detail. After a review the
   fold opens on its summary, the criteria, what was pushed since, the fixes and a closed Settled fold.

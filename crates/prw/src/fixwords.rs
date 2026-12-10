@@ -14,6 +14,7 @@ use prw_push::post::Post;
 use prw_push::reword::Reword;
 use prw_push::waiting::Tally;
 use prw_reviews::SessionWords;
+use prw_sessions::record::Record;
 use prw_types::failure::{refused, usage, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
@@ -140,10 +141,22 @@ impl FixWords<'_> {
         PullRequest::load(ctx, key)?;
         let mut lines = Tally::lines(ctx, state_dir, key)?;
         lines.extend(prw_reviews::ReviewPass::of(key).end_waiting(ctx));
+        lines.extend(Self::session_waits(ctx, key));
         if lines.is_empty() {
             lines.push("nothing waits".into());
         }
         Ok(lines.join("\n") + "\n")
+    }
+
+    fn session_waits(ctx: &Ctx, key: &str) -> Option<String> {
+        let session = Record::worker_of_pr(ctx.conn, key).ok().flatten()?;
+        let line = &session.line;
+        line.for_a_person().then(|| {
+            format!(
+                "{} waits for {} ({}), open findings are not re-sent",
+                session.id, line.waits, line.on
+            )
+        })
     }
 
     fn now(&self, ctx: &mut Ctx, doing: Parsed<&str>) -> Reply {

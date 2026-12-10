@@ -56,7 +56,10 @@ impl Nudge {
         session: &Record,
         open: &str,
     ) -> Result<(), Error> {
-        if session.event == "approval" || Tell::of(session.id.as_str(), key).stopped(conn) {
+        if session.event == "approval"
+            || session.line.for_a_person()
+            || Tell::of(session.id.as_str(), key).stopped(conn)
+        {
             return Ok(());
         }
         let note = format!("{}/{key}", session.id);
@@ -85,3 +88,7 @@ impl Nudge {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/nudge.rs"]
+mod tests;

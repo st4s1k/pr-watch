@@ -109,9 +109,8 @@ pub(crate) mod pr_fix {
     }
 
     fn posts(w: &World) -> Vec<String> {
-        w.s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        w.s.github_seen()
+            .into_iter()
             .filter(|call| call.contains("addPullRequestReviewThreadReply"))
             .collect()
     }
@@ -852,14 +851,10 @@ pub(crate) mod pr_fix {
                 "mergeCommit { oid } reviewRequests",
                 json!({"state": "OPEN", "mergeCommit": null, "reviewRequests": {"nodes": []}}),
             ),
-            answer(&["pr", "edit"], &[], ""),
-            answer(&["api", "-X", "POST"], &["requested_reviewers"], "{}"),
-            answer(&["api", "-X", "DELETE"], &["requested_reviewers"], "{}"),
-            answer(
-                &["api", "repos/acme/orders/issues/comments/7002"],
-                &[],
-                "{}",
-            ),
+            json!({"call": "PATCH repos/acme/orders/pulls/167", "body": {}}),
+            json!({"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "body": {}}),
+            json!({"call": "DELETE repos/acme/orders/pulls/167/requested_reviewers", "body": {}}),
+            json!({"call": "PATCH repos/acme/orders/issues/comments/7002", "body": {}}),
         ];
         answers.extend(github_answers(&remote, &json!({})));
         let ours = |words: &str| Footer::Short.add(words);
@@ -894,9 +889,9 @@ pub(crate) mod pr_fix {
         let edits = || common::chatworld::of_kind(&server, &chat, "edited");
         let activity = || server.api("GET", "/api/activity", &json!({})).body;
         let sent = |needle: &str| {
-            w.s.gh_calls()
-                .iter()
-                .filter(|call| call.join(" ").contains(needle))
+            w.s.github_seen()
+                .into_iter()
+                .filter(|call| call.contains(needle))
                 .count()
         };
 
@@ -917,7 +912,7 @@ pub(crate) mod pr_fix {
         );
         let said = "Base of orders#167: main → release (you via chat)";
         assert!(activity().contains(said), "{}", activity());
-        assert_eq!(sent("reviewers[]=alice"), 1);
+        assert_eq!(sent(r#""reviewers":["alice"]"#), 1);
 
         let undo = |line: &Value| {
             let pressed = server.api(
@@ -933,9 +928,12 @@ pub(crate) mod pr_fix {
             "old words",
         );
         undo(&lines[0]);
-        assert_eq!(sent("--base main"), 1);
+        assert_eq!(sent(r#""base":"main""#), 1);
         undo(&lines[1]);
-        assert_eq!(sent("-X DELETE"), 1);
+        assert_eq!(
+            sent("DELETE repos/acme/orders/pulls/167/requested_reviewers"),
+            1
+        );
         let unasked = "Reviewers of orders#167: − alice (you)";
         assert!(activity().contains(unasked), "{}", activity());
         let back = "Base of orders#167: release → main (you)";
@@ -947,16 +945,16 @@ pub(crate) mod pr_fix {
         let theirs = say(&["pr-comment", "orders#167", "7001", "--body-file", &file]);
         assert_ne!(theirs.code, 0, "{}", theirs.out);
         assert!(theirs.err.contains("not PR Watch's"), "{}", theirs.err);
-        assert_eq!(sent("-X PATCH"), 0);
+        assert_eq!(sent("PATCH repos/acme/orders/issues/comments/7002"), 0);
 
         let ours_edited = say(&["pr-comment", "orders#167", "7002", "--body-file", &file]);
         assert_eq!(ours_edited.code, 0, "{}", ours_edited.err);
         let line = edits().pop().expect("the comment's line");
         now("main", json!({"nodes": []}), "new words\n");
         undo(&line);
-        let back = format!("body={}", ours("old words"));
+        let back = json!({"body": ours("old words")}).to_string();
         assert_eq!(sent(&back), 1);
-        assert_eq!(sent("-X PATCH"), 2);
+        assert_eq!(sent("PATCH repos/acme/orders/issues/comments/7002"), 2);
     }
 
     #[test]
@@ -1347,7 +1345,7 @@ mod pr_fix_description {
         &json!({"answers": [
             common::ghworld::user("me"),
             common::ghworld::open_list("acme/orders", &[167]),
-            answer(&["pr", "edit"], &[], ""),
+            json!({"call": "PATCH repos/acme/orders/pulls/167", "body": {}}),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
@@ -1518,9 +1516,9 @@ mod pr_fix_description {
         assert_eq!(state_of(&w, F1), "done");
         assert_eq!(state_of(&w, F2), "done");
         let pushes =
-            w.s.gh_calls()
-                .iter()
-                .filter(|c| c.join(" ").contains("push"))
+            w.s.github_seen()
+                .into_iter()
+                .filter(|call| call.contains("push"))
                 .count();
         assert_eq!(pushes, 0);
     }
@@ -1554,10 +1552,9 @@ mod pr_fix_description {
     }
 
     fn edits(w: &World) -> Vec<String> {
-        w.s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.starts_with("pr edit"))
+        w.s.github_seen()
+            .into_iter()
+            .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/"))
             .collect()
     }
 
@@ -1569,7 +1566,7 @@ mod pr_fix_description {
         ok(&your_edit(&w, &["--body-file", &body]));
         assert_eq!(
             edits(&w),
-            [format!("pr edit 167 -R acme/orders --body-file {body}")]
+            [r#"PATCH repos/acme/orders/pulls/167 {"body":"new\n"}"#]
         );
         let said = prw(
             &w,
@@ -2270,7 +2267,7 @@ mod fix_threads {
         s.world(
             &json!({"answers": [
                 answer(&["api", "graphql"], &["reviewThreads(first: 100)"], &threads),
-                answer(&["api", "graphql"], &["resolveReviewThread"], "{}"),
+                json!({"call": "POST graphql", "has": ["resolveReviewThread"], "body": {"data": {}}}),
             ]})
             .to_string(),
         );
@@ -2303,13 +2300,12 @@ mod fix_threads {
         assert_eq!(done.code, 0, "{}", done.err);
         assert_eq!(done.out.trim(), "PRRT_1: resolved");
         let resolves: Vec<String> = s
-            .gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+            .github_seen()
+            .into_iter()
             .filter(|call| call.contains("resolveReviewThread"))
             .collect();
         assert_eq!(resolves.len(), 1, "{resolves:?}");
-        assert!(resolves[0].contains("id=PRRT_1"), "{resolves:?}");
+        assert!(resolves[0].contains(r#""id":"PRRT_1""#), "{resolves:?}");
 
         let unknown = s.prw(&["threads", "nowhere", "167"]);
         assert_eq!(unknown.code, 1, "{}", unknown.out);
@@ -2320,7 +2316,7 @@ mod fix_threads {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         s.world(
-            &json!({"answers": [answer(&["api", "graphql"], &["resolveReviewThread"], "{}")]})
+            &json!({"answers": [json!({"call": "POST graphql", "has": ["resolveReviewThread"], "body": {"data": {}}})]})
                 .to_string(),
         );
         let open_thread =

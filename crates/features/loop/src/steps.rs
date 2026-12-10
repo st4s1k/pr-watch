@@ -232,23 +232,26 @@ impl<'a> Steps<'a> {
     }
 
     pub(crate) fn failed(&self, why: &str, ended: i64) {
-        self.end_running("failed", why, ended);
+        self.finish_as("failed", why, ended, false);
     }
 
     pub(crate) fn paused(&self, why: &str, ended: i64) {
-        self.end_running("skipped", why, ended);
+        self.finish_as("skipped", why, ended, true);
     }
 
-    fn end_running(&self, state: &str, why: &str, ended: i64) {
+    fn finish_as(&self, state: &str, why: &str, ended: i64, clear_failed: bool) {
         let mut round = self.shown();
         for one in round["steps"].as_array_mut().into_iter().flatten() {
-            if one["state"] == "running" {
-                let now = clock::wall_ms();
-                let from = one["startedAt"]
-                    .as_str()
-                    .and_then(clock::parse_ms)
-                    .unwrap_or(now);
-                one["seconds"] = json!(took(from, now));
+            let running = one["state"] == "running";
+            if running || (clear_failed && one["state"] == "failed") {
+                if running {
+                    let now = clock::wall_ms();
+                    let from = one["startedAt"]
+                        .as_str()
+                        .and_then(clock::parse_ms)
+                        .unwrap_or(now);
+                    one["seconds"] = json!(took(from, now));
+                }
                 one["state"] = json!(state);
                 one["summary"] = json!(why);
             }

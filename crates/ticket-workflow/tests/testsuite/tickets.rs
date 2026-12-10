@@ -1363,7 +1363,7 @@ mod tickets_first_pr {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, node, open_prs_with, pr_list};
+    use common::ghworld::{node, open_prs_with, pr_list};
     use common::gitworld::git;
     use common::ticketworld::{check, kept, post, say, serve, setup_with_remote, ticket};
     use serde_json::{json, Value};
@@ -1374,10 +1374,14 @@ mod tickets_first_pr {
     }
     const URL: &str = "https://github.com/acme/orders/pull/167";
 
-    fn creates(w: &common::World) -> Vec<Vec<String>> {
-        w.s.gh_calls()
+    pub(super) fn creates(w: &common::World) -> Vec<Value> {
+        w.s.github_seen()
             .into_iter()
-            .filter(|call| call.starts_with(&["pr".to_string(), "create".to_string()]))
+            .filter_map(|call| {
+                call.strip_prefix("POST repos/acme/orders/pulls ")
+                    .map(str::to_string)
+            })
+            .map(|body| serde_json::from_str(&body).expect("create_pr json"))
             .collect()
     }
 
@@ -1436,12 +1440,13 @@ mod tickets_first_pr {
         };
 
         w.s.world(
-            &json!({"answers": [answer(&["pr", "create"], &[], &format!("{URL}\n"))]}).to_string(),
+            &json!({"answers": [{"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}}]})
+                .to_string(),
         );
         let early = said("Add the void flag");
         assert_eq!(early.code, 2, "{}", early.out);
         assert!(early.err.contains("step"), "{}", early.err);
-        assert_eq!(creates(&w), Vec::<Vec<String>>::new());
+        assert_eq!(creates(&w), Vec::<Value>::new());
         assert_eq!(say(&w, me, &["step", KEY, "test"]).code, 0);
 
         let opened = said("Add the void flag");
@@ -1454,26 +1459,18 @@ mod tickets_first_pr {
             git(&w.s, &remote.dir, &["log", "-1", "--format=%s", KEY]),
             "Add the void flag to orders"
         );
-        let made = creates(&w);
+        let made = super::tickets_first_pr::creates(&w);
         assert_eq!(made.len(), 1, "{made:?}");
-        let at = |flag: &str| {
-            let place = made[0].iter().position(|arg| arg == flag).unwrap();
-            made[0][place + 1].clone()
-        };
         assert_eq!(
-            (at("--base"), at("--head"), at("--title")),
             (
-                "main".into(),
-                KEY.into(),
-                "[PRJ-10] Add the void flag".into()
-            )
+                made[0]["base"].as_str(),
+                made[0]["head"].as_str(),
+                made[0]["title"].as_str()
+            ),
+            (Some("main"), Some(KEY), Some("[PRJ-10] Add the void flag"))
         );
-        assert_eq!(at("--body-file"), body.to_str().unwrap());
-        assert_eq!(
-            made[0].last().map(String::as_str),
-            Some("--draft"),
-            "{made:?}"
-        );
+        assert_eq!(made[0]["body"], "What: the void flag.\nWhy: PRJ-10.\n");
+        assert_eq!(made[0]["draft"], true, "{made:?}");
         assert_eq!(
             git(&w.s, &folder, &["rev-parse", "--abbrev-ref", "HEAD"]),
             "HEAD"
@@ -1482,7 +1479,7 @@ mod tickets_first_pr {
         w.s.world(
             &json!({"answers": [
                 pr_list(&json!([{"number": 1, "url": URL}]), &[]),
-                answer(&["pr", "create"], &[], &format!("{URL}\n")),
+                {"call": "POST repos/acme/orders/pulls", "body": {"html_url": URL}},
             ]})
             .to_string(),
         );
@@ -6378,7 +6375,6 @@ mod tickets_reopen {
     use prw_core::session::Kind;
 
     use common::chatworld::{open_started, serve_at};
-    use common::ghworld::answer;
     use common::gitworld::git;
     use common::jiraworld::{base, issue, page, start, SEARCH};
     use common::ticketworld::{check, github, kept, post, row, say, serve, world_of, CHECKS, T0};
@@ -6569,7 +6565,8 @@ mod tickets_reopen {
         std::fs::write(&body, "What: the fix.\nWhy: PRJ-2.\n").unwrap();
         let url = "https://github.com/acme/orders/pull/168";
         w.s.world(
-            &json!({"answers": [answer(&["pr", "create"], &[], &format!("{url}\n"))]}).to_string(),
+            &json!({"answers": [{"call": "POST repos/acme/orders/pulls", "body": {"html_url": url}}]})
+                .to_string(),
         );
         let opened = say(
             &w,
@@ -6587,13 +6584,8 @@ mod tickets_reopen {
         );
         assert_eq!(opened.code, 0, "{}", opened.err);
         assert_eq!(remote.commits_over(&w.s, "main", FIX_BRANCH), 1);
-        let made: Vec<Vec<String>> =
-            w.s.gh_calls()
-                .into_iter()
-                .filter(|call| call.starts_with(&["pr".to_string(), "create".to_string()]))
-                .collect();
-        let head = made[0].iter().position(|arg| arg == "--head").unwrap();
-        assert_eq!(made[0][head + 1], FIX_BRANCH);
+        let made = super::tickets_first_pr::creates(&w);
+        assert_eq!(made[0]["head"], FIX_BRANCH);
     }
 
     #[test]

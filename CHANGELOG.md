@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### GitHub writes, clones and git sign-in now use the pasted token
+- **Changed** Comments, reviews, merges, clones, fetches and pushes now use your token in Settings › GitHub instead of `gh`.
+  Your `~/.gitconfig` stays unchanged.
+
 ### `prw config me` returns the reviewer's login
 
 - **Fixed** `prw config me` now prints your GitHub login again. It previously failed with `no such setting: me` after top-level `me` was removed from `config.json`.

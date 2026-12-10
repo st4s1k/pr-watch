@@ -1,6 +1,7 @@
 mod button;
 mod chat;
 mod flow;
+mod gitcredential;
 mod hours;
 mod jira;
 mod pass;
@@ -19,6 +20,7 @@ pub use button::{
 };
 pub use chat::{CardTalk, ChatPost, ChatTool, DraftWord, TalkWord, TicketDraft};
 pub use flow::Flow;
+pub use gitcredential::GitCredential;
 pub use hours::Hours;
 pub use jira::JiraWord;
 pub use pass::{Pass, PassMove, PlanWord};
@@ -152,6 +154,7 @@ pub enum Action<'a> {
     Watch(Parsed<Watch<'a>>),
     Update(Parsed<Update>),
     WritingCheck(&'a [&'a str]),
+    GitCredential(GitCredential),
 }
 
 impl<'a> Action<'a> {
@@ -376,6 +379,7 @@ impl<'a> Action<'a> {
                 ["check", paths @ ..] => Some(Action::WritingCheck(paths)),
                 _ => None,
             },
+            Word::GitCredential => gitcredential::parse(rest).map(Action::GitCredential),
             _other => None,
         }
     }
@@ -410,6 +414,7 @@ impl<'a> Action<'a> {
             Word::Config => &["<name>"],
             Word::Window => &["[--app]", "notify <json>", "icon <path> [--size <n>]"],
             Word::Writing => &["check <path>..."],
+            Word::GitCredential => &["get", "store", "erase"],
             Word::Install => &["", "--old-files", "--switch"],
             Word::Version
             | Word::Db

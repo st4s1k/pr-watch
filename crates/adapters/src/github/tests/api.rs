@@ -60,7 +60,24 @@ fn a_refused_graphql_call_says_why_and_its_status() {
 fn a_dropped_answer_is_a_network_failure() {
     let (_s, result) = asked(&json!([{"call": "POST graphql", "drop": true}]));
 
-    assert!(result.expect_err("dropped").is_network());
+    let err = result.expect_err("dropped");
+    assert!(err.is_network());
+    assert_eq!(err.reach(), prw_core::reach::Reach::Lost);
+}
+
+#[test]
+fn a_refused_connection_is_offline() {
+    let _s = testkit::Sandbox::answering(&json!([]));
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+    let addr = listener.local_addr().expect("addr");
+    drop(listener);
+    std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
+    let result = Api::new()
+        .expect("the client")
+        .read("github.com", "user", LIMIT);
+    let err = result.expect_err("refused");
+    assert!(err.is_network());
+    assert_eq!(err.reach(), prw_core::reach::Reach::Offline);
 }
 
 #[test]
@@ -253,4 +270,67 @@ fn pages_follow_a_next_link_with_commas_in_the_query() {
         .collect();
     assert_eq!(names, ["acme/one", "acme/two"]);
     assert_eq!(s.github_seen().len(), 2);
+}
+
+#[test]
+fn write_sends_method_json_and_token() {
+    let s = testkit::Sandbox::answering(&json!([
+        {
+            "call": "PATCH repos/acme/orders/issues/comments/9",
+            "has": ["authorization: Bearer test-token", "body=edited"],
+            "body": {"id": 9}
+        },
+        {
+            "call": "DELETE repos/acme/orders/issues/comments/9",
+            "has": ["authorization: Bearer test-token"],
+            "body": ""
+        }
+    ]));
+    let api = Api::new().expect("the client");
+    let patched = api
+        .write(
+            "github.com",
+            "PATCH",
+            "repos/acme/orders/issues/comments/9",
+            Some(json!({"body": "edited"})),
+            LIMIT,
+        )
+        .expect("patched");
+    assert!(patched.contains("\"id\":9"), "{patched}");
+    let deleted = api
+        .write(
+            "github.com",
+            "DELETE",
+            "repos/acme/orders/issues/comments/9",
+            None,
+            LIMIT,
+        )
+        .expect("deleted");
+    assert_eq!(deleted, "");
+    assert_eq!(s.github_seen().len(), 2);
+}
+
+#[test]
+fn read_bytes_returns_raw_bytes_and_sends_headers() {
+    let s = testkit::Sandbox::answering(&json!([]));
+    let file = s.root().join("asset.bin");
+    std::fs::write(&file, [0u8, 1, 2, 255]).expect("asset");
+    s.world(
+        &json!({"answers": [{
+            "call": "GET repos/acme/pr-watch/releases/assets/42",
+            "has": ["accept: application/octet-stream"],
+            "file": file.to_string_lossy()
+        }]})
+        .to_string(),
+    );
+    let api = Api::new().expect("the client");
+    let bytes = api
+        .read_bytes(
+            "github.com",
+            "repos/acme/pr-watch/releases/assets/42",
+            &[("Accept", "application/octet-stream")],
+            LIMIT,
+        )
+        .expect("bytes");
+    assert_eq!(bytes, [0u8, 1, 2, 255]);
 }

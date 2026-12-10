@@ -29,6 +29,14 @@ impl Call {
         }
     }
 
+    pub fn write(method: &'static str, path: &str, json: Option<Value>, limit: Duration) -> Call {
+        Call {
+            method,
+            json,
+            ..Call::get(path, limit)
+        }
+    }
+
     pub fn header(mut self, name: &'static str, value: impl Into<String>) -> Call {
         self.headers.push((name, value.into()));
         self

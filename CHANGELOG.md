@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A markdown link whose text is code shows as one code-styled link
+
+- **Fixed** A link like [`Foo.bar`](https://example.com/Foo.java) now shows in the Jira preview as one code-styled
+  link. The created ticket shows the same, with no backticks.
+- **Fixed** A word in single stars, `*word*`, is now bold in the ticket as it already was in the preview.
+
 ### Rebase now takes a PR at Waits for GitHub that is behind main
 - **Fixed** Rebase now and Rebase all behind now rebase a PR whose card says Behind main but whose state is still
   Waits for GitHub. Before, they refused it with "its card is Waits for GitHub".

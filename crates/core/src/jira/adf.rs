@@ -6,6 +6,12 @@ fn token(s: &str) -> Option<usize> {
         let at = inner(rest, '*')?;
         return rest[at..].starts_with("**").then_some(2 + at + 2);
     }
+    if let Some(rest) = s.strip_prefix('*') {
+        let at = inner(rest, '*')?;
+        let edge = |c: Option<char>| c.is_some_and(|c| !c.is_whitespace());
+        let body = &rest[..at];
+        return (edge(body.chars().next()) && edge(body.chars().last())).then_some(1 + at + 1);
+    }
     if let Some(rest) = s.strip_prefix('`') {
         return inner(rest, '`').map(|at| 1 + at + 1);
     }
@@ -38,6 +44,16 @@ fn with(marks: &[Value], mark: Value) -> Vec<Value> {
     all
 }
 
+fn linked(marks: &[Value], href: &str) -> Vec<Value> {
+    let mut all: Vec<Value> = marks
+        .iter()
+        .filter(|mark| mark["type"] != "link")
+        .cloned()
+        .collect();
+    all.push(link(href));
+    all
+}
+
 fn link(href: &str) -> Value {
     json!({"type": "link", "attrs": {"href": href}})
 }
@@ -46,6 +62,11 @@ fn piece(part: &str, marks: &[Value], out: &mut Vec<Value>) {
     if let Some(bold) = part.strip_prefix("**") {
         out.extend(inline(
             &bold[..bold.len() - 2],
+            &with(marks, json!({"type": "strong"})),
+        ));
+    } else if let Some(stressed) = part.strip_prefix('*') {
+        out.extend(inline(
+            &stressed[..stressed.len() - 1],
             &with(marks, json!({"type": "strong"})),
         ));
     } else if let Some(code) = part.strip_prefix('`') {
@@ -59,7 +80,9 @@ fn piece(part: &str, marks: &[Value], out: &mut Vec<Value>) {
     } else if let Some(label) = part.strip_prefix('[') {
         let (text, rest) = label.split_once("](").unwrap_or((label, ""));
         let href = rest.strip_suffix(')').unwrap_or(rest);
-        out.push(text_node(text, &with(marks, link(href))));
+        out.extend(inline(text, &linked(marks, href)));
+    } else if part.starts_with("http") && marks.iter().any(|mark| mark["type"] == "link") {
+        out.push(text_node(part, marks));
     } else if part.starts_with("http") {
         let url = part.trim_end_matches(['.', ',', ';']);
         out.push(text_node(url, &with(marks, link(url))));
@@ -335,3 +358,7 @@ pub fn plain(node: &Value) -> String {
         _ => String::new(),
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/adf.rs"]
+mod tests;

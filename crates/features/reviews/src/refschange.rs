@@ -40,7 +40,7 @@ impl RefsChange {
             .flatten()
             .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         else {
-            return (String::new(), Reads::new());
+            return (String::new(), Reads::default());
         };
         let head = value["head"].as_str().unwrap_or_default().to_string();
         let reads = serde_json::from_value(value["reads"].clone()).unwrap_or_default();

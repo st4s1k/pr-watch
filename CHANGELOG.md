@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tickets stuck in Pending find Ready to Test, and stuck rows open Jira
+
+- **Fixed** A ticket in Pending now finds its route to Ready to Test when only another issue type sits in the next status.
+  PR Watch checks any ticket in that status when none of the same type is there.
+- **Changed** On a stuck "Jira has no way" row, the button now reads "Open in Jira" and opens the ticket in Jira.
+
 ### PR Watch reads checks, diffs and releases with your token
 
 - **Changed** Every GitHub read and the update check now use the token you pasted in Settings › GitHub, not `gh`.

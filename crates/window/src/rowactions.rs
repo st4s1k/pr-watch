@@ -178,7 +178,7 @@ impl<'a> Of<'a> {
         }
     }
 
-    fn moves(&self, ask: &'a MoveAsk, href: &'a str) -> [RowAction<'a>; 2] {
+    fn moves(&self, ask: &'a MoveAsk, href: &'a str, stuck: bool) -> [RowAction<'a>; 2] {
         let answer = |yes| {
             Act::Send(TicketPress::JiraMove {
                 point: ask.point.clone(),
@@ -189,6 +189,11 @@ impl<'a> Of<'a> {
             [
                 self.action("Write the note", Weight::Main, Act::Open(href)),
                 self.action("It needs none", Weight::Word, answer(true)),
+            ]
+        } else if stuck {
+            [
+                self.action("Open in Jira", Weight::Main, Act::Open(href)),
+                self.action("Not now", Weight::Word, answer(false)),
             ]
         } else {
             [
@@ -247,7 +252,7 @@ impl RowActions {
         let mut actions = Vec::new();
         if let Some(line) = &row.jira {
             if let Some(ask) = &line.ask {
-                actions.extend(of.moves(ask, &line.href));
+                actions.extend(of.moves(ask, &line.href, line.stuck));
             }
         }
         actions.extend(row.button.iter().chain(&row.menu).filter_map(|b| of.act(b)));

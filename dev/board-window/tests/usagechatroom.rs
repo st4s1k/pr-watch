@@ -173,3 +173,27 @@ fn agy_pre_invocation_emits_inject_steps_objects() {
         .expect("injectSteps[0].systemMessage.systemMessage");
     assert!(msg.contains(MODE_WORDS), "{msg}");
 }
+
+#[test]
+fn the_line_says_how_many_item_agents_fit() {
+    let c = Case::new("chatroom-agents");
+    c.reading(47.0, reset(), Value::Null);
+    c.calibrate(10_000.0);
+    let said = ChatRoom::words(&c.world(|| Ok(Value::Null)), now()).unwrap();
+    assert!(
+        said.ends_with(" item agents: about 1 fit, 6.00 % each."),
+        "{said}"
+    );
+}
+
+#[test]
+fn no_room_says_no_item_agent_fits() {
+    let c = Case::new("chatroom-agents-none");
+    c.reading(100.0, reset(), Value::Null);
+    c.calibrate(10_000.0);
+    let said = ChatRoom::words(&c.world(|| Ok(Value::Null)), now()).unwrap();
+    assert!(
+        said.ends_with(" item agents: none fit, 6.00 % each."),
+        "{said}"
+    );
+}

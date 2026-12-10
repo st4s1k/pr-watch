@@ -61,7 +61,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    `ticket-workflow wait <repo> <pr> "<who>" "<what>"` at once, and `ticket-workflow unwait <repo> <pr>` when the answer is in. PR Watch's
    ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
    A wait on your user passes who "you", and what as their move: where, what to do, then what happens, under 25
-   words: `ticket-workflow wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, press Clear."`.
+   words: `ticket-workflow wait <repo> <pr> "you" "Press Chat on this card, paste the accounts rows. The fix session then fixes the record."`.
    Their card says "Your go" and shows that move once. Why: the maintainer, 2026-10-22, on a card that waited for
    their own name: "what should I do I DON'T UNDERSTAND".
    A hold with several things to check lists each on its own line after the first: `- <what> | <how to check> |

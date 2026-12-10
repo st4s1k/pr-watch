@@ -83,7 +83,7 @@ impl Press {
                 .ticket
                 .as_ref()
                 .map_or(picture.branch.as_str(), prw_types::TicketKey::as_str);
-            return (false, format!("{toast}: no Claude session on {on} to tell"));
+            return (false, format!("{toast}: no session on {on} to tell"));
         };
         if tell::Tell::of(session.id.as_str(), &key).stopped(ctx.conn) {
             return (

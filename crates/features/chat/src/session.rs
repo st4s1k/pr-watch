@@ -281,10 +281,7 @@ impl<'a> ChatSession<'a> {
 
     fn pick(state_dir: &StateDir, conn: &Db, chat: &Chat) -> Pick {
         let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Chat);
-        let kept = Self::found(conn, chat)
-            .ok()
-            .flatten()
-            .filter(|record| record.kind == Kind::Chat);
+        let kept = Self::found(conn, chat).ok().flatten();
         match kept {
             Some(record) if record.cli != pick.cli => Pick {
                 cli: record.cli,

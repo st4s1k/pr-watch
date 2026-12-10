@@ -72,10 +72,16 @@ impl Transitions<'_> {
         let tickets = board.status_samples(project, kind, &status_list)?;
         let wanted: Vec<String> = statuses.iter().map(|name| plain(name)).collect();
         let mut samples: HashMap<String, TicketKey> = HashMap::new();
-        for found in tickets {
-            let status = plain(&found.status.name);
-            if wanted.contains(&status) {
-                samples.entry(status).or_insert(found.key);
+        collect_samples(&wanted, tickets, &mut samples);
+        if !kind.is_empty() {
+            let missing: Vec<String> = statuses
+                .iter()
+                .filter(|name| !samples.contains_key(&plain(name)))
+                .map(ToString::to_string)
+                .collect();
+            if !missing.is_empty() {
+                let any_type = board.status_samples(project, "", &missing)?;
+                collect_samples(&wanted, any_type, &mut samples);
             }
         }
         let mut out = HashMap::new();
@@ -83,6 +89,19 @@ impl Transitions<'_> {
             out.insert(status, board.transitions(&sample)?);
         }
         Ok(out)
+    }
+}
+
+fn collect_samples(
+    wanted: &[String],
+    tickets: Vec<prw_core::jira::ticket::Ticket>,
+    samples: &mut HashMap<String, TicketKey>,
+) {
+    for found in tickets {
+        let status = plain(&found.status.name);
+        if wanted.contains(&status) {
+            samples.entry(status).or_insert(found.key);
+        }
     }
 }
 
@@ -99,3 +118,7 @@ fn route(
     way.reverse();
     way
 }
+
+#[cfg(test)]
+#[path = "tests/path.rs"]
+mod tests;

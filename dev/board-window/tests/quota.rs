@@ -1653,3 +1653,61 @@ fn history_keeps_8_days() {
     );
     assert!(kept.iter().all(|r| r.at >= new - 8 * day));
 }
+
+fn beat_world(name: &str) -> (std::path::PathBuf, Quota) {
+    let state = std::env::temp_dir().join(format!("prw-beat-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&state);
+    fs::create_dir_all(&state).unwrap();
+    let old = Quota {
+        at: at("2026-12-10 10:00").as_second(),
+        limits: vec![Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(60),
+            refill: String::new(),
+        }],
+        error: None,
+    };
+    quota::write_file(&state, &old);
+    (state, old)
+}
+
+const BEAT_OUT: &str = "Gemini\tweek\t59% left\t\n";
+
+#[test]
+fn the_beat_reads_again_when_the_read_is_old() {
+    let (state, _) = beat_world("old");
+    let now = at("2026-12-10 10:10");
+    let calls = Cell::new(0);
+    QuotaRead::beat_with(&state, now, || {
+        calls.set(calls.get() + 1);
+        Ok(BEAT_OUT.to_string())
+    });
+    assert_eq!(calls.get(), 1);
+    assert_eq!(quota::read_file(&state).unwrap().at, now.as_second());
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_beat_leaves_a_young_read_alone() {
+    let (state, old) = beat_world("young");
+    let calls = Cell::new(0);
+    let ran = QuotaRead::beat_with(&state, at("2026-12-10 10:01"), || {
+        calls.set(calls.get() + 1);
+        Ok(BEAT_OUT.to_string())
+    });
+    assert!(!ran);
+    assert_eq!(calls.get(), 0);
+    assert_eq!(quota::read_file(&state), Some(old));
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_failed_beat_read_keeps_the_old_read() {
+    let (state, old) = beat_world("failed");
+    QuotaRead::beat_with(&state, at("2026-12-10 10:10"), || {
+        Err(prw_dev::error::Error::Failed("timed out".into()))
+    });
+    assert_eq!(quota::read_file(&state), Some(old));
+    let _ = fs::remove_dir_all(&state);
+}

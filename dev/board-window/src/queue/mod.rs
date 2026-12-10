@@ -59,6 +59,11 @@ pub struct Queue {
 }
 
 impl Queue {
+    pub fn save_locked(&self, message: &str) -> bool {
+        let lock = DevHome::of(&self.tools).join("state/queue-folder.lock.d");
+        files::with_lock(&lock, || self.branch.save(message)).unwrap_or(false)
+    }
+
     pub fn at(tools: &Path) -> Queue {
         let env = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty());
         let ms = env("QUEUE_GIT_TIMEOUT_MS")

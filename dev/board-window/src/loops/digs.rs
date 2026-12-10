@@ -230,13 +230,13 @@ impl DigWorld for Real {
 
     fn put(&mut self, d: &Dig) {
         if d.write(&self.q.pairs.root).is_ok() {
-            self.q.branch.save(&format!("dig {}: {}", d.state, d.topic));
+            self.q.save_locked(&format!("dig {}: {}", d.state, d.topic));
         }
     }
 
     fn drop_dig(&mut self, topic: &str, why: &str) {
         if fs::remove_file(Dig::file(&self.q.pairs.root, topic)).is_ok() {
-            self.q.branch.save(why);
+            self.q.save_locked(why);
         }
     }
 

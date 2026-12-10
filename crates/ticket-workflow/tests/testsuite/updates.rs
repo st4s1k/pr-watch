@@ -151,11 +151,18 @@ fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
         ),
         entry("v1.0.0", false, "### The first")
     ]);
+    let tag_release = json!({
+        "assets": [
+            {"name": "PR-Watch-v1.1.0.zip", "url": "repos/acme/pr-watch/releases/assets/101"},
+            {"name": "PR-Watch-v1.1.0.zip.sha256", "url": "repos/acme/pr-watch/releases/assets/102"}
+        ]
+    });
     s.world(
         &json!({"answers": [
             {"call": "GET repos/acme/pr-watch/releases?per_page=30", "body": list},
-            {"args": ["release", "download", "v1.1.0"], "files": {
-                "PR-Watch-v1.1.0.zip": files.0, "PR-Watch-v1.1.0.zip.sha256": files.1}}
+            {"call": "GET repos/acme/pr-watch/releases/tags/v1.1.0", "body": tag_release},
+            {"call": "GET repos/acme/pr-watch/releases/assets/101", "has": ["accept: application/octet-stream"], "file": files.0},
+            {"call": "GET repos/acme/pr-watch/releases/assets/102", "has": ["accept: application/octet-stream"], "file": files.1}
         ]})
         .to_string(),
     );

@@ -95,4 +95,8 @@ impl SettingsWords<'_> {
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {
         self.shared().read_refs(said)
     }
+
+    pub fn git_credential(&self, verb: prw_action::action::GitCredential) -> String {
+        self.shared().git_credential(verb)
+    }
 }

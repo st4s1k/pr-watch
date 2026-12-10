@@ -559,7 +559,7 @@ mod errors {
         {"author": {"login": "carl"}, "reviews": {"nodes": [reviewer]}}]}}})
             .to_string(),
         );
-        let post = json!({"args": ["api", "-X", "POST"], "has": ["requested_reviewers"], "stderr": "HTTP 502: Bad Gateway", "code": 1});
+        let post = json!({"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "status": 502, "body": {"message": "Bad Gateway"}});
         open_prs_with(
             &s,
             &[mine(

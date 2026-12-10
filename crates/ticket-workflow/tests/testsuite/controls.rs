@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::ghworld::{answer, mine, open_prs, open_prs_with};
+use common::ghworld::{mine, open_prs, open_prs_with};
 use common::gitworld::{remote, BRANCH};
 use common::server::Server;
 use common::{World, PRW};
@@ -238,7 +238,9 @@ fn a_failing_check_is_a_row_and_its_rerun_runs_the_failed_jobs_once() {
     open_prs_with(
         &w.s,
         &[(number, node)],
-        vec![answer(&["run", "rerun"], &[], "")],
+        vec![
+            json!({"call": "POST repos/acme/orders/actions/runs/777/rerun-failed-jobs", "body": ""}),
+        ],
     );
     assert_eq!(w.s.prw(&["check", "--once"]).code, 0);
     let server = Server::start(&w.s, &[]);
@@ -257,11 +259,9 @@ fn a_failing_check_is_a_row_and_its_rerun_runs_the_failed_jobs_once() {
     );
 
     let reruns = |w: &World| {
-        w.s.gh_calls()
+        w.s.github_seen()
             .iter()
-            .filter(|call| {
-                call.iter().any(|arg| arg == "rerun") && call.iter().any(|arg| arg == "777")
-            })
+            .filter(|call| *call == "POST repos/acme/orders/actions/runs/777/rerun-failed-jobs")
             .count()
     };
     let before = reruns(&w);
@@ -274,7 +274,7 @@ fn a_failing_check_is_a_row_and_its_rerun_runs_the_failed_jobs_once() {
     };
     let done = press("build");
     assert_eq!(done.code, 200, "{}", done.body);
-    assert_eq!(reruns(&w), before + 1, "{:?}", w.s.gh_calls());
+    assert_eq!(reruns(&w), before + 1, "{:?}", w.s.github_seen());
     for other in ["ci/legacy", "nope", ""] {
         let said = press(other);
         assert_eq!(said.code, 400, "{other}: {}", said.body);

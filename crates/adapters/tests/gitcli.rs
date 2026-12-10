@@ -922,3 +922,72 @@ fn short_sha_reset_hard_to_and_cherry_ahead_report_and_rewind() {
     assert_eq!(git.head(&work).expect("rewound"), base);
     assert!(!git.cherry_ahead(&work, "origin/main").expect("clean"));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_push_and_a_fetch_are_signed() {
+    use std::os::unix::fs::PermissionsExt;
+    let real_git = which::which("git").expect("real git");
+    let s = testkit::Sandbox::answering(&json!([]));
+    let work = s.root().join("signed-work");
+    std::fs::create_dir_all(&work).expect("work dir");
+    let log = s.root().join("git-args.log");
+    let fake_git = s.bin().join("git");
+    let script = format!(
+        "#!/bin/sh\nif [ \"$PWD\" = \"{}\" ] || [ \"$PWD\" = \"{}\" ]; then\n  printf '%s\\n' \"$@\" >> \"{}\"\n  printf '%s\\n' '---' >> \"{}\"\n  exit 0\nfi\nexec \"{}\" \"$@\"\n",
+        work.display(),
+        std::fs::canonicalize(&work).unwrap_or_else(|_| work.clone()).display(),
+        log.display(),
+        log.display(),
+        real_git.display(),
+    );
+    std::fs::write(&fake_git, script).expect("fake git");
+    std::fs::set_permissions(&fake_git, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+    let git = GitCli::find().expect("fake git");
+    let sha: CommitSha = "abcdef0".parse().expect("sha");
+    git.push_leased(&work, "main", &sha).expect("push_leased");
+    git.remote_head(&work, "main").expect("remote_head");
+    git.fetch(&work, &["+refs/heads/main:refs/remotes/origin/main".into()])
+        .expect("fetch");
+    git.fetch_branch(&work, "main").expect("fetch_branch");
+    git.fetch_from(
+        &work,
+        "origin",
+        &["+refs/heads/main:refs/remotes/origin/main".into()],
+    )
+    .expect("fetch_from");
+    git.origin_symrefs(&work).expect("origin_symrefs");
+    git.fetch_ref(&work, "main").expect("fetch_ref");
+    git.fetch_prune(&work).expect("fetch_prune");
+    git.push_branch(&work, "feat/part27").expect("push_branch");
+
+    let text = std::fs::read_to_string(&log).expect("log");
+    let calls: Vec<Vec<&str>> = text
+        .split("---\n")
+        .filter(|chunk| !chunk.trim().is_empty())
+        .map(|chunk| chunk.lines().collect())
+        .collect();
+    assert_eq!(calls.len(), 9, "{calls:?}");
+    let expected_program = prw_core::session::start::program().expect("program");
+    let expected_helper = format!(
+        "credential.helper=!'{}' git-credential",
+        expected_program.to_string_lossy().replace('\'', "'\\''")
+    );
+    for (call, verb) in calls.iter().zip([
+        "push",
+        "ls-remote",
+        "fetch",
+        "fetch",
+        "fetch",
+        "ls-remote",
+        "fetch",
+        "fetch",
+        "push",
+    ]) {
+        assert_eq!(call[0], "-c", "{call:?}");
+        assert_eq!(call[1], "credential.helper=", "{call:?}");
+        assert_eq!(call[2], "-c", "{call:?}");
+        assert_eq!(call[3], expected_helper, "{call:?}");
+        assert_eq!(call[4], verb, "{call:?}");
+    }
+}

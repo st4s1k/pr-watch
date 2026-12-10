@@ -1172,9 +1172,9 @@ mod cards_rounds {
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             json!({"call": format!("GET {REVIEWS}/9001"), "body": {"state": "CHANGES_REQUESTED"}}),
             common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+            json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}}),
+            json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
         ]})
         .to_string(),
     );
@@ -1978,8 +1978,8 @@ mod my_prs_band {
         check(&s);
         s.world(
             &json!({"answers": [
-                common::ghworld::again(&json!({"state": "OPEN", "isDraft": true})),
-                {"args": ["pr", "ready", "402"], "stdout": ""},
+                {"call": "POST graphql", "has": ["markPullRequestReadyForReview"], "body": {}},
+                common::ghworld::again(&json!({"id": "PR_402", "state": "OPEN", "isDraft": true})),
             ]})
             .to_string(),
         );
@@ -2012,18 +2012,13 @@ mod my_prs_band {
             "in_review",
             "mark ready moves your unreviewed draft where the check's read of a ready draft sends it"
         );
-        let calls = s.gh_calls();
+        let calls = s.github_seen();
         assert!(
-            calls.iter().any(|c| {
-                c.starts_with(&[
-                    "pr".to_string(),
-                    "ready".to_string(),
-                    "402".to_string(),
-                    "-R".to_string(),
-                    "acme/orders".to_string(),
-                ])
-            }),
-            "expected gh pr ready call, got: {calls:?}"
+            calls
+                .iter()
+                .any(|call| call.contains("markPullRequestReadyForReview")
+                    && call.contains(r#""id":"PR_402""#)),
+            "expected markPullRequestReadyForReview call, got: {calls:?}"
         );
 
         let p = Sandbox::new(PRW);

@@ -40,4 +40,9 @@ impl SharedSettings<'_> {
     pub fn writing(paths: &[&str]) -> Reply {
         prw_writing::Check::run(paths)
     }
+
+    pub fn git_credential(&self, verb: prw_action::action::GitCredential) -> String {
+        prw_settings::gitcredential::GitCredential::new(self.adapters.host())
+            .run(verb, std::io::stdin().lock())
+    }
 }

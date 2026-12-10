@@ -135,45 +135,19 @@ fn a_missing_clone_is_cloned_once() {
 }
 
 #[test]
-fn a_failed_https_fetch_is_tried_once_more_with_gh() {
-    let home = Home::new("https");
-    let clone = home.cloned();
-    let mut git = MockGit::new();
-    git.expect_fetch()
-        .returning(|_, _| Err(Failed::Said("authentication failed".into())));
-    git.expect_remote_url()
-        .returning(|_| Some("https://github.com/acme/orders".into()));
-    let at = clone.clone();
-    git.expect_fetch_with_gh()
-        .withf(move |dir, refs, host| {
-            dir == at
-                && refs == ["+refs/heads/main:refs/remotes/origin/main"]
-                && host == "github.com"
-        })
-        .times(1)
-        .returning(|_, _, _| Ok(()));
-    let branches = MockGitHost::new();
-    let found = home
-        .checkouts(&git, &branches)
-        .clone_fetch(&Home::repo(), &["main"]);
-    assert_eq!(found.unwrap(), clone);
-}
-
-#[test]
-fn a_failed_ssh_fetch_is_not_tried_again() {
-    let home = Home::new("ssh");
+fn a_failed_fetch_is_not_tried_again() {
+    let home = Home::new("failed-fetch");
     home.cloned();
     let mut git = MockGit::new();
     git.expect_fetch()
-        .returning(|_, _| Err(Failed::Said("permission denied".into())));
-    git.expect_remote_url()
-        .returning(|_| Some("git@github.com:acme/orders.git".into()));
+        .times(1)
+        .returning(|_, _| Err(Failed::Said("authentication failed".into())));
     let branches = MockGitHost::new();
     let why = home
         .checkouts(&git, &branches)
         .clone_fetch(&Home::repo(), &["main"])
         .unwrap_err();
-    assert_eq!(why.to_string(), "orders: permission denied");
+    assert_eq!(why.to_string(), "orders: authentication failed");
 }
 
 #[test]

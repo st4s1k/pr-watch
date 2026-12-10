@@ -98,18 +98,7 @@ impl<'a> Checkouts<'a> {
             let target = clone.to_string_lossy().into_owned();
             self.branches.clone_repo(repo, &target).map_err(broken)?;
         }
-        if let Err(failure) = self.git.fetch(&clone, tracking) {
-            let https = self
-                .git
-                .remote_url(&clone)
-                .is_some_and(|url| url.starts_with("https://"));
-            if !https {
-                return Err(broken(failure));
-            }
-            self.git
-                .fetch_with_gh(&clone, tracking, repo.host_or_default())
-                .map_err(broken)?;
-        }
+        self.git.fetch(&clone, tracking).map_err(broken)?;
         Ok(clone)
     }
 

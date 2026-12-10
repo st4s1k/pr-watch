@@ -1104,7 +1104,7 @@ mod status_reviews {
         w.s.world(
             &json!({"answers": [
                 {"args": [], "stderr": "error connecting to api.github.com", "code": 1},
-                {"call": "GET ", "drop": true}
+                {"call": "", "drop": true}
             ]})
             .to_string(),
         );
@@ -2111,10 +2111,10 @@ mod status_threads {
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             json!({"call": format!("GET {REVIEWS}/9001"), "body": {"state": "CHANGES_REQUESTED"}}),
             pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
-            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=APPROVE"], "body": {"id": 9003}}),
+            json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}}),
+            json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
         ]})
         .to_string(),
     );
@@ -2131,9 +2131,9 @@ mod status_threads {
     }
 
     fn approvals(w: &World) -> usize {
-        w.s.gh_calls()
+        w.s.github_seen()
             .iter()
-            .filter(|call| call.join(" ").contains("event=APPROVE"))
+            .filter(|call| call.contains("POST ") && call.contains("APPROVE"))
             .count()
     }
 

@@ -99,6 +99,7 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         Word::AutoReviewHours => (&["08:00", "19:00"], &[]),
         Word::Chat => (&["0a1b2c3d", "say", "the words"], &[]),
         Word::TicketDraft => (&["0a1b2c3d", "show"], &[]),
+        Word::GitCredential => (&["get"], &[]),
     }
 }
 

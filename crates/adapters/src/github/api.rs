@@ -143,6 +143,50 @@ impl Api {
             .ok()
     }
 
+    pub fn write(
+        &self,
+        host: &str,
+        method: &'static str,
+        path: &str,
+        json: Option<Value>,
+        limit: Duration,
+    ) -> Result<String, Failed> {
+        Ok(self
+            .fetch(
+                host,
+                Keychain::get(host).as_deref(),
+                &Call::write(method, path, json, limit),
+            )?
+            .ok()?
+            .body)
+    }
+
+    pub fn read_bytes(
+        &self,
+        host: &str,
+        path: &str,
+        headers: &[(&'static str, &str)],
+        limit: Duration,
+    ) -> Result<Vec<u8>, Failed> {
+        let call = headers
+            .iter()
+            .fold(Call::get(path, limit), |call, (name, value)| {
+                call.header(name, *value)
+            });
+        let limit = Self::limit(&call);
+        let what = format!("{} {}", call.method, Gh::endpoint(&call.path));
+        let span = tracing::info_span!(
+            target: "spans",
+            "github.call",
+            what = what.as_str(),
+            ok = tracing::field::Empty
+        )
+        .entered();
+        let result = self.send_bytes(host, Keychain::get(host).as_deref(), &call, limit);
+        span.record("ok", result.is_ok());
+        result
+    }
+
     pub fn pages(&self, host: &str, path: &str, limit: Duration) -> Result<Vec<Value>, Failed> {
         let mut all = Vec::new();
         let mut url = Self::url(host, path);
@@ -199,10 +243,7 @@ impl Api {
     }
 
     pub fn fetch(&self, host: &str, token: Option<&str>, call: &Call) -> Result<Answer, Failed> {
-        let limit = std::env::var("PRW_GH_LIMIT_MS")
-            .ok()
-            .and_then(|ms| ms.parse().ok())
-            .map_or(call.limit, Duration::from_millis);
+        let limit = Self::limit(call);
         let what = format!("{} {}", call.method, Gh::endpoint(&call.path));
         let span = tracing::info_span!(target: "spans", "github.call", what = what.as_str(), ok = tracing::field::Empty)
             .entered();
@@ -211,13 +252,20 @@ impl Api {
         result
     }
 
-    fn send(
+    fn limit(call: &Call) -> Duration {
+        std::env::var("PRW_GH_LIMIT_MS")
+            .ok()
+            .and_then(|ms| ms.parse().ok())
+            .map_or(call.limit, Duration::from_millis)
+    }
+
+    fn build_request(
         &self,
         host: &str,
         token: Option<&str>,
         call: &Call,
         limit: Duration,
-    ) -> Result<Answer, Failed> {
+    ) -> Result<reqwest::blocking::RequestBuilder, Failed> {
         if process::is_halted() {
             return Err(Failed::Said(format!("GitHub {}", process::STOPPED)));
         }
@@ -245,7 +293,20 @@ impl Api {
         if let Some(token) = token {
             request = request.header("Authorization", format!("Bearer {token}"));
         }
-        let reply = request.send().map_err(|why| Self::failed(host, &why))?;
+        Ok(request)
+    }
+
+    fn send(
+        &self,
+        host: &str,
+        token: Option<&str>,
+        call: &Call,
+        limit: Duration,
+    ) -> Result<Answer, Failed> {
+        let reply = self
+            .build_request(host, token, call, limit)?
+            .send()
+            .map_err(|why| Self::failed(host, &why))?;
         let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
         let body = reply.text().map_err(|why| Self::failed(host, &why))?;
         Ok(Answer {
@@ -255,12 +316,44 @@ impl Api {
         })
     }
 
+    fn send_bytes(
+        &self,
+        host: &str,
+        token: Option<&str>,
+        call: &Call,
+        limit: Duration,
+    ) -> Result<Vec<u8>, Failed> {
+        let reply = self
+            .build_request(host, token, call, limit)?
+            .send()
+            .map_err(|why| Self::failed(host, &why))?;
+        let (status, headers) = (reply.status().as_u16(), reply.headers().clone());
+        if status == 304 || status >= 400 {
+            let bytes = reply.bytes().map_err(|why| Self::failed(host, &why))?;
+            let answer = Answer {
+                status,
+                headers,
+                body: String::from_utf8_lossy(&bytes).into_owned(),
+            };
+            return answer.ok().map(|_| Vec::new());
+        }
+        reply
+            .bytes()
+            .map(|bytes| bytes.to_vec())
+            .map_err(|why| Self::failed(host, &why))
+    }
+
     fn failed(host: &str, why: &reqwest::Error) -> Failed {
         if why.is_timeout() {
             Failed::TimedOut
         } else {
             let host = if host.is_empty() { "github.com" } else { host };
-            Failed::Said(format!("error connecting to {host}: {why}"))
+            let prefix = if why.is_connect() {
+                "error connecting to"
+            } else {
+                "no answer from"
+            };
+            Failed::Said(format!("{prefix} {host}: {why}"))
         }
     }
 }

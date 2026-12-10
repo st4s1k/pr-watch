@@ -679,7 +679,7 @@ impl Line {
             .map(String::from)
             .collect();
         let on = format!(" {} ", words.join(" "));
-        let pr_watch = [" pr watch ", " prw ", " the app "]
+        let pr_watch = [" pr watch ", " prw ", " the app ", " github "]
             .iter()
             .any(|name| on.contains(name));
         !self.waits.is_empty() && !pr_watch

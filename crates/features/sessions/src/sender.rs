@@ -47,7 +47,7 @@ impl<'a> Sender<'a> {
         text: &str,
     ) -> Result<bool, Error> {
         let tell = Tell::of(session.id.as_str(), key);
-        if tell.stopped(conn) {
+        if tell.stopped(conn) || session.line.for_a_person() {
             return Ok(false);
         }
         let note = tell.note();

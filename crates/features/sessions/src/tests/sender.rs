@@ -104,3 +104,19 @@ fn a_send_that_fails_keeps_no_mark_so_the_next_run_tells_again() {
     assert!(failed.is_err());
     assert!(again.unwrap());
 }
+
+#[test]
+fn a_session_waiting_on_a_person_is_not_told_open_findings_again() {
+    let (dir, mut conn, mut session) = world("waiting");
+    session.line = crate::record::Line {
+        waits: "the pod names".into(),
+        on: "the user".into(),
+        ..Default::default()
+    };
+    let sessions = hears("fix c1", 0);
+
+    let sent =
+        Sender::new(&dir, &sessions).once(&mut conn, 10, &session, "orders#167", "c1", "fix c1");
+
+    assert!(!sent.unwrap());
+}

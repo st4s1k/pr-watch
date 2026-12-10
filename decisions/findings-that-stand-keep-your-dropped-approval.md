@@ -25,3 +25,5 @@ Then (2026-12-07): a finding is "Already there" only when main has the same defe
 makes reachable or worse holds, even on a line the PR did not change. On your own PR, a finding that holds it back
 means the card needs you, even while a session works on it. Why: two critical defects a PR caused in files it did not
 touch held nothing; the maintainer's quiz answer "List every counted one" to [findings-hidden-1].
+
+Then (2026-12-10): a review lock can drop your approval on commit H during a re-review on that same commit. If the pass ends on commit H with no findings holding approval, PR Watch puts your approval back on its own, even with auto approve off. It then clears review-dropped and review-offered. Why: you already approved commit H, and the lock took your approval away. The maintainer picked this in [reapprove-dropped-1].

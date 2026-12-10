@@ -46,6 +46,16 @@ impl<'a> Asks<'a> {
             })
     }
 
+    fn has_prior_review(&self) -> bool {
+        let pic = &self.card.pic;
+        pic.reviews.iter().any(|review| {
+            !review.mine
+                && !review.by.ends_with("[bot]")
+                && !review.by.eq_ignore_ascii_case(&pic.author)
+                && review.is_given()
+        })
+    }
+
     pub(crate) fn people(&self) -> Vec<String> {
         let mut people = self.card.pic.requested.clone();
         for event in self.last_events() {
@@ -90,6 +100,7 @@ impl<'a> Asks<'a> {
             format!(" since {}", clock::month_day_time(at))
         });
         let reviewed = match people.iter().filter(|one| self.has_reviewed(one)).count() {
+            0 if self.has_prior_review() => "nobody has reviewed this push yet".to_string(),
             0 => "nobody has reviewed yet".to_string(),
             count => format!("{count} reviewed"),
         };

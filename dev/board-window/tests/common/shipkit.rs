@@ -20,6 +20,7 @@ use prw_dev::ship::sessionend::SessionEnd;
 use prw_dev::ship::shipped::Shipped;
 use prw_dev::ship::shipping::Shipping;
 use prw_dev::ship::suite::{Outcome, Suite};
+use prw_dev::ship::train::TrainWorld;
 use prw_dev::ship::{Commit, Replayed, ShipJoins, ShipWorld};
 use prw_dev::Error;
 use std::cell::RefCell;
@@ -233,6 +234,18 @@ pub fn ship(w: &mut Kit, lane: &Lane, sha: &str, given: &str) -> Shipped {
     })
 }
 
+pub fn ship_with_train(
+    w: &mut Kit,
+    train: &dyn TrainWorld,
+    lane: &Lane,
+    sha: &str,
+    given: &str,
+) -> Shipped {
+    with_kit(w, |c| {
+        Shipping::new(c, c, c, c, c, c).ship_with_train(train, lane, sha, given)
+    })
+}
+
 pub fn cargo_check(w: &mut Kit, sha: &str) -> Option<(Vec<String>, String)> {
     with_kit(w, |c| Cargo::check(c, c, c, sha))
 }
@@ -361,8 +374,18 @@ pub fn flight_note_held(w: &mut Kit, folder: &str, sha: &str) {
     with_kit(w, |c| Flight::note_held(c, c, folder, sha));
 }
 
+pub fn flight_note_held_unchecked(w: &mut Kit, folder: &str, sha: &str) {
+    with_kit(w, |c| Flight::note_held_unchecked(c, c, folder, sha));
+}
+
 pub fn flight_note_pushed(w: &mut Kit, folder: &str, sha: &str) {
     with_kit(w, |c| Flight::note_pushed(c, c, folder, sha));
+}
+
+pub fn flight_note_pushed_for(w: &mut Kit, folder: &str, record_sha: &str, pushed_sha: &str) {
+    with_kit(w, |c| {
+        Flight::note_pushed_for(c, c, folder, record_sha, pushed_sha);
+    });
 }
 
 pub fn flight_is_checked(w: &mut Kit, folder: &str, sha: &str) -> bool {

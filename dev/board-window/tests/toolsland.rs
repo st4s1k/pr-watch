@@ -1,6 +1,7 @@
 use prw_dev::session::end::Cutoff;
 use prw_dev::session::limitwait::LimitWait;
 use prw_dev::session::End;
+use prw_dev::ship::train::TrainResult;
 use prw_dev::toolsland::checkfailed::CheckFailed;
 use prw_dev::toolsland::checkparts::CheckParts;
 use prw_dev::toolsland::clock::Clock;
@@ -61,6 +62,7 @@ struct Kit {
     since: Vec<Option<Vec<String>>>,
     message: String,
     joined: Option<String>,
+    train: Vec<TrainResult>,
 }
 
 fn kit() -> Kit {
@@ -101,6 +103,7 @@ fn kit() -> Kit {
         since: vec![Some(vec!["runner/x.ts".into()])],
         message: String::new(),
         joined: None,
+        train: vec![],
     }
 }
 
@@ -373,6 +376,12 @@ impl LandRun for Roles {
     }
     fn keep_left(&self) {
         self.borrow_mut().step("keep left".into());
+    }
+    fn train_land(&self, _item: &str, _branch: &str, sha: &str) -> Option<TrainResult> {
+        let mut w = self.borrow_mut();
+        let res = next(&mut w.train)?;
+        w.step(format!("train land {sha}"));
+        Some(res)
     }
 }
 
@@ -1320,4 +1329,64 @@ fn window_quick_steps_all_run_and_slow_steps_wait() {
     );
     assert!(passed);
     assert_eq!(*called.borrow(), ["clippy", "shape", "nextest"]);
+}
+
+#[test]
+fn train_land_closes_joins_before_train_and_holds_lock_for_goes_live() {
+    let at = |steps: &[String], step: &str| {
+        steps
+            .iter()
+            .position(|s| s == step)
+            .unwrap_or_else(|| panic!("no step {step}: {steps:?}"))
+    };
+
+    let mut w = kit();
+    w.branch = BRANCH.into();
+    w.train = vec![TrainResult::Shipped {
+        sha: "pushed999".into(),
+    }];
+    land(&mut w, ITEM, BRANCH);
+    assert!(
+        at(&w.steps, "close joins") < at(&w.steps, "train land wthead0000")
+            && at(&w.steps, "train land wthead0000") < at(&w.steps, "open joins")
+            && at(&w.steps, "hold") < at(&w.steps, &format!("drop tree {BRANCH}"))
+            && at(&w.steps, &format!("drop tree {BRANCH}")) < at(&w.steps, "take main")
+            && at(&w.steps, "take main") < at(&w.steps, "let go"),
+        "{:?}",
+        w.steps
+    );
+
+    let mut stop = kit();
+    stop.branch = BRANCH.into();
+    stop.train = vec![TrainResult::Stopping];
+    land(&mut stop, ITEM, BRANCH);
+    assert!(
+        at(&stop.steps, "close joins") < at(&stop.steps, "train land wthead0000")
+            && at(&stop.steps, "train land wthead0000") < at(&stop.steps, "open joins"),
+        "{:?}",
+        stop.steps
+    );
+    assert!(
+        !stop.has(&format!("drop tree {BRANCH}")),
+        "{:?}",
+        stop.steps
+    );
+
+    let mut joined = kit();
+    joined.branch = BRANCH.into();
+    joined.joined = Some("Pass a repeat too.".into());
+    joined.sessions = vec![ended("READY abc join", "sonnet")];
+    joined.train = vec![TrainResult::Shipped {
+        sha: "pushed999".into(),
+    }];
+    land(&mut joined, ITEM, BRANCH);
+    assert!(
+        at(&joined.steps, "session fix") < at(&joined.steps, "close joins")
+            && at(&joined.steps, "close joins") < at(&joined.steps, "train land wthead0000")
+            && at(&joined.steps, "hold") < at(&joined.steps, "take main")
+            && at(&joined.steps, "take main") < at(&joined.steps, "let go"),
+        "{:?}",
+        joined.steps
+    );
+    assert!(joined.joined.is_none());
 }

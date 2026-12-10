@@ -108,6 +108,9 @@ impl Busy {
         if name == "ship" {
             return state.join(".ship.lock").exists();
         }
+        if name == "train" {
+            return state.join(".train.lock").exists();
+        }
         if name == "tools" || name.starts_with("tools-") {
             return Self::has_tools_flight(state);
         }

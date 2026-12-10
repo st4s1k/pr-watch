@@ -513,3 +513,25 @@ fn queue_done_drops_parked_ref_when_multi_part_item_stays_queued() {
         "refs/parked/big-item should be deleted when a part ships"
     );
 }
+
+#[test]
+fn note_pushed_for_updates_flight_for_non_tip_car_and_keeps_failed_queue_done() {
+    let mut w = kit();
+    w.flights = in_flight("First item.");
+    w.subject = "Bug item.".into();
+    shipkit::flight_note_pushed_for(&mut w, "app", BUILT, "traintip99");
+    let record = &w.flights[0].1;
+    assert_eq!(record.sha, "traintip99");
+    assert!(record.pushed);
+
+    w.done_whys = vec!["queue refused".into()];
+    shipkit::flight_mark_shipped(&mut w, "app", &["First item.".into()], "traintip99");
+    let still = &w.flights[0].1;
+    assert!(still.pushed);
+    assert_eq!(still.sha, "traintip99");
+    assert_eq!(still.titles, ["First item."]);
+
+    w.done_whys.clear();
+    shipkit::flight_settle_left(&mut w, "app");
+    assert!(w.flights.is_empty(), "{:?}", w.flights);
+}

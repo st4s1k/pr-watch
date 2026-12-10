@@ -28,6 +28,7 @@ fn made(name: &str) -> (World, Real) {
         cargo_lock: w.tmp.join("cargo.lock"),
         check: prw_dev::program::Program::cargo_run,
         start: prw_dev::session::cmd::SessionCmd::start,
+        train: false,
     };
     (w, real)
 }

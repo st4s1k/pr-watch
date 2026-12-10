@@ -1843,25 +1843,21 @@ fn ran(name: &str, script: &str, checks: &Checks) -> (std::path::PathBuf, Vec<St
 }
 
 #[test]
-fn every_slow_suite_runs_and_each_failure_is_named() {
+fn a_slow_suite_stops_on_the_first_failure() {
     let checks = Checks {
         app: true,
         devboard: true,
         ..Default::default()
     };
     let (_, bad) = ran("everysuite", EVERY_SUITE_CARGO, &checks);
-    let named = [
-        "test: prw::jobs app_one",
-        "dev test: prw-window::all dev_one",
-        "devboard test: prw-dev::all board_one",
-    ];
+    let named = ["test: prw::jobs app_one"];
     assert_eq!(bad, named);
     let prompt = Wrong::cargo_failing(SHA, &bad, "log", &checks).fix_prompt("f", "d", None);
     assert!(prompt.contains(&named.join("; ")), "{prompt}");
 }
 
 #[test]
-fn a_clippy_and_guard_failure_are_both_named_and_no_slow_suite_runs() {
+fn a_clippy_failure_stops_before_guard_and_slow_suites() {
     let checks = Checks {
         guard: true,
         crates: vec!["dev/board-window"],
@@ -1869,9 +1865,9 @@ fn a_clippy_and_guard_failure_are_both_named_and_no_slow_suite_runs() {
         ..Default::default()
     };
     let (dir, bad) = ran("quickfails", QUICK_CARGO, &checks);
-    assert_eq!(bad, ["clippy", "guard test: prw::testsuite code::one"]);
+    assert_eq!(bad, ["clippy"]);
     let calls = fs::read_to_string(dir.join("calls.txt")).unwrap();
-    assert!(!calls.contains("--no-fail-fast --manifest-path"), "{calls}");
+    assert!(!calls.contains("nextest run"), "{calls}");
 }
 
 const FLAKY_GUARD_CARGO: &str = r#"#!/bin/sh
@@ -2241,4 +2237,37 @@ fn doctest_runs_only_when_workspace_has_doctests() {
     assert_eq!(bad, Vec::<String>::new());
     let with = fs::read_to_string(&calls).unwrap();
     assert!(with.lines().any(|line| line == "test --doc"), "{with}");
+}
+
+#[test]
+fn cargo_stops_at_the_first_failing_step_inside_a_phase() {
+    let dir = temp("stop-first-fail");
+    let (cargo, log, calls) = (
+        dir.join("cargo"),
+        dir.join("sessions/cargo-stop.log"),
+        dir.join("calls.txt"),
+    );
+    program(
+        &cargo,
+        &format!(
+            "#!/bin/sh\necho \"$*\" >> \"{}\"\ncase \"$1\" in\n  clippy) echo 'error: bad'; exit 1 ;;\n  *) exit 0 ;;\nesac\n",
+            calls.display()
+        ),
+    );
+    let checks = Checks {
+        app: true,
+        ..Default::default()
+    };
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(&checks, &mut |run| run(), &mut |_| {});
+    assert_eq!(bad, vec!["clippy"]);
+    let ran = fs::read_to_string(&calls).unwrap();
+    let lines: Vec<&str> = ran.lines().collect();
+    assert_eq!(lines.len(), 2, "expected only fmt and first clippy: {ran}");
+    assert!(lines[0].starts_with("fmt"), "{ran}");
+    assert!(lines[1].starts_with("clippy"), "{ran}");
 }

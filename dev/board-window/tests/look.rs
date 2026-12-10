@@ -6,7 +6,7 @@ use egui_kittest::Harness;
 use jiff::Timestamp;
 use prw_dev::reader::gaterule::{Mode, MODES};
 use prw_dev::reader::quota::{Limit, Quota, QuotaReading, Span};
-use prw_dev::reader::settings::Settings;
+use prw_dev::reader::settings::{Rest, Settings};
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::reader::usage::Usage;
 use prw_dev::{drawn, Board};
@@ -304,28 +304,48 @@ fn pool_limits(used: u8, five: u8, refill: i64) -> Vec<Limit> {
     ]
 }
 
-#[test]
-fn usage_card_picture() {
-    let Ok(f) = std::env::var("BOARD_PICTURES") else {
-        return;
-    };
+enum Wait {
+    None,
+    Rest,
+    AllWait,
+}
+
+fn usage_card_case(f: &str, name: &str, wait: Wait) {
     let week = 7 * 24 * 3600;
     let now = Timestamp::now().as_second();
     let refill = now + week * 3 / 10;
+    let pool = Step::Agy(Pool::Claude, Way::Subscription);
     let mut settings = Settings {
         on: prw_dev::session::masters::Masters::two(false, true),
         ..Settings::default()
     };
-    settings.orders.build = vec![
-        Step::Agy(Pool::Claude, Way::Subscription),
-        Step::Subscription,
-    ];
+    settings.orders.build = vec![pool, Step::Subscription];
     settings.orders.plan = settings.orders.build.clone();
+    let mut held = serde_json::Map::new();
+    match wait {
+        Wait::None => {}
+        Wait::Rest => {
+            settings.rests.insert(
+                pool.word().into(),
+                Rest {
+                    until: Ok(Some(now + 24 * 3600)),
+                    why: String::new(),
+                },
+            );
+        }
+        Wait::AllWait => {
+            settings.held.week_full = true;
+            settings.held.pools.push(pool);
+            held.insert(
+                pool.word().into(),
+                serde_json::json!({ "until": "Fri 17:02", "next_look": "" }),
+            );
+        }
+    }
     let mut read = mode_read(Mode::Calendar, false);
     read["settings"] = serde_json::json!(settings);
-    read["usage"]["pools"] = serde_json::json!({
-        Step::Agy(Pool::Claude, Way::Subscription).word(): { "until": "Fri 17:02", "next_look": "" }
-    });
+    read["usage"]["pools"] = serde_json::Value::Object(held);
+    read["usage"]["held"] = serde_json::Value::Null;
     read["quota"] = serde_json::json!(Quota {
         at: now,
         limits: pool_limits(61, 34, refill),
@@ -348,5 +368,15 @@ fn usage_card_picture() {
     let mut h = harness(b, 1100.0, 1100.0, 2.0);
     tall(&mut h);
     let usage = card(&h, "USAGE");
-    shot(&mut h, &f, "usage-card", Some(usage));
+    shot(&mut h, f, name, Some(usage));
+}
+
+#[test]
+fn usage_card_picture() {
+    let Ok(f) = std::env::var("BOARD_PICTURES") else {
+        return;
+    };
+    usage_card_case(&f, "usage-card", Wait::None);
+    usage_card_case(&f, "usage-card-resting", Wait::Rest);
+    usage_card_case(&f, "usage-card-all-wait", Wait::AllWait);
 }

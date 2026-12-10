@@ -12,7 +12,6 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 pub const IMAGE: &str = "prw-linux-test:6";
-const RUST: &str = "1.99.1";
 pub const LIMIT_MINUTES: u64 = 60;
 pub const TAIL_LINES: usize = 25;
 const ASK: Duration = Duration::from_secs(30);
@@ -177,8 +176,9 @@ pub fn zone_of(link: &Path) -> Option<String> {
 }
 
 fn dockerfile() -> String {
+    let rust = Cargo::RUST_VERSION;
     format!(
-        "FROM rust:{RUST}\nRUN apt-get update && apt-get install -y --no-install-recommends git pkg-config libssl-dev curl lld lsof procps zsh rsync && rm -rf /var/lib/apt/lists/*\n\
+        "FROM rust:{rust}\nRUN apt-get update && apt-get install -y --no-install-recommends git pkg-config libssl-dev curl lld lsof procps zsh rsync && rm -rf /var/lib/apt/lists/*\n\
          RUN mkdir -p /opt/claude-stub/bin && printf '#!/bin/sh\\nexit 0\\n' > /opt/claude-stub/bin/claude && chmod +x /opt/claude-stub/bin/claude\n\
          ENV PATH=/opt/claude-stub/bin:$PATH\n\
          RUN git config --system init.defaultBranch main && git config --system user.name linux-test && git config --system user.email linux-test@example.invalid\n\
@@ -191,7 +191,6 @@ struct Real {
     docker: PathBuf,
     rust: PathBuf,
     name: String,
-    lock: PathBuf,
     log: PathBuf,
 }
 
@@ -225,7 +224,6 @@ impl Real {
         let signal = SIGNAL.load(Ordering::SeqCst);
         if signal != 0 {
             self.rm(&self.name);
-            let _ = fs::remove_dir_all(&self.lock);
             std::process::exit(128 + signal);
         }
     }
@@ -391,22 +389,9 @@ fn resolved(folder: &str) -> PathBuf {
     fs::canonicalize(&path).unwrap_or(path)
 }
 
-fn run_here(tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
+fn run_here(_tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
     let docker = std::env::var_os("PRW_DOCKER")
         .map_or_else(|| PathBuf::from("/usr/local/bin/docker"), PathBuf::from);
-    let what = format!(
-        "Linux tests of {}",
-        folder
-            .file_name()
-            .unwrap_or(folder.as_os_str())
-            .to_string_lossy()
-    );
-    let slot = crate::ship::world::Real::at(tools, "").take_slot(
-        &Cargo::slots_in(&Cargo::home())[0],
-        &what,
-        &format!("runs {what}"),
-        None,
-    );
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         unsafe {
             libc::signal(
@@ -419,7 +404,6 @@ fn run_here(tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
         docker,
         rust: Cargo::rust_root(folder),
         name: container_name(lane, folder),
-        lock: slot.0.clone(),
         log,
     };
     let last = linux_test(&mut world, lane, folder);

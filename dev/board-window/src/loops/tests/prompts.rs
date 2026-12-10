@@ -329,31 +329,29 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
 }
 
 #[test]
-fn a_bugs_or_refactor_cloud_prompt_asks_for_the_full_check() {
+fn a_cloud_prompt_asks_all_lanes_for_the_full_check() {
     let dev_test = format!(
         "cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '{}'",
         crate::ship::packages::DEV_FILTER
     );
-    for lane in ["bugs", "refactor"] {
+    for lane in ["", "bugs", "refactor", "tools", "testfix"] {
         let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
-        assert!(task.contains("CHECKED"), "{task}");
-        assert!(task.contains(&dev_test), "{task}");
+        assert!(task.contains("CHECKED"), "{lane}: {task}");
+        assert!(task.contains(&dev_test), "{lane}: {task}");
         assert!(
             task.contains(
                 "cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"
             ),
-            "{task}"
+            "{lane}: {task}"
         );
         assert!(
             task.contains("cargo clippy --all-targets -- -D warnings"),
-            "{task}"
+            "{lane}: {task}"
         );
-        assert!(task.contains("-E 'test(/^code::/)'"), "{task}");
-        assert!(!task.contains("--message-format"), "{task}");
+        assert!(task.contains("-E 'test(/^code::/)'"), "{lane}: {task}");
+        assert!(!task.contains("--message-format"), "{lane}: {task}");
     }
-    for lane in ["", "tools", "testfix"] {
-        let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
-        assert!(!task.contains("CHECKED"), "{task}");
-        assert!(!task.contains(&dev_test), "{task}");
-    }
+    let other = On::cloud_prompt("OWN", "Fix X.", "", "b", "other");
+    assert!(!other.contains("CHECKED"), "{other}");
+    assert!(!other.contains(&dev_test), "{other}");
 }

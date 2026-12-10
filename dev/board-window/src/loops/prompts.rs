@@ -122,7 +122,7 @@ impl On<'_> {
         } else {
             PlanBuild::note(plan, "FAILED ")
         };
-        let check = if matches!(lane, "bugs" | "refactor") {
+        let check = if matches!(lane, "" | "bugs" | "refactor" | "tools" | "testfix") {
             Self::full_check_note()
         } else {
             String::new()

@@ -752,3 +752,58 @@ fn parked_build_that_clashes_with_main_keeps_ref() {
         "parked ref stays when rebase fails"
     );
 }
+
+fn forbidden_check(dir: &Path) -> Command {
+    Command::new(dir.join("must-never-be-invoked-cargo-run"))
+}
+
+#[test]
+fn ci_checked_tools_change_runs_fast_checks_with_live_binary_and_no_cargo_slot() {
+    let mut m = made(
+        "ci-fast-check",
+        &[("board-window/src/lib.rs", "pub fn x() {}\n")],
+    );
+    m.built(&[("board-window/src/lib.rs", "pub fn x() -> i32 { 1 }\n")]);
+    let head = git(&m.tree, &["rev-parse", "HEAD"]);
+    let tree = git(&m.tree, &["rev-parse", "HEAD^{tree}"]);
+    let tip = git(
+        &m.w.clone,
+        &[
+            "commit-tree",
+            &tree,
+            "-p",
+            &head,
+            "-m",
+            &format!("CHECKED {tree}\nREADY"),
+        ],
+    );
+    git(
+        &m.w.clone,
+        &[
+            "update-ref",
+            &format!("refs/ci-checked/{}", &head[..7]),
+            &tip,
+        ],
+    );
+    let live_log = m.w.tmp.join("live-checks");
+    let live_bin = prw_dev::program::Program::of(&m.w.clone.join("dev"));
+    write(
+        &live_bin,
+        &CHECK.replace("RAN_FILE", live_log.to_str().unwrap()),
+    );
+    fs::set_permissions(&live_bin, fs::Permissions::from_mode(0o755)).unwrap();
+    m.real.check = forbidden_check;
+    let log_file = m.w.tmp.join("check.log");
+    assert!(m.real.check(&log_file.display().to_string()));
+    let ran = fs::read_to_string(&live_log).unwrap_or_default();
+    assert!(
+        ran.contains("run check --no-update tests types plugin readers strings"),
+        "expected live prw-dev to run fast checks: {ran}"
+    );
+    assert!(!ran.contains("window"), "window must be skipped: {ran}");
+    assert!(!m.real.cargo_lock.exists(), "must take 0 Mac cargo locks");
+    assert!(
+        !m.checks.exists(),
+        "must not invoke cargo_run check callback"
+    );
+}

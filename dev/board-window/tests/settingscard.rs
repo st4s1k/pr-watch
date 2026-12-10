@@ -3,6 +3,7 @@ use common::{drawn_from, fold, saved, settle, WIDE};
 use eframe::egui::{accesskit::Role, Rect};
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use egui_kittest::Harness;
+use prw_dev::session::masters::Masters;
 use prw_dev::Board;
 
 const RUNNERS: [&str; 5] = ["runner", "bugs", "testfix", "tools", "refactor"];
@@ -198,7 +199,10 @@ fn with_sources(
     use prw_dev::reader::settings::{Rest, Settings};
     let mut r = saved();
     let mut s: Settings = serde_json::from_value(r["settings"].clone()).unwrap();
-    s.antigravity_on = antigravity_on;
+    s.on = Masters::two(
+        s.on.is_on(prw_dev::reader::sources::Step::Api),
+        antigravity_on,
+    );
     s.agy.keys.gemini = gemini_key;
     s.agy.keys.claude = true;
     s.rests.clear();

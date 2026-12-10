@@ -7,6 +7,7 @@ use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::agy::{Agy, AGY_GOES_ON};
 use prw_dev::session::ends::Ends;
 use prw_dev::session::limitwait::LimitWait;
+use prw_dev::session::masters::Masters;
 use prw_dev::session::reset::Reset;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{
@@ -3445,4 +3446,124 @@ fn a_session_with_no_source_writes_its_wait_result() {
     };
     assert_eq!(line.fields["result"], End::WAITS);
     assert!(!line.fields.contains_key("source"));
+}
+
+#[test]
+fn an_order_runner_waits_while_the_subscription_is_off_then_runs() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        on: [Masters::NONE, Masters::NONE, Masters::SUBSCRIPTION].into(),
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert_eq!(bins(&w), ["claude"]);
+    assert_eq!(w.slept.len(), 1);
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("every source is off: it waits until you turn one on")),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.said.iter().all(|l| !l.contains("no step left to run")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_doctor_waits_while_every_source_is_off() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![Step::Subscription]),
+        on: [Masters::NONE].into(),
+        item_parked: |_, _, slept| slept > 1,
+        ..world(&[answered(READY)])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "doctor",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{end:?}");
+    assert!(!end.result.starts_with("FAILED"), "{end:?}");
+    assert!(w.calls.is_empty());
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("doctor session: every source is off")),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn a_pick_on_the_subscription_waits_while_it_is_off() {
+    let mut w = Fake {
+        pick: Some(Source::Subscription),
+        on: [
+            Masters::SUBSCRIPTION
+                .with(Step::Subscription, false)
+                .with(GEMINI_SUB, true),
+            Masters::SUBSCRIPTION
+                .with(Step::Subscription, false)
+                .with(GEMINI_SUB, true),
+            Masters::SUBSCRIPTION,
+        ]
+        .into(),
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w, "Do it.", "build");
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(
+        w.said.iter().any(|l| l.contains(
+            "build session: Claude subscription is off for all: it waits until you turn it on"
+        )),
+        "{:?}",
+        w.said
+    );
+}
+
+#[test]
+fn an_order_runner_waits_when_the_subscription_goes_off_during_the_walk() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(sessionkit::neon_order()),
+        agy: true,
+        rested: vec![Step::Agy(Pool::Gemini, Way::Subscription)],
+        refill: 99,
+        on: [Masters::ALL, Masters::ALL.with(Step::Subscription, false)].into(),
+        item_parked: |_, _, sleeps| sleeps >= 1,
+        ..world(&[failed("", "")])
+    };
+    let end = run_session(
+        &mut w,
+        "Do it.",
+        "build",
+        Opts {
+            item: "item-1".into(),
+            ..Opts::default()
+        },
+    );
+    assert!(end.stopped, "{end:?} {:?} {:?}", w.said, w.slept);
+    assert!(!end.result.starts_with("FAILED"), "{end:?}");
+    assert!(
+        w.said
+            .iter()
+            .any(|l| l.contains("Claude subscription is off")),
+        "{:?}",
+        w.said
+    );
+    assert!(
+        w.said.iter().all(|l| !l.contains("no step left to run")),
+        "{:?}",
+        w.said
+    );
 }

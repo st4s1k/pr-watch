@@ -4,6 +4,7 @@ use super::sources::{default_equal, through_equal, EqualPair, Orders, Pool, Step
 use super::{record, Kept};
 use crate::cmds::files::{object, pretty, put_beside, with_lock};
 use crate::session::chain::{Chain, ChainSources, Take, WalkRule};
+use crate::session::masters::{self, Masters};
 use crate::session::pool::KeyRest;
 use crate::session::Settings as SessionSettings;
 use crate::Error;
@@ -522,8 +523,10 @@ pub struct Settings {
     #[serde(default)]
     pub jobs: BTreeMap<String, JobSet>,
     pub by_size: BySizes,
-    pub api_credit: bool,
-    pub antigravity_on: bool,
+    #[serde(default)]
+    pub on: Masters,
+    #[serde(default)]
+    pub on_unread: Option<String>,
     #[serde(default = "on")]
     pub auto_update: bool,
     #[serde(default)]
@@ -562,8 +565,8 @@ impl Default for Settings {
                 .map(|(key, ..)| ((*key).to_string(), job(&empty, key)))
                 .collect(),
             by_size: BySizes::default(),
-            api_credit: false,
-            antigravity_on: false,
+            on: Masters::default(),
+            on_unread: None,
             auto_update: true,
             rests: BTreeMap::new(),
             used_up: Ok(None),
@@ -1109,14 +1112,20 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
     let (lanes, jobs, by_size) = sessions_json(kept, state);
     let (orders, orders_unread) =
         Orders::of_text(kept.read(&state.join(super::sources::FILE)).as_deref());
-    let antigravity_on = kept.read(&state.join("antigravity.on")).is_some();
+    let (on, on_unread) = Masters::of_text(
+        kept.read(&state.join(masters::FILE)).as_deref(),
+        (
+            kept.read(&state.join("api-key.on")).is_some(),
+            kept.read(&state.join("antigravity.on")).is_some(),
+        ),
+    );
     let models_read = kept.read(&state.join(agy::FILE));
     Settings {
         lanes,
         jobs,
         by_size,
-        api_credit: kept.read(&state.join("api-key.on")).is_some(),
-        antigravity_on,
+        on,
+        on_unread,
         auto_update: kept
             .json(&state.join("sessions.json"))
             .and_then(|j| j.get("autoUpdate")?.as_bool())
@@ -1218,33 +1227,29 @@ impl Settings {
         cells: &[(Step, SessionSettings)],
         label: &str,
     ) -> Vec<Step> {
-        let masters = crate::session::masters::Masters {
-            api: self.api_credit,
-            agy: self.antigravity_on,
-        };
         let src = ChainSources {
             order: self.orders.of(stage),
             cat: &self.agy,
             cells,
             keys: self.agy.keys,
         };
-        Chain::of(&src, pick, masters, base, label)
+        Chain::of(&src, pick, self.on, base, label)
     }
 
     fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
         let now_sec = now.as_second();
         match step {
             Step::Api => {
-                self.api_credit && !matches!(self.used_up, Ok(Some(at)) if now_sec < at + 3600)
+                self.on.is_on(step) && !matches!(self.used_up, Ok(Some(at)) if now_sec < at + 3600)
             }
             Step::Agy(..) => {
-                self.antigravity_on
+                self.on.is_on(step)
                     && self.rest_of(step).ahead(now_sec).is_none()
                     && !self.quota.as_ref().is_some_and(|q| {
                         crate::session::quota::PoolQuota::step_exhausted_at(q, step, now)
                     })
             }
-            Step::Subscription => true,
+            Step::Subscription => self.on.is_on(step),
         }
     }
 
@@ -1439,6 +1444,7 @@ impl Settings {
         bad.extend(self.used_up.as_ref().err());
         bad.extend(self.antigravity_off_at.as_ref().err());
         bad.extend(self.orders_unread.as_ref());
+        bad.extend(self.on_unread.as_ref());
         let mut lines: Vec<String> = vec![];
         for why in bad {
             let line = format!("Settings: {why}");

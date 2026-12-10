@@ -6,6 +6,7 @@ use egui_kittest::{
     kittest::{NodeT, Queryable},
     Harness,
 };
+use prw_dev::session::masters::Masters;
 use prw_dev::Board;
 use prw_window::app::App;
 use prw_window::appmenu::AppMenu;
@@ -88,8 +89,7 @@ fn board_fixture() -> serde_json::Value {
             "credit": { "Ok": null }
         },
         "settings": {
-            "antigravity_on": false,
-            "api_credit": false,
+            "on": { "on": [false, false, true, false, false, false] },
             "auto_update": true,
             "lanes": {},
             "jobs": {},
@@ -1031,8 +1031,7 @@ fn board_with_antigravity_claude() -> serde_json::Value {
         Step::Subscription,
     ];
     let mut settings = Settings {
-        antigravity_on: true,
-        api_credit: false,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     settings.orders.plan.clone_from(&order);
@@ -1846,8 +1845,7 @@ fn populated_board_value() -> serde_json::Value {
         "bad": []
     });
     v["settings"] = json!({
-        "antigravity_on": true,
-        "api_credit": false,
+        "on": { "on": [true, true, true, false, true, true] },
         "auto_update": true,
         "lanes": {},
         "jobs": {},

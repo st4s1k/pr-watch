@@ -15,6 +15,7 @@ use prw_dev::reader::settings::{Rest, Source};
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::reader::systems::RedSystem;
 use prw_dev::reader::usage::Usage;
+use prw_dev::session::masters::Masters;
 use prw_dev::Recorder;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -356,7 +357,11 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
         .unwrap()
         .click();
     settle(&mut h);
-    for name in ["Claude API credit", "antigravity", "antigravity"] {
+    for name in [
+        "Claude API credit",
+        "Antigravity Gemini subscription",
+        "Antigravity Gemini subscription",
+    ] {
         h.query_all(By::new().label(name).role(Role::Switch))
             .next()
             .unwrap()
@@ -374,9 +379,9 @@ fn the_settings_pickers_and_switches_run_set_setting_api_credit_and_antigravity(
             "set-setting tools source antigravity",
             "set-setting tools runs_on cloud",
             "set-setting tools workflows true",
-            "api-credit on",
-            "antigravity on",
-            "antigravity off",
+            "source-switch api on",
+            "source-switch antigravity-gemini-subscription on",
+            "source-switch antigravity-gemini-subscription off",
         ]
     );
 }
@@ -428,7 +433,7 @@ fn on_antigravity(on: bool, until: i64) -> Value {
     let mut r = read();
     set(&mut r, |s| {
         s.lanes.get_mut("tools").unwrap().source = Ok(Source::Antigravity);
-        s.antigravity_on = on;
+        s.on = Masters::two(s.on.is_on(Step::Api), on);
         for step in Step::AGY {
             s.rests.insert(
                 step.word().into(),
@@ -457,14 +462,11 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     let (ahead, _, until) = when_in(3600);
     let mut h = running(on_antigravity(true, ahead), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    for name in [
-        "Antigravity Claude subscription",
-        "Antigravity Gemini subscription",
-        "Antigravity Claude API",
-        "Antigravity Gemini API",
-    ] {
-        h.get_by_label(&format!("{name} refused, back {until}"));
-    }
+    assert_eq!(
+        h.query_all(By::new().label(&format!("Refused, back {until}")))
+            .count(),
+        4
+    );
     assert_eq!(
         h.get_by_label("source tools").value().as_deref(),
         Some("Antigravity")
@@ -493,10 +495,12 @@ fn the_antigravity_note_shows_a_time_ahead_only() {
     });
     let mut h = running(r, &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!(
-        "Antigravity Claude subscription refused, rate limit, back {until}"
-    ));
-    h.get_by_label(&format!("Antigravity Gemini API refused, back {until}"));
+    h.get_by_label(&format!("Refused, rate limit, back {until}"));
+    assert_eq!(
+        h.query_all(By::new().label(&format!("Refused, back {until}")))
+            .count(),
+        3
+    );
     let (past, ..) = when_in(-3600);
     let mut h = running(on_antigravity(true, past), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
@@ -531,9 +535,11 @@ fn the_antigravity_note_names_the_day_when_the_wait_ends_on_another() {
         .strftime("%a %-d %b %H:%M");
     let mut h = running(on_antigravity(true, week), &Recorder::new(), WIDE);
     fold(&mut h, "Settings");
-    h.get_by_label(&format!(
-        "Antigravity Claude subscription refused, back {date}"
-    ));
+    assert_eq!(
+        h.query_all(By::new().label(&format!("Refused, back {date}")))
+            .count(),
+        4
+    );
     assert_eq!(
         hover_of(&h, "source tools"),
         Some(format!(

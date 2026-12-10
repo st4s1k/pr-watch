@@ -761,7 +761,7 @@ impl Facts {
     }
 
     pub fn read_sources_out(state_dir: &std::path::Path, now: Timestamp) -> Option<Timestamp> {
-        if !state_dir.join("antigravity.on").exists() {
+        if !crate::session::masters::Masters::of(state_dir).any_agy() {
             return None;
         }
         let quota = crate::reader::quota::read_file(state_dir)?;
@@ -779,7 +779,8 @@ impl Facts {
                 .max()?;
             backs.push(until);
         }
-        if state_dir.join("api-key.on").exists() {
+        if crate::session::masters::Masters::of(state_dir).is_on(crate::reader::sources::Step::Api)
+        {
             let until = Self::api_used_up_until(state_dir, now_sec)?;
             backs.push(until);
         }

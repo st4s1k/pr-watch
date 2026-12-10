@@ -75,6 +75,8 @@ pub struct Fake {
     pub looks: VecDeque<bool>,
     pub hold: HoldFlags,
     pub agy: bool,
+    pub on: VecDeque<Masters>,
+    pub on_read: Masters,
     pub pick: Option<Source>,
     pub api_ready: bool,
     pub api_back: usize,
@@ -130,6 +132,8 @@ pub fn world(runs: &[Run]) -> Fake {
         looks: VecDeque::new(),
         hold: HoldFlags::default(),
         agy: false,
+        on: VecDeque::new(),
+        on_read: Masters::ALL,
         pick: None,
         api_ready: false,
         api_back: usize::MAX,
@@ -401,17 +405,27 @@ impl SessionSources for Roles {
         })
     }
     fn masters(&self) -> Masters {
-        Masters {
-            api: true,
-            agy: self.borrow().agy,
-        }
+        let mut w = self.borrow_mut();
+        let next = if w.on.len() > 1 {
+            w.on.pop_front()
+        } else {
+            w.on.front().copied()
+        };
+        let read = next.unwrap_or(Masters::two(true, w.agy));
+        w.on_read = read;
+        read
     }
     fn ready(&self, step: &Step) -> bool {
         let w = self.borrow();
         match step {
             Step::Api => w.api_ready,
             Step::Agy(..) => w.agy && !w.rests(*step),
-            Step::Subscription => true,
+            Step::Subscription => {
+                w.on.front()
+                    .copied()
+                    .unwrap_or(w.on_read)
+                    .is_on(Step::Subscription)
+            }
         }
     }
     fn agy_key(&self, step: &Step) -> bool {
@@ -481,7 +495,7 @@ impl Sessions for Roles {
         }
         run.ram
     }
-    fn agy_signed_in(&self, _: &str) -> bool {
+    fn agy_signed_in(&self, _: &str, _: Step) -> bool {
         self.borrow_mut().signed_in.pop_front().unwrap_or(false)
     }
     fn agy_note(&self) -> String {

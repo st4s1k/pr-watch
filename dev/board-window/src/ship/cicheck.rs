@@ -1,0 +1,103 @@
+use super::short;
+
+pub const WORKFLOW: &str = "linux-check.yml";
+pub const FIND_SECS: u64 = 120;
+pub const WAIT_SECS: u64 = 35 * 60;
+pub const POLL_SECS: u64 = 15;
+pub const FIND_POLL_SECS: u64 = 10;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CiOutcome {
+    Green { tree: String },
+    Red { bad: Vec<String>, log: String },
+    Unavailable(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CiRunStatus {
+    Running,
+    Green,
+    Red { bad: Vec<String>, log: String },
+    Other(String),
+}
+
+pub trait CiWorld {
+    fn tree_of(&self, sha: &str) -> Option<String>;
+    fn push_ref(&self, sha: &str, branch: &str) -> bool;
+    fn delete_ref(&self, branch: &str);
+    fn list_runs(&self, sha: &str) -> Option<Vec<String>>;
+    fn run_status(&self, run_id: &str) -> CiRunStatus;
+    fn record_checked(&self, sha: &str, tree: &str) -> bool;
+    fn sleep(&self, seconds: u64);
+    fn now(&self) -> u64;
+    fn stopped(&self) -> bool;
+    fn say(&self, line: &str);
+}
+
+pub struct CiCheck;
+
+impl CiCheck {
+    pub fn branch_of(sha: &str) -> String {
+        format!("ci/check/{}", short(sha))
+    }
+
+    pub fn checked_ref_of(sha: &str) -> String {
+        format!("refs/ci-checked/{}", short(sha))
+    }
+
+    pub fn run(w: &dyn CiWorld, sha: &str) -> CiOutcome {
+        let Some(tree) = w.tree_of(sha).filter(|t| !t.is_empty()) else {
+            return CiOutcome::Unavailable("commit tree not found".to_string());
+        };
+        let Some(old) = w.list_runs(sha) else {
+            return CiOutcome::Unavailable("github actions unreachable".to_string());
+        };
+        let branch = Self::branch_of(sha);
+        w.say(&format!("  {} pushes to Linux CI ({branch})", short(sha)));
+        if !w.push_ref(sha, &branch) {
+            return CiOutcome::Unavailable(format!("could not push {branch}"));
+        }
+        let outcome = Self::watch(w, sha, &tree, &old);
+        w.delete_ref(&branch);
+        outcome
+    }
+
+    fn watch(w: &dyn CiWorld, sha: &str, tree: &str, old: &[String]) -> CiOutcome {
+        let Some(run_id) = Self::find_run(w, sha, old) else {
+            return CiOutcome::Unavailable("linux-check run did not start".to_string());
+        };
+        let until = w.now().saturating_add(WAIT_SECS);
+        loop {
+            match w.run_status(&run_id) {
+                CiRunStatus::Green => {
+                    let _ = w.record_checked(sha, tree);
+                    return CiOutcome::Green {
+                        tree: tree.to_string(),
+                    };
+                }
+                CiRunStatus::Red { bad, log } => return CiOutcome::Red { bad, log },
+                CiRunStatus::Other(why) => return CiOutcome::Unavailable(why),
+                CiRunStatus::Running => {}
+            }
+            if w.stopped() || w.now() >= until {
+                return CiOutcome::Unavailable("linux-check timed out".to_string());
+            }
+            w.sleep(POLL_SECS);
+        }
+    }
+
+    fn find_run(w: &dyn CiWorld, sha: &str, old: &[String]) -> Option<String> {
+        let until = w.now().saturating_add(FIND_SECS);
+        loop {
+            if let Some(runs) = w.list_runs(sha) {
+                if let Some(id) = runs.into_iter().find(|r| !old.contains(r)) {
+                    return Some(id);
+                }
+            }
+            if w.stopped() || w.now() >= until {
+                return None;
+            }
+            w.sleep(FIND_POLL_SECS);
+        }
+    }
+}

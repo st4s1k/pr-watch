@@ -15,6 +15,8 @@ use crate::queue::ran::Ran;
 use crate::queue::text::slug_of;
 use crate::session::cmd::SessionCmd;
 use crate::session::{End, Opts};
+use crate::ship::cargo::{Cargo, Checks};
+use crate::ship::cicheck::CiOutcome;
 use crate::ship::clash::Clash;
 use crate::ship::clock::Clock as _;
 use crate::ship::covered::Covered;
@@ -516,20 +518,62 @@ impl LandRun for Real {
 
     fn check(&self, log: &str) -> bool {
         let (log, dir, make) = (Path::new(log), self.in_tree(), self.check);
-        self.flight(&[
-            "check",
-            "--if",
-            "check",
-            "--note",
-            "waits for the cargo lock",
-        ]);
-        let _slot = self.ship.borrow().take_slot(
-            &self.cargo_lock,
-            "devboard check",
-            "runs the devboard check",
-            None,
+        let head = self.head(&self.wt());
+        let files = Self::lines(
+            &self
+                .git(
+                    &self.tree(),
+                    &["diff", "--name-only", &format!("{MAIN}...HEAD")],
+                )
+                .stdout,
         );
+        let checks = Checks::of(&files);
+        let ci = if !checks.is_empty() && Cargo::cloud_covers(&checks) {
+            let ship = self.ship.borrow();
+            if ship.cloud_checked(&head) {
+                Some(CiOutcome::Green {
+                    tree: String::new(),
+                })
+            } else {
+                match ship.ci_check(&head) {
+                    CiOutcome::Unavailable(_) => None,
+                    other => Some(other),
+                }
+            }
+        } else {
+            None
+        };
+        if let Some(CiOutcome::Red { bad, log: ci_log }) = ci {
+            let _ = log.parent().map(fs::create_dir_all);
+            let _ = fs::write(
+                log,
+                format!(
+                    "FAIL  window\nFAILED: window\n{} ({ci_log})\n",
+                    bad.join("; ")
+                ),
+            );
+            return false;
+        }
+        let skip_window = matches!(ci, Some(CiOutcome::Green { .. }));
+        let _slot = if skip_window {
+            None
+        } else {
+            self.flight(&[
+                "check",
+                "--if",
+                "check",
+                "--note",
+                "waits for the cargo lock",
+            ]);
+            Some(self.ship.borrow().take_slot(
+                &self.cargo_lock,
+                "devboard check",
+                "runs the devboard check",
+                None,
+            ))
+        };
         self.flight(&["check", "--if", "check", "--note", "the runner's own check"]);
+        let live_tools = self.ship.borrow().q.tools.clone();
         let mut run = |parts: &[String], to: &Path, append: bool| {
             let _ = to.parent().map(fs::create_dir_all);
             let out = if append {
@@ -540,7 +584,11 @@ impl LandRun for Real {
             let Ok((out, err)) = out.and_then(|out| Ok((out.try_clone()?, out))) else {
                 return -1;
             };
-            let mut check = make(&dir);
+            let mut check = if skip_window {
+                Program::part(&live_tools)
+            } else {
+                make(&dir)
+            };
             check
                 .args(["check", "--no-update"])
                 .args(parts)
@@ -561,6 +609,9 @@ impl LandRun for Real {
             flakes.extend_from_slice(parts);
         });
         self.flaky(&mut flakes);
+        if skip_window {
+            return first;
+        }
         let window = CheckParts::run(&mut run, &["window"], log, true, &mut |parts| {
             flakes.extend_from_slice(parts);
         });

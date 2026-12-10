@@ -1,3 +1,4 @@
+use super::packages::Packages;
 use super::warning::Warning;
 use crate::error::IoAt;
 use crate::program::{Program, PROGRAM};
@@ -14,17 +15,6 @@ impl Lints {
     pub const STEP: &'static str = "clippy";
     pub const ARGS: [&'static str; 3] = ["clippy", "--all-targets", "--message-format=json"];
     pub const DEV_STEP: &'static str = "dev clippy";
-    pub const DEV_ARGS: [&'static str; 9] = [
-        "clippy",
-        "-p",
-        "prw-window",
-        "-p",
-        "prw",
-        "--all-targets",
-        "--features",
-        "dev",
-        "--message-format=json",
-    ];
 
     pub fn command_line() -> String {
         format!("{{TOOLS}}/{PROGRAM} run lints")
@@ -61,7 +51,7 @@ impl Lints {
     fn run(folder: &Path) -> Result<Vec<String>, Error> {
         let mut bad = Self::clippy(folder, &Self::ARGS)?;
         if folder.as_os_str() == "." {
-            for line in Self::clippy(folder, &Self::DEV_ARGS)? {
+            for line in Self::clippy(folder, &Packages::read(folder).dev_clippy())? {
                 if !bad.contains(&line) {
                     bad.push(line);
                 }
@@ -70,7 +60,7 @@ impl Lints {
         Ok(bad)
     }
 
-    fn clippy(folder: &Path, args: &[&str]) -> Result<Vec<String>, Error> {
+    fn clippy<S: AsRef<std::ffi::OsStr>>(folder: &Path, args: &[S]) -> Result<Vec<String>, Error> {
         let ran = Command::new(Program::cargo_of_env())
             .args(args)
             .current_dir(folder)

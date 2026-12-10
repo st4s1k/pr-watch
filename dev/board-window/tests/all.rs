@@ -101,6 +101,7 @@ mod notetime;
 mod onecolumn;
 mod opentitle;
 mod originlock;
+mod packages;
 mod park;
 mod parked;
 mod partbuilt;

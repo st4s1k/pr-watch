@@ -7,6 +7,7 @@ use crate::cmds::devsetup::Setup;
 use crate::dayfixture::DayFixture;
 use crate::program::Program;
 use crate::ship::cargo::{Cargo, GUARD_TESTS, RULES_TESTS};
+use crate::ship::packages::Packages;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
@@ -67,6 +68,7 @@ impl WindowTests {
         let cargo = Program::cargo_of_env();
         let manifest = tools.join("board-window/Cargo.toml");
         let root = tools.join("../Cargo.toml");
+        let packages = Packages::read(&tools.join(".."));
         let guard = |more: &[&str]| {
             let mut cmd = Command::new(&cargo);
             cmd.args(["nextest", "run", "--no-fail-fast", "--manifest-path"])
@@ -90,7 +92,14 @@ impl WindowTests {
                 Self::when_shape_changed(tools, || Check::command(&mut rules, tmp))
             }),
             Box::new(|| {
-                let mut shape = guard(&["-p", "prw", "--test", "testsuite", "-E", GUARD_TESTS]);
+                let mut shape = guard(&[
+                    "-p",
+                    &packages.guard,
+                    "--test",
+                    "testsuite",
+                    "-E",
+                    GUARD_TESTS,
+                ]);
                 Self::when_shape_changed(tools, || Check::command(&mut shape, None))
             }),
             Box::new(|| {

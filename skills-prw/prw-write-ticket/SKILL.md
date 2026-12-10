@@ -239,7 +239,7 @@ or asks you in chat. Never run `ticket-workflow jira create` or `ticket-workflow
 1 to 8 apply; use these commands instead of section 9, with the chat's id from your first prompt:
 
 - `ticket-workflow ticket-draft <id> set <field>=<value>...`: the type (a Task unless your user says otherwise), the
-  project, the parent, the summary, labels, priority, and the ticket to copy fields from (`like=<KEY>`: the newest
+  project, the parent, the waiting ask it answers (`answers=<ask id>`, listed by `show`), the summary, labels, priority, and the ticket to copy fields from (`like=<KEY>`: the newest
   ticket of the epic, as section 9 says). Assignee and sprint stay empty unless your user asks; then pass the id and the
   words, `"sprint=1234 (Sprint 42)"`. An assignee is the person's Jira name, `assignee="Ann Lee"`: PR Watch looks it up,
   and when nobody or two people have the name it refuses and lists names; ask your user in the chat. Many fields in one call make one "Changed" line in the chat.

@@ -118,6 +118,23 @@ fn a_build_start_waits_while_the_compact_is_wanted() {
 }
 
 #[test]
+fn ready_emits_a_wait_span_for_builds_disk() {
+    let dir = temp("want-span");
+    let disk = wanted(&dir);
+    let ((), lines) = crate::common::traced("builds-disk-wait", || {
+        disk.ready(Path::new("/w/prw-dev"), &|_| {}, || {
+            fs::remove_file(disk.want()).unwrap();
+        });
+    });
+    let [wait] = lines.as_slice() else {
+        panic!("expected one wait span, got: {lines:?}");
+    };
+    assert_eq!(wait.name, "wait");
+    assert_eq!(wait.fields["for"], serde_json::json!("builds-disk"));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_stale_want_lets_the_build_go() {
     let dir = temp("stale-want");
     let disk = wanted(&dir);

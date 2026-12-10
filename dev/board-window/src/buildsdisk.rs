@@ -130,6 +130,7 @@ impl BuildsDisk {
         if program.starts_with(&self.mount) || !wanted() {
             return;
         }
+        let _wait = tracing::info_span!("wait", "for" = "builds-disk").entered();
         say(&format!("  {COMPACT_WAIT}, then runs its cargo"));
         while wanted() {
             pause();

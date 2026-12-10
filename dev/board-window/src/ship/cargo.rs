@@ -679,7 +679,6 @@ impl Cargo<'_> {
     }
 
     fn all_failing(&self, steps: &[Step], on_flakes: &mut dyn FnMut(&[String])) -> Vec<String> {
-        let mut failed = vec![];
         for (name, args) in steps {
             let mut bad = self.step(name, args);
             if bad.get(1).is_some_and(|t| t == STOPPED) {
@@ -694,9 +693,11 @@ impl Cargo<'_> {
             if Self::no_room(&bad) {
                 return vec![DISK_FULL.to_string()];
             }
-            failed.extend(Self::named(&bad));
+            if let Some(named) = Self::named(&bad) {
+                return vec![named];
+            }
         }
-        failed
+        vec![]
     }
 
     fn without_flakes(

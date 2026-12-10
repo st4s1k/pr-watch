@@ -30,3 +30,17 @@ fn a_command_of_the_check_says_its_caller_holds_a_cargo_slot() {
         .get_envs()
         .any(|(key, value)| key == Process::SLOT_HELD && value.is_some()));
 }
+
+#[test]
+fn fmt_runs_without_touching_builds_disk_aim() {
+    let mut fmt = Command::new("cargo");
+    fmt.args(["fmt", "--check"]);
+    let mut aimed = false;
+    Process::prepare_env(&mut fmt, |_| aimed = true);
+    assert!(!aimed);
+
+    let mut clippy = Command::new("cargo");
+    clippy.args(["clippy"]);
+    Process::prepare_env(&mut clippy, |_| aimed = true);
+    assert!(aimed);
+}

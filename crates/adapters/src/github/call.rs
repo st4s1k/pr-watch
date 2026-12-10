@@ -1,0 +1,29 @@
+use std::time::Duration;
+
+use serde_json::Value;
+
+pub(super) struct Call {
+    pub method: &'static str,
+    pub path: String,
+    pub json: Option<Value>,
+    pub limit: Duration,
+}
+
+impl Call {
+    pub fn get(path: &str, limit: Duration) -> Call {
+        Call {
+            method: "GET",
+            path: path.into(),
+            json: None,
+            limit,
+        }
+    }
+
+    pub fn post(path: &str, json: Value, limit: Duration) -> Call {
+        Call {
+            method: "POST",
+            json: Some(json),
+            ..Call::get(path, limit)
+        }
+    }
+}

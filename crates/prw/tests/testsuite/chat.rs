@@ -8,7 +8,7 @@ mod chats {
         chat, get, jira_with_create, of_kind, open, open_started, serve_at, serve_with, starts,
         story, thread,
     };
-    use common::ghworld::answer;
+    use common::ghworld::{again, answer, pr_list};
     use common::ticketworld::{
         check, check_with, post, say, setup, setup_with, ticket, world_of, T0,
     };
@@ -406,14 +406,15 @@ mod chats {
         server.stop();
     }
 
-    fn pr_view() -> String {
+    fn pr_view() -> serde_json::Value {
         json!({"title": "PRJ-2121 Add the void flag", "state": "MERGED", "author": {"login": "ann"},
         "headRefName": "feature/void", "baseRefName": "main", "body": "Adds the flag.",
-        "files": [{"path": "a.java", "additions": 3, "deletions": 1}],
-        "comments": [{"author": {"login": "bo"}, "body": "looks fine"}],
-        "reviews": [{"author": {"login": "cy"}, "state": "COMMENTED", "body": "one question"}],
-        "statusCheckRollup": [{"name": "build", "conclusion": "FAILURE"}, {"name": "lint", "conclusion": "SUCCESS"}]})
-    .to_string()
+        "files": {"nodes": [{"path": "a.java", "additions": 3, "deletions": 1}]},
+        "comments": {"nodes": [{"author": {"login": "bo"}, "body": "looks fine"}]},
+        "reviews": {"nodes": [{"author": {"login": "cy"}, "state": "COMMENTED", "body": "one question"}]},
+        "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+            {"name": "build", "conclusion": "FAILURE"}, {"name": "lint", "conclusion": "SUCCESS"}
+        ]}}}}]}})
     }
 
     #[test]
@@ -428,12 +429,11 @@ mod chats {
         });
         w.s.world(
         &json!({"answers": [
-            answer(&["pr", "view", "169"], &[], &pr_view()),
+            again(&pr_view()),
             answer(&["pr", "diff", "169"], &[], &diff),
             answer(&["api", "repos/acme/orders/pulls/169/comments"], &[],
                 &json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]).to_string()),
-            answer(&["pr", "list"], &["acme/orders"],
-                &json!([{"number": 170, "title": "PRJ-2122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]).to_string()),
+            pr_list(&json!([{"number": 170, "title": "PRJ-2122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]), &[]),
         ]})
         .to_string(),
     );
@@ -558,7 +558,7 @@ mod chats {
             json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]);
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "view", "169"], &[], &pr_view()),
+                again(&pr_view()),
                 answer(&["api", "repos/acme/orders/pulls/169/comments"], &[], &comments.to_string()),
             ]})
             .to_string(),

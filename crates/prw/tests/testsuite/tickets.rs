@@ -1364,7 +1364,7 @@ mod tickets_first_pr {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, node, open_prs_with};
+    use common::ghworld::{answer, node, open_prs_with, pr_list};
     use common::gitworld::git;
     use common::ticketworld::{check, kept, post, say, serve, setup_with_remote, ticket};
     use serde_json::{json, Value};
@@ -1482,7 +1482,7 @@ mod tickets_first_pr {
 
         w.s.world(
             &json!({"answers": [
-                answer(&["pr", "list"], &[], &format!("{URL}\n")),
+                pr_list(&json!([{"number": 1, "url": URL}]), &[]),
                 answer(&["pr", "create"], &[], &format!("{URL}\n")),
             ]})
             .to_string(),

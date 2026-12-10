@@ -3,44 +3,75 @@ use serde_json::Value;
 
 use super::fields::Fields;
 
+macro_rules! state {
+    () => {
+        "state mergeCommit { oid }"
+    };
+}
+
+macro_rules! requested {
+    () => {
+        "reviewRequests(first: 100) { nodes { requestedReviewer { ... on User { login } } } }"
+    };
+}
+
+macro_rules! summary {
+    () => {
+        concat!("state author { login } baseRefName body ", requested!())
+    };
+}
+
 pub(super) struct ViewAnswer;
 
 impl ViewAnswer {
-    pub(super) const SUMMARY: &str = "state,author,baseRefName,body,reviewRequests";
-    pub(super) const DETAIL: &str =
-        "title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup";
+    pub(super) const STATE: &str = state!();
 
-    pub(super) fn summary(text: &str) -> Result<Summary, serde_json::Error> {
-        let view: Value = serde_json::from_str(text)?;
-        Ok(Self::brief(&Fields(&view)))
+    pub(super) const REQUESTS: &str = concat!(state!(), " ", requested!());
+
+    pub(super) const SUMMARY: &str = summary!();
+
+    pub(super) const DETAIL: &str = concat!(
+        summary!(),
+        " title headRefName ",
+        "files(first: 100) { nodes { path additions deletions } } ",
+        "comments(last: 100) { nodes { author { login } body } } ",
+        "reviews(last: 100) { nodes { author { login } state body } } ",
+        "commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes { ",
+        "... on CheckRun { name conclusion } ... on StatusContext { name: context state } } } } } } }"
+    );
+
+    pub(super) fn summary(view: &Value) -> Summary {
+        Self::brief(&Fields(view))
     }
 
-    pub(super) fn detail(text: &str) -> Result<Detail, serde_json::Error> {
-        let view: Value = serde_json::from_str(text)?;
-        let view = Fields(&view);
-        Ok(Detail {
+    pub(super) fn detail(view: &Value) -> Detail {
+        let rollup = &view["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
+        let view = Fields(view);
+        Detail {
             summary: Self::brief(&view),
             title: view.text("title"),
             head: view.text("headRefName"),
-            files: view.each("files", |file| FileChange {
+            files: view.get("files").each("nodes", |file| FileChange {
                 path: file.text("path"),
                 added: file.number("additions"),
                 removed: file.number("deletions"),
             }),
-            comments: view.each("comments", |one| Remark {
+            comments: view.get("comments").each("nodes", |one| Remark {
                 by: one.login(),
                 body: one.text("body"),
             }),
-            reviews: view.each("reviews", |one| Verdict {
+            reviews: view.get("reviews").each("nodes", |one| Verdict {
                 by: one.login(),
                 state: one.text("state"),
                 body: one.text("body"),
             }),
-            checks: view.each("statusCheckRollup", |one| Check {
+            checks: Fields(rollup).get("contexts").each("nodes", |one| Check {
                 name: one.text("name"),
-                conclusion: one.text("conclusion"),
+                conclusion: one
+                    .some_text("conclusion")
+                    .unwrap_or_else(|| one.text("state")),
             }),
-        })
+        }
     }
 
     fn brief(view: &Fields<'_>) -> Summary {
@@ -50,7 +81,10 @@ impl ViewAnswer {
             base: view.text("baseRefName"),
             body: view.text("body"),
             requested: view
-                .each("reviewRequests", |one| one.some_text("login"))
+                .get("reviewRequests")
+                .each("nodes", |one| {
+                    one.get("requestedReviewer").some_text("login")
+                })
                 .into_iter()
                 .flatten()
                 .collect(),

@@ -29,3 +29,10 @@ fn an_empty_answer_is_neither_a_compare_nor_a_tip() {
     assert!(CompareAnswer::read("").is_err());
     assert!(TipAnswer::read("", &names()).is_err());
 }
+
+#[test]
+fn each_branch_is_a_variable_with_its_full_ref_name() {
+    let variables = TipAnswer::variables(&["main".into(), "feature/x".into()]);
+    assert_eq!(variables["b0"], "refs/heads/main");
+    assert_eq!(variables["b1"], "refs/heads/feature/x");
+}

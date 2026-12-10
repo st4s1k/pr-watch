@@ -106,7 +106,8 @@ pub(crate) mod errors_health {
         json!({"answers": [
             one(&["api", "user"], login),
             one(&["api", "repos/acme/orders"], repo),
-        ], "http": [user]})
+            user,
+        ]})
         .to_string()
     }
 

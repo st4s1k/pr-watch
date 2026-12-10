@@ -15,6 +15,16 @@ pub(crate) mod github_owner {
         }
     }
 
+    pub(crate) fn again(node: &serde_json::Value) -> serde_json::Value {
+        json!({"call": "POST graphql", "has": ["again: pullRequest"],
+            "body": {"data": {"repository": {"again": node}}}})
+    }
+
+    pub(crate) fn listed(nodes: &serde_json::Value, has: &[&str]) -> serde_json::Value {
+        json!({"call": "POST graphql", "has": has,
+            "body": {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}})
+    }
+
     pub(crate) fn facts(state: &str, head: &str) -> String {
         json!({"state": state, "head": head, "author": "ann", "base": "main", "default_branch": "main"})
             .to_string()
@@ -134,19 +144,36 @@ pub(crate) mod github_owner {
 
     #[test]
     fn the_merged_pr_under_a_branch_is_one_pr_list() {
-        let listed = json!([{"number": 160, "state": "MERGED", "baseRefName": "main", "headRefOid": "abcdef0",
+        let listed_nodes = json!([{"number": 160, "state": "MERGED", "baseRefName": "main", "headRefOid": "abcdef0",
         "author": {"login": "me"}, "isCrossRepository": false}]);
-        let s = testkit::Sandbox::answering(
-            &json!([{"args": ["pr", "list"], "stdout": listed.to_string()}]),
-        );
+        let s = testkit::Sandbox::answering(&json!([listed(
+            &listed_nodes,
+            &["head=feature/x", "OPEN, CLOSED, MERGED"]
+        )]));
         let github = GhCli::find().expect("the fake gh");
         let found = github.merged_under(&repo(), "feature/x", "main");
         assert_eq!(
             found.unwrap(),
             Some((prw_types::PrNumber::new(160), "abcdef0".parse().unwrap()))
         );
-        assert!(s.gh_seen()[0]
-            .starts_with("pr list -R acme/orders --head feature/x --state all --limit 10 --json"));
+        assert_eq!(s.github_seen().len(), 1);
+    }
+
+    #[test]
+    fn my_merged_prs_are_one_search() {
+        let found = json!({"data": {"search": {"nodes": [
+            {"number": 12, "headRefOid": "abcdef0", "isCrossRepository": false},
+            {"number": 13, "headRefOid": "abcdef1", "isCrossRepository": true}
+        ]}}});
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["author:me base:main"], "body": found}
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        assert_eq!(
+            github.merged_into(&repo(), "main").unwrap(),
+            [(prw_types::PrNumber::new(12), "abcdef0".parse().unwrap())]
+        );
+        assert_eq!(s.github_seen().len(), 1);
     }
 
     #[test]
@@ -155,14 +182,28 @@ pub(crate) mod github_owner {
             json!({"number": 160, "state": state, "baseRefName": "main", "headRefOid": "abcdef0",
             "author": {"login": author}, "isCrossRepository": false})
         };
-        for listed in [json!([one("OPEN", "me")]), json!([one("MERGED", "ann")])] {
-            let _s = testkit::Sandbox::answering(
-                &json!([{"args": ["pr", "list"], "stdout": listed.to_string()}]),
-            );
+        for nodes in [json!([one("OPEN", "me")]), json!([one("MERGED", "ann")])] {
+            let _s = testkit::Sandbox::answering(&json!([listed(&nodes, &[])]));
             let github = GhCli::find().expect("the fake gh");
             let found = github.merged_under(&repo(), "feature/x", "main");
-            assert_eq!(found.unwrap(), None, "{listed}");
+            assert_eq!(found.unwrap(), None, "{nodes}");
         }
+    }
+
+    #[test]
+    fn a_pr_from_a_fork_is_listed_and_found_by_its_branch() {
+        let fork = json!([{"number": 9, "url": "https://x/pull/9", "title": "t", "headRefName": "PRJ-1",
+            "author": {"login": "ann"}, "isCrossRepository": true}]);
+        let _s = testkit::Sandbox::answering(&json!([
+            listed(&fork, &["head=PRJ-1"]),
+            listed(&fork, &[])
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        assert_eq!(
+            github.open_pr_on(&repo(), "PRJ-1").unwrap(),
+            Some("https://x/pull/9".to_string())
+        );
+        assert_eq!(github.open_prs(&repo()).expect("the list").len(), 1);
     }
 
     #[test]
@@ -211,12 +252,12 @@ mod github_owner_first {
     use prw_core::githost::Wrote;
     use serde_json::json;
 
-    use crate::github::github_owner::{facts, repo};
+    use crate::github::github_owner::{again, facts, repo};
 
     const NOTE: &str = "<!-- pr-watch:rebase -->\nRebased on main";
 
     fn view(fields: &serde_json::Value) -> serde_json::Value {
-        json!({"args": ["pr", "view"], "stdout": fields.to_string()})
+        again(fields)
     }
 
     fn comments(author: &str, body: &str) -> serde_json::Value {
@@ -224,7 +265,7 @@ mod github_owner_first {
             "reviews": {"nodes": []},
             "comments": {"nodes": [{"author": {"login": author}, "body": body}]}
         }}}});
-        json!({"args": ["api", "graphql"], "stdout": nodes.to_string()})
+        json!({"call": "POST graphql", "body": nodes})
     }
 
     fn posts(s: &testkit::Sandbox) -> usize {
@@ -306,6 +347,10 @@ mod github_owner_first {
         )
     }
 
+    fn asked_of(login: &str) -> serde_json::Value {
+        json!({"nodes": [{"requestedReviewer": {"login": login}}]})
+    }
+
     #[test]
     fn no_reviewer_is_asked_on_a_merged_or_closed_pr() {
         assert_eq!(
@@ -317,13 +362,13 @@ mod github_owner_first {
 
     #[test]
     fn a_reviewer_already_asked_is_not_asked_again() {
-        let wrote = asked(&json!({"state": "OPEN", "reviewRequests": [{"login": "Ann"}]}));
+        let wrote = asked(&json!({"state": "OPEN", "reviewRequests": asked_of("Ann")}));
         assert_eq!(wrote, Wrote::Already);
     }
 
     #[test]
     fn a_reviewer_is_asked_on_an_open_pr_where_someone_else_is_asked() {
-        let wrote = asked(&json!({"state": "OPEN", "reviewRequests": [{"login": "bob"}]}));
+        let wrote = asked(&json!({"state": "OPEN", "reviewRequests": asked_of("bob")}));
         assert!(matches!(wrote, Wrote::Done(_)));
     }
 
@@ -502,12 +547,11 @@ mod github_owner_merge {
         assert_eq!(
         s.gh_seen(),
         [
-            "pr view 167 --repo acme/orders --json state,mergeCommit,reviewRequests",
             "api -X POST repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=ann",
-            "pr view 167 --repo acme/orders --json state,mergeCommit,reviewRequests",
             "api -X POST repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=ann -f reviewers[]=bob"
         ]
     );
+        assert_eq!(s.github_seen().len(), 2);
     }
 
     #[test]
@@ -584,9 +628,7 @@ mod github_owner_merge {
         let found = json!({"data": {"search": {"nodes": [
             {"author": {"login": "carl"}, "reviews": {"nodes": [by("bob"), by("ann")]}}
         ]}}});
-        let s = testkit::Sandbox::answering(
-            &json!([{"args": ["api", "graphql"], "stdout": found.to_string()}]),
-        );
+        let s = testkit::Sandbox::answering(&json!([{"call": "POST graphql", "body": found}]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
         let merged = host.merged_reviews(&repo(), "2026-10-01").unwrap();
@@ -596,9 +638,9 @@ mod github_owner_merge {
             merged[0].reviewers,
             ["bob".parse().unwrap(), "ann".parse().unwrap()]
         );
-        let sent = s.gh_seen().join(" ");
+        let sent = s.github_seen().join(" ");
         assert!(
-            sent.contains("q=repo:acme/orders is:pr is:merged merged:>=2026-10-01"),
+            sent.contains(r#""q":"repo:acme/orders is:pr is:merged merged:>=2026-10-01""#),
             "{sent}"
         );
     }
@@ -709,7 +751,7 @@ mod github_owner_repo {
             github.branches(&repo(), &keys).unwrap(),
             vec!["zz/PRJ-1".to_string()]
         );
-        assert_eq!(s.gh_seen().len(), 1);
+        assert_eq!(s.github_seen().len(), 1);
         let named = json!({"data": {"repository": {"refs": {"nodes": [{"name": "PRJ-1-x"}]}}}});
         let _s = testkit::Sandbox::answering(
             &json!([{"args": ["api", "graphql"], "stdout": named.to_string()}]),
@@ -739,9 +781,9 @@ mod github_owner_repo {
         let ended = github.my_ended("git.x.com", None).unwrap();
         let heads: Vec<&str> = ended.iter().map(|pr| pr.head.as_str()).collect();
         assert_eq!(heads, vec!["PRJ-1-a", "PRJ-2-b"]);
-        let seen = s.gh_seen();
+        let seen = s.github_seen();
         assert_eq!(seen.len(), 2);
-        assert!(seen[0].contains("q=is:pr author:@me is:closed"));
+        assert!(seen[0].contains(r#""q":"is:pr author:@me is:closed""#));
     }
 
     #[test]
@@ -754,9 +796,9 @@ mod github_owner_repo {
         github
             .my_ended("git.x.com", Some("2026-11-15T12:00:00Z".into()))
             .unwrap();
-        let seen = s.gh_seen();
+        let seen = s.github_seen();
         assert!(
-            seen[0].contains("q=is:pr author:@me is:closed closed:>=2026-11-15T12:00:00Z"),
+            seen[0].contains(r#""q":"is:pr author:@me is:closed closed:>=2026-11-15T12:00:00Z""#),
             "{seen:?}"
         );
     }
@@ -859,7 +901,7 @@ mod github_owner_repo {
             .posted(&repo(), prw_types::PrNumber::new(167))
             .expect("the nodes");
         assert_eq!(found.reviews[0].node, "R1");
-        assert!(s.gh_seen()[0].ends_with("-f owner=acme -f name=orders -F number=167"));
+        assert!(s.github_seen()[0].contains(r#""number":167"#));
     }
 
     #[test]
@@ -890,7 +932,7 @@ mod github_owner_reviews {
     use prw_types::prkey::PrNumber;
     use serde_json::{json, Value};
 
-    use crate::github::github_owner::{facts, repo};
+    use crate::github::github_owner::{again, facts, listed, repo};
 
     fn threads(mut nodes: Vec<Value>) -> String {
         for node in &mut nodes {
@@ -1036,10 +1078,8 @@ mod github_owner_reviews {
     }
 
     #[test]
-    fn a_summary_asks_five_fields_and_a_detail_ten() {
-        let s = testkit::Sandbox::answering(
-            &json!([{"args": ["pr", "view"], "stdout": "{\"state\": \"OPEN\"}"}]),
-        );
+    fn a_summary_asks_its_fields_and_a_detail_more() {
+        let s = testkit::Sandbox::answering(&json!([again(&json!({"state": "OPEN"}))]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
         let number = PrNumber::new(167);
@@ -1054,13 +1094,22 @@ mod github_owner_reviews {
                 .state,
             "OPEN"
         );
-        assert_eq!(
-            s.gh_seen(),
-            [
-                "pr view 167 --repo acme/orders --json state,author,baseRefName,body,reviewRequests",
-                "pr view 167 --repo acme/orders --json title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup"
-            ]
-        );
+        let seen = s.github_seen();
+        assert_eq!(seen.len(), 2);
+        assert!(!seen[0].contains("headRefName files("), "{}", seen[0]);
+        assert!(seen[1].contains("title headRefName files("), "{}", seen[1]);
+    }
+
+    #[test]
+    fn a_detail_asks_the_newest_comments_and_reviews() {
+        let s = testkit::Sandbox::answering(&json!([again(&json!({"state": "OPEN"}))]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        host.detail(&repo(), PrNumber::new(167))
+            .expect("the detail");
+        let seen = s.github_seen();
+        assert!(seen[0].contains("comments(last: 100)"), "{}", seen[0]);
+        assert!(seen[0].contains("reviews(last: 100)"), "{}", seen[0]);
     }
 
     #[test]
@@ -1127,13 +1176,10 @@ mod github_owner_reviews {
             [("bob".to_string(), "first".to_string())]
         );
         assert!(matches!(github.resolve(&repo(), "T1"), Wrote::Done(_)));
+        let read = s.github_seen();
+        assert!(read[0].contains(r#""number":167"#), "{}", read[0]);
         let calls = s.gh_seen();
-        assert!(
-            calls[0].ends_with("-f owner=acme -f name=orders -F number=167"),
-            "{}",
-            calls[0]
-        );
-        assert!(calls[1].contains("resolveReviewThread") && calls[1].ends_with("-f id=T1"));
+        assert!(calls[0].contains("resolveReviewThread") && calls[0].ends_with("-f id=T1"));
     }
 
     #[test]
@@ -1154,9 +1200,7 @@ mod github_owner_reviews {
     #[test]
     fn a_prs_state_is_parsed_once() {
         let merged = json!({"state": "MERGED", "mergeCommit": {"oid": "1a2b3c4d"}});
-        let s = testkit::Sandbox::answering(
-            &json!([{"args": ["pr", "view"], "stdout": merged.to_string()}]),
-        );
+        let s = testkit::Sandbox::answering(&json!([again(&merged)]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
         assert_eq!(
@@ -1165,17 +1209,16 @@ mod github_owner_reviews {
                 sha: "1a2b3c4d".into()
             }
         );
-        assert_eq!(
-            s.gh_seen(),
-            ["pr view 167 --repo acme/orders --json state,mergeCommit"]
-        );
+        let seen = s.github_seen();
+        assert_eq!(seen.len(), 1);
+        assert!(seen[0].contains("state mergeCommit { oid }"), "{}", seen[0]);
     }
 
     #[test]
     fn a_prs_state_is_unknown_when_github_does_not_answer() {
-        let _s = testkit::Sandbox::answering(
-            &json!([{"args": ["pr", "view"], "stderr": "boom", "code": 1}]),
-        );
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "status": 502, "body": {"message": "boom"}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
         assert_eq!(
@@ -1187,7 +1230,7 @@ mod github_owner_reviews {
     #[test]
     fn a_prs_fields_diff_files_and_inline_comments_are_reads() {
         let s = testkit::Sandbox::answering(&json!([
-            {"args": ["pr", "view"], "stdout": "{\"title\": \"T\"}"},
+            again(&json!({"title": "T"})),
             {"args": ["pr", "diff"], "stdout": "+a\n"},
             {"args": ["api", "repos/acme/orders/pulls/167/files"], "stdout": "a.rs\nREADME.md\n"},
             {"args": ["api"], "stdout": "[{\"path\": \"a.rs\"}]"}
@@ -1217,10 +1260,10 @@ mod github_owner_reviews {
                 ..prw_core::githost::LineComment::default()
             }]
         );
+        assert_eq!(s.github_seen().len(), 1);
         assert_eq!(
             s.gh_seen(),
             [
-                "pr view 167 --repo acme/orders --json title,state,author,headRefName,baseRefName,body,files,comments,reviews,statusCheckRollup",
                 "pr diff 167 --repo acme/orders",
                 "api repos/acme/orders/pulls/167/files --jq .[].filename",
                 "api repos/acme/orders/pulls/167/comments"
@@ -1231,8 +1274,8 @@ mod github_owner_reviews {
     #[test]
     fn the_prs_of_a_repo_are_listed_and_searched_by_branch_and_by_code() {
         let s = testkit::Sandbox::answering(&json!([
-            {"args": ["pr", "list", "--repo", "acme/orders", "--state"], "stdout": "[{\"number\": 5}]"},
-            {"args": ["pr", "list"], "stdout": "https://x/pull/6\n"},
+            listed(&json!([{"number": 6, "url": "https://x/pull/6"}]), &["head=PRJ-1"]),
+            listed(&json!([{"number": 5}]), &[]),
             {"args": ["search", "code"], "stdout": "[{\"path\": \"a.rs\"}]"}
         ]));
         let github = GhCli::find().expect("the fake gh");
@@ -1242,14 +1285,12 @@ mod github_owner_reviews {
             Some("https://x/pull/6".to_string())
         );
         assert!(github.code_holds(&repo(), "Name").unwrap());
-        let calls = s.gh_seen();
-        assert!(calls[0].starts_with("pr list --repo acme/orders --state open --limit 100 --json"));
-        assert!(
-            calls[1].starts_with("pr list --repo acme/orders --head PRJ-1 --state open --json url")
-        );
+        let lists = s.github_seen();
+        assert!(lists[0].contains("first: 100"), "{}", lists[0]);
+        assert!(lists[1].contains("first: 1,"), "{}", lists[1]);
         assert_eq!(
-            calls[2],
-            "search code Name --repo acme/orders --json path --limit 1"
+            s.gh_seen(),
+            ["search code Name --repo acme/orders --json path --limit 1"]
         );
     }
 
@@ -1288,27 +1329,28 @@ mod github_owner_reviews {
             .expect("the tip");
         host.behind(&repo(), "t1", "h1", left).expect("the compare");
         let seen = s.gh_seen();
-        assert_eq!(seen.len(), 4, "{seen:?}");
+        assert_eq!(seen.len(), 2, "{seen:?}");
         assert_eq!(
             seen[0],
             "api repos/acme/orders/pulls?state=open&per_page=100 --paginate --jq .[].number"
         );
-        assert!(
-            seen[1].starts_with("api graphql -f query=query($owner")
-                && seen[1].contains("pr7: pullRequest(number: 7)")
-                && seen[1].ends_with("-f owner=acme -f name=orders"),
-            "{}",
-            seen[1]
-        );
-        assert!(
-            seen[2].contains("b0: ref(qualifiedName: $b0)")
-                && seen[2].ends_with("-f owner=acme -f name=orders -f b0=refs/heads/main"),
-            "{}",
-            seen[2]
-        );
         assert_eq!(
-            seen[3],
+            seen[1],
             "api repos/acme/orders/compare/t1...h1?per_page=1 --jq {behind: .behind_by, base: .merge_base_commit.sha}"
+        );
+        let asked = s.github_seen();
+        assert_eq!(asked.len(), 2, "{asked:?}");
+        assert!(
+            asked[0].contains("pr7: pullRequest(number: 7)")
+                && asked[0].contains(r#""name":"orders""#),
+            "{}",
+            asked[0]
+        );
+        assert!(
+            asked[1].contains("b0: ref(qualifiedName: $b0)")
+                && asked[1].contains(r#""b0":"refs/heads/main""#),
+            "{}",
+            asked[1]
         );
     }
 
@@ -1339,7 +1381,7 @@ mod github_owner_reviews {
             .prs(&repo(), &numbers, Duration::from_secs(30))
             .expect("the batch");
         assert_eq!(batch.prs.len(), 25);
-        let seen = s.gh_seen();
+        let seen = s.github_seen();
         assert_eq!(seen.len(), 3, "{seen:?}");
         assert!(
             seen[0].contains("pr1:") && seen[0].contains("pr10:") && !seen[0].contains("pr11:"),
@@ -1375,7 +1417,7 @@ mod github_owner_reviews {
             .collect();
         let wanted: Vec<(String, String)> = names.into_iter().zip(shas).collect();
         assert_eq!(read, wanted);
-        assert_eq!(s.gh_seen().len(), 1);
+        assert_eq!(s.github_seen().len(), 1);
     }
 
     #[test]
@@ -1431,7 +1473,7 @@ mod github_owner_reviews {
     fn the_quick_login_asks_the_api_and_the_repo_read_asks_gh() {
         let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "acme/orders\n"}]));
         s.world(
-            &json!({"answers": [{"args": ["api"], "stdout": "acme/orders\n"}], "http": [
+            &json!({"answers": [{"args": ["api"], "stdout": "acme/orders\n"},
                 {"call": "GET user", "body": {"login": "me"}}
             ]})
             .to_string(),

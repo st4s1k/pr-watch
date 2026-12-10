@@ -153,6 +153,27 @@ pub fn answer(args: &[&str], has: &[&str], stdout: &str) -> Value {
     json!({"args": args, "has": has, "stdout": stdout})
 }
 
+pub fn api(call: &str, has: &[&str], body: &str) -> Value {
+    json!({"call": call, "has": has, "body": body})
+}
+
+pub fn again(node: &Value) -> Value {
+    json!({"call": "POST graphql", "has": ["again: pullRequest"],
+        "body": {"data": {"repository": {"again": node}}}})
+}
+
+pub fn pr_list(nodes: &Value, has: &[&str]) -> Value {
+    let mut wanted = vec!["pullRequests(states"];
+    wanted.extend_from_slice(has);
+    json!({"call": "POST graphql", "has": wanted,
+        "body": {"data": {"repository": {"pullRequests": {"nodes": nodes}}}}})
+}
+
+pub fn merged_by_me(nodes: &Value) -> Value {
+    json!({"call": "POST graphql", "has": ["is:merged author:"],
+        "body": {"data": {"search": {"nodes": nodes}}}})
+}
+
 pub fn base_tip(sha: &str) -> Value {
     answer(
         &["api", "graphql"],
@@ -188,7 +209,7 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
         &prs.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
     ));
     answers.extend([
-        answer(&["pr", "list"], &["--state", "merged"], "[]"),
+        merged_by_me(&json!([])),
         thread_quiet(),
         answer(
             &["api", "graphql"],

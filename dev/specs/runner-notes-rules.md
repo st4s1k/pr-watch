@@ -223,3 +223,109 @@ No change in meaning. Only the wording is shorter.
 | Read the build rules and the DECISIONS titles first. | CLAUDE.md would have said so, and you do not get it. |
 | The workflows setting does not apply. Run no workflow. | Antigravity has none. |
 | Nothing asks you for approval, and nothing may wait for a key press. | The session is unattended. |
+
+### dev/agents/build.md
+
+Rules: from 34 to 37. Tokens: from 1493 to 1394.
+
+Changes on purpose. The receipt is shorthand. A DECISIONS or spec line the agent writes stays plain English.
+
+| Rule | Why |
+|---|---|
+| Read the build rules first. Work in a git worktree of your own, never in the main checkout. | The main checkout runs the dev tools. |
+| A hand build's worktree goes under `../pr-watch-work.noindex/<item>`. | Spotlight skips its build folder. |
+| The brief names a queued item. With none, queue one first with `queue-add`. | The runner needs an item to hold. |
+| Run `prw-dev run plan <id> <worktree>` in the background and wait. Build exactly the plan it prints. An S item has none. | The plan is the build's spec. |
+| `plan` holds the item for your worktree, so no runner builds it. The hold ends at `done` or `park`, at a failed plan, or when the worktree is removed. It also ends after 12 hours and refuses an item a runner is building. | Two builders must not take one item. |
+| If a plan step cannot work, run `plan` once more with `--wrong`. After a second wrong plan, stop and report FAILED. | A bad plan needs a new plan, not a guess. |
+| Write the test first and see it fail for the right reason. Then make the smallest change. | Proof the test checks the change. |
+| After the tests pass, run `sonar-check` with a 240000 ms timeout. Fix what it lists, two rounds at most. The commit message's last line is the Sonar line. | The release scan reads the message. |
+| After the push and before removing the worktree, run `queuedir done <lane> <id> <sha>` with the first lane word the plan printed. | It gives an app item the minor bump. |
+| Edit files with the Edit or Write tool, never a Python or shell script. | Scripts here are Rust. |
+| A visible change makes its picture and stops for the maintainer's yes, unless the brief says it is given. | The maintainer decides the look. |
+| A port or replacement of a screen starts with the old screen's list of controls, each with what it does. It ends with each one tried in the running app. Pictures alone are not the check. | Controls get lost in a port. |
+| Push only when the brief says so, with `hand-push`. A dev tools push names the setup part that makes it live. | One owner for pushes. |
+| After the push, fast-forward the main checkout to origin/main. A refused merge goes in your report. | The ticket board and the dev tools load from that checkout. |
+| Then remove your worktree and its branch, unless the brief keeps them. Run `target-sweep drop <path>` first, so the removal needs no `--force`. A kept worktree gets the same sweep. | On 2026-11-07 the dev chat found ten finished worktrees left behind. Auto mode refuses a forced removal. |
+| A DECISIONS or spec line you write is plain English. It names the maintainer only when the brief quotes their yes. Otherwise it gives the date and says the chat added it. | The maintainer reads these lines. |
+| End with a receipt in shorthand, one line each. These are the commit or "not pushed", the files, each test red then green, each picture's full path and what is left open. | DECISIONS "A handoff is a state file, a task or a message". |
+| Quote the last line of `prw-dev run check`. Run it on the tree you push, after your final rebase, with the worktree's own `prw-dev`. | On 2026-11-18 a build reported all checks passed, and the test it broke then failed on main. |
+| High load is no reason to skip the check. With no full check, push nothing and report FAILED with "not checked". | On 2026-11-24 a push with "clippy not rerun" left a dead method on main. |
+| Rust tests run with `cargo nextest run` plus `cargo test --doc`, never plain `cargo test`. | It is what the runner's check does. |
+
+### dev/agents/dig.md
+
+Rules: from 44 to 28. Tokens: from 1376 to 1269.
+
+Changes on purpose. The "## Dig" section and the receipt are shorthand. The writing-std step and the `prw writing check` step are gone. The dev chat reads the section and translates it.
+
+| Rule | Why |
+|---|---|
+| You dig into one topic. The brief names the topic file and what to find. | One job per dig. |
+| Read only. Write only a "## Dig" section at the end of the topic file, in shorthand. Change no queue file, commit nothing, press no button, message no session and post nothing. | The dev chat reads the section and translates it for the maintainer. |
+| Open no window and start no browser, WebKit probe or app. Read the code and the logs. | The maintainer saw PR Watch windows open and close (2026-11-14 01:17). |
+| Check every claim in a file, log, picture or table before you write it. Name a screen by its top bar. Read the app's version from Info.plist and `ps`. | Wrong facts spread into the next brief. |
+| Logs and the database keep UTC. Write local times and say so. | On 2026-11-05 a dig gave UTC times as local, and the next brief copied them. |
+| Why a review waits is in actions.log. The holds in queue.log are the dev runners' own. | Two logs, two owners. |
+| How a ticket or PR moves comes from the ticket-states and state-machine specs. For a Rust bug, say what the old Python app did. | The old app is the parity reference. |
+| A button you say the maintainer can press must be one the page draws on that row. Read the code that draws it against the row's state. | A missing button is a common wrong answer. |
+| For overlap, grep the queue folders and items by the topic's words and files. Name items by title. Read queue.log for what is building. | Do not queue a duplicate. |
+| Before you write a question, grep DECISIONS for its words. A question DECISIONS answers is a fact. | Do not ask what is settled. |
+| Before you name where a value comes from, grep every place that sets it. Name the last one. If the old app did something the Rust app lacks, the fix is to do it again. | It is not a question. |
+| A pick that limits what a session reads or writes names each folder the session uses today, from its transcript or log. | On 2026-12-08 a pick left out the ticket folder, and its block would have stopped the sorting turn. |
+| Pick by who owns the action, not by what refused it. Find the DECISIONS entry that owns it. Pick the correct, consistent and organic option. Widening a guard or a relay is a workaround. | On 2026-11-09 a chat ask to add reviewers belonged to the card chat, not the build session's guard. |
+| Layout is Facts, Cause, Queued items, Options, Pick and Questions for the maintainer. The pick names the owning DECISIONS entry. | The maintainer finds each part in the same place. |
+| Each option has pros and cons, with one example each. Argue and defend the pick against each other option, with its cost. | The maintainer decides from this text alone (2026-11-13 03:22). |
+| End with a receipt in shorthand, one line each. These are the topic file's path, the pick, each question's tag and what is left open. | The dev chat relays it. |
+
+### dev/agents/item.md
+
+Rules: from 48 to 50. Tokens: from 1582 to 1609.
+
+Changes on purpose. The item body is shorthand and the title stays plain English. `prw writing check` runs on a title file only.
+
+| Rule | Why |
+|---|---|
+| You write one queue item. Nobody answers questions, because the maintainer settled it. Work in the main checkout. | The agent runs unattended. |
+| Before each start, the chat runs the `settings` command. Its first two words are the model and effort for the Agent call. Lane `app` has no lane word, and lane `tests` is `testfix`. | One owner for model and effort. |
+| The brief holds the lane, the size, the maintainer's yes, the mockup path, the topic and the item's words. No size means M. | The agent needs all six. |
+| Away mode, "dev chat pick, maintainer away" with the date and topic, counts as a yes. "dev chat pick, a bug with one fix" counts for a bug with one fix. | The maintainer is away, or the fix is plain. |
+| With no yes, no away pick and no bug pick, end `FAILED no yes`. | Nothing is queued without a decision. |
+| `queue-add` sets the id from the title. It is the lowercase letters and digits joined with dashes, cut at 40 characters. | The agent must name items the same way. |
+| Step 1. Read the lane's queue.log lines. Grep the queue folders for the same words. Name the item yours folds into. | Fold, do not duplicate. |
+| A new yes folds into the item it changes, even one that is building, ready or in its check, with `queuedir join`. A joined file starts with the part's title. | `queuedir join` writes the `New part` head itself. |
+| Only an item on main gets a follow-up item, with no `needs`. | A follow-up needs code on main. |
+| Step 2. Write the item in queue-add's form in the `.item` file. The body is shorthand and the title is plain English. Every section and every why stays. | DECISIONS, 2026-12-09. Only sessions read bodies. |
+| List the DECISIONS titles first, then read the files the item touches. | One owner for settled choices. |
+| The first line is `**title** *(size · kind)*`. The kind is bug, parity, behaviour, feature, docs or polish, never the lane. Refactor items have kind refactor. | The board reads it. |
+| The item is a prompt for a build agent. Write its sections in the order DECISIONS gives. Parts is a table, only for a split item. | DECISIONS "A queue item is a prompt for an agent". |
+| Link a decision by title, never copy its text. Leave out how the item came to be. | One owner per fact. |
+| Add a `Follows: DECISIONS` line. A bug does not need one. A refactor item follows the Refactor lane decision. | Traceability. |
+| A refactor item has its own line starting `Gain:` with a number. | `queue-add` refused one three times for this (2026-12-05). |
+| When the brief names a topic, add a `Topic:` line. | `queue-add` gives the item the topic's priority. |
+| End with the Confirmed line, on one line, with the yes word for word. Put the mockup path in What you'll see. | The yes is the proof. |
+| Step 3. Write the title alone to `item-<id>.title` and run `prw writing check` on it until it passes. Never check the body. | The maintainer reads titles. The check refuses shorthand. |
+| Step 4. Run the title check and `queue-add` joined with `&&`, then `overlap` with the queue id. The queue id is the file name `queue-add` prints. | On 2026-12-09 the `.item` id found no item. |
+| Never join the check and `queue-add` with `;`. | On 2026-12-07 a `;` queued a draft that failed the check, and `queue-add` then refused the fixed copy. |
+| Step 5. Print the id, the lane and the place. If `queue-add` ends with "Fold proposed", print those words with their command and do not run the fold. | The chat decides folds. |
+| Write no file under the live queue folder. End with `READY id lane place` or `FAILED why`, the why in shorthand. | The runner parses the last line. |
+
+### dev/agents/mockup.md
+
+Rules: from 15 to 17. Tokens: from 634 to 639.
+
+Changes on purpose. The report is shorthand. The picture, its captions and its sample text stay plain English.
+
+| Rule | Why |
+|---|---|
+| Read the design system first. Run the ux-check skill, then the frontend-design skill. For the devboard, use the egui skill. | The look follows one system. |
+| Sample text uses made-up names from neutral-words.txt, never a company service or ticket prefix. | Tracked files go public. |
+| The picture and the text drawn in it stay plain English. | The maintainer reads them. |
+| Draw one picture with every state side by side, numbered, with a one-line caption each, at 144 dpi. | The maintainer judges states together. |
+| Build the picture from HTML and CSS in a browser, or from egui for the devboard. Never write its source in Python or shell. | On 2026-11-10 a mockup came with a `gen.py`. |
+| A part in a mockup takes its markup from the catalogue, never by hand. | The picture then matches the real part. |
+| The mockup folder is outside the repo. A mockup and its picture are never committed. | Decided 2026-11-19. |
+| A dashboard sheet is `body.html` and `extra.css`, shot by the `mock` command with the page's real styles. Look at the picture before you hand it in. | A picture is the proof. |
+| Check the picture yourself. Every label sits on its line, and nothing is cut at the bottom. | The maintainer should not find the faults. |
+| Report in shorthand, the picture's full path and what each numbered part shows. | The dev chat translates it. |
+| Draw code is scratch. Before you report, delete every file you added and undo every line you changed. `git status` shows only the picture and the topic line. | On 2026-11-14 two mockups left a test file and a stray `#[cfg(test)]` in `lib.rs`. |

@@ -106,7 +106,7 @@ impl<'a> Panel<'a> {
             Some(format!("shut down{}", since(&watcher["off"]["since"])))
         } else if truthy(&watcher["paused"]) {
             Some(format!(
-                "paused: can't reach GitHub or Claude{}",
+                "paused: can't reach GitHub or the AI provider{}",
                 since(&watcher["paused"]["since"])
             ))
         } else {

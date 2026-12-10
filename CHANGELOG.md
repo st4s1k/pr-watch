@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Default CLI, Chat pickers, and status copy follow the active provider
+
+- **Fixed** PR Watch now falls back to the signed-in AI provider when the saved default provider is signed out.
+- **Fixed** A card chat attached to a review, fix, plan, or build session on another provider now uses that session's provider for its model picker.
+- **Fixed** Tray tooltips, network pause notices, worker prompts, fix toasts, held-review tips, and skill-edit hints no longer name Claude when another provider is active.
+
 ### Antigravity sessions default to Gemini 4 Neon
 
 - **Fixed** Antigravity chat, fix, check, and other mid-tier sessions now default to Gemini 4 Neon

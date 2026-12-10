@@ -300,7 +300,7 @@ fn the_queued_line_says_a_limit_a_folder_and_a_held_start() {
             },
             "mine": {
                 "words": "Open in my session",
-                "tip": "Your own Claude session on this PR, in your folder of api, started with that line"
+                "tip": "Your own session on this PR, in your folder of api, started with that line"
             }
         }),
         "a limit's start can be carried on in a session of yours, with the words of both"

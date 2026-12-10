@@ -137,6 +137,20 @@ fn default_picks_first_signed_in_provider_and_falls_back_when_rule_signed_out() 
     assert_eq!(fallback.cli, Cli::Claude);
     assert_eq!(fallback.model, "");
     assert!(fallback.why.contains("Antigravity is signed out"));
+
+    let saved_claude = Settings::from(json!({"sessions": {"cli": "claude"}}));
+    assert_eq!(
+        Cli::default_for(&saved_claude, &|cli| cli == Cli::Agy),
+        Cli::Agy
+    );
+    assert_eq!(Cli::default_for(&saved_claude, &|_| false), Cli::Claude);
+
+    let saved_agy = Settings::from(json!({"sessions": {"cli": "agy"}}));
+    assert_eq!(
+        Cli::default_for(&saved_agy, &|cli| cli == Cli::Claude),
+        Cli::Claude
+    );
+    assert_eq!(Cli::default_for(&saved_agy, &|_| false), Cli::Agy);
 }
 
 #[test]

@@ -85,18 +85,16 @@ impl Cli {
     }
 
     pub fn default_for(settings: &Settings, signed_in: &dyn Fn(Cli) -> bool) -> Cli {
-        if let Some(cli) = settings
+        let cli = settings
             .setting("sessions")
             .get("cli")
             .and_then(|value| value.as_str())
             .and_then(Cli::parse)
-        {
-            return cli;
-        }
-        if !signed_in(Cli::Claude) && signed_in(Cli::Agy) {
-            Cli::Agy
+            .unwrap_or(Cli::Claude);
+        if !signed_in(cli) && signed_in(cli.other()) {
+            cli.other()
         } else {
-            Cli::Claude
+            cli
         }
     }
 

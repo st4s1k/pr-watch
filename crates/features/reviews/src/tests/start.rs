@@ -313,6 +313,31 @@ mod parts {
     }
 
     #[test]
+    fn a_queue_step_starts_its_due_pass_after_its_own_span_is_written() {
+        let mut w = World::new("step-then-start");
+        w.watched();
+        w.queued();
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        switched(&w, false);
+        let (link, notifier) = (MockProvider::new(), MockNotifier::new());
+        let (lines, left) = w.ctx(|state_dir, sessions, programs, ctx| {
+            let (stepped, lines) = prw_core::spans::Spans::caught(state_dir, || {
+                Start::of(state_dir, sessions, programs, &link, &notifier).next(ctx)
+            });
+            stepped.unwrap();
+            (lines, Entry::get(ctx.conn, KEY).unwrap())
+        });
+        assert!(left.is_none());
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["span"], "queue.step");
+    }
+
+    #[test]
     fn holds_for_checks_plan_limit_for_only_signed_in_provider() {
         use std::os::unix::fs::PermissionsExt;
 

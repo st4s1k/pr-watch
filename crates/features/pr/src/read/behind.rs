@@ -1,7 +1,7 @@
 use crate::picture::Picture;
 use crate::Error;
 use prw_core::githost::remotepr::RemotePr;
-use prw_core::githost::{Compared, Keyed};
+use prw_core::githost::Keyed;
 use prw_core::log;
 use prw_core::HostError;
 use prw_types::commitsha::CommitSha;
@@ -10,6 +10,11 @@ use prw_types::prkey::{PrKey, PrNumber};
 use super::ask::Ask;
 
 const NOT_CI: &str = "stale main";
+
+struct CompareTarget {
+    base: CommitSha,
+    head: String,
+}
 
 pub(super) struct Behind {
     pictures: Vec<Picture>,
@@ -79,6 +84,8 @@ impl Behind {
                 .map_or(PrNumber::default(), |(_, number)| *number);
         }
         let tips = self.base_tips(&siblings, ask);
+        let mut indices = Vec::new();
+        let mut items = Vec::new();
         for (at, sibling) in siblings.into_iter().enumerate() {
             if !wanted(&self.pictures[at]) {
                 continue;
@@ -90,12 +97,29 @@ impl Behind {
             let Some(tip) = tip else {
                 continue;
             };
-            let compared = Self::compare(&self.pictures[at], &tip, ask);
             let pic = &mut self.pictures[at];
             pic.tip = Some(tip.short());
-            if let Some(compared) = compared {
-                pic.behind_by = compared.behind;
-                pic.forked = Some(compared.base.short());
+            indices.push(at);
+            items.push((
+                format!("{} compare", pic.key),
+                CompareTarget {
+                    base: tip,
+                    head: pic.head_str().to_string(),
+                },
+            ));
+        }
+        let compared = ask.timed_many(&items, |host, repo, target, left| {
+            host.behind(repo, target.base.as_str(), &target.head, left)
+        });
+        for (at, result) in indices.into_iter().zip(compared) {
+            let pic = &mut self.pictures[at];
+            match result {
+                Ok(found) => {
+                    pic.behind_by = found.behind;
+                    pic.forked = Some(found.base.short());
+                }
+                Err(Error::NoJson { why, .. }) => cut(&pic.key, "compare", &why),
+                Err(_) => {}
             }
         }
     }
@@ -118,17 +142,6 @@ impl Behind {
         ask.timed(name, |host, repo, left| {
             host.branch_tips(repo, &names, left)
         })
-    }
-
-    fn compare(pic: &Picture, tip: &CommitSha, ask: &mut Ask<'_>) -> Option<Compared> {
-        let name = format!("{} compare", pic.key);
-        let compared = ask.timed(name, |host, repo, left| {
-            host.behind(repo, tip.as_str(), pic.head_str(), left)
-        });
-        if let Err(Error::NoJson { why, .. }) = &compared {
-            cut(&pic.key, "compare", why);
-        }
-        compared.ok()
     }
 
     pub fn into_pictures(self) -> Vec<Picture> {

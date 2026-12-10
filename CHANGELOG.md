@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster check rounds, queue steps, and My PRs ticket lookups
+
+- **Fixed** Check rounds run faster. PR Watch caches your GitHub login and teams for an hour, skips unchanged `main` checks, and runs branch compares in parallel.
+- **Fixed** PR Watch probes GitHub reachability only after a network error instead of before every round.
+- **Fixed** Review queue steps check live workers and usage holds once per round instead of once per queued PR.
+- **Fixed** My PRs looks up only the tickets linked to your PRs instead of building the full Jira board.
+
 ### Two tools and no server
 
 - **Changed** PR Watch now runs as one process with internal `pr-watch` and `ticket-workflow` tools and no local HTTP server.

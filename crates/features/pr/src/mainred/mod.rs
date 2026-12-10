@@ -1,7 +1,9 @@
 mod ci;
 mod turn;
 
+use std::collections::HashMap;
 use std::thread;
+use std::time::Duration;
 
 use prw_core::githost::GitHost;
 use prw_core::log;
@@ -9,8 +11,9 @@ use prw_core::notify::Notice;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::clock;
+use prw_types::commitsha::CommitSha;
 use prw_types::settings::Repo;
-use serde_json::Value;
+use serde_json::{json, Value};
 
 use self::ci::Ci;
 use self::turn::Turn;
@@ -70,7 +73,47 @@ pub fn run_of(reads: &dyn GitHost, repo: &Repo, sha: &str, at: &str) -> Value {
     Ci::at(None, at).read(reads, repo, sha)
 }
 
-pub fn check(reads: &dyn GitHost, conn: &mut Db, repos: &[Repo], now: i64) -> Vec<Notice> {
+fn unchanged(
+    reads: &dyn GitHost,
+    repo: &Repo,
+    before: Option<&Value>,
+    known: Option<&CommitSha>,
+    at: &str,
+) -> Option<Value> {
+    let before = before?;
+    if !before["error"].is_null() {
+        return None;
+    }
+    let state = before["state"].as_str()?;
+    if matches!(state, "running" | "unknown") {
+        return None;
+    }
+    let commit = before["commit"].as_str().filter(|sha| !sha.is_empty())?;
+    let tip = match known {
+        Some(sha) => sha.clone(),
+        None => reads
+            .branch_tips(repo, &[BRANCH.into()], Duration::from_secs(30))
+            .ok()?
+            .into_iter()
+            .find(|one| one.key == BRANCH)?
+            .result
+            .ok()??,
+    };
+    if tip.as_str() != commit {
+        return None;
+    }
+    let mut kept = before.clone();
+    kept["readAt"] = json!(at);
+    Some(kept)
+}
+
+pub fn check<S: std::hash::BuildHasher>(
+    reads: &dyn GitHost,
+    conn: &mut Db,
+    repos: &[Repo],
+    main_shas: &HashMap<String, CommitSha, S>,
+    now: i64,
+) -> Vec<Notice> {
     let stamp = clock::stamp(now);
     let at = stamp.as_str();
     let before: Vec<Option<Value>> = repos
@@ -82,7 +125,11 @@ pub fn check(reads: &dyn GitHost, conn: &mut Db, repos: &[Repo], now: i64) -> Ve
             .iter()
             .zip(&before)
             .map(|(repo, before)| {
-                scope.spawn(move || Ci::at(before.as_ref(), at).read(reads, repo, BRANCH))
+                let known = main_shas.get(repo.name.as_str());
+                scope.spawn(move || {
+                    unchanged(reads, repo, before.as_ref(), known, at)
+                        .unwrap_or_else(|| Ci::at(before.as_ref(), at).read(reads, repo, BRANCH))
+                })
             })
             .collect();
         tasks

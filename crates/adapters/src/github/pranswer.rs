@@ -44,9 +44,16 @@ impl PrAnswer {
                 result: self.pr(*number),
             })
             .collect();
-        let main = self.batch.default_branch_ref.map(|branch| branch.name);
+        let (main, main_sha) = match self.batch.default_branch_ref {
+            Some(branch) => (
+                branch.name,
+                branch.target.and_then(|commit| commit.oid.parse().ok()),
+            ),
+            None => (String::new(), None),
+        };
         PrBatch {
-            main: main.unwrap_or_default(),
+            main,
+            main_sha,
             prs,
         }
     }

@@ -7,6 +7,7 @@ use prw_core::githost::{GitHost, Keyed, Note, Outdated, PrBatch};
 use prw_core::log;
 use prw_core::HostError;
 use prw_types::clock;
+use prw_types::commitsha::CommitSha;
 use prw_types::prkey::{PrKey, PrNumber};
 use prw_types::settings;
 
@@ -27,6 +28,7 @@ pub struct Got {
     pub pictures: Vec<Picture>,
     pub names: Vec<(prw_types::GitLogin, String)>,
     pub cut: Vec<(PrNumber, String)>,
+    pub main_sha: Option<CommitSha>,
 }
 
 impl Got {
@@ -131,6 +133,9 @@ impl<'a> Repo<'a> {
             let first = at * PrBatch::SIZE + 1;
             let name = format!("PRs {first}–{}", first + chunk.len() - 1);
             let batch = ask.timed(name, |host, repo, left| host.prs(repo, chunk, left))?;
+            if got.main_sha.is_none() {
+                got.main_sha = batch.main_sha;
+            }
             for pr in batch.prs {
                 let Some(pull) = got.pull(pr) else {
                     continue;

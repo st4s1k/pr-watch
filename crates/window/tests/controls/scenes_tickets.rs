@@ -8,6 +8,42 @@ use prw_window::pane::Pane;
 
 const CHAT_NEEDED: &str = include_str!("../worlds/chat-ticket-needed.json");
 const NEEDED_IN_CHAT: &str = include_str!("../worlds/needed-chat.json");
+const NOTE_WORLD: &str = r#"{
+  "login": true,
+  "kept": true,
+  "lastRead": "as of 14:41",
+  "note": "",
+  "stale": false,
+  "refused": false,
+  "count": 0,
+  "waiting": 1,
+  "checking": false,
+  "startFull": false,
+  "versions": { "API-301": "1.1" },
+  "questions": [
+    {
+      "key": "API-301",
+      "id": "q1",
+      "kind": "blocks",
+      "title": "A booking cancelled after check-in: refund the price, or keep the fee?",
+      "role": "Architect",
+      "at": "2026-11-23T14:30:00Z",
+      "blocks": "AC 3",
+      "answer": null
+    },
+    {
+      "key": "API-301",
+      "id": "q2",
+      "kind": "note",
+      "title": "CI skips the nightly smoke test on forks.",
+      "role": "Engineer",
+      "at": "2026-11-23T14:35:00Z",
+      "blocks": "",
+      "answer": null
+    }
+  ],
+  "groups": []
+}"#;
 
 const STARTED_ROW: Target = Target::row("Void the market state");
 const ASKING_ROW: Target = Target::row("Refund after check-in");
@@ -77,6 +113,12 @@ impl TicketScenes {
             .sends("GET /api/tickets/comments"),
             Scene::of("My tickets › Questions", Pane::Tickets, Worlds::asks)
                 .hides("A booking cancelled after check-in: refund the price, or keep the fee?"),
+            Scene::of(
+                "My tickets › Dismiss CI skips the nightly smoke test on forks.",
+                Pane::Tickets,
+                || Worlds::tickets(NOTE_WORLD),
+            )
+            .sends("POST /api/tickets/question-dismiss"),
             Scene::of("My tickets › Build it", Pane::Tickets, Worlds::asks)
                 .sends("POST /api/tickets/build"),
             Scene::of("My tickets › Pick a choice", Pane::Tickets, Worlds::asks)

@@ -80,7 +80,7 @@ fn the_install_errors_keep_their_words() {
             host: "github.com".into(),
             why: "no token".into()
         }),
-        "gh is not signed in to github.com (no token): run gh auth login --hostname github.com"
+        "not signed in to github.com (no token): paste a token in Settings › GitHub"
     );
     assert_eq!(
         said(Error::BadConfig {

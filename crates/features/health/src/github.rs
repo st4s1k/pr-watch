@@ -12,6 +12,8 @@ fn said(failure: Failed) -> String {
     }
 }
 
+const FIX: &str = "Paste a token in Settings › GitHub.";
+
 pub(crate) struct Remote<'a> {
     pub(crate) state_dir: &'a StateDir,
     pub(crate) account: &'a dyn GitHost,
@@ -36,25 +38,16 @@ impl Remote<'_> {
             match account.quick_login(host) {
                 Ok(Some(_)) => out.push(host),
                 Ok(None) => found.push(
-                    Problem::new(
-                        &format!("login:{host}"),
-                        format!("gh is not logged in on {host}"),
-                    )
-                    .with_sign_in(
-                        format!("gh:{host}"),
-                        format!("gh auth login --hostname {host}"),
-                    ),
+                    Problem::new(&format!("login:{host}"), format!("Not signed in on {host}"))
+                        .with_fix(FIX),
                 ),
                 Err(why) if why.is_network() => {}
                 Err(why) => found.push(
                     Problem::new(
                         &format!("login:{host}"),
-                        format!("gh cannot sign in on {host}: {}", said(why)),
+                        format!("GitHub refused the token on {host}: {}", said(why)),
                     )
-                    .with_sign_in(
-                        format!("gh:{host}"),
-                        format!("gh auth login --hostname {host}"),
-                    ),
+                    .with_fix(FIX),
                 ),
             }
         }

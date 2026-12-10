@@ -696,18 +696,15 @@ impl Prw for Fixed {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        self.log("POST /api/settings/github/sign-in");
+    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
+        let _ = target;
+        self.log("POST /api/settings/sign-in");
         mpsc::channel().1
     }
 
-    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
-        if target == "gh" || target.starts_with("gh:") {
-            self.sign_in()
-        } else {
-            self.log("POST /api/settings/sign-in");
-            mpsc::channel().1
-        }
+    fn save_github_token(&self, _host: String, _token: String) -> Receiver<Result<String, String>> {
+        self.log("POST /api/settings/github/token");
+        mpsc::channel().1
     }
 
     fn send_sign_in_code(

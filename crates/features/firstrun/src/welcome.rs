@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde_json::{json, Value};
 
 use prw_core::cli::providers::Providers;
@@ -17,6 +19,7 @@ pub struct Missing {
     pub watched: usize,
     pub jira_wants_login: bool,
     pub github_gone: bool,
+    pub token_pages: BTreeMap<String, String>,
     pub provider: ProviderPrompt,
     pub provider_targets: Vec<Cli>,
 }
@@ -63,11 +66,22 @@ impl Missing {
             .collect();
         let github_gone = !missing_hosts.is_empty()
             && account.is_some_and(|account| missing_hosts.iter().all(|h| account.unreachable(h)));
+        let token_pages = match account {
+            Some(account) if !missing_hosts.is_empty() => {
+                let note = programs.mac_name();
+                missing_hosts
+                    .iter()
+                    .map(|host| (host.to_string(), account.token_page(host, &note)))
+                    .collect()
+            }
+            _ => BTreeMap::new(),
+        };
         Missing {
             items,
             watched: settings.watched().len(),
             jira_wants_login: board.wants_login(),
             github_gone,
+            token_pages,
             provider: ProviderPrompt::Ready,
             provider_targets: Vec::new(),
         }
@@ -102,7 +116,7 @@ impl Missing {
                 rows.push(Self::tool(key, say, link, ""));
             }
         }
-        let signin = "Sign in so PR Watch can read your PRs.";
+        let signin = "Paste a token so PR Watch can read your PRs.";
         let missing_logins: Vec<&Item> = self
             .items
             .iter()
@@ -126,11 +140,11 @@ impl Missing {
                         "key": key,
                         "title": title,
                         "say": signin,
-                        "button": "Sign in…",
+                        "button": "",
                         "link": "",
                         "after": "",
-                        "signIn": format!("gh:{host}"),
-                        "command": format!("gh auth login --hostname {host}"),
+                        "token": host,
+                        "tokenPage": self.token_pages.get(host).cloned().unwrap_or_default(),
                     }));
                 }
             }

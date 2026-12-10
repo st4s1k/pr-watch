@@ -4,11 +4,13 @@ use std::time::Duration;
 use serde_json::Value;
 
 use crate::gh::Gh;
+use crate::keychain::Keychain;
 use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MergeMethod, MergedReview, OpenPr, Posted, PrBatch,
-    PrState, ReviewEvent, Standing, Summary, Thread, ThreadTalk, Unread, VisibleRepo, Wrote,
+    PrState, ReviewEvent, SignInRefused, Standing, Summary, Thread, ThreadTalk, Unread,
+    VisibleRepo, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -23,6 +25,7 @@ use prw_types::settings::Repo;
 use prw_types::ticketkey::TicketKey;
 
 mod account;
+mod api;
 mod commentlist;
 mod compareanswer;
 mod endedpage;
@@ -47,6 +50,7 @@ mod visiblelist;
 mod wrote;
 
 use account::AccountAnswer;
+use api::Api;
 use compareanswer::CompareAnswer;
 use endedpage::EndedPage;
 use etagged::Etagged;
@@ -77,11 +81,15 @@ const FAILED: &str =
 
 pub struct GhCli {
     gh: Gh,
+    api: Api,
 }
 
 impl GhCli {
     pub fn find() -> Result<GhCli, Error> {
-        Ok(GhCli { gh: Gh::find()? })
+        Ok(GhCli {
+            gh: Gh::find()?,
+            api: Api::new().map_err(Error::from_failed)?,
+        })
     }
 
     fn pr<'a>(&'a self, repo: &'a Repo, number: PrNumber) -> GithubPr<'a> {
@@ -970,16 +978,22 @@ impl GitHost for GhCli {
     }
 
     fn quick_login(&self, host: &str) -> Result<Option<GitLogin>, Failed> {
-        let out = self.look(host, &["api", "user", "--jq", ".login"])?;
-        let trimmed = out.trim();
-        if trimmed.is_empty() {
-            Ok(None)
-        } else {
-            trimmed
-                .parse()
-                .map(Some)
-                .map_err(|why: BadGitLogin| Failed::Said(why.to_string()))
+        let answer = self.api.get(host, "user", LOOK)?;
+        if answer.status == 401 {
+            return Ok(None);
         }
+        let body: Value = serde_json::from_str(&answer.ok()?.body).map_err(|why| {
+            Failed::Said(format!("GitHub's answer for the user is no JSON: {why}"))
+        })?;
+        body["login"]
+            .as_str()
+            .filter(|login| !login.is_empty())
+            .map(|login| {
+                login
+                    .parse()
+                    .map_err(|why: BadGitLogin| Failed::Said(why.to_string()))
+            })
+            .transpose()
     }
 
     fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed> {
@@ -989,12 +1003,58 @@ impl GitHost for GhCli {
     }
 
     fn signed_in(&self, host: &str) -> bool {
-        self.read_on(host, &["auth", "status"]).is_ok()
+        matches!(self.quick_login(host), Ok(Some(_)))
     }
 
     fn unreachable(&self, host: &str) -> bool {
-        self.look(host, &["api", "rate_limit"])
+        self.api
+            .get(host, "rate_limit", LOOK)
             .is_err_and(|failed| failed.is_network())
+    }
+
+    fn sign_in(&self, host: &str, token: &str) -> Result<GitLogin, SignInRefused> {
+        let unsaved = |failed: Failed| {
+            let why = WriteAnswer::said(&failed);
+            if failed.is_network() {
+                SignInRefused::Unreached(why)
+            } else {
+                SignInRefused::Unsaved(why)
+            }
+        };
+        let answer = self
+            .api
+            .fetch(host, Some(token), "GET", "user", LOOK)
+            .map_err(unsaved)?;
+        if answer.status == 401 {
+            return Err(SignInRefused::Refused);
+        }
+        let scopes = answer.scopes();
+        let answer = answer.ok().map_err(unsaved)?;
+        if let Some(missing) = scopes
+            .map(|held| scopes_lacking(&held))
+            .filter(|lack| !lack.is_empty())
+        {
+            return Err(SignInRefused::Lacks(missing));
+        }
+        let login: GitLogin = serde_json::from_str::<Value>(&answer.body)
+            .ok()
+            .and_then(|body| body["login"].as_str()?.parse().ok())
+            .ok_or_else(|| SignInRefused::Unsaved("GitHub did not say who the token is".into()))?;
+        Keychain::put(host, token).map_err(unsaved)?;
+        Ok(login)
+    }
+
+    fn credential(&self, host: &str) -> Option<String> {
+        Keychain::get(host)
+    }
+
+    fn token_page(&self, host: &str, note: &str) -> String {
+        let host = if host.is_empty() { "github.com" } else { host };
+        format!(
+            "https://{host}/settings/tokens/new?scopes={}&description={}",
+            SCOPES.join(","),
+            encode(note, false)
+        )
     }
 }
 
@@ -1061,6 +1121,21 @@ const SEARCH_PAGES: usize = 10;
 const ENDED: &str = "is:pr author:@me is:closed";
 
 const MISSING: &str = "reference does not exist";
+
+const SCOPES: [&str; 3] = ["repo", "read:org", "workflow"];
+
+fn scopes_lacking(held: &[String]) -> Vec<String> {
+    let has = |scope: &str| held.iter().any(|one| one == scope);
+    let org = has("read:org") || has("write:org") || has("admin:org");
+    SCOPES
+        .iter()
+        .filter(|scope| match **scope {
+            "read:org" => !org,
+            other => !has(other),
+        })
+        .map(ToString::to_string)
+        .collect()
+}
 
 fn encode(text: &str, slashes: bool) -> String {
     text.bytes()

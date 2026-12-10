@@ -102,10 +102,6 @@ impl Prw for Quiet {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }

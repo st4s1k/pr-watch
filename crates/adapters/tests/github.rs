@@ -1428,8 +1428,14 @@ mod github_owner_reviews {
     }
 
     #[test]
-    fn the_quick_login_and_repo_reads_ask_the_user_and_the_repo() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "me\n"}]));
+    fn the_quick_login_asks_the_api_and_the_repo_read_asks_gh() {
+        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "acme/orders\n"}]));
+        s.world(
+            &json!({"answers": [{"args": ["api"], "stdout": "acme/orders\n"}], "http": [
+                {"call": "GET user", "body": {"login": "me"}}
+            ]})
+            .to_string(),
+        );
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
             github
@@ -1442,13 +1448,8 @@ mod github_owner_reviews {
         github
             .quick_repo("github.com", &"acme/orders".parse().unwrap())
             .expect("the repo");
-        assert_eq!(
-            s.gh_seen(),
-            [
-                "api user --jq .login",
-                "api repos/acme/orders --jq .full_name"
-            ]
-        );
+        assert_eq!(s.github_seen(), ["GET user"]);
+        assert_eq!(s.gh_seen(), ["api repos/acme/orders --jq .full_name"]);
     }
 
     #[test]

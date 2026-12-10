@@ -3,10 +3,10 @@ use axum::response::Response;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use prw_core::cli::providers::Providers;
-use prw_core::config::Settings;
 use prw_firstrun::login::{CliLogin, Target};
 use prw_settings::accounts::Accounts;
 use prw_settings::apply::Apply;
+use prw_settings::githubtoken::GithubToken;
 use prw_settings::jiralogin::JiraLogin;
 use prw_settings::sectionview::SectionView;
 use serde_json::{json, Value};
@@ -22,7 +22,7 @@ impl AccountRoutes {
             .route("/api/settings", get(Self::settings))
             .route("/api/settings/fields", get(Self::fields))
             .route("/api/settings/set", post(Self::set))
-            .route("/api/settings/github/sign-in", post(Self::sign_in))
+            .route("/api/settings/github/token", post(Self::github_token))
             .route("/api/settings/sign-in", post(Self::sign_in_target))
             .route("/api/settings/sign-in/code", post(Self::sign_in_code))
             .route("/api/settings/sign-in/cancel", post(Self::sign_in_cancel))
@@ -40,7 +40,6 @@ impl AccountRoutes {
                         .lock()
                         .unwrap_or_else(std::sync::PoisonError::into_inner);
                     let mut finished = Vec::new();
-                    let mut clear_claude_cache = false;
                     let mut out = BTreeMap::new();
                     for (key, login) in map.iter() {
                         let state = login.state();
@@ -48,15 +47,12 @@ impl AccountRoutes {
                             continue;
                         }
                         if state["done"] == json!(true) && state["ok"] == json!(true) {
-                            if !matches!(login.target(), Target::Gh(_)) {
-                                clear_claude_cache = true;
-                            }
                             finished.push(key.clone());
                             continue;
                         }
                         out.insert(key.clone(), state);
                     }
-                    if clear_claude_cache {
+                    if !finished.is_empty() {
                         Providers::clear_cache();
                     }
                     for key in finished {
@@ -70,6 +66,7 @@ impl AccountRoutes {
                         &shared.state_dir,
                         shared.parts.git(),
                         shared.parts.host_or(),
+                        shared.parts.programs(),
                         shared.parts.board(),
                     )
                     .answer(&sign_ins),
@@ -145,21 +142,11 @@ impl AccountRoutes {
         }
     }
 
-    async fn sign_in(app: State<App>) -> Response {
-        app.0
-            .work(|shared| {
-                let host = Settings::of(&shared.state_dir).github_host();
-                Self::start_target(shared, Target::Gh(host))
-            })
-            .await
-    }
-
     async fn sign_in_target(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
-                let host = Settings::of(&shared.state_dir).github_host();
                 let raw = request["target"].as_str().unwrap_or_default();
-                let Some(target) = Target::parse(raw, &host) else {
+                let Some(target) = Target::parse(raw) else {
                     return (
                         400,
                         json!({"ok": false, "message": "unknown sign-in target"}),
@@ -173,9 +160,8 @@ impl AccountRoutes {
     async fn sign_in_code(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
-                let host = Settings::of(&shared.state_dir).github_host();
                 let raw = request["target"].as_str().unwrap_or_default();
-                let Some(target) = Target::parse(raw, &host) else {
+                let Some(target) = Target::parse(raw) else {
                     return (
                         400,
                         json!({"ok": false, "message": "unknown sign-in target"}),
@@ -208,9 +194,8 @@ impl AccountRoutes {
     async fn sign_in_cancel(app: State<App>, Json(request): Json<Value>) -> Response {
         app.0
             .work(move |shared| {
-                let host = Settings::of(&shared.state_dir).github_host();
                 let raw = request["target"].as_str().unwrap_or_default();
-                let Some(target) = Target::parse(raw, &host) else {
+                let Some(target) = Target::parse(raw) else {
                     return (
                         400,
                         json!({"ok": false, "message": "unknown sign-in target"}),
@@ -229,6 +214,20 @@ impl AccountRoutes {
             .await
     }
 
+    async fn github_token(app: State<App>, Json(request): Json<Value>) -> Response {
+        app.0
+            .work(move |shared| {
+                let host = request["host"].as_str().unwrap_or_default();
+                let token = request["token"].as_str().unwrap_or_default();
+                let (ok, message) = GithubToken::save(shared.parts.host_or(), host, token);
+                (
+                    if ok { 200 } else { 400 },
+                    json!({"ok": ok, "message": message}),
+                )
+            })
+            .await
+    }
+
     async fn access(app: State<App>) -> Response {
         app.0
             .work(|shared| {
@@ -238,6 +237,7 @@ impl AccountRoutes {
                         &shared.state_dir,
                         shared.parts.git(),
                         shared.parts.host_or(),
+                        shared.parts.programs(),
                         shared.parts.board(),
                     )
                     .access(),

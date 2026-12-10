@@ -8,7 +8,6 @@ use prw_core::programs::MockPrograms;
 use serde_json::Value;
 
 use super::{CliLogin, Target};
-use crate::Error;
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("firstrun-login-{name}-{}", std::process::id()));
@@ -34,54 +33,12 @@ fn wait_for(login: &CliLogin, what: &str, ready: impl Fn(&Value) -> bool) -> Val
 }
 
 #[test]
-fn with_no_gh_no_sign_in_is_started() {
-    let mut programs = MockPrograms::new();
-    programs.expect_find().returning(|_| None);
-    programs.expect_spawn_piped().times(0);
-
-    let started = CliLogin::start(&programs, Target::Gh("github.com".into()));
-
-    assert!(matches!(started, Err(Error::NoGh)));
-}
-
-#[test]
-fn the_sign_in_asks_gh_once_for_its_host() {
-    let mut programs = MockPrograms::new();
-    programs
-        .expect_find()
-        .returning(|name| Some(PathBuf::from(name)));
-    programs
-        .expect_spawn_piped()
-        .withf(|program, args, env| {
-            program == "gh"
-                && args.contains(&"git.example.test".to_string())
-                && env
-                    .iter()
-                    .any(|(k, v)| k == "GH_HOST" && v == "git.example.test")
-        })
-        .times(1)
-        .returning(|_, _, _| Err(std::io::Error::other("no such file")));
-
-    let started = CliLogin::start(&programs, Target::Gh("git.example.test".into()));
-
-    assert_eq!(
-        started.err().map(|why| why.to_string()),
-        Some("gh cannot run: no such file".to_string())
-    );
-}
-
-#[test]
-fn target_parse_handles_gh_and_claude() {
-    assert_eq!(
-        Target::parse("gh", "github.com"),
-        Some(Target::Gh("github.com".into()))
-    );
-    assert_eq!(
-        Target::parse("gh:git.acme.test", "github.com"),
-        Some(Target::Gh("git.acme.test".into()))
-    );
-    assert_eq!(Target::parse("claude", "github.com"), Some(Target::Claude));
-    assert_eq!(Target::parse("", "github.com"), None);
+fn target_parse_takes_claude_and_agy_and_no_gh() {
+    assert_eq!(Target::parse("claude"), Some(Target::Claude));
+    assert_eq!(Target::parse("agy"), Some(Target::Agy));
+    assert_eq!(Target::parse("gh"), None);
+    assert_eq!(Target::parse("gh:git.acme.test"), None);
+    assert_eq!(Target::parse(""), None);
 }
 
 #[test]
@@ -161,7 +118,7 @@ fn agy_pty_recipe_reads_url_and_sends_code() {
     .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
 
-    let target = Target::parse("agy", "github.com").expect("agy target");
+    let target = Target::parse("agy").expect("agy target");
     let script_path = script.clone();
     let mut programs = MockPrograms::new();
     programs

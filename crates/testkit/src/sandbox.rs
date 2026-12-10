@@ -6,7 +6,11 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Once;
 
-use serde_json::Value;
+use serde_json::{json, Value};
+
+use crate::github::FakeGithub;
+
+pub const TOKEN: &str = "test-token";
 
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 static BUILT: Once = Once::new();
@@ -47,6 +51,7 @@ impl Run {
 pub struct Sandbox {
     root: PathBuf,
     prw: PathBuf,
+    github: FakeGithub,
 }
 
 impl Sandbox {
@@ -57,13 +62,17 @@ impl Sandbox {
             COUNT.fetch_add(1, Ordering::SeqCst)
         ));
         let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap_or_else(|why| panic!("the sandbox folder: {why}"));
+        let github = FakeGithub::start(root.join("gh-world.json"), root.join("github-calls.log"));
         let sandbox = Sandbox {
             root,
             prw: PathBuf::from(prw),
+            github,
         };
         for folder in [sandbox.state(), sandbox.home(), sandbox.bin()] {
             fs::create_dir_all(folder).unwrap_or_else(|why| panic!("a sandbox folder: {why}"));
         }
+        sandbox.github_token("github.com", Some(TOKEN));
         fs::write(sandbox.state().join("config.json"), "{}\n")
             .unwrap_or_else(|why| panic!("config.json: {why}"));
         put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
@@ -71,6 +80,48 @@ impl Sandbox {
         sandbox.install("fake-agy", "agy");
         sandbox.world(r#"{"answers": []}"#);
         sandbox
+    }
+
+    pub fn github_token(&self, host: &str, token: Option<&str>) {
+        let host = if host.is_empty() { "github.com" } else { host };
+        let mut items: serde_json::Map<String, Value> = fs::read_to_string(self.security_store())
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let key = format!("pr-watch-github/{host}");
+        match token {
+            Some(token) => items.insert(key, json!(token)),
+            None => items.remove(&key),
+        };
+        fs::write(self.security_store(), Value::Object(items).to_string())
+            .unwrap_or_else(|why| panic!("the keychain store: {why}"));
+    }
+
+    pub fn github_tokens(&self) -> serde_json::Map<String, Value> {
+        fs::read_to_string(self.security_store())
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn security_calls(&self) -> Vec<Vec<String>> {
+        fs::read_to_string(self.root.join("security-calls.log"))
+            .unwrap_or_default()
+            .lines()
+            .filter_map(|line| serde_json::from_str(line).ok())
+            .collect()
+    }
+
+    pub fn github_seen(&self) -> Vec<String> {
+        fs::read_to_string(self.root.join("github-calls.log"))
+            .unwrap_or_default()
+            .lines()
+            .map(|line| line.trim_end().to_string())
+            .collect()
+    }
+
+    fn security_store(&self) -> PathBuf {
+        self.root.join("security-store.json")
     }
 
     pub fn answering(answers: &Value) -> Sandbox {
@@ -128,6 +179,21 @@ impl Sandbox {
             .iter()
             .filter_map(|repo| repo["name"].as_str().map(String::from))
             .collect();
+        let hosts: Vec<String> = serde_json::from_str::<Value>(json)
+            .ok()
+            .and_then(|config| config["repos"].as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|repo| {
+                repo["host"]
+                    .as_str()
+                    .filter(|host| !host.is_empty())
+                    .map(String::from)
+            })
+            .collect();
+        for host in hosts {
+            self.github_token(&host, Some(TOKEN));
+        }
         let repos = serde_json::to_string(&repos).unwrap_or_default();
         fs::write(self.state().join("looked-repos.json"), &repos)
             .unwrap_or_else(|why| panic!("looked-repos.json: {why}"));
@@ -261,7 +327,10 @@ impl Sandbox {
             .env("PRW_OPEN_LOG", self.open_log())
             .env("PRW_PLACES", self.root.join("nowhere"))
             .env("CLAUDE_CONFIG_DIR", self.home().join(".claude"))
-            .env("PRW_SECURITY_COMMAND", "/usr/bin/false")
+            .env("PRW_SECURITY_COMMAND", self.fake("fake-security"))
+            .env("FAKE_SECURITY_STORE", self.security_store())
+            .env("FAKE_SECURITY_LOG", self.root.join("security-calls.log"))
+            .env("PRW_GITHUB_API", &self.github.url)
             .env("FAKE_AGY_LOGGED_OUT", "1")
             .env("GIT_ALLOW_PROTOCOL", "file")
             .env_remove("PRW_PLAN_ADDRESS")

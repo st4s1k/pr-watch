@@ -91,18 +91,11 @@ fn a_bootout_names_its_target_and_says_an_agent_that_is_not_loaded() {
 }
 
 #[test]
-fn the_device_sign_in_is_gh_auth_login_for_its_host() {
-    let s = testkit::Sandbox::answering(&serde_json::json!([
-        {"args": ["auth", "login"], "stdout": ""}
-    ]));
+fn the_token_note_is_the_macs_name_and_never_the_app() {
+    let name = HostPrograms.mac_name();
 
-    let child = HostPrograms.gh_login("git.x.com").expect("gh starts");
-    child.wait_with_output().expect("gh ends");
-
-    assert_eq!(
-        s.gh_seen(),
-        ["auth login --hostname git.x.com --web --git-protocol https --scopes repo,read:org"]
-    );
+    assert_ne!(name, "");
+    assert!(!name.to_lowercase().contains("pr watch"), "{name}");
 }
 
 #[test]

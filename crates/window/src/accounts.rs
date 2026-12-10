@@ -44,7 +44,8 @@ pub struct GithubHost {
     pub answered: bool,
     #[serde(deserialize_with = "null_default")]
     pub why: String,
-    pub sign_in: Option<SignIn>,
+    #[serde(deserialize_with = "null_default")]
+    pub token_page: String,
 }
 
 impl GithubHost {

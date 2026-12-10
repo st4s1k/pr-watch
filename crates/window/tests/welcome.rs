@@ -41,7 +41,7 @@ struct Lacking {
     answers: Mutex<VecDeque<Answer>>,
     last: Mutex<Answer>,
     reads: Arc<AtomicUsize>,
-    sign_ins: Arc<Mutex<Vec<String>>>,
+    token_saves: Arc<Mutex<Vec<(String, String)>>>,
 }
 
 impl Lacking {
@@ -51,7 +51,7 @@ impl Lacking {
             answers: Mutex::new(answers.into()),
             last: Mutex::new(Ok(nothing())),
             reads: Arc::clone(&reads),
-            sign_ins: Arc::new(Mutex::new(Vec::new())),
+            token_saves: Arc::new(Mutex::new(Vec::new())),
         };
         (fake, reads)
     }
@@ -150,14 +150,10 @@ impl Prw for Lacking {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
-        self.sign_ins.lock().unwrap().push(target);
+    fn save_github_token(&self, host: String, token: String) -> Receiver<Result<String, String>> {
+        self.token_saves.lock().unwrap().push((host, token));
         let (send, receive) = mpsc::channel();
-        let _ = send.send(Ok(String::new()));
+        let _ = send.send(Ok("Signed in as octo on ghe.acme.test".into()));
         receive
     }
 
@@ -611,24 +607,26 @@ fn reset_layout_closes_the_window_that_drew_add_repo_and_drops_it() {
 }
 
 #[test]
-fn welcome_sign_in_opens_tab_and_starts_flow() {
+fn the_welcome_token_row_saves_the_pasted_token_for_its_host() {
     let body = r#"{"rows": [
-        {"key": "login", "title": "GitHub: not signed in", "say": "Sign in so PR Watch can read your PRs.",
-         "button": "Sign in…", "link": "", "after": "",
-         "signIn": "gh:ghe.acme.test", "command": "gh auth login --hostname ghe.acme.test"}
+        {"key": "login", "title": "GitHub: not signed in", "say": "Paste a token so PR Watch can read your PRs.",
+         "button": "", "link": "", "after": "",
+         "token": "ghe.acme.test", "tokenPage": "https://ghe.acme.test/settings/tokens/new"}
     ]}"#;
     let (prw, _) = Lacking::new(vec![Ok(welcome(body))]);
-    let sign_ins = Arc::clone(&prw.sign_ins);
-    let mut h = harness_at(fresh("welcome-sign-in.json"), prw);
-    h.get_by_label("Or run gh auth login --hostname ghe.acme.test in a terminal.");
+    let saves = Arc::clone(&prw.token_saves);
+    let mut h = harness_at(fresh("welcome-token.json"), prw);
+    h.get_by_label("Create a token ↗");
 
-    h.get_by_role_and_label(Role::Link, "Sign in…").click();
+    let token = h.get_by_label("Token");
+    token.focus();
+    token.type_text("ghp_pasted");
+    h.run_steps(2);
+    h.get_by_label("Save").click();
     h.run_steps(4);
 
-    assert!(h.state().on_screen(Pane::Settings));
-    assert_eq!(h.state().state.settings.section, Section::Github);
     assert_eq!(
-        *sign_ins.lock().unwrap(),
-        vec!["gh:ghe.acme.test".to_string()]
+        *saves.lock().unwrap(),
+        vec![("ghe.acme.test".to_string(), "ghp_pasted".to_string())]
     );
 }

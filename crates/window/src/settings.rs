@@ -7,7 +7,7 @@ use crate::jirasettings::{JiraSection, JiraState};
 use crate::keysettings::{KeysSection, KeysState};
 use crate::longlist::LongList;
 use crate::prw::Prw;
-use crate::signinbox::SignInBox;
+use crate::tokenrow::{GithubTokens, TokenRow};
 use crate::tools::{ToolAsk, Tools};
 use crate::undodialog::UndoDialog;
 use crate::uninstalldialog::UninstallDialog;
@@ -181,6 +181,10 @@ pub enum SettingsAsk {
         email: String,
         token: String,
     },
+    SaveGithubToken {
+        host: String,
+        token: String,
+    },
     KeepKeys(BTreeMap<String, String>),
     KeepLook(Appearance),
     Tool(ToolAsk),
@@ -205,6 +209,7 @@ pub struct SettingsState {
     pub refusals: BTreeMap<String, String>,
     pub access: Option<Access>,
     pub jira: JiraState,
+    pub github_tokens: GithubTokens,
     pub keys: KeysState,
     pub appearance: AppearanceState,
     pub update_check: UpdateCheck,
@@ -306,6 +311,9 @@ impl SettingsState {
             }
             SettingsAsk::SaveJiraLogin { email, token } => {
                 self.jira.start_save(email, token, prw);
+            }
+            SettingsAsk::SaveGithubToken { host, token } => {
+                self.github_tokens.start(host, token, prw);
             }
             SettingsAsk::KeepKeys(kept) => self.keys.keep(kept, prw),
             SettingsAsk::KeepLook(look) => self.appearance.keep(look, prw),
@@ -428,6 +436,9 @@ impl SettingsState {
         if self.jira.poll(self.accounts.as_mut()) {
             reread = true;
         }
+        if self.github_tokens.poll() {
+            reread = true;
+        }
         self.keys.poll();
         self.appearance.poll();
         self.update_check.poll();
@@ -486,12 +497,7 @@ impl SettingsState {
             || !self.sign_in_cancelling.is_empty()
             || self.after_save.sign_in.is_some();
         let any_active = self.accounts.as_ref().is_some_and(|a| {
-            a.github.hosts.iter().any(|h| {
-                h.sign_in
-                    .as_ref()
-                    .is_some_and(crate::accounts::SignIn::running)
-            }) || a
-                .provider
+            a.provider
                 .claude
                 .sign_in
                 .as_ref()
@@ -929,48 +935,32 @@ impl Settings<'_> {
                 ui.add_space(theme::ROW_GAP);
             }
             let host = row.effective_host();
-            let target = format!("gh:{host}");
-            let failure = self.state.row_failure(&target, row.sign_in.as_ref());
-            if !row.answered {
-                ui.horizontal_wrapped(|ui| {
+            ui.horizontal_wrapped(|ui| {
+                if !row.answered {
                     controls::dot(ui, t.muted, true);
                     ui.label(
                         RichText::new(format!("Unknown: {host} does not answer")).color(t.muted),
                     );
-                });
-            } else if !row.signed_in.is_empty() {
-                ui.horizontal_wrapped(|ui| {
+                } else if row.signed_in.is_empty() {
+                    controls::dot(ui, t.red, true);
+                    ui.label(RichText::new(format!("{host}: Not signed in")).color(t.text));
+                } else {
                     controls::dot(ui, t.green, true);
                     ui.label(
                         RichText::new(format!("Signed in as {} on {host}", row.signed_in))
                             .color(t.text),
                     );
-                });
-            } else {
-                let signing_in = self.state.row_signing_in(&target, row.sign_in.as_ref());
-                let why = if row.why.is_empty() {
-                    "Not signed in"
-                } else {
-                    row.why.as_str()
-                };
-                ui.horizontal_wrapped(|ui| {
-                    controls::dot(ui, t.red, true);
-                    ui.label(RichText::new(format!("{host}: {why}")).color(t.text));
-                    SignInBox::show_button(ui, &target, signing_in, failure.is_some(), asks);
-                });
-                if let Some(sign_in) = row.sign_in.as_ref().filter(|s| s.running()) {
-                    let box_name = if host == "github.com" { "GitHub" } else { host };
-                    SignInBox {
-                        target: &target,
-                        name: box_name,
-                        sign_in,
-                        settings: self.state,
-                    }
-                    .ui(ui, asks);
-                } else if let Some(why) = failure {
-                    ui.add_space(theme::ROW_GAP);
-                    ui.label(RichText::new(why).color(t.red));
                 }
+            });
+            ui.add_space(theme::ROW_GAP);
+            if let Some((host, token)) = (TokenRow {
+                host,
+                page: &row.token_page,
+                tokens: &mut self.state.github_tokens,
+            })
+            .ui(ui)
+            {
+                asks.push(SettingsAsk::SaveGithubToken { host, token });
             }
         }
 

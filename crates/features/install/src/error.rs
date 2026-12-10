@@ -13,7 +13,7 @@ pub enum Error {
     NotPurging(PathBuf),
     #[error("{what} not found; install it: {fix}")]
     Missing { what: String, fix: String },
-    #[error("gh is not signed in to {host} ({why}): run gh auth login --hostname {host}")]
+    #[error("not signed in to {host} ({why}): paste a token in Settings › GitHub")]
     NotSignedIn { host: String, why: String },
     #[error("config.json is not written: {field}: {why}")]
     BadConfig { field: String, why: String },

@@ -39,7 +39,8 @@ pub fn get(server: &Server, path: &str) -> Value {
 }
 
 pub fn pause(s: &Sandbox) {
-    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}]});
+    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}],
+        "http": [{"call": "GET rate_limit", "drop": true}, {"call": "GET user", "drop": true}]});
     s.world(&down.to_string());
 }
 

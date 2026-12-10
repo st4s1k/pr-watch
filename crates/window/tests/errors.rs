@@ -225,10 +225,6 @@ impl Prw for Recorder {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
         let mut log = self.log.lock().unwrap();
         log.sign_ins.push(target);

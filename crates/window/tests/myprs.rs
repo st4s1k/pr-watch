@@ -275,10 +275,6 @@ impl Prw for FakePrw {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
@@ -574,10 +570,6 @@ impl Prw for PendingPrw {
     }
 
     fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 
@@ -1313,10 +1305,6 @@ impl Prw for SilentPrw {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn check_access(&self) -> mpsc::Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
@@ -1806,10 +1794,6 @@ impl Prw for FailingActionPrw {
     }
 
     fn set_setting(&self, _key: String, _value: String) -> mpsc::Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn sign_in(&self) -> mpsc::Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 

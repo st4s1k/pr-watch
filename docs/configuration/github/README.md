@@ -11,9 +11,14 @@ Open Settings with the gear in the top bar and pick **GitHub**.
 
 One row appears per host found in your watched repos (`github.com` when no repo names one).
 
-- Signed in: green dot with **Signed in as \<login\> on \<host\>**. `prw` reads your login from `gh`.
-- Signed out: red dot, reason, and **Sign in**. Pressing **Sign in** starts `gh auth login` inline and shows the
-  link, device code, and **Copy code**.
+- Signed in: green dot with **Signed in as \<login\> on \<host\>**.
+- Signed out: red dot with **\<host\>: Not signed in**. A GitHub that refuses the token later turns the row back to
+  this.
+- Each row has a **Token** field, **Save** and the link **Create a token ↗**. The link opens GitHub's new-token page
+  with `repo`, `read:org` and `workflow` ticked and your Mac's name as the note. Paste the token and press **Save**:
+  PR Watch asks GitHub who the token is at once. A good token shows your login. A refused token shows one red line
+  and saves nothing. A token that lacks a scope names it. The token sits in one Keychain item per host, never in a
+  file.
 - Network offline: muted dot with **Unknown: \<host\> does not answer**.
 
 ### Check GitHub access

@@ -4,6 +4,7 @@ use prw_core::githost::GitHost;
 use prw_core::githost::Unread;
 use prw_core::process::STOPPED;
 use prw_core::reach::Reach;
+use prw_core::HostError;
 use prw_types::reposlug::RepoSlug;
 use serde_json::{json, Value};
 
@@ -23,6 +24,17 @@ impl<'a> GithubChecks<'a> {
         self.account
             .map_err(Unread::clone)
             .and_then(|account| account.login(host).map(|login| login.to_string()))
+    }
+
+    fn token_login_asked(&self, host: &str) -> Result<Option<String>, Unread> {
+        let account = self.account.map_err(Unread::clone)?;
+        account
+            .quick_login(host)
+            .map(|login| login.map(|login| login.to_string()))
+            .map_err(|failed| Unread {
+                reach: failed.reach(),
+                why: HostError::from_failed(failed).to_string(),
+            })
     }
 
     fn read_asked(&self, host: &str, repo: &str) -> Option<Unread> {
@@ -45,6 +57,16 @@ impl<'a> GithubChecks<'a> {
 
     pub fn login_of(&self, host: &str) -> Result<String, Error> {
         self.login_asked(host).map_err(|unread| {
+            Error::Refused(if Self::silent(&unread) {
+                SILENT.into()
+            } else {
+                unread.why
+            })
+        })
+    }
+
+    pub fn token_login_of(&self, host: &str) -> Result<Option<String>, Error> {
+        self.token_login_asked(host).map_err(|unread| {
             Error::Refused(if Self::silent(&unread) {
                 SILENT.into()
             } else {

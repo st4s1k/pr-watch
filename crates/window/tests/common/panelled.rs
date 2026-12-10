@@ -125,9 +125,6 @@ impl Prw for Panelled {
     fn set_setting(&self, _key: String, _value: String) -> Reply<String> {
         silent()
     }
-    fn sign_in(&self) -> Reply<String> {
-        silent()
-    }
     fn check_access(&self) -> Reply<Access> {
         silent()
     }

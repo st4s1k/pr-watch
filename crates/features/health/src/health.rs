@@ -27,7 +27,7 @@ const RULES: [(&str, &str, &str); 15] = [
     (
         "login",
         "GitHub login",
-        "Run gh auth login for that host in a terminal.",
+        "Paste a token for that host in Settings › GitHub.",
     ),
     (
         "repo",

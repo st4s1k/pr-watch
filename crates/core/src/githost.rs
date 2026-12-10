@@ -25,6 +25,7 @@ mod prstate;
 mod remark;
 pub mod remotepr;
 mod reviewevent;
+mod signinrefused;
 mod standing;
 mod summary;
 mod thread;
@@ -60,6 +61,7 @@ pub use prbatch::PrBatch;
 pub use prstate::PrState;
 pub use remark::Remark;
 pub use reviewevent::ReviewEvent;
+pub use signinrefused::SignInRefused;
 pub use standing::Standing;
 pub use summary::Summary;
 pub use thread::Thread;
@@ -201,4 +203,7 @@ pub trait GitHost: Send + Sync {
     fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed>;
     fn signed_in(&self, host: &str) -> bool;
     fn unreachable(&self, host: &str) -> bool;
+    fn sign_in(&self, host: &str, token: &str) -> Result<GitLogin, SignInRefused>;
+    fn credential(&self, host: &str) -> Option<String>;
+    fn token_page(&self, host: &str, note: &str) -> String;
 }

@@ -110,13 +110,13 @@ runs at a time.
 |---|---|---|
 | **macOS** | the app and notifications | — |
 | **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
-| **gh logged in** to every host you watch | reading PRs, posting reviews | `gh auth login --hostname <host>` |
+| **A GitHub token** for every host you watch | reading PRs, posting reviews | Settings › GitHub: **Create a token ↗**, paste it, **Save** |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
 | Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `prw jira login` |
 | Docker *(optional)* | extra checks some reviews run (e.g. `promtool`) | `brew install --cask docker` |
 | Claude Code *(optional)* | automatic reviews | `brew install --cask claude-code` |
 
-- `gh` needs the `repo` and `read:org` scopes. `prw` reads your login from `gh` per repo host.
+- The token needs the `repo`, `read:org` and `workflow` scopes. Settings › GitHub names a missing one when you save.
 - `prw install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and
   skills as `OK`, `MISSING` or optional.
 - It prints the fix with each. Config values still copied from the example are reported as such; no fix
@@ -178,7 +178,7 @@ release yet is never installed.
 `main`), the short commit before the first release. Click it to see **What's new** in it. **Check for updates**, in
 Settings › **Updates**, looks right away.
 
-**For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host `gh` must be signed in there to see releases. Click **Sign in…** on Welcome or Health to start it.
+**For the app:** a release is offered only once its `.zip` and `.zip.sha256` are attached. On an Enterprise host the release is still read with the host's `gh` sign-in.
 
 **A checkout only ever fast-forwards.** It refuses, and tells you why, when:
 

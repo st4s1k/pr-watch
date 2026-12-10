@@ -1,9 +1,5 @@
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("gh is not installed")]
-    NoGh,
-    #[error("gh cannot run: {0}")]
-    GhRun(#[from] std::io::Error),
     #[error("{0} is not installed")]
     NotInstalled(String),
     #[error("{cli} cannot run: {why}")]

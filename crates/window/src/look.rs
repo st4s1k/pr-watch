@@ -329,6 +329,7 @@ impl Look<'_> {
     fn welcome(&mut self, ui: &mut Ui) {
         if let Some(go) = (WelcomePane {
             state: &self.state.welcome,
+            tokens: &mut self.state.settings.github_tokens,
         })
         .ui(ui)
         {

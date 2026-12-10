@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -44,6 +45,10 @@ fn missing(items: Vec<Item>, watched: usize, jira_wants_login: bool) -> Missing 
         watched,
         jira_wants_login,
         github_gone: false,
+        token_pages: BTreeMap::from([(
+            "github.com".to_string(),
+            "https://github.com/settings/tokens/new".to_string(),
+        )]),
         provider: crate::providerprompt::ProviderPrompt::Ready,
         provider_targets: Vec::new(),
     }
@@ -107,7 +112,7 @@ fn a_jira_site_with_no_login_gives_the_jira_row() {
 }
 
 #[test]
-fn a_computer_not_signed_in_gives_the_sign_in_row_with_its_button() {
+fn a_computer_not_signed_in_gives_the_token_row_with_its_link() {
     let items = vec![
         item("git", State::Ok, ""),
         item("gh", State::Ok, ""),
@@ -116,12 +121,12 @@ fn a_computer_not_signed_in_gives_the_sign_in_row_with_its_button() {
     let found = missing(items, 1, false);
     let rows = rows(&found);
     assert_eq!(keys(&found), ["login"]);
-    assert_eq!(rows[0]["button"], json!("Sign in…"));
-    assert_eq!(rows[0]["signIn"], json!("gh:github.com"));
+    assert_eq!(rows[0]["token"], json!("github.com"));
     assert_eq!(
-        rows[0]["command"],
-        json!("gh auth login --hostname github.com")
+        rows[0]["tokenPage"],
+        json!("https://github.com/settings/tokens/new")
     );
+    assert_eq!(rows[0]["button"], json!(""));
     assert_eq!(rows[0]["after"], json!(""));
 }
 
@@ -187,11 +192,17 @@ fn needed_tools_found() -> MockPrograms {
         .returning(|name| Some(PathBuf::from(name)));
     programs.expect_version().returning(|_| "1.0".to_string());
     programs
+        .expect_mac_name()
+        .returning(|| "Ann's Mac".to_string());
+    programs
 }
 
 fn signed_out(unreachable: bool) -> MockGitHost {
     let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| false);
+    account
+        .expect_token_page()
+        .returning(|host, _| format!("https://{host}/tokens"));
     account
         .expect_unreachable()
         .with(eq("github.com"))

@@ -98,10 +98,15 @@ pub(crate) mod errors_health {
                 json!({"args": args, "stderr": said, "code": code})
             }
         };
+        let user = if login.0 == 0 {
+            json!({"call": "GET user", "body": {"login": login.1.trim()}})
+        } else {
+            json!({"call": "GET user", "status": 401, "body": {"message": login.1}})
+        };
         json!({"answers": [
             one(&["api", "user"], login),
             one(&["api", "repos/acme/orders"], repo),
-        ]})
+        ], "http": [user]})
         .to_string()
     }
 
@@ -282,7 +287,7 @@ pub(crate) mod errors_health {
         assert_eq!(found["green"], false);
         let text = found["problems"][0]["text"].as_str().unwrap();
         assert!(
-            text.contains("github.com") && text.contains("401"),
+            text.contains("github.com") && text.contains("Not signed in"),
             "{text}"
         );
         assert_eq!(get(&server, "/api/health?fresh=1")["green"], false);

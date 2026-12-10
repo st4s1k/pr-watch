@@ -265,8 +265,9 @@ fn github_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
     s.world(
-        &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}]})
-            .to_string(),
+        &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}],
+            "http": [{"call": "GET rate_limit", "drop": true}]})
+        .to_string(),
     );
     let server = serve(&s, INSIDE);
     let paused = |s: &Sandbox| {
@@ -279,8 +280,9 @@ fn github_unreachable() {
     quiet_for(1.5);
     assert_eq!(paused(&s), 1, "one line, not one per try");
     assert_eq!(checks(&s), 0);
-    for call in s.gh_calls() {
-        assert_eq!(call, ["api", "rate_limit"], "nothing but the look");
+    assert!(s.gh_calls().is_empty(), "nothing but the look");
+    for call in s.github_seen() {
+        assert_eq!(call, "GET rate_limit", "nothing but the look");
     }
     let status = act(&server, "status")["status"]["watcher"].clone();
     assert_eq!(status["paused"]["text"], "paused: can't reach GitHub");

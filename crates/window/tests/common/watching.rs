@@ -779,10 +779,6 @@ impl Prw for Watching {
         Self::answered(answer)
     }
 
-    fn sign_in(&self) -> Receiver<Answer<String>> {
-        mpsc::channel().1
-    }
-
     fn check_access(&self) -> Receiver<Answer<Access>> {
         mpsc::channel().1
     }

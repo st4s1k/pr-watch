@@ -104,7 +104,7 @@ fn a_signed_out_account_is_missing_its_sign_in() {
     let item = login_item(Some(&account));
 
     assert_eq!(item.state, State::Missing);
-    assert_eq!(item.text, "gh is not signed in to git.example.test");
+    assert_eq!(item.text, "Not signed in to git.example.test");
 }
 
 #[test]
@@ -117,7 +117,7 @@ fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
 }
 
 #[test]
-fn the_report_gives_a_signed_out_account_its_fix_line() {
+fn the_report_names_a_signed_out_account_with_no_gh_fix() {
     let programs = tools_found();
     let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| false);
@@ -126,11 +126,8 @@ fn the_report_gives_a_signed_out_account_its_fix_line() {
     let (report, missing) = Check::new(&state_dir, &programs, Some(&account)).report();
 
     assert!(missing);
-    assert!(
-        report
-            .contains("gh is not signed in to github.com\n            fix: gh auth login --web\n"),
-        "{report}"
-    );
+    assert!(report.contains("Not signed in to github.com\n"), "{report}");
+    assert!(!report.contains("gh auth login"), "{report}");
     assert!(report.contains("fix: prw install\n"), "{report}");
 }
 

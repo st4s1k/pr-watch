@@ -411,16 +411,12 @@ pub trait Prw {
         std::sync::mpsc::channel().1
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
+    fn sign_in_target(&self, _target: String) -> Receiver<Result<String, String>> {
         std::sync::mpsc::channel().1
     }
 
-    fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
-        if target == "gh" || target.starts_with("gh:") {
-            self.sign_in()
-        } else {
-            std::sync::mpsc::channel().1
-        }
+    fn save_github_token(&self, _host: String, _token: String) -> Receiver<Result<String, String>> {
+        std::sync::mpsc::channel().1
     }
 
     fn send_sign_in_code(

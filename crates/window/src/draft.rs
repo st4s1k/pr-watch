@@ -58,6 +58,8 @@ pub struct Draft {
     #[serde(deserialize_with = "null_default")]
     pub parent: String,
     #[serde(deserialize_with = "null_default")]
+    pub answers: String,
+    #[serde(deserialize_with = "null_default")]
     pub like: String,
     #[serde(deserialize_with = "null_default")]
     pub copied: Vec<String>,

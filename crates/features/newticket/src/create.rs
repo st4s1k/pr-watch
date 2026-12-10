@@ -181,15 +181,11 @@ impl Press<'_> {
         added.ok()
     }
 
-    fn asked_for(&mut self, key: &str, yours: bool) {
-        let Some(ask) = prw_tickets::Asks::all(self.conn)
-            .into_iter()
-            .find(|one| one["chat"] == self.chat && one["state"] == "chat")
-        else {
+    fn asked_for(&mut self, answers: &str, key: &str, yours: bool) {
+        if answers.is_empty() {
             return;
-        };
-        let id = ask["id"].as_str().unwrap_or("");
-        let edited = prw_tickets::Asks::edit(self.conn, id, &[], |one| {
+        }
+        let edited = prw_tickets::Asks::edit(self.conn, answers, &prw_tickets::Asks::LIVE, |one| {
             one["state"] = json!("created");
             one["created"] = json!(key);
             one["yours"] = json!(yours);
@@ -269,7 +265,8 @@ impl Press<'_> {
             &key,
             given["links"].as_array().map_or(&[][..], Vec::as_slice),
         );
-        self.asked_for(key.as_str(), yours);
+        let answers = found["fields"]["answers"].as_str().unwrap_or("");
+        self.asked_for(answers, key.as_str(), yours);
         let more = if undone.is_empty() {
             String::new()
         } else {

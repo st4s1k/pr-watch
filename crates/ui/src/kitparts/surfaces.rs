@@ -372,6 +372,7 @@ impl Part for DraftRowPart {
     fn settings(&self) -> Vec<Setting> {
         vec![
             Setting::text("title", "Add the orders export", "The draft's title."),
+            Setting::text("answers", "", "The ask this draft answers."),
             Setting::text("needs", "Jira still needs: Team", "What Jira still needs."),
             Setting::text(
                 "fault",
@@ -398,6 +399,7 @@ impl Part for DraftRowPart {
                 heading: "New Task",
                 place: "in api",
                 title: fixture.text("title"),
+                answers: fixture.text("answers"),
                 needs: fixture.text("needs"),
                 refusal: &refusal,
                 press: "Create it",

@@ -1360,3 +1360,61 @@ fn a_fix_session_reads_the_clone_of_each_watched_repo_that_exists_and_no_checkou
     assert!(!folders(Kind::Review).contains(&clone.display().to_string()));
     drop(std::fs::remove_dir_all(&dir));
 }
+
+#[test]
+fn a_fix_session_reads_its_story_work_folder_only_and_never_tickets_dir() {
+    let dir = std::env::temp_dir().join(format!("prw-launch-fix-work-{}", std::process::id()));
+    let state = StateDir::new(dir.join("state"));
+    let tickets_dir = dir.join("tickets-notes");
+    let checkout = dir.join("checkout");
+    let work = state.ticket_work(&TicketKey::parse_unit("API-5652").unwrap().0);
+    std::fs::create_dir_all(&tickets_dir).unwrap();
+    std::fs::create_dir_all(&checkout).unwrap();
+    std::fs::create_dir_all(&work).unwrap();
+    std::fs::create_dir_all(state.config().parent().unwrap()).unwrap();
+    std::fs::write(
+        state.config(),
+        serde_json::json!({"tickets_dir": tickets_dir.display().to_string()}).to_string(),
+    )
+    .unwrap();
+    let (sessions, programs, claude, notifier) = (
+        MockSessions::new(),
+        MockPrograms::new(),
+        MockProvider::new(),
+        MockNotifier::new(),
+    );
+    let launcher = Launcher::of(&state, &sessions, &programs, &claude, &notifier, None);
+    let mut job = job_of(Kind::Fix, "API-5652", "310");
+    job.folder = Some(checkout.clone());
+    let options = Options::of(&job, &state, "fix-ops-310", &claude_pick());
+    let id: SessionId = "fix-ops-310".parse().unwrap();
+    let cmd = launcher.guard_command(Path::new("/bin/prw"), &options, &job, &id, Cli::Claude);
+    let start = cmd.find('{').unwrap();
+    let end = cmd.rfind('}').unwrap();
+    let limits: Value = serde_json::from_str(&cmd[start..=end]).unwrap();
+    let work_str = work.display().to_string();
+    let tickets_str = tickets_dir.display().to_string();
+    let folders: Vec<&str> = limits["folders"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    let read: Vec<&str> = limits["read"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(read.contains(&work_str.as_str()), "read: {read:?}");
+    assert!(
+        !folders.contains(&work_str.as_str()),
+        "folders: {folders:?}"
+    );
+    assert!(!read.contains(&tickets_str.as_str()), "read: {read:?}");
+    assert!(
+        !folders.contains(&tickets_str.as_str()),
+        "folders: {folders:?}"
+    );
+    drop(std::fs::remove_dir_all(&dir));
+}

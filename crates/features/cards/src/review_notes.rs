@@ -1,5 +1,5 @@
 use prw_pr::engine::{PASS, PASS_ENDED, PASS_ENDED_AT};
-use prw_pr::items::CRITERIA;
+use prw_pr::items::{CRITERIA, SUMMARY};
 use prw_store::door;
 use prw_store::keep;
 use prw_store::store::Connection;
@@ -35,6 +35,7 @@ pub struct ReviewNotes {
     pub pass_head: String,
     pub pass_state: Option<(String, i64)>,
     pub criteria: Value,
+    pub summary: String,
 }
 
 impl ReviewNotes {
@@ -110,6 +111,9 @@ impl ReviewNotes {
                 .filter(|table: &Value| {
                     table["ticket"] == ticket.map_or("", prw_types::TicketKey::as_str)
                 })
+                .unwrap_or_default(),
+            summary: keep::Keep::on(conn)
+                .note_get(SUMMARY, key)?
                 .unwrap_or_default(),
         })
     }

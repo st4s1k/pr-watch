@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Antigravity sessions default to Gemini 4 Neon
+
+- **Fixed** Antigravity chat, fix, check, and other mid-tier sessions now default to Gemini 4 Neon
+  (medium) instead of the pricier Gemini 4 Carbon. You can still pick Carbon in Settings or a chat box.
+
 ### Closed tickets clear their Questions rows
 
 - **Fixed** Closed tickets now clear their open `Questions` rows automatically when Jira marks them done and no reopen fix runs.

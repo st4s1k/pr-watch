@@ -43,7 +43,7 @@ const LIMIT: Duration = Duration::from_secs(20);
 const MISSING: &str = "agy is not installed";
 const LOGGED_OUT: &str = "agy is not logged in";
 
-const DEFAULTS: [(&str, ModelDefault); 8] = [
+const DEFAULTS: [(&str, ModelDefault); 6] = [
     (
         "full",
         ModelDefault {
@@ -80,20 +80,6 @@ const DEFAULTS: [(&str, ModelDefault); 8] = [
         },
     ),
     (
-        "checks",
-        ModelDefault {
-            model: "gemini-4-carbon",
-            effort: "high",
-        },
-    ),
-    (
-        "fix",
-        ModelDefault {
-            model: "gemini-4-carbon",
-            effort: "high",
-        },
-    ),
-    (
         "building",
         ModelDefault {
             model: "gemini-pro-orchestrator-neon",
@@ -125,7 +111,7 @@ const INFO: ProviderInfo = ProviderInfo {
     session_skill_prefix: None,
     defaults: &DEFAULTS,
     fallback_default: ModelDefault {
-        model: "gemini-4-carbon",
+        model: "gemini-4-neon",
         effort: "medium",
     },
     log_source_suffix: "-agy",

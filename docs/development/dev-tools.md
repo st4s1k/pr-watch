@@ -238,7 +238,10 @@ week paces. `workdays` keeps `keep_day` % for each work day left on a pool. `prw
 refill to `gate-held.json` and exits 2. With no `--pool` it answers the Claude week and prints nothing, as before.
 `--cost` and `--running` are Claude week % and count for the Claude subscription alone. A runner skips a source over
 its line and takes the next in its Order. With none left it waits and takes no paid API step. An urgent item passes
-the line. API sources are never paced.
+the line. API sources are never paced. Each ask writes the pools it holds to `gate-pools.json`. The devboard reads it,
+so every place that names the source in use names the step the walk starts now. While the walk waits, they name the
+step it waits on. A held pool counts until its "goes on" time or its week's end, so a long build on another pool does
+not bring it back early.
 - Work days (the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; since
   2026-12-02 a measured reserve, after "adjust the limit for the PR Watch and My Sessions (like this one) usage
   dynamically"). Own sessions are the dev chat and every session that is not a queue build. Their use is the week's

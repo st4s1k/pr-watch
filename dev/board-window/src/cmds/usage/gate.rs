@@ -1,7 +1,7 @@
 use super::chatroom::ChatRoom;
 use super::look::Pace;
 use super::paceweek::PaceWeek;
-use super::pause::Pause;
+use super::pause::{Judged, Pause};
 use super::week::WeekAt;
 use super::workday::{Reserve, Workday};
 use super::World;
@@ -222,16 +222,20 @@ impl GateRun {
             && std::fs::read_to_string(&over).is_ok_and(|t| t.trim() == w.said(now, "%Y-%m-%d"));
         if g.mode == Mode::Whole || lifted {
             Pause::hold(w, None, now);
+            Pause::clear_pools(w);
             return open(pools[0]);
         }
         let (_, cost, running) = GateRun::args(rest);
         let points = GateRun::points(rest, file.as_ref(), &g, now);
         let mut waits = vec![];
         let mut holds = vec![];
+        let mut judged: Vec<Judged> = vec![];
         for &pool in &pools {
             let claude = pool == Step::Subscription;
             let Some(week) = GateRun::week(w, pool, now) else {
+                judged.push((pool, None));
                 Pause::hold(w, None, now);
+                Pause::pools(w, &judged, now);
                 return open(pool);
             };
             let ask = Ask {
@@ -246,14 +250,18 @@ impl GateRun {
             };
             let need = if claude { (cost, running) } else { (0.0, 0.0) };
             let Some(answer) = ask.answer(need) else {
+                judged.push((pool, None));
                 Pause::hold(w, None, now);
+                Pause::pools(w, &judged, now);
                 return open(pool);
             };
-            holds.push(if need == (0.0, 0.0) {
+            let hold = if need == (0.0, 0.0) {
                 Some(answer.clone())
             } else {
                 ask.answer((0.0, 0.0))
-            });
+            };
+            judged.push((pool, Some((answer.reset, answer.back))));
+            holds.push(hold);
             waits.push(answer);
         }
         let held = holds
@@ -261,6 +269,7 @@ impl GateRun {
             .collect::<Option<Vec<Wait>>>()
             .and_then(|all| all.into_iter().min_by_key(|a| a.back.unwrap_or(i64::MAX)));
         Pause::hold(w, held.map(|a| (a.reset, a.back)), now);
+        Pause::pools(w, &judged, now);
         waits.sort_by_key(|a| a.back.unwrap_or(i64::MAX));
         let said: Vec<&str> = waits.iter().map(|a| a.words.as_str()).collect();
         Err(Error::Waits(format!("{WAITS}{}", said.join(" "))))

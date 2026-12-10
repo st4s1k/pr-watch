@@ -8,8 +8,11 @@ use crate::curve::{pause_cal, shape_of, Shape};
 use crate::loops::gatewait::GateWait;
 use crate::reader::gateheld::GateHeld;
 use crate::reader::gaterule::Gate;
+use crate::reader::sources::Step;
 use num_traits::ToPrimitive;
-use serde_json::json;
+use serde_json::{json, Value};
+
+pub type Judged = (Step, Option<(i64, Option<i64>)>);
 
 pub struct Pause {
     pub calendar: f64,
@@ -108,21 +111,55 @@ impl Pause {
         since
     }
 
+    fn held_value(before: Option<GateHeld>, reset: i64, back: Option<i64>, now: i64) -> Value {
+        let since = before
+            .filter(|b| b.week_reset == World::iso(reset))
+            .map_or_else(|| World::iso(now), |b| b.since);
+        let (secs, at) = (now / 1000, back.map(|b| b / 1000 / 60 * 60 + 60));
+        let look = GateWait::look_again(at, secs) * 1000;
+        json!({"since": since, "week_reset": World::iso(reset), "goes_on": back.map_or(String::new(), World::iso), "next_look": World::iso(look)})
+    }
+
+    fn before(value: Option<&Value>) -> Option<GateHeld> {
+        value.and_then(|v| serde_json::from_value::<GateHeld>(v.clone()).ok())
+    }
+
     pub fn hold(w: &World, held: Option<(i64, Option<i64>)>, now: i64) {
         let file = w.state("gate-held.json");
         let Some((reset, back)) = held else {
             let _ = std::fs::remove_file(file);
             return;
         };
-        let before = w
-            .json(&file)
-            .and_then(|v| serde_json::from_value::<GateHeld>(v).ok());
-        let since = before
-            .filter(|b| b.week_reset == World::iso(reset))
-            .map_or_else(|| World::iso(now), |b| b.since);
-        let (secs, at) = (now / 1000, back.map(|b| b / 1000 / 60 * 60 + 60));
-        let look = GateWait::look_again(at, secs) * 1000;
-        w.put(&file, &json!({"since": since, "week_reset": World::iso(reset), "goes_on": back.map_or(String::new(), World::iso), "next_look": World::iso(look)}));
+        let before = Pause::before(w.json(&file).as_ref());
+        w.put(&file, &Pause::held_value(before, reset, back, now));
+    }
+
+    pub fn clear_pools(w: &World) {
+        let _ = std::fs::remove_file(w.state("gate-pools.json"));
+    }
+
+    pub fn pools(w: &World, judged: &[Judged], now: i64) {
+        let file = w.state("gate-pools.json");
+        let before = w.json(&file);
+        let mut out = before
+            .as_ref()
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for &(pool, held) in judged {
+            let key = pool.word().to_string();
+            let Some((reset, back)) = held else {
+                out.remove(&key);
+                continue;
+            };
+            let was = Pause::before(out.get(&key));
+            out.insert(key, Pause::held_value(was, reset, back, now));
+        }
+        if out.is_empty() {
+            let _ = std::fs::remove_file(file);
+        } else {
+            w.put(&file, &Value::Object(out));
+        }
     }
 
     pub fn watch(

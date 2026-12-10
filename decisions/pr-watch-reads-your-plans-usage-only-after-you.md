@@ -30,3 +30,5 @@ never sooner than 5 minutes. From the first 429 the card says the server is busy
 Errors gets a record only after 2 hours of 429 with no reading. Other failures keep the hour. Why: the server answered
 429 from 07:54 while the dev tools' read worked; a busy server is nothing the maintainer can fix. The maintainer,
 2026-12-02: 6 hours was "a very long time", then "ok" to 2 hours.
+
+Then (2026-12-10): the app Usage pane shows only the active provider's meters, limits and controls. When Claude Code is not in use, Claude plan reads, charts, Sonnet/Opus ratios and pause limits stay hidden. When Antigravity is not in use, Antigravity meters stay hidden. Why: the maintainer asked to show only data for the source in use everywhere.

@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Closing waiting ticket asks from any chat
+
+- **Fixed** A ticket draft now names the waiting ask it answers (`answers=<ask id>`).
+  **Create it** closes that ask from any chat, and the draft row shows which ask it answers.
+- **Fixed** The started-chat line of a waiting ask now has **Not needed** beside **open the chat**.
+- **Fixed** On an open story, **A ticket is needed** cards now sit under the last subtask,
+  below the tree guide.
+
 ### PR Watch (Dev) corner tab app icon and Dev chat icon
 
 - **Changed** PR Watch (Dev) now shows a flush dark corner tab with `</>` on its app icon instead of the yellow circle badge.

@@ -1954,10 +1954,22 @@ fn collect_pane_text_colours(
     out
 }
 
-fn palette_ink_colours(p: &prw_ui::theme::Palette) -> [eframe::egui::Color32; 13] {
+fn palette_ink_colours(p: &prw_ui::theme::Palette) -> [eframe::egui::Color32; 14] {
     [
-        p.text, p.muted, p.faint, p.dim, p.blue, p.amber, p.green, p.red, p.violet, p.builds,
-        p.prwatch, p.sessions, p.on_green,
+        p.text,
+        p.muted,
+        p.faint,
+        p.dim,
+        p.blue,
+        p.amber,
+        p.green,
+        p.red,
+        p.violet,
+        p.builds,
+        p.prwatch,
+        p.sessions,
+        p.on_green,
+        prw_ui::theme::off_ink(p),
     ]
 }
 

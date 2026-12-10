@@ -22,3 +22,5 @@ build, and a review averages 0.3 M with half of them adding a fix and a second r
 rounds. "Write it all, with tests, check only once, fix failures, check again."
 This replaces the rule of the same day that built and reviewed each part at its own size ("parts should use models
 appropriate to individual part size"): a part is no longer a build of its own.
+
+Then (2026-12-10, topic item-tokens): a fix after review resumes the item's build session instead of starting fresh. A plan pre-packs its named file ranges into the build prompt. Single-commit M items skip the separate plan and review sessions, while L, XL and multi-part M items keep both. Why: sessions used 468 million tokens in half a day, with builds rereading 60 % of planned files and cold-starting fixes. The maintainer picked this in quiz [speed-2] without weakening any model.

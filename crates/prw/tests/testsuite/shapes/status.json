@@ -45,7 +45,7 @@
  "myPrs[].ci.state",
  "myPrs[].behindMain",
  "myPrs[].reviewDecision",
- "myPrs[].review.findings",
+ "myPrs[].review?.findings",
  "myPrs[].current",
  "myPrs[].edited",
  "myPrs[].changedSince",

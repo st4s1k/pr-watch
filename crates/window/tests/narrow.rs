@@ -240,48 +240,6 @@ fn a_merged_row_starts_where_a_my_prs_row_does() {
 }
 
 #[test]
-fn stages_sits_at_the_right_end_of_line_two() {
-    let fixture = ReviewsFixture::new(None, true);
-    let first_label = fixture.reviews.answer.as_ref().unwrap().band.bands[0].rows[0].label();
-
-    let mut harness = Harness::builder()
-        .with_size(egui::vec2(800.0, 900.0))
-        .with_context_setup(crate::common::setup)
-        .build_ui_state(
-            |ui, f: &mut ReviewsFixture| {
-                f.pane(ui);
-            },
-            fixture,
-        );
-    harness.run();
-
-    let row_rect = harness.get_by_label(&first_label).rect();
-    let stages_rect = harness
-        .get_all_by_label("Stages")
-        .next()
-        .expect("first Stages chip")
-        .rect();
-    let back_rect = harness.get_by_label("Auto review").rect();
-
-    assert!(
-        stages_rect.top() >= row_rect.top() + theme::ROW - 1.0,
-        "Stages {stages_rect:?} is not on line 2 of row {row_rect:?}"
-    );
-    assert!(
-        (stages_rect.right() - (row_rect.right() - theme::PAD)).abs() < 1.0,
-        "Stages right {} != row right - PAD {}",
-        stages_rect.right(),
-        row_rect.right() - theme::PAD
-    );
-    assert!(
-        (stages_rect.right() - back_rect.right()).abs() < 1.0,
-        "Stages right {} != back link right {}",
-        stages_rect.right(),
-        back_rect.right()
-    );
-}
-
-#[test]
 fn titles_line_up_in_open_and_closed_bands() {
     let fixture = ReviewsFixture::new(None, false);
 
@@ -388,6 +346,7 @@ fn the_button_bar_wraps_inside_detail() {
         "Review now",
         "Move to Not reviewed",
         "What it did",
+        "Stages",
     ] {
         let mut count = 0;
         for node in harness.get_all_by_label(label) {

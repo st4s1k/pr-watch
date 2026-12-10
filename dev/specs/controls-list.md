@@ -43,7 +43,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Open terminal and Reopen terminal (button) · `GET /api/sessions/screen` · rust-sessions · test: session_page · window: Detail › Open terminal · sends GET /api/sessions/screen
 - Export of a session (button) · `POST /api/terminal/export` · rust-sessions · test: session_page · window: Sessions › Export · at once: Exporting…
 - What it did, the run picker (link) · `GET /api/runs` · rust-switch · test: status_runs · window: Detail › What it did · sends GET /api/did?repo=api&pr=209
-- Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: PR reviews › Stages · sends GET /api/stages
+- Stages, the map (link) · `GET /api/map/review` `GET /api/map/review/diagram` · rust-serve · test: serve · window: Detail › Stages · sends GET /api/stages
 - page only: Copy as prompt, the folds, the sort.
 
 ### My PRs

@@ -78,9 +78,10 @@ impl ReviewScenes {
                 "Cancel an order once its refund clears, #212, 2 tries · no verdict",
             )])
             .sends("POST /api/action review-resume"),
-            Scene::of("PR reviews › Stages", Pane::Reviews, || {
+            Scene::of("Detail › Stages", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)
             })
+            .after(&[AUTHOR_ROW])
             .sends("GET /api/stages"),
             Scene::of("Detail › What it did", Pane::Reviews, || {
                 Worlds::reviews(REVIEWS_CARDS_WORLD)

@@ -188,17 +188,12 @@ impl ReviewsPane<'_> {
             now,
             picked: self.state.picked() == Some(row.key.as_str()),
         };
-        let painted = view.show(ui);
+        let response = view.show(ui);
         if scroll {
-            painted.response.scroll_to_me(Some(Align::TOP));
+            response.scroll_to_me(Some(Align::TOP));
         }
-        let key = || row.key.clone();
-        if painted.stages {
-            Some(ReviewsGo::Stages { key: key() })
-        } else if painted.response.clicked() {
-            Some(ReviewsGo::Pick { key: key() })
-        } else {
-            None
-        }
+        response.clicked().then(|| ReviewsGo::Pick {
+            key: row.key.clone(),
+        })
     }
 }

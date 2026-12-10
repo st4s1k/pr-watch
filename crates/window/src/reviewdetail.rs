@@ -10,6 +10,7 @@ use crate::reviews::{
     CardPill, CardTone, MorePill, PillItem, QueuedLine, ReviewCard, ReviewRow, Said,
 };
 use crate::reviewspane::ReviewsGo;
+use crate::rowactions::RowAction;
 use crate::running::{PrOf, Running};
 use eframe::egui::{self, containers::Sides, Frame, Margin, OpenUrl, RichText, ScrollArea, Ui};
 use prw_ui::spin::Spin;
@@ -176,16 +177,6 @@ impl ReviewDetail<'_> {
 
     fn bar(&self, ui: &mut Ui, card: &ReviewCard, go: &mut Option<ReviewsGo>) {
         let row = self.row;
-        let words = card.approve.is_some()
-            || card.go.is_some()
-            || card.resume.is_some()
-            || InPlace::of(self.pending, &self.now()).words().is_some()
-            || self.busy().words().is_some()
-            || card.quiet.is_some()
-            || card.did.is_some();
-        if !words {
-            return;
-        }
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = theme::WIDE_GAP;
             if let Some(approve) = &card.approve {
@@ -241,6 +232,15 @@ impl ReviewDetail<'_> {
                         panel: Box::new(did.clone()),
                     });
                 }
+            }
+            let stages = widgets::tooltip(
+                RowAction::chip(ui, "Stages"),
+                "The states this PR went through and is in",
+            );
+            if stages.clicked() {
+                *go = Some(ReviewsGo::Stages {
+                    key: row.key.clone(),
+                });
             }
         });
     }

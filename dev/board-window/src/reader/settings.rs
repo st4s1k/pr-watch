@@ -296,6 +296,8 @@ pub struct LaneSet {
     pub runs_on: Placed,
     #[serde(default = "one")]
     pub workers: u32,
+    #[serde(default)]
+    pub cache_ttl: Option<String>,
 }
 
 fn one() -> u32 {
@@ -644,6 +646,13 @@ fn source(got: &Map<String, Value>, id: &str) -> Result<Source, Error> {
     }
 }
 
+fn cache_ttl(got: &Map<String, Value>) -> Option<String> {
+    field(got, "cache-ttl")
+        .and_then(Value::as_str)
+        .filter(|v| matches!(*v, "5m" | "1h"))
+        .map(str::to_string)
+}
+
 fn runs_on(got: &Map<String, Value>, id: &str) -> Result<RunsWhere, Error> {
     let Some(v) = field(got, "runs_on") else {
         return Ok(RunsWhere::Mac);
@@ -689,6 +698,7 @@ pub(crate) fn lane(got: &Map<String, Value>, id: &str) -> LaneSet {
         source: source(got, id).map_err(|why| why.to_string()),
         runs_on: runs_on(got, id).map_err(|why| why.to_string()),
         workers: crate::control::worker::LaneWorker::count(Some(&Value::Object(got.clone()))),
+        cache_ttl: cache_ttl(got),
     }
 }
 
@@ -955,6 +965,7 @@ fn sessions_json(
             source: Err(why.clone()),
             runs_on: Err(why.clone()),
             workers: 1,
+            cache_ttl: None,
         };
         let lanes = LANES
             .iter()

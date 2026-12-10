@@ -56,7 +56,7 @@ fn no_own_use_keeps_the_monday_step() {
 fn a_pool_keeps_keep_day_for_each_workday_left() {
     let r = Reserve::pool(at(2.0), RESET, 8.0, 18.0, &TimeZone::UTC);
     assert_eq!((r.kept, r.measured), (16.0, false));
-    assert_eq!(r.pool_words(), "2 work days left, 16 % kept");
+    assert_eq!(r.words(), "2 work days left, 16 % kept");
     let step = Clock::kept_left(at(4.7), RESET, 18.0, 8.0, None, 100.0, &TimeZone::UTC);
     assert_eq!(
         Some(Reserve::pool(at(4.7), RESET, 8.0, 18.0, &TimeZone::UTC).kept),

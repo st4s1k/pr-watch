@@ -4,6 +4,7 @@ use super::gateheld::{GateHeld, GatePause};
 use super::gaterule::{Gate, Mode};
 use super::holds::iso;
 use super::series::{self, WeekSeries};
+use super::sources::{Pool, Step};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::usage::chatroom::ChatRoom;
@@ -12,6 +13,7 @@ use jiff::tz::TimeZone;
 use jiff::{Timestamp, Zoned};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 const WEEK: i64 = 7 * 24 * 3600;
@@ -40,6 +42,10 @@ pub struct Usage {
     pub follow: Option<[f64; 2]>,
     #[serde(default)]
     pub room: Option<[f64; 2]>,
+    #[serde(default)]
+    pub pools: BTreeMap<String, GatePause>,
+    #[serde(default)]
+    pub pool: Option<Pool>,
 }
 
 impl Default for Usage {
@@ -57,6 +63,8 @@ impl Default for Usage {
             chart: Value::Null,
             follow: None,
             room: None,
+            pools: BTreeMap::new(),
+            pool: None,
         }
     }
 }
@@ -76,6 +84,47 @@ impl Usage {
 
     pub fn week_from(&self) -> Option<i64> {
         iso(&self.pace_line.as_ref()?.from).map(jiff::Timestamp::as_second)
+    }
+
+    #[must_use]
+    pub fn paced(self, pace: Option<(i64, i64)>, now: &Zoned) -> Usage {
+        let tz = now.time_zone();
+        let calendar = self.gate.follow_line && self.gate.mode == Mode::Calendar;
+        let keep = self
+            .line()
+            .and_then(|l| l.reserve)
+            .filter(|_| self.gate.mode == Mode::Workdays)
+            .map(|r| r.kept);
+        let follow = pace
+            .filter(|_| calendar)
+            .zip(self.series())
+            .and_then(|((from, to), s)| {
+                FollowLine {
+                    from,
+                    to,
+                    now: now.timestamp().as_second(),
+                }
+                .anchor(tz, &s.points)
+            });
+        let room = pace
+            .filter(|_| calendar)
+            .zip(self.used())
+            .map(|((_, to), used)| {
+                let (at, reset) = (now.timestamp().as_millisecond(), to * 1000);
+                let (l, _, room) = ChatRoom::room(used, at, reset, tz);
+                [l.y0, room]
+            });
+        Usage {
+            pace_line: pace.map(|(from, to)| PaceLine {
+                from: written(from, tz),
+                to: written(to, tz),
+                now: written(now.timestamp().as_second(), tz),
+            }),
+            keep,
+            follow,
+            room,
+            ..self
+        }
     }
 
     pub fn unread(&self) -> Vec<String> {
@@ -141,6 +190,18 @@ fn gate(kept: &mut Kept, path: &Path) -> Gate {
     }
 }
 
+fn pools(kept: &mut Kept, path: &Path, now: &Zoned) -> BTreeMap<String, GatePause> {
+    kept.json(path)
+        .and_then(|v| v.as_object().cloned())
+        .map(|held| {
+            held.into_iter()
+                .filter(|(word, _)| Step::parse(word).is_some())
+                .filter_map(|(word, v)| Some((word, GateHeld::pause(&v, now)?)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub fn read(kept: &mut Kept, tools: &Path, now: &Zoned) -> Usage {
     read_at(
         kept,
@@ -157,7 +218,6 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         None => Err("no usage line yet: prw-dev run usage --figures has not answered".into()),
     };
     let gate = gate(kept, gate_file);
-    let tz = now.time_zone();
     let held = kept
         .json(&DevHome::of(tools).join("state/gate-held.json"))
         .and_then(|h| GateHeld::pause(&h, now));
@@ -165,44 +225,14 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
         .json(&DevHome::of(tools).join("usage/usage-calibration.json"))
         .unwrap_or(Value::Null);
     let pace = pace_line(&cal, now);
-    let keep = line
-        .as_ref()
-        .ok()
-        .and_then(|l| l.reserve)
-        .filter(|_| gate.mode == Mode::Workdays)
-        .map(|r| r.kept);
     let series = series::read(kept, tools).map_err(|why| why.to_string());
-    let follow = pace
-        .filter(|_| gate.follow_line && gate.mode == Mode::Calendar)
-        .zip(series.as_ref().ok().and_then(Option::as_ref))
-        .and_then(|((from, to), s)| {
-            FollowLine {
-                from,
-                to,
-                now: now.timestamp().as_second(),
-            }
-            .anchor(tz, &s.points)
-        });
-    let room = pace
-        .filter(|_| gate.follow_line && gate.mode == Mode::Calendar)
-        .zip(line.as_ref().ok().map(|l| l.week_used.unwrap_or(l.week)))
-        .map(|((_, to), used)| {
-            let (at, reset) = (now.timestamp().as_millisecond(), to * 1000);
-            let (l, _, room) = ChatRoom::room(used, at, reset, tz);
-            [l.y0, room]
-        });
+    let pools = pools(kept, &DevHome::of(tools).join("state/gate-pools.json"), now);
     let no_window = line.as_ref().is_ok_and(|l| l.no_window);
     Usage {
         line,
         held,
         week_unit: unit(&cal, "week_per_pct"),
         window_unit: unit(&cal, "window_per_pct").filter(|_| !no_window),
-        pace_line: pace.map(|(from, to)| PaceLine {
-            from: written(from, tz),
-            to: written(to, tz),
-            now: written(now.timestamp().as_second(), tz),
-        }),
-        keep,
         series,
         credit: credit::read(
             kept,
@@ -210,9 +240,9 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
             pace.map_or(now.timestamp().as_second() - WEEK, |(from, _)| from),
         )
         .map_err(|why| why.to_string()),
-        chart: Value::Null,
-        follow,
-        room,
+        pools,
         gate,
+        ..Usage::default()
     }
+    .paced(pace, now)
 }

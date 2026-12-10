@@ -49,6 +49,8 @@ fn reserved() -> String {
             kept: 47.0,
             keep_day: 8.0,
             measured: true,
+            end: None,
+            pool: false,
         }),
         week: 62.0,
         week_resets: "Mon 02 07:00".into(),

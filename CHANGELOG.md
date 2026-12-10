@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A queue step no longer counts the start of a review
+
+- **Fixed** Nothing changes for you, only a false slow warning. The "A queue step took longer than 5 s" warning
+  fired when a step started a review, because the step's timer also ran the four GitHub calls of the start. The
+  step now ends before reviews start, and `session.start` times the start by its own 30 s limit.
+
 ### A review session can reply in a review thread
 - **Added** A review session answers a teammate's reply in the same thread with `prw review reply <repo> <pr> <thread-id> <file>`.
   Before, the guard refused `gh api` replies and the answer went into a `COMMENT` review body.

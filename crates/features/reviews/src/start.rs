@@ -88,6 +88,12 @@ impl Seen {
     }
 }
 
+struct Due {
+    key: String,
+    resuming: bool,
+    has: bool,
+}
+
 enum PreLock {
     None,
     Blocked,
@@ -667,12 +673,20 @@ impl<'a> Start<'a> {
     pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
         let span = tracing::info_span!(target: "spans", "queue.step", ok = tracing::field::Empty)
             .entered();
-        let stepped = self.advance(ctx);
-        span.record("ok", stepped.is_ok());
-        stepped
+        let planned = self.plan(ctx);
+        span.record("ok", planned.is_ok());
+        drop(span);
+        let (mut free, due) = planned?;
+        for step in due {
+            self.start_due(ctx, &mut free, step);
+        }
+        Ok(())
     }
 
-    fn advance(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+    fn plan(
+        &self,
+        ctx: &mut Ctx,
+    ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
         let rules = Rules::read(self.state_dir);
         let close = self.close();
         let working = close.workers(ctx)?;
@@ -692,6 +706,7 @@ impl<'a> Start<'a> {
             .into_iter()
             .filter(|(key, _)| queued.contains(key))
             .collect();
+        let mut due = Vec::new();
         for key in Entry::in_order(entries.clone(), ctx.now, rules.max_wait) {
             let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
                 continue;
@@ -701,35 +716,48 @@ impl<'a> Start<'a> {
             }
             let holds = self.holds_for(ctx, &rules, entry)?;
             Hold::put(ctx.conn, &key, holds.clone())?;
-            let workers = free.entry(Self::queue_of(ctx, &key)).or_default();
-            let has = working.contains(&key);
-            if !holds.is_empty() || (*workers == 0 && !has) {
+            if !holds.is_empty() {
                 continue;
             }
             let resuming = !entry.resume_head.is_empty()
                 && ctx
                     .picture(&key)
                     .is_ok_and(|picture| picture.head_str() == entry.resume_head);
-            let started = if resuming {
-                self.begin_resuming(ctx, &key)
-            } else {
-                self.begin(ctx, &key)
-            };
-            match started {
-                Ok(None) => {}
-                Ok(Some(id)) => {
-                    if !has {
-                        *free.entry(Self::queue_of(ctx, &key)).or_default() -= 1;
-                    }
-                    prw_core::log::action(&format!("{key}: the review session {id} started"));
+            let has = working.contains(&key);
+            due.push(Due { key, resuming, has });
+        }
+        Ok((free, due))
+    }
+
+    fn start_due(
+        &self,
+        ctx: &mut Ctx,
+        free: &mut std::collections::HashMap<&'static str, usize>,
+        step: Due,
+    ) {
+        let Due { key, resuming, has } = step;
+        let queue = Self::queue_of(ctx, &key);
+        if *free.entry(queue).or_default() == 0 && !has {
+            return;
+        }
+        let started = if resuming {
+            self.begin_resuming(ctx, &key)
+        } else {
+            self.begin(ctx, &key)
+        };
+        match started {
+            Ok(None) => {}
+            Ok(Some(id)) => {
+                if !has {
+                    *free.entry(queue).or_default() -= 1;
                 }
-                Err(why) => {
-                    prw_core::log::action(&format!("{key}: the review did not start: {why}"));
-                    self.note_fault(ctx, &key, &why.to_string());
-                }
+                prw_core::log::action(&format!("{key}: the review session {id} started"));
+            }
+            Err(why) => {
+                prw_core::log::action(&format!("{key}: the review did not start: {why}"));
+                self.note_fault(ctx, &key, &why.to_string());
             }
         }
-        Ok(())
     }
 
     fn fault_due(since: i64, now: i64, reported: Option<i64>) -> bool {

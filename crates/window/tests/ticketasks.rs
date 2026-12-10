@@ -279,6 +279,19 @@ fn an_ask_in_its_chat_opens_that_chat_and_posts_nothing() {
     assert!(harness.state().on_screen(prw_window::pane::Pane::Chat));
 }
 
+#[test]
+fn chat_ask_not_needed_dismisses_the_ask() {
+    let (mut harness, handles) = needed_window("asks-chat-not-needed.json", NEEDED_IN_CHAT);
+    click(&mut harness, "Not needed");
+    assert_eq!(
+        posts(&handles),
+        vec![(
+            "/api/newticket/needed/dismiss".to_string(),
+            json!({"id": "ef56ab12"})
+        )]
+    );
+}
+
 fn needed_window(name: &str, needed: &'static str) -> (Harness<'static, App>, Handles) {
     let (mut harness, handles) = window(name);
     *handles.needed.lock().unwrap() = needed;

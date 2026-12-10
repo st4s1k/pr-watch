@@ -13,6 +13,7 @@ pub enum DraftRow<'a> {
         heading: &'a str,
         place: &'a str,
         title: &'a str,
+        answers: &'a str,
         needs: &'a str,
         refusal: &'a str,
         press: &'a str,
@@ -32,6 +33,7 @@ impl DraftRow<'_> {
                 heading,
                 place,
                 title,
+                answers,
                 needs,
                 refusal,
                 press,
@@ -56,6 +58,9 @@ impl DraftRow<'_> {
                             title
                         };
                         ui.add(Label::new(RichText::new(title).color(t.text)).truncate());
+                        if !answers.is_empty() {
+                            ui.add(Label::new(RichText::new(*answers).color(t.muted)).truncate());
+                        }
                         if !needs.is_empty() {
                             ui.label(RichText::new(*needs).color(t.amber));
                         }

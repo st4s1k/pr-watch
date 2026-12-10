@@ -50,9 +50,44 @@ impl Nap {
         }
     }
 
+    pub fn code_matters(lane: &str, changed: &[String]) -> bool {
+        const CORE_PREFIXES: [&str; 10] = [
+            "dev/runner/",
+            "dev/board-window/src/loops/",
+            "dev/board-window/src/ship/",
+            "dev/board-window/src/session/",
+            "dev/board-window/src/control/",
+            "dev/board-window/src/queue/",
+            "dev/board-window/src/reader/",
+            "dev/board-window/src/cmds/usage",
+            "dev/board-window/src/cmds/devhome",
+            "dev/board-window/src/cmds/files",
+        ];
+        const CORE_FILES: [&str; 6] = [
+            "dev/board-window/src/program.rs",
+            "dev/board-window/src/paths.rs",
+            "dev/board-window/src/error.rs",
+            "dev/board-window/src/main.rs",
+            "dev/board-window/src/lib.rs",
+            "dev/board-window/src/run.rs",
+        ];
+        if lane == "tools" {
+            return true;
+        }
+        changed.iter().any(|path| {
+            CORE_PREFIXES.iter().any(|p| path.starts_with(p))
+                || CORE_FILES.iter().any(|f| path == f)
+        })
+    }
+
     pub fn new_code(w: &mut dyn PassWorld, code: &str) -> bool {
         if w.came() || w.code() == code {
             return false;
+        }
+        if let Some(files) = w.code_diff() {
+            if !Self::code_matters(&w.lane_name(), &files) {
+                return false;
+            }
         }
         w.say(NEW_CODE);
         w.restart_me();

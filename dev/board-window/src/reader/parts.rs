@@ -294,6 +294,45 @@ pub fn total_of_item(md: &str) -> Option<u32> {
     parts_of(md).and_then(|p| p.total)
 }
 
+pub fn remaining_titles(md: &str, from: u32) -> Vec<String> {
+    let Some(after) = list_of(md) else {
+        return vec![];
+    };
+    let mut spans: Vec<(usize, usize)> = vec![];
+    loop {
+        let k = from + u32::try_from(spans.len()).unwrap_or(0);
+        let at = spans.last().map_or(0, |s| s.1);
+        let lead = if spans.is_empty() { "[;:]" } else { ";" };
+        let Ok(re) = Regex::new(&format!(r"\({k}\)|{lead}\s*{k}\s+")) else {
+            break;
+        };
+        let Some(f) = re.find(&after[at..]) else {
+            break;
+        };
+        spans.push((at + f.start(), at + f.end()));
+    }
+    let clean = |s: &str| {
+        let trimmed = s.trim_matches(|c: char| c.is_whitespace() || c == ';' || c == '.');
+        trimmed
+            .strip_suffix("(built)")
+            .unwrap_or(trimmed)
+            .trim()
+            .to_string()
+    };
+    spans
+        .iter()
+        .enumerate()
+        .map(|(i, &(_, start))| {
+            if let Some(&(to, _)) = spans.get(i + 1) {
+                clean(&after[start..to])
+            } else {
+                let rest = &after[start..];
+                clean(&rest[..rest.find(". ").unwrap_or(rest.len())])
+            }
+        })
+        .collect()
+}
+
 fn is_part_marker(line: &str) -> bool {
     line.trim()
         .strip_prefix("Part ")

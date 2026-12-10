@@ -43,6 +43,12 @@ pub trait PassWorld {
     fn waiting(&mut self, why: &str);
     fn code(&mut self) -> String;
     fn restart_me(&mut self);
+    fn lane_name(&mut self) -> String {
+        String::new()
+    }
+    fn code_diff(&mut self) -> Option<Vec<String>> {
+        None
+    }
 }
 
 #[derive(Default)]

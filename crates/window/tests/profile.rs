@@ -45,6 +45,7 @@ fn frame(profiler: &Profiler, span: Duration) {
 
 fn scopes_of(app: fn(&mut App), name: &str) -> Vec<String> {
     let mut harness = window(name, screen::plain(), app);
+    harness.state_mut().profiler.toggle();
     harness.run_steps(8);
     let profiler = &harness.state().profiler;
     profiler
@@ -184,6 +185,7 @@ fn profiles_all_seventeen_screens_over_long_lists() {
 #[test]
 fn a_saved_profile_names_its_scopes_after_more_frames_than_the_view_keeps() {
     let mut profiler = Profiler::new(layout("names-after-many-frames").with_extension("puffin"));
+    profiler.toggle();
     frame(&profiler, Duration::ZERO);
     for _ in 0..KEPT_FRAMES + MORE_FRAMES {
         frame(&profiler, Duration::from_micros(50));
@@ -202,7 +204,8 @@ fn a_saved_profile_names_its_scopes_after_more_frames_than_the_view_keeps() {
 
 #[test]
 fn a_save_that_cannot_write_says_so() {
-    let profiler = Profiler::new(layout("save-cannot-write").with_extension("puffin"));
+    let mut profiler = Profiler::new(layout("save-cannot-write").with_extension("puffin"));
+    profiler.toggle();
     frame(&profiler, Duration::from_micros(50));
     profiler.new_frame();
     let saved = profiler.save_to(Full);
@@ -216,7 +219,8 @@ fn a_save_that_cannot_write_says_so() {
 
 #[test]
 fn the_ui_kit_pane_is_a_scope_of_the_profile() {
-    let profiler = Profiler::new(layout("ui-kit-scope").with_extension("puffin"));
+    let mut profiler = Profiler::new(layout("ui-kit-scope").with_extension("puffin"));
+    profiler.toggle();
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1040.0, 920.0))
         .with_context_setup(Window::setup)
@@ -260,4 +264,32 @@ fn the_row_builders_of_the_sidebar_and_the_appearance_section_are_scopes() {
             "{scope} is a scope of its screen: {scopes:?}"
         );
     }
+}
+
+#[test]
+fn puffin_scopes_are_off_when_profiler_is_closed() {
+    let prs = MyPrs::parse(WORLD).expect("a my-prs world");
+    let mut harness = window(
+        "profiler-scopes-off",
+        Fixed::new(prs, TICKETS_WORLD, REVIEWS_WORLD),
+        |_| {},
+    );
+    assert!(
+        !puffin::are_scopes_on(),
+        "scopes start off when profiler is closed"
+    );
+
+    harness.key_press(Key::F12);
+    harness.run_steps(2);
+    assert!(
+        puffin::are_scopes_on(),
+        "scopes turn on when profiler opens"
+    );
+
+    harness.key_press(Key::F12);
+    harness.run_steps(2);
+    assert!(
+        !puffin::are_scopes_on(),
+        "scopes turn off when profiler closes"
+    );
 }

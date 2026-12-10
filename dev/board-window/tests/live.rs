@@ -276,3 +276,48 @@ fn two_reads_are_never_closer_than_twice_what_a_read_took() {
         starts[1] - starts[0]
     );
 }
+
+#[test]
+fn board_reading_does_no_disk_reads_and_live_read_populates_topics_digs_chart() {
+    let t = Tools::new("reading-no-disk");
+    t.file(
+        "topics/alpha.md",
+        "# Alpha\n\nFirst topic.\n\nState: open. Opened: 2026-12-01\n",
+    );
+    t.file(
+        "queue/digs/alpha.json",
+        r#"{"topic":"alpha","brief":"check","queued":"2026-12-01","tries":0,"state":"queued"}"#,
+    );
+    t.file(
+        "state/.progress-series",
+        r#"{"points":[[0.0,0.0],[1.0,10.0]],"opens":1.0,"days":["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],"start":"2026-12-08T00:00:00Z","builds":[],"prwatch":[]}"#,
+    );
+    t.file("ps.txt", "    1     0 20-00:00:00 /sbin/launchd\n");
+    t.file("panes.txt", "");
+    std::env::set_var("PRW_PS", t.path().join("ps.txt"));
+    std::env::set_var("PRW_PANES", t.path().join("panes.txt"));
+    std::env::set_var("CLAUDE_CONFIG_DIR", t.path().join("claude"));
+
+    let mut kept = Kept::default();
+    let read = live::read(t.path(), &mut kept).expect("live read");
+    assert!(read["topics"].is_array(), "live::read fills topics: {read}");
+    assert_eq!(read["topics"].as_array().unwrap().len(), 1);
+    assert!(read["digs"].is_array(), "live::read fills digs: {read}");
+    assert!(
+        !read["usage"]["chart"].is_null(),
+        "live::read fills usage.chart"
+    );
+
+    let mut board = Board::new(json!({}));
+    board.tools = Some(t.path().to_path_buf());
+    board.reading(Ok(read));
+    assert_eq!(board.topics.as_ref().map(Vec::len), Some(1));
+
+    fs::remove_file(t.path().join("topics/alpha.md")).unwrap();
+    board.reading(Ok(common::saved()));
+    assert_eq!(
+        board.topics.as_ref().map(Vec::len),
+        Some(1),
+        "Board::reading must not read topics from disk"
+    );
+}

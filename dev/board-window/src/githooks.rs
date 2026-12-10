@@ -5,7 +5,9 @@ use crate::decisionswriting::DecisionsWriting;
 use crate::error::IoAt;
 use crate::program::Program;
 use crate::reader::procs;
-use crate::ship::hold::{LockWorld, Step};
+use crate::ship::cargo::Cargo;
+use crate::ship::hold::{LockWorld, Slot, Step};
+use crate::ship::process::Process;
 use crate::ship::short;
 use crate::Error;
 use std::cell::Cell;
@@ -244,6 +246,17 @@ impl GitHooks {
         0
     }
 
+    fn head_sha(tools: &Path) -> String {
+        Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(tools)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    }
+
     pub fn live_after(tools: &Path, args: &[String]) -> i32 {
         let (sha, parts) = args
             .split_first()
@@ -254,23 +267,47 @@ impl GitHooks {
             format!(", then prw-dev run setup {}", parts.join(" "))
         };
         println!("== {} {sha}: build{then} ==", crate::run::now_iso());
-        let manifest = tools.join("board-window/Cargo.toml");
-        let built = Command::new(Program::cargo())
-            .args(["build", "--release", "--manifest-path"])
-            .arg(&manifest)
-            .current_dir(tools)
-            .output();
-        match built {
-            Ok(out) if out.status.success() => {}
-            Ok(out) => {
-                eprintln!("{}", String::from_utf8_lossy(&out.stderr));
-                return 1;
-            }
-            Err(e) => {
-                eprintln!("{e}");
-                return 1;
+        let slot = (!Process::holds_slot()).then(|| {
+            Slot::here(
+                &Cargo::slots_in(&Cargo::home())[0],
+                &Step {
+                    who: "live-after",
+                    what: "prw-dev build",
+                    next: "builds prw-dev",
+                },
+            )
+        });
+        let head = Self::head_sha(tools);
+        let mark = DevHome::of(tools).join("state/.live-after-sha");
+        let already =
+            !head.is_empty() && std::fs::read_to_string(&mark).is_ok_and(|s| s.trim() == head);
+        if !already {
+            let manifest = tools.join("board-window/Cargo.toml");
+            let built = Command::new(Program::cargo())
+                .args(["build", "--release", "--manifest-path"])
+                .arg(&manifest)
+                .current_dir(tools)
+                .output();
+            match built {
+                Ok(out) if out.status.success() => {
+                    if !head.is_empty() {
+                        if let Some(dir) = mark.parent() {
+                            let _ = std::fs::create_dir_all(dir);
+                        }
+                        let _ = std::fs::write(&mark, &head);
+                    }
+                }
+                Ok(out) => {
+                    eprintln!("{}", String::from_utf8_lossy(&out.stderr));
+                    return 1;
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    return 1;
+                }
             }
         }
+        drop(slot);
         if parts.is_empty() {
             return 0;
         }

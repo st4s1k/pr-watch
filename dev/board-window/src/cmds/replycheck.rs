@@ -1,10 +1,13 @@
 use super::agentspan::TokenSum;
+use super::devhome::DevHome;
 use crate::devchat::DevChat;
 use prw_core::cli::{log::SessionLog, logentry::LogEntry, logwho::LogWho};
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Read;
+use std::path::Path;
 use tracing::field::Empty;
 
 pub struct ReplyCheck;
@@ -30,7 +33,43 @@ impl ReplyCheck {
         Self::text_of(Self::since_prompt(&entries)).to_string()
     }
 
-    pub fn checked(hook: &Value, transcript: &str) -> Vec<String> {
+    fn since_prompt_after<'a>(
+        entries: &'a [LogEntry],
+        last_key: Option<&str>,
+    ) -> (&'a [LogEntry], bool) {
+        let reply = Self::since_prompt(entries);
+        if let Some(key) = last_key.filter(|k| !k.is_empty()) {
+            if let Some(at) = reply
+                .iter()
+                .rposition(|e| e.tokens.as_ref().is_some_and(|t| t.message_key == key))
+            {
+                return (&reply[at + 1..], true);
+            }
+        }
+        (reply, false)
+    }
+
+    fn last_message_key(entries: &[LogEntry]) -> Option<String> {
+        entries
+            .iter()
+            .rev()
+            .filter_map(|e| e.tokens.as_ref())
+            .map(|t| t.message_key.as_str())
+            .find(|k| !k.is_empty())
+            .map(str::to_string)
+    }
+
+    pub fn checked_after(
+        hook: &Value,
+        transcript: &str,
+        last_key: Option<&str>,
+    ) -> (Vec<String>, Option<String>) {
+        let entries = SessionLog::parse_any(transcript);
+        let (reply, matched) = Self::since_prompt_after(&entries, last_key);
+        let new_key = Self::last_message_key(reply).or_else(|| last_key.map(str::to_string));
+        if matched && reply.is_empty() {
+            return (Vec::new(), new_key);
+        }
         let span = tracing::info_span!(
             "reply",
             sid = Empty,
@@ -47,8 +86,6 @@ impl ReplyCheck {
         if let Some(sid) = DevChat::session_id(hook) {
             span.record("sid", sid.as_str());
         }
-        let entries = SessionLog::parse_any(transcript);
-        let reply = Self::since_prompt(&entries);
         TokenSum::of(reply).record(&span);
         let bare = Self::bare_picks(Self::text_of(reply));
         let verdict = if bare.is_empty() {
@@ -57,7 +94,37 @@ impl ReplyCheck {
             format!("bare {}", bare.len())
         };
         span.record("verdict", verdict.as_str());
+        (bare, new_key)
+    }
+
+    pub fn checked_at(hook: &Value, transcript: &str, state_dir: &Path) -> Vec<String> {
+        let sid = DevChat::session_id(hook).map(|id| id.as_str().to_string());
+        let file = state_dir.join("reply-last.json");
+        let mut seen: BTreeMap<String, String> = fs::read_to_string(&file)
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default();
+        let last_key = sid
+            .as_deref()
+            .and_then(|id| seen.get(id))
+            .map(String::as_str);
+        let (bare, new_key) = Self::checked_after(hook, transcript, last_key);
+        if let (Some(id), Some(key)) = (sid, new_key) {
+            if seen.get(&id).map(String::as_str) != Some(key.as_str()) {
+                seen.insert(id, key);
+                if let Some(dir) = file.parent() {
+                    let _ = fs::create_dir_all(dir);
+                }
+                if let Ok(text) = serde_json::to_string(&seen) {
+                    let _ = fs::write(&file, text);
+                }
+            }
+        }
         bare
+    }
+
+    pub fn checked(hook: &Value, transcript: &str) -> Vec<String> {
+        Self::checked_after(hook, transcript, None).0
     }
 
     fn paragraphs(reply: &str) -> Vec<String> {
@@ -142,7 +209,7 @@ impl ReplyCheck {
         else {
             return 0;
         };
-        let bare = Self::checked(&hook, &transcript);
+        let bare = Self::checked_at(&hook, &transcript, &DevHome::mac().join("state"));
         if bare.is_empty() {
             return 0;
         }

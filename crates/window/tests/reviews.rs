@@ -681,16 +681,26 @@ fn a_click_on_a_row_picks_it_and_opens_no_card() {
     let mut harness = cards_window("reviews-pick.json", prw);
     assert_eq!(toggled(&harness, AUTHOR_ROW), Some(Toggled::False));
     assert!(!harness.state().on_screen(Pane::Detail));
+    assert!(
+        harness.query_by_label("Stages").is_none(),
+        "list rows carry no Stages button"
+    );
 
     pick(&mut harness, AUTHOR_ROW);
     assert_eq!(picked(&harness), Some("api#209"));
     assert_eq!(toggled(&harness, AUTHOR_ROW), Some(Toggled::True));
     assert!(harness.state().on_screen(Pane::Detail));
     let detail = harness.state().pane_rect(Pane::Detail).unwrap();
-    for words in ["Conflicts", "Approve again", "What it did"] {
+    for words in ["Conflicts", "Approve again", "What it did", "Stages"] {
         let rect = harness.get_by_label(words).rect();
         assert!(detail.contains_rect(rect), "{words} {rect:?} in {detail:?}");
     }
+    let did = harness.get_by_label("What it did").rect();
+    let stages = harness.get_by_label("Stages").rect();
+    assert!(
+        stages.left() > did.right(),
+        "Stages stands after What it did: did={did:?}, stages={stages:?}"
+    );
 
     pick(&mut harness, AUTHOR_ROW);
     assert_eq!(
@@ -790,6 +800,7 @@ fn detail_holds_every_part_of_the_card_in_order() {
         "Resume",
         "Move to Not reviewed",
         "What it did",
+        "Stages",
         "Pause",
         "Stop",
     ] {

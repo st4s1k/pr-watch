@@ -170,16 +170,7 @@ impl DevChat {
                 .map(|t| t.to_zoned(tz.clone()).strftime("%A %H:%M").to_string())
                 .unwrap_or_default();
             let reset_str = reset.to_zoned(tz).strftime("%A %H:%M").to_string();
-            let rule = if room < 0.05 {
-                "Start no agent the maintainer did not ask for."
-            } else {
-                "Start agents only within it."
-            };
-            return Some(format!(
-                "Week used {used:.1} %, line {:.1} % now and {:.1} % a day to {reset_str}, room {room:.1} % until {when} for everything. {rule}",
-                line.y0,
-                line.per_day(),
-            ));
+            return Some(ChatRoom::room_words(used, &line, room, &when, &reset_str));
         }
         None
     }
@@ -187,15 +178,15 @@ impl DevChat {
     pub fn first_words_for(checkout: &Path, home: &Path, cli: Cli) -> String {
         let mut lines = vec![
             format!(
-                "This is pr-watch-dev, the devboard's dock chat, in {}.",
+                "pr-watch-dev = devboard dock chat, in {}.",
                 checkout.display()
             ),
-            "The settled choices: list their titles with grep -n '^- \\*\\*' DECISIONS.md, then open the files in decisions/ your work touches.".to_string(),
-            format!("The waiting topics are in {}/topics/.", home.display()),
+            "settled choices: titles via grep -n '^- \\*\\*' DECISIONS.md → open decisions/ files your work touches.".to_string(),
+            format!("waiting topics: {}/topics/.", home.display()),
         ];
         if cli == Cli::Agy {
             lines.push(format!(
-                "Read {}/topics/handover-agy.md and the open topics first, then answer. Follow AGENTS.md, load dev skills, and run under the dev guard.",
+                "agy: read {}/topics/handover-agy.md + open topics first, then answer. follow AGENTS.md, load dev skills, run under dev guard.",
                 home.display()
             ));
         }

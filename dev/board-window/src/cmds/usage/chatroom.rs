@@ -34,17 +34,26 @@ impl ChatRoom {
         let (used, reset) = Reading::week_now(w, now, &rows)?;
         let (l, until, room) = Self::room(used, now, reset, &w.tz);
         let when = Self::until_words(w, until, now);
-        let rule = if room < 0.05 {
-            "Start no agent the maintainer did not ask for."
-        } else {
-            "Start agents only within it."
-        };
-        Some(format!(
-            "Week used {used:.1} %, line {:.1} % now and {:.1} % a day to {}, room {room:.1} % until {when} for everything. {rule}",
-            l.y0,
-            l.per_day(),
-            w.said(reset, "%A %H:%M"),
+        Some(Self::room_words(
+            used,
+            &l,
+            room,
+            &when,
+            &w.said(reset, "%A %H:%M"),
         ))
+    }
+
+    pub fn room_words(used: f64, line: &Line, room: f64, when: &str, reset: &str) -> String {
+        let rule = if room < 0.05 {
+            "no room: start only agents the maintainer asked for."
+        } else {
+            "start agents only within room."
+        };
+        format!(
+            "week: used {used:.1} %, line {:.1} % now +{:.1} %/day to {reset}, room {room:.1} % until {when} (all work). {rule}",
+            line.y0,
+            line.per_day(),
+        )
     }
 
     fn output(note: &str, agy: bool) -> String {

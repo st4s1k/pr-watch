@@ -10,6 +10,8 @@ How the lists were made. A fresh Sonnet session expanded each note back to plain
 
 How tokens were counted. `claude -p` on Sonnet read the file and replied "ok". The count is its input tokens, minus the same run with an empty file (7394 tokens on 2026-12-10). The item gave 2783 for that base on 2026-12-09. The base differs here because the project settings load more.
 
+All 11 files: rules from 409 to 421, tokens from 16571 to 15999 (3.5 % less). The rule counts are lines of the expanded lists, so one table row can hold several. The cut is small because these notes were already short. The new batching rules add words.
+
 ## Files
 
 ### dev/runner/charter.md

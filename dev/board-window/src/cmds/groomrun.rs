@@ -115,7 +115,9 @@ part's Queued: line. \
 An item whose code a queued spec's later step rewrites anyway is left as it is, never dropped. \
 A queued app item that names a loose file for new code (new code goes in bin/<feature>/), or asks to raise \
 tests/architecture.json, is rewritten to follow the rule (groom words). \
-An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item."
+An item is about 10 lines: what you'll see first, then the smallest build; an XL is split into parts, each its own item. \
+A merged or rewritten item body is programmer shorthand, its title plain English, its sections and every why kept \
+(DECISIONS \"Text that only sessions read is written in programmer shorthand\")."
     )
 }
 

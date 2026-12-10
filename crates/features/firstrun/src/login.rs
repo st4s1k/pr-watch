@@ -19,32 +19,21 @@ const PTY_ROWS: u16 = 24;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Target {
-    Gh(String),
     Claude,
     Agy,
 }
 
 impl Target {
-    pub fn parse(raw: &str, default_host: &str) -> Option<Target> {
-        let raw = raw.trim();
-        if raw == "claude" {
-            return Some(Target::Claude);
+    pub fn parse(raw: &str) -> Option<Target> {
+        match raw.trim() {
+            "claude" => Some(Target::Claude),
+            "agy" => Some(Target::Agy),
+            _ => None,
         }
-        if raw == "agy" {
-            return Some(Target::Agy);
-        }
-        if raw == "gh" {
-            return Some(Target::Gh(default_host.to_string()));
-        }
-        raw.strip_prefix("gh:")
-            .map(str::trim)
-            .filter(|host| !host.is_empty())
-            .map(|host| Target::Gh(host.to_string()))
     }
 
     pub fn key(&self) -> String {
         match self {
-            Target::Gh(host) => format!("gh:{host}"),
             Target::Claude => "claude".to_string(),
             Target::Agy => "agy".to_string(),
         }
@@ -52,7 +41,6 @@ impl Target {
 
     fn program(&self) -> &'static str {
         match self {
-            Target::Gh(_) => "gh",
             Target::Claude => Cli::Claude.word(),
             Target::Agy => Cli::Agy.word(),
         }
@@ -70,7 +58,6 @@ enum Outcome {
 
 #[derive(Default)]
 struct Inner {
-    code: Option<String>,
     link: Option<String>,
     asks_code: bool,
     asks_enter: bool,
@@ -130,20 +117,6 @@ fn strip_ansi(raw: &str) -> String {
         }
     }
     out
-}
-
-fn code_in(line: &str) -> Option<String> {
-    let rest = line.split("one-time code:").nth(1)?.trim();
-    let code: String = rest.chars().take(9).collect();
-    let (left, right) = code.split_once('-')?;
-    let fits = |part: &str| part.len() == 4 && part.chars().all(|c| c.is_ascii_alphanumeric());
-    (fits(left) && fits(right)).then_some(code)
-}
-
-fn link_in(line: &str) -> Option<String> {
-    let at = line.find("http")?;
-    let word = line[at..].split_whitespace().next()?;
-    word.contains("/login/device").then(|| word.to_string())
 }
 
 fn trim_url_word(word: &str) -> Option<String> {
@@ -244,22 +217,8 @@ fn observe_screen(lines: &[String], now: &mut Inner) {
         .collect();
 }
 
-fn observe_fragment(target: &Target, fragment: &str, now: &mut Inner, writer: &SharedWriter) {
+fn observe_fragment(target: &Target, fragment: &str, now: &mut Inner) {
     match target {
-        Target::Gh(_) => {
-            if let Some(link) = link_in(fragment) {
-                now.link = Some(link);
-            }
-            if now.code.is_none() {
-                if let Some(code) = code_in(fragment) {
-                    now.code = Some(code);
-                    let mut pipe = held(writer);
-                    if let Some(pipe) = pipe.as_mut() {
-                        let _ = pipe.write_all(b"\n").and_then(|()| pipe.flush());
-                    }
-                }
-            }
-        }
         Target::Claude => {
             if let Some(url) = extract_url(fragment) {
                 now.link = Some(url);
@@ -297,7 +256,6 @@ fn read_stream(
     target: Target,
     mut from: impl Read + Send + 'static,
     inner: Arc<Mutex<Inner>>,
-    writer: SharedWriter,
 ) -> thread::JoinHandle<()> {
     thread::spawn(move || {
         let mut buf = [0u8; 2048];
@@ -315,11 +273,11 @@ fn read_stream(
                         if !line.is_empty() {
                             now.said.push(line.chars().take(200).collect());
                         }
-                        observe_fragment(&target, &line, &mut now, &writer);
+                        observe_fragment(&target, &line, &mut now);
                     }
                     if !pending.trim().is_empty() {
                         let mut now = held(&inner);
-                        observe_fragment(&target, &pending, &mut now, &writer);
+                        observe_fragment(&target, &pending, &mut now);
                     }
                 }
             }
@@ -328,34 +286,13 @@ fn read_stream(
         if !rest.is_empty() {
             let mut now = held(&inner);
             now.said.push(rest.chars().take(200).collect());
-            observe_fragment(&target, rest, &mut now, &writer);
+            observe_fragment(&target, rest, &mut now);
         }
     })
 }
 
 fn spawn_child(programs: &dyn Programs, target: &Target) -> Result<Child, Error> {
     match target {
-        Target::Gh(host) => {
-            programs.find("gh").ok_or(Error::NoGh)?;
-            let args = vec![
-                "auth".into(),
-                "login".into(),
-                "--hostname".into(),
-                host.clone(),
-                "--web".into(),
-                "--git-protocol".into(),
-                "https".into(),
-                "--scopes".into(),
-                "repo,read:org".into(),
-            ];
-            let env = vec![
-                ("GH_HOST".into(), host.clone()),
-                ("GH_PROMPT_DISABLED".into(), "1".into()),
-            ];
-            programs
-                .spawn_piped("gh", &args, &env)
-                .map_err(Error::GhRun)
-        }
         Target::Claude => {
             let command = Cli::Claude.sign_in_command();
             let program = command[0];
@@ -530,12 +467,14 @@ impl CliLogin {
             .map(|s| Box::new(s) as Box<dyn Write + Send>);
         let writer: SharedWriter = Arc::new(Mutex::new(stdin_box));
         let readers: Vec<_> = [
-            child.stdout.take().map(|out| {
-                read_stream(target.clone(), out, Arc::clone(&inner), Arc::clone(&writer))
-            }),
-            child.stderr.take().map(|err| {
-                read_stream(target.clone(), err, Arc::clone(&inner), Arc::clone(&writer))
-            }),
+            child
+                .stdout
+                .take()
+                .map(|out| read_stream(target.clone(), out, Arc::clone(&inner))),
+            child
+                .stderr
+                .take()
+                .map(|err| read_stream(target.clone(), err, Arc::clone(&inner))),
         ]
         .into_iter()
         .flatten()
@@ -588,13 +527,6 @@ impl CliLogin {
         &self.target
     }
 
-    pub fn host(&self) -> &str {
-        match &self.target {
-            Target::Gh(host) => host,
-            Target::Claude | Target::Agy => "",
-        }
-    }
-
     pub fn send_code(&self, code: &str) -> Result<(), Error> {
         let trimmed = code.trim();
         let line_end = if self.is_pty { "\r" } else { "\n" };
@@ -639,14 +571,9 @@ impl CliLogin {
 
     pub fn state(&self) -> Value {
         let now = held(&self.inner);
-        let fallback_link = match &self.target {
-            Target::Gh(host) => format!("https://{host}/login/device"),
-            Target::Claude | Target::Agy => String::new(),
-        };
         json!({
             "target": self.target.key(),
-            "code": now.code,
-            "link": now.link.clone().unwrap_or(fallback_link),
+            "link": now.link.clone().unwrap_or_default(),
             "asksCode": now.asks_code,
             "asksEnter": now.asks_enter,
             "done": now.outcome != Outcome::Running,

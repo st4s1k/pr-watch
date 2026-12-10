@@ -603,8 +603,11 @@ impl Prw for Served {
         self.post("/api/settings/set", json!({"key": key, "value": value}))
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        self.post("/api/settings/github/sign-in", json!({}))
+    fn save_github_token(&self, host: String, token: String) -> Receiver<Result<String, String>> {
+        self.post(
+            "/api/settings/github/token",
+            json!({"host": host, "token": token}),
+        )
     }
 
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {

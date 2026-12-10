@@ -52,7 +52,7 @@ impl Ask<'_> {
         account: Result<&dyn GitHost, &str>,
     ) -> Result<Vec<String>, Vec<String>> {
         let me = github::login_of(account, self.host)
-            .map_err(|why| vec![format!("gh is not signed in to {} ({why})", self.host)])?;
+            .map_err(|why| vec![format!("not signed in to {} ({why})", self.host)])?;
         let old = ConfigFile::of(state_dir)
             .read_raw()
             .map_err(|why| vec![why.to_string()])?;

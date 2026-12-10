@@ -61,7 +61,7 @@ impl Item {
             Item {
                 key: "login",
                 state: State::Ok,
-                text: format!("gh is signed in to {host}"),
+                text: format!("Signed in to {host}"),
                 fix: None,
                 host: Some(host.to_string()),
             }
@@ -69,7 +69,7 @@ impl Item {
             Item {
                 key: "login",
                 state: State::Missing,
-                text: format!("gh is not signed in to {host}"),
+                text: format!("Not signed in to {host}"),
                 fix: None,
                 host: Some(host.to_string()),
             }
@@ -219,7 +219,6 @@ impl<'a> Check<'a> {
             missing |= item.state == State::Missing;
             let _ = writeln!(out, "  {word:<9} {}", item.text);
             let fix = item.fix.as_ref().map(Fix::text).or_else(|| match item.key {
-                "login" => Some("gh auth login --web".into()),
                 "config" => Some("prw install".into()),
                 "skills" => Some("prw install --skills".into()),
                 _ => None,

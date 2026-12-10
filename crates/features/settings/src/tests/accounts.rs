@@ -4,13 +4,20 @@ use std::os::unix::fs::PermissionsExt;
 
 use prw_core::cli::providers::Providers;
 use prw_core::githost::MockGitHost;
-use prw_core::githost::Unread;
-use prw_core::reach::Reach;
+use prw_core::programs::MockPrograms;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::Accounts;
+
+fn programs() -> MockPrograms {
+    let mut programs = MockPrograms::new();
+    programs
+        .expect_mac_name()
+        .returning(|| "Ann's Mac".to_string());
+    programs
+}
 
 #[test]
 fn github_lists_one_row_per_repo_host() {
@@ -38,32 +45,20 @@ fn github_lists_one_row_per_repo_host() {
     .unwrap();
 
     let mut account = MockGitHost::new();
-    account.expect_login().returning(|host| match host {
-        "ghe.acme.test" => Ok("work-octo".parse().unwrap()),
-        "github.com" => Err(Unread {
-            why: "not logged in".into(),
-            reach: Reach::Answered,
-        }),
-        other => Err(Unread {
-            why: format!("unexpected {other}"),
-            reach: Reach::Answered,
-        }),
+    account.expect_quick_login().returning(|host| match host {
+        "ghe.acme.test" => Ok(Some("work-octo".parse().unwrap())),
+        _ => Ok(None),
     });
+    account
+        .expect_token_page()
+        .returning(|host, note| format!("https://{host}/tokens?note={note}"));
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
     board.expect_signed_in().returning(|| false);
 
-    let sign_ins = BTreeMap::from([
-        (
-            "gh:ghe.acme.test".to_string(),
-            json!({"target": "gh:ghe.acme.test", "done": true, "ok": false, "error": "stale"}),
-        ),
-        (
-            "gh:github.com".to_string(),
-            json!({"target": "gh:github.com", "code": "ABCD-1234"}),
-        ),
-    ]);
-    let answered = Accounts::of(&state_dir, None, Ok(&account), &board).answer(&sign_ins);
+    let sign_ins = BTreeMap::new();
+    let answered =
+        Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
 
     match prev_path {
         Some(v) => std::env::set_var("PATH", v),
@@ -83,14 +78,14 @@ fn github_lists_one_row_per_repo_host() {
                 "signedIn": "work-octo",
                 "answered": true,
                 "why": "",
-                "signIn": null
+                "tokenPage": "https://ghe.acme.test/tokens?note=Ann's Mac"
             },
             {
                 "host": "github.com",
                 "signedIn": "",
                 "answered": true,
-                "why": "not logged in",
-                "signIn": {"target": "gh:github.com", "code": "ABCD-1234"}
+                "why": "Not signed in",
+                "tokenPage": "https://github.com/tokens?note=Ann's Mac"
             }
         ])
     );
@@ -125,15 +120,17 @@ fn accounts_caches_claude_account_label_across_polls() {
     fs::write(state_dir.config(), "{}").unwrap();
     let mut account = MockGitHost::new();
     account
-        .expect_login()
-        .returning(|_| Ok("octo".parse().unwrap()));
+        .expect_quick_login()
+        .returning(|_| Ok(Some("octo".parse().unwrap())));
+    account.expect_token_page().returning(|_, _| String::new());
     let mut board = MockTicketBoard::new();
     board.expect_login_info().returning(Default::default);
     board.expect_signed_in().returning(|| false);
 
     let sign_ins = BTreeMap::new();
-    let first = Accounts::of(&state_dir, None, Ok(&account), &board).answer(&sign_ins);
-    let second = Accounts::of(&state_dir, None, Ok(&account), &board).answer(&sign_ins);
+    let first = Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
+    let second =
+        Accounts::of(&state_dir, None, Ok(&account), &programs(), &board).answer(&sign_ins);
     let runs = fs::read_to_string(&count_file).unwrap().lines().count();
 
     match prev_path {

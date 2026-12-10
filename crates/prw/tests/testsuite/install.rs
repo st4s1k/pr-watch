@@ -11,16 +11,17 @@ use testkit::{Run, Sandbox};
 
 fn signed_in() -> String {
     json!({"answers": [
-        {"args": ["auth", "status"], "stdout": "Logged in"},
         {"args": ["api", "user"], "stdout": "octo\n"},
         {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"acme/api\"}"},
+    ], "http": [
+        {"call": "GET user", "body": {"login": "octo"}},
     ]})
     .to_string()
 }
 
 fn signed_out() -> String {
-    json!({"answers": [
-        {"args": ["auth", "status"], "stderr": "You are not logged in", "code": 1},
+    json!({"answers": [], "http": [
+        {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
     ]})
     .to_string()
 }
@@ -302,7 +303,7 @@ fn the_check_names_what_is_missing_and_changes_nothing() {
         "OK",
         "git",
         "MISSING",
-        "gh is not signed in to github.com",
+        "Not signed in to github.com",
         "config.json",
         "optional",
         "Claude Code",
@@ -320,11 +321,7 @@ fn the_check_names_what_is_missing_and_changes_nothing() {
     assert_eq!(ready.prw(&["install", "--repo", "acme/api"]).code, 0);
     let ok = ready.prw(&["install", "--check"]);
     assert_eq!(ok.code, 0, "{}", ok.out);
-    assert!(
-        ok.out.contains("gh is signed in to github.com"),
-        "{}",
-        ok.out
-    );
+    assert!(ok.out.contains("Signed in to github.com"), "{}", ok.out);
 }
 
 fn a_dry_run_writes_nothing() {

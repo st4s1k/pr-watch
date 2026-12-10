@@ -34,7 +34,7 @@ fn signed_in() -> MockGitHost {
 }
 
 #[test]
-fn an_empty_login_says_gh_is_not_logged_in() {
+fn an_empty_login_says_the_host_is_not_signed_in() {
     let mut account = MockGitHost::new();
     account.expect_quick_login().returning(|_| Ok(None));
     account
@@ -43,10 +43,7 @@ fn an_empty_login_says_gh_is_not_logged_in() {
 
     assert_eq!(
         problems("empty", ORDERS, &account),
-        [problem(
-            "login:github.com",
-            "gh is not logged in on github.com"
-        )]
+        [problem("login:github.com", "Not signed in on github.com")]
     );
 }
 
@@ -74,7 +71,7 @@ fn a_refused_login_says_why_on_one_line_and_reads_no_repo() {
         problems("refused", ORDERS, &account),
         [problem(
             "login:github.com",
-            "gh cannot sign in on github.com: HTTP 401: Bad credentials"
+            "GitHub refused the token on github.com: HTTP 401: Bad credentials"
         )]
     );
 }
@@ -102,9 +99,6 @@ fn with_no_repos_github_com_is_checked() {
 
     assert_eq!(
         problems("norepos", "[]", &account),
-        [problem(
-            "login:github.com",
-            "gh is not logged in on github.com"
-        )]
+        [problem("login:github.com", "Not signed in on github.com")]
     );
 }

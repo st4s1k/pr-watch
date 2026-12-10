@@ -143,12 +143,17 @@ impl SettingsScenes {
             )
             .after(&[Target::label("AI provider")])
             .sends("POST /api/settings/sign-in/cancel"),
+            Scene::of("Settings › Save, GitHub token", Pane::Settings, Worlds::prs)
+                .typing("Token", "ghp_test")
+                .pressing(Target::label("Save"))
+                .sends("POST /api/settings/github/token"),
             Scene::of(
-                "Settings › Copy code",
+                "Settings › Create a token ↗, GitHub",
                 Pane::Settings,
-                Worlds::github_device_code,
+                Worlds::prs,
             )
-            .shows("Copied"),
+            .pressing(Target::label("Create a token ↗"))
+            .opens("https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20Mac"),
             Scene::of("Settings › Checking", Pane::Settings, Worlds::prs).shows("Check PRs every"),
             Scene::of("Settings › Groups ›", Pane::Settings, Worlds::prs)
                 .after(&[Target::label("Automation"), Target::last("Advanced")])
@@ -169,12 +174,6 @@ impl SettingsScenes {
                 .pressing(Target::label("Uninstall PR Watch"))
                 .asks(Target::last("Uninstall"))
                 .sends("POST /api/setup/uninstall"),
-            Scene::of(
-                "Settings › Sign in",
-                Pane::Settings,
-                Worlds::github_signed_out,
-            )
-            .sends("POST /api/settings/github/sign-in"),
             Scene::of(
                 "Settings › Check GitHub access",
                 Pane::Settings,
@@ -223,8 +222,21 @@ impl SettingsScenes {
                 Worlds::welcome_no_provider,
             )
             .shows("Review skills"),
-            Scene::of("Welcome › Sign in…", Pane::Welcome, Worlds::welcome_sign_in)
-                .sends("POST /api/settings/github/sign-in"),
+            Scene::of(
+                "Welcome › Save, GitHub token",
+                Pane::Welcome,
+                Worlds::welcome_github_token,
+            )
+            .typing("Token", "ghp_test")
+            .pressing(Target::label("Save"))
+            .sends("POST /api/settings/github/token"),
+            Scene::of(
+                "Welcome › Create a token ↗, GitHub",
+                Pane::Welcome,
+                Worlds::welcome_github_token,
+            )
+            .pressing(Target::label("Create a token ↗"))
+            .opens("https://github.com/settings/tokens/new"),
         ]
     }
 }

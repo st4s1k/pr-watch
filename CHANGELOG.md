@@ -11,6 +11,17 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Settings › GitHub signs in with a token you paste
+
+- **Added** Settings › GitHub has a Token field, a Save button and the link "Create a token ↗" for each host. The link opens
+  GitHub's new-token page with `repo`, `read:org` and `workflow` ticked and your Mac's name as the note. Save asks
+  GitHub who the token is at once. A good token shows your login. A refused token shows one red line and saves nothing.
+  A token that lacks a scope names it. Welcome has the same field. The token sits in one Keychain item per host, never
+  in a file.
+- **Changed** The GitHub sign-in no longer runs `gh auth login`. After this release, paste one token per host in
+  Settings › GitHub. Until you do, Welcome and Health say "Not signed in". A token that GitHub refuses later turns the
+  row back to "Not signed in".
+
 ### A window frame no longer counts the wait before drawing
 
 - **Fixed** The `window.frame` budget warning no longer fires for a frame that only waited. The frame timer ran from

@@ -27,6 +27,13 @@ pub fn login_of(account: Result<&dyn GitHost, &str>, host: &str) -> Result<Strin
     asked(account, |checks| checks.login_of(host))
 }
 
+pub fn token_login_of(
+    account: Result<&dyn GitHost, &str>,
+    host: &str,
+) -> Result<Option<String>, Error> {
+    asked(account, |checks| checks.token_login_of(host))
+}
+
 pub fn readable(account: Result<&dyn GitHost, &str>, host: &str, repo: &str) -> Option<String> {
     asked(account, |checks| checks.readable(host, repo))
 }

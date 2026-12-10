@@ -93,26 +93,19 @@ impl Programs for HostPrograms {
         process::run(command, "launchctl", LAUNCHCTL_LIMIT).map(drop)
     }
 
-    fn gh_login(&self, host: &str) -> io::Result<Child> {
-        let gh = find("gh").ok_or(io::ErrorKind::NotFound)?;
-        Command::new(gh)
-            .args([
-                "auth",
-                "login",
-                "--hostname",
-                host,
-                "--web",
-                "--git-protocol",
-                "https",
-                "--scopes",
-                "repo,read:org",
-            ])
-            .env("GH_HOST", host)
-            .env("GH_PROMPT_DISABLED", "1")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
+    fn mac_name(&self) -> String {
+        let named = Command::new("/usr/sbin/scutil")
+            .args(["--get", "ComputerName"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string());
+        named
+            .filter(|name| !name.is_empty())
+            .or_else(|| std::env::var("COMPUTERNAME").ok())
+            .unwrap_or_else(|| "this Mac".to_string())
     }
 
     fn spawn_piped(

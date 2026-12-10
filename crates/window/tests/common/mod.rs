@@ -300,10 +300,6 @@ impl Prw for Jira {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         mpsc::channel().1
     }

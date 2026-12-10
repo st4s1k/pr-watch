@@ -150,7 +150,7 @@ fn the_chat_room_speaks_only_in_the_dev_chat() {
         .as_str()
         .unwrap();
     assert!(
-        note.starts_with("Week used 47.0 %") && note.contains("room "),
+        note.starts_with("week: used 47.0 %") && note.contains("room "),
         "{note}"
     );
     assert_eq!(w.prw(&["run", "chat-room"], &worker), "");

@@ -186,17 +186,16 @@ pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
     blocks.join("\n\n")
 }
 
-const RESUME_WORDS: &str = "The maintainer ran /clear, or /settle did; the settle mod sends \"resume\" in a moment. This chat's \
-crons outlive /clear (CronList shows them): what they check needs no checking again now. Answer in a few short lines, \
-then go on.";
+const RESUME_WORDS: &str = "/clear ran (maintainer or /settle); settle mod sends \"resume\" soon. this chat's crons outlive /clear (CronList): \
+what they watch needs no recheck now. reply: few short lines, then go on.";
 
 pub fn mode_line(mode: &str, topics: &Path) -> String {
     let topics = topics.display();
-    format!("Dev mode is {mode}. Its notes go in {topics}/away.md. A blocker becomes a topic in {topics}/, raised when the mode goes back to normal: no quiz, no push.")
+    format!("Dev mode: {mode}. notes → {topics}/away.md. blocker → new topic in {topics}/, raised when mode back to normal; no quiz, no push.")
 }
 
 const RECAP_LINE: &str =
-    "Dev mode is back to normal: recap the away notes in `~/.pr-watch-dev/topics/away.md`.";
+    "Dev mode: back to normal → recap away notes in `~/.pr-watch-dev/topics/away.md`.";
 
 pub(crate) fn mode_note(now: Option<&str>, told: Option<&str>, topics: &Path) -> Option<String> {
     match (now, told) {
@@ -220,7 +219,7 @@ pub fn context(
     }
     if !handover.trim().is_empty() {
         parts.push(format!(
-            "The hand-over of /settle (answer the maintainer's message in it first):\n\n{handover}"
+            "/settle hand-over (answer maintainer's msg in it first):\n\n{handover}"
         ));
     }
     parts.push(format!("Open topics:\n{}", list(topics)));

@@ -5,7 +5,7 @@ use std::path::Path;
 
 pub const HANDOVER_SESSION: &str = "pr-watch-dev-handover";
 pub const DEFAULT_PROMPT: &str =
-    "Read ~/.pr-watch-dev/topics/handover-agy.md, then continue from its first open step.";
+    "read ~/.pr-watch-dev/topics/handover-agy.md, then continue the open topics.";
 
 #[derive(Clone, Copy)]
 pub struct Room {

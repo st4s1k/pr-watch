@@ -19,7 +19,7 @@ fn the_room_is_the_line_s_climb_to_the_next_seven() {
     let (per_day, room) = (53.0 / 113.0 * 24.0, 53.0 * 17.0 / 113.0);
     assert_eq!(
         said.as_deref(),
-        Some(format!("Week used 47.0 %, line 47.0 % now and {per_day:.1} % a day to Monday 07:00, room {room:.1} % until tomorrow 07:00 for everything. Start agents only within it.").as_str())
+        Some(format!("week: used 47.0 %, line 47.0 % now +{per_day:.1} %/day to Monday 07:00, room {room:.1} % until tomorrow 07:00 (all work). start agents only within room.").as_str())
     );
 }
 
@@ -30,7 +30,7 @@ fn a_full_week_has_no_room() {
     let said = ChatRoom::words(&c.world(|| Ok(Value::Null)), now()).unwrap();
     assert!(
         said.contains("room 0.0 % until tomorrow 07:00")
-            && said.ends_with(" Start no agent the maintainer did not ask for."),
+            && said.ends_with(" no room: start only agents the maintainer asked for."),
         "{said}"
     );
 }
@@ -95,8 +95,8 @@ mod hook {
     }
 }
 
-const MODE_WORDS: &str = "Dev mode is away.";
-const RECAP_WORDS: &str = "Dev mode is back to normal: recap the away notes";
+const MODE_WORDS: &str = "Dev mode: away.";
+const RECAP_WORDS: &str = "Dev mode: back to normal → recap away notes";
 
 #[test]
 fn every_prompt_while_away_carries_the_mode_line() {

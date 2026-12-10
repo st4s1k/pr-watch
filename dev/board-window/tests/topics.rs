@@ -173,12 +173,12 @@ fn clear_in_an_away_mode_names_the_mode_its_notes_file_and_no_quiz() {
             .find(|l| l.contains("Dev mode"))
             .unwrap_or_else(|| panic!("{mode}: {text}"));
         assert!(
-            line.contains(&format!("Dev mode is {mode}"))
+            line.contains(&format!("Dev mode: {mode}"))
                 && line.contains(&format!("{}/topics/away.md", w.tools().display())),
             "{line}"
         );
         assert!(
-            line.contains("blocker becomes a topic")
+            line.contains("blocker → new topic")
                 && line.contains("no quiz")
                 && line.contains("no push"),
             "{line}"

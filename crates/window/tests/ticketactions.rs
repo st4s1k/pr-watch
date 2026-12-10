@@ -182,6 +182,33 @@ fn each_button_does_what_its_words_say() {
 }
 
 #[test]
+fn stuck_row_opens_in_jira_instead_of_moving() {
+    let mut row = row_in(&actions_world(), "API-206").clone();
+    let jira = row.jira.as_mut().expect("API-206 has a jira line");
+    jira.stuck = true;
+    jira.href = "https://jira.example/browse/API-206".into();
+    let actions = RowActions::of(&row, "1.0");
+    let open = actions
+        .iter()
+        .find(|action| action.label == "Open in Jira")
+        .expect("stuck row has Open in Jira");
+    assert_eq!(open.weight, Weight::Main);
+    assert_eq!(
+        open.does(),
+        Does::Open("https://jira.example/browse/API-206".into())
+    );
+    assert!(
+        actions.iter().all(|action| action.label != "Move"),
+        "stuck row has no Move button"
+    );
+    let not_now = actions
+        .iter()
+        .find(|action| action.label == "Not now")
+        .expect("stuck row keeps Not now");
+    assert_eq!(not_now.weight, Weight::Word);
+}
+
+#[test]
 fn a_failed_move_has_a_line_of_its_own_under_the_row() {
     let high = |tickets: Tickets, name: &str| {
         let (harness, _, _) = window_on(name, tickets);

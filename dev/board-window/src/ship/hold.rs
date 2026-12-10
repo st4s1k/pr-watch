@@ -191,7 +191,7 @@ impl Slot {
             },
             sleep: &|seconds| std::thread::sleep(std::time::Duration::from_secs(seconds)),
             say: &|line| println!("{line}"),
-            ahead: false,
+            ahead: true,
         };
         Slot(w.hold_any(
             &crate::ship::cargo::Cargo::slots_beside(first),

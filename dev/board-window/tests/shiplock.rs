@@ -392,3 +392,26 @@ fn the_ship_lock_holder_takes_the_next_free_slot_first() {
     assert_eq!(taken, slots[1]);
     assert!(earlier.exists());
 }
+
+#[test]
+fn a_ship_that_joins_after_a_hand_check_waits_behind_it() {
+    let slots = slots_at("hand-first");
+    held(&slots[0], "41", "the bug runner: cargo tests");
+    held(&slots[1], "42", "the tests runner: release suite");
+    let line = line_of(&slots[0]);
+    fs::create_dir_all(&line).unwrap();
+    let hand = line.join(ticket(0, 1, "50"));
+    fs::write(&hand, "").unwrap();
+    let ends = |n| {
+        if n == 2 {
+            fs::remove_dir_all(&slots[1]).unwrap();
+        }
+        if n == 4 {
+            assert!(!slots[1].exists(), "a later ship took the slot first");
+            fs::remove_file(&hand).unwrap();
+        }
+        assert!(n < 8, "the ship never got a slot");
+    };
+    let (taken, _, _) = take_slot(&slots, &["41", "42", "50"], true, &ends);
+    assert_eq!(taken, slots[1]);
+}

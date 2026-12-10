@@ -229,6 +229,32 @@ fn resolve_closes_a_thread_you_began_once() {
 }
 
 #[test]
+fn reply_posts_the_file_into_the_thread_once() {
+    let mut w = World::new();
+    let file = std::env::temp_dir().join(format!("prw-reply-{}.md", std::process::id()));
+    std::fs::write(&file, "Fixed in the next push.\n").unwrap();
+    w.writes
+        .expect_reply()
+        .withf(|_, number, thread, body| {
+            *number == prw_types::PrNumber::new(301)
+                && thread == "t-3"
+                && body == "Fixed in the next push."
+        })
+        .times(1)
+        .returning(|_, _, _, _| Wrote::Done(String::new()));
+    let said = w.run(|words, _| words.reply(&repo(), &pr(), "t-3", file.to_str().unwrap()));
+    std::fs::remove_file(&file).unwrap();
+    assert_eq!(said.unwrap(), "t-3: replied\n");
+}
+
+#[test]
+fn reply_refuses_a_file_that_is_not_there() {
+    let mut w = World::new();
+    let said = w.run(|words, _| words.reply(&repo(), &pr(), "t-3", "/nowhere/reply.md"));
+    assert!(said.unwrap_err().line.contains("cannot be read"));
+}
+
+#[test]
 fn hide_folds_the_review_away_once() {
     let mut w = World::new();
     w.writes

@@ -376,6 +376,19 @@ impl<'a> SessionWords<'a> {
         }
     }
 
+    pub fn reply(&self, repo: &Repo, pr: &PrKey, thread: &str, file: &str) -> Said {
+        let text = Self::file_text(file)?;
+        if text.trim().is_empty() {
+            return Err(usage(format!("{file} is empty: a reply needs words")));
+        }
+        Self::gh(
+            self.writes
+                .reply(repo, pr.number(), thread, text.trim())
+                .landed()
+                .map(|_| format!("{thread}: replied\n")),
+        )
+    }
+
     pub fn hide(&self, repo: &Repo, pr: &PrKey, review: &str) -> Said {
         Self::gh(
             self.writes

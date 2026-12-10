@@ -17,3 +17,5 @@ release that github.com lacked, the unfinished draft of v1.358.6, is a draft the
 
 Why: on 2026-11-17 the maintainer asked to move everything there, the releases and the app's updates too. That evening
 the company host did not answer from this Mac from 21:52, and every runner stalled on its fetch and its lock read.
+
+Then (2026-12-11): `github.com/st4s1k/pr-watch` goes public as soon as its history is scrubbed, so app updates need no `github.com` token. The old private copy moves to a private archive, and the scrubbed `main` history and tags go to a fresh public `st4s1k/pr-watch`. Every commit's author and committer move to the personal `st4s1k` account. The `queue` branch moves to its own private repo, and stale cloud branches go. Donations, Windows CI and the new app name stay separate. Why: the maintainer, 2026-12-11, "rush the item we put off for later, to open-source the project and clean up the git history thoroughly", and answered [opensource-1], [opensource-2], [opensource-3] with the recommended picks.

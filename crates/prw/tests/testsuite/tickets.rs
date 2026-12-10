@@ -4451,8 +4451,7 @@ mod tickets_my_session {
             ticket("PRJ-3", "A teammate has orders"),
         ]);
         let refs = |names: &[&str]| {
-            json!({"data": {"repository": {"refs": {"nodes": names.iter().map(|name| json!({"name": name})).collect::<Vec<_>>(),
-            "pageInfo": {"hasNextPage": false, "endCursor": null}}}}})
+            json!({"data": {"repository": {"k0": {"nodes": names.iter().map(|name| json!({"name": name})).collect::<Vec<_>>()}}}})
         .to_string()
         };
         let by_ana = (40, node(40, "ana", "PRJ-3 Do the thing", &json!({})));

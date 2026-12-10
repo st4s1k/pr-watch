@@ -1242,3 +1242,21 @@ fn a_check_a_passed_limit_and_waiting_findings_leave_stopped_alone() {
     ));
     assert!(!Pr::Stopped.needs_your_call());
 }
+
+#[test]
+fn the_second_sighting_moves_the_pr() {
+    let behind = |last_fact| Picture {
+        main_diff: MainDiff {
+            behind_main: true,
+            ..mine().main_diff
+        },
+        last_fact,
+        ..mine()
+    };
+    let first = behind(None);
+    assert!(Pr::InReview.awaits_second_check(&first));
+    assert_eq!(Pr::InReview.moved_by(&first), None);
+    let second = behind(Some(Fact::Behind));
+    assert!(!Pr::InReview.awaits_second_check(&second));
+    assert_eq!(Pr::InReview.moved_by(&second), Some(Pr::BehindMain));
+}

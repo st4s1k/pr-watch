@@ -16,6 +16,7 @@ pub struct Outcome {
     pub said: String,
     pub paused: Option<Place>,
     pub ok: bool,
+    pub again: bool,
 }
 
 impl Outcome {
@@ -24,6 +25,7 @@ impl Outcome {
             said,
             paused: None,
             ok: false,
+            again: false,
         }
     }
 
@@ -47,6 +49,7 @@ impl Outcome {
                 said: place.text(),
                 paused: Some(place),
                 ok: false,
+                again: false,
             };
         }
         let span = tracing::info_span!(target: "spans", "check.round", ok = tracing::field::Empty)
@@ -79,6 +82,7 @@ impl Outcome {
                 }
                 prw_errors::Record::recovered_unnamed(state_dir, "watcher");
                 prw_errors::Record::announce_recovered(state_dir);
+                let again = report.again();
                 let found = events::of(&report);
                 let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);
                 teller.events(&found);
@@ -102,6 +106,7 @@ impl Outcome {
                     said,
                     paused: None,
                     ok,
+                    again,
                 }
             }
         };

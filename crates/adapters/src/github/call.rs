@@ -5,6 +5,7 @@ use serde_json::Value;
 pub(super) struct Call {
     pub method: &'static str,
     pub path: String,
+    pub headers: Vec<(&'static str, String)>,
     pub json: Option<Value>,
     pub limit: Duration,
 }
@@ -14,6 +15,7 @@ impl Call {
         Call {
             method: "GET",
             path: path.into(),
+            headers: Vec::new(),
             json: None,
             limit,
         }
@@ -25,5 +27,10 @@ impl Call {
             json: Some(json),
             ..Call::get(path, limit)
         }
+    }
+
+    pub fn header(mut self, name: &'static str, value: impl Into<String>) -> Call {
+        self.headers.push((name, value.into()));
+        self
     }
 }

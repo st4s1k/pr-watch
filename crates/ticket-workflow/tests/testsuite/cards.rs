@@ -606,7 +606,7 @@ mod cards_mine_state {
 mod cards_pills {
     use crate::common;
 
-    use common::ghworld::{answer, base_tip, node, open_prs, open_prs_with};
+    use common::ghworld::{base_tip, node, open_prs, open_prs_with};
     use common::server::Server;
     use common::ticketworld::T0;
     use common::PRW;
@@ -711,14 +711,10 @@ mod cards_pills {
     fn a_card_has_its_ticket_from_the_description_what_it_lacks_of_main_and_the_checks_it_never_ran(
     ) {
         let compare = |head: &str, behind: u32| {
-            answer(
-                &[
-                    "api",
-                    &format!("repos/acme/orders/compare/aaaa1111234...{head}?per_page=1"),
-                ],
-                &[],
-                &json!({"behind": behind, "base": "abcdef1234"}).to_string(),
-            )
+            json!({
+                "call": format!("GET repos/acme/orders/compare/aaaa1111234...{head}?per_page=1"),
+                "body": {"behind_by": behind, "merge_base_commit": {"sha": "abcdef1234"}}
+            })
         };
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
@@ -1172,9 +1168,10 @@ mod cards_rounds {
         let prs = [(301, node(301, "ann", "Fix a thing", &json!({})))];
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
+            common::ghworld::open_list("acme/orders", &[301]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#),
+            json!({"call": format!("GET {REVIEWS}/9001"), "body": {"state": "CHANGES_REQUESTED"}}),
+            common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
             answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),

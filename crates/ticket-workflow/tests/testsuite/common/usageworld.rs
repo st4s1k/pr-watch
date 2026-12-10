@@ -4,7 +4,7 @@ use std::time::{Duration, SystemTime};
 
 use serde_json::{json, Value};
 
-use super::ghworld::{answer, node, world_for};
+use super::ghworld::{answer, node, open_list, user, world_for};
 use super::server::Server;
 use super::{tag_env, World};
 
@@ -22,9 +22,9 @@ pub fn world(w: &World) {
     );
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders"], &[], "{\"n\": \"acme/orders\"}"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n"),
+            user("me"),
+            open_list("acme/orders", &[202]),
+            {"call": "GET repos/acme/orders", "body": {"full_name": "acme/orders"}},
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(202, pr)]).to_string()),
         ]})
         .to_string(),

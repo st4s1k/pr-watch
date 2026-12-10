@@ -8,7 +8,7 @@ mod chats {
         chat, get, jira_with_create, of_kind, open, open_started, serve_at, serve_with, starts,
         story, thread,
     };
-    use common::ghworld::{again, answer, pr_list};
+    use common::ghworld::{again, api, pr_list};
     use common::ticketworld::{
         check, check_with, post, say, setup, setup_with, ticket, world_of, T0,
     };
@@ -429,9 +429,9 @@ mod chats {
         w.s.world(
         &json!({"answers": [
             again(&pr_view()),
-            answer(&["pr", "diff", "169"], &[], &diff),
-            answer(&["api", "repos/acme/orders/pulls/169/comments"], &[],
+            api("GET repos/acme/orders/pulls/169/comments", &[],
                 &json!([{"path": "a.java", "line": 4, "user": {"login": "cy"}, "body": "why this?"}]).to_string()),
+            {"call": "GET repos/acme/orders/pulls/169", "has": ["accept: application/vnd.github.v3.diff"], "body": diff},
             pr_list(&json!([{"number": 170, "title": "PRJ-2122 Another", "author": {"login": "me"}, "headRefName": "f/y"}]), &[]),
         ]})
         .to_string(),
@@ -557,7 +557,7 @@ mod chats {
         w.s.world(
             &json!({"answers": [
                 again(&pr_view()),
-                answer(&["api", "repos/acme/orders/pulls/169/comments"], &[], &comments.to_string()),
+                api("GET repos/acme/orders/pulls/169/comments", &[], &comments.to_string()),
             ]})
             .to_string(),
         );
@@ -631,7 +631,7 @@ mod chats {
             .to_string(),
         );
         w.s.world(
-            &json!({"answers": [answer(&["api"], &["user/repos"], "acme/orders\ttrue\n")]})
+            &json!({"answers": [{"call": "GET user/repos", "body": [{"full_name": "acme/orders", "private": true, "archived": false}]}]})
                 .to_string(),
         );
         w

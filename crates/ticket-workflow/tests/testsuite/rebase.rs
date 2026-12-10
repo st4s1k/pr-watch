@@ -736,7 +736,7 @@ mod act_rebase_first_check {
 mod act_rebase_guards {
     use crate::common;
 
-    use common::ghworld::{answer, base_tip, mine, open_prs_with};
+    use common::ghworld::{base_tip, mine, open_prs_with};
     use common::gitworld::{git, remote, BRANCH};
     use common::PRW;
     use serde_json::json;
@@ -782,8 +782,8 @@ mod act_rebase_guards {
     fn a_skipped_rebase_says_so_on_the_card_and_is_not_tried_again_at_this_head() {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
-        let theirs = answer(
-            &["api", "repos/acme/orders/pulls/167/commits?per_page=100"],
+        let theirs = common::ghworld::api(
+            "GET repos/acme/orders/pulls/167/commits?per_page=100",
             &[],
             &json!([{"author": {"login": "me"}, "commit": {"author": {"email": "me@example.test"}}},
             {"author": {"login": "bob"}, "commit": {"author": {"email": "bob@example.test"}}}])
@@ -796,9 +796,9 @@ mod act_rebase_guards {
         assert_eq!(card["text"], "not rebased: the branch has commits by bob");
         assert!(!pushed(&s, &remote, &before));
         let reads = s
-            .gh_calls()
+            .github_seen()
             .iter()
-            .filter(|call| call.join(" ").contains("pulls/167/commits"))
+            .filter(|call| call.contains("pulls/167/commits"))
             .count();
         assert_eq!(reads, 1, "the commits were read once");
     }
@@ -1376,10 +1376,8 @@ mod act_rebase_patches {
             &s,
             &[mine(167, (&new, BRANCH, "main"), "clean")],
             vec![serde_json::json!({
-                "args": ["api", "repos/acme/billing/pulls?state=open&per_page=100"],
-                "has": [],
-                "code": 1,
-                "stderr": "dial tcp: connection refused"
+                "call": "GET repos/acme/billing/pulls?state=open&per_page=100",
+                "drop": true
             })],
         );
         let offline = s.prw(&["check", "--once"]);

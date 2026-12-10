@@ -65,7 +65,7 @@ pub(crate) mod pr_merge {
         node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [context]}}}}]});
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
         let mut answers = vec![
-            answer(&["run", "list"], &[], "555\n"),
+            json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555}]}}),
             answer(&["run", "rerun", "555"], &[], ""),
         ];
         answers.extend(more);
@@ -284,7 +284,10 @@ pub(crate) mod pr_merge {
         open_prs_with(
             &w.s,
             &[(number, node)],
-            vec![answer(&["run", "list"], &[], "555\n"), rerun],
+            vec![
+                json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555}]}}),
+                rerun,
+            ],
         );
         let run = w.s.prw_with(
             &[("PRW_NOW", "2026-11-13T23:30:00Z")],
@@ -453,9 +456,9 @@ pub(crate) mod pr_merge {
         other["headRefName"] = json!("feature/y-168");
         let more = vec![
             answer(&["api", "-X", "DELETE"], &[], ""),
-            answer(&["api"], &["state=open&base=feature%2Fy-168"], "170\n"),
-            answer(&["api"], &["state=open&base="], ""),
-            answer(&["api"], &["state=open&head="], ""),
+            json!({"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fy-168", "body": [{"number": 170}]}),
+            json!({"call": "GET repos/acme/orders/pulls?state=open&base=", "body": []}),
+            json!({"call": "GET repos/acme/orders/pulls?state=open&head=", "body": []}),
         ];
         open_prs_with(
             &s,
@@ -1095,7 +1098,7 @@ mod act_merge_guards {
         let s = start(
             r#"{"repos": [{"repo": "acme/orders", "name": "orders", "me": "me"}], "auto_merge": {"on": true}}"#,
         );
-        let other = answer(&["api", "user"], &[], "mallory\n");
+        let other = common::ghworld::user("mallory");
         world(&s, &[approved(167, "main")], vec![other]);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -1110,7 +1113,6 @@ mod act_merge_guards {
 
 mod merged_list {
     use crate::common;
-    use std::fmt::Write as _;
 
     use common::ghworld::{answer, node, world_for};
     use common::server::Server;
@@ -1152,17 +1154,15 @@ mod merged_list {
     }
 
     fn github(s: &Sandbox, prs: &[(u32, Value)]) {
-        let open: String = prs.iter().filter(|(_, node)| node["merged"] != true).fold(
-            String::new(),
-            |mut out, (number, _)| {
-                let _ = writeln!(out, "{number}");
-                out
-            },
-        );
+        let open: Vec<u32> = prs
+            .iter()
+            .filter(|(_, node)| node["merged"] != true)
+            .map(|(number, _)| *number)
+            .collect();
         s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], &open),
+                common::ghworld::user("me"),
+                common::ghworld::open_list("acme/orders", &open),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(prs).to_string()),
             ]})
             .to_string(),
@@ -1354,7 +1354,11 @@ mod merged_list {
         );
         let world = |delete: Value| {
             s.world(
-                &json!({"answers": [answer(&["api"], &["state=open"], ""), delete]}).to_string(),
+                &json!({"answers": [
+                    json!({"call": "GET repos/acme/orders/pulls?state=open", "body": []}),
+                    delete,
+                ]})
+                .to_string(),
             );
         };
         world(

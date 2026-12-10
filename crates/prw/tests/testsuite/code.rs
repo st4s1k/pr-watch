@@ -1172,10 +1172,9 @@ type F = (
 impl X { type Target = (u8, u8); }
 ";
 
-    const LEFT: [&str; 5] = [
+    const LEFT: [&str; 4] = [
         "crates/core/src/table.rs Move",
         "crates/features/settings/src/table.rs Choices",
-        "crates/features/settings/src/effective.rs Grid",
         "dev/board-window/src/control/worker.rs LaneRow",
         "dev/board-window/src/runners.rs NowRow",
     ];

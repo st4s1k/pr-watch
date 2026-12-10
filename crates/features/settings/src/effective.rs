@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::ops::Deref;
 
 use serde_json::{json, Map, Value};
 
@@ -399,7 +400,21 @@ fn columns(config: &Value) -> Vec<Column> {
     found
 }
 
-type Grid = Vec<((String, String), Vec<Layer>)>;
+struct Grid(Vec<((String, String), Vec<Layer>)>);
+
+impl Deref for Grid {
+    type Target = [((String, String), Vec<Layer>)];
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl FromIterator<((String, String), Vec<Layer>)> for Grid {
+    fn from_iter<I: IntoIterator<Item = ((String, String), Vec<Layer>)>>(iter: I) -> Self {
+        Self(iter.into_iter().collect())
+    }
+}
 
 fn who(names: &BTreeSet<String>, every: &[String]) -> String {
     let names: Vec<&String> = every.iter().filter(|n| names.contains(*n)).collect();
@@ -559,7 +574,7 @@ fn defaults(world: &World, index: usize, grid: &Grid) -> Value {
     let mut found = Map::new();
     for key in RULE_KEYS.iter().filter(|key| !own.contains_key(**key)) {
         let (mut values, mut sources) = (Vec::<Value>::new(), Vec::<String>::new());
-        for (_, layers) in grid {
+        for (_, layers) in grid.iter() {
             if let Some(place) = layers.iter().position(|l| l.src == Src::Rule(index)) {
                 let below = setters(&layers[..place], key).pop();
                 if let Some(below) = below {

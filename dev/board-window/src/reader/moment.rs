@@ -449,11 +449,27 @@ impl Moment {
         read.insert("releases".into(), json!(released));
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
-        read.insert("quota".into(), json!(quota::read(kept, &state)));
-        read.insert(
-            "quota_history".into(),
-            json!(quota::read_history_kept(kept, &state)),
-        );
+        let q = quota::read(kept, &state);
+        let history = quota::read_history_kept(kept, &state);
+        let agy_series = crate::usage::UsageCard::active_pool(&set).and_then(|pool| {
+            let end = crate::paceview::week_end(pool, q.as_ref(), &history)?;
+            let start = end - 7 * 24 * 3600;
+            let raw = crate::paceview::raw_week_points(pool, q.as_ref(), &history, start, end);
+            let brain = crate::cmds::files::agy_brain_dir(&at.home);
+            let prw_db = at.home.join(".pr-watch/pr-watch.db");
+            let rows = super::series::read_agy_rows(
+                kept,
+                tools,
+                &brain,
+                &prw_db,
+                super::series::AgyWindow { pool, start, end },
+                zoned.time_zone(),
+            );
+            super::series::agy_split(&raw, &rows, start, end)
+        });
+        read.insert("quota".into(), json!(q));
+        read.insert("quota_history".into(), json!(history));
+        read.insert("agy_series".into(), json!(agy_series));
         read.insert("shares".into(), json!(shares));
         read.remove("web");
         read.insert("queues".into(), Self::by_key(&queues));

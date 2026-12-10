@@ -8,7 +8,7 @@ use crate::gate::FREE_MS;
 use crate::read::{quota, quota_history, settings, usage};
 use crate::reader::gaterule::Mode;
 use crate::reader::quota::{Limit, Quota, QuotaReading, Span};
-use crate::reader::series::WeekSeries;
+use crate::reader::series::{AgySplit, WeekSeries};
 use crate::reader::sources::{Pool, Step, Way};
 use crate::reader::usage::Usage;
 use crate::usage::UsageCard;
@@ -41,7 +41,7 @@ fn used_of(limit: &Limit) -> Option<f64> {
         .map(|left| f64::from(100_u8.saturating_sub(left)))
 }
 
-fn week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) -> Option<i64> {
+pub(crate) fn week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) -> Option<i64> {
     let fresh = quota
         .filter(|q| q.error.is_none())
         .and_then(|q| week_of(&q.limits, pool))
@@ -54,13 +54,13 @@ fn week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) -> Opti
     })
 }
 
-fn week_points(
+pub(crate) fn raw_week_points(
     pool: Pool,
     quota: Option<&Quota>,
     history: &[QuotaReading],
     start: i64,
     end: i64,
-) -> Vec<[f64; 2]> {
+) -> Vec<(i64, f64)> {
     let mut raw: Vec<(i64, f64)> = history
         .iter()
         .filter(|r| r.at >= start && r.at <= end)
@@ -74,7 +74,18 @@ fn week_points(
             }
         }
     }
-    raw.into_iter()
+    raw
+}
+
+fn week_points(
+    pool: Pool,
+    quota: Option<&Quota>,
+    history: &[QuotaReading],
+    start: i64,
+    end: i64,
+) -> Vec<[f64; 2]> {
+    raw_week_points(pool, quota, history, start, end)
+        .into_iter()
         .map(|(at, used)| {
             let gone = (at - start).to_f64().unwrap_or(0.0);
             [
@@ -111,11 +122,13 @@ impl PaceView {
             return;
         };
         let now = Zoned::now().with_time_zone(tz.clone());
-        let mut u = Self::pool(
+        let split: Option<AgySplit> = serde_json::from_value(read["agy_series"].clone()).ok();
+        let mut u = Self::pool_with_split(
             &usage(read),
             pool,
             quota(read).as_ref(),
             &quota_history(read),
+            split,
             &now,
         );
         u.chart = Chart::of(read, &u, tz);
@@ -127,6 +140,17 @@ impl PaceView {
         pool: Pool,
         q: Option<&Quota>,
         history: &[QuotaReading],
+        now: &Zoned,
+    ) -> Usage {
+        Self::pool_with_split(claude, pool, q, history, None, now)
+    }
+
+    pub fn pool_with_split(
+        claude: &Usage,
+        pool: Pool,
+        q: Option<&Quota>,
+        history: &[QuotaReading],
+        split: Option<AgySplit>,
         now: &Zoned,
     ) -> Usage {
         let base = Usage {
@@ -149,7 +173,10 @@ impl PaceView {
             };
         };
         let start = end - WEEK;
-        let points = week_points(pool, q, history, start, end);
+        let (points, builds, prwatch) = match split {
+            Some(sp) if !sp.points.is_empty() => (sp.points, sp.builds, sp.prwatch),
+            _ => (week_points(pool, q, history, start, end), vec![], vec![]),
+        };
         let Some(used) = points.last().map(|p| p[1]) else {
             return Usage {
                 line: Err(unread()),
@@ -196,6 +223,8 @@ impl PaceView {
         };
         let series = WeekSeries {
             points,
+            builds,
+            prwatch,
             opens: (WEEK - free).to_f64().unwrap_or(0.0) / WEEK.to_f64().unwrap_or(1.0) * 100.0,
             start: World::iso(start * 1000),
             ..WeekSeries::default()

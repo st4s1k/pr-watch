@@ -36,10 +36,6 @@ impl WeekAxis {
         Some((ms - from) / WEEK_MS * 100.0)
     }
 
-    pub fn hour(n: usize) -> String {
-        format!("{:02}", (Whole::count(START_HOUR) + n) % 24)
-    }
-
     pub fn date(first: &str, d: i64) -> String {
         let day = first
             .get(..10)

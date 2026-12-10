@@ -100,7 +100,7 @@ impl SkillEdits<'_> {
         let mut report = Report::new("updates", "warning", &said);
         report.detail = Some(edited.join("\n"));
         report.fix_hint = Some(
-            "Copy back what you still need. These were edits to the checkout's own files; the skills Claude uses are the \
+            "Copy back what you still need. These were edits to the checkout's own files; the skills sessions use are the \
              copies in the state folder (skills/), and edits there stay across updates."
                 .into(),
         );

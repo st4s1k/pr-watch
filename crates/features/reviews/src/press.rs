@@ -730,8 +730,7 @@ impl<'a> Press<'a> {
         let now = Rules::at_once(state_dir, queue) as u64;
         if n > now && !ack {
             let title = format!("Add another {worker} worker?");
-            let sub =
-                format!("{n} reviews would run at the same time, each using your Claude usage.");
+            let sub = format!("{n} reviews would run at the same time, each using your usage.");
             let past = n > rules::ALWAYS_PAST;
             let costs = if past {
                 json!([{"reviews": Rules::reviews_in(queue), "mb": null, "of": null}])

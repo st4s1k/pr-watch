@@ -64,7 +64,7 @@ impl NetCut {
             };
             Hold::put(ctx.conn, &key, vec![hold])?;
             log::action(&format!(
-            "{key}: paused by the network drop; it goes on in its session once GitHub and Claude answer"
+            "{key}: paused by the network drop; it goes on in its session once GitHub and the AI provider answer"
         ));
         }
         Ok(())

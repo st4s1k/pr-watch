@@ -1065,3 +1065,21 @@ fn a_typing_that_fails_without_a_line_of_its_own_still_says_why() {
         [format!("Its session did not take your message: {why}")]
     );
 }
+
+#[test]
+fn a_chat_attached_to_a_review_session_on_another_cli_uses_that_cli() {
+    let mut w = World::new("attached-cli");
+    std::fs::write(
+        w.state_dir.config(),
+        json!({"sessions": {"cli": "claude"}}).to_string(),
+    )
+    .unwrap();
+    w.live("review", "idle");
+    w.conn
+        .write(|tx| tx.exec("UPDATE sessions SET cli = 'agy'", []))
+        .unwrap();
+
+    let (cli, _) = ChatSession::model(&w.state_dir, &w.conn, &w.chat);
+
+    assert_eq!(cli, Cli::Agy);
+}

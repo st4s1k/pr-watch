@@ -6845,7 +6845,7 @@ mod reviews_workers {
         assert_eq!(ask["ask"]["title"], "Add another PR-review worker?");
         assert_eq!(
             ask["ask"]["sub"],
-            "2 reviews would run at the same time, each using your Claude usage."
+            "2 reviews would run at the same time, each using your usage."
         );
         let two = press(json!({"action": "at-once", "queue": "prs", "n": 2, "ack": true}));
         assert_eq!(two["status"]["background"]["atOnce"]["prs"], 2, "{two}");

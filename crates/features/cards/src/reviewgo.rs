@@ -249,7 +249,7 @@ impl<'a> ReviewGo<'a> {
         let repo = text(&pr["repo"]);
         let key = format!("{repo}#{}", pr["number"]);
         let mine_tip = format!(
-            "Your own Claude session on this PR, in your folder of {repo}, started with that line"
+            "Your own session on this PR, in your folder of {repo}, started with that line"
         );
         json!({
             "prompt": prompt,

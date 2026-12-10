@@ -486,3 +486,17 @@ fn every_prw_word_the_first_prompt_names_is_a_word_of_prw() {
         }
     }
 }
+
+#[test]
+fn the_first_prompt_hands_finding_fixes_to_the_fix_session_and_ties_pushed_to_after_push() {
+    let first = first_of(serde_json::json!({"pr": "ops#310"}), &[]);
+    for words in [
+        "--finding",
+        "fix session",
+        "--after-push",
+        "ticket-workflow settled",
+        "ticket-workflow fixes-staged",
+    ] {
+        assert!(first.contains(words), "{words}: {first}");
+    }
+}

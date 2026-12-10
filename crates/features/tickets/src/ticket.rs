@@ -52,6 +52,12 @@ impl Ticket {
         }
     }
 
+    pub fn from_kept(key: &str, kept: Option<Kept>) -> Ticket {
+        Ticket {
+            machine: Machine::of(key, kept),
+        }
+    }
+
     pub fn key(&self) -> &str {
         self.machine.key()
     }

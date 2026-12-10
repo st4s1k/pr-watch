@@ -43,6 +43,59 @@ impl<'a> Ask<'a> {
         answer.map_err(|error| self.failed(error))
     }
 
+    pub fn timed_many<I: Sync, T: Send>(
+        &mut self,
+        items: &[(String, I)],
+        read: impl Fn(&dyn GitHost, &Repo, &I, Duration) -> Result<T, HostError> + Sync,
+    ) -> Vec<Result<T, Error>> {
+        if items.is_empty() {
+            return Vec::new();
+        }
+        let (host, repo, limit, began) = (self.host, self.repo, self.limit, self.began);
+        let answers: Vec<(Call, Result<T, HostError>)> = std::thread::scope(|scope| {
+            let tasks: Vec<_> = items
+                .iter()
+                .map(|(name, item)| {
+                    scope.spawn(|| {
+                        let left = limit.saturating_sub(began.elapsed());
+                        let start = clock::wall_ms();
+                        let answer = read(host, repo, item, left);
+                        let call = Call {
+                            name: name.clone(),
+                            start,
+                            end: clock::wall_ms(),
+                            tries: 1,
+                        };
+                        (call, answer)
+                    })
+                })
+                .collect();
+            tasks
+                .into_iter()
+                .map(|task| {
+                    task.join().unwrap_or_else(|_| {
+                        (
+                            Call {
+                                name: String::new(),
+                                start: clock::wall_ms(),
+                                end: clock::wall_ms(),
+                                tries: 1,
+                            },
+                            Err(HostError::Said("a read panicked".into())),
+                        )
+                    })
+                })
+                .collect()
+        });
+        answers
+            .into_iter()
+            .map(|(call, answer)| {
+                self.calls.push(call);
+                answer.map_err(|error| self.failed(error))
+            })
+            .collect()
+    }
+
     fn failed(&self, error: HostError) -> Error {
         let repo = self.repo.name.to_string();
         match error {

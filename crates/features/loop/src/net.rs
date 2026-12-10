@@ -21,8 +21,12 @@ impl Place {
         format!("paused: can't reach {}", self.name())
     }
 
-    pub fn waiting_for(state_dir: &StateDir, account: Option<&dyn GitHost>) -> Option<Self> {
-        if Self::github_gone(state_dir, account) {
+    pub fn waiting_for(
+        state_dir: &StateDir,
+        account: Option<&dyn GitHost>,
+        probe_github: bool,
+    ) -> Option<Self> {
+        if probe_github && Self::github_gone(state_dir, account) {
             Some(Self::GitHub)
         } else if Providers::new(state_dir).gone() {
             Some(Self::Claude)
@@ -31,7 +35,7 @@ impl Place {
         }
     }
 
-    fn github_gone(state_dir: &StateDir, account: Option<&dyn GitHost>) -> bool {
+    pub(crate) fn github_gone(state_dir: &StateDir, account: Option<&dyn GitHost>) -> bool {
         let Some(account) = account else {
             return false;
         };

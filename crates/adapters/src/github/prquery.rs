@@ -24,7 +24,7 @@ impl<'a> PrQuery<'a> {
             .iter()
             .map(|number| Self::part(*number))
             .collect();
-        format!("query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name }} {parts}}} }}")
+        format!("query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ defaultBranchRef {{ name target {{ oid }} }} {parts}}} }}")
     }
 
     fn part(number: PrNumber) -> String {

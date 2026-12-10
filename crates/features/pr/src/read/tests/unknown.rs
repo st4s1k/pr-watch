@@ -124,3 +124,67 @@ fn only_a_wait_skips_a_repo_and_an_answer_of_github_fails_the_check() {
     assert!(!waits("reading docs failed: gh: HTTP 404"));
     assert!(!waits("reading docs failed: took too long"));
 }
+
+#[test]
+fn cached_login_and_teams_skip_github_within_ttl_and_refetch_after() {
+    use prw_core::githost::MockGitHost;
+    use prw_store::store;
+    use prw_types::settings;
+    use std::path::Path;
+
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let repo = settings::Repo {
+        repo: "acme/orders".parse().unwrap(),
+        name: "orders".parse().unwrap(),
+        host: String::new(),
+        me: None,
+        folder: String::new(),
+    };
+    let mut host = MockGitHost::new();
+    host.expect_login()
+        .times(2)
+        .returning(|_| Ok("alice".parse().unwrap()));
+    host.expect_my_teams()
+        .times(2)
+        .returning(|_| Ok(vec!["core".into()]));
+
+    let now = 1_800_000_000;
+    let first = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now);
+    assert_eq!(
+        first[0].me.as_ref().map(prw_types::GitLogin::as_str),
+        Some("alice")
+    );
+    assert_eq!(
+        prw_store::keep::Keep::on(&conn)
+            .note_get("github_login", "github.com")
+            .unwrap()
+            .as_deref(),
+        Some("alice")
+    );
+    let second = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now + 1800);
+    assert_eq!(
+        second[0].me.as_ref().map(prw_types::GitLogin::as_str),
+        Some("alice")
+    );
+    let third = Repos::resolve_logins(&conn, vec![repo.clone()], Some(&host), now + 3600);
+    assert_eq!(
+        third[0].me.as_ref().map(prw_types::GitLogin::as_str),
+        Some("alice")
+    );
+
+    let teams_first = Repos::teams_by_host(&conn, &host, std::slice::from_ref(&repo), now);
+    assert_eq!(
+        teams_first.get("").and_then(Option::as_deref),
+        Some(&["core".to_string()][..])
+    );
+    let teams_cached = Repos::teams_by_host(&conn, &host, std::slice::from_ref(&repo), now + 1800);
+    assert_eq!(
+        teams_cached.get("").and_then(Option::as_deref),
+        Some(&["core".to_string()][..])
+    );
+    let teams_expired = Repos::teams_by_host(&conn, &host, &[repo], now + 3600);
+    assert_eq!(
+        teams_expired.get("").and_then(Option::as_deref),
+        Some(&["core".to_string()][..])
+    );
+}

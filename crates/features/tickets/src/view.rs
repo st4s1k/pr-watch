@@ -755,6 +755,32 @@ fn sort_group_rows(group: &mut Value) {
 pub struct Tab;
 
 impl Tab {
+    fn is_nested(row: &Value, keys: &HashSet<&str>) -> bool {
+        row["parent"]["key"]
+            .as_str()
+            .is_some_and(|parent| keys.contains(parent))
+    }
+
+    fn heads_of<'a>(rows: &[&'a Value]) -> HashSet<&'a str> {
+        rows.iter()
+            .filter_map(|row| row["parent"]["key"].as_str())
+            .collect()
+    }
+
+    fn units<'a>(rows: &'a [Value], all: &[&'a Value], keys: &HashSet<&str>) -> Vec<Unit<'a>> {
+        rows.iter()
+            .filter(|row| !Self::is_nested(row, keys))
+            .map(|head| Unit {
+                head,
+                subtasks: all
+                    .iter()
+                    .copied()
+                    .filter(|row| row["parent"]["key"] == head["key"])
+                    .collect(),
+            })
+            .collect()
+    }
+
     pub fn answer(state_dir: &StateDir, conn: &Db, board: &dyn TicketBoard) -> Value {
         let site = board.site();
         let signed = board.signed_in();
@@ -777,10 +803,8 @@ impl Tab {
         let steps = Ticket::with_steps(conn, &all);
         let needs = Needs::of(conn, &all);
         let keys: Vec<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
-        let heads: HashSet<&str> = all
-            .iter()
-            .filter_map(|row| row["parent"]["key"].as_str())
-            .collect();
+        let key_set: HashSet<&str> = keys.iter().copied().collect();
+        let heads = Self::heads_of(&all);
         let (queue, most) = {
             let auto = Auto { state_dir };
             (auto.queue(conn, &data), auto.most())
@@ -795,9 +819,7 @@ impl Tab {
                 let family = Family::new(&key, subtasks);
                 let kept = Kept {
                     head: heads.contains(key.as_str()),
-                    nested: row["parent"]["key"]
-                        .as_str()
-                        .is_some_and(|parent| keys.contains(&parent)),
+                    nested: Self::is_nested(row, &key_set),
                     state_dir,
                     conn,
                     me: data["me"].as_str().unwrap_or(""),
@@ -816,23 +838,7 @@ impl Tab {
                 (key.clone(), line(row, said.as_ref(), &kept))
             })
             .collect();
-        let nested = |row: &Value| {
-            row["parent"]["key"]
-                .as_str()
-                .is_some_and(|parent| keys.contains(&parent))
-        };
-        let units: Vec<Unit> = rows
-            .iter()
-            .filter(|row| !nested(row))
-            .map(|head| Unit {
-                head,
-                subtasks: all
-                    .iter()
-                    .copied()
-                    .filter(|row| row["parent"]["key"] == head["key"])
-                    .collect(),
-            })
-            .collect();
+        let units = Self::units(&rows, &all, &key_set);
         lift_owner(&units, &mut lines);
         quiet_priority(&mut lines);
         for story in &keys {
@@ -875,61 +881,147 @@ impl Tab {
         asked: &[&str],
     ) -> Value {
         let site = board.site();
-        let shown = Self::answer(state_dir, conn, board);
-        let mut rows: HashMap<String, (Value, String)> = HashMap::new();
-        for head in shown["groups"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .flat_map(|g| {
-                g["rows"].as_array().into_iter().flatten().chain(
-                    g["sprints"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .flat_map(|s| s["rows"].as_array().into_iter().flatten()),
-                )
-            })
-        {
-            let story = head["key"].as_str().unwrap_or("").to_string();
-            rows.insert(story.clone(), (head.clone(), story.clone()));
-            for one in head["subtasks"].as_array().into_iter().flatten() {
-                rows.insert(
-                    one["key"].as_str().unwrap_or("").to_string(),
-                    (one.clone(), story.clone()),
-                );
+        let signed = board.signed_in();
+        let all_steps: HashMap<String, Ticket> =
+            prw_store::door::Kept::table(conn, crate::flow::TABLE)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(key, kept)| (key.clone(), Ticket::from_kept(&key, Some(kept))))
+                .filter(|(_, ticket)| ticket.has_step())
+                .collect();
+        if !signed {
+            let carded: BTreeSet<String> = asked
+                .iter()
+                .filter(|key| all_steps.get(**key).is_some_and(Ticket::on_prs_card))
+                .map(std::string::ToString::to_string)
+                .collect();
+            let mut tickets = serde_json::Map::new();
+            for key in asked.iter().map(std::string::ToString::to_string) {
+                let group = json!({"key": key, "story": key, "title": "",
+                    "url": format!("{site}/browse/{key}"), "now": Value::Null, "card": Value::Null,
+                    "running": carded.contains(&key), "version": "0.0", "listed": false});
+                tickets.insert(key, group);
+            }
+            return json!({"ok": true, "login": false, "tickets": tickets});
+        }
+        let mut data = Read::kept(conn);
+        if data["site"].as_str() != Some(site.as_str()) {
+            data = json!({});
+        }
+        let all = read::all(&data);
+        let rows_list = data["rows"].as_array().cloned().unwrap_or_default();
+        let all_keys: HashSet<&str> = all.iter().filter_map(|row| row["key"].as_str()).collect();
+        let units = Self::units(&rows_list, &all, &all_keys);
+        let mut story_of: HashMap<&str, &str> = HashMap::new();
+        for unit in &units {
+            let story = unit.head["key"].as_str().unwrap_or("");
+            story_of.insert(story, story);
+            for sub in &unit.subtasks {
+                if let Some(key) = sub["key"].as_str() {
+                    story_of.insert(key, story);
+                }
             }
         }
         let carded: BTreeSet<String> = asked
             .iter()
-            .map(std::string::ToString::to_string)
-            .chain(rows.keys().cloned())
-            .filter(|key| Ticket::of(conn, key).on_prs_card())
-            .map(|key| {
-                rows.get(&key)
-                    .map_or(key.clone(), |(_, story)| story.clone())
+            .copied()
+            .chain(story_of.keys().copied())
+            .filter(|key| all_steps.get(*key).is_some_and(Ticket::on_prs_card))
+            .map(|key| story_of.get(key).copied().unwrap_or(key).to_string())
+            .collect();
+        let mut needed_stories: HashSet<&str> = HashSet::new();
+        for key in asked {
+            if let Some(story) = story_of.get(key) {
+                needed_stories.insert(story);
+            }
+        }
+        for story in &carded {
+            if let Some(found) = story_of.get(story.as_str()) {
+                needed_stories.insert(found);
+            }
+        }
+        let subset_units: Vec<Unit> = units
+            .into_iter()
+            .filter(|unit| {
+                unit.head["key"]
+                    .as_str()
+                    .is_some_and(|key| needed_stories.contains(key))
             })
             .collect();
+        let mut lines: HashMap<String, Value> = HashMap::new();
+        if !subset_units.is_empty() {
+            let subset_rows: Vec<&Value> = subset_units
+                .iter()
+                .flat_map(|unit| std::iter::once(unit.head).chain(unit.subtasks.iter().copied()))
+                .collect();
+            let flow = Settings::of(state_dir).setting("tickets");
+            let by_itself = flow["auto_build"] == true;
+            let prs = Pr::by_ticket(conn);
+            let needs = Needs::of(conn, &subset_rows);
+            let heads = Self::heads_of(&subset_rows);
+            let (queue, most) = {
+                let auto = Auto { state_dir };
+                (auto.queue(conn, &data), auto.most())
+            };
+            let sorted = Triage::words(conn, &data);
+            let families = family::all(&subset_rows);
+            for row in &subset_rows {
+                let key = row["key"].as_str().unwrap_or("").to_string();
+                let subtasks = families.get(&key).map_or(&[][..], Vec::as_slice);
+                let family = Family::new(&key, subtasks);
+                let kept = Kept {
+                    head: heads.contains(key.as_str()),
+                    nested: Self::is_nested(row, &all_keys),
+                    state_dir,
+                    conn,
+                    me: data["me"].as_str().unwrap_or(""),
+                    prs: prs.get(&key).map_or(&[], Vec::as_slice),
+                    blocker: needs.blocker(&subset_rows, &all_steps, &key),
+                    by_itself,
+                    queued: queue
+                        .iter()
+                        .position(|one| *one == key)
+                        .map(|at| (at + 1, most)),
+                    sorted: sorted.get(&key).map(String::as_str),
+                    family,
+                    stand: family.pr_line(conn, &prs),
+                };
+                let said = Moves::line(conn, &key, all_steps.get(&key).and_then(Ticket::step));
+                let drawn = line(row, said.as_ref(), &kept);
+                lines.insert(key, drawn);
+            }
+            lift_owner(&subset_units, &mut lines);
+            for unit in &subset_units {
+                if let Some(story) = unit.head["key"].as_str().filter(|k| heads.contains(k)) {
+                    StoryStart::shown(conn, &subset_rows, &all_steps, &needs, story, &mut lines);
+                }
+            }
+        }
         let mut keys: Vec<String> = asked.iter().map(std::string::ToString::to_string).collect();
         keys.extend(
             asked
                 .iter()
-                .filter_map(|key| rows.get(*key).map(|(_, story)| story.clone())),
+                .filter_map(|key| story_of.get(key).map(|story| (*story).to_string())),
         );
         keys.extend(carded.iter().cloned());
         let mut tickets = serde_json::Map::new();
         for key in keys {
-            let (head, story) = rows
+            let listed = story_of.contains_key(key.as_str());
+            let story = story_of
+                .get(key.as_str())
+                .map_or_else(|| key.clone(), |story| (*story).to_string());
+            let head = lines.get(&key).cloned().unwrap_or(Value::Null);
+            let version = all_steps
                 .get(&key)
-                .cloned()
-                .unwrap_or((Value::Null, key.clone()));
+                .filter(|_| all_keys.contains(key.as_str()))
+                .map_or_else(|| "0.0".to_string(), |ticket| ticket.version().to_string());
             let group = json!({"key": key, "story": story, "title": head["title"].as_str().unwrap_or(""),
                 "url": head["url"].as_str().map_or(format!("{site}/browse/{key}"), String::from),
                 "now": head["now"], "card": head["card"], "running": carded.contains(&key),
-                "version": shown["versions"][&key].as_str().unwrap_or("0.0"), "listed": rows.contains_key(&key)});
+                "version": version, "listed": listed});
             tickets.insert(key, group);
         }
-        json!({"ok": true, "login": shown["login"], "tickets": tickets})
+        json!({"ok": true, "login": true, "tickets": tickets})
     }
 }
 

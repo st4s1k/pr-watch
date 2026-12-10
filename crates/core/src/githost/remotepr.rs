@@ -64,6 +64,8 @@ pub struct Commit {
 #[derive(Debug, Deserialize)]
 pub struct Branch {
     pub name: String,
+    #[serde(default)]
+    pub target: Option<Commit>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -128,3 +128,50 @@ fn the_tips_of_all_pictures_come_from_one_read() {
     let behind = ("aaaa111".to_string(), 2, "abcdef1".to_string());
     assert_eq!(read, [behind.clone(), behind.clone(), behind]);
 }
+
+#[test]
+fn independent_behind_compares_run_in_parallel() {
+    use std::collections::HashSet;
+    use std::sync::{Arc, Mutex};
+
+    let threads = Arc::new(Mutex::new(HashSet::new()));
+    let threads_in = Arc::clone(&threads);
+    let mut host = MockGitHost::new();
+    tips(&mut host, Ok(Some("aaaa1111234")));
+    host.expect_behind().times(2).returning(move |_, _, _, _| {
+        threads_in
+            .lock()
+            .unwrap()
+            .insert(std::thread::current().id());
+        Ok(Compared {
+            behind: 3,
+            base: "abcdef1234".parse().unwrap(),
+        })
+    });
+    let pictures = filled(&host, vec![yours(7, "main"), yours(8, "main")]);
+    assert_eq!(threads.lock().unwrap().len(), 2);
+    assert_eq!(pictures[0].behind_by, 3);
+    assert_eq!(pictures[1].behind_by, 3);
+
+    let barrier = Arc::new(std::sync::Barrier::new(2));
+    let barrier_in = Arc::clone(&barrier);
+    let active = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let active_in = Arc::clone(&active);
+    let peak = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let peak_in = Arc::clone(&peak);
+    let repo = orders();
+    let mut ask = Ask::new(&host, &repo, Duration::from_secs(30));
+    let items = vec![("a".to_string(), 1u32), ("b".to_string(), 2u32)];
+    let results = ask.timed_many(&items, move |_, _, item, _| {
+        let now = active_in.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+        peak_in.fetch_max(now, std::sync::atomic::Ordering::SeqCst);
+        barrier_in.wait();
+        active_in.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(*item)
+    });
+    assert_eq!(peak.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(
+        results.into_iter().map(Result::unwrap).collect::<Vec<_>>(),
+        vec![1, 2]
+    );
+}

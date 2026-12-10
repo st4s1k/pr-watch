@@ -172,11 +172,14 @@ impl Watcher {
     }
 
     async fn check(&self) {
-        {
+        let probe_github = {
             let mut mark = self.mark();
             mark.begun += 1;
             mark.running = true;
-        }
+            mark.paused
+                .as_ref()
+                .is_some_and(|pause| pause.place == crate::net::Place::GitHub)
+        };
         self.asked.store(false, Ordering::SeqCst);
         let (state_dir, checker) = (self.state_dir.clone(), Arc::clone(&self.checker));
         let (clock, notifier) = (Arc::clone(&self.clock), Arc::clone(&self.notifier));
@@ -189,6 +192,7 @@ impl Watcher {
                 &*clock,
                 &*notifier,
                 account.as_deref(),
+                probe_github,
             )
         });
         let outcome = match tokio::time::timeout(limit(), &mut work).await {

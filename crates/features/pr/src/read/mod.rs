@@ -23,15 +23,28 @@ use prw_core::process;
 use prw_core::reach::{reach, Reach};
 use prw_store::check::Place;
 use prw_store::keep;
+use prw_store::store::Db;
+use prw_types::commitsha::CommitSha;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
 use prw_types::settings;
 use prw_types::statedir::StateDir;
+use serde::{Deserialize, Serialize};
 
 use self::faillog::Faillog;
 use self::repo::{Got, Repo, Timed};
 
 const LIMIT_SECS: u64 = 240;
+const CACHE_TTL: i64 = 3600;
+const LOGIN_NOTE: &str = "github_login";
+const LOGIN_AT_NOTE: &str = "github_login_at";
+const TEAMS_NOTE: &str = "github_teams";
+
+#[derive(Serialize, Deserialize)]
+struct CachedTeams {
+    at: i64,
+    teams: Vec<String>,
+}
 
 fn limit() -> Duration {
     let secs = std::env::var("PRW_REPO_LIMIT_SECS")
@@ -50,63 +63,6 @@ fn numbers_of(keys: &[String], repo: &settings::Repo) -> Vec<prw_types::PrNumber
         .collect()
 }
 
-fn teams_by_host(
-    host: &dyn GitHost,
-    repos: &[settings::Repo],
-) -> HashMap<String, Option<Vec<String>>> {
-    let mut teams = HashMap::new();
-    for repo in repos {
-        if teams.contains_key(&repo.host) {
-            continue;
-        }
-        let slugs = match host.my_teams(repo) {
-            Ok(slugs) => Some(slugs),
-            Err(why) => {
-                let host = if repo.host.is_empty() {
-                    "github.com"
-                } else {
-                    repo.host.as_str()
-                };
-                log::action(&format!("{host}: team asks not read ({why})"));
-                None
-            }
-        };
-        teams.insert(repo.host.clone(), slugs);
-    }
-    teams
-}
-
-fn read_all(
-    github: Option<&dyn GitHost>,
-    repos: &[settings::Repo],
-    known: &[Vec<prw_types::PrNumber>],
-    again: &[String],
-) -> Vec<(Timed, Result<Got, Error>)> {
-    let Some(host) = github else {
-        return Vec::new();
-    };
-    let limit = limit();
-    let teams = teams_by_host(host, repos);
-    thread::scope(|scope| {
-        let tasks: Vec<_> = repos
-            .iter()
-            .zip(known)
-            .map(|(repo, known)| {
-                let wanted = [known.clone(), numbers_of(again, repo)].concat();
-                let mine = teams.get(&repo.host).and_then(Option::as_deref);
-                scope.spawn(move || Repo::new(host, repo, limit).with_teams(mine).read(&wanted))
-            })
-            .collect();
-        tasks
-            .into_iter()
-            .map(|task| {
-                task.join()
-                    .unwrap_or_else(|_| (Timed::default(), Err(Error::Panicked)))
-            })
-            .collect()
-    })
-}
-
 #[derive(Default)]
 pub struct Repos {
     pub found: Vec<Picture>,
@@ -119,10 +75,126 @@ pub struct Repos {
     pub seen: HashSet<String>,
     pub names: Vec<(prw_types::GitLogin, String)>,
     unread: Vec<(String, prw_types::PrNumber, String)>,
+    main_shas: HashMap<String, CommitSha>,
     main: Vec<Notice>,
 }
 
 impl Repos {
+    fn cached_login(conn: &Db, host: &str, now: i64) -> Option<prw_types::GitLogin> {
+        let notes = keep::Keep::on(conn);
+        let at: i64 = notes.note_get(LOGIN_AT_NOTE, host).ok()??.parse().ok()?;
+        if now - at >= CACHE_TTL {
+            return None;
+        }
+        notes.note_get(LOGIN_NOTE, host).ok()??.parse().ok()
+    }
+
+    fn cached_teams(conn: &Db, host: &str, now: i64) -> Option<Vec<String>> {
+        let text = keep::Keep::on(conn).note_get(TEAMS_NOTE, host).ok()??;
+        let cached: CachedTeams = serde_json::from_str(&text).ok()?;
+        (now - cached.at < CACHE_TTL).then_some(cached.teams)
+    }
+
+    fn teams_by_host(
+        conn: &Db,
+        host: &dyn GitHost,
+        repos: &[settings::Repo],
+        now: i64,
+    ) -> HashMap<String, Option<Vec<String>>> {
+        let mut teams = HashMap::new();
+        for repo in repos {
+            if teams.contains_key(&repo.host) {
+                continue;
+            }
+            let host_key = repo.host_or_default();
+            if let Some(slugs) = Self::cached_teams(conn, host_key, now) {
+                teams.insert(repo.host.clone(), Some(slugs));
+                continue;
+            }
+            let slugs = match host.my_teams(repo) {
+                Ok(slugs) => {
+                    if let Ok(text) = serde_json::to_string(&CachedTeams {
+                        at: now,
+                        teams: slugs.clone(),
+                    }) {
+                        let _ = keep::Keep::on(conn).note_put(TEAMS_NOTE, host_key, &text);
+                    }
+                    Some(slugs)
+                }
+                Err(why) => {
+                    log::action(&format!("{host_key}: team asks not read ({why})"));
+                    None
+                }
+            };
+            teams.insert(repo.host.clone(), slugs);
+        }
+        teams
+    }
+
+    fn read_all(
+        conn: &Db,
+        github: Option<&dyn GitHost>,
+        repos: &[settings::Repo],
+        known: &[Vec<prw_types::PrNumber>],
+        again: &[String],
+        now: i64,
+    ) -> Vec<(Timed, Result<Got, Error>)> {
+        let Some(host) = github else {
+            return Vec::new();
+        };
+        let limit = limit();
+        let teams = Self::teams_by_host(conn, host, repos, now);
+        thread::scope(|scope| {
+            let tasks: Vec<_> = repos
+                .iter()
+                .zip(known)
+                .map(|(repo, known)| {
+                    let wanted = [known.clone(), numbers_of(again, repo)].concat();
+                    let mine = teams.get(&repo.host).and_then(Option::as_deref);
+                    scope.spawn(move || Repo::new(host, repo, limit).with_teams(mine).read(&wanted))
+                })
+                .collect();
+            tasks
+                .into_iter()
+                .map(|task| {
+                    task.join()
+                        .unwrap_or_else(|_| (Timed::default(), Err(Error::Panicked)))
+                })
+                .collect()
+        })
+    }
+
+    pub fn resolve_logins(
+        conn: &Db,
+        repos: Vec<settings::Repo>,
+        account: Option<&dyn GitHost>,
+        now: i64,
+    ) -> Vec<settings::Repo> {
+        let mut cache: HashMap<String, Option<prw_types::GitLogin>> = HashMap::new();
+        repos
+            .into_iter()
+            .map(|mut repo| {
+                let host = repo.host_or_default().to_string();
+                if let Some(me) = &repo.me {
+                    let _ = keep::Keep::on(conn).note_put(LOGIN_NOTE, &host, me.as_str());
+                    return repo;
+                }
+                let login = cache.entry(host.clone()).or_insert_with(|| {
+                    if let Some(kept) = Self::cached_login(conn, &host, now) {
+                        return Some(kept);
+                    }
+                    let fetched = account.and_then(|a| a.login(&host).ok())?;
+                    let notes = keep::Keep::on(conn);
+                    let _ = notes.note_put(LOGIN_NOTE, &host, fetched.as_str());
+                    let _ = notes.note_put(LOGIN_AT_NOTE, &host, &now.to_string());
+                    Some(fetched)
+                });
+                repo.me.clone_from(login);
+                repo
+            })
+            .collect()
+    }
+
     pub fn read(
         ctx: &mut Ctx,
         state_dir: &StateDir,
@@ -133,7 +205,7 @@ impl Repos {
         let known: Vec<Vec<prw_types::PrNumber>> =
             repos.iter().map(|repo| numbers_of(&open, repo)).collect();
         let again = ctx.merged_to_read_again(Settings::of(state_dir).merged_keep())?;
-        let reads = read_all(github, repos, &known, &again);
+        let reads = Self::read_all(ctx.conn, github, repos, &known, &again, ctx.now);
         if process::is_halted() {
             return Err(usage("the check was stopped at its limit"));
         }
@@ -204,6 +276,9 @@ impl Repos {
     fn take(&mut self, repo: &str, got: Got) {
         self.found.extend(got.pictures);
         self.names.extend(got.names);
+        if let Some(sha) = got.main_sha {
+            self.main_shas.insert(repo.to_string(), sha);
+        }
         for (number, why) in got.cut {
             log::action(&format!(
                 "{repo}#{number}: {why}: it waits for the next check"
@@ -230,7 +305,7 @@ impl Repos {
         ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Read);
         self.main = reads
-            .map(|reads| crate::mainred::check(reads, ctx.conn, repos, ctx.now))
+            .map(|reads| crate::mainred::check(reads, ctx.conn, repos, &self.main_shas, ctx.now))
             .unwrap_or_default();
         ctx.round(repos, &self.unread_repos(), &mut self.found)
             .run(Place::Base);

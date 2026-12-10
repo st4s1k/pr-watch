@@ -168,25 +168,31 @@ fn report_of(prs: Vec<(Answer, String)>) -> Report {
     }
 }
 
-struct CountingCheck {
-    checks: AtomicU64,
-    offlines: AtomicU64,
-}
-
-impl Check for CountingCheck {
-    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
-        self.checks.fetch_add(1, Ordering::SeqCst);
-        Ok(report_of(Vec::new()))
-    }
-
-    fn offline(&self) {
-        self.offlines.fetch_add(1, Ordering::SeqCst);
-    }
-}
-
 #[tokio::test]
 async fn watcher_reads_account_fresh_on_each_check() {
     use prw_core::githost::MockGitHost;
+    use prw_types::failure::refused;
+
+    struct OfflineCheck {
+        checks: AtomicU64,
+        offlines: AtomicU64,
+        offline: AtomicBool,
+    }
+
+    impl Check for OfflineCheck {
+        fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+            self.checks.fetch_add(1, Ordering::SeqCst);
+            if self.offline.load(Ordering::SeqCst) {
+                Err(refused("dial tcp: no such host"))
+            } else {
+                Ok(report_of(Vec::new()))
+            }
+        }
+
+        fn offline(&self) {
+            self.offlines.fetch_add(1, Ordering::SeqCst);
+        }
+    }
 
     let dir = std::env::temp_dir().join(format!("prw-watcher-account-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -196,16 +202,17 @@ async fn watcher_reads_account_fresh_on_each_check() {
         r#"{"github_host": "github.com", "repos": [{"repo": "acme/orders"}]}"#,
     )
     .unwrap();
-    let checker = Arc::new(CountingCheck {
+    let checker = Arc::new(OfflineCheck {
         checks: AtomicU64::new(0),
         offlines: AtomicU64::new(0),
+        offline: AtomicBool::new(false),
     });
     let installed = Arc::new(AtomicBool::new(false));
     let installed_in = Arc::clone(&installed);
     let watcher = Watcher::with_parts(
         StateDir::new(&dir),
         Arc::new(Registry::default()),
-        Arc::<CountingCheck>::clone(&checker),
+        Arc::<OfflineCheck>::clone(&checker),
         Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap())),
         Arc::new(MockNotifier::new()),
         Arc::new(move || {
@@ -226,13 +233,18 @@ async fn watcher_reads_account_fresh_on_each_check() {
     assert!(watcher.mark().paused.is_none());
 
     installed.store(true, Ordering::SeqCst);
+    checker.offline.store(true, Ordering::SeqCst);
     watcher.check().await;
-    assert_eq!(checker.checks.load(Ordering::SeqCst), 1);
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 2);
     assert_eq!(checker.offlines.load(Ordering::SeqCst), 1);
     assert_eq!(
         watcher.mark().paused.as_ref().map(|pause| pause.place),
         Some(crate::net::Place::GitHub)
     );
+
+    watcher.check().await;
+    assert_eq!(checker.checks.load(Ordering::SeqCst), 2);
+    assert_eq!(checker.offlines.load(Ordering::SeqCst), 2);
 
     std::fs::remove_dir_all(&dir).unwrap();
 }

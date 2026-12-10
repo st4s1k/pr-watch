@@ -24,10 +24,18 @@ fn an_unreachable_github_host_pauses_the_check_for_github() {
         .returning(|host| host == "git.corp.test");
     let state = watching("gone");
     assert_eq!(
-        Place::waiting_for(&state, Some(&account)),
+        Place::waiting_for(&state, Some(&account), true),
         Some(Place::GitHub)
     );
     assert_eq!(Place::GitHub.text(), "paused: can't reach GitHub");
+}
+
+#[test]
+fn waiting_for_skips_rate_limit_unless_probing() {
+    let mut account = MockGitHost::new();
+    account.expect_unreachable().times(0);
+    let state = watching("skip-probe");
+    assert_eq!(Place::waiting_for(&state, Some(&account), false), None);
 }
 
 #[test]

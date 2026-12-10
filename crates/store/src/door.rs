@@ -391,6 +391,29 @@ impl Kept {
             .map_err(broken)
     }
 
+    pub fn table(conn: &impl AsRx, tbl: &str) -> Result<Vec<(String, Kept)>, Failure> {
+        conn.as_rx()
+            .query_map(
+                "SELECT key, state, version, since, owner_job, parked, why, parked_at FROM states WHERE tbl = ?1",
+                [tbl],
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        Kept {
+                            state: row.get(1)?,
+                            version: row.get(2)?,
+                            since: row.get(3)?,
+                            job: row.get(4)?,
+                            parked: row.get::<_, i64>(5)? != 0,
+                            why: row.get(6)?,
+                            parked_at: row.get(7)?,
+                        },
+                    ))
+                },
+            )
+            .map_err(broken)
+    }
+
     pub fn held_since(
         &self,
         conn: &impl AsRx,

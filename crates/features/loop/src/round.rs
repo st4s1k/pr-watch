@@ -1,6 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
+use prw_core::reach::{reach, Reach};
 use prw_core::{log, process};
 use prw_errors::Report;
 use prw_pr::check::Check;
@@ -36,21 +37,26 @@ impl Outcome {
         error.send(state_dir);
     }
 
+    fn paused(place: Place) -> Outcome {
+        Outcome {
+            said: place.text(),
+            paused: Some(place),
+            ok: false,
+            again: false,
+        }
+    }
+
     pub fn run(
         state_dir: &StateDir,
         checker: &dyn Check,
         clock: &dyn Clock,
         notifier: &dyn Notifier,
         account: Option<&dyn GitHost>,
+        probe_github: bool,
     ) -> Self {
-        if let Some(place) = Place::waiting_for(state_dir, account) {
+        if let Some(place) = Place::waiting_for(state_dir, account, probe_github) {
             checker.offline();
-            return Self {
-                said: place.text(),
-                paused: Some(place),
-                ok: false,
-                again: false,
-            };
+            return Self::paused(place);
         }
         let span = tracing::info_span!(target: "spans", "check.round", ok = tracing::field::Empty)
             .entered();
@@ -64,11 +70,30 @@ impl Outcome {
                 steps.failed(&why, clock.now());
                 Self::failed(why)
             }
+            Err(why)
+                if matches!(reach(&why), Reach::Offline)
+                    && Place::github_gone(state_dir, account) =>
+            {
+                steps.paused(&Place::GitHub.text(), clock.now());
+                checker.offline();
+                Self::paused(Place::GitHub)
+            }
             Err(why) => {
                 log::action(&format!("check: failed: {why}"));
                 Self::reported(state_dir, None, &why);
                 steps.failed(&why, clock.now());
                 Self::failed(why)
+            }
+            Ok(report)
+                if report.read.iter().any(|one| {
+                    one.skipped
+                        .as_deref()
+                        .is_some_and(|why| matches!(reach(why), Reach::Offline))
+                }) && Place::github_gone(state_dir, account) =>
+            {
+                steps.paused(&Place::GitHub.text(), clock.now());
+                checker.offline();
+                Self::paused(Place::GitHub)
             }
             Ok(report) => {
                 for (repo, why) in &report.failed {

@@ -571,3 +571,106 @@ fn every_section_folds_and_the_started_one_starts_open() {
         assert_eq!(group["open"], open, "{id} starts open");
     }
 }
+
+#[test]
+fn groups_of_reads_only_requested_pr_tickets_and_carded_stories() {
+    let dir = StateDir::new(
+        std::env::temp_dir().join(format!("prw-tickets-view-groups-of-{}", std::process::id())),
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut conn = prw_store::store::open(&dir.db()).unwrap();
+    let site = "https://jira.example";
+
+    let mut rows = vec![
+        json!({
+            "key": "API-10",
+            "title": "Parent story",
+            "url": format!("{site}/browse/API-10"),
+            "status": "In Progress",
+            "category": "indeterminate",
+            "mine": true,
+            "subtask": false
+        }),
+        json!({
+            "key": "API-11",
+            "title": "Requested subtask",
+            "url": format!("{site}/browse/API-11"),
+            "status": "In Progress",
+            "category": "indeterminate",
+            "mine": true,
+            "subtask": true,
+            "parent": {"key": "API-10", "title": "Parent story"}
+        }),
+        json!({
+            "key": "API-20",
+            "title": "Carded story",
+            "url": format!("{site}/browse/API-20"),
+            "status": "In Progress",
+            "category": "indeterminate",
+            "mine": true,
+            "subtask": false
+        }),
+    ];
+    for n in 100..150 {
+        rows.push(json!({
+            "key": format!("API-{n}"),
+            "title": format!("Unrelated {n}"),
+            "url": format!("{site}/browse/API-{n}"),
+            "status": "To Do",
+            "category": "new",
+            "mine": true,
+            "subtask": false
+        }));
+    }
+    let kept = json!({
+        "site": site,
+        "at": "2026-12-10T10:00:00Z",
+        "me": "Dev",
+        "rows": rows,
+        "family": [],
+        "sprints": false,
+        "points": false
+    });
+    Read::keep(&mut conn, &kept);
+
+    let mut reg = prw_store::registry::Registry::default();
+    crate::register(&mut reg);
+    prw_store::door::Call {
+        tbl: crate::flow::TABLE,
+        key: "API-20",
+        event: crate::event::StepEvent::Read.as_str(),
+        by: "app",
+        version: None,
+        why: None,
+        job_kind: None,
+    }
+    .send(&mut conn, &reg, 1_800_000_000)
+    .unwrap();
+
+    let mut board = prw_core::ticketboard::MockTicketBoard::new();
+    board.expect_site().returning(move || site.into());
+    board.expect_signed_in().returning(|| true);
+
+    let groups = Tab::groups_of(&dir, &conn, &board, &["API-11", "API-999"]);
+    assert_eq!(groups["ok"], true);
+    assert_eq!(groups["login"], true);
+    let tickets = groups["tickets"].as_object().unwrap();
+    let mut keys: Vec<&str> = tickets.keys().map(String::as_str).collect();
+    keys.sort_unstable();
+    assert_eq!(keys, ["API-10", "API-11", "API-20", "API-999"]);
+    assert_eq!(tickets["API-11"]["story"], "API-10");
+    assert_eq!(tickets["API-11"]["listed"], true);
+    assert_eq!(tickets["API-11"]["title"], "Requested subtask");
+    assert_eq!(tickets["API-10"]["story"], "API-10");
+    assert_eq!(tickets["API-10"]["listed"], true);
+    assert_eq!(tickets["API-20"]["running"], true);
+    assert_eq!(tickets["API-20"]["listed"], true);
+    assert_eq!(tickets["API-20"]["version"], "1");
+    assert_eq!(tickets["API-999"]["listed"], false);
+    assert_eq!(tickets["API-999"]["version"], "0.0");
+    assert_eq!(tickets["API-999"]["url"], format!("{site}/browse/API-999"));
+    assert!(!tickets.contains_key("API-100"));
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

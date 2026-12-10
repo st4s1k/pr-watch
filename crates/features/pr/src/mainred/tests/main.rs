@@ -101,6 +101,9 @@ fn main_going_red_and_green_again_is_told_once_each() {
 fn runs_of(runs: Vec<CheckRun>) -> prw_core::githost::MockGitHost {
     let mut reads = prw_core::githost::MockGitHost::new();
     reads
+        .expect_branch_tips()
+        .returning(|_, _, _| Ok(Vec::new()));
+    reads
         .expect_check_runs()
         .withf(|repo, commit| repo.repo.as_str() == "acme/orders" && commit == BRANCH)
         .returning(move |_, _| Ok(runs.clone()));
@@ -114,15 +117,53 @@ fn a_check_reads_each_main_and_tells_it_going_red_once() {
     let now = clock::parse(AT).unwrap();
     let green = runs_of(vec![run("build (ubuntu-latest)", "success", RED_AT)]);
     let red = runs_of(vec![run("build (ubuntu-latest)", "failure", RED_AT)]);
-    assert_eq!(check(&green, &mut conn, &[repo()], now), []);
+    let shas = HashMap::new();
+    assert_eq!(check(&green, &mut conn, &[repo()], &shas, now), []);
     assert_eq!(
-        check(&red, &mut conn, &[repo()], now),
+        check(&red, &mut conn, &[repo()], &shas, now),
         [told(
             "orders: main went red",
             "build (ubuntu-latest) failed on main at 09:22",
             DETAILS,
         )]
     );
-    assert_eq!(check(&red, &mut conn, &[repo()], now), []);
+    assert_eq!(check(&red, &mut conn, &[repo()], &shas, now), []);
     assert_eq!(Main::of("orders").red(&conn), Some(true));
+}
+
+#[test]
+fn unchanged_main_sha_skips_check_runs_unless_running() {
+    let mut conn = store::open(Path::new(":memory:")).unwrap();
+    let now = clock::parse(AT).unwrap();
+    let sha: CommitSha = "abc1234def5678".parse().unwrap();
+    let mut shas = HashMap::new();
+    shas.insert("orders".to_string(), sha);
+
+    let green = runs_of(vec![run("build", "success", RED_AT)]);
+    assert_eq!(check(&green, &mut conn, &[repo()], &shas, now), []);
+
+    let idle = prw_core::githost::MockGitHost::new();
+    assert_eq!(check(&idle, &mut conn, &[repo()], &shas, now + 60), []);
+    let kept = Main::of("orders").ci(&conn).unwrap();
+    assert_eq!(kept["state"], "green");
+    assert_eq!(kept["readAt"], clock::stamp(now + 60));
+
+    let mut running_run = run("build", "", "");
+    running_run.status = "in_progress".into();
+    let running = runs_of(vec![running_run]);
+    let mut changed_shas = HashMap::new();
+    changed_shas.insert("orders".to_string(), "def5678abc1234".parse().unwrap());
+    assert_eq!(
+        check(&running, &mut conn, &[repo()], &changed_shas, now + 120),
+        []
+    );
+    assert_eq!(Main::of("orders").ci(&conn).unwrap()["state"], "running");
+
+    let mut recheck = prw_core::githost::MockGitHost::new();
+    recheck
+        .expect_check_runs()
+        .times(1)
+        .returning(|_, _| Ok(vec![run("build", "success", RED_AT)]));
+    assert_eq!(check(&recheck, &mut conn, &[repo()], &shas, now + 180), []);
+    assert_eq!(Main::of("orders").ci(&conn).unwrap()["state"], "green");
 }

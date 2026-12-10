@@ -261,16 +261,12 @@ impl Check for Checker {
     fn check(&self, progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         let mut conn = self.open()?;
         let settings = Settings::of(&self.state_dir);
-        let repos = settings.watched_with_logins(self.parts.host());
-        for repo in &repos {
-            if let Some(me) = &repo.me {
-                let _ = keep::Keep::on(&conn).note_put(
-                    "github_login",
-                    repo.host_or_default(),
-                    me.as_str(),
-                );
-            }
-        }
+        let repos = Repos::resolve_logins(
+            &conn,
+            settings.watched(),
+            self.parts.host(),
+            prw_types::clock::now(),
+        );
         let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
         if !repos.is_empty() {
             self.parts.host_or().map_err(usage)?;

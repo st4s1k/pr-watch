@@ -232,6 +232,14 @@ impl<'a> Steps<'a> {
     }
 
     pub(crate) fn failed(&self, why: &str, ended: i64) {
+        self.end_running("failed", why, ended);
+    }
+
+    pub(crate) fn paused(&self, why: &str, ended: i64) {
+        self.end_running("skipped", why, ended);
+    }
+
+    fn end_running(&self, state: &str, why: &str, ended: i64) {
         let mut round = self.shown();
         for one in round["steps"].as_array_mut().into_iter().flatten() {
             if one["state"] == "running" {
@@ -241,7 +249,7 @@ impl<'a> Steps<'a> {
                     .and_then(clock::parse_ms)
                     .unwrap_or(now);
                 one["seconds"] = json!(took(from, now));
-                one["state"] = json!("failed");
+                one["state"] = json!(state);
                 one["summary"] = json!(why);
             }
         }

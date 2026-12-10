@@ -29,6 +29,7 @@ pub enum Icon {
     Plus,
     Minus,
     Comment,
+    DevChat,
     Commit,
     Check,
     Copy,
@@ -114,6 +115,9 @@ impl Icon {
             Icon::Plus => svg!(r#"<path d="M8 3v10M3 8h10"/>"#),
             Icon::Minus => svg!(r#"<path d="M3 8h10"/>"#),
             Icon::Comment => svg!(r#"<path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2z"/>"#),
+            Icon::DevChat => svg!(
+                r#"<path d="M1.6 2.3h12.8v8.4H7.2l-2.9 2.7v-2.7H1.6z" stroke-width="1.35"/><path d="M5.1 4.9L3.3 6.5l1.8 1.6M9.0 4.3l-2.0 4.4M10.9 4.9l1.8 1.6-1.8 1.6" stroke-width="1.15"/>"#
+            ),
             Icon::Commit => {
                 svg!(r#"<circle cx="8" cy="8" r="2.2"/><path d="M1.5 8h4.3M10.2 8h4.3"/>"#)
             }

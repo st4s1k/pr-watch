@@ -224,6 +224,11 @@ impl<'a> Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    pub fn catch_up(&mut self, began: std::time::Instant) {
+        let spent = std::time::Duration::from_secs_f64(clock::elapsed(began).max(0.0)).as_secs();
+        self.now += i64::try_from(spent).unwrap_or(0);
+    }
+
     pub fn table(&self) -> Result<&TableDef, Failure> {
         self.reg.table(PR).ok_or_else(|| usage("no table pr"))
     }

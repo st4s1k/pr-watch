@@ -11,6 +11,16 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed a review pass's state changes carrying a stale time
+
+- **Fixed** The window no longer warns that a pass "ended 15 s late" when it drew the change at once. A pass
+  that ended wrote the time from before its GitHub calls; it now writes the time the change happened.
+
+### Fixed a review pass's state changes carrying a stale time
+
+- **Fixed** The window no longer warns that a pass "ended 15 s late" when it drew the change at once. A pass
+  that ended wrote the time from before its GitHub calls; it now writes the time the change happened.
+
 ### A queue step no longer counts the start of a review
 
 - **Fixed** Nothing changes for you, only a false slow warning. The "A queue step took longer than 5 s" warning

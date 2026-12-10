@@ -707,7 +707,7 @@ impl<'a> Launcher<'a> {
     }
 
     fn ticket_work(&self, kind: Kind, ticket: &str) -> Option<PathBuf> {
-        if !kind.on_ticket() {
+        if !kind.on_ticket() && kind != Kind::Fix {
             return None;
         }
         TicketKey::parse_unit(ticket)
@@ -845,8 +845,14 @@ impl<'a> Launcher<'a> {
         let state_dir = self.state_dir;
         let on_ticket = options.words.on_ticket() && !job.ticket.is_empty();
         let mut folders = vec![options.folder.clone()];
-        folders.extend(self.ticket_work(options.words, job.ticket));
         let mut read = self.read_folders(options.words, on_ticket);
+        if let Some(work) = self.ticket_work(options.words, job.ticket) {
+            if options.words.on_ticket() {
+                folders.push(work);
+            } else {
+                read.push(work.display().to_string());
+            }
+        }
         if cli.provider().info().guard_reads_session_agents() {
             read.push(state_dir.session_agents(id).display().to_string());
         }

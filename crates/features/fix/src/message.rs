@@ -191,7 +191,18 @@ impl Open {
             .map(|ticket| Story::of(ctx.conn, ticket).lines(ctx.conn))
             .unwrap_or_default();
         if !decisions.is_empty() {
-            text.push_str("\nThe story's decisions: work by each, never against one:\n");
+            match picture.ticket.as_ref() {
+                Some(ticket) => {
+                    let _ = write!(
+                        text,
+                        "\nThe story's decisions (notes folder: {}): work by each, never against one:\n",
+                        ctx.state_dir.ticket_work(ticket).display()
+                    );
+                }
+                None => {
+                    text.push_str("\nThe story's decisions: work by each, never against one:\n");
+                }
+            }
             text.push_str(&decisions.join("\n"));
         }
         if let Some(name) = Self::answers_to(ctx, key, picture, git) {

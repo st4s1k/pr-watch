@@ -590,3 +590,33 @@ fn source_words_hover_matches_the_config_answer_for_every_kind() {
         );
     }
 }
+
+#[test]
+fn agy_session_defaults_use_neon_and_hydrogen_not_carbon() {
+    let info = Cli::Agy.provider().info();
+    let expected = [
+        ("full", "gemini-4-neon", "high"),
+        ("mine_first", "gemini-4-neon", "high"),
+        ("planning", "gemini-4-neon", "high"),
+        ("building", "gemini-pro-orchestrator-neon", "high"),
+        ("description", "gemini-4-hydrogen", "low"),
+        ("watch", "gemini-4-hydrogen", "low"),
+        ("checks", "gemini-4-neon", "medium"),
+        ("fix", "gemini-4-neon", "medium"),
+        ("chat", "gemini-4-neon", "medium"),
+        ("recheck", "gemini-4-neon", "medium"),
+        ("mine_recheck", "gemini-4-neon", "medium"),
+        ("conflict", "gemini-4-neon", "medium"),
+        ("channel", "gemini-4-neon", "medium"),
+        ("local", "gemini-4-neon", "medium"),
+    ];
+    for (row, model, effort) in expected {
+        let default = info.default_for(row);
+        assert_ne!(
+            default.model, "gemini-4-carbon",
+            "{row} must not default to gemini-4-carbon"
+        );
+        assert_eq!(default.model, model, "{row} model");
+        assert_eq!(default.effort, effort, "{row} effort");
+    }
+}

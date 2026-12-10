@@ -1,6 +1,6 @@
 use crate::common;
 
-use common::ghworld::world_for;
+use common::ghworld::{open_list, user, world_for};
 use common::server::Server;
 use common::shape::reads;
 use common::PRW;
@@ -96,9 +96,9 @@ fn world(s: &Sandbox) {
     )]);
     s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n170\n"),
-            answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n"),
+            user("me"),
+            open_list("acme/orders", &[167, 170]),
+            open_list("acme/auth", &[9]),
             answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
             answer(&["api", "graphql"], &["name=auth"], &auth.to_string()),
         ]})
@@ -120,9 +120,9 @@ fn merged(s: &Sandbox) {
         ),
     ]);
     s.world(&json!({"answers": [
-        answer(&["api", "user"], &[], "me\n"),
-        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
-        answer(&["api", "repos/acme/auth/pulls?state=open&per_page=100"], &[], "9\n"),
+        user("me"),
+        open_list("acme/orders", &[167]),
+        open_list("acme/auth", &[9]),
         answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
         answer(&["api", "graphql"], &["name=auth"], &world_for(&[(9, node(9, "dana", "Fix the auth thing", &json!({})))]).to_string()),
     ]}).to_string());
@@ -298,8 +298,8 @@ fn a_claimed_tickets_pr_names_the_claim_on_its_behind_main_row() {
     ]);
     s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "194\n170\n"),
+            user("me"),
+            open_list("acme/orders", &[194, 170]),
             answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
         ]})
         .to_string(),
@@ -1102,8 +1102,11 @@ mod status_reviews {
         github(&w);
         check(&w, T1);
         w.s.world(
-            &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}]})
-                .to_string(),
+            &json!({"answers": [
+                {"args": [], "stderr": "error connecting to api.github.com", "code": 1},
+                {"call": "GET ", "drop": true}
+            ]})
+            .to_string(),
         );
         let server = serve(&w, T1);
         let phase = |state: &Value| pr(state, 201)["background"].clone();
@@ -2060,7 +2063,7 @@ mod status_threads {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, node, open_list, pr_facts, user, world_for};
     use common::gitworld::kept;
     use common::server::Server;
     use common::shape::reads;
@@ -2103,10 +2106,11 @@ mod status_threads {
         )];
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "301\n"),
+            user("me"),
+            open_list("acme/orders", &[301]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "a000301", "author": "ann", "base": "main", "default_branch": "main"}).to_string()),
+            json!({"call": format!("GET {REVIEWS}/9001"), "body": {"state": "CHANGES_REQUESTED"}}),
+            pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
@@ -2259,8 +2263,8 @@ mod status_threads {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                user("me"),
+                open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
             .to_string(),
@@ -2582,8 +2586,8 @@ mod status_threads {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &json!({})))];
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                user("me"),
+                open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
             .to_string(),
@@ -2621,8 +2625,8 @@ mod status_threads {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                user("me"),
+                open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
             .to_string(),

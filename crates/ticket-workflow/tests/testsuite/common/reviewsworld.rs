@@ -4,7 +4,7 @@ use prw_core::session::Kind;
 use serde_json::{json, Value};
 use testkit::{Run, Sandbox};
 
-use super::ghworld::{answer, node, world_for};
+use super::ghworld::{answer, api, node, open_list, pr_facts, user, world_for};
 use super::server::Server;
 use super::{tag_env, World};
 
@@ -50,12 +50,8 @@ pub fn github_with(w: &World, pr_201: &Value) {
         ),
     ];
     let mut answers = vec![
-        answer(&["api", "user"], &[], "me\n"),
-        answer(
-            &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-            &[],
-            "201\n202\n203\n204\n205\n",
-        ),
+        user("me"),
+        open_list("acme/orders", &[201, 202, 203, 204, 205]),
         answer(
             &["api", "graphql"],
             &["name=orders"],
@@ -80,10 +76,21 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
     let issue_comments = format!("repos/acme/{repo}/issues/{number}/comments");
     let dismissals = format!("{reviews}/9001/dismissals");
     let dismissed = format!("{reviews}/9001");
-    let open = json!({"state": "open", "head": format!("a{number:06}"), "author": author, "base": "main", "default_branch": "main"})
-        .to_string();
     vec![
-        answer(&["api", &pr], &[], &open),
+        api(
+            &format!("GET {dismissed}"),
+            &[],
+            r#"{"state":"CHANGES_REQUESTED"}"#,
+        ),
+        pr_facts(
+            &format!("acme/{repo}"),
+            number,
+            "open",
+            &format!("a{number:06}"),
+            author,
+            "main",
+            "main",
+        ),
         answer(&["api", &reviews], &["event=REQUEST_CHANGES"], "9001\n"),
         answer(&["api", &reviews], &["event=COMMENT"], "9002\n"),
         answer(&["api", &dismissed], &[], "{}"),
@@ -187,8 +194,8 @@ pub fn reviewed_pr(w: &World, extra: &Value) {
     let prs = [(205, node(205, "eve", "Fix a thing", &fields))];
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "205\n"),
+            user("me"),
+            open_list("acme/orders", &[205]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),

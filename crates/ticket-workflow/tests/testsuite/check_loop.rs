@@ -6,7 +6,7 @@ use std::net::TcpListener;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use common::ghworld::{answer, node, world_for};
+use common::ghworld::{answer, node, open_list, user, world_for};
 use common::server::Server;
 use common::{wait, PRW};
 use serde_json::{json, Value};
@@ -30,14 +30,10 @@ fn world(threads: &[&str], slow_ms: u64) -> String {
         "ORD-5 Add the thing",
         &json!({"reviewThreads": {"nodes": threads.iter().map(|by| thread(by)).collect::<Vec<_>>()}}),
     );
-    let mut list = answer(
-        &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-        &[],
-        "167\n",
-    );
+    let mut list = open_list("acme/orders", &[167]);
     list["sleep_ms"] = json!(slow_ms);
     json!({"answers": [
-        answer(&["api", "user"], &[], "me\n"),
+        user("me"),
         list,
         answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
     ]})
@@ -273,9 +269,9 @@ fn a_check_asked_from_the_command_line_leaves_status_answered_while_it_runs() {
     std::thread::scope(|scope| {
         let run = scope.spawn(|| s.prw(&["run", "--json"]));
         assert!(wait(|| s
-            .gh_calls()
+            .github_seen()
             .iter()
-            .any(|call| call.iter().any(|arg| arg.contains("/pulls?")))));
+            .any(|call| call.contains("/pulls?"))));
         let status = s.prw(&["status", "--json"]);
         std::fs::write(s.root().join("go"), "").unwrap();
         assert_eq!(status.code, 0, "{}", status.err);
@@ -631,7 +627,7 @@ mod errors {
 mod mainred {
     use crate::common;
 
-    use common::ghworld::{answer, open_prs_with};
+    use common::ghworld::open_prs_with;
     use common::PRW;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -649,14 +645,7 @@ mod mainred {
     }
 
     fn main_is(s: &Sandbox, runs: Vec<Value>) {
-        let read = answer(
-            &[
-                "api",
-                "repos/acme/orders/commits/main/check-runs?per_page=100",
-            ],
-            &[],
-            &Value::Array(runs).to_string(),
-        );
+        let read = common::ghworld::commit_checks("main", &Value::Array(runs));
         open_prs_with(s, &[], vec![read]);
     }
 
@@ -972,7 +961,8 @@ mod refs {
         "assets": [asset(format!("PR-Watch-{tag}.zip")), asset(format!("PR-Watch-{tag}.zip.sha256"))]})
         };
         let list: Vec<Value> = tags.iter().map(entry).collect();
-        json!({"answers": [{"args": ["api", "repos/acme/pr-watch/releases?per_page=30"], "stdout": json!(list).to_string()}]}).to_string()
+        json!({"answers": [{"call": "GET repos/acme/pr-watch/releases?per_page=30", "body": list}]})
+            .to_string()
     }
 
     #[test]
@@ -1001,9 +991,9 @@ mod refs {
             ],
         );
         let looks = |s: &Sandbox| {
-            s.gh_calls()
+            s.github_seen()
                 .iter()
-                .filter(|call| call.iter().any(|word| word.contains("releases")))
+                .filter(|call| call.contains("releases"))
                 .count()
         };
         assert!(wait(|| looks(&s) >= 1), "a look at the start");

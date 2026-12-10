@@ -1139,26 +1139,22 @@ mod pr_state {
                 &json!({"headRefName": "bugfix/auth-12-x"}),
             ),
         )]);
-        let world = |orders_list: &str, pam_extra: Value| {
-            let mut pam_list = answer(
-                &["api", "repos/acme/auth/pulls?state=open&per_page=100"],
-                &[],
-                "9\n",
-            );
+        let world = |orders_list: &[u32], pam_extra: Value| {
+            let mut pam_list = common::ghworld::open_list("acme/auth", &[9]);
             pam_list
                 .as_object_mut()
                 .unwrap()
                 .extend(pam_extra.as_object().unwrap().clone());
             json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], orders_list),
-            pam_list,
-            answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
-            answer(&["api", "graphql"], &["name=auth"], &auth.to_string()),
-        ]})
-        .to_string()
+                common::ghworld::user("me"),
+                common::ghworld::open_list("acme/orders", orders_list),
+                pam_list,
+                answer(&["api", "graphql"], &["name=orders"], &orders.to_string()),
+                answer(&["api", "graphql"], &["name=auth"], &auth.to_string()),
+            ]})
+            .to_string()
         };
-        s.world(&world("167\n170\n", json!({})));
+        s.world(&world(&[167, 170], json!({})));
 
         let run = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);
@@ -1231,7 +1227,7 @@ mod pr_state {
                 node(170, "me", "Move it", &json!({"mergeStateStatus": "BEHIND"})),
             ),
         ]);
-        let mut gone = serde_json::from_str::<Value>(&world("170\n", json!({}))).unwrap();
+        let mut gone = serde_json::from_str::<Value>(&world(&[170], json!({}))).unwrap();
         gone["answers"][2] = answer(
             &["api", "graphql"],
             &["name=orders", "pr167: pullRequest"],
@@ -1254,10 +1250,10 @@ mod pr_state {
         read_only(&s);
 
         s.world(&world(
-            "170\n",
-            json!({"code": 1, "stderr": "HTTP 502: Bad gateway"}),
+            &[170],
+            json!({"status": 502, "body": {"message": "Bad gateway"}}),
         ));
-        let before = s.gh_calls().len();
+        let before = s.github_seen().len();
         let broken = s.prw_with(&[("PRW_NOW", T0)], "", &["check", "--once", "--json"]);
         assert_eq!(broken.code, 0, "{}", broken.err);
         let broken = broken.json();
@@ -1270,17 +1266,13 @@ mod pr_state {
             .unwrap()
             .iter()
             .any(|p| p["key"] == "orders#170"));
-        assert!(s.gh_calls().len() > before);
+        assert!(s.github_seen().len() > before);
     }
 
     fn a_frozen_repo() {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/auth", "name": "auth"}]}"#);
-        let mut hang = answer(
-            &["api", "repos/acme/auth/pulls?state=open&per_page=100"],
-            &[],
-            "9\n",
-        );
+        let mut hang = common::ghworld::open_list("acme/auth", &[9]);
         hang["sleep_ms"] = json!(120_000);
         s.world(&json!({"answers": [hang]}).to_string());
         let began = Instant::now();

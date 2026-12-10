@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde_json::{json, Value};
 use testkit::Sandbox;
 
-use super::ghworld::{answer, node, world_for};
+use super::ghworld::{answer, node, open_list, world_for};
 use super::server::Server;
 
 pub const INSIDE: &str = "2026-11-02T10:00:00Z";
@@ -39,16 +39,12 @@ pub fn get(server: &Server, path: &str) -> Value {
 }
 
 pub fn pause(s: &Sandbox) {
-    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1},{"call": "GET rate_limit", "drop": true}, {"call": "GET user", "drop": true}]});
+    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1},{"call": "GET rate_limit", "drop": true}, {"call": "GET user", "drop": true}, {"call": "GET ", "drop": true}]});
     s.world(&down.to_string());
 }
 
 pub fn world(slow_ms: u64, bad: Option<&str>) -> String {
-    let mut list = answer(
-        &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-        &[],
-        "167\n",
-    );
+    let mut list = open_list("acme/orders", &[167]);
     list["sleep_ms"] = json!(slow_ms);
     let pr = node(167, "me", "ORD-5 Add the thing", &json!({}));
     let mut read = answer(

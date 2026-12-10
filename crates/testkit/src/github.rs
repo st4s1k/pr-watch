@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
@@ -244,6 +244,13 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
     };
     if entry["drop"] == true {
         return;
+    }
+    if let Some(name) = entry["until"].as_str() {
+        let mark = world.with_file_name(name);
+        let give_up = Instant::now() + Duration::from_secs(120);
+        while !mark.exists() && Instant::now() < give_up {
+            thread::sleep(Duration::from_millis(20));
+        }
     }
     if let Some(ms) = entry["sleep_ms"].as_u64() {
         thread::sleep(Duration::from_millis(ms));

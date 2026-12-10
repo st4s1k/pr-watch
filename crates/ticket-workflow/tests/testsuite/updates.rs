@@ -153,7 +153,7 @@ fn gh_world(s: &Sandbox, files: &(PathBuf, PathBuf)) {
     ]);
     s.world(
         &json!({"answers": [
-            {"args": ["api", "repos/acme/pr-watch/releases?per_page=30"], "stdout": list.to_string()},
+            {"call": "GET repos/acme/pr-watch/releases?per_page=30", "body": list},
             {"args": ["release", "download", "v1.1.0"], "files": {
                 "PR-Watch-v1.1.0.zip": files.0, "PR-Watch-v1.1.0.zip.sha256": files.1}}
         ]})

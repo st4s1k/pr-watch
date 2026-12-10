@@ -41,10 +41,10 @@ pub(crate) mod pr_fix {
         for (name, value) in extra.as_object().expect("extra") {
             fields[name] = value.clone();
         }
-        let open = if fields["merged"] == true {
-            ""
+        let open: &[u32] = if fields["merged"] == true {
+            &[]
         } else {
-            "167\n"
+            &[167]
         };
         let mut answers = before_a_push(&[167]);
         answers.extend([
@@ -54,11 +54,7 @@ pub(crate) mod pr_fix {
                 &["addPullRequestReviewThreadReply"],
                 "{}",
             ),
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                open,
-            ),
+            common::ghworld::open_list("acme/orders", open),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
@@ -873,8 +869,8 @@ pub(crate) mod pr_fix {
                     "baseRefName body",
                     json!({"state": "OPEN", "author": {"login": "me"}, "baseRefName": base, "body": "", "reviewRequests": requested}),
                 ),
-                answer(
-                    &["api", comments],
+                common::ghworld::api(
+                    &format!("GET {comments}"),
                     &[],
                     &json!([
                         {"id": 7001, "body": "written by hand", "user": {"login": "me"}},
@@ -1349,8 +1345,8 @@ mod pr_fix_description {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[167]),
             answer(&["pr", "edit"], &[], ""),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
@@ -2516,8 +2512,8 @@ mod handed_closed {
         let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                common::ghworld::user("me"),
+                common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
             ]})
             .to_string(),

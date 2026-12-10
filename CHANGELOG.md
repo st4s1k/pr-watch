@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch reads checks, diffs and releases with your token
+
+- **Changed** Every GitHub read and the update check now use the token you pasted in Settings › GitHub, not `gh`.
+  Only writes, clones and release downloads still use `gh`.
+
 ### Faster check rounds, queue steps, and My PRs ticket lookups
 
 - **Fixed** Check rounds run faster. PR Watch caches your GitHub login and teams for an hour, skips unchanged `main` checks, and runs branch compares in parallel.

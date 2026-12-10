@@ -11,9 +11,8 @@ use testkit::{Run, Sandbox};
 
 fn signed_in() -> String {
     json!({"answers": [
-        {"args": ["api", "user"], "stdout": "octo\n"},
-        {"args": ["api", "repos/acme/api"], "stdout": "{\"n\": \"acme/api\"}"},
         {"call": "GET user", "body": {"login": "octo"}},
+        {"call": "GET repos/acme/api", "body": {"full_name": "acme/api"}},
     ]})
     .to_string()
 }

@@ -30,7 +30,6 @@ mod call;
 mod commentlist;
 mod compareanswer;
 mod endedpage;
-mod etagged;
 mod fields;
 mod linelist;
 mod openlist;
@@ -56,7 +55,6 @@ use api::Api;
 use call::Call;
 use compareanswer::CompareAnswer;
 use endedpage::EndedPage;
-use etagged::Etagged;
 use openlist::OpenList;
 use pr::GithubPr;
 use pranswer::PrAnswer;
@@ -70,7 +68,7 @@ use tipanswer::TipAnswer;
 use visiblelist::VisibleList;
 use wrote::WriteAnswer;
 
-const LIMIT: Duration = Duration::from_secs(60);
+pub(super) const LIMIT: Duration = Duration::from_secs(60);
 
 const LOOK: Duration = Duration::from_secs(15);
 
@@ -78,10 +76,6 @@ const REPLY: &str = "mutation($thread: ID!, $body: String!) { addPullRequestRevi
 const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on PullRequestReviewThread { isResolved \
     comments(last: 50) { nodes { createdAt body author { login } } } } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
-const RUNS: &str = "[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, started: .started_at, completed: .completed_at}]";
-const COMPARED: &str = "{behind: .behind_by, base: .merge_base_commit.sha}";
-const FAILED: &str =
-    "[.check_runs[] | select(.conclusion == \"failure\" or .conclusion == \"timed_out\")] | length";
 
 pub struct GhCli {
     gh: Gh,
@@ -104,25 +98,24 @@ impl GhCli {
         }
     }
 
-    fn read(&self, repo: &Repo, args: &[&str]) -> Result<String, Error> {
-        self.read_on(&repo.host, args)
+    fn read(&self, repo: &Repo, path: &str) -> Result<String, Error> {
+        self.read_on(&repo.host, path)
     }
 
-    fn read_on(&self, host: &str, args: &[&str]) -> Result<String, Error> {
-        self.run(host, args, "").map_err(Error::from_failed)
+    fn read_on(&self, host: &str, path: &str) -> Result<String, Error> {
+        self.api.read(host, path, LIMIT).map_err(Error::from_failed)
     }
 
     fn read_within(&self, host: &str, args: &[String], limit: Duration) -> Result<String, Failed> {
         self.gh.call(host, args, limit).map(|reply| reply.out)
     }
 
-    fn look(&self, host: &str, args: &[&str]) -> Result<String, Failed> {
-        self.within(host, args, LOOK)
+    fn look(&self, host: &str, path: &str) -> Result<String, Failed> {
+        self.within(host, path, LOOK)
     }
 
-    fn within(&self, host: &str, args: &[&str], limit: Duration) -> Result<String, Failed> {
-        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-        self.read_within(host, &args, limit)
+    fn within(&self, host: &str, path: &str, limit: Duration) -> Result<String, Failed> {
+        self.api.read(host, path, limit)
     }
 
     fn garbled(repo: &Repo, why: serde_json::Error) -> Error {
@@ -198,8 +191,8 @@ impl GhCli {
             .collect())
     }
 
-    fn asked(&self, host: &str, args: &[&str]) -> Result<String, Unread> {
-        self.run(host, args, "").map_err(|failed| Unread {
+    fn asked(&self, host: &str, path: &str) -> Result<String, Unread> {
+        self.api.read(host, path, LIMIT).map_err(|failed| Unread {
             reach: failed.reach(),
             why: AccountAnswer::brief(&WriteAnswer::said(&failed)),
         })
@@ -287,7 +280,7 @@ impl GitHost for GhCli {
 
     fn comment_author(&self, repo: &Repo, id: &str) -> Result<Option<GitLogin>, Error> {
         let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
-        let out = self.read(repo, &["api", &path])?;
+        let out = self.read(repo, &path)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's comment".into(),
             why,
@@ -299,28 +292,22 @@ impl GitHost for GhCli {
 
     fn job_log(&self, repo: &Repo, id: &str) -> Result<String, Error> {
         let path = format!("repos/{}/actions/jobs/{id}/logs", repo.repo);
-        self.read(repo, &["api", &path, "--allow-escape-sequences"])
+        self.read(repo, &path)
     }
 
     fn failed_runs(&self, repo: &Repo, head: &CommitSha) -> Result<Vec<String>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "run",
-                "list",
-                "-R",
-                repo.repo.as_str(),
-                "--commit",
-                head.as_str(),
-                "--status",
-                "failure",
-                "--json",
-                "databaseId",
-                "--jq",
-                ".[].databaseId",
-            ],
-        )?;
-        Ok(out.split_whitespace().map(String::from).collect())
+        let path = format!(
+            "repos/{}/actions/runs?head_sha={head}&status=failure&per_page=100",
+            repo.repo
+        );
+        let out = self.read(repo, &path)?;
+        let data: Value = serde_json::from_str(&out).unwrap_or_default();
+        Ok(data["workflow_runs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| one["id"].as_u64().map(|id| id.to_string()))
+            .collect())
     }
 
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, Error> {
@@ -353,26 +340,30 @@ impl GitHost for GhCli {
             "repos/{}/commits/{commit}/check-runs?per_page=100",
             repo.repo
         );
-        let out = self.read(repo, &["api", &path, "--jq", FAILED])?;
-        Ok(out.trim().parse().unwrap_or(0))
+        let out = self.read(repo, &path)?;
+        Ok(RunList::failed(&out))
     }
 
     fn my_teams(&self, repo: &Repo) -> Result<Vec<String>, Error> {
-        let path = "user/teams?per_page=100";
-        let args = ["api", path, "--paginate", "--jq", ".[].slug"];
-        let out = self.read(repo, &args)?;
-        Ok(out.lines().map(String::from).collect())
+        let items = self
+            .api
+            .pages(&repo.host, "user/teams?per_page=100", LIMIT)
+            .map_err(Error::from_failed)?;
+        Ok(items
+            .iter()
+            .filter_map(|one| one["slug"].as_str().map(String::from))
+            .collect())
     }
 
     fn open_numbers(&self, repo: &Repo, limit: Duration) -> Result<Vec<PrNumber>, Error> {
         let path = format!("repos/{}/pulls?state=open&per_page=100", repo.repo);
-        let args = ["api", &path, "--paginate", "--jq", ".[].number"];
-        let out = self
-            .within(&repo.host, &args, limit)
+        let items = self
+            .api
+            .pages(&repo.host, &path, limit)
             .map_err(Error::from_failed)?;
-        Ok(out
-            .lines()
-            .filter_map(|line| line.trim().parse().ok())
+        Ok(items
+            .iter()
+            .filter_map(|one| one["number"].as_u64().filter(|&n| n > 0).map(PrNumber::new))
             .collect())
     }
 
@@ -407,9 +398,8 @@ impl GitHost for GhCli {
         limit: Duration,
     ) -> Result<Compared, Error> {
         let path = format!("repos/{}/compare/{tip}...{head}?per_page=1", repo.repo);
-        let args = ["api", &path, "--jq", COMPARED];
         let out = self
-            .within(&repo.host, &args, limit)
+            .within(&repo.host, &path, limit)
             .map_err(Error::from_failed)?;
         CompareAnswer::read(&out).map_err(|why| Self::garbled(repo, why))
     }
@@ -460,7 +450,7 @@ impl GitHost for GhCli {
             "repos/{}/commits/{commit}/check-runs?per_page=100",
             repo.repo
         );
-        let out = self.read(repo, &["api", &path, "--jq", RUNS])?;
+        let out = self.read(repo, &path)?;
         RunList::read(&out).map_err(|why| Error::Garbled {
             what: "GitHub's checks".into(),
             why,
@@ -477,19 +467,15 @@ impl GitHost for GhCli {
     }
 
     fn visible(&self, host: &str) -> Result<Vec<VisibleRepo>, Error> {
-        let out = self
-            .read_on(
+        let items = self
+            .api
+            .pages(
                 host,
-                &[
-                    "api",
-                    "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member",
-                    "--paginate",
-                    "--jq",
-                    r".[] | select(.archived | not) | [.full_name, (.private | tostring)] | @tsv",
-                ],
+                "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member",
+                LIMIT,
             )
-            .map_err(AccountAnswer::brief_error)?;
-        Ok(VisibleList::read(&out))
+            .map_err(|failed| AccountAnswer::brief_error(Error::from_failed(failed)))?;
+        Ok(VisibleList::read(&items))
     }
 
     fn my_ended(&self, host: &str, since: Option<String>) -> Result<Vec<EndedPr>, Error> {
@@ -694,8 +680,16 @@ impl GitHost for GhCli {
         let mut found = Vec::new();
         for side in [format!("base={quoted}"), format!("head={owner}:{quoted}")] {
             let path = format!("repos/{}/pulls?state=open&{side}&per_page=10", repo.repo);
-            let out = self.read(repo, &["api", &path, "--jq", ".[].number"])?;
-            found.extend(out.split_whitespace().map(String::from));
+            let out = self.read(repo, &path)?;
+            let listed: Vec<Value> = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+                what: "GitHub's open PRs".into(),
+                why,
+            })?;
+            found.extend(
+                listed
+                    .iter()
+                    .filter_map(|one| one["number"].as_u64().map(|n| n.to_string())),
+            );
         }
         found.sort();
         found.dedup();
@@ -829,22 +823,11 @@ impl GitHost for GhCli {
     }
 
     fn code_holds(&self, repo: &Repo, name: &str) -> Result<bool, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "search",
-                "code",
-                name,
-                "--repo",
-                repo.repo.as_str(),
-                "--json",
-                "path",
-                "--limit",
-                "1",
-            ],
-        )?;
+        let query = encode(&format!("{name} repo:{}", repo.repo), false);
+        let path = format!("search/code?q={query}&per_page=1");
+        let out = self.read(repo, &path)?;
         let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
-        Ok(found.as_array().is_some_and(|list| !list.is_empty()))
+        Ok(found["total_count"].as_u64().is_some_and(|n| n > 0))
     }
 
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
@@ -871,28 +854,24 @@ impl GitHost for GhCli {
         etag: Option<String>,
     ) -> Result<(Option<String>, String), Error> {
         let address = format!("repos/{repo}/contents/{path}");
-        let condition = etag.map(|etag| format!("If-None-Match: {etag}"));
-        let mut args = vec![
-            "api",
-            &address,
-            "-i",
-            "-H",
-            "Accept: application/vnd.github.raw",
-        ];
-        if let Some(condition) = &condition {
-            args.extend(["-H", condition]);
+        let mut headers = vec![("Accept", "application/vnd.github.raw")];
+        if let Some(etag) = etag.as_deref() {
+            headers.push(("If-None-Match", etag));
         }
-        let out = self.read_on(host, &args)?;
-        let (etag, body) = Etagged::split(&out);
-        Ok((etag, body.to_string()))
+        let answer = self
+            .api
+            .read_with(host, &address, &headers, LIMIT)
+            .map_err(Error::from_failed)?;
+        Ok((answer.etag(), answer.body))
     }
 
     fn login(&self, host: &str) -> Result<GitLogin, Unread> {
-        let out = self.asked(host, &["api", "user", "--jq", ".login"])?;
-        let trimmed = out.trim();
+        let out = self.asked(host, "user")?;
+        let body: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
+        let trimmed = body["login"].as_str().unwrap_or_default().trim();
         if trimmed.is_empty() {
             return Err(Unread {
-                why: "gh is not logged in".into(),
+                why: "GitHub did not say who the token is".into(),
                 reach: Reach::Answered,
             });
         }
@@ -903,11 +882,7 @@ impl GitHost for GhCli {
     }
 
     fn unreadable(&self, host: &str, repo: &RepoSlug) -> Option<Unread> {
-        self.asked(
-            host,
-            &["api", &format!("repos/{repo}"), "--jq", "{n: .full_name}"],
-        )
-        .err()
+        self.asked(host, &format!("repos/{repo}")).err()
     }
 
     fn quick_login(&self, host: &str) -> Result<Option<GitLogin>, Failed> {
@@ -930,9 +905,7 @@ impl GitHost for GhCli {
     }
 
     fn quick_repo(&self, host: &str, repo: &RepoSlug) -> Result<(), Failed> {
-        let path = format!("repos/{repo}");
-        self.look(host, &["api", &path, "--jq", ".full_name"])
-            .map(drop)
+        self.look(host, &format!("repos/{repo}")).map(drop)
     }
 
     fn signed_in(&self, host: &str) -> bool {
@@ -993,11 +966,11 @@ impl GitHost for GhCli {
 
 impl ReleaseFeed for GhCli {
     fn list(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
-        self.read_on(host, &["api", &ReleaseList::path(repo)])
+        self.read_on(host, &ReleaseList::path(repo))
     }
 
     fn latest(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
-        self.read_on(host, &["api", &format!("repos/{repo}/releases/latest")])
+        self.read_on(host, &format!("repos/{repo}/releases/latest"))
     }
 
     fn list_since(
@@ -1007,14 +980,15 @@ impl ReleaseFeed for GhCli {
         etag: Option<String>,
     ) -> Result<(Option<String>, String), Error> {
         let path = ReleaseList::path(repo);
-        let condition = etag.map(|etag| format!("If-None-Match: {etag}"));
-        let mut args = vec!["api", &path, "-i"];
-        if let Some(condition) = &condition {
-            args.extend(["-H", condition]);
+        let mut headers = Vec::new();
+        if let Some(etag) = etag.as_deref() {
+            headers.push(("If-None-Match", etag));
         }
-        let out = self.read_on(host, &args)?;
-        let (etag, body) = Etagged::split(&out);
-        Ok((etag, body.to_string()))
+        let answer = self
+            .api
+            .read_with(host, &path, &headers, LIMIT)
+            .map_err(Error::from_failed)?;
+        Ok((answer.etag(), answer.body))
     }
 
     fn download(

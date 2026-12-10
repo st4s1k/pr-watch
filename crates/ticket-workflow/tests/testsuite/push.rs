@@ -756,13 +756,13 @@ mod pushes {
         "reviewThreads": {"nodes": threads}});
             let prs = [(167, node(167, "me", TITLE, &fields))];
             w.s.world(
-        &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
-            answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
-        ]})
-        .to_string(),
-    );
+                &json!({"answers": [
+                    common::ghworld::user("me"),
+                    common::ghworld::open_list("acme/orders", &[167]),
+                    answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
+                ]})
+                .to_string(),
+            );
         }
 
         fn at(w: &World, now: &str, words: &[&str]) -> testkit::Run {
@@ -1484,10 +1484,10 @@ mod pr_push {
         let pr = node(167, "me", TITLE, &fields);
         s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
+                common::ghworld::user("me"),
                 thread_quiet(),
                 answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
             ]})
             .to_string(),

@@ -15,11 +15,10 @@ const CONFIG: &str =
 fn world(s: &Sandbox) {
     s.world(
         &json!({"answers": [
-            {"args": ["api", "user"], "stdout": "me\n"},
-            {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
-            {"args": ["api", "repos/acme/billing"], "stdout": "{\"n\": \"acme/billing\"}"},
-            {"call": "POST graphql", "has": ["again: pullRequest"], "body": {"data": {"repository": {"again": {"state": "OPEN", "author": {"login": "me"}}}}}},
             {"call": "GET user", "body": {"login": "me"}},
+            {"call": "GET repos/acme/orders", "body": {"full_name": "acme/orders"}},
+            {"call": "GET repos/acme/billing", "body": {"full_name": "acme/billing"}},
+            {"call": "POST graphql", "has": ["again: pullRequest"], "body": {"data": {"repository": {"again": {"state": "OPEN", "author": {"login": "me"}}}}}},
         ]})
         .to_string(),
     );
@@ -452,8 +451,8 @@ mod settings_keep {
     fn world(s: &Sandbox) {
         s.world(
             &json!({"answers": [
-                {"args": ["api", "user"], "stdout": "me\n"},
-                {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
+                {"call": "GET user", "body": {"login": "me"}},
+                {"call": "GET repos/acme/orders", "body": {"full_name": "acme/orders"}},
             ]})
             .to_string(),
         );
@@ -608,8 +607,8 @@ fn a_set_saves_one_key_and_keeps_the_rest() {
     );
     s.world(
         &json!({"answers": [
-            {"args": ["api", "user"], "stdout": "octocat\n"},
-            {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
+            {"call": "GET user", "body": {"login": "octocat"}},
+            {"call": "GET repos/acme/orders", "body": {"full_name": "acme/orders"}},
         ]})
         .to_string(),
     );
@@ -808,8 +807,8 @@ fn check_access_names_the_repo_gh_cannot_read() {
     s.config(r#"{"me": "me", "repos": [{"repo": "acme/missing", "name": "missing"}]}"#);
     s.world(
         &json!({"answers": [
-            {"args": ["api", "user"], "stdout": "me\n"},
-            {"args": ["api", "repos/acme/missing"], "stderr": "HTTP 404: Not Found", "code": 1},
+            {"call": "GET user", "body": {"login": "me"}},
+            {"call": "GET repos/acme/missing", "status": 404, "body": {"message": "Not Found"}},
         ]})
         .to_string(),
     );

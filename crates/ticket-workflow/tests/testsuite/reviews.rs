@@ -6,7 +6,7 @@ mod cards {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, node, open_list, world_for};
     use common::reviewsworld::{check, github, CONFIG as REVIEWS, T1, T1_5};
     use common::{wait, World};
     use serde_json::json;
@@ -22,11 +22,7 @@ mod cards {
             (202, node(202, "bob", "Fix a thing", &json!({}))),
         ];
         let mut answers = vec![
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "201\n202\n",
-            ),
+            open_list("acme/orders", &[201, 202]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
@@ -152,7 +148,7 @@ mod cards {
             "API Error: Unable to connect to API (ConnectionRefused)",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
-        w.s.world(&json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}]}).to_string());
+        w.s.world(&json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}, {"call": "GET ", "drop": true}]}).to_string());
         *w.now.borrow_mut() = T1_5.into();
         let _ = w.run(
             &[("PRW_ZONE_OFFSET_MINUTES", "0")],
@@ -209,7 +205,7 @@ mod news {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, node, open_list, pr_facts, user, world_for};
     use common::gitworld::{remote, BRANCH};
     use common::reviewsworld::{check, pass_201, running, CONFIG, T1, T1_10, T1_5};
     use common::ticketworld::prompt;
@@ -223,12 +219,8 @@ mod news {
     fn world(w: &World, extra: &Value) {
         let prs = [(201, node(201, "ann", "Fix a thing", extra))];
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "201\n",
-            ),
+            user("me"),
+            open_list("acme/orders", &[201]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
@@ -462,26 +454,17 @@ mod news {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH, "mergeable": mergeable});
         let prs = [(201, node(201, "ann", "Fix a thing", &fields))];
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "201\n",
-            ),
+            user("me"),
+            open_list("acme/orders", &[201]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
                 &world_for(&prs).to_string(),
             ),
-            answer(
-                &["api", "repos/acme/orders/pulls/201"],
-                &[],
-                &format!(
-                    r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#
-                ),
-            ),
+            json!({"call": "GET repos/acme/orders/pulls/201/reviews/9001", "body": {"state": "CHANGES_REQUESTED"}}),
+            pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
         ];
-        answers.extend(pass_201().into_iter().skip(1));
+        answers.extend(pass_201());
         w.s.world(&json!({ "answers": answers }).to_string());
     }
 
@@ -819,7 +802,7 @@ mod threads {
     use crate::common;
 
     use common::fixworld::*;
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, node, open_list, user, world_for};
     use common::{wait, World};
     use serde_json::json;
     use testkit::Sandbox;
@@ -929,8 +912,8 @@ mod threads {
             &json!({"reviewThreads": {"nodes": [thread("t-b", "ann", "why168?")]}}),
         );
         w.s.world(&json!({"answers": [
-        answer(&["api", "user"], &[], "me\n"),
-        answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n168\n"),
+        user("me"),
+        open_list("acme/orders", &[167, 168]),
         answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, a), (168, b)]).to_string())]}).to_string());
         for (tag, pr, ticket) in [("fa", "167", "ORD-5"), ("fb", "168", "ORD-6")] {
             let folder = w.folder(tag);
@@ -1176,7 +1159,7 @@ mod reviews_ended_head_reviewed {
 mod reviews_first_look {
     use crate::common;
 
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, node, open_list, pr_facts, world_for};
     use common::reviewsworld::{check, CONFIG, T1, T1_5};
     use common::World;
     use serde_json::{json, Value};
@@ -1189,21 +1172,13 @@ mod reviews_first_look {
             pr(202, "bob", json!({})),
         ];
         let mut answers = vec![
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "201\n202\n",
-            ),
+            open_list("acme/orders", &[201, 202]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
                 &world_for(&prs).to_string(),
             ),
-            answer(
-                &["api", "repos/acme/orders/pulls/201"],
-                &[],
-                &json!({"state": "open", "head": head, "author": "ann", "base": "main", "default_branch": "main"}).to_string(),
-            ),
+            pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
             answer(
                 &["api", "repos/acme/orders/pulls/201/reviews"],
                 &["event=REQUEST_CHANGES"],
@@ -1263,7 +1238,7 @@ mod reviews_first_look {
 mod reviews_fold_old {
     use crate::common;
 
-    use common::ghworld::answer;
+    use common::ghworld::{answer, pr_facts, user};
     use common::PRW;
     use serde_json::{json, Value};
     use testkit::Sandbox;
@@ -1288,14 +1263,8 @@ mod reviews_fold_old {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &["api", "repos/acme/orders/pulls/301"],
-                &[],
-                &format!(
-                    r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#
-                ),
-            ),
+            user("me"),
+            pr_facts("acme/orders", 301, "open", HEAD, "ann", "main", "main"),
             answer(
                 &["api", "graphql"],
                 &["reviews(last: 100)"],
@@ -1527,11 +1496,11 @@ mod reviews_hung_pass {
         github(&w);
         check(&w, T1);
         w.s.world(
-        &serde_json::json!({"answers": [
-            common::ghworld::answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "202\n"),
-        ]})
-        .to_string(),
-    );
+            &serde_json::json!({"answers": [
+                common::ghworld::open_list("acme/orders", &[202]),
+            ]})
+            .to_string(),
+        );
         check(&w, MIN_5);
         let stop = prw(&w, MIN_5, &["review-stop", "orders", "201"]);
         assert!(!stop.out.contains("not an open PR"), "{}", stop.out);
@@ -1576,12 +1545,8 @@ mod reviews_idle_holds {
             ),
         )];
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "201\n",
-            ),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[201]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
@@ -1841,7 +1806,8 @@ mod reviews_lock_note {
         s.config(CONFIG);
         s.world(
         &json!({"answers": [
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], &format!(r#"{{"state":"open","head":"{HEAD}","author":"ann","base":"main","default_branch":"main"}}"#)),
+            common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
+            common::ghworld::pr_facts("acme/orders", 301, "open", HEAD, "ann", "main", "main"),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
@@ -2462,8 +2428,8 @@ mod reviews_out_of_date {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH, "body": body});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[167]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", title, &fields))]).to_string()),
         ]})
         .to_string(),
@@ -3303,8 +3269,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[167]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
@@ -3454,8 +3420,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                common::ghworld::user("me"),
+                common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
             ]})
             .to_string(),
@@ -3869,8 +3835,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                common::ghworld::user("me"),
+                common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
             ]})
             .to_string(),
@@ -3917,8 +3883,8 @@ mod reviews_private {
         let fields = json!({"headRefOid": remote.head, "headRefName": BRANCH, "reviewThreads": {"nodes": [comment]}});
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "user"], &[], "me\n"),
-                answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+                common::ghworld::user("me"),
+                common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
             ]})
             .to_string(),
@@ -3995,8 +3961,8 @@ mod reviews_private_closes {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[167]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
@@ -5209,12 +5175,8 @@ mod reviews_quiet_wait {
             ),
         )];
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "206\n",
-            ),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[206]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
@@ -5320,12 +5282,8 @@ mod reviews_second_pass_words {
             ),
         ];
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                "201\n202\n204\n205\n",
-            ),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[201, 202, 204, 205]),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
@@ -5333,10 +5291,14 @@ mod reviews_second_pass_words {
             ),
         ];
         for (number, by) in [(201, "ann"), (202, "bob"), (204, "dee"), (205, "eve")] {
-            answers.push(answer(
-                &["api", &format!("repos/acme/orders/pulls/{number}")],
-                &[],
-                &format!(r#"{{"state":"open","head":"a{number:06}","author":"{by}","base":"main","default_branch":"main"}}"#),
+            answers.push(common::ghworld::pr_facts(
+                "acme/orders",
+                number,
+                "open",
+                &format!("a{number:06}"),
+                by,
+                "main",
+                "main",
             ));
             answers.push(answer(
                 &["api", &format!("repos/acme/orders/pulls/{number}/reviews")],
@@ -5561,8 +5523,8 @@ mod reviews_stale_picture_after_pass {
         "mergeable": "MERGEABLE", "mergeStateStatus": "BEHIND"});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[167]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
@@ -5713,8 +5675,10 @@ mod reviews_words {
     fn world(s: &Sandbox, more: Vec<Value>) {
         let mut answers = more;
         answers.extend([
-        answer(&["api", "user"], &[], "me\n"),
-        answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#),
+        common::ghworld::user("me"),
+        common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
+        common::ghworld::api(&format!("GET {REVIEWS}/9002"), &[], r#"{"node_id":"NODE9002"}"#),
+        common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
         answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
         answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
         answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
@@ -5722,7 +5686,6 @@ mod reviews_words {
         answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
         answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
         answer(&["api", "repos/acme/orders/issues/comments/7001"], &[], ""),
-        answer(&["api", &format!("{REVIEWS}/9002")], &[], "NODE9002\n"),
         answer(&["api", "graphql"], &["resolveReviewThread"], "{}"),
         answer(&["api", "graphql"], &["comments(first: 1)", "id=t-1"], &starter("me")),
         answer(&["api", "graphql"], &["comments(first: 1)", "id=t-3"], &starter("vic")),
@@ -6029,8 +5992,10 @@ mod reviews_words {
             ],
         );
         let before = calls(&s).len();
+        let before_api = s.github_seen().len();
         one_line(&end_comment(&s, "s4", &second_note));
         let last: Vec<String> = calls(&s).into_iter().skip(before).collect();
+        let api_last: Vec<String> = s.github_seen().into_iter().skip(before_api).collect();
         let up = last
             .iter()
             .position(|call| call.contains("event=COMMENT"))
@@ -6041,8 +6006,8 @@ mod reviews_words {
             .expect("a hide");
         assert!(up < hidden, "{last:?}");
         assert!(
-            last.iter().any(|call| call.contains("reviews/9002")),
-            "{last:?}"
+            api_last.iter().any(|call| call.contains("reviews/9002")),
+            "{api_last:?}"
         );
         assert!(with(&last, "DELETE").is_empty(), "{last:?}");
     }
@@ -6141,7 +6106,15 @@ mod reviews_words {
         let mut refusing = vec![
             json!({"args": ["api", &format!("{REVIEWS}/9001")], "stdout": "", "stderr": "422 Could not edit", "code": 1}),
         ];
-        refusing.push(json!({"args": ["api", "repos/acme/orders/pulls/301"], "stdout": r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#}));
+        refusing.push(common::ghworld::pr_facts(
+            "acme/orders",
+            301,
+            "open",
+            "a000301",
+            "ann",
+            "main",
+            "main",
+        ));
         s.world(&json!({"answers": refusing}).to_string());
         let file = note(&s, "Nothing outstanding.");
         prw(
@@ -6547,25 +6520,20 @@ mod reviews_workers {
                 ),
             ),
         ];
-        let open = if merged { "202\n" } else { "201\n202\n" };
+        let open: &[u32] = if merged { &[202] } else { &[201, 202] };
         let mut answers = vec![
-            answer(
-                &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-                &[],
-                open,
-            ),
+            common::ghworld::open_list("acme/orders", open),
             answer(
                 &["api", "graphql"],
                 &["name=orders"],
                 &world_for(&prs).to_string(),
             ),
-            answer(
-                &["api", "repos/acme/orders/pulls/201"],
+            common::ghworld::api(
+                "GET repos/acme/orders/pulls/201/reviews/9001",
                 &[],
-                &format!(
-                    r#"{{"state":"open","head":"{head}","author":"ann","base":"main","default_branch":"main"}}"#
-                ),
+                r#"{"state":"CHANGES_REQUESTED"}"#,
             ),
+            common::ghworld::pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
             answer(
                 &["api", "repos/acme/orders/pulls/201/reviews"],
                 &["event=REQUEST_CHANGES"],
@@ -6929,15 +6897,8 @@ mod review_bands {
         }
         let prs = [(171, node(171, "dana", "Fix a thing", &fields))];
         let mut answers = vec![
-            answer(&["api", "user"], &[], "me\n"),
-            answer(
-                &[
-                    "api",
-                    "repos/acme/acme-orders/pulls?state=open&per_page=100",
-                ],
-                &[],
-                "171\n",
-            ),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/acme-orders", &[171]),
             answer(
                 &["api", "graphql"],
                 &["name=acme-orders"],
@@ -7266,7 +7227,7 @@ mod review_bands {
         )];
         w.s.world(
             &json!({"answers": [
-                answer(&["api", "repos/acme/acme-orders/pulls?state=open&per_page=100"], &[], "\n"),
+                common::ghworld::open_list("acme/acme-orders", &[]),
                 answer(&["api", "graphql"], &["name=acme-orders"], &world_for(&prs).to_string()),
             ]})
             .to_string(),
@@ -8393,8 +8354,8 @@ mod debate_unread {
         let fields = json!({"headRefOid": head, "headRefName": BRANCH});
         w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            common::ghworld::user("me"),
+            common::ghworld::open_list("acme/orders", &[167]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, node(167, "me", TITLE, &fields))]).to_string()),
         ]})
         .to_string(),
@@ -8589,7 +8550,8 @@ mod leftovers_locks {
         s.world(
         &json!({"answers": [
             dismissal,
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], r#"{"state":"open","head":"a000301","author":"ann","base":"main","default_branch":"main"}"#),
+            common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
+            common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
             answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
@@ -8747,8 +8709,9 @@ mod act_review_post {
             .expect("a base and the default branch");
         s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls/301"], &[], &json!({"state": "open", "head": "a000301", "author": "ann", "base": base, "default_branch": default_branch}).to_string()),
+            common::ghworld::user("me"),
+            common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
+            common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", base, default_branch),
             answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
             answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
             answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),

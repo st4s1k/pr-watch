@@ -9,7 +9,7 @@ pub(crate) mod errors_health {
     use std::sync::mpsc;
     use std::time::Duration;
 
-    use common::ghworld::{answer, node, world_for};
+    use common::ghworld::{answer, node, open_list, world_for};
     use common::server::Server;
     use common::PRW;
     use serde_json::{json, Value};
@@ -76,11 +76,7 @@ pub(crate) mod errors_health {
     }
 
     fn quiet_world(slow_ms: u64) -> String {
-        let mut list = answer(
-            &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-            &[],
-            "167\n",
-        );
+        let mut list = open_list("acme/orders", &[167]);
         list["sleep_ms"] = json!(slow_ms);
         let pr = node(167, "me", "ORD-5 Add the thing", &json!({}));
         json!({"answers": [
@@ -91,24 +87,19 @@ pub(crate) mod errors_health {
     }
 
     pub(crate) fn health_world(login: (i32, &str), repo: (i32, &str)) -> String {
-        let one = |args: &[&str], (code, said): (i32, &str)| {
-            if code == 0 {
-                json!({"args": args, "stdout": said})
-            } else {
-                json!({"args": args, "stderr": said, "code": code})
-            }
-        };
         let user = if login.0 == 0 {
             json!({"call": "GET user", "body": {"login": login.1.trim()}})
         } else {
             json!({"call": "GET user", "status": 401, "body": {"message": login.1}})
         };
-        json!({"answers": [
-            one(&["api", "user"], login),
-            one(&["api", "repos/acme/orders"], repo),
-            user,
-        ]})
-        .to_string()
+        let order_repo = if repo.0 == 0 {
+            json!({"call": "GET repos/acme/orders", "body": {"full_name": "acme/orders"}})
+        } else if repo.1.contains("error connecting") {
+            json!({"call": "GET repos/acme/orders", "drop": true})
+        } else {
+            json!({"call": "GET repos/acme/orders", "status": 404, "body": {"message": repo.1}})
+        };
+        json!({"answers": [user, order_repo]}).to_string()
     }
 
     #[test]

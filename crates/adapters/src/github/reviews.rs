@@ -1,5 +1,4 @@
 use serde::Deserialize;
-use serde_json::Value;
 
 use prw_core::githost::{Facts, Standing};
 use prw_core::HostError as Error;
@@ -17,6 +16,43 @@ enum ReviewState {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum PrRestState {
+    Open,
+    Closed,
+}
+
+#[derive(Deserialize)]
+struct HeadRef {
+    sha: CommitSha,
+}
+
+#[derive(Deserialize)]
+struct BaseRepo {
+    default_branch: String,
+}
+
+#[derive(Deserialize)]
+struct BaseRef {
+    #[serde(rename = "ref")]
+    name: String,
+    repo: BaseRepo,
+}
+
+#[derive(Deserialize)]
+struct RawFacts {
+    state: PrRestState,
+    head: HeadRef,
+    user: Login,
+    base: BaseRef,
+}
+
+#[derive(Deserialize)]
+struct ReviewStanding {
+    state: ReviewState,
+}
+
+#[derive(Deserialize)]
 pub(super) struct Login {
     pub(super) login: GitLogin,
 }
@@ -31,9 +67,6 @@ pub(super) struct ReviewAnswer {
 }
 
 impl ReviewAnswer {
-    pub(super) const JQ: &str =
-        "{state,head:.head.sha,author:.user.login,base:.base.ref,default_branch:.base.repo.default_branch}";
-
     pub(super) fn read(out: &str) -> Result<Vec<ReviewAnswer>, Error> {
         serde_json::from_str(out).map_err(|why| Error::Garbled {
             what: "GitHub's reviews".into(),
@@ -54,19 +87,25 @@ impl ReviewAnswer {
     }
 
     pub(super) fn facts(out: &str) -> Result<Facts, Error> {
-        serde_json::from_str(out).map_err(|why| Error::Garbled {
+        let raw: RawFacts = serde_json::from_str(out).map_err(|why| Error::Garbled {
             what: "GitHub's PR facts".into(),
             why,
+        })?;
+        Ok(Facts {
+            open: matches!(raw.state, PrRestState::Open),
+            head: raw.head.sha,
+            author: raw.user.login,
+            base: raw.base.name,
+            default_branch: raw.base.repo.default_branch,
         })
     }
 
     pub(super) fn standing(out: &str) -> Result<Standing, Error> {
-        let state =
-            ReviewState::deserialize(Value::from(out.trim())).map_err(|why| Error::Garbled {
-                what: "GitHub's review state".into(),
-                why,
-            })?;
-        Ok(match state {
+        let raw: ReviewStanding = serde_json::from_str(out).map_err(|why| Error::Garbled {
+            what: "GitHub's review state".into(),
+            why,
+        })?;
+        Ok(match raw.state {
             ReviewState::Dismissed => Standing::Dismissed,
             ReviewState::Approved
             | ReviewState::ChangesRequested

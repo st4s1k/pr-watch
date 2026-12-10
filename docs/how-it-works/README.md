@@ -9,7 +9,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 
 ```
  GitHub (one or more hosts)
-        │  gh, check_interval seconds after the last check ended (Manual: on Check now) — as you, nothing else is contacted
+        │  GitHub's API with your token, check_interval seconds after the last check (Manual: on Check now)
         ▼
  watcher  (`prw serve`: checks by itself, no LaunchAgent)
    ├── notifications ─────────── macOS (a click opens the PR)
@@ -23,7 +23,7 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 ```
 
 - **The watcher** is `prw serve`. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
-  to GitHub through `gh` and `git fetch`, as you; nothing else is contacted. A plain REST read (a PR's reviews, the
+  to GitHub's API for reads with your token, `git fetch` for repos, and `gh` only for writes. A plain REST read (a PR's reviews, the
   repo, main's head) asks with the ETag of its last answer: unchanged, GitHub answers a tiny 304, not counted against
   your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full.
 - **The window** is native. It reads `prw serve`, which answers only `/api` on 127.0.0.1, protected by a token.

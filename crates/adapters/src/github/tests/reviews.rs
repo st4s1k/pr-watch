@@ -8,15 +8,14 @@ use prw_core::githost::Standing;
 fn facts() -> Whole {
     Whole::of(json!({
         "state": "open",
-        "head": "1a2b3c4d",
-        "author": "ann",
-        "base": "release",
-        "default_branch": "main"
+        "head": {"sha": "1a2b3c4d"},
+        "user": {"login": "ann"},
+        "base": {"ref": "release", "repo": {"default_branch": "main"}}
     }))
 }
 
 fn standing() -> Whole {
-    Whole::line("DISMISSED\n")
+    Whole::of(json!({"state": "DISMISSED"}))
 }
 
 fn reviews() -> Whole {
@@ -80,11 +79,11 @@ fn empty_facts_are_an_error_not_a_closed_pr() {
 fn an_empty_standing_is_an_error_not_an_active_review() {
     assert!(ReviewAnswer::standing("").is_err());
     assert_eq!(
-        ReviewAnswer::standing("DISMISSED\n").ok(),
+        ReviewAnswer::standing(r#"{"state":"DISMISSED"}"#).ok(),
         Some(Standing::Dismissed)
     );
     assert_eq!(
-        ReviewAnswer::standing("APPROVED\n").ok(),
+        ReviewAnswer::standing(r#"{"state":"APPROVED"}"#).ok(),
         Some(Standing::Active)
     );
 }

@@ -1,3 +1,4 @@
+use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::commentlist::CommentList;
@@ -8,7 +9,7 @@ use super::reviews::{ReviewAnswer, ALREADY, NODES};
 use super::state::StateAnswer;
 use super::threads::{ThreadAnswer, THREADS};
 use super::viewanswer::ViewAnswer;
-use super::{GhCli, REPLY};
+use super::{GhCli, LIMIT, REPLY};
 use prw_core::githost::{
     CommitAuthor, Detail, Edit, Facts, GitHost, HostComment, HostReview, Inline, LineComment,
     MergeMethod, Note, Outdated, Posted, PrState, ReviewEvent, Standing, Summary, Thread, Why,
@@ -62,10 +63,12 @@ impl GithubPr<'_> {
             "repos/{}/pulls/{}/commits?per_page=100",
             self.repo.repo, self.number
         );
-        let listed: Value = serde_json::from_str(&self.github.read(self.repo, &["api", &path])?)
-            .map_err(|why| Error::Json {
-                step: "the commit list is not read",
-                why,
+        let listed: Value =
+            serde_json::from_str(&self.github.read(self.repo, &path)?).map_err(|why| {
+                Error::Json {
+                    step: "the commit list is not read",
+                    why,
+                }
             })?;
         Ok(listed
             .as_array()
@@ -283,9 +286,7 @@ impl GithubPr<'_> {
 
     pub(super) fn facts(&self) -> Result<Facts, Error> {
         let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
-        let out = self
-            .github
-            .read(self.repo, &["api", &path, "--jq", ReviewAnswer::JQ])?;
+        let out = self.github.read(self.repo, &path)?;
         ReviewAnswer::facts(&out)
     }
 
@@ -326,10 +327,7 @@ impl GithubPr<'_> {
 
     pub(super) fn standing(&self, id: &str) -> Result<Standing, Error> {
         let path = format!("{}/{id}", self.reviews_path());
-        match self
-            .github
-            .read(self.repo, &["api", &path, "--jq", ".state"])
-        {
+        match self.github.read(self.repo, &path) {
             Ok(state) => ReviewAnswer::standing(&state),
             Err(Error::Gone(_)) => Ok(Standing::Gone),
             Err(
@@ -383,7 +381,7 @@ impl GithubPr<'_> {
 
     fn reviews_out(&self) -> Result<String, Error> {
         let path = format!("{}?per_page=100", self.reviews_path());
-        self.github.read(self.repo, &["api", &path])
+        self.github.read(self.repo, &path)
     }
 
     pub(super) fn posted(&self) -> Result<Posted, Error> {
@@ -396,21 +394,38 @@ impl GithubPr<'_> {
 
     pub(super) fn hide_review(&self, id: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
-        match self
-            .github
-            .read(self.repo, &["api", &path, "--jq", ".node_id"])
-        {
-            Ok(node) => self.github.minimize(self.repo, node.trim()),
+        match self.github.read(self.repo, &path) {
+            Ok(out) => {
+                let node = serde_json::from_str::<Value>(&out).ok().and_then(|body| {
+                    body["node_id"]
+                        .as_str()
+                        .map(str::trim)
+                        .filter(|node| !node.is_empty())
+                        .map(String::from)
+                });
+                match node {
+                    Some(node) => self.github.minimize(self.repo, &node),
+                    None => refused("GitHub's review has no node_id"),
+                }
+            }
             Err(Error::Gone(_)) => Wrote::Already,
             Err(other) => Wrote::Refused(Why(other.to_string())),
         }
     }
 
     pub(super) fn compare(&self, from: &CommitSha, to: &CommitSha) -> Result<String, Error> {
+        #[derive(Deserialize)]
+        struct CompareStatus {
+            status: String,
+        }
         let path = format!("repos/{}/compare/{from}...{to}?per_page=1", self.repo.repo);
-        self.github
-            .read(self.repo, &["api", &path, "--jq", ".status"])
-            .map(|status| status.trim().to_string())
+        let out = self.github.read(self.repo, &path)?;
+        serde_json::from_str::<CompareStatus>(&out)
+            .map(|compared| compared.status)
+            .map_err(|why| Error::Garbled {
+                what: "GitHub's compare".into(),
+                why,
+            })
     }
 
     pub(super) fn state(&self) -> PrState {
@@ -435,11 +450,18 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn diff(&self) -> Result<String, Error> {
-        let number = self.number.to_string();
-        self.github.read(
-            self.repo,
-            &["pr", "diff", &number, "--repo", self.repo.repo.as_str()],
-        )
+        let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
+        let answer = self
+            .github
+            .api
+            .read_with(
+                &self.repo.host,
+                &path,
+                &[("Accept", "application/vnd.github.v3.diff")],
+                LIMIT,
+            )
+            .map_err(Error::from_failed)?;
+        Ok(answer.body)
     }
 
     pub(super) fn conversation(&self) -> Result<Vec<HostComment>, Error> {
@@ -447,22 +469,27 @@ impl GithubPr<'_> {
             "repos/{}/issues/{}/comments?per_page=100",
             self.repo.repo, self.number
         );
-        let out = self.github.read(self.repo, &["api", &path])?;
+        let out = self.github.read(self.repo, &path)?;
         CommentList::read(&out).map_err(|_| Error::NotJson)
     }
 
     pub(super) fn line_comments(&self) -> Result<Vec<LineComment>, Error> {
         let path = format!("repos/{}/pulls/{}/comments", self.repo.repo, self.number);
-        let out = self.github.read(self.repo, &["api", &path])?;
+        let out = self.github.read(self.repo, &path)?;
         LineList::read(&out).map_err(|_| Error::NotJson)
     }
 
     pub(super) fn files(&self) -> Result<Vec<String>, Error> {
         let path = format!("repos/{}/pulls/{}/files", self.repo.repo, self.number);
-        let out = self
-            .github
-            .read(self.repo, &["api", &path, "--jq", ".[].filename"])?;
-        Ok(out.lines().map(String::from).collect())
+        let out = self.github.read(self.repo, &path)?;
+        let listed: Vec<Value> = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's PR files".into(),
+            why,
+        })?;
+        Ok(listed
+            .iter()
+            .filter_map(|one| one["filename"].as_str().map(String::from))
+            .collect())
     }
 }
 

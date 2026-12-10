@@ -21,6 +21,7 @@
 - [Notes in my words](notes-in-my-words.md) — reasons in my words + date; quotes only in 3 places; times from date; plain text passes prw writing check
 - [Job first](job-first.md) — paid job first; job-session asks jump the line; questions out when ready, workday too; weekends quiet; job ticket states not mine
 - [Plan by owner](plan-by-owner.md) — fix by action's owner: correct, consistent, organic; no guard widening/relays
+- [Root fixes, no crutches](root-fixes-no-crutches.md) — solve root causes, never patch crutches; allowed to take the boldest route and ask why the problem exists at all
 - [Checks](checks.md) — memory-only rules (past mistakes); add a row when a mistake teaches one; <45 KiB
 - [Machine always moves](machine-always-moves.md) — every state moves toward something; stuck card = app bug, name who moves next
 - [Never block the user](never-block-the-user.md) — guard on what maintainer asked only asks in chat w/ buttons, never refuses

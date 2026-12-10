@@ -197,6 +197,16 @@ test('a printed settle runs /settle once', async ($, on) => {
   expect(seen.submits).toEqual([])
 })
 
+test('a printed settle asks again at the next reply end, not at the end of its own /settle turn', async ($, on) => {
+  const { seen, clock } = world(on, ['settle\n', 'settle\n', 'settle\n'])
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  for (let i = 0; i < 3; i++) {
+    await $.turn.complete(turn)
+    await clock.advance(500)
+  }
+  expect(seen.clears).toEqual(['settle', 'settle'])
+})
+
 test('a printed clear submits nothing', async ($, on) => {
   const { seen, clock } = world(on, ['clear\n'])
   await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
@@ -302,6 +312,29 @@ test('a turn that starts while resume is being asked for cancels it', async ($, 
   seen.during = () => $.turn.start(begun)
   await clock.advance(500)
   expect(seen.submits).toEqual([])
+})
+
+const report = { text: 'an agent report', wait: false, origin: { kind: 'task-notification' } } as never
+
+test('a task report submitted inside the wait cancels the resume', async ($, on) => {
+  const { seen, clock } = world(on, [])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  await $.prompt.submit(report)
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['an agent report'])
+  expect(asked(seen, 'resume')).toBe(0)
+})
+
+test('a report submitted while resume is being asked for cancels it', async ($, on) => {
+  const { seen, clock } = world(on, [])
+  on('classic.SessionStart', () => ({}))
+  await $.session.start({ cwd: '/clone', surface: null, isInteractive: true })
+  await $.classic.SessionStart(started('clear', 'a'))
+  seen.during = () => $.prompt.submit(report)
+  await clock.advance(500)
+  expect(seen.submits).toEqual(['an agent report'])
 })
 
 test('a timer from before the clear does not fire after it', async ($, on) => {

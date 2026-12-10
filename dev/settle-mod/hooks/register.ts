@@ -1,7 +1,7 @@
 // After /settle the chat clears and sends "resume", inside Claude Code: no key is typed into a terminal, so a half
 // typed message stays in the box (the maintainer, 2026-11-05: "Now, in tools"; ~/.pr-watch-dev/topics/done/settle-types-into-draft.md).
 // `prw-dev settle stop` decides (it takes /settle's flag once and prints clear; it also prints settle for a settled
-// topic, once per topic and in the dev chat only, and the mod then runs /settle (a command: the host refuses a prompt that starts with /): it adds no rule of its own) and `settle resume` decides (it prints
+// topic, at each reply end while it stays settled (not at the end of its own /settle turn) and in the dev chat only, and the mod then runs /settle (a command: the host refuses a prompt that starts with /): it adds no rule of its own) and `settle resume` decides (it prints
 // resume once per clear of the dev chat, by the grant its start hook leaves, however many handlers ask:
 // ~/.pr-watch-dev/topics/double-resume.md, resume-missing.md); this mod only does what they say. The host may queue
 // its /clear behind a turn that began meanwhile: until a clear starts the mod asks for no second one, a clear start
@@ -21,7 +21,8 @@ export function register(on: On) {
   const waiting: string[] = [] // the worker tasks not yet sent, by the name prw-dev keeps each under
   let clearing = false // a /clear for the first of them is on its way, or its task is being sent
   let pending = false // a /clear that settle stop asked for has not started yet (the host may queue it behind a turn)
-  let turns = 0 // the turns begun: a resume is sent only to a chat that began none since its clear
+  let turns = 0 // the prompts submitted and the turns begun: a resume is sent only to a chat that got none since its clear
+  let settling = false // the mod's /settle turn is running: its end asks for no second /settle
   let timers: Timer[] = [] // the /clear and /settle waits of the reply ends: a clear that starts first cancels them
 
   on('session.start', async ($, e, next) => {
@@ -66,6 +67,11 @@ export function register(on: On) {
     return { consumed: 'a worker task: the tab clears first' }
   })
 
+  on('prompt.submit', ($, e, next) => {
+    turns++
+    return next(e)
+  })
+
   on('turn.start', ($, e, next) => {
     turns++
     return next(e)
@@ -73,6 +79,8 @@ export function register(on: On) {
 
   on('turn.complete', async ($, e, next) => {
     if (!tools || e.agentId || e.isAborted || pending) return next(e) // a subagent's turn or an Esc is no reply's end; a clear that waits is asked for once
+    const skip = settling
+    settling = false
     try {
       // after a reload of the mod no start was seen: the session id then finds the chat's transcript
       const stdin = start || JSON.stringify({ session_id: await $.session.id().catch(() => '') })
@@ -82,7 +90,10 @@ export function register(on: On) {
         pending = true
         timers.push($.clock.after(WAIT_MS, () => $.command.run({ command: 'clear' }).catch(() => { pending = false })))
       }
-      if (word === 'settle') timers.push($.clock.after(WAIT_MS, () => $.command.run({ command: 'settle' }).catch(() => {}))) // the host refuses a prompt that starts with /
+      if (word === 'settle' && !skip) {
+        settling = true
+        timers.push($.clock.after(WAIT_MS, () => $.command.run({ command: 'settle' }).catch(() => { settling = false }))) // the host refuses a prompt that starts with /
+      }
     } catch {
       // no program, no clear
     }

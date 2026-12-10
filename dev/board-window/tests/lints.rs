@@ -91,7 +91,7 @@ fn the_ships_clippy_step_fails_on_a_warning_and_its_log_names_it() {
         },
         &mut |run| run(),
     );
-    assert_eq!(bad, ["clippy", "dev clippy"]);
+    assert_eq!(bad, ["clippy"]);
     let said = fs::read_to_string(&log).unwrap();
     assert!(
         said.contains("warning: clippy::needless_return src/a.rs:12\n"),
@@ -113,10 +113,7 @@ fn the_ships_clippy_step_keeps_no_copy_of_clippys_json_when_it_fails_or_passes()
         log: &log,
         program: &cargo,
     };
-    assert_eq!(
-        failing.free(&app, &mut |run| run()),
-        ["clippy", "dev clippy"]
-    );
+    assert_eq!(failing.free(&app, &mut |run| run()), ["clippy"]);
     assert!(!copy.exists(), "kept after a failing step");
     let clean = clean_cargo(&dir);
     let passing = Cargo {
@@ -242,7 +239,7 @@ fn a_baseline_file_left_in_a_folder_hides_no_warning() {
         },
         &mut |run| run(),
     );
-    assert_eq!(bad, ["clippy", "dev clippy"]);
+    assert_eq!(bad, ["clippy"]);
     let said = fs::read_to_string(&log).unwrap();
     assert!(
         said.contains("warning: clippy::needless_return src/a.rs:12\n"),

@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::path::PathBuf;
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -44,12 +45,20 @@ impl Process {
     }
 
     pub(crate) fn own_env(command: &mut Command) {
+        Self::prepare_env(command, |cmd| {
+            crate::buildsdisk::BuildsDisk::here().aim(cmd);
+        });
+    }
+
+    pub(crate) fn prepare_env(command: &mut Command, mut aim: impl FnMut(&mut Command)) {
         for name in TAKEN {
             command.env_remove(name);
         }
         command.env(Self::SLOT_HELD, "1");
         command.env("CARGO_INCREMENTAL", "0");
-        crate::buildsdisk::BuildsDisk::here().aim(command);
+        if command.get_args().next() != Some(OsStr::new("fmt")) {
+            aim(command);
+        }
     }
 
     pub(crate) fn output_within(

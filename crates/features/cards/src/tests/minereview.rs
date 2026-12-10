@@ -743,3 +743,10 @@ fn every_found_finding_is_a_review_row() {
     assert_eq!(three[2]["id"], "f3");
     assert_eq!(three[2]["owner"], json!({"kind": "plain"}));
 }
+
+#[test]
+fn no_review_no_fold() {
+    let mut pr = card(json!({}), json!({"settled": [{"id": "s1"}]}));
+    pr["review"] = Value::Null;
+    assert_eq!(row(&pr), Value::Null);
+}

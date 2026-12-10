@@ -170,8 +170,11 @@ impl<'a> Shown<'a> {
             .into_iter()
             .flatten()
             .next();
+        if head.is_none() && card.review.reviewed_at.is_empty() && findings.is_empty() {
+            return Value::Null;
+        }
         let mut shown = json!({
-            "findings": findings, "text": "", "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(pic.head_str()),
+            "findings": findings, "summary": card.review.summary, "head": head, "fixed": card.items.fixed(), "carried": card.push.carried(pic.head_str()),
             "reviewedAt": (!card.review.reviewed_at.is_empty()).then_some(&card.review.reviewed_at),
             "ticket": pic.ticket.as_ref().map(prw_types::TicketKey::as_str),
         });

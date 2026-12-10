@@ -536,6 +536,14 @@ pub struct Settings {
     pub orders_unread: Option<String>,
     #[serde(default)]
     pub quota: Option<super::quota::Quota>,
+    #[serde(default)]
+    pub held: Held,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Held {
+    pub week_full: bool,
+    pub gate: bool,
 }
 
 impl Default for Settings {
@@ -562,6 +570,7 @@ impl Default for Settings {
             orders: Orders::defaults(),
             orders_unread: None,
             quota: None,
+            held: Held::default(),
         }
     }
 }
@@ -1061,6 +1070,20 @@ fn off_at(kept: &mut Kept, state: &Path) -> Result<Option<i64>, Error> {
     }
 }
 
+fn week_full(kept: &mut Kept, state: &Path) -> bool {
+    kept.read(&state.join(".progress-usage"))
+        .and_then(|text| {
+            serde_json::from_str::<Result<crate::cmds::usage::figures::Figures, String>>(&text).ok()
+        })
+        .and_then(Result::ok)
+        .is_some_and(|line| line.week_used.unwrap_or(line.week) >= 100.0)
+}
+
+fn gate_held(kept: &mut Kept, state: &Path) -> bool {
+    kept.json(&state.join("gate-held.json"))
+        .is_some_and(|held| super::gateheld::GateHeld::pause(&held, &jiff::Zoned::now()).is_some())
+}
+
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
     let (lanes, jobs, by_size) = sessions_json(kept, state);
     let (orders, orders_unread) =
@@ -1085,6 +1108,10 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         orders,
         orders_unread,
         quota: super::quota::read(kept, state),
+        held: Held {
+            week_full: week_full(kept, state),
+            gate: gate_held(kept, state),
+        },
     }
 }
 
@@ -1183,6 +1210,16 @@ impl Settings {
         crate::session::chain::Chain::of(&src, pick, masters, base, label)
     }
 
+    fn step_runs(&self, steps: &[Step], step: Step, now: jiff::Timestamp) -> bool {
+        self.step_ready(step, now)
+            && !(step == Step::Subscription
+                && crate::session::chain::Chain::subscription_skipped(
+                    steps,
+                    self.held.week_full,
+                    self.held.gate,
+                ))
+    }
+
     fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
         let now_sec = now.as_second();
         match step {
@@ -1209,13 +1246,18 @@ impl Settings {
         label: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(&self.chain_of(pick, stage, base, cells, label), now)
+        self.first_of(&self.chain_of(pick, stage, base, cells, label), now, true)
     }
 
-    fn first_of(&self, steps: &[Step], now: jiff::Timestamp) -> (Step, bool) {
-        let picked =
-            crate::session::chain::Chain::first_ready(steps, |step| self.step_ready(*step, now))
-                .unwrap_or(Step::Subscription);
+    fn first_of(&self, steps: &[Step], now: jiff::Timestamp, walk: bool) -> (Step, bool) {
+        let picked = crate::session::chain::Chain::first_ready(steps, |step| {
+            if walk {
+                self.step_runs(steps, *step, now)
+            } else {
+                self.step_ready(*step, now)
+            }
+        })
+        .unwrap_or(Step::Subscription);
         let has_fallback = steps
             .iter()
             .skip_while(|s| **s != picked)
@@ -1275,7 +1317,17 @@ impl Settings {
         size: &str,
         now: jiff::Timestamp,
     ) -> (Step, bool) {
-        self.first_of(&self.lane_chain(lane_key, stage, size), now)
+        self.first_of(&self.lane_chain(lane_key, stage, size), now, true)
+    }
+
+    pub fn first_step_open(
+        &self,
+        lane_key: &str,
+        stage: &str,
+        size: &str,
+        now: jiff::Timestamp,
+    ) -> (Step, bool) {
+        self.first_of(&self.lane_chain(lane_key, stage, size), now, false)
     }
 
     pub fn ready_steps(

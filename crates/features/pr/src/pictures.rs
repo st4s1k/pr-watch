@@ -4,7 +4,7 @@ use prw_core::table::Who;
 use prw_store::{door, keep};
 use prw_types::failure::Failure;
 
-use crate::engine::{Answer, Ctx, HELD_ASKED, PR};
+use crate::engine::{Answer, Ctx, Waits, HELD_ASKED, PR};
 use crate::event::PrEvent;
 use crate::fact::Fact;
 use crate::picture::Picture;
@@ -136,6 +136,9 @@ impl<'a> Pictures<'a> {
             None if state == Pr::Held => Self::release_held(ctx, key, &derived)?,
             None => pr.moved_by(&derived).map(|to| (to, Who::App)),
         };
+        if step.is_none() && state.awaits_second_check(&derived) {
+            answer.waits = Waits::SecondCheck;
+        }
         if let Some((to, who)) = step {
             if state == Pr::Held && to == Pr::InReview {
                 keep::Keep::on(ctx.conn).note_del(HELD_ASKED, key)?;

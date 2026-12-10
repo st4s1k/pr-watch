@@ -118,6 +118,12 @@ pub struct Start {
     pub job: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waits {
+    Nothing,
+    SecondCheck,
+}
+
 #[derive(Clone, Debug)]
 pub struct Answer {
     pub key: String,
@@ -126,6 +132,7 @@ pub struct Answer {
     pub start: Option<Start>,
     pub kept: bool,
     pub parked: bool,
+    pub waits: Waits,
     pub why: String,
 }
 
@@ -138,6 +145,7 @@ impl Answer {
             start: None,
             kept: false,
             parked: false,
+            waits: Waits::Nothing,
             why: String::new(),
         }
     }

@@ -265,8 +265,8 @@ fn github_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
     s.world(
-        &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}],
-            "http": [{"call": "GET rate_limit", "drop": true}]})
+        &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1},
+            {"call": "GET rate_limit", "drop": true}]})
         .to_string(),
     );
     let server = serve(&s, INSIDE);
@@ -478,15 +478,15 @@ mod errors {
         );
         std::thread::sleep(Duration::from_secs(5));
         let read = s
-            .gh_calls()
+            .github_seen()
             .iter()
-            .filter(|call| call.contains(&"graphql".to_string()))
+            .filter(|call| call.contains("graphql"))
             .count();
         assert_eq!(
             read,
             0,
             "the check went on after its limit: {:?}",
-            s.gh_calls()
+            s.github_seen()
         );
     }
 

@@ -1,15 +1,14 @@
 use prw_core::githost::OpenPr;
 use prw_types::PrNumber;
+use serde_json::Value;
 
 use super::fields::Fields;
 
 pub(super) struct OpenList;
 
 impl OpenList {
-    pub(super) fn read(text: &str) -> Vec<OpenPr> {
-        Fields::list(text)
-            .unwrap_or_default()
-            .iter()
+    pub(super) fn read(list: &[Value]) -> Vec<OpenPr> {
+        list.iter()
             .filter_map(|one| Self::pr(&Fields(one)))
             .collect()
     }

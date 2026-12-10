@@ -3,7 +3,7 @@ pub(crate) mod pr_rebase {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, mine, open_prs, open_prs_with};
+    use common::ghworld::{answer, merged_by_me, mine, open_prs, open_prs_with};
     use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::{World, PRW};
@@ -110,7 +110,7 @@ pub(crate) mod pr_rebase {
             &w.s,
             &[mine(167, (&head, BRANCH, "main"), "conflict")],
             vec![
-                answer(&["pr", "list"], &["--state", "merged"], &merged(&parent)),
+                merged_by_me(&serde_json::from_str(&merged(&parent)).unwrap()),
                 answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}"),
             ],
         );
@@ -464,7 +464,7 @@ mod act_base_change {
     use crate::common;
 
     use super::pr_rebase::{checkout_dir, conflict_session, rebasing, state};
-    use common::ghworld::{answer, mine, open_prs, open_prs_with};
+    use common::ghworld::{answer, mine, open_prs, open_prs_with, pr_list};
     use common::gitworld::{git, kept, remote, BRANCH, STACK};
     use common::{tag_env, World};
     use serde_json::Value;
@@ -516,10 +516,9 @@ mod act_base_change {
             &w.s,
             &[mine(168, (&stack, STACK, BRANCH), merge)],
             vec![
-                answer(
-                    &["pr", "list"],
-                    &["--head", BRANCH],
-                    &under("me", "MERGED", &remote.head),
+                pr_list(
+                    &serde_json::from_str(&under("me", "MERGED", &remote.head)).unwrap(),
+                    &[&format!("head={BRANCH}")],
                 ),
                 answer(&["pr", "edit"], &[], ""),
                 answer(&["api", "-X", "POST"], &["issues/168/comments"], "{}"),

@@ -39,8 +39,7 @@ pub fn get(server: &Server, path: &str) -> Value {
 }
 
 pub fn pause(s: &Sandbox) {
-    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}],
-        "http": [{"call": "GET rate_limit", "drop": true}, {"call": "GET user", "drop": true}]});
+    let down = json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1},{"call": "GET rate_limit", "drop": true}, {"call": "GET user", "drop": true}]});
     s.world(&down.to_string());
 }
 
@@ -58,8 +57,7 @@ pub fn world(slow_ms: u64, bad: Option<&str>) -> String {
         &world_for(&[(167, pr)]).to_string(),
     );
     if let Some(why) = bad {
-        read =
-            json!({"args": ["api", "graphql"], "has": ["name=orders"], "stderr": why, "code": 1});
+        read = json!({"call": "POST graphql", "has": ["name=orders"], "status": 502, "body": {"message": why}});
     }
     json!({"answers": [list, read]}).to_string()
 }

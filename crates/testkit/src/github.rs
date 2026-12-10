@@ -19,6 +19,7 @@ pub struct FakeGithub {
 struct Request {
     method: String,
     path: String,
+    headers: Vec<(String, String)>,
     body: String,
 }
 
@@ -93,19 +94,95 @@ fn read_request(stream: &mut TcpStream) -> Option<Request> {
         data.extend_from_slice(&buffer[..read]);
     }
     let mut first = head.lines().next().unwrap_or_default().split(' ');
+    let headers = head
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let (name, value) = line.split_once(':')?;
+            Some((name.trim().to_ascii_lowercase(), value.trim().to_string()))
+        })
+        .collect();
     Some(Request {
         method: first.next().unwrap_or_default().to_string(),
         path: first.next().unwrap_or_default().to_string(),
+        headers,
         body: String::from_utf8_lossy(&data[head_end..]).into_owned(),
     })
 }
 
-fn world_http(world: &PathBuf) -> Vec<Value> {
+fn world_entries(world: &PathBuf) -> Vec<Value> {
     fs::read_to_string(world)
         .ok()
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .and_then(|world| world["http"].as_array().cloned())
+        .and_then(|world| world["answers"].as_array().cloned())
         .unwrap_or_default()
+        .iter()
+        .filter_map(served)
+        .collect()
+}
+
+fn served(entry: &Value) -> Option<Value> {
+    if entry["call"].is_string() {
+        return Some(entry.clone());
+    }
+    let args: Vec<&str> = entry["args"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    (args == ["api", "graphql"] && entry["code"].is_null()).then(|| {
+        serde_json::json!({
+            "call": "POST graphql",
+            "has": entry["has"],
+            "body": entry["stdout"],
+        })
+    })
+}
+
+fn flatten(prefix: &str, value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => map.iter().for_each(|(key, one)| {
+            let name = if prefix.is_empty() {
+                key.clone()
+            } else {
+                format!("{prefix}[{key}]")
+            };
+            flatten(&name, one, out);
+        }),
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .for_each(|(at, one)| flatten(&format!("{prefix}[{at}]"), one, out)),
+        Value::String(text) => out.push(format!("{prefix}={text}")),
+        other => out.push(format!("{prefix}={other}")),
+    }
+}
+
+fn haystack(request: &Request) -> String {
+    let mut lines = vec![format!(
+        "{} {}",
+        request.method,
+        request.path.trim_start_matches('/')
+    )];
+    lines.extend(
+        request
+            .headers
+            .iter()
+            .map(|(name, value)| format!("{name}: {value}")),
+    );
+    lines.push(request.body.clone());
+    if let Ok(body) = serde_json::from_str::<Value>(&request.body) {
+        let mut flat = Vec::new();
+        match body.get("query") {
+            Some(query) => {
+                flat.push(format!("query={}", query.as_str().unwrap_or_default()));
+                flatten("", &body["variables"], &mut flat);
+            }
+            None => flatten("", &body, &mut flat),
+        }
+        lines.extend(flat);
+    }
+    lines.join("\n")
 }
 
 fn found(entries: &[Value], request: &Request) -> Option<Value> {
@@ -114,6 +191,7 @@ fn found(entries: &[Value], request: &Request) -> Option<Value> {
         request.method,
         request.path.trim_start_matches('/')
     );
+    let seen = haystack(request);
     entries
         .iter()
         .find(|entry| {
@@ -124,7 +202,7 @@ fn found(entries: &[Value], request: &Request) -> Option<Value> {
                     texts
                         .iter()
                         .filter_map(Value::as_str)
-                        .all(|text| request.body.contains(text))
+                        .all(|text| seen.contains(text))
                 })
         })
         .cloned()
@@ -154,7 +232,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
             .as_bytes(),
         );
     }
-    let entry = found(&world_http(world), &request).or_else(|| builtin(&request));
+    let entry = found(&world_entries(world), &request).or_else(|| builtin(&request));
     let Some(entry) = entry else {
         let body = format!(
             r#"{{"message":"fake github: no answer in the world for {} {}"}}"#,

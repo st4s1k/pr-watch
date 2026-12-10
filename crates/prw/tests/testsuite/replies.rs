@@ -1877,7 +1877,11 @@ mod teammates_post {
         );
         pushed(&s, "t-1", &json!({}));
         assert!(
-            calls(&s, "node(id: $thread)").len() == 1,
+            s.github_seen()
+                .iter()
+                .filter(|call| call.contains("node(id: $thread)"))
+                .count()
+                == 1,
             "the thread is read again first"
         );
         assert!(

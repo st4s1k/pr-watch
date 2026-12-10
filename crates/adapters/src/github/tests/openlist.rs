@@ -6,14 +6,13 @@ use super::OpenList;
 
 #[test]
 fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
-    let text = json!([
+    let list = json!([
         {"number": 7, "title": "Add a door", "author": {"login": "ann"}, "headRefName": "API-1-door"},
         {"number": 9, "user": {"login": "bob"}},
         {"number": 11}
-    ])
-    .to_string();
+    ]);
     assert_eq!(
-        OpenList::read(&text),
+        OpenList::read(list.as_array().unwrap()),
         [
             OpenPr {
                 number: PrNumber::new(7),
@@ -35,7 +34,6 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
 }
 
 #[test]
-fn a_text_that_is_no_list_is_an_empty_list_and_an_entry_with_no_number_is_left_out() {
-    assert_eq!(OpenList::read("not json"), []);
-    assert_eq!(OpenList::read(&json!([{"title": "x"}]).to_string()), []);
+fn an_entry_with_no_number_is_left_out() {
+    assert_eq!(OpenList::read(&[json!({"title": "x"})]), []);
 }

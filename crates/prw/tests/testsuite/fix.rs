@@ -840,23 +840,15 @@ pub(crate) mod pr_fix {
     fn a_chat_edits_a_pr_with_undo_and_activity_names_it() {
         let w = World::new(NO_REVIEW);
         let remote = remote(&w.s);
-        let view = |fields: &str, found: Value| {
-            let args = [
-                "pr",
-                "view",
-                "167",
-                "--repo",
-                "acme/orders",
-                "--json",
-                fields,
-            ];
-            answer(&args, &[], &found.to_string())
+        let view = |has: &str, found: Value| {
+            json!({"call": "POST graphql", "has": ["again: pullRequest", has],
+                "body": {"data": {"repository": {"again": found}}}})
         };
         let comments = "repos/acme/orders/issues/167/comments?per_page=100";
         let mut answers = vec![
             view(
-                "state,mergeCommit,reviewRequests",
-                json!({"state": "OPEN", "mergeCommit": null, "reviewRequests": []}),
+                "mergeCommit { oid } reviewRequests",
+                json!({"state": "OPEN", "mergeCommit": null, "reviewRequests": {"nodes": []}}),
             ),
             answer(&["pr", "edit"], &[], ""),
             answer(&["api", "-X", "POST"], &["requested_reviewers"], "{}"),
@@ -872,7 +864,7 @@ pub(crate) mod pr_fix {
         let now = |base: &str, requested: Value, words: &str| {
             let mut all = vec![
                 view(
-                    "state,author,baseRefName,body,reviewRequests",
+                    "baseRefName body",
                     json!({"state": "OPEN", "author": {"login": "me"}, "baseRefName": base, "body": "", "reviewRequests": requested}),
                 ),
                 answer(
@@ -888,7 +880,7 @@ pub(crate) mod pr_fix {
             all.extend(answers.clone());
             w.s.world(&json!({ "answers": all }).to_string());
         };
-        now("main", json!([]), "old words");
+        now("main", json!({"nodes": []}), "old words");
         let run = prw(&w, T0, &["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
 
@@ -933,7 +925,11 @@ pub(crate) mod pr_fix {
             );
             assert_eq!(pressed.json()["ok"], true, "{}", pressed.body);
         };
-        now("release", json!([{"login": "alice"}]), "old words");
+        now(
+            "release",
+            json!({"nodes": [{"requestedReviewer": {"login": "alice"}}]}),
+            "old words",
+        );
         undo(&lines[0]);
         assert_eq!(sent("--base main"), 1);
         undo(&lines[1]);
@@ -954,7 +950,7 @@ pub(crate) mod pr_fix {
         let ours_edited = say(&["pr-comment", "orders#167", "7002", "--body-file", &file]);
         assert_eq!(ours_edited.code, 0, "{}", ours_edited.err);
         let line = edits().pop().expect("the comment's line");
-        now("main", json!([]), "new words\n");
+        now("main", json!({"nodes": []}), "new words\n");
         undo(&line);
         let back = format!("body={}", ours("old words"));
         assert_eq!(sent(&back), 1);

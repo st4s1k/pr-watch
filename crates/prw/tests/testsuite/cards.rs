@@ -1088,7 +1088,7 @@ mod cards_ready {
 mod cards_recency {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with};
+    use common::ghworld::{again, mine, open_prs_with};
     use common::gitworld::BRANCH;
     use common::PRW;
     use serde_json::json;
@@ -1127,11 +1127,7 @@ mod cards_recency {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         let (number, node) = mine(167, ("a000167", BRANCH, "main"), "clean");
-        let view = answer(
-            &["pr", "view", "167"],
-            &[],
-            &json!({"state": "OPEN", "author": {"login": "me"}}).to_string(),
-        );
+        let view = again(&json!({"state": "OPEN", "author": {"login": "me"}}));
         open_prs_with(&s, &[(number, node)], vec![view]);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(
@@ -1983,7 +1979,7 @@ mod my_prs_band {
         check(&s);
         s.world(
             &json!({"answers": [
-                {"args": ["pr", "view", "402"], "stdout": r#"{"state":"OPEN","isDraft":true}"#},
+                common::ghworld::again(&json!({"state": "OPEN", "isDraft": true})),
                 {"args": ["pr", "ready", "402"], "stdout": ""},
             ]})
             .to_string(),
@@ -2341,10 +2337,9 @@ mod my_prs_band {
             let draft_node = node(number, "me", "ORD-9 Ended draft", &json!({"isDraft": true}));
             open_prs(&s, &[(number, draft_node)]);
             check(&s);
-            let num_str = number.to_string();
             s.world(
                 &json!({"answers": [
-                    {"args": ["pr", "view", num_str], "stdout": format!(r#"{{"state":"{gh_state}","isDraft":true,"mergeCommit":null}}"#)},
+                    common::ghworld::again(&json!({"state": gh_state, "isDraft": true, "mergeCommit": null})),
                 ]})
                 .to_string(),
             );

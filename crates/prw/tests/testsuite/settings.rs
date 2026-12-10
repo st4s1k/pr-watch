@@ -18,8 +18,7 @@ fn world(s: &Sandbox) {
             {"args": ["api", "user"], "stdout": "me\n"},
             {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
             {"args": ["api", "repos/acme/billing"], "stdout": "{\"n\": \"acme/billing\"}"},
-            {"args": ["pr", "view", "167"], "stdout": "{\"state\": \"OPEN\", \"author\": {\"login\": \"me\"}}"},
-        ], "http": [
+            {"call": "POST graphql", "has": ["again: pullRequest"], "body": {"data": {"repository": {"again": {"state": "OPEN", "author": {"login": "me"}}}}}},
             {"call": "GET user", "body": {"login": "me"}},
         ]})
         .to_string(),
@@ -727,7 +726,7 @@ fn saving_a_github_token_shows_the_login() {
     s.config(CONFIG);
     s.github_token("github.com", None);
     s.world(
-        &json!({"answers": [], "http": [
+        &json!({"answers": [
             {"call": "GET user", "status": 200, "headers": {"X-OAuth-Scopes": "repo, read:org, workflow"}, "body": {"login": "ann"}},
         ]})
         .to_string(),
@@ -761,7 +760,7 @@ fn a_refused_github_token_saves_nothing_and_says_so() {
     s.config(CONFIG);
     s.github_token("github.com", None);
     s.world(
-        &json!({"answers": [], "http": [
+        &json!({"answers": [
             {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
         ]})
         .to_string(),
@@ -785,7 +784,7 @@ fn a_token_github_refuses_later_turns_the_row_signed_out() {
     let s = Sandbox::new(PRW);
     s.config(CONFIG);
     s.world(
-        &json!({"answers": [], "http": [
+        &json!({"answers": [
             {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
         ]})
         .to_string(),

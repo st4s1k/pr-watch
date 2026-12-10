@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use serde_json::Value;
+use serde_json::{json, Map, Value};
 
 use crate::gh::Gh;
 use crate::keychain::Keychain;
@@ -26,6 +26,7 @@ use prw_types::ticketkey::TicketKey;
 
 mod account;
 mod api;
+mod call;
 mod commentlist;
 mod compareanswer;
 mod endedpage;
@@ -36,6 +37,7 @@ mod openlist;
 mod postedanswer;
 mod pr;
 mod pranswer;
+mod prlist;
 mod prquery;
 mod releaselist;
 mod reviewlist;
@@ -51,12 +53,14 @@ mod wrote;
 
 use account::AccountAnswer;
 use api::Api;
+use call::Call;
 use compareanswer::CompareAnswer;
 use endedpage::EndedPage;
 use etagged::Etagged;
 use openlist::OpenList;
 use pr::GithubPr;
 use pranswer::PrAnswer;
+use prlist::{PrList, MINE};
 use prquery::PrQuery;
 use releaselist::ReleaseList;
 use runlist::RunList;
@@ -132,24 +136,24 @@ impl GhCli {
         &self,
         repo: &Repo,
         query: &str,
-        fields: &[String],
+        extra: Map<String, Value>,
         limit: Duration,
     ) -> Result<String, Error> {
-        let (owner, name) = (repo.repo.owner(), repo.repo.name());
-        let mut args = vec![
-            "api".to_string(),
-            "graphql".into(),
-            "-f".into(),
-            format!("query={query}"),
-            "-f".into(),
-            format!("owner={owner}"),
-            "-f".into(),
-            format!("name={name}"),
-        ];
-        for field in fields {
-            args.extend(["-f".into(), field.clone()]);
-        }
-        self.read_within(&repo.host, &args, limit)
+        let mut variables = extra;
+        variables.insert("owner".into(), repo.repo.owner().into());
+        variables.insert("name".into(), repo.repo.name().into());
+        self.ask(&repo.host, query, &Value::Object(variables), limit)
+    }
+
+    fn ask(
+        &self,
+        host: &str,
+        query: &str,
+        variables: &Value,
+        limit: Duration,
+    ) -> Result<String, Error> {
+        self.api
+            .graphql(host, query, variables, limit)
             .map_err(Error::from_failed)
     }
 
@@ -172,45 +176,25 @@ impl GhCli {
     }
 
     fn graphql(&self, repo: &Repo, query: &str, number: PrNumber) -> Result<String, Error> {
-        let (owner, name) = (repo.repo.owner(), repo.repo.name());
-        self.read(
-            repo,
-            &[
-                "api",
-                "graphql",
-                "-f",
-                &format!("query={query}"),
-                "-f",
-                &format!("owner={owner}"),
-                "-f",
-                &format!("name={name}"),
-                "-F",
-                &format!("number={number}"),
-            ],
-        )
+        let mut extra = Map::new();
+        extra.insert("number".into(), number.get().into());
+        self.graphql_within(repo, query, extra, LIMIT)
     }
 
-    fn parsed(&self, repo: &Repo, args: &[&str]) -> Result<Value, Error> {
-        serde_json::from_str(&self.read(repo, args)?).map_err(|why| Error::Json {
-            step: "no JSON",
+    fn listed(&self, repo: &Repo, list: &PrList) -> Result<Vec<Value>, Error> {
+        let out = self.graphql_within(repo, &list.query(), list.variables(), LIMIT)?;
+        let nodes = PrList::nodes(&out).map_err(|why| Error::Json {
+            step: "the PR list is not read",
             why,
-        })
+        })?;
+        Ok(nodes)
     }
 
-    fn listed(&self, repo: &Repo, args: &[&str]) -> Result<Vec<Value>, Error> {
-        let mut all = vec!["pr", "list", "-R", repo.repo.as_str()];
-        all.extend_from_slice(args);
-        let listed: Value =
-            serde_json::from_str(&self.read(repo, &all)?).map_err(|why| Error::Json {
-                step: "the PR list is not read",
-                why,
-            })?;
-        Ok(listed
-            .as_array()
+    fn listed_own(&self, repo: &Repo, list: &PrList) -> Result<Vec<Value>, Error> {
+        Ok(self
+            .listed(repo, list)?
             .into_iter()
-            .flatten()
             .filter(|one| one["isCrossRepository"] != true)
-            .cloned()
             .collect())
     }
 
@@ -222,31 +206,25 @@ impl GhCli {
     }
 
     fn repository(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
-        let (owner, name) = (repo.repo.owner(), repo.repo.name());
-        let mut fields = vec![
-            format!("query={query}"),
-            format!("owner={owner}"),
-            format!("name={name}"),
-        ];
-        fields.extend(extra.iter().map(|(name, value)| format!("{name}={value}")));
-        let mut args = vec!["api", "graphql"];
-        for field in &fields {
-            args.extend(["-f", field]);
-        }
-        let out = self.read(repo, &args)?;
+        let more = extra
+            .iter()
+            .map(|(name, value)| ((*name).to_string(), (*value).into()))
+            .collect();
+        let out = self.graphql_within(repo, query, more, LIMIT)?;
         let page: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
         Ok(page["data"]["repository"].clone())
     }
 
     fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
         let query = format!(
-            "query=query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
+            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
              again: pullRequest(number: {number}) {{ {fields} }} }} }}"
         );
-        let (owner, name) = (repo.repo.owner(), repo.repo.name());
-        let (owner, name) = (format!("owner={owner}"), format!("name={name}"));
-        let args = ["api", "graphql", "-f", &query, "-f", &owner, "-f", &name];
-        let mut answer = self.parsed(repo, &args)?;
+        let out = self.graphql_within(repo, &query, Map::new(), LIMIT)?;
+        let mut answer: Value = serde_json::from_str(&out).map_err(|why| Error::Json {
+            step: "no JSON",
+            why,
+        })?;
         Ok(answer["data"]["repository"]["again"].take())
     }
 }
@@ -295,18 +273,7 @@ impl GitHost for GhCli {
     }
 
     fn thread_starter(&self, repo: &Repo, thread: &str) -> Result<Option<GitLogin>, Error> {
-        let query = format!("query={STARTER}");
-        let out = self.read(
-            repo,
-            &[
-                "api",
-                "graphql",
-                "-f",
-                &query,
-                "-f",
-                &format!("id={thread}"),
-            ],
-        )?;
+        let out = self.ask(&repo.host, STARTER, &json!({"id": thread}), LIMIT)?;
         let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
             what: "GitHub's thread".into(),
             why,
@@ -357,9 +324,8 @@ impl GitHost for GhCli {
     }
 
     fn merged_reviews(&self, repo: &Repo, since: &str) -> Result<Vec<MergedReview>, Error> {
-        let query = format!("query={}", reviews::MERGED);
-        let filter = format!("q=repo:{} is:pr is:merged merged:>={since}", repo.repo);
-        let out = self.read(repo, &["api", "graphql", "-f", &query, "-f", &filter])?;
+        let filter = format!("repo:{} is:pr is:merged merged:>={since}", repo.repo);
+        let out = self.ask(&repo.host, reviews::MERGED, &json!({"q": filter}), LIMIT)?;
         let found: Value = serde_json::from_str(&out).unwrap_or_default();
         let login = |node: &Value| {
             node["author"]["login"]
@@ -413,7 +379,7 @@ impl GitHost for GhCli {
     fn prs(&self, repo: &Repo, numbers: &[PrNumber], limit: Duration) -> Result<PrBatch, Error> {
         let mut all = PrBatch::default();
         for chunk in numbers.chunks(PrBatch::SIZE) {
-            let out = self.graphql_within(repo, &PrQuery::of(chunk).text(), &[], limit)?;
+            let out = self.graphql_within(repo, &PrQuery::of(chunk).text(), Map::new(), limit)?;
             let read = PrAnswer::read(&out).map_err(|why| Self::garbled(repo, why))?;
             let batch = read.batch(chunk);
             all.main = batch.main;
@@ -428,8 +394,8 @@ impl GitHost for GhCli {
         names: &[String],
         limit: Duration,
     ) -> Result<Vec<Keyed<String, CommitSha>>, Error> {
-        let (query, fields) = (TipAnswer::query(names), TipAnswer::fields(names));
-        let out = self.graphql_within(repo, &query, &fields, limit)?;
+        let (query, fields) = (TipAnswer::query(names), TipAnswer::variables(names));
+        let out = self.graphql_within(repo, &query, fields, limit)?;
         TipAnswer::read(&out, names).map_err(|why| Self::garbled(repo, why))
     }
 
@@ -481,8 +447,11 @@ impl GitHost for GhCli {
     }
 
     fn thread_talk(&self, repo: &Repo, thread: &str) -> Result<Option<ThreadTalk>, Error> {
-        let (query, thread) = (format!("query={LINE}"), format!("thread={thread}"));
-        let answer = self.parsed(repo, &["api", "graphql", "-f", &query, "-f", &thread])?;
+        let out = self.ask(&repo.host, LINE, &json!({"thread": thread}), LIMIT)?;
+        let answer: Value = serde_json::from_str(&out).map_err(|why| Error::Json {
+            step: "no JSON",
+            why,
+        })?;
         Ok(ThreadTalkAnswer::read(&answer["data"]["node"]))
     }
 
@@ -499,22 +468,12 @@ impl GitHost for GhCli {
     }
 
     fn open_prs(&self, repo: &Repo) -> Result<Vec<OpenPr>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                repo.repo.as_str(),
-                "--state",
-                "open",
-                "--limit",
-                "100",
-                "--json",
-                "number,title,author,headRefName",
-            ],
-        )?;
-        Ok(OpenList::read(&out))
+        let list = PrList {
+            states: "OPEN",
+            head: None,
+            first: 100,
+        };
+        Ok(OpenList::read(&self.listed(repo, &list)?))
     }
 
     fn visible(&self, host: &str) -> Result<Vec<VisibleRepo>, Error> {
@@ -540,16 +499,13 @@ impl GitHost for GhCli {
         };
         let mut found = Vec::new();
         let mut after = String::new();
-        let search = format!("query={SEARCH}");
-        let asked = format!("q={query}");
         for _ in 0..SEARCH_PAGES {
-            let cursor = format!("after={after}");
-            let mut args = vec!["api", "graphql", "-f", &search, "-f", &asked];
+            let mut variables = json!({"q": query});
             if !after.is_empty() {
-                args.extend(["-f", &cursor]);
+                variables["after"] = after.clone().into();
             }
             let out = self
-                .read_on(host, &args)
+                .ask(host, SEARCH, &variables, LIMIT)
                 .map_err(AccountAnswer::brief_error)?;
             let page = EndedPage::read(&out).map_err(|why| Error::Garbled {
                 what: format!("GitHub's search answer on {host} is no JSON"),
@@ -747,46 +703,26 @@ impl GitHost for GhCli {
     }
 
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                repo.repo.as_str(),
-                "--head",
-                branch,
-                "--state",
-                "open",
-                "--json",
-                "url",
-                "--jq",
-                ".[0].url // empty",
-            ],
-        )?;
-        Ok(Some(out.trim().to_string()).filter(|url| !url.is_empty()))
+        let list = PrList {
+            states: "OPEN",
+            head: Some(branch),
+            first: 1,
+        };
+        let found = self.listed(repo, &list)?;
+        Ok(found
+            .first()
+            .and_then(|one| one["url"].as_str())
+            .filter(|url| !url.is_empty())
+            .map(String::from))
     }
 
     fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, Error> {
-        let out = self.read(
-            repo,
-            &[
-                "pr",
-                "list",
-                "--repo",
-                repo.repo.as_str(),
-                "--head",
-                branch,
-                "--state",
-                "all",
-                "--limit",
-                "10",
-                "--json",
-                "number,state",
-            ],
-        )?;
-        let found: Value = serde_json::from_str(&out).unwrap_or(Value::Null);
-        let all = found.as_array().map(Vec::as_slice).unwrap_or_default();
+        let list = PrList {
+            states: "OPEN, CLOSED, MERGED",
+            head: Some(branch),
+            first: 10,
+        };
+        let all = self.listed(repo, &list)?;
         let newest = all.iter().max_by_key(|one| one["number"].as_u64());
         Ok(newest.is_some_and(|one| one["state"] == "MERGED")
             && !all.iter().any(|one| one["state"] == "OPEN"))
@@ -835,13 +771,12 @@ impl GitHost for GhCli {
         branch: &str,
         default: &str,
     ) -> Result<Option<(PrNumber, CommitSha)>, Error> {
-        let fields = "number,state,author,headRefOid,baseRefName,isCrossRepository";
-        let own = self.listed(
-            repo,
-            &[
-                "--head", branch, "--state", "all", "--limit", "10", "--json", fields,
-            ],
-        )?;
+        let list = PrList {
+            states: "OPEN, CLOSED, MERGED",
+            head: Some(branch),
+            first: 10,
+        };
+        let own = self.listed_own(repo, &list)?;
         let own: Vec<&Value> = own.iter().collect();
         if own.iter().any(|one| one["state"] == "OPEN") {
             return Ok(None);
@@ -869,21 +804,19 @@ impl GitHost for GhCli {
         let Some(me) = repo.me.as_ref() else {
             return Ok(Vec::new());
         };
-        let listed = self.listed(
-            repo,
-            &[
-                "--author",
-                me.as_str(),
-                "--base",
-                default,
-                "--state",
-                "merged",
-                "--limit",
-                "30",
-                "--json",
-                "number,headRefOid,isCrossRepository",
-            ],
-        )?;
+        let search = format!(
+            "repo:{} is:pr is:merged author:{me} base:{default}",
+            repo.repo
+        );
+        let out = self.ask(&repo.host, MINE, &json!({"q": search}), LIMIT)?;
+        let listed: Vec<Value> = PrList::found(&out)
+            .map_err(|why| Error::Json {
+                step: "the PR list is not read",
+                why,
+            })?
+            .into_iter()
+            .filter(|one| one["isCrossRepository"] != true)
+            .collect();
         Ok(listed
             .iter()
             .filter_map(|one| {
@@ -1023,7 +956,7 @@ impl GitHost for GhCli {
         };
         let answer = self
             .api
-            .fetch(host, Some(token), "GET", "user", LOOK)
+            .fetch(host, Some(token), &Call::get("user", LOOK))
             .map_err(unsaved)?;
         if answer.status == 401 {
             return Err(SignInRefused::Refused);

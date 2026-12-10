@@ -41,11 +41,11 @@ impl TipAnswer {
         format!("query($owner: String!, $name: String!{asked}) {{ repository(owner: $owner, name: $name) {{ {refs}}} }}")
     }
 
-    pub fn fields(names: &[String]) -> Vec<String> {
+    pub fn variables(names: &[String]) -> Map<String, Value> {
         names
             .iter()
             .enumerate()
-            .map(|(at, name)| format!("b{at}=refs/heads/{name}"))
+            .map(|(at, name)| (format!("b{at}"), format!("refs/heads/{name}").into()))
             .collect()
     }
 

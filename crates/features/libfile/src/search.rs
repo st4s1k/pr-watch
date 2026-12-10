@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs::{self, File};
@@ -22,7 +23,7 @@ pub enum Query {
 }
 
 pub fn parse(flags: &[String]) -> Result<Query, Failure> {
-    let usage = || fail(2, USAGE.into());
+    let usage = || fail(2, Binary::said(USAGE));
     if flags.get(1).is_some_and(std::string::String::is_empty) {
         return Err(usage());
     }

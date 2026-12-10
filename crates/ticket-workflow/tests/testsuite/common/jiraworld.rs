@@ -76,7 +76,7 @@ pub fn sandbox(jira: &FakeJira, moves: &Value) -> Sandbox {
 pub fn sandbox_full(jira: &FakeJira, moves: &Value, full: bool) -> Sandbox {
     let s = Sandbox::new(PRW);
     s.config(
-        &json!({"me": "me", "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
+        &json!({"me": "me", "check_interval": 0, "jira_site": jira.url, "repos": [{"repo": "acme/orders", "name": "orders"}],
             "tickets": {"jira_moves": moves, "auto_full": full}})
         .to_string(),
     );

@@ -5,6 +5,7 @@ use std::sync::mpsc::{self, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use prw_types::clock;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 
@@ -16,12 +17,14 @@ const POLL: Duration = Duration::from_millis(50);
 pub struct AppLock {
     path: PathBuf,
     pid: u32,
+    since: i64,
     stop: Option<Sender<()>>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl AppLock {
     pub fn acquire(state_dir: &StateDir, restarted: bool) -> Result<Option<AppLock>, Failure> {
+        let since = clock::now();
         create_private_dir(&state_dir.join("")).map_err(|why| usage(why.to_string()))?;
         let path = state_dir.app_lock();
         let pid = std::process::id();
@@ -51,6 +54,7 @@ impl AppLock {
         Ok(Some(AppLock {
             path,
             pid,
+            since,
             stop: Some(stop_tx),
             thread: Some(thread),
         }))
@@ -75,6 +79,10 @@ impl AppLock {
 
     pub fn holder_pid(&self) -> u32 {
         self.pid
+    }
+
+    pub fn since(&self) -> i64 {
+        self.since
     }
 
     pub fn path(&self) -> &Path {

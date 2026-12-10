@@ -1591,7 +1591,10 @@ mod pr_fix_description {
         let w = one_description_finding();
         let body = body_file(&w);
         let said = refused(&your_edit(&w, &["--body-file", &body]));
-        assert_eq!(said, "prw: orders#167: no session of yours holds it");
+        assert_eq!(
+            said,
+            "ticket-workflow: orders#167: no session of yours holds it"
+        );
         assert_eq!(edits(&w), Vec::<String>::new());
     }
 
@@ -1600,7 +1603,10 @@ mod pr_fix_description {
         let w = one_description_finding();
         yours(&w, BOARD, &w.folder("elsewhere"));
         let said = refused(&your_edit(&w, &["--base", "main"]));
-        assert_eq!(said, "prw: only PR Watch's build session sets the base");
+        assert_eq!(
+            said,
+            "ticket-workflow: only PR Watch's build session sets the base"
+        );
         assert_eq!(edits(&w), Vec::<String>::new());
     }
 }

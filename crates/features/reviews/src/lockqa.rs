@@ -2,6 +2,7 @@ use prw_action::action::{Parsed, PlanWord};
 use prw_settings::refs::{Kind, RefRepos};
 use prw_store::keep;
 use prw_store::store::Db;
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use serde::{Deserialize, Serialize};
@@ -119,7 +120,12 @@ impl Plan {
                 let question = n
                     .checked_sub(1)
                     .and_then(|at| plan.questions.get_mut(at))
-                    .ok_or_else(|| usage(format!("no question {n}: {}", PlanWord::USAGE)))?;
+                    .ok_or_else(|| {
+                        usage(format!(
+                            "no question {n}: {}",
+                            Binary::said(PlanWord::USAGE)
+                        ))
+                    })?;
                 question.ok = Some(ok);
                 question.answer = Self::plain(words);
                 question.link = link.map(ToString::to_string);

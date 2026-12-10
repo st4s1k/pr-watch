@@ -2,7 +2,7 @@ use std::time::Duration;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartError {
-    #[error("prw host needs a command after --")]
+    #[error("ticket-workflow host needs a command after --")]
     NoCommand,
     #[error("session {0} is running")]
     AlreadyRunning(String),

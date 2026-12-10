@@ -837,9 +837,9 @@ mod threads {
             s.prw_with(&[], &hook.to_string(), &["guard", &limits]).code
         };
         for command in [
-            "prw settled orders 167 h1 fixed done",
-            "prw ack orders 167 h1",
-            "prw your-call orders 167 t-1 why",
+            "ticket-workflow settled orders 167 h1 fixed done",
+            "ticket-workflow ack orders 167 h1",
+            "ticket-workflow your-call orders 167 t-1 why",
         ] {
             assert_eq!(call("review", command), 2, "{command}");
             assert_eq!(call("fix", command), 0, "{command}");
@@ -2833,7 +2833,7 @@ mod reviews_out_of_date {
             "{again}"
         );
         assert!(
-            again.contains(&format!("prw read refs diff {name} "))
+            again.contains(&format!("pr-watch read refs diff {name} "))
                 && again.contains("-- docs/adr.md"),
             "{again}"
         );
@@ -3504,12 +3504,12 @@ mod reviews_private {
             .to_string();
         assert!(prompt.contains("self-start"), "{prompt}");
         assert!(
-            prompt.contains("not a git repo") && prompt.contains("prw read code"),
+            prompt.contains("not a git repo") && prompt.contains("pr-watch read code"),
             "{prompt}"
         );
         assert!(
-            prompt.contains("`prw read pr orders 167 file <path>`")
-                && prompt.contains("`prw read pr orders 167 diff <line>`"),
+            prompt.contains("`pr-watch read pr orders 167 file <path>`")
+                && prompt.contains("`pr-watch read pr orders 167 diff <line>`"),
             "{prompt}"
         );
 
@@ -4664,9 +4664,7 @@ mod reviews_private_ticket_reads {
     }
 
     fn questions(server: &common::server::Server) -> Vec<Value> {
-        let tab = server
-            .get(&format!("/api/tickets?t={}", server.token))
-            .json();
+        let tab = server.get("/api/tickets").json();
         tab["questions"].as_array().unwrap().clone()
     }
 
@@ -8506,7 +8504,7 @@ mod debate_unread {
             .unwrap_or_else(|| panic!("no debating lines: {start}"));
         let lines = &start[at..];
         assert!(lines.contains(F1) && lines.contains(ANSWER), "{lines}");
-        assert!(lines.contains("prw review settle"), "{lines}");
+        assert!(lines.contains("pr-watch review settle"), "{lines}");
 
         ok(session(
             &w,

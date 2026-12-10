@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::binary::Binary;
 
 const CHAT: &str = "0a1b2c3d";
 
@@ -67,7 +68,7 @@ fn a_widget_post_parses_with_its_line_and_with_none() {
 #[test]
 fn a_post_in_another_count_of_words_parses_into_the_usage_line() {
     for rest in [&[][..], &[CHAT], &[CHAT, "say", "one", "two"]] {
-        assert_eq!(post(rest), Err(usage(POST_USAGE)), "{rest:?}");
+        assert_eq!(post(rest), Err(usage(Binary::said(POST_USAGE))), "{rest:?}");
     }
 }
 
@@ -115,7 +116,7 @@ fn a_wrong_word_to_the_sessions_keeps_its_chat_and_parses_into_the_usage_line() 
             talk(CHAT, rest, &none),
             CardTalk {
                 chat: CHAT,
-                asks: Err(usage(TALK_USAGE))
+                asks: Err(usage(Binary::said(TALK_USAGE)))
             },
             "{rest:?}"
         );
@@ -123,7 +124,7 @@ fn a_wrong_word_to_the_sessions_keeps_its_chat_and_parses_into_the_usage_line() 
     let many = flags(&["--last", "many"]);
     assert_eq!(
         talk(CHAT, &["read", "story"], &many).asks,
-        Err(usage(TALK_USAGE))
+        Err(usage(Binary::said(TALK_USAGE)))
     );
     assert_eq!(talk(CHAT, &["list"], &many).asks, Ok(TalkWord::List));
 }
@@ -158,7 +159,7 @@ fn a_word_of_the_draft_parses_into_its_chat_and_what_it_asks() {
 
 #[test]
 fn a_draft_word_a_ticket_chat_is_asked_about_first_keeps_its_word_in_a_wrong_shape() {
-    let wrong = || usage(TicketDraft::USAGE);
+    let wrong = || usage(Binary::said(TicketDraft::USAGE));
     assert_eq!(
         drafted(&[CHAT, "edit", "SHOP-12", "more"]),
         Ok(DraftWord::Edit {
@@ -184,7 +185,11 @@ fn a_draft_word_a_ticket_chat_is_asked_about_first_keeps_its_word_in_a_wrong_sha
 #[test]
 fn any_other_shape_of_the_draft_parses_into_the_usage_line() {
     for rest in [&[][..], &[CHAT]] {
-        assert_eq!(draft(rest), Err(usage(TicketDraft::USAGE)), "{rest:?}");
+        assert_eq!(
+            draft(rest),
+            Err(usage(Binary::said(TicketDraft::USAGE))),
+            "{rest:?}"
+        );
     }
     for rest in [
         &[CHAT, "set"][..],
@@ -193,7 +198,11 @@ fn any_other_shape_of_the_draft_parses_into_the_usage_line() {
         &[CHAT, "edit"],
         &[CHAT, "needs", "more"],
     ] {
-        assert_eq!(drafted(rest), Err(usage(TicketDraft::USAGE)), "{rest:?}");
+        assert_eq!(
+            drafted(rest),
+            Err(usage(Binary::said(TicketDraft::USAGE))),
+            "{rest:?}"
+        );
     }
 }
 
@@ -213,7 +222,11 @@ fn create_create_anyway_and_update_parse_and_a_longer_shape_is_the_usage_line() 
         &[CHAT, "create", "anyway", "more"],
         &[CHAT, "update", "SHOP-12"],
     ] {
-        assert_eq!(drafted(rest), Err(usage(TicketDraft::USAGE)), "{rest:?}");
+        assert_eq!(
+            drafted(rest),
+            Err(usage(Binary::said(TicketDraft::USAGE))),
+            "{rest:?}"
+        );
     }
     assert!(TicketDraft::USAGE.ends_with("| create [anyway] | update"));
 }

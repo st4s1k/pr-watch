@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Two tools and no server
+
+- **Changed** PR Watch now runs as one process with internal `pr-watch` and `ticket-workflow` tools and no local HTTP server.
+  Closing the window keeps PR Watch running from its menu-bar icon, and a second launch raises the existing window.
+- **Changed** Review sessions run `pr-watch`, delivery sessions run `ticket-workflow`, and guard hooks block `sqlite3` and direct writes inside the state folder.
+  Both CLI tools read and write `pr-watch.db` with per-role SQLite authorizers and send app actions through the database instead of localhost HTTP.
+
 ### PR Watch reads PRs, reviews and threads with your token
 
 - **Changed** PR lists, PR pages, reviews, threads and branch tips now come from GitHub's API. They use the token you pasted in Settings › GitHub, not `gh`. A host without a token shows "Not signed in".

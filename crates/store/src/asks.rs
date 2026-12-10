@@ -1,7 +1,6 @@
 use std::time::{Duration, Instant};
 
 use prw_core::log;
-use prw_types::clock;
 use prw_types::failure::{usage, Failure};
 use serde_json::{json, Value};
 
@@ -133,8 +132,12 @@ impl<'a> Asks<'a> {
         let encoded = serde_json::to_string(body).map_err(|why| usage(why.to_string()))?;
         let ok_num = i64::from(ok);
         self.0.write(|tx| {
-            tx.exec("DELETE FROM asks WHERE id = ?1", [id])
+            let asked = tx
+                .exec("DELETE FROM asks WHERE id = ?1", [id])
                 .map_err(broken)?;
+            if asked == 0 {
+                return Ok(());
+            }
             tx.exec(
                 "INSERT OR REPLACE INTO ask_answers (id, ok, body, at) VALUES (?1, ?2, ?3, ?4)",
                 params![id, ok_num, encoded, at],
@@ -193,16 +196,44 @@ impl<'a> Asks<'a> {
     }
 
     pub fn wait_answer(&self, id: i64, timeout: Duration) -> Result<Option<AskAnswer>, Failure> {
-        let deadline = Instant::now() + clock::real(timeout.as_secs_f64());
+        let deadline = Instant::now() + timeout;
         loop {
-            if let Some(answer) = self.take_answer(id)? {
-                return Ok(Some(answer));
+            if self.answer(id)?.is_some() {
+                if let Some(answer) = self.take_answer(id)? {
+                    return Ok(Some(answer));
+                }
             }
             if Instant::now() >= deadline {
+                self.give_up(id)?;
                 return Ok(None);
             }
             std::thread::sleep(POLL);
         }
+    }
+
+    fn give_up(&self, id: i64) -> Result<(), Failure> {
+        self.0
+            .write(|tx| -> Result<(), SqlError> {
+                tx.exec("DELETE FROM asks WHERE id = ?1", [id])?;
+                tx.exec("DELETE FROM ask_answers WHERE id = ?1", [id])?;
+                Ok(())
+            })
+            .map_err(broken)
+    }
+
+    pub fn drop_asks_before(&self, before: &str) -> Result<usize, Failure> {
+        let dropped = self
+            .0
+            .write(|tx| -> Result<usize, SqlError> {
+                tx.exec("DELETE FROM asks WHERE at < ?1", [before])
+            })
+            .map_err(broken)?;
+        if dropped > 0 {
+            log::action(&format!(
+                "asks: dropped {dropped} ask(s) made before the app started"
+            ));
+        }
+        Ok(dropped)
     }
 
     pub fn sweep_answers(&self, before: &str) -> Result<usize, Failure> {

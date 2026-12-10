@@ -1167,11 +1167,13 @@ mod session_ownstop {
     fn ended_session_clears_ownstop_mark() {
         let w = told();
         idle_after_db_error(&w, C);
-        let db = rusqlite::Connection::open(w.s.state().join("pr-watch.db")).unwrap();
-        db.execute(
-            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
-            [fix_id()],
-        )
+        let db = prw_store::store::open(&w.s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+                [fix_id()],
+            )
+        })
         .unwrap();
         check(&w, C);
         assert_eq!(mark(&w), None);
@@ -1317,7 +1319,7 @@ mod session_now {
         let sent_back = w.event("a", &id, "stop", "{}");
         assert_eq!(sent_back.code, 2, "{}", sent_back.err);
         assert!(
-            sent_back.err.contains("prw chat 0a1b2c3d say"),
+            sent_back.err.contains("ticket-workflow chat 0a1b2c3d say"),
             "{}",
             sent_back.err
         );
@@ -1418,7 +1420,7 @@ mod session_now {
                 folder.to_str().unwrap(),
                 limits(kind, folder.to_str().unwrap(), &["PRJ"]),
             );
-            let call = r#"prw now PRJ-1 "Running the tests" --waits "the build" --on "PR Watch""#;
+            let call = r#"ticket-workflow now PRJ-1 "Running the tests" --waits "the build" --on "PR Watch""#;
             let run = bash(&w.s, &limits, folder, call);
             assert_eq!(run.code, 0, "{kind}: {}", run.err);
         }
@@ -1544,7 +1546,7 @@ pub(crate) mod session_page {
         r#"{"repos": [{"repo": "acme/orders"}], "me": "me", "session_list": true}"#;
 
     fn sessions(server: &Server) -> Vec<Value> {
-        let answer = server.get(&format!("/api/sessions?t={}", server.token));
+        let answer = server.get("/api/sessions");
         assert_eq!(answer.code, 200, "{}", answer.body);
         answer.json()["rows"].as_array().unwrap().clone()
     }
@@ -1601,35 +1603,6 @@ pub(crate) mod session_page {
             "{mine}"
         );
 
-        let open = json!({"repo": "orders", "pr": 121, "cols": 100, "rows": 30});
-        let mut term = server.stream("/api/terminal/open", &open);
-        assert!(term.head.starts_with("HTTP/1.1 200"), "{}", term.head);
-        assert_eq!(term.header("x-terminal-session").as_deref(), Some(the_id()));
-        assert_eq!(term.header("x-terminal-reopened").as_deref(), Some("0"));
-        let id = term.header("x-terminal-id").expect("its id");
-        assert!(term.sees("ready", 5), "the screen at open: {}", term.text());
-        let input = |data: &str| {
-            server.api(
-                "POST",
-                "/api/terminal/input",
-                &json!({"id": id, "data": data}),
-            )
-        };
-        assert_eq!(input("hello\r").code, 200);
-        assert!(term.sees("got: hello", 5), "typed in: {}", term.text());
-        let size = json!({"id": id, "cols": 120, "rows": 40});
-        assert_eq!(server.api("POST", "/api/terminal/resize", &size).code, 200);
-        std::thread::sleep(std::time::Duration::from_millis(600));
-        input("size\r");
-        assert!(term.sees("size 120x40", 5), "resized: {}", term.text());
-
-        let close = server.api("POST", "/api/terminal/close", &json!({"id": id}));
-        assert_eq!(close.json()["ok"], true);
-        assert!(wait(|| w
-            .session(the_id())
-            .is_some_and(|one| one["attached"] == false)));
-        assert_eq!(input("late\r").code, 404);
-
         assert_eq!(w.s.prw(&["host", "rogue1", "--", "claude"]).code, 0);
         assert_ne!(one(&server, "rogue1").unwrap()["rogue"], "");
         let rogue = one(&server, "rogue1").unwrap();
@@ -1664,25 +1637,6 @@ pub(crate) mod session_page {
         assert!(wait(|| w.sessions().is_empty()));
         assert_eq!(w.event("a", the_id(), "end", "").code, 0);
         assert_eq!(w.state_of(the_id()), "ended");
-        let mut again = server.stream("/api/terminal/open", &open);
-        assert_eq!(
-            again.header("x-terminal-reopened").as_deref(),
-            Some("1"),
-            "{}",
-            again.head
-        );
-        assert!(again.sees("ready", 5), "{}", again.text());
-        let claude = w.session(the_id()).unwrap()["claude"]
-            .as_str()
-            .unwrap()
-            .to_string();
-        assert_eq!(
-            common::flag(
-                w.launches("page", 1)[0]["args"].as_array().unwrap(),
-                "--resume"
-            ),
-            claude
-        );
         server.stop();
     }
 
@@ -1876,7 +1830,7 @@ mod session_screen {
     }
 
     fn runs_with(server: &Server, id: &str, word: &str) -> serde_json::Value {
-        let path = format!("/api/sessions/screen?id={id}&t={}", server.token);
+        let path = format!("/api/sessions/screen?id={id}");
         let mut last = String::new();
         assert!(
             wait(|| {
@@ -1901,10 +1855,7 @@ mod session_screen {
         let viewer = runs_with(&server, ID, "got: line 29");
         assert!(viewer["history"].as_u64().unwrap() > 0, "{viewer}");
         let since = viewer["cursor"].as_str().unwrap();
-        let path = format!(
-            "/api/sessions/screen?id={ID}&since={since}&t={}",
-            server.token
-        );
+        let path = format!("/api/sessions/screen?id={ID}&since={since}");
         let again: serde_json::Value = serde_json::from_str(&server.get(&path).body).unwrap();
         assert_eq!(again["adds"], true, "{again}");
         assert!(
@@ -1972,33 +1923,6 @@ mod session_screen {
         let _cleanup = Cleanup(&s);
         let server = Server::start(&s, &[]);
         runs_with(&server, ID, "ready");
-        let refused = json!({"id": ID, "keys": "refused\r"}).to_string();
-        let own = format!("http://127.0.0.1:{}", server.port);
-        let with_token = format!("/api/sessions/keys?t={}", server.token);
-        assert_eq!(
-            server
-                .ask("POST", "/api/sessions/keys", &[("Origin", &own)], &refused)
-                .code,
-            403,
-            "no token"
-        );
-        assert_eq!(
-            server
-                .ask(
-                    "POST",
-                    &with_token,
-                    &[("Origin", "http://evil.example")],
-                    &refused
-                )
-                .code,
-            403,
-            "another origin"
-        );
-        assert_eq!(
-            server.ask("POST", &with_token, &[], &refused).code,
-            403,
-            "no origin"
-        );
         let typed = server.api(
             "POST",
             "/api/sessions/keys",
@@ -2006,8 +1930,7 @@ mod session_screen {
         );
         assert_eq!(typed.code, 200, "{}", typed.body);
         assert_eq!(typed.json(), json!({"ok": true}));
-        let screen = runs_with(&server, ID, "got: typed");
-        assert!(!screen.to_string().contains("refused"), "{screen}");
+        runs_with(&server, ID, "got: typed");
         let nobody = server.api(
             "POST",
             "/api/sessions/keys",
@@ -2040,7 +1963,7 @@ mod session_screen {
             .collect();
         assert_eq!(lines.len(), 1, "one line for one failed size: {lines:?}");
         assert!(
-            lines[0].contains("serve: session nobody not sized: no session nobody is running"),
+            lines[0].contains("app: session nobody not sized: no session nobody is running"),
             "{lines:?}"
         );
     }
@@ -2049,7 +1972,7 @@ mod session_screen {
     fn a_session_nothing_knows_has_no_screen() {
         let s = Sandbox::new(env!("CARGO_BIN_EXE_ticket-workflow"));
         let server = Server::start(&s, &[]);
-        let path = |id: &str| format!("/api/sessions/screen?id={id}&t={}", server.token);
+        let path = |id: &str| format!("/api/sessions/screen?id={id}");
         let window = server.get(&path("nobody"));
         assert_eq!(window.code, 404, "{}", window.body);
         assert_eq!(
@@ -2833,7 +2756,10 @@ mod jobs {
         assert_eq!(settings["attribution"]["commit"], "");
         assert_eq!(settings["attribution"]["pr"], "");
         let allowed = settings["permissions"]["allow"].to_string();
-        assert!(allowed.contains("Bash(prw fixes-staged:*)"), "{allowed}");
+        assert!(
+            allowed.contains("Bash(ticket-workflow fixes-staged:*)"),
+            "{allowed}"
+        );
         assert_eq!(
             Path::new(launched["cwd"].as_str().unwrap())
                 .canonicalize()
@@ -2981,7 +2907,11 @@ mod word_checks_first {
         for words in wrong {
             let run = s.prw(words);
             assert_eq!(run.code, 2, "{words:?}: {}", run.err);
-            assert!(run.err.contains("usage: prw claim-ticket"), "{}", run.err);
+            assert!(
+                run.err.contains("usage: ticket-workflow claim-ticket"),
+                "{}",
+                run.err
+            );
         }
         let claim = s.prw(&["claim-ticket", "ORD-5"]);
         assert_eq!(claim.code, 0, "{}", claim.err);
@@ -3017,7 +2947,7 @@ mod word_checks_first {
             (
                 &["review", "claim"],
                 2,
-                "that is not how prw review is written",
+                "that is not how ticket-workflow review is written",
             ),
         ] {
             let run = s.prw(words);
@@ -3032,7 +2962,7 @@ mod word_checks_first {
         assert_eq!(run.code, 2, "{}", run.err);
         assert!(
             run.err
-                .contains("that is not how prw review claim is written"),
+                .contains("that is not how ticket-workflow review claim is written"),
             "{}",
             run.err
         );
@@ -3056,7 +2986,8 @@ mod word_checks_first {
         let own = as_judge(&["watch", "stop", "0a1b2c3d"]);
         assert_eq!(own.code, 2, "{}", own.err);
         assert!(
-            own.err.contains("prw watch log <session or key>"),
+            own.err
+                .contains("ticket-workflow watch log <session or key>"),
             "{}",
             own.err
         );
@@ -3064,7 +2995,7 @@ mod word_checks_first {
 
     #[test]
     fn a_db_that_does_not_open_is_said_before_the_line_of_a_wrong_shape() {
-        let s = Sandbox::new(common::PRW);
+        let s = Sandbox::without_db(common::PRW);
         s.config(CONFIG);
         std::fs::create_dir_all(s.state().join("pr-watch.db")).expect("a folder where the db goes");
         for words in [
@@ -3077,7 +3008,7 @@ mod word_checks_first {
             let run = s.prw(words);
             assert_eq!(run.code, 2, "{words:?}: {}", run.err);
             assert!(
-                !run.err.contains("usage:") && !run.err.contains("prw watch log"),
+                !run.err.contains("usage:") && !run.err.contains("ticket-workflow watch log"),
                 "{words:?}: {}",
                 run.err
             );
@@ -3114,15 +3045,15 @@ mod word_checks_first {
         for (words, line) in [
         (
             &["review", "limit", "orders", "7"][..],
-            "that is not how prw review limit is written: prw review ask <repo> <pr> <source> <question>",
+            "that is not how ticket-workflow review limit is written: ticket-workflow review ask <repo> <pr> <source> <question>",
         ),
         (
             &["review", "answer", "orders", "7", "one", "yes", "It does."],
-            "one is not a number: prw review ask",
+            "one is not a number: ticket-workflow review ask",
         ),
         (
             &["review", "answer", "orders", "7", "4", "yes", "It does."],
-            "no question 4: prw review ask",
+            "no question 4: ticket-workflow review ask",
         ),
     ] {
         let run = s.prw_with(&[session_name()], "", words);
@@ -3133,7 +3064,7 @@ mod word_checks_first {
 
     #[test]
     fn the_hours_and_the_reference_repos_say_the_line_of_a_wrong_shape_at_once() {
-        let s = Sandbox::new(common::PRW);
+        let s = Sandbox::without_db(common::PRW);
         s.config(CONFIG);
         std::fs::create_dir_all(s.state().join("pr-watch.db")).expect("a folder where the db goes");
         for (words, line) in [
@@ -3147,11 +3078,11 @@ mod word_checks_first {
             ),
             (
                 &["read", "refs"],
-                "usage: prw read refs sync | status | ls <repo> [<dir>]",
+                "usage: ticket-workflow read refs sync | status | ls <repo> [<dir>]",
             ),
             (
                 &["read", "refs", "diff", "arch", "abc1234", "docs"],
-                "usage: prw read refs sync | status | ls <repo> [<dir>]",
+                "usage: ticket-workflow read refs sync | status | ls <repo> [<dir>]",
             ),
         ] {
             let run = s.prw(words);
@@ -3162,7 +3093,7 @@ mod word_checks_first {
         assert_eq!(run.code, 1, "{}", run.err);
     }
 
-    const DRAFT_USAGE: &str = "usage: prw ticket-draft <chat> set <field>=<value>...";
+    const DRAFT_USAGE: &str = "usage: ticket-workflow ticket-draft <chat> set <field>=<value>...";
 
     #[test]
     fn a_chat_word_checks_that_its_chat_is_open_before_the_line_of_a_wrong_shape() {
@@ -3171,11 +3102,11 @@ mod word_checks_first {
         for (words, line) in [
             (
                 &["chat"][..],
-                "usage: prw chat <id> say|ask|changed|working",
+                "usage: ticket-workflow chat <id> say|ask|changed|working",
             ),
             (
                 &["chat", "0a1b2c3d", "say", "one", "two"],
-                "usage: prw chat <id> say|ask|changed|working",
+                "usage: ticket-workflow chat <id> say|ask|changed|working",
             ),
             (&["ticket-draft", "0a1b2c3d"], DRAFT_USAGE),
             (
@@ -3203,6 +3134,7 @@ mod word_checks_first {
         let (w, _jira) = setup(&[ticket("PRJ-2131", "Add the void flag to orders")]);
         let server = serve_at(&w, "chatwords", T0);
         let own = open_started(&server, "Chat", &json!({"key": "PRJ-2131"}));
+        common::chatworld::starts(&server, &own);
         assert!(
             wait(|| w
                 .session(session_id(Kind::Chat, "PRJ-2131", "", ""))
@@ -3210,6 +3142,7 @@ mod word_checks_first {
             "the chat's session"
         );
         let new = open_started(&server, "Chat", &json!({"about": "retry"}));
+        common::chatworld::starts(&server, &new);
         let (mine, drafts, other) = (
             session_id(Kind::Chat, "PRJ-2131", "", ""),
             session_id(Kind::Chat, &new, "", ""),
@@ -3229,12 +3162,12 @@ mod word_checks_first {
             (
                 mine,
                 &["sessions", &own, "stop"],
-                "usage: prw sessions <chat> list",
+                "usage: ticket-workflow sessions <chat> list",
             ),
             (
                 mine,
                 &["sessions", &own, "read", "story", "--last", "many"],
-                "usage: prw sessions <chat> list",
+                "usage: ticket-workflow sessions <chat> list",
             ),
             (
                 mine,
@@ -3260,12 +3193,12 @@ mod word_checks_first {
             (
                 other,
                 &["sessions", &own, "stop"],
-                "own session runs `prw sessions`",
+                "own session runs `ticket-workflow sessions`",
             ),
             (
                 other,
                 &["ticket-draft", &new, "create"],
-                "own session runs `prw ticket-draft`",
+                "own session runs `ticket-workflow ticket-draft`",
             ),
         ] {
             refused(session, words, line);
@@ -3341,21 +3274,6 @@ mod session_row {
                     .is_some_and(|e| e == "md"),
             "{path}"
         );
-        let term = server.stream("/api/terminal/open", &ask(review_id()));
-        assert_eq!(
-            term.header("x-terminal-session").as_deref(),
-            Some(review_id()),
-            "{}",
-            term.head
-        );
-        let term = server.stream("/api/terminal/open", &ask(fix_id()));
-        assert_eq!(
-            term.header("x-terminal-session").as_deref(),
-            Some(fix_id()),
-            "{}",
-            term.head
-        );
-
         let by_claude = export(&claude);
         assert_eq!(by_claude.code, 200, "{}", by_claude.body);
         let path = by_claude.json()["path"].as_str().unwrap().to_string();

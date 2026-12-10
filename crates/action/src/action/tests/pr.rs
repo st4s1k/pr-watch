@@ -1,5 +1,6 @@
 use super::*;
 use crate::action::Action;
+use prw_types::binary::Binary;
 use prw_types::failure::refused;
 
 fn parsed<'a>(words: &'a [&'a str], flags: &[&str]) -> Action<'a> {
@@ -109,11 +110,15 @@ fn the_queue_order_and_the_live_line_read_their_flag() {
 #[test]
 fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
     let no_number = || refused("x is not a PR number");
-    let not_how =
-        |word: &str, how: &str| usage(format!("that is not how prw {word} is written: {how}"));
+    let not_how = |word: &str, how: &str| {
+        usage(format!(
+            "that is not how ticket-workflow {word} is written: {}",
+            Binary::said(how)
+        ))
+    };
     assert_eq!(
         parsed(&["open", "orders"], &[]),
-        Action::Fix(Err(usage("usage: prw open <repo> <pr> ...")))
+        Action::Fix(Err(usage("usage: ticket-workflow open <repo> <pr> ...")))
     );
     assert_eq!(
         parsed(&["open", "orders", "x", "more"], &[]),
@@ -121,17 +126,19 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
     );
     assert_eq!(
         parsed(&["open", "orders", "7", "more"], &[]),
-        Action::Fix(Err(not_how("open", "see prw guard words fix")))
+        Action::Fix(Err(not_how("open", "see ticket-workflow guard words fix")))
     );
     assert_eq!(
         parsed(&["resolve", "orders"], &[]),
-        Action::Fix(Err(usage("usage: prw resolve <repo> <thread id>")))
+        Action::Fix(Err(usage(
+            "usage: ticket-workflow resolve <repo> <thread id>"
+        )))
     );
     assert_eq!(
         parsed(&["conflicts-solved", "orders", "x", "more"], &[]),
         Action::Conflict(Err(not_how(
             "conflicts-solved",
-            "see prw guard words conflict"
+            "see ticket-workflow guard words conflict"
         )))
     );
     assert_eq!(
@@ -140,7 +147,10 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
     );
     assert_eq!(
         parsed(&["unwait", "orders"], &[]),
-        Action::Merge(Err(not_how("unwait", "see prw guard words fix")))
+        Action::Merge(Err(not_how(
+            "unwait",
+            "see ticket-workflow guard words fix"
+        )))
     );
     assert_eq!(
         parsed(&["check-call", "orders", "x", "why"], &[]),
@@ -158,7 +168,7 @@ fn a_pr_word_in_a_wrong_shape_parses_into_its_own_line_and_exit_code() {
         assert_eq!(
             parsed(words, &[]),
             Action::Fix(Ok(Fix::Now(Err(usage(
-                "usage: prw now <repo> <pr> \"<doing>\" [--waits <what> --on <who>] | --clear"
+                "usage: ticket-workflow now <repo> <pr> \"<doing>\" [--waits <what> --on <who>] | --clear"
             )))))
         );
     }

@@ -866,20 +866,18 @@ fn full_agy_pool_asks_nothing_while_another_source_runs() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-const KEY: &str = "made-up-serve-key";
-
 fn dev_serve() -> Vec<Proc> {
-    ps_lines("7 1 05:00 /Applications/PR Watch (Dev).app/Contents/Resources/pr-watch/bin/prw serve --state-dir /x")
+    ps_lines("7 1 05:00 /Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)")
 }
 
 #[test]
 fn serve_is_found_in_either_edition_and_missing_from_an_empty_list() {
     assert!(Serving::runs(&dev_serve()));
     assert!(Serving::runs(&ps_lines(
-        "7 1 05:00 /Applications/PR Watch.app/Contents/Resources/pr-watch/bin/prw serve"
+        "7 1 05:00 /Applications/PR Watch.app/Contents/MacOS/PR Watch"
     )));
     assert!(!Serving::runs(&ps_lines(
-        "7 1 05:00 /Applications/PR Watch (Dev).app/Contents/Resources/pr-watch/bin/prw served"
+        "7 1 05:00 /Applications/PR Watch (Dev).app/Contents/MacOS/PR Watch (Dev)Helper"
     )));
     let silent = Facts {
         serve: Serving::read(Some(&[]), &StateDir::new("/nowhere")),
@@ -916,47 +914,18 @@ fn only_an_error_still_seen_and_failing_over_an_hour_is_a_problem() {
     );
 }
 
-fn answered(name: &str, reply: &'static str) -> (Serving, String) {
-    let dir = std::env::temp_dir().join(format!("prw-serving-{name}-{}", std::process::id()));
-    let state = StateDir::new(&dir);
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port().to_string();
-    let conn = prw_store::store::open(&state.db()).unwrap();
-    prw_store::keep::Keep::on(&conn)
-        .serve_put_all(&[("port", &port), ("token", KEY)])
-        .unwrap();
-    let server = std::thread::spawn(move || loop {
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut request = [0u8; 1024];
-        let read = std::io::Read::read(&mut stream, &mut request).unwrap();
-        if read > 0 {
-            std::io::Write::write_all(&mut stream, reply.as_bytes()).unwrap();
-            return String::from_utf8_lossy(&request[..read]).into_owned();
-        }
-    });
-    let got = Serving::read(Some(&dev_serve()), &state);
-    let request = server.join().unwrap();
-    let _ = std::fs::remove_dir_all(&dir);
-    (got, request)
-}
-
 #[test]
-fn the_error_list_is_asked_at_the_kept_address_and_the_key_stays_out() {
-    let (got, request) = answered("ok", "HTTP/1.1 200 OK\r\n\r\n{\"errors\":[]}");
-    assert!(request.starts_with(&format!("GET /api/errors?t={KEY} ")));
-    assert_eq!(got, Serving::Answers(vec![]));
-    for (name, reply) in [
-        ("refused", "HTTP/1.1 403 No\r\n\r\nmade-up-serve-key"),
-        ("garbled", "HTTP/1.1 200 OK\r\n\r\nmade-up-serve-key"),
-    ] {
-        let f = Facts {
-            serve: answered(name, reply).0,
-            ..world()
-        };
-        let (said, code) = f.answer(true);
-        assert_eq!(code, 1);
-        assert!(!said.contains(KEY), "the key is in the answer");
-    }
+fn errors_are_read_directly_from_the_database_without_http() {
+    let dir = std::env::temp_dir().join(format!("prw-serving-db-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let state = StateDir::new(&dir);
+    let conn = prw_store::store::Store::open_app(&state).unwrap();
+    drop(conn);
+    assert_eq!(
+        Serving::read(Some(&dev_serve()), &state),
+        Serving::Answers(vec![])
+    );
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

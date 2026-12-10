@@ -10,7 +10,7 @@ pub struct Refusal {
 }
 
 impl Refusal {
-    pub fn of(bundle: &Path, program: &Path) -> Option<Refusal> {
+    pub fn of(bundle: &Path, review_bin: &Path, deliver_bin: &Path) -> Option<Refusal> {
         let path = bundle.to_string_lossy();
         if path.contains("/AppTranslocation/") || path.starts_with("/Volumes/") {
             return Some(Refusal {
@@ -19,14 +19,18 @@ impl Refusal {
                     .into(),
             });
         }
-        if !program.is_file() {
-            return Some(Refusal {
-                title: "PR Watch cannot find its program".into(),
-                text: "bin/ticket-workflow is missing from this copy. Download PR Watch again, then open it."
-                    .into(),
-            });
-        }
-        None
+        let missing = match (review_bin.is_file(), deliver_bin.is_file()) {
+            (false, false) => Some("bin/pr-watch and bin/ticket-workflow"),
+            (false, true) => Some("bin/pr-watch"),
+            (true, false) => Some("bin/ticket-workflow"),
+            (true, true) => None,
+        };
+        missing.map(|which| Refusal {
+            title: "PR Watch cannot find its program".into(),
+            text: format!(
+                "{which} is missing from this copy. Download PR Watch again, then open it."
+            ),
+        })
     }
 
     pub fn show(&self, ctx: &Context) -> bool {

@@ -4,10 +4,9 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use common::server::Server;
-use common::{World, CONFIG, PRW};
+use common::{World, CONFIG};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use testkit::Sandbox;
@@ -439,50 +438,36 @@ fn serve_with_update(up: &Setup, wrong: bool) -> Server {
 }
 
 #[test]
-fn after_the_app_swapped_prw_serve_starts_again_from_the_new_app_on_the_same_port_and_token() {
+fn after_the_app_swapped_update_reports_restarting() {
     let up = Setup::new(CONFIG);
     let _quit = QuitAtEnd(&up);
-    let mut server = serve_with_update(&up, false);
+    let server = serve_with_update(&up, false);
     let before = server.page("/api/status").json()["update"]["version"].clone();
     assert_eq!(before, "v1.0.0");
 
     let done = server.api("POST", "/api/update", &json!({}));
     assert_eq!(done.code, 200, "{}", done.body);
+    assert_eq!(done.json()["ok"], true, "{}", done.body);
+    assert_eq!(done.json()["updated"], true, "{}", done.body);
     assert_eq!(done.json()["restarting"], true, "{}", done.body);
     assert_eq!(up.marker(), "new");
-
-    assert!(
-        common::wait(|| server.child.try_wait().ok().flatten().is_some()),
-        "the old prw serve ended"
-    );
-    assert!(
-        common::wait(|| {
-            let listens = std::net::TcpStream::connect(("127.0.0.1", server.port)).is_ok();
-            if !listens {
-                return false;
-            }
-            let page = server.page("/api/status");
-            page.code == 200 && page.json()["update"]["version"] == "v1.1.0"
-        }),
-        "a prw serve answers again at the same address: {}",
-        up.actions()
-    );
+    server.stop();
 }
 
 #[test]
 fn nothing_restarts_when_the_swap_is_refused() {
     let up = Setup::new(CONFIG);
     let _quit = QuitAtEnd(&up);
-    let mut server = serve_with_update(&up, true);
+    let server = serve_with_update(&up, true);
 
     let refused = server.api("POST", "/api/update", &json!({}));
     assert_eq!(refused.code, 409, "{}", refused.body);
     assert_eq!(refused.json()["restarting"], false, "{}", refused.body);
     assert_eq!(up.marker(), "old");
 
-    std::thread::sleep(std::time::Duration::from_secs(3));
-    assert!(server.child.try_wait().unwrap().is_none(), "it still runs");
+    assert!(server.is_running(), "it still runs");
     assert_eq!(server.page("/api/status").code, 200);
+    server.stop();
 }
 
 #[test]
@@ -504,6 +489,31 @@ fn the_window_reads_the_update_line_from_prw_serve() {
             .count(),
         2,
         "{line}"
+    );
+}
+
+#[test]
+fn the_old_server_s_restart_word_opens_the_app_with_its_window() {
+    let up = Setup::new(CONFIG);
+    let shown = up.prw(&["serve", "--restarted", "--reopen", "shown"]);
+    assert_eq!(shown.code, 0, "{}", shown.err);
+    let hidden = up.prw(&["serve", "--restarted"]);
+    assert_eq!(hidden.code, 0, "{}", hidden.err);
+
+    let app = fs::canonicalize(&up.app).unwrap().display().to_string();
+    let opened: Vec<(String, String)> =
+        up.w.s
+            .open_calls()
+            .iter()
+            .filter(|call| call["what"] == "app")
+            .map(|call| {
+                let word = |name: &str| call[name].as_str().unwrap_or_default().to_string();
+                (word("path"), word("window"))
+            })
+            .collect();
+    assert_eq!(
+        opened,
+        [(app.clone(), "shown".into()), (app, "hidden".into())]
     );
 }
 
@@ -1215,7 +1225,7 @@ mod release_cut {
         let logged = fs::read_to_string(&cargo_log).unwrap_or_default();
         assert!(
             logged.contains(
-                "build --release --locked -p pr-watch -p ticket-workflow -p prw-host --target aarch64-apple-darwin"
+                "build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host --target aarch64-apple-darwin"
             ),
             "plain build did not invoke cargo cleanly:\n{logged}\nstderr:\n{plain_err}"
         );
@@ -1272,63 +1282,5 @@ mod updates_error_words {
             said(Error::NotJson(bad)),
             format!("the release list is not JSON: {text}")
         );
-    }
-}
-
-#[test]
-fn after_the_swap_the_app_opens_once_after_its_old_pid_has_gone() {
-    let up = Setup::new(CONFIG);
-    let _quit = QuitAtEnd(&up);
-    let mut old_app = Command::new("sleep").arg("30").spawn().unwrap();
-    let server = serve_with_update(&up, false);
-    let stream = server.app_stream();
-    let done = server.api("POST", "/api/update", &json!({}));
-    assert_eq!(done.json()["restarting"], true, "{}", done.body);
-    let leaving = json!({"pid": old_app.id(), "window": "shown"});
-    assert_eq!(server.api("POST", "/api/app/leaving", &leaving).code, 200);
-    drop(stream);
-
-    let app_calls = || -> Vec<Value> {
-        up.w.s
-            .open_calls()
-            .into_iter()
-            .filter(|call| call["what"] == "app")
-            .collect()
-    };
-    std::thread::sleep(std::time::Duration::from_secs(2));
-    assert!(app_calls().is_empty(), "the old app still runs");
-    old_app.kill().unwrap();
-    old_app.wait().unwrap();
-    assert!(common::wait(|| !app_calls().is_empty()));
-    std::thread::sleep(std::time::Duration::from_secs(1));
-    let path = fs::canonicalize(&up.app).unwrap();
-    assert_eq!(
-        app_calls(),
-        [json!({"what": "app", "path": path, "window": "shown"})]
-    );
-}
-
-#[test]
-fn the_apps_posts_need_serves_own_origin() {
-    let s = Sandbox::new(PRW);
-    s.config(CONFIG);
-    let server = Server::start(&s, &[]);
-    let posts = [
-        (
-            "/api/app/leaving",
-            json!({"pid": std::process::id(), "window": "hidden"}),
-        ),
-        ("/api/action", json!({"action": "interval", "seconds": 300})),
-        ("/api/action", json!({"action": "run"})),
-        ("/api/action", json!({"action": "power-on"})),
-    ];
-    for (path, body) in posts {
-        let bare = format!("{path}?t={}", server.token);
-        let headers = [("Content-Type", "application/json")];
-        let refused = server.ask("POST", &bare, &headers, &body.to_string());
-        assert_eq!(refused.code, 403, "{path} {body} without Origin");
-        let sent = server.api("POST", path, &body);
-        let ok = sent.code == 200 || (path == "/api/action" && sent.code == 409);
-        assert!(ok, "{path} {body} with Origin: {} {}", sent.code, sent.body);
     }
 }

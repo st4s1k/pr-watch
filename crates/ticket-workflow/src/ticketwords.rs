@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-const ASK_USAGE: &str = "usage: prw ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | prw ask <KEY> --again \"<reply>\"";
+const ASK_USAGE: &str = "usage: ticket-workflow ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ticket-workflow ask <KEY> --again \"<reply>\"";
 
 pub struct TicketWords<'a> {
     pub(crate) app: &'a App,

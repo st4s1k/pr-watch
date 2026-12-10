@@ -10,6 +10,28 @@
     "string_errors": 0,
     "tuple_args": 0
   },
+  "app": {
+    "allow_lines": 0,
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 0,
+    "files_without_type": 0,
+    "impls_outside_type_file": 0,
+    "inline_tests": 0,
+    "string_errors": 0,
+    "tuple_args": 0
+  },
+  "backend": {
+    "allow_lines": 0,
+    "collection_aliases": 0,
+    "context_first": 0,
+    "fat_libs": 0,
+    "files_without_type": 0,
+    "impls_outside_type_file": 0,
+    "inline_tests": 0,
+    "string_errors": 0,
+    "tuple_args": 0
+  },
   "board-window": {
     "allow_lines": 1,
     "fat_libs": 0,
@@ -239,17 +261,6 @@
   },
   "reviews": {
     "allow_lines": 0,
-    "collection_aliases": 0,
-    "context_first": 0,
-    "fat_libs": 0,
-    "files_without_type": 0,
-    "impls_outside_type_file": 0,
-    "inline_tests": 0,
-    "string_errors": 0,
-    "tuple_args": 0
-  },
-  "serve": {
-    "allow_lines": 1,
     "collection_aliases": 0,
     "context_first": 0,
     "fat_libs": 0,

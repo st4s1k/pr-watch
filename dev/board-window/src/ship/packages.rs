@@ -12,8 +12,8 @@ pub struct Packages {
 impl Default for Packages {
     fn default() -> Self {
         Packages {
-            guard: "prw".to_string(),
-            dev: vec!["prw-window".to_string(), "prw".to_string()],
+            guard: "ticket-workflow".to_string(),
+            dev: vec!["prw-app".to_string(), "prw-window".to_string()],
         }
     }
 }

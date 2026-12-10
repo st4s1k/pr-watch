@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::fs;
 use std::path::Path;
 
@@ -41,7 +42,10 @@ impl Folder<'_> {
         let shown = self.shown;
         fail(
             1,
-            format!("no {entry} in {shown}; its list: prw libfile {shown}"),
+            format!(
+                "no {entry} in {shown}; its list: {} libfile {shown}",
+                Binary::name()
+            ),
         )
     }
 

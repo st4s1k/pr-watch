@@ -22,13 +22,7 @@ fn later(a: Option<&str>, b: Option<&str>) -> Option<String> {
 }
 
 impl Facts {
-    pub(crate) fn watcher(
-        &self,
-        state_dir: &StateDir,
-        timing: &Timing,
-        minutes: u32,
-        now: i64,
-    ) -> Value {
+    pub fn watcher(&self, state_dir: &StateDir, timing: &Timing, minutes: u32, now: i64) -> Value {
         let facts = self;
         let round = Steps::new(state_dir).shown();
         let (started, ended) = (round["startedAt"].as_str(), round["endedAt"].as_str());

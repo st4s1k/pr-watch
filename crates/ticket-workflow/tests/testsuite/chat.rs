@@ -209,7 +209,7 @@ mod chats {
         let (w, _jira) = setup(&[ticket("PRJ-2121", "Add the void flag to orders")]);
         let (parent_of_host, id) = with_a_live_session(&w, "stops");
         parent_of_host.stop();
-        let mut server = serve_at(&w, "stops", T0);
+        let server = serve_at(&w, "stops", T0);
         let frozen = Frozen::host(&w, session_id(Kind::Chat, "PRJ-2121", "", ""));
         let sent = post(
             &server,
@@ -223,8 +223,7 @@ mod chats {
         let actions = w.s.state().join("logs").join("actions.log");
         assert!(wait(|| {
             let said = std::fs::read_to_string(&actions).unwrap_or_default();
-            said.contains("serve: stops once 1 chat message(s) are typed")
-                || server.child.try_wait().is_ok_and(|ended| ended.is_some())
+            said.contains("app: stops once 1 chat message(s) are typed") || !server.is_running()
         }));
         drop(frozen);
 
@@ -466,7 +465,6 @@ mod chats {
         let config = w.s.prw(&["read", "/api/config"]);
         assert_eq!(config.code, 0, "{}", config.err);
         assert!(!config.out.contains("shh-secret-value"), "{}", config.out);
-        assert!(!config.out.contains(&server.token), "{}", config.out);
         assert_eq!(w.s.prw(&["read", "/api/quit"]).code, 2);
         assert_eq!(w.s.prw(&["read", "/api/nothing-here"]).code, 2);
 
@@ -647,7 +645,6 @@ mod chats {
             let run = w.s.prw(&["read", address]);
             for text in [&run.out, &run.err] {
                 assert!(!text.contains("shh-secret-value"), "{address}: {text}");
-                assert!(!text.contains(&server.token), "{address}: {text}");
             }
             if run.code == 0 {
                 assert!(

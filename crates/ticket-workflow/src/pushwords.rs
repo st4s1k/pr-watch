@@ -151,10 +151,9 @@ impl PushWords<'_> {
 
     pub fn pr_comment(&self, pr: Parsed<PrKey>, id: &str) -> Reply {
         let pr = self.as_watched(pr?);
-        let file = self
-            .args
-            .flag("--body-file")
-            .ok_or_else(|| usage("usage: prw pr-comment <repo#number> <id> --body-file <file>"))?;
+        let file = self.args.flag("--body-file").ok_or_else(|| {
+            usage("usage: ticket-workflow pr-comment <repo#number> <id> --body-file <file>")
+        })?;
         let body = std::fs::read_to_string(file)
             .map_err(|why| refused(format!("--body-file cannot be read: {why}")))?;
         let repo = self.app.watched(pr.repo())?;
@@ -203,7 +202,7 @@ impl PushWords<'_> {
                 "on" => true,
                 "off" => false,
                 _ => return Err(usage(
-                    "usage: prw switch <repo#pr> auto_push|auto_fix|auto_rebase|auto_merge|solve_conflicts on|off",
+                    "usage: ticket-workflow switch <repo#pr> auto_push|auto_fix|auto_rebase|auto_merge|solve_conflicts on|off",
                 )),
             };
         let pr = key.parse::<PrKey>()?;

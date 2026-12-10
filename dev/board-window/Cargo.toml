@@ -27,6 +27,8 @@ dbg_macro = "warn"
 unimplemented = "warn"
 unwrap_used = "warn"
 expect_used = "warn"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"
@@ -37,9 +39,9 @@ prw-ui = { path = "../../crates/ui" }
 prw-chat = { path = "../../crates/features/chat" }
 prw-adapters = { path = "../../crates/adapters" }
 prw-core = { path = "../../crates/core" }
+prw-errors = { path = "../../crates/features/errors" }
 prw-store = { path = "../../crates/store" }
 prw-types = { path = "../../crates/types" }
-prw-serve = { path = "../../crates/features/serve" }
 prw-sessions = { path = "../../crates/features/sessions" }
 prw-updates = { path = "../../crates/features/updates" }
 egui_commonmark = { version = "0.26", default-features = false, features = ["pulldown_cmark"] }

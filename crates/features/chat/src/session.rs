@@ -22,10 +22,11 @@ use prw_store::check::Round;
 use prw_store::store::{self, Db};
 use prw_types::clock;
 use prw_types::statedir::StateDir;
+use prw_types::SessionId;
 use serde_json::{json, Value};
 
 use crate::after_push::{AfterPush, Due, AFTER_PUSH};
-use crate::ask::Ask;
+use crate::ask::{Ask, PendingAskSend};
 use crate::attach::Offered;
 use crate::context::Context;
 use crate::origin::Origin;
@@ -44,6 +45,25 @@ pub struct Typing {
     pub n: i64,
     told: String,
     typed: String,
+}
+
+struct DirectTarget {
+    host: SessionId,
+    session_id: SessionId,
+}
+
+pub enum PreparedTyping {
+    Done,
+    Direct {
+        before: i64,
+        host: SessionId,
+        typed: String,
+        session_id: SessionId,
+    },
+    Ask {
+        before: i64,
+        pending: PendingAskSend,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -449,27 +469,102 @@ impl<'a> ChatSession<'a> {
         Ok((stored, Typing { n, told, typed }))
     }
 
-    pub fn type_after(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
+    pub fn prepare_type_after(
+        &self,
+        conn: &mut Db,
+        typing: &Typing,
+        now: i64,
+    ) -> Result<PreparedTyping, Error> {
         let before = Chat::messages(conn, &self.chat.id, typing.n - 1)
             .last()
             .and_then(|one| one["n"].as_i64())
             .unwrap_or(typing.n);
-        self.type_stored(conn, typing, now).inspect_err(|why| {
-            if !self.said_why(conn, before) {
-                Self::not_taken(conn, &self.chat.id, why, now);
-            }
-        })
+        self.prepare_type_stored(conn, typing, before, now)
+            .inspect_err(|why| {
+                if !self.said_why(conn, before) {
+                    Self::not_taken(conn, &self.chat.id, why, now);
+                }
+            })
     }
 
-    fn type_stored(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
-        let chat = self.chat;
-        let waiting = Ask::waiting(conn, &chat.id);
-        if let Some(sent) =
-            waiting.and_then(|one| one.answer(self.sessions, conn, chat, &typing.told, now))
-        {
-            return sent.map(|_| ());
+    pub fn send_prepared(
+        sessions: &dyn Sessions,
+        prepared: &PreparedTyping,
+    ) -> Result<(), ClientError> {
+        match prepared {
+            PreparedTyping::Done => Ok(()),
+            PreparedTyping::Direct { host, typed, .. } => sessions.send(host, typed),
+            PreparedTyping::Ask { pending, .. } => sessions.send(&pending.host, &pending.text),
         }
-        self.type_in(conn, typing.n, &typing.typed, now).map(|_| ())
+    }
+
+    pub fn finish_type_after(
+        &self,
+        conn: &mut Db,
+        prepared: PreparedTyping,
+        outcome: Result<(), ClientError>,
+        now: i64,
+    ) -> Result<(), Error> {
+        match prepared {
+            PreparedTyping::Done => Ok(()),
+            PreparedTyping::Direct {
+                before, session_id, ..
+            } => match outcome {
+                Ok(()) => {
+                    Self::mark_working(conn, &session_id, now);
+                    Ok(())
+                }
+                Err(why) => {
+                    let err = Error::from(why);
+                    if !self.said_why(conn, before) {
+                        Self::not_taken(conn, &self.chat.id, &err, now);
+                    }
+                    Err(err)
+                }
+            },
+            PreparedTyping::Ask { before, pending } => {
+                Ask::finish_deliver(conn, pending, outcome, now)
+                    .map(|_| ())
+                    .inspect_err(|why| {
+                        if !self.said_why(conn, before) {
+                            Self::not_taken(conn, &self.chat.id, why, now);
+                        }
+                    })
+            }
+        }
+    }
+
+    pub fn type_after(&self, conn: &mut Db, typing: &Typing, now: i64) -> Result<(), Error> {
+        let prepared = self.prepare_type_after(conn, typing, now)?;
+        let outcome = Self::send_prepared(self.sessions, &prepared);
+        self.finish_type_after(conn, prepared, outcome, now)
+    }
+
+    fn prepare_type_stored(
+        &self,
+        conn: &mut Db,
+        typing: &Typing,
+        before: i64,
+        now: i64,
+    ) -> Result<PreparedTyping, Error> {
+        let chat = self.chat;
+        if let Some(one) = Ask::waiting(conn, &chat.id) {
+            if let Some(prepared) = one.prepare_answer(conn, chat, &typing.told, now) {
+                return prepared.map(|pending| match pending {
+                    Some(pending) => PreparedTyping::Ask { before, pending },
+                    None => PreparedTyping::Done,
+                });
+            }
+        }
+        Ok(match self.prepare_type_in(conn, typing.n, now)? {
+            Some(target) => PreparedTyping::Direct {
+                before,
+                host: target.host,
+                typed: typing.typed.clone(),
+                session_id: target.session_id,
+            },
+            None => PreparedTyping::Done,
+        })
     }
 
     fn said_why(&self, conn: &Db, after: i64) -> bool {
@@ -503,7 +598,21 @@ impl<'a> ChatSession<'a> {
         self.type_in(conn, n, &action.line(), now)
     }
 
-    fn type_in(&self, conn: &mut Db, n: i64, typed: &str, now: i64) -> Result<Vec<Value>, Error> {
+    fn mark_working(conn: &mut Db, session_id: &SessionId, now: i64) {
+        let change = Change {
+            state: Some(Session::Working),
+            event: "prompt",
+            ..Change::default()
+        };
+        let _ = Record::change(conn, session_id, &change, now);
+    }
+
+    fn prepare_type_in(
+        &self,
+        conn: &mut Db,
+        n: i64,
+        now: i64,
+    ) -> Result<Option<DirectTarget>, Error> {
         let chat = self.chat;
         let (record, in_prompt) = match self.ensure(conn, now) {
             Ok(found) => found,
@@ -518,19 +627,23 @@ impl<'a> ChatSession<'a> {
                 .inspect_err(|_| Chat::mark(conn, &chat.id, n, "sent", json!(false)))?;
         }
         if in_prompt || chat.restart {
-            return Ok(Chat::messages(conn, &chat.id, n - 1));
+            return Ok(None);
         }
-        let host = record.host.as_ref().ok_or(Error::NotStarted)?;
-        self.sessions
-            .send(host, typed)
-            .inspect_err(|why| Self::not_taken(conn, &chat.id, why, now))?;
-        let change = Change {
-            state: Some(Session::Working),
-            event: "prompt",
-            ..Change::default()
-        };
-        let _ = Record::change(conn, &record.id, &change, now);
-        Ok(Chat::messages(conn, &chat.id, n - 1))
+        let host = record.host.ok_or(Error::NotStarted)?;
+        Ok(Some(DirectTarget {
+            host,
+            session_id: record.id,
+        }))
+    }
+
+    fn type_in(&self, conn: &mut Db, n: i64, typed: &str, now: i64) -> Result<Vec<Value>, Error> {
+        if let Some(target) = self.prepare_type_in(conn, n, now)? {
+            self.sessions
+                .send(&target.host, typed)
+                .inspect_err(|why| Self::not_taken(conn, &self.chat.id, why, now))?;
+            Self::mark_working(conn, &target.session_id, now);
+        }
+        Ok(Chat::messages(conn, &self.chat.id, n - 1))
     }
 
     pub fn end(&self, conn: &mut Db, why: &str, now: i64) -> Result<(), Error> {

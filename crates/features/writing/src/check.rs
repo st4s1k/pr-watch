@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use prw_types::failure::{refused, usage, Failure, Reply};
 
 use crate::sentences::Sentences;
@@ -85,7 +86,7 @@ impl Check<'_> {
 
     pub fn run(paths: &[&str]) -> Reply {
         if paths.is_empty() {
-            return Err(usage("usage: prw writing check <file>..."));
+            return Err(usage(Binary::said("usage: {bin} writing check <file>...")));
         }
         let (mut long, mut unread) = (false, Vec::new());
         for path in paths {

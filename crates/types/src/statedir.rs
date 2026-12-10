@@ -45,10 +45,6 @@ impl StateDir {
         self.join("app.lock")
     }
 
-    pub fn serve_lock(&self) -> PathBuf {
-        self.join("serve.lock")
-    }
-
     pub fn rebase_lock(&self) -> PathBuf {
         self.join("rebase.lock")
     }

@@ -199,6 +199,10 @@ static LEFT: LazyLock<&'static Regex> = LazyLock::new(|| {
 static PARKED: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^queue folder: (\S+): (.*): \S+ → parked \("));
 
+static STOPPED: LazyLock<&'static Regex> = LazyLock::new(|| {
+    lazy_regex::regex!(r"^watchdog: (?:worker (\d+) of )?(the [\w ]*?runner) stopped with no word")
+});
+
 pub(crate) fn watchdog_dead(
     now: &Zoned,
     stopped: bool,
@@ -385,7 +389,24 @@ impl Facts {
                 .iter()
                 .any(|(lane, t)| lane == &m[1] && crate::queue::text::no_dots(t) == title);
         }
+        if let Some(m) = STOPPED.captures(said) {
+            return !self.worker_runs(
+                m.get(1).map_or(1, |n| n.as_str().parse().unwrap_or(1)),
+                &m[2],
+            );
+        }
         !said.contains("the clone takes it later") || self.clone_behind
+    }
+
+    fn worker_runs(&self, n: u32, lane_name: &str) -> bool {
+        LANES
+            .iter()
+            .take(5)
+            .find(|l| l.3 == lane_name)
+            .is_some_and(|l| {
+                n > LaneWorker::workers_of(&self.sessions, l.0).max(1)
+                    || self.up.contains(&LaneWorker::tmux(l.4, n))
+            })
     }
 
     pub fn left_for_you(&self) -> Vec<Problem> {
@@ -405,13 +426,7 @@ impl Facts {
             if !((state || at > from) && LEFT.is_match(said) && self.still_true(said)) {
                 continue;
             }
-            let p = Problem::new(
-                "left",
-                said.chars().take(120).collect(),
-                "maintainer",
-                self.hm(at),
-            )
-            .began(at);
+            let p = Problem::new("left", said.to_string(), "maintainer", self.hm(at)).began(at);
             match out.iter_mut().find(|(k, _)| *k == key) {
                 Some(slot) => slot.1 = p,
                 None => out.push((key, p)),

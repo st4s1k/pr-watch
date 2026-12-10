@@ -33,3 +33,5 @@ new job. Why: on 2026-12-08 the maintainer asked for a trace of each dev tools s
 It helps the dev chat debug and cut waste. They also asked for a regular job that queues tools items from it, and
 named the refactoring job. A dig found 879 of the dev chat's 6,611 Bash calls in one week reading logs and transcripts
 by hand. The tools item comes from topic dev-tracing.
+
+Then (2026-12-10, topic ship-lock-waits): the Refactor finder uses self-time (subtracting child spans) with per-run and wait budgets instead of blind daily sums. Failures and hook refusals still queue tools items. Slow steps and token spikes open a waiting topic and dig instead. Deduplication checks queued, parked, later, done (7 days), open topics and a 7-day cooldown file. Why: blind sums queued dead-end stubs that parked and re-queued. The maintainer picked this in quiz [ship-lock-1].

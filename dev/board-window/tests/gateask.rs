@@ -527,6 +527,7 @@ fn gate_claims_room_only_for_claude_subscription_builds() {
     };
     set.orders.plan = vec![agy_gemini, Step::Subscription];
     set.orders.build = vec![agy_gemini, Step::Subscription];
+    set.orders.mirror = false;
     agy_board["settings"] = json!(set);
     let mut w = Fake::new(Ok(agy_board), true);
     assert!(GateAsk::ask(&state, "queue", &mut w));
@@ -562,6 +563,7 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
     };
     set_all_agy.orders.plan = vec![agy_gemini, Step::Subscription];
     set_all_agy.orders.build = vec![agy_gemini, Step::Subscription];
+    set_all_agy.orders.mirror = false;
     set_all_agy.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
 
     let mut has_room_board = held_board();
@@ -586,6 +588,7 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
     };
     set_mixed.orders.plan = vec![Step::Subscription];
     set_mixed.orders.build = vec![agy_gemini, Step::Subscription];
+    set_mixed.orders.mirror = false;
     set_mixed.lanes.get_mut("bugs").unwrap().source = Ok(Source::Subscription);
 
     let mut mixed_board = held_board();
@@ -623,6 +626,7 @@ fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
         ..Settings::default()
     };
     set.orders.build = vec![claude, gemini, Step::Subscription];
+    set.orders.mirror = false;
     let mut order = held_board();
     order["settings"] = json!(set);
     let mut w = Fake::new(Ok(order.clone()), true);
@@ -649,6 +653,7 @@ fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
         ..Settings::default()
     };
     api_first.orders.build = vec![Step::Api, Step::Subscription];
+    api_first.orders.mirror = false;
     let mut board = held_board();
     board["settings"] = json!(api_first);
     let mut w = Fake::new(Ok(board), false);

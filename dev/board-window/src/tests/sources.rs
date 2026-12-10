@@ -55,6 +55,7 @@ fn no_key_lines(s: &Settings) -> Vec<String> {
 fn with_orders(s: &mut Settings, order: &[Step]) {
     s.orders.plan = order.to_vec();
     s.orders.build = order.to_vec();
+    s.orders.mirror = false;
 }
 
 #[test]
@@ -119,6 +120,7 @@ fn an_order_lane_is_on_antigravity_when_its_first_ready_step_is() {
     };
     s.orders.plan = vec![Step::Api, Step::Subscription];
     s.orders.build = vec![Step::Api, GEMINI, Step::Subscription];
+    s.orders.mirror = false;
     assert!(
         Sources::off_subscription(&s, "bugs"),
         "the credit is the first step of both orders and runs: the Claude week is not asked"
@@ -355,6 +357,8 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
     assert_eq!(Sources::note_of(&s, capi), None);
 
     s.orders.build = vec![Step::Api, Step::Subscription];
+
+    s.orders.mirror = false;
     check(&s, Step::Api, Source::Api);
     s.on = Masters::two(false, s.on.any_agy());
     check(&s, Step::Subscription, Source::Subscription);
@@ -365,6 +369,8 @@ fn in_use_agrees_with_runs_on_and_notes_describe_every_step() {
     );
 
     s.orders.build = vec![csub, GEMINI, Step::Subscription, Step::Api];
+
+    s.orders.mirror = false;
     s.on = Masters::two(s.on.is_on(Step::Api), false);
     s.rests.clear();
     check(&s, Step::Subscription, Source::Subscription);
@@ -382,6 +388,7 @@ fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
     };
     s.orders.plan = vec![agy_claude, Step::Subscription];
     s.orders.build = vec![agy_claude, Step::Subscription];
+    s.orders.mirror = false;
     assert_eq!(Sources::builds_label(&s), "Builds: Antigravity Claude");
 
     let hover = Sources::builds_hover(&s);
@@ -400,6 +407,8 @@ fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
     );
 
     s.orders.build = vec![Step::Subscription, agy_claude];
+
+    s.orders.mirror = false;
     assert_eq!(Sources::builds_label(&s), "Builds: Claude subscription");
 }
 

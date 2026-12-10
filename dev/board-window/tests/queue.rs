@@ -1240,6 +1240,7 @@ fn queue_row_shows_first_ready_source_and_falls_back_when_resting() {
         ..Settings::default()
     };
     set.orders.build = vec![agy_gemini, Step::Subscription];
+    set.orders.mirror = false;
     set.orders.plan = set.orders.build.clone();
     let claude_built = [built(3.0, "S", "bug", Some(10.0))];
     let prices = Prices {

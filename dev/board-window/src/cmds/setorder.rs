@@ -4,7 +4,9 @@ use crate::reader::sources::{Orders, Step};
 use crate::Error;
 use std::path::Path;
 
-pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n>";
+pub const USAGE: &str = "usage: set-order <plan|build> add <api|antigravity-claude-subscription|antigravity-gemini-subscription|subscription|antigravity-claude-api|antigravity-gemini-api> | <plan|build> remove|up|down <n> | build mirror on|off";
+
+const MIRROR_ON: &str = "set-order: Mirror Plan is on, so Build follows the Plan order; run set-order build mirror off first";
 
 pub struct SetOrder;
 
@@ -75,7 +77,16 @@ impl SetOrder {
             &state.join("sources.json.lock"),
             || -> Result<String, Error> {
                 let (mut orders, _) = Orders::read(&state);
-                let said = Self::change(stage, orders.of_mut(stage), rest)?;
+                let said = match (*stage, rest) {
+                    ("build", ["mirror", way @ ("on" | "off")]) => {
+                        orders.mirror = *way == "on";
+                        format!("mirror {way}")
+                    }
+                    ("build", _) if orders.mirror && rest.first() != Some(&"mirror") => {
+                        return Err(Error::Usage(MIRROR_ON.into()));
+                    }
+                    _ => Self::change(stage, orders.of_mut(stage), rest)?,
+                };
                 orders.write(&state)?;
                 Ok(said)
             },

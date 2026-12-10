@@ -97,10 +97,11 @@ impl QueueRow {
     }
 
     pub fn picture_words(&self) -> &'static str {
-        match (self.picture.is_empty(), self.no_agent) {
-            (true, _) => "",
-            (false, true) => "needs a picture, start the mockup agent",
-            (false, false) => "needs a picture",
+        match (self.picture.is_empty(), self.drawn, self.no_agent) {
+            (true, _, _) => "",
+            (false, true, _) => "picture drawn, waits for your Yes",
+            (false, false, true) => "needs a picture, start the mockup agent",
+            (false, false, false) => "needs a picture",
         }
     }
 

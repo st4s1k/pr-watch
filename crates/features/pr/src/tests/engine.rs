@@ -374,3 +374,33 @@ fn your_call_over_fix_work_with_no_note_leaves_once_nothing_is_open() {
         assert_eq!(left_after_two_checks(tag, why), None, "{why}");
     }
 }
+
+#[test]
+fn catching_up_moves_a_stale_now_by_the_time_spent() {
+    let path = std::env::temp_dir().join(format!("prw-engine-refresh-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let state_dir = StateDir::new(path.clone());
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let reg = Registry::default();
+    let mut ctx = Ctx {
+        conn: &mut conn,
+        state_dir: &state_dir,
+        reg: &reg,
+        now: 1_000_000,
+        auto_work: prw_core::check::AutoWork {
+            fix: false,
+            push: false,
+        },
+        auto_branch: prw_core::check::AutoBranch {
+            merge: false,
+            rebase: false,
+        },
+    };
+    let began = clock::begin();
+    std::thread::sleep(std::time::Duration::from_millis(1000));
+    ctx.catch_up(began);
+    assert_eq!(ctx.now, 1_000_001);
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

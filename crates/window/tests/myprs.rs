@@ -3727,3 +3727,64 @@ fn a_row_number_link_names_its_repo() {
 fn my_prs_draws_fewer_rows_than_it_holds() {
     crate::screen::Screen::named("My PRs").draws_fewer_rows_than_it_holds();
 }
+
+fn full_review() -> CardReview {
+    serde_json::from_value(serde_json::json!({
+        "running": false, "count": "1 of 2 met", "summary": "The check and the record match.",
+        "criteria": {"rows": [{"n": "AC1", "says": "Golden check runs", "verdict": "met"},
+            {"n": "AC2", "says": "Record matches", "verdict": "not met"}]},
+        "facts": {"mac": {"mode": "line", "notes": [], "words": "", "facts": [
+            {"class": "", "title": "", "pieces": [{"text": "pushed since the review of abc1234", "b": false}]}]}},
+        "fixed": {"summary": "Fixed since abc1234: 2", "part": "fixed def5678", "files": [
+            {"head": {"kind": "file", "dir": "src/", "name": "limits.rs"},
+             "items": [{"line": "25", "problem": "The cap is enforced"},
+                       {"line": "40", "problem": "The retry stops"}]}]},
+        "settled": {"summary": "Settled", "count": 3, "sections": [{"heading": "Findings", "rows": [
+            {"id": "s1", "kind": "finding", "title": "Old race settled", "part": "settled s1"}]}]},
+        "rows": [],
+    }))
+    .unwrap()
+}
+
+#[test]
+fn the_opened_review_fold_shows_summary_facts_fixes_and_a_closed_settled() {
+    let mut card = calm_card("Full review");
+    card.review = Some(full_review());
+    let mut harness = detail_of(card, 600.0);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Review")
+        .click();
+    harness.run();
+    for shown in [
+        "The check and the record match.",
+        "pushed since the review of abc1234",
+        "Fixed since abc1234: 2",
+        "The cap is enforced",
+        "The retry stops",
+    ] {
+        assert!(harness.query_by_label(shown).is_some(), "{shown}");
+    }
+    assert!(harness
+        .query_by_role_and_label(egui::Role::Button, "Settled")
+        .is_some());
+    assert!(harness.query_by_label("Old race settled").is_none());
+}
+
+#[test]
+fn review_fold_picture() {
+    let Some(folder) = std::env::var_os("PRW_PICTURES") else {
+        return;
+    };
+    let mut card = calm_card("Full review");
+    card.review = Some(full_review());
+    let mut harness = detail_of(card, 470.0);
+    harness
+        .get_by_role_and_label(egui::Role::Button, "Review")
+        .click();
+    harness.run();
+    std::fs::create_dir_all(&folder).unwrap();
+    let image = harness.render().expect("draw the pane");
+    image
+        .save(PathBuf::from(folder).join("review-fold.png"))
+        .unwrap();
+}

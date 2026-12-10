@@ -9,11 +9,13 @@ use crate::inplace::InPlace;
 use crate::mainview::MainView;
 use crate::myprs::{
     parts, Card, CardFold, CardReview, CardStep, FoldLine, FoldRow, Piece, PlanCriterion,
+    ReviewCriteria,
 };
 use crate::offer::OwnerOffer;
 use crate::pending::{Control, Pending};
 use crate::prw::CardAction;
 use crate::reviewersrow::ReviewersRow;
+use crate::reviewfold::ReviewSettled;
 use crate::rowactions::Show;
 use crate::running::{PrOf, Running};
 use crate::state::State;
@@ -515,29 +517,63 @@ impl Detail<'_> {
             ui.label(RichText::new(&review.summary).color(t.text));
         }
         if let Some(criteria) = &review.criteria {
-            for row in &criteria.rows {
-                ui.add_space(theme::TIGHT_GAP);
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(
-                        RichText::new(&row.n)
-                            .font(theme::semibold(theme::BODY))
-                            .color(t.muted),
-                    );
-                    ui.label(RichText::new(&row.says).color(t.text));
-                    if !row.verdict.is_empty() {
-                        let colour = match row.verdict.as_str() {
-                            "met" => t.green,
-                            "out of scope" => t.faint,
-                            _ => t.amber,
-                        };
-                        ui.label(RichText::new(&row.verdict).color(colour));
-                    }
-                });
-            }
+            Self::criteria(ui, criteria);
+        }
+        crate::reviewfold::facts_line(ui, &review.facts);
+        if let Some(fixed) = &review.fixed {
+            crate::reviewfold::fixed(ui, fixed);
         }
         let mut action = None;
         for row in &review.rows {
             action = Self::fold_row(ui, card, row, outs).or(action);
+        }
+        if let Some(settled) = &review.settled {
+            action = Self::settled(ui, card, settled, outs).or(action);
+        }
+        action
+    }
+
+    fn criteria(ui: &mut Ui, criteria: &ReviewCriteria) {
+        let t = theme::tokens(ui.ctx());
+        for row in &criteria.rows {
+            ui.add_space(theme::TIGHT_GAP);
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    RichText::new(&row.n)
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.muted),
+                );
+                ui.label(RichText::new(&row.says).color(t.text));
+                if !row.verdict.is_empty() {
+                    let colour = match row.verdict.as_str() {
+                        "met" => t.green,
+                        "out of scope" => t.faint,
+                        _ => t.amber,
+                    };
+                    ui.label(RichText::new(&row.verdict).color(colour));
+                }
+            });
+        }
+    }
+
+    fn settled(
+        ui: &mut Ui,
+        card: &Card,
+        settled: &ReviewSettled,
+        outs: &mut Outs,
+    ) -> Option<CardAction> {
+        let t = theme::tokens(ui.ctx());
+        let key = Folds::part(&card.key, parts::SETTLED);
+        let count = settled.count.to_string();
+        if !Self::fold_header(ui, outs.folds, &key, false, &settled.summary, &count, "") {
+            return None;
+        }
+        let mut action = None;
+        for section in &settled.sections {
+            ui.label(RichText::new(&section.heading).color(t.muted));
+            for row in &section.rows {
+                action = Self::fold_row(ui, card, row, outs).or(action);
+            }
         }
         action
     }

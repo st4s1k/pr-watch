@@ -1,5 +1,4 @@
 use crate::reviews::{Checks, ReviewRow, Said};
-use crate::rowactions::RowAction;
 use eframe::egui::{
     self, Align, Color32, FontId, Galley, Layout, Pos2, Rect, Response, Role, Sense, Stroke,
     TextWrapMode, Ui, UiBuilder, Vec2, WidgetInfo,
@@ -9,11 +8,6 @@ use prw_ui::{controls, parts, theme, widgets};
 use std::sync::Arc;
 
 const LINES: f32 = 2.0;
-
-pub struct Painted {
-    pub response: Response,
-    pub stages: bool,
-}
 
 pub struct ReviewRowView<'a> {
     pub row: &'a ReviewRow,
@@ -26,7 +20,7 @@ impl ReviewRowView<'_> {
         theme::PAD + theme::CARET + theme::CARET + theme::SMALL_GAP
     }
 
-    pub fn show(&self, ui: &mut Ui) -> Painted {
+    pub fn show(&self, ui: &mut Ui) -> Response {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let row = self.row;
@@ -51,19 +45,17 @@ impl ReviewRowView<'_> {
         let left = rect.left() + Self::text_left();
         let right = rect.right() - theme::PAD;
         let title_right = self.tag_strip(ui, left, right, first);
-        let (stages, details_right) = self.stages_strip(ui, left, right, second);
         let title_cut = self.title(ui, left, title_right, first);
-        let words_cut = self.details(ui, left, details_right, second);
+        let words_cut = self.details(ui, left, right, second);
         let cut: Vec<&str> = [(title_cut, &row.title), (words_cut, &row.words)]
             .into_iter()
             .filter_map(|(cut, text)| cut.then_some(text.as_str()))
             .collect();
-        let response = if cut.is_empty() {
+        if cut.is_empty() {
             response
         } else {
             response.on_hover_ui(|ui| cut.iter().for_each(|text| _ = ui.label(*text)))
-        };
-        Painted { response, stages }
+        }
     }
 
     pub(crate) fn tag(row: &ReviewRow) -> Option<&Said> {
@@ -92,24 +84,6 @@ impl ReviewRowView<'_> {
         child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
         Self::tag_pill(&mut child, tag);
         child.min_rect().left() - theme::WIDE_GAP
-    }
-
-    fn stages_strip(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> (bool, f32) {
-        let half = theme::ROW / 2.0;
-        let strip = Rect::from_min_max(Pos2::new(left, cy - half), Pos2::new(right, cy + half));
-        let mut child = ui.new_child(
-            UiBuilder::new()
-                .max_rect(strip)
-                .layout(Layout::right_to_left(Align::Center))
-                .id_salt(("review-stages", &self.row.key)),
-        );
-        child.spacing_mut().item_spacing.x = theme::WIDE_GAP;
-        let stages = widgets::tooltip(
-            RowAction::chip(&mut child, "Stages"),
-            "The states this PR went through and is in",
-        )
-        .clicked();
-        (stages, child.min_rect().left() - theme::WIDE_GAP)
     }
 
     fn title(&self, ui: &mut Ui, left: f32, right: f32, cy: f32) -> bool {

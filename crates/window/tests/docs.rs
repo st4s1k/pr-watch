@@ -496,9 +496,16 @@ fn cards_map(target: Option<&Path>) {
     let feed = feed(TICKETS_WORLD, REVIEWS_CARDS_WORLD);
     let mut harness = opened(Pane::Reviews, WINDOW, feed, look::middle_closed);
     harness
+        .get_by_role_and_label(
+            Role::Button,
+            "Cap the daily limit per player, #209, Checks failed · Inês fixes them",
+        )
+        .click();
+    harness.run_steps(4);
+    harness
         .query_all_by_label("Stages")
         .next()
-        .expect("a row has Stages")
+        .expect("detail has Stages")
         .click();
     keep(&mut harness, target);
 }

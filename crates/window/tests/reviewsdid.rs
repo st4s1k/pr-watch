@@ -7,6 +7,7 @@ use prw_window::app::App;
 use prw_window::pane::Pane;
 use std::sync::{Arc, Mutex};
 
+const FIRST_ROW: &str = "Void a market once its bets settle, #212, Lena asked you for a review";
 const AUTHOR_ROW: &str = "Cap the daily limit per player, #209, Checks failed · Inês fixes them";
 const RUNNING_ROW: &str = "Rework the lock around the review, #81, Reviewing";
 
@@ -42,18 +43,14 @@ fn window_over(name: &str) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
 }
 
 #[test]
-fn a_row_has_stages_which_opens_its_map_by_the_review_key() {
+fn detail_has_stages_which_opens_its_map_by_the_review_key() {
     let (mut harness, seen) = window_over("did-stages.json");
-    harness
-        .query_all_by_label("Stages")
-        .next()
-        .expect("a row has Stages")
-        .click();
-    harness.run_steps(6);
+    open(&mut harness, FIRST_ROW);
+    press(&mut harness, "Stages");
     assert_eq!(
         seen.lock().unwrap().stages,
         ["review:api#212"],
-        "the first row, by its PR"
+        "the opened row, by its PR"
     );
     assert!(
         has(&harness, "Close Stages"),
@@ -62,22 +59,6 @@ fn a_row_has_stages_which_opens_its_map_by_the_review_key() {
     assert!(
         has(&harness, "web #78 \u{b7} by Ines Ramos"),
         "whose PR it is"
-    );
-}
-
-#[test]
-fn stages_is_no_click_on_the_row() {
-    let (mut harness, _) = window_over("did-stages-no-click.json");
-    harness
-        .query_all_by_label("Stages")
-        .last()
-        .expect("a row has Stages")
-        .click();
-    harness.run_steps(6);
-    assert!(has(&harness, "Close Stages"));
-    assert!(
-        harness.query_by_label("Approve again").is_none(),
-        "the row of the card did not open"
     );
 }
 

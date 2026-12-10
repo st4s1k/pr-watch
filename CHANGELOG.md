@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR reviews moves Stages into Review Detail
+
+- **Changed** The Stages button in PR reviews now sits in Review Detail beside What it did, instead of on every list row.
+
 ### Closing waiting ticket asks from any chat
 
 - **Fixed** A ticket draft now names the waiting ask it answers (`answers=<ask id>`).

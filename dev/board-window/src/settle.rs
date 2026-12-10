@@ -47,12 +47,12 @@ pub enum Fix {
 
 pub const FLAG: &str = "state/.settle-clear";
 pub const HANDOVER: &str = "state/settle-handover.md";
-const ASKED: &str = "state/.settle-asked";
 pub const STALE_SECS: u64 = 300;
 const GRANTS: &str = "state/.settle-grant";
 const LOG: &str = "state/settle-resume.log";
 const GRANT_WAIT_MS: u64 = 2000;
 const GRANT_STEP_MS: u64 = 50;
+const CHECKS_LIMIT: usize = 46_080;
 const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
 
 fn is_path(point: &str, repo: &Path) -> bool {
@@ -214,7 +214,8 @@ fn holds_row(l: &Lesson, repo: &Path) -> bool {
         Fix::Decision => false,
         Fix::Memory => {
             let file = l.by.split([':', '#']).next().unwrap_or("");
-            file.ends_with("memory/checks.md")
+            file.is_empty()
+                || file.ends_with("memory/checks.md")
                 || (!is_path(&l.by, repo) && !is_path(&format!("dev/{}", l.by), repo))
         }
     }
@@ -257,8 +258,15 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::create_dir_all(path.parent().unwrap_or(tools))?;
         fs::write(path, text).at(path.display().to_string())
     };
+    let table = table_text(tools, &s);
+    if let Some(text) = table.as_ref().filter(|t| t.len() > CHECKS_LIMIT) {
+        return Err(Error::Refused(format!(
+            "memory/checks.md would be {} bytes, over the limit of {CHECKS_LIMIT}; drop the rows a code enforcer already holds (the file's head rule), then save again",
+            text.len()
+        )));
+    }
     write(&DevHome::of(tools).join(HANDOVER), &handover(&s))?;
-    if let Some(text) = table_text(tools, &s) {
+    if let Some(text) = table {
         write(&tools.join("memory/checks.md"), &text)?;
     }
     let topic = DevHome::of(tools)
@@ -311,37 +319,13 @@ fn stop(tools: &Path, hook: &Value) -> Option<&'static str> {
 }
 
 fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
-    if clear_waits(tools) {
+    if clear_waits(tools) || !DevChat::is(hook) {
         return None;
     }
-    let mut settled: Vec<String> = topics::open(tools)
-        .into_iter()
-        .filter(|t| topics::state_word(&t.state) == "settled")
-        .map(|t| t.stem)
-        .collect();
-    settled.sort();
-    let file = DevHome::of(tools).join(ASKED);
-    let before = fs::read_to_string(&file).unwrap_or_default();
-    let mut asked: Vec<&str> = before
-        .lines()
-        .filter(|l| settled.iter().any(|s| s == l))
-        .collect();
-    let next = if DevChat::is(hook) {
-        settled.iter().find(|s| !asked.contains(&s.as_str()))
-    } else {
-        None
-    };
-    if let Some(next) = next {
-        asked.push(next);
-    }
-    let text: String = asked.iter().fold(String::new(), |mut out, a| {
-        let _ = writeln!(out, "{a}");
-        out
-    });
-    if text != before {
-        let _ = fs::write(&file, text);
-    }
-    next.map(|_| "settle")
+    topics::open(tools)
+        .iter()
+        .any(|t| topics::state_word(&t.state) == "settled")
+        .then_some("settle")
 }
 
 fn grant_file(tools: &Path, session: &str) -> std::path::PathBuf {

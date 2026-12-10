@@ -11,6 +11,18 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### prw merge-after names a PR of the same ticket
+
+- **Fixed** `prw merge-after` now takes a PR such as `team-repo-ops#321` as well as a Jira key. A PR that must
+  merge after another PR of its own ticket can now show that order on its card. The line leaves the card when
+  that PR is merged or closed.
+
+### prw merge-after names a PR of the same ticket
+
+- **Fixed** `prw merge-after` now takes a PR such as `team-repo-ops#321` as well as a Jira key. A PR that must
+  merge after another PR of its own ticket can now show that order on its card. The line leaves the card when
+  that PR is merged or closed.
+
 ### Settings › GitHub signs in with a token you paste
 
 - **Added** Settings › GitHub has a Token field, a Save button and the link "Create a token ↗" for each host. The link opens

@@ -42,27 +42,42 @@ impl AfterWord {
         )))
     }
 
-    pub fn run(ctx: &mut Ctx, pr: &PrKey, key: &str) -> Result<String, Failure> {
-        let at = pr.to_string();
-        let ticket = (key != NONE)
-            .then(|| key.parse::<TicketKey>())
-            .transpose()
+    fn target(ctx: &Ctx, at: &str, key: &str) -> Result<Option<String>, Failure> {
+        if key == NONE {
+            return Ok(None);
+        }
+        if key.parse::<PrKey>().is_ok() {
+            if key == at {
+                return Err(refused(format!("{at} cannot merge after itself")));
+            }
+            if Picture::kept(ctx.conn, key).is_none() {
+                return Err(refused(format!("PR Watch does not know {key}")));
+            }
+            return Ok(Some(key.to_string()));
+        }
+        key.parse::<TicketKey>()
+            .map(|ticket| Some(ticket.as_str().to_string()))
             .map_err(|_| {
                 usage(format!(
-                    "{key} is no ticket key: say a key such as ABC-12, or none"
+                    "{key} is no ticket or PR key: say a key such as ABC-12, a PR such as repo#12, or none"
                 ))
-            })?;
+            })
+    }
+
+    pub fn run(ctx: &mut Ctx, pr: &PrKey, key: &str) -> Result<String, Failure> {
+        let at = pr.to_string();
+        let target = Self::target(ctx, &at, key)?;
         let Some(picture) = Picture::kept(ctx.conn, &at) else {
             return Err(refused(format!("PR Watch does not know {at}")));
         };
         Self::holder(ctx, &at, &picture)?;
-        let Some(ticket) = ticket else {
+        let Some(target) = target else {
             MergeAfter::clear(ctx.conn, &at)?;
             log::action(&format!("{at}: merges after no ticket"));
             return Ok(format!("{at} merges after no ticket now\n"));
         };
-        MergeAfter::add(ctx.conn, &at, ticket.as_str())?;
-        log::action(&format!("{at}: merges after {ticket}"));
-        Ok(format!("{at} merges after {ticket}: the card shows it\n"))
+        MergeAfter::add(ctx.conn, &at, &target)?;
+        log::action(&format!("{at}: merges after {target}"));
+        Ok(format!("{at} merges after {target}: the card shows it\n"))
     }
 }

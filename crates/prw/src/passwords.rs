@@ -143,6 +143,7 @@ impl PassWords<'_> {
             PassMove::Edit { comment, file } => {
                 self.words(close)?.edit(ctx, repo, pr, id, comment, file)
             }
+            PassMove::Reply { thread, file } => self.words(close)?.reply(repo, pr, thread, file),
             PassMove::Release => self.words(close)?.release(ctx, repo, pr, id),
             PassMove::EndPass => self.end_pass(ctx, repo, pr, id, close),
             PassMove::Settle {

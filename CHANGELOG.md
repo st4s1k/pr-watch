@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A review session can reply in a review thread
+- **Added** A review session answers a teammate's reply in the same thread with `prw review reply <repo> <pr> <thread-id> <file>`.
+  Before, the guard refused `gh api` replies and the answer went into a `COMMENT` review body.
+
 ### A markdown link whose text is code shows as one code-styled link
 
 - **Fixed** A link like [`Foo.bar`](https://example.com/Foo.java) now shows in the Jira preview as one code-styled

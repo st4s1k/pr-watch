@@ -187,7 +187,7 @@ fn window_options_attach_app_icon() {
 
 #[cfg(feature = "dev")]
 #[test]
-fn dev_window_icon_has_yellow_badge_at_bottom_right_and_differs_from_standard() {
+fn dev_window_icon_has_corner_tab_with_code_glyph_and_differs_from_standard() {
     let dev = AppIcon::window_icon();
     let standard = AppIcon::render_rgba(AppIcon::SVG, 256).unwrap();
     assert_ne!(dev.rgba, standard, "dev icon differs from standard icon");
@@ -202,19 +202,22 @@ fn dev_window_icon_has_yellow_badge_at_bottom_right_and_differs_from_standard() 
         ]
     };
 
-    let bottom_right = px(193, 193);
+    let tab_bg = px(154, 192);
     assert!(
-        bottom_right[0] > 230
-            && bottom_right[1] > 150
-            && bottom_right[2] < 60
-            && bottom_right[3] == 255,
-        "bottom right badge pixel is yellow: {bottom_right:?}"
+        tab_bg[0] < 40 && tab_bg[1] < 50 && tab_bg[2] < 70 && tab_bg[3] == 255,
+        "bottom right corner tab is dark navy: {tab_bg:?}"
+    );
+
+    let slash = px(188, 204);
+    assert!(
+        slash[0] > 230 && slash[1] > 230 && slash[2] > 230 && slash[3] == 255,
+        "center of corner tab has white </> slash: {slash:?}"
     );
 
     let top_right = px(210, 72);
     assert!(
-        !(top_right[0] > 200 && top_right[1] > 140 && top_right[2] < 80),
-        "top right is not yellow: {top_right:?}"
+        top_right[2] > 180 && top_right[3] == 255,
+        "top right remains blue tile: {top_right:?}"
     );
 }
 

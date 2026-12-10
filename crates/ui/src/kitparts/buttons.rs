@@ -685,9 +685,9 @@ impl Part for StripeButtonPart {
             .fill(t.side)
             .inner_margin(theme::SMALL_MARGIN)
             .show(ui, |ui| {
-                for (name, colours) in [
-                    ("Chat", StripeColours::plain(t)),
-                    ("Dev chat", StripeColours::violet(t)),
+                for (name, icon, colours) in [
+                    ("Chat", Icon::Comment, StripeColours::plain(t)),
+                    ("Dev chat", Icon::DevChat, StripeColours::violet(t)),
                 ] {
                     ui.horizontal(|ui| {
                         for picked in [false, true] {
@@ -698,7 +698,7 @@ impl Part for StripeButtonPart {
                                     theme::TOOL_BUTTON
                                 };
                                 let _ = StripeButton {
-                                    icon: Icon::Comment,
+                                    icon,
                                     name,
                                     label: labelled.then_some(name),
                                     width,

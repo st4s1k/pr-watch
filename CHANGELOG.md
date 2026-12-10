@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### PR Watch (Dev) corner tab app icon and Dev chat icon
+
+- **Changed** PR Watch (Dev) now shows a flush dark corner tab with `</>` on its app icon instead of the yellow circle badge.
+- **Changed** The sidebar Dev chat button now uses a speech-bubble icon with `</>` inside instead of the plain chat bubble.
+
 ## 2026-12
 
 - [v1.414.0](changelog/v1.414.0.md) · 2026-12-10 · One-click dismiss for note rows in questions; Default CLI, Chat pickers, and status copy follow the active provider; Antigravity sessions default to Gemini 4 Neon; Closed tickets clear their Questions rows; Clear stale Changes requested after re-requesting a reviewer

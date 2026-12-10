@@ -724,7 +724,7 @@ impl Bars<'_> {
         let chats = &self.app.state.chats;
         let front = self.app.on_screen(Pane::Chat) && chats.dev_chat_at() == Some(chats.picked);
         let button = StripeButton {
-            icon: Tool::Chat.icon(),
+            icon: Icon::DevChat,
             name: DEV_CHAT,
             label: labels.then_some(DEV_CHAT),
             width,

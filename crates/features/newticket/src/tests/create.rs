@@ -2,6 +2,8 @@ use mockall::predicate::eq;
 use prw_action::action::DraftWord;
 use prw_core::jira::Fail;
 use prw_core::ticketboard::{MockTicketBoard, TicketBoard};
+use prw_store::chat::Chat;
+use prw_tickets::Asks;
 use serde_json::{json, Value};
 
 use crate::draft::Draft;
@@ -297,4 +299,81 @@ fn a_link_is_sent_once_after_the_ticket_with_its_kind() {
 
     assert_eq!(pressed["ok"], true, "{pressed}");
     assert_eq!(pressed["notLinked"], json!([]), "{pressed}");
+}
+
+#[test]
+fn a_draft_with_answers_closes_its_ask_from_any_chat() {
+    let mut w = World::new("create-answers");
+    let (other_board, _) = creating(Ok(made()));
+    let (board, sent) = creating(Ok(made()));
+    let (ask, _) = Asks::ask(
+        &mut w.conn,
+        "PRJ-2121",
+        "PRJ-2121",
+        "Bump the bootstrap image",
+        "outside this story",
+        "PRJ-2121-build",
+        NOW,
+    )
+    .unwrap();
+    let ask_id = ask["id"].as_str().unwrap().to_string();
+    let pr_chat = Chat::open_record(&mut w.conn, &json!({"pr": "org/repo#42"}), NOW).unwrap();
+    let other_chat = Chat::open_record(&mut w.conn, &json!({"pr": "org/repo#43"}), NOW).unwrap();
+
+    w.say_in(
+        &other_chat.id,
+        &other_board,
+        DraftWord::Set(&[
+            "type=Sub-task",
+            "project=PRJ",
+            "parent=PRJ-2121",
+            "summary=Unlinked subtask",
+        ]),
+    )
+    .unwrap();
+    let shown = w
+        .say_in(&other_chat.id, &other_board, DraftWord::Show(Ok(())))
+        .unwrap();
+    assert!(
+        shown.contains("waiting asks:")
+            && shown.contains(&format!("{ask_id} \u{b7} Bump the bootstrap image")),
+        "{shown}"
+    );
+    let other_read = w.api().read(&json!({"chat": other_chat.id})).1;
+    assert_eq!(other_read["answers"], "", "{other_read}");
+
+    let unlinked = w
+        .api()
+        .make(&json!({"chat": other_chat.id}), &other_board)
+        .1;
+    assert_eq!(unlinked["ok"], true, "{unlinked}");
+    assert_eq!(
+        Asks::get(&w.conn, &ask_id).unwrap()["state"],
+        "open",
+        "draft without answers leaves ask open"
+    );
+
+    let answer_pair = format!("answers={ask_id}");
+    w.say_in(
+        &pr_chat.id,
+        &board,
+        DraftWord::Set(&[
+            "type=Sub-task",
+            "project=PRJ",
+            "parent=PRJ-2121",
+            &answer_pair,
+            "summary=Bump the bootstrap image",
+        ]),
+    )
+    .unwrap();
+    let pr_read = w.api().read(&json!({"chat": pr_chat.id})).1;
+    assert_eq!(pr_read["answers"], "Bump the bootstrap image", "{pr_read}");
+
+    let pressed = w.api().make(&json!({"chat": pr_chat.id}), &board).1;
+    assert_eq!(pressed["ok"], true, "{pressed}");
+    let after = Asks::get(&w.conn, &ask_id).unwrap();
+    assert_eq!(after["state"], "created", "{after}");
+    assert_eq!(after["created"], "PRJ-2300", "{after}");
+    let sent_fields = fields(&sent);
+    assert!(sent_fields.get("answers").is_none(), "{sent_fields}");
 }

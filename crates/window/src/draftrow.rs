@@ -86,6 +86,7 @@ impl DraftRow<'_> {
             heading: draft.heading(),
             place: &draft.words.place,
             title: &draft.summary,
+            answers: &draft.words.answers,
             needs: &draft.words.needs,
             refusal,
             press: write.word(),

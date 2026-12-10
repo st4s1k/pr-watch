@@ -139,12 +139,43 @@ impl DraftWords<'_> {
             .filter(|one| one["version"].as_i64() > Some(0))
     }
 
+    fn waiting_asks(&self, found: &Value, chat: &Chat) -> String {
+        let story = found["fields"]["parent"]
+            .as_str()
+            .filter(|story| !story.is_empty())
+            .or_else(|| chat.args["key"].as_str().filter(|key| !key.is_empty()))
+            .unwrap_or("");
+        if story.is_empty() {
+            return String::new();
+        }
+        let asks: Vec<String> = prw_tickets::Asks::listed(self.conn)
+            .into_iter()
+            .filter(|one| {
+                one["story"] == story
+                    && prw_tickets::Asks::LIVE.contains(&one["state"].as_str().unwrap_or(""))
+            })
+            .map(|one| {
+                format!(
+                    "{} \u{b7} {}",
+                    one["id"].as_str().unwrap_or(""),
+                    one["what"].as_str().unwrap_or("")
+                )
+            })
+            .collect();
+        if asks.is_empty() {
+            String::new()
+        } else {
+            format!("waiting asks:\n{}\n", asks.join("\n"))
+        }
+    }
+
     fn show(&mut self, chat: &Chat) -> String {
         let Some(found) = self.open_draft(&chat.id) else {
             return NO_DRAFT.to_string();
         };
         let (lines, plan) = self.plan_lines(&found);
-        let printed = format!("{}{lines}", Draft::lines(&found));
+        let asks = self.waiting_asks(&found, chat);
+        let printed = format!("{}{lines}{asks}", Draft::lines(&found));
         let messages = Chat::messages(self.conn, &chat.id, 0);
         let row = Draft::since_written(&messages)
             .iter()

@@ -16,10 +16,11 @@ pub struct Draft<'a> {
 }
 
 impl<'a> Draft<'a> {
-    pub const FIELDS: [&'static str; 10] = [
+    pub const FIELDS: [&'static str; 11] = [
         "type",
         "project",
         "parent",
+        "answers",
         "summary",
         "assignee",
         "sprint",
@@ -45,7 +46,7 @@ impl<'a> Draft<'a> {
 
     fn fresh() -> Value {
         json!({"version": 0, "mode": "create", "key": "", "body": "", "before": null, "plan": null, "history": [], "shown": {},
-        "fields": {"type": "Task", "assignee": "", "sprint": "", "project": "", "parent": "", "summary": "",
+        "fields": {"type": "Task", "assignee": "", "sprint": "", "project": "", "parent": "", "answers": "", "summary": "",
             "labels": [], "priority": "", "like": "", "looks-like": "", "links": []}})
     }
 

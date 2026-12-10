@@ -157,6 +157,16 @@ impl<'a> NewTicketApi<'a> {
         match loaded {
             Some(found) => {
                 let mut shown = Self::preview(&found);
+                let answers = found["fields"]["answers"].as_str().unwrap_or("");
+                shown["answers"] = if answers.is_empty() {
+                    json!("")
+                } else {
+                    let what = prw_tickets::Asks::get(conn, answers)
+                        .and_then(|ask| ask["what"].as_str().map(String::from))
+                        .filter(|what| !what.is_empty())
+                        .unwrap_or_else(|| answers.to_string());
+                    json!(what)
+                };
                 shown["change"] = Chat::newest(conn, &id, "changed")
                     .map_or(Value::Null, |one| Self::change_of(&one));
                 let messages = Chat::messages(conn, &id, 0);
@@ -350,6 +360,7 @@ impl<'a> NewTicketApi<'a> {
             if one["version"] == 0 {
                 one["fields"]["type"] = json!("Sub-task");
                 one["fields"]["parent"] = json!(story);
+                one["fields"]["answers"] = json!(id);
                 one["fields"]["project"] = json!(project);
                 one["fields"]["assignee"] = json!("me");
             }

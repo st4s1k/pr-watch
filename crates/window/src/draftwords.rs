@@ -4,6 +4,7 @@ use crate::draft::Draft;
 pub struct DraftWords {
     pub under: String,
     pub place: String,
+    pub answers: String,
     pub press: String,
     pub needs: String,
     pub updated: String,
@@ -25,9 +26,15 @@ impl DraftWords {
                 draft.missing.join(", ")
             )
         };
+        let answers = if draft.answers.is_empty() {
+            String::new()
+        } else {
+            format!("Answers: {}", draft.answers)
+        };
         DraftWords {
             under,
             place: format!("\u{b7} {}", draft.where_()),
+            answers,
             press: draft.press_word(),
             needs,
             updated: draft

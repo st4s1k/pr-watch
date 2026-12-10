@@ -147,6 +147,9 @@ pub enum TicketPress {
         does: String,
         step: String,
     },
+    QuestionDismiss {
+        id: String,
+    },
 }
 
 impl TicketPress {
@@ -171,6 +174,9 @@ impl TicketPress {
                     _ => format!("step-tick:{step}"),
                 })
             }
+            TicketPress::QuestionDismiss { id } => {
+                return Control::Ticket(format!("question-dismiss:{id}"));
+            }
         };
         Control::Ticket(word.to_string())
     }
@@ -189,6 +195,7 @@ impl TicketPress {
             TicketPress::JiraMove { yes: false, .. }
             | TicketPress::Choose { .. }
             | TicketPress::Steps { .. } => "Sending\u{2026}",
+            TicketPress::QuestionDismiss { .. } => "Dismissing\u{2026}",
         };
         Intent::Words(words)
     }

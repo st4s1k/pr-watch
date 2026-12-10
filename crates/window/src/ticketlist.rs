@@ -8,7 +8,7 @@ use crate::neededcard::NeededCard;
 use crate::panehead::PaneHead;
 use crate::pending::Pending;
 use crate::prw::{CardAction, Prw, TicketPress};
-use crate::questionsband::QuestionsBand;
+use crate::questionsband::{QuestionAction, QuestionsBand};
 use crate::rowactions::{Does, RowAction, RowActions, Show};
 use crate::sessions::Watch;
 use crate::startask::StartAsk;
@@ -260,13 +260,22 @@ impl MyTickets<'_> {
                 let Some(answer) = answer.as_ref() else {
                     return;
                 };
-                let asked = QuestionsBand {
+                match (QuestionsBand {
                     questions: &answer.questions,
                     folds: &mut *folds,
-                }
-                .show(ui);
-                if asked.is_some() {
-                    *show = asked;
+                })
+                .show(ui)
+                {
+                    Some(QuestionAction::Chat(using)) => *show = Some(Show::Chat(using)),
+                    Some(QuestionAction::Dismiss { key, id }) => {
+                        let version = answer.versions.get(&key).cloned().unwrap_or_default();
+                        *pressed = Some(CardAction::Ticket {
+                            key,
+                            version,
+                            press: TicketPress::QuestionDismiss { id },
+                        });
+                    }
+                    None => {}
                 }
                 let wanted = asks.needed.answer.clone();
                 let listed = wanted.as_deref().map_or(&[][..], |needed| &needed.asks);

@@ -1,13 +1,19 @@
 use crate::chatstate::ChatUse;
 use crate::folds::Folds;
-use crate::rowactions::Show;
 use crate::tickets::OtherQuestion;
 use eframe::egui::{self, Pos2, Rect, Role, Sense, Stroke, Ui, UiBuilder, WidgetInfo};
 use prw_ui::chatbutton::ChatButton;
+use prw_ui::controls;
 use prw_ui::theme;
 use prw_ui::widgets::{self, FoldNote};
 
 const NOTE: &str = "Note";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum QuestionAction {
+    Chat(ChatUse),
+    Dismiss { key: String, id: String },
+}
 
 pub struct QuestionsBand<'a> {
     pub questions: &'a [OtherQuestion],
@@ -15,18 +21,22 @@ pub struct QuestionsBand<'a> {
 }
 
 impl QuestionsBand<'_> {
-    pub fn show(&mut self, ui: &mut Ui) -> Option<Show> {
+    pub fn show(&mut self, ui: &mut Ui) -> Option<QuestionAction> {
         if self.questions.is_empty() || !self.fold_open(ui) {
             return None;
         }
-        let mut shown = None;
+        let has_note = self.questions.iter().any(Self::is_note);
+        let mut action = None;
         for question in self.questions {
-            if Self::row(ui, question) {
-                let using = ChatUse::question(&question.key, &question.id);
-                shown = Some(Show::Chat(using));
+            if let Some(hit) = Self::row(ui, question, has_note) {
+                action = Some(hit);
             }
         }
-        shown
+        action
+    }
+
+    pub fn is_note(q: &OtherQuestion) -> bool {
+        q.kind == "note" || q.blocks.is_empty()
     }
 
     fn fold_open(&mut self, ui: &mut Ui) -> bool {
@@ -54,14 +64,14 @@ impl QuestionsBand<'_> {
     }
 
     fn blocks(q: &OtherQuestion) -> String {
-        if q.kind == "note" || q.blocks.is_empty() {
+        if Self::is_note(q) {
             NOTE.to_string()
         } else {
             format!("Blocks {}", q.blocks)
         }
     }
 
-    fn row(ui: &mut Ui, q: &OtherQuestion) -> bool {
+    fn row(ui: &mut Ui, q: &OtherQuestion, has_note: bool) -> Option<QuestionAction> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let (rect, response) = ui.allocate_exact_size(
@@ -75,17 +85,36 @@ impl QuestionsBand<'_> {
             Stroke::new(theme::KIT_STROKE, t.hair),
         );
         let cy = rect.center().y;
-        let cell = Rect::from_center_size(
-            Pos2::new(rect.right() - theme::PAD - theme::ICON_BUTTON.x / 2.0, cy),
-            theme::ICON_BUTTON,
-        );
+        let far_right = rect.right() - theme::PAD - theme::ICON_BUTTON.x / 2.0;
+        let mut action = None;
+        let chat_cx = if has_note {
+            if Self::is_note(q) {
+                let dismiss_cell =
+                    Rect::from_center_size(Pos2::new(far_right, cy), theme::ICON_BUTTON);
+                let mut dismiss_slot = ui.new_child(UiBuilder::new().max_rect(dismiss_cell));
+                if controls::close_mark(&mut dismiss_slot, &format!("Dismiss {}", q.title))
+                    .clicked()
+                {
+                    action = Some(QuestionAction::Dismiss {
+                        key: q.key.clone(),
+                        id: q.id.clone(),
+                    });
+                }
+            }
+            far_right - (theme::ICON_BUTTON.x + theme::GAP.x)
+        } else {
+            far_right
+        };
+        let cell = Rect::from_center_size(Pos2::new(chat_cx, cy), theme::ICON_BUTTON);
         let chat = ChatButton {
             about: &q.title,
             words: false,
             unread: false,
         };
         let mut slot = ui.new_child(UiBuilder::new().max_rect(cell));
-        let pressed = chat.show(&mut slot).clicked();
+        if chat.show(&mut slot).clicked() {
+            action = Some(QuestionAction::Chat(ChatUse::question(&q.key, &q.id)));
+        }
         let blocks = Self::blocks(q);
         let ink = if q.kind == "blocks" { t.amber } else { t.faint };
         let words = ui
@@ -109,6 +138,6 @@ impl QuestionsBand<'_> {
             title,
             t.text,
         );
-        pressed
+        action
     }
 }

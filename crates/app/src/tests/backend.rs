@@ -147,3 +147,17 @@ fn draw_lag_writes_one_spans_line() {
     assert_eq!(lines[0]["state"], "reviewing");
     let _ = std::fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn dismissing_a_question_note_posts_question_dismiss_with_key_and_id() {
+    let (path, body) = BackendPrw::request(CardAction::Ticket {
+        key: "API-301".into(),
+        version: "1.1".into(),
+        press: TicketPress::QuestionDismiss { id: "q2".into() },
+    });
+    assert_eq!(path, "/api/tickets/question-dismiss");
+    assert_eq!(
+        body,
+        json!({"key": "API-301", "version": "1.1", "id": "q2"})
+    );
+}

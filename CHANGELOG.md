@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### One-click dismiss for note rows in questions
+
+- **Added** Non-blocking `Note` rows in `Questions` on `My tickets` now show a close mark beside `Chat`. Clicking it dismisses the note in one click. `Blocks` rows stay chat-only, with their `Chat` icons aligned vertically.
+
 ### Default CLI, Chat pickers, and status copy follow the active provider
 
 - **Fixed** PR Watch now falls back to the signed-in AI provider when the saved default provider is signed out.

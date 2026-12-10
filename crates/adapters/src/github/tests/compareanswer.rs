@@ -5,7 +5,7 @@ use testkit::Whole;
 use super::CompareAnswer;
 
 fn compare() -> Whole {
-    Whole::of(json!({"behind": 3, "base": "abcdef1234"}))
+    Whole::of(json!({"behind_by": 3, "merge_base_commit": {"sha": "abcdef1234"}}))
 }
 
 proptest! {

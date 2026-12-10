@@ -1,15 +1,18 @@
 use prw_core::githost::VisibleRepo;
+use serde_json::Value;
 
 pub(super) struct VisibleList;
 
 impl VisibleList {
-    pub(super) fn read(text: &str) -> Vec<VisibleRepo> {
-        text.lines()
-            .filter_map(|line| {
-                let (repo, private) = line.split_once('\t')?;
+    pub(super) fn read(items: &[Value]) -> Vec<VisibleRepo> {
+        items
+            .iter()
+            .filter(|one| one["archived"] != true)
+            .filter_map(|one| {
+                let repo = one["full_name"].as_str()?;
                 Some(VisibleRepo {
                     repo: repo.into(),
-                    private: private == "true",
+                    private: one["private"] == true,
                 })
             })
             .collect()

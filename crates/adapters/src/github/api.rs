@@ -10,6 +10,7 @@ use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 
 const REASON: usize = 300;
+const PAGES: usize = 100;
 
 pub(super) struct Api {
     client: Client,
@@ -22,6 +23,34 @@ pub(super) struct Answer {
 }
 
 impl Answer {
+    pub fn etag(&self) -> Option<String> {
+        self.headers.get("etag")?.to_str().ok().map(String::from)
+    }
+
+    pub fn next_link(&self) -> Option<String> {
+        let mut rest = self.headers.get("link")?.to_str().ok()?;
+        while !rest.is_empty() {
+            let trimmed = rest.trim_start();
+            let Some(after_open) = trimmed.strip_prefix('<') else {
+                let (_, tail) = split_link_params(trimmed);
+                rest = tail;
+                continue;
+            };
+            let (target, after_close) = after_open.split_once('>')?;
+            let (params, tail) = split_link_params(after_close);
+            let is_next = params.split(';').skip(1).any(|param| {
+                let trimmed = param.trim();
+                trimmed.eq_ignore_ascii_case("rel=\"next\"")
+                    || trimmed.eq_ignore_ascii_case("rel=next")
+            });
+            if is_next && !target.trim().is_empty() {
+                return Some(target.trim().to_string());
+            }
+            rest = tail;
+        }
+        None
+    }
+
     pub fn scopes(&self) -> Option<Vec<String>> {
         let line = self.headers.get("x-oauth-scopes")?.to_str().ok()?;
         Some(
@@ -78,12 +107,64 @@ impl Api {
         }
     }
 
+    pub fn url(host: &str, path: &str) -> String {
+        if path.starts_with("http") {
+            path.into()
+        } else {
+            format!("{}/{}", Self::base(host), path.trim_start_matches('/'))
+        }
+    }
+
     pub fn get(&self, host: &str, path: &str, limit: Duration) -> Result<Answer, Failed> {
         self.fetch(
             host,
             Keychain::get(host).as_deref(),
             &Call::get(path, limit),
         )
+    }
+
+    pub fn read(&self, host: &str, path: &str, limit: Duration) -> Result<String, Failed> {
+        Ok(self.get(host, path, limit)?.ok()?.body)
+    }
+
+    pub fn read_with(
+        &self,
+        host: &str,
+        path: &str,
+        headers: &[(&'static str, &str)],
+        limit: Duration,
+    ) -> Result<Answer, Failed> {
+        let call = headers
+            .iter()
+            .fold(Call::get(path, limit), |call, (name, value)| {
+                call.header(name, *value)
+            });
+        self.fetch(host, Keychain::get(host).as_deref(), &call)?
+            .ok()
+    }
+
+    pub fn pages(&self, host: &str, path: &str, limit: Duration) -> Result<Vec<Value>, Failed> {
+        let mut all = Vec::new();
+        let mut url = Self::url(host, path);
+        for _ in 0..PAGES {
+            let answer = self
+                .fetch(
+                    host,
+                    Keychain::get(host).as_deref(),
+                    &Call::get(&url, limit),
+                )?
+                .ok()?;
+            let next = answer.next_link();
+            let page: Vec<Value> = serde_json::from_str(&answer.body)
+                .map_err(|why| Failed::Said(format!("GitHub's page is no JSON array: {why}")))?;
+            all.extend(page);
+            let Some(next) = next.and_then(|link| reqwest::Url::parse(&url).ok()?.join(&link).ok())
+            else {
+                break;
+            };
+            url = next.into();
+        }
+        Ok(all)
     }
 
     pub fn graphql(
@@ -140,19 +221,24 @@ impl Api {
         if process::is_halted() {
             return Err(Failed::Said(format!("GitHub {}", process::STOPPED)));
         }
-        let url = if call.path.starts_with("http") {
-            call.path.clone()
-        } else {
-            format!("{}/{}", Self::base(host), call.path.trim_start_matches('/'))
-        };
+        let url = Self::url(host, &call.path);
         let method = reqwest::Method::from_bytes(call.method.as_bytes())
             .map_err(|why| Failed::Said(format!("not an HTTP method: {why}")))?;
         let mut request = self
             .client
             .request(method, url)
             .timeout(limit)
-            .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28");
+        if !call
+            .headers
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("accept"))
+        {
+            request = request.header("Accept", "application/vnd.github+json");
+        }
+        for (name, value) in &call.headers {
+            request = request.header(*name, value);
+        }
         if let Some(json) = &call.json {
             request = request.json(json);
         }
@@ -177,6 +263,23 @@ impl Api {
             Failed::Said(format!("error connecting to {host}: {why}"))
         }
     }
+}
+
+fn split_link_params(after_close: &str) -> (&str, &str) {
+    let mut in_quotes = false;
+    let mut escaped = false;
+    for (idx, ch) in after_close.char_indices() {
+        if escaped {
+            escaped = false;
+        } else if ch == '\\' && in_quotes {
+            escaped = true;
+        } else if ch == '"' {
+            in_quotes = !in_quotes;
+        } else if ch == ',' && !in_quotes {
+            return (&after_close[..idx], &after_close[idx + 1..]);
+        }
+    }
+    (after_close, "")
 }
 
 #[cfg(test)]

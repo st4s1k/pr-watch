@@ -3,7 +3,7 @@ use super::session_id;
 use prw_core::session::Kind;
 use serde_json::{json, Value};
 
-use super::ghworld::{answer, node, world_for};
+use super::ghworld::{answer, node, open_list, user, world_for};
 use super::gitworld::kept;
 use super::World;
 
@@ -38,8 +38,8 @@ pub fn mine_github_with(w: &World, threads: &[Value]) {
     let prs = [(167, node(167, "me", "ORD-5 Add the thing", &fields))];
     w.s.world(
         &json!({"answers": [
-            answer(&["api", "user"], &[], "me\n"),
-            answer(&["api", "repos/acme/orders/pulls?state=open&per_page=100"], &[], "167\n"),
+            user("me"),
+            open_list("acme/orders", &[167]),
             answer(&["api", "graphql"], &["name=orders"], &world_for(&prs).to_string()),
         ]})
         .to_string(),

@@ -1,7 +1,6 @@
 #![allow(dead_code)]
 use prw_core::session::Kind;
 use serde_json::{json, Value};
-use std::fmt::Write as _;
 
 use super::session_id;
 
@@ -157,6 +156,35 @@ pub fn api(call: &str, has: &[&str], body: &str) -> Value {
     json!({"call": call, "has": has, "body": body})
 }
 
+pub fn user(login: &str) -> Value {
+    json!({"call": "GET user", "body": {"login": login}})
+}
+
+pub fn open_list(repo: &str, numbers: &[u32]) -> Value {
+    let body: Vec<Value> = numbers.iter().map(|n| json!({"number": n})).collect();
+    json!({"call": format!("GET repos/{repo}/pulls?state=open&per_page=100"), "body": body})
+}
+
+pub fn pr_facts(
+    repo: &str,
+    number: u32,
+    state: &str,
+    head: &str,
+    author: &str,
+    base: &str,
+    default_branch: &str,
+) -> Value {
+    json!({
+        "call": format!("GET repos/{repo}/pulls/{number}"),
+        "body": {
+            "state": state,
+            "head": {"sha": head},
+            "user": {"login": author},
+            "base": {"ref": base, "repo": {"default_branch": default_branch}}
+        }
+    })
+}
+
 pub fn again(node: &Value) -> Value {
     json!({"call": "POST graphql", "has": ["again: pullRequest"],
         "body": {"data": {"repository": {"again": node}}}})
@@ -191,8 +219,29 @@ pub fn main_checks(conclusion: &str) -> Value {
 }
 
 pub fn commit_checks(commit: &str, runs: &Value) -> Value {
-    let path = format!("repos/acme/orders/commits/{commit}/check-runs?per_page=100");
-    answer(&["api", &path], &[], &runs.to_string())
+    let mapped: Vec<Value> = runs
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|one| {
+            let mut item = serde_json::Map::new();
+            for (key, value) in one.as_object().expect("a check run") {
+                let target = match key.as_str() {
+                    "url" => "details_url",
+                    "sha" => "head_sha",
+                    "started" => "started_at",
+                    "completed" => "completed_at",
+                    other => other,
+                };
+                item.insert(target.into(), value.clone());
+            }
+            Value::Object(item)
+        })
+        .collect();
+    json!({
+        "call": format!("GET repos/acme/orders/commits/{commit}/check-runs?per_page=100"),
+        "body": {"check_runs": mapped}
+    })
 }
 
 pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
@@ -200,14 +249,9 @@ pub fn open_prs(s: &testkit::Sandbox, prs: &[(u32, Value)]) {
 }
 
 pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value>) {
-    let open: String = prs.iter().fold(String::new(), |mut out, (number, _)| {
-        let _ = writeln!(out, "{number}");
-        out
-    });
+    let numbers: Vec<u32> = prs.iter().map(|(number, _)| *number).collect();
     let mut answers = more;
-    answers.extend(before_a_push(
-        &prs.iter().map(|(number, _)| *number).collect::<Vec<_>>(),
-    ));
+    answers.extend(before_a_push(&numbers));
     answers.extend([
         merged_by_me(&json!([])),
         thread_quiet(),
@@ -216,11 +260,7 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
             &["addPullRequestReviewThreadReply"],
             "{}",
         ),
-        answer(
-            &["api", "repos/acme/orders/pulls?state=open&per_page=100"],
-            &[],
-            &open,
-        ),
+        open_list("acme/orders", &numbers),
         answer(
             &["api", "graphql"],
             &["name=orders"],
@@ -233,10 +273,10 @@ pub fn open_prs_with(s: &testkit::Sandbox, prs: &[(u32, Value)], more: Vec<Value
 pub fn before_a_push(numbers: &[u32]) -> Vec<Value> {
     let commits =
         json!([{"author": {"login": "me"}, "commit": {"author": {"email": "me@example.test"}}}]);
-    let mut answers = vec![answer(&["api", "user"], &[], "me\n")];
+    let mut answers = vec![user("me")];
     answers.extend(numbers.iter().map(|number| {
-        let path = format!("repos/acme/orders/pulls/{number}/commits?per_page=100");
-        answer(&["api", &path], &[], &commits.to_string())
+        let path = format!("GET repos/acme/orders/pulls/{number}/commits?per_page=100");
+        api(&path, &[], &commits.to_string())
     }));
     answers
 }

@@ -66,6 +66,7 @@ fn a_clean_commit_is_pushed_and_marked_done() {
         "fetch",
         "parse run.sh",
         "close joins",
+        "fetch",
         "hold",
         "fetch",
         "push abc1234def",
@@ -790,8 +791,15 @@ fn a_push_that_cannot_land_is_unpushed() {
         shipkit::ship(&mut w, &lane(""), SHA, TITLE),
         Shipped::Unpushed
     );
-    assert_eq!(w.steps[w.steps.len() - 2..], ["let go", "open joins"]);
-    assert!(w.steps_of("done").is_empty() && w.steps_of("push").is_empty());
+    assert_eq!(
+        w.steps[w.steps.len() - 2..],
+        ["replay abc1234def", "open joins"]
+    );
+    assert!(
+        w.steps_of("hold").is_empty()
+            && w.steps_of("done").is_empty()
+            && w.steps_of("push").is_empty()
+    );
 }
 
 #[test]

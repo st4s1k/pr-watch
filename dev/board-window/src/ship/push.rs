@@ -1,4 +1,4 @@
-use super::cargo::{Cargo, Checks, CARGO_MISSING};
+use super::cargo::{Cargo, Checks, BOARD_CRATE, CARGO_MISSING};
 use super::clock::Clock;
 use super::flight::Flight;
 use super::git::Git;
@@ -52,9 +52,16 @@ impl Push {
     }
 
     fn moved(git: &dyn Git, old: &str, new: &str) -> Checks {
-        let mut files = git.changed_in(&format!("{old}..{new}"));
-        files.extend(git.changed_in(&format!("{MAIN}...{new}")));
-        Checks::of(&files)
+        let delta = Checks::of(&git.changed_in(&format!("{old}..{new}")));
+        let mut own = Checks::of(&git.changed_in(&format!("{MAIN}...{new}")));
+        if delta.is_empty() || (!delta.app && !own.devboard && own.crates.is_empty()) {
+            return Checks::default();
+        }
+        if own.devboard && delta.crates.contains(&BOARD_CRATE) && !own.crates.contains(&BOARD_CRATE)
+        {
+            own.crates.push(BOARD_CRATE);
+        }
+        own
     }
 
     pub(super) fn replay_checked(
@@ -107,20 +114,22 @@ impl Push {
         git: &dyn Git,
         release: &dyn ShipRelease,
         sha: &str,
+        tries: &mut u32,
     ) -> Landing {
         let mut sha = sha.to_string();
-        let mut tries = 0;
+        let mut first = true;
         while !git.is_ancestor(MAIN, &sha) {
-            if tries == REPLAYS {
+            if *tries == REPLAYS {
                 release.say(&format!(
                     "  main moved under {} again and again: stopping (rebase by hand)",
                     short(&sha)
                 ));
                 return Err(None);
             }
-            if tries > 0 {
+            if !first {
                 git.fetch();
             }
+            first = false;
             let moved = match git.replay(&sha) {
                 Replayed::On(moved) => moved,
                 Replayed::WaitsForSource => {
@@ -131,6 +140,7 @@ impl Push {
                     }
                     release.say("  a source has room, the ship lock is taken again");
                     git.fetch();
+                    first = true;
                     continue;
                 }
                 Replayed::Failed => String::new(),
@@ -149,28 +159,33 @@ impl Push {
             ));
             Self::replay_checked(clock, git, release, &sha, &moved)?;
             sha = moved;
-            tries += 1;
+            *tries += 1;
         }
         Ok(sha)
+    }
+
+    fn wait_push(clock: &dyn Clock, git: &dyn Git, release: &dyn ShipRelease, tries: u32) {
+        let wait = Self::wait(tries);
+        if tries == 1 || tries.is_multiple_of(6) {
+            release.say(&format!(
+                "  push failed (GitHub not reachable?): trying again every {} min",
+                wait / 60
+            ));
+        }
+        clock.sleep(wait);
+        git.fetch();
     }
 
     fn to_main(clock: &dyn Clock, git: &dyn Git, release: &dyn ShipRelease, sha: &str) -> Landing {
         git.fetch();
         let mut sha = sha.to_string();
+        let mut replays = 0;
         for tries in 1.. {
-            sha = Self::over_main(clock, git, release, &sha)?;
+            sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
             if git.push(&sha) {
                 break;
             }
-            let wait = Self::wait(tries);
-            if tries == 1 || tries % 6 == 0 {
-                release.say(&format!(
-                    "  push failed (GitHub not reachable?): trying again every {} min",
-                    wait / 60
-                ));
-            }
-            clock.sleep(wait);
-            git.fetch();
+            Self::wait_push(clock, git, release, tries);
         }
         Ok(sha)
     }
@@ -229,22 +244,40 @@ impl Push {
         sha: &str,
         noted: Option<&str>,
     ) -> Landing {
-        let build = short(sha);
-        let _held = Held::take(
-            release,
-            &format!("push of {build}"),
-            &format!("pushes {build}"),
-        );
-        let pushed = Self::landed(clock, git, release, sha)?;
-        if let Some(folder) = noted {
-            Flight::note_pushed(git, release, folder, &pushed);
+        git.fetch();
+        let mut sha = sha.to_string();
+        let mut replays = 0;
+        let mut tries = 1;
+        loop {
+            sha = Self::over_main(clock, git, release, &sha, &mut replays)?;
+            let build = short(&sha);
+            let held = Held::take(
+                release,
+                &format!("push of {build}"),
+                &format!("pushes {build}"),
+            );
+            git.fetch();
+            if !git.is_ancestor(MAIN, &sha) {
+                drop(held);
+                continue;
+            }
+            if git.push(&sha) {
+                release.shipped(&sha);
+                release.say(&format!("  pushed {} to main", short(&sha)));
+                if let Some(folder) = noted {
+                    Flight::note_pushed(git, release, folder, &sha);
+                }
+                if Self::bumps(lane) {
+                    let bump = Self::bump_of(git, queue, release, lane, noted, &sha);
+                    let kind = Self::bigger(&release.kind_left(), bump);
+                    release.keep_kind(&kind);
+                }
+                return Ok(sha);
+            }
+            drop(held);
+            Self::wait_push(clock, git, release, tries);
+            tries += 1;
         }
-        if Self::bumps(lane) {
-            let bump = Self::bump_of(git, queue, release, lane, noted, &pushed);
-            let kind = Self::bigger(&release.kind_left(), bump);
-            release.keep_kind(&kind);
-        }
-        Ok(pushed)
     }
 
     pub fn and_note(
@@ -268,9 +301,21 @@ impl Push {
         own: &str,
         sha: &str,
     ) -> bool {
-        let Some(pushed) = Self::and_note(clock, git, queue, release, lane, sha, None) else {
+        let build = short(sha);
+        let held = Held::take(
+            release,
+            &format!("push of {build}"),
+            &format!("pushes {build}"),
+        );
+        let Ok(pushed) = Self::landed(clock, git, release, sha) else {
             return false;
         };
+        if Self::bumps(lane) {
+            let bump = Self::bump_of(git, queue, release, lane, None, &pushed);
+            let kind = Self::bigger(&release.kind_left(), bump);
+            release.keep_kind(&kind);
+        }
+        drop(held);
         let folders: Vec<&str> = lanes().map(|(folder, _)| folder).collect();
         Flight::mark_pushed_in(git, queue, release, own, &folders, &pushed);
         true

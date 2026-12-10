@@ -119,6 +119,17 @@ impl TargetSweep {
         all
     }
 
+    fn tagged_targets(tools: &Path, folder: &Path, disk: &Path) -> Vec<(PathBuf, bool)> {
+        let mut all: Vec<(PathBuf, bool)> = Self::targets_in(folder)
+            .into_iter()
+            .map(|t| (t, false))
+            .collect();
+        if let Some(twin) = Self::twin(tools, folder, disk) {
+            all.extend(Self::targets_in(&twin).into_iter().map(|t| (t, true)));
+        }
+        all
+    }
+
     fn sweeper(cargo: &Path) -> Option<PathBuf> {
         let program = cargo.join("bin/cargo-sweep");
         let installed = program.is_file();
@@ -448,7 +459,8 @@ impl TargetSweep {
         let free = places.first().map_or(100.0, |p| w.free_gb(p));
         let builds_free = w.builds_free_gb();
         let low_builds = builds_free.is_some_and(|gb| gb < BUILDS_LOW_GB);
-        let mark = DevHome::of(tools).join("state/target-sweep.at");
+        let state = DevHome::of(tools).join("state");
+        let mark = state.join("target-sweep.at");
         let mut said: Vec<String> = Self::compact(w, tools).into_iter().collect();
         if Self::within_the_hour(&mark, now) && free >= LOW_GB && !low_builds {
             return said.join("\n");
@@ -465,23 +477,27 @@ impl TargetSweep {
             .collect();
         let with_twins = folders
             .iter()
-            .map(|f| (f.clone(), Self::targets(tools, f, &disk), free));
-        let each = with_twins.chain(
-            alone
+            .map(|f| (f.clone(), Self::tagged_targets(tools, f, &disk), free));
+        let each = with_twins.chain(alone.into_iter().map(|twin| {
+            let targets = Self::targets_in(&twin)
                 .into_iter()
-                .map(|twin| (twin.clone(), Self::targets_in(&twin), LOW_GB)),
-        );
+                .map(|t| (t, true))
+                .collect();
+            (twin, targets, LOW_GB)
+        }));
         let mut candidates: Vec<(Option<SystemTime>, PathBuf, PathBuf, String)> = vec![];
         for (folder, targets, free) in each {
             if targets.is_empty() {
                 continue;
             }
-            if seen.get_or_insert_with(|| Busy::of(w)).holds(&folder) {
+            if Busy::state_holds(&state, &folder)
+                || seen.get_or_insert_with(|| Busy::of(w)).holds(&folder)
+            {
                 continue;
             }
-            for target in targets {
+            for (target, on_builds) in targets {
                 let newest = Disk::newest(&target);
-                let why = if free < LOW_GB {
+                let why = if !on_builds && free < LOW_GB {
                     format!("free disk {free:.0} GB")
                 } else if let Some(gb) = builds_free.filter(|gb| *gb < BUILDS_LOW_GB) {
                     format!("builds disk {gb:.0} GB free")
@@ -499,7 +515,7 @@ impl TargetSweep {
         }
         candidates.sort_by_key(|(newest, ..)| *newest);
         for (_, folder, target, why) in candidates {
-            if !Busy::in_use(w, &folder) {
+            if !Busy::state_holds(&state, &folder) && !Busy::in_use(w, &folder) {
                 said.extend(Self::delete(tools, &target, &why));
             }
         }

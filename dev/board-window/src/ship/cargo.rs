@@ -23,7 +23,7 @@ pub const DISK_FULL: &str = "disk full";
 const STOPPED: &str = "Cancelling due to signal";
 const LOST: &str = "[double-spawn] failed to exec";
 const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
-const BOARD_CRATE: &str = "dev/board-window";
+pub(super) const BOARD_CRATE: &str = "dev/board-window";
 const BOARD_CRATES: [&str; 13] = [
     "crates/ui",
     "crates/window",

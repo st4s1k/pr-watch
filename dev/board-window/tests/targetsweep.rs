@@ -542,7 +542,7 @@ fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
     let work = dir.join("pr-watch-work");
     let builds = dir.join("builds");
     let roots = [work.clone()];
-    folder(&work.join("dev"));
+    let work_dev = folder(&work.join("dev"));
     let twin = folder(&builds.join("dev"));
     let alone = folder(&builds.join("gone"));
     let w = |hours: u64, free: f64| Fake {
@@ -552,8 +552,12 @@ fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
     };
     TargetSweep::net_at(&w(23, 20.0), &tools, &roots);
     assert!(
-        !twin.join("target").exists(),
-        "20 GB free: a work folder's twin goes with it"
+        !work_dev.join("target").exists(),
+        "20 GB free: main-disk target goes"
+    );
+    assert!(
+        twin.join("target").exists(),
+        "20 GB free on main disk: builds-disk twin is spared"
     );
     assert!(
         alone.join("target").exists(),
@@ -561,7 +565,9 @@ fn the_net_sweeps_a_twin_with_its_work_folder_and_one_without_only_when_idle() {
     );
     TargetSweep::net_at(&w(25, 100.0), &tools, &roots);
     assert!(
-        !alone.join("target").exists() && !alone.join("dev/board-window/target").exists(),
+        !twin.join("target").exists()
+            && !alone.join("target").exists()
+            && !alone.join("dev/board-window/target").exists(),
         "idle 25 h: deleted"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -1245,5 +1251,83 @@ fn attach_compact_error_writes_compact_failed_and_logs_not_compacted() {
     assert!(tools.join("state").join(COMPACTED_MARK).exists());
     let row = failed_row("compact-failed", &tools.join("state")).unwrap();
     assert!(row.what.contains("broken"), "{}", row.what);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn low_main_disk_spares_builds_disk_targets_and_active_state_protects_worktrees() {
+    let dir = temp("low-main-state");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let builds = dir.join("builds");
+    let state = tools.join("state");
+    let dev = folder(&work.join("dev"));
+    let dev_twin = folder(&builds.join("dev"));
+    let bugfix = folder(&work.join("bugfix"));
+    let bugfix_twin = folder(&builds.join("bugfix"));
+    let bugs2 = folder(&work.join("bugs-2-fix"));
+    let bugs2_twin = folder(&builds.join("bugs-2-fix"));
+    let tools_wt = folder(&work.join("tools"));
+    let ship_wt = folder(&work.join("ship"));
+    put(&state.join("shipping-bugs.json"), "{}");
+    put(&state.join("tools-flight.json"), r#"{"stage":"build"}"#);
+    put(&state.join(".ship.lock"), "");
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            builds,
+            builds_free: Some(50.0),
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(!dev.join("target").exists(), "main-disk target deleted");
+    assert!(
+        dev_twin.join("target").exists(),
+        "builds-disk twin spared when only main disk is low"
+    );
+    assert!(
+        bugfix.join("target").exists() && bugfix_twin.join("target").exists(),
+        "shipping-bugs.json protects bugfix"
+    );
+    assert!(
+        bugs2.join("target").exists() && bugs2_twin.join("target").exists(),
+        "shipping-bugs.json protects bugs-2-fix"
+    );
+    assert!(
+        tools_wt.join("target").exists(),
+        "tools-flight.json protects tools"
+    );
+    assert!(ship_wt.join("target").exists(), ".ship.lock protects ship");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn done_tools_flight_does_not_protect_tools_worktrees() {
+    let dir = temp("done-tools-flight");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let state = tools.join("state");
+    let tools_wt = folder(&work.join("tools"));
+    let tools2_wt = folder(&work.join("tools-2"));
+    put(&state.join("tools-flight.json"), r#"{"stage":"done"}"#);
+    put(&state.join("tools-flight-2.json"), r#"{"stage":"done"}"#);
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(
+        !tools_wt.join("target").exists(),
+        "done tools-flight.json does not protect tools"
+    );
+    assert!(
+        !tools2_wt.join("target").exists(),
+        "done tools-flight-2.json does not protect tools-2"
+    );
     let _ = fs::remove_dir_all(&dir);
 }

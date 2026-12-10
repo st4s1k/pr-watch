@@ -25,7 +25,14 @@ fn main_did_not_move_pushed_and_its_bump_kept_under_the_lock() {
     let w = pushed("", |_| {});
     assert_eq!(
         w.steps,
-        ["hold", "fetch", "push item", "shipped item", "let go"]
+        [
+            "fetch",
+            "hold",
+            "fetch",
+            "push item",
+            "shipped item",
+            "let go"
+        ]
     );
     assert_eq!(w.said, ["  pushed item to main"]);
     assert_eq!(w.kind, "minor");
@@ -158,7 +165,7 @@ fn a_replay_that_cannot_stops_nothing_pushed_lock_let_go() {
         "{:?}",
         w.steps
     );
-    assert_eq!(w.steps.last().unwrap(), "let go");
+    assert!(!w.locked && w.steps_of("hold").is_empty(), "{:?}", w.steps);
 }
 
 #[test]
@@ -236,10 +243,7 @@ fn main_moved_with_rust_and_the_replay_fails_clippy_nothing_pushed_and_said() {
     let mut w = moved(&["crates/prw/src/help.rs"]);
     w.cargos = vec![vec!["clippy".into()]];
     assert_eq!(shipkit::push_and_note(&mut w, "", "item", None), None);
-    assert_eq!(
-        w.steps,
-        ["hold", "fetch", "replay item", "cargo free item'", "let go"]
-    );
+    assert_eq!(w.steps, ["fetch", "replay item", "cargo free item'"]);
     assert_eq!(w.said.last().unwrap(), "  item' fails cargo: clippy");
 }
 
@@ -564,14 +568,13 @@ fn a_replay_that_waits_for_a_source_lets_go_of_the_lock_and_takes_it_again_befor
         Some("item'")
     );
     let steps = [
-        "hold",
         "fetch",
         "replay item",
-        "let go",
         "wait for source",
-        "hold",
         "fetch",
         "replay item",
+        "hold",
+        "fetch",
         "push item'",
         "shipped item'",
         "let go",
@@ -609,7 +612,8 @@ fn main_moving_during_the_wait_is_replayed_again_and_that_sha_is_pushed() {
     );
     let at = |step: &str| w.steps.iter().rposition(|s| s == step).unwrap();
     assert!(
-        at("push item-on-new-main") > at("hold") && at("fetch") < at("replay item"),
+        at("push item-on-new-main") > at("hold")
+            && w.steps.iter().position(|s| s == "fetch").unwrap() < at("replay item"),
         "{:?}",
         w.steps
     );
@@ -622,10 +626,7 @@ fn a_stop_during_the_wait_ends_the_push_with_no_lock_and_nothing_pushed() {
     w.waits = vec![true];
     w.rooms = vec![false];
     assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
-    assert_eq!(
-        w.steps,
-        ["hold", "fetch", "replay item", "let go", "wait for source"]
-    );
+    assert_eq!(w.steps, ["fetch", "replay item", "wait for source"]);
     assert!(
         !w.locked && w.steps_of("push").is_empty() && w.steps_of("shipped").is_empty(),
         "{:?}",
@@ -643,7 +644,7 @@ fn a_replay_that_ends_with_a_result_keeps_the_lock_as_before() {
     w.ancestors = vec![false];
     w.replays = vec![String::new()];
     assert_eq!(shipkit::push_and_note(&mut w, "tools", "item", None), None);
-    assert_eq!(w.steps, ["hold", "fetch", "replay item", "let go"]);
+    assert_eq!(w.steps, ["fetch", "replay item"]);
     assert_eq!(w.steps_of("wait for source"), Vec::<&str>::new());
 }
 
@@ -794,5 +795,72 @@ fn a_hand_push_rebases_over_an_uncommitted_edit() {
     assert_eq!(
         queueworld::git(&clone, &["status", "--porcelain", "item.txt"]),
         "M item.txt"
+    );
+}
+
+#[test]
+fn push_moved_skips_free_cargo_on_docs_or_disjoint_tools_and_scopes_devboard() {
+    let run = |delta: &[&str], own: &[&str]| {
+        let mut w = kit();
+        w.ancestors = vec![false, true];
+        w.changed_ranges = vec![
+            (
+                "item..item'".into(),
+                delta.iter().map(|s| (*s).into()).collect(),
+            ),
+            (
+                "origin/main...item'".into(),
+                own.iter().map(|s| (*s).into()).collect(),
+            ),
+        ];
+        assert_eq!(shipkit::push_only(&mut w, "item").as_deref(), Some("item'"));
+        w
+    };
+
+    let docs = run(&["docs/a.md"], &["crates/prw/src/help.rs"]);
+    assert!(docs.steps_of("cargo").is_empty(), "{:?}", docs.steps);
+
+    let disjoint = run(&["dev/board-window/src/x.rs"], &["crates/prw/src/help.rs"]);
+    assert!(
+        disjoint.steps_of("cargo").is_empty(),
+        "{:?}",
+        disjoint.steps
+    );
+
+    let shared = run(&["dev/board-window/src/x.rs"], &["crates/ui/src/lib.rs"]);
+    assert_eq!(
+        shared.steps_of("cargo"),
+        ["cargo free dev/board-window item'"],
+        "{:?}",
+        shared.steps
+    );
+}
+
+#[test]
+fn push_land_holds_ship_lock_only_for_final_push_and_retries_if_main_moved() {
+    let mut w = kit();
+    w.ancestors = vec![false, true, false, false, true, true];
+    w.changed = vec!["crates/prw/src/help.rs".into()];
+    assert_eq!(
+        shipkit::push_and_note(&mut w, "", "item", None).as_deref(),
+        Some("item''")
+    );
+    assert_eq!(
+        w.steps,
+        [
+            "fetch",
+            "replay item",
+            "cargo free item'",
+            "hold",
+            "fetch",
+            "let go",
+            "replay item'",
+            "cargo free item''",
+            "hold",
+            "fetch",
+            "push item''",
+            "shipped item''",
+            "let go",
+        ]
     );
 }

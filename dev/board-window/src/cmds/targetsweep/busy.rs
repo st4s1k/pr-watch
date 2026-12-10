@@ -69,4 +69,59 @@ impl Busy {
                 .iter()
                 .any(|cwd| cwd.starts_with(&real) || cwd.starts_with(folder))
     }
+
+    fn is_worker_fix(name: &str, prefix: &str) -> bool {
+        name.strip_prefix(prefix)
+            .and_then(|rest| rest.strip_suffix("-fix"))
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    }
+
+    fn flight_is_done(path: &Path) -> bool {
+        let Ok(text) = fs::read_to_string(path) else {
+            return false;
+        };
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else {
+            return false;
+        };
+        value.get("stage").and_then(serde_json::Value::as_str) == Some("done")
+    }
+
+    fn has_tools_flight(state: &Path) -> bool {
+        fs::read_dir(state)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| {
+                entry.file_name().to_str().is_some_and(|name| {
+                    name.starts_with("tools-flight")
+                        && Path::new(name)
+                            .extension()
+                            .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+                }) && !Self::flight_is_done(&entry.path())
+            })
+    }
+
+    pub fn state_holds(state: &Path, folder: &Path) -> bool {
+        let Some(name) = folder.file_name().and_then(|n| n.to_str()) else {
+            return false;
+        };
+        if name == "ship" {
+            return state.join(".ship.lock").exists();
+        }
+        if name == "tools" || name.starts_with("tools-") {
+            return Self::has_tools_flight(state);
+        }
+        let file = if name == "fix" || Self::is_worker_fix(name, "dev-") {
+            "shipping-app.json"
+        } else if name == "bugfix" || Self::is_worker_fix(name, "bugs-") {
+            "shipping-bugs.json"
+        } else if name == "testfix-fix" || Self::is_worker_fix(name, "testfix-") {
+            "shipping-tests.json"
+        } else if name == "refactor-fix" || Self::is_worker_fix(name, "refactor-") {
+            "shipping-refactor.json"
+        } else {
+            return false;
+        };
+        state.join(file).exists()
+    }
 }

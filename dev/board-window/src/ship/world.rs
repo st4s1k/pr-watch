@@ -279,21 +279,32 @@ impl Real {
         self.state(&format!("shipping-{folder}.json"))
     }
 
-    fn ship_tree(&self) -> PathBuf {
-        let ship = self.work.join("ship");
-        if !ship.is_dir() {
+    fn prepare_tree(&self, dir: PathBuf) -> PathBuf {
+        if !dir.is_dir() {
             self.git(&[
                 "worktree",
                 "add",
                 "-q",
                 "--detach",
-                &ship.display().to_string(),
+                &dir.display().to_string(),
                 MAIN,
             ]);
         }
-        self.q.branch.run(&ship, &["rebase", "--abort"], "");
-        self.q.branch.run(&ship, &["reset", "-q", "--hard"], "");
-        ship
+        self.q.branch.run(&dir, &["rebase", "--abort"], "");
+        self.q.branch.run(&dir, &["reset", "-q", "--hard"], "");
+        dir
+    }
+
+    fn ship_tree(&self) -> PathBuf {
+        self.prepare_tree(self.work.join("ship"))
+    }
+
+    fn replay_tree(&self) -> PathBuf {
+        if self.locked.borrow().is_some() {
+            self.ship_tree()
+        } else {
+            self.prepare_tree(self.fix())
+        }
     }
 
     pub fn replay_with(
@@ -539,8 +550,8 @@ impl Git for Real {
     }
 
     fn ship_at(&self, sha: &str) -> bool {
-        let ship = self.ship_tree();
-        self.tree_at(&ship, sha)
+        let tree = self.replay_tree();
+        self.tree_at(&tree, sha)
     }
 
     fn main_head(&self) -> String {
@@ -578,10 +589,11 @@ impl Git for Real {
     }
 
     fn replay(&self, sha: &str) -> Replayed {
-        let ship = self.ship_tree();
+        let held = self.locked.borrow().is_some();
+        let tree = self.replay_tree();
         {
             let mut tmp = self.shell();
-            let out = tmp.replay_in(&ship, sha, MAIN, "", true);
+            let out = tmp.replay_in(&tree, sha, MAIN, "", held);
             self.said.borrow_mut().extend(tmp.said.into_inner());
             out
         }
@@ -1013,10 +1025,10 @@ impl ShipRelease for Real {
     }
 
     fn wait_for_source(&self) -> bool {
-        let Some((what, next)) = self.locked.borrow().clone() else {
-            return true;
-        };
-        self.let_go();
+        let held = self.locked.borrow().clone();
+        if held.is_some() {
+            self.let_go();
+        }
         loop {
             Clock::sleep(self, ROOM_LOOK);
             if StopAll::stops_now(&fs::read_to_string(self.state(STOPPED)).unwrap_or_default()) {
@@ -1030,7 +1042,9 @@ impl ShipRelease for Real {
                 break;
             }
         }
-        self.hold(&what, &next);
+        if let Some((what, next)) = held {
+            self.hold(&what, &next);
+        }
         true
     }
 
@@ -1053,8 +1067,13 @@ impl ShipRelease for Real {
             ));
             run()
         };
+        let tree = if self.locked.borrow().is_some() {
+            self.work.join("ship")
+        } else {
+            self.fix()
+        };
         let bad = Cargo {
-            root: &Cargo::rust_root(&self.work.join("ship")),
+            root: &Cargo::rust_root(&tree),
             log: &log,
             program: &Program::cargo(),
         }

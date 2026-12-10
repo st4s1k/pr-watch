@@ -3844,3 +3844,26 @@ fn reviewers_stacked_picture() {
         .save(PathBuf::from(folder).join("reviewers-stacked.png"))
         .unwrap();
 }
+
+#[test]
+fn detail_of_a_waiting_pr_shows_its_what_once() {
+    let mut card = stacked_card();
+    let what =
+        "Press Chat on this card, paste the accounts rows. The fix session then fixes the record.";
+    card.word = "Your go".into();
+    card.tip = Some(format!(
+        "{what}\nops #310 waits for you. Merge holds them until it is cleared."
+    ));
+    card.fact = Some(prw_window::myprs::Fact {
+        say: format!("Yours: {what}"),
+        ..Default::default()
+    });
+    let harness = detail_of(card, 470.0);
+    assert_eq!(
+        harness
+            .query_all_by_label_contains("Press Chat on this card")
+            .count(),
+        1,
+        "wait mark's what should show once in Detail"
+    );
+}

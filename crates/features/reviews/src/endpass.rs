@@ -85,6 +85,7 @@ impl<'a> EndPass<'a> {
         pr: &PrKey,
         ask: &Ask,
     ) -> Result<String, Failure> {
+        let spent = clock::begin();
         let key = pr.to_string();
         let claim = Claim::held(ctx.conn, &key, ctx.now)?
             .filter(|claim| claim.session == ask.session)
@@ -136,6 +137,7 @@ impl<'a> EndPass<'a> {
             note: ask.note.clone(),
             no_mark: ask.no_mark,
         };
+        ctx.catch_up(spent);
         let ending = pass.ending(ctx)?;
         let same = claim.end.as_ref().is_some_and(|end| {
             end.verdict == new_ask.verdict
@@ -214,6 +216,7 @@ impl<'a> EndPass<'a> {
     }
 
     pub fn finish(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey) -> Result<(), Failure> {
+        let spent = clock::begin();
         let key = pr.to_string();
         let pass = ReviewPass::of(&key);
         let Some(mut ending) = pass.ending(ctx)? else {
@@ -237,7 +240,9 @@ impl<'a> EndPass<'a> {
             pass.receipt(ctx, PassEvent::Done, ending.version, "no claim")?;
             return Ok(());
         };
-        match self.post_all(ctx, repo, pr, &claim, &ask, &mut ending) {
+        let posted = self.post_all(ctx, repo, pr, &claim, &ask, &mut ending);
+        ctx.catch_up(spent);
+        match posted {
             Ok(early) => {
                 if ask.no_mark {
                     pass.advance(ctx, PassEvent::Done, Who::App)?;

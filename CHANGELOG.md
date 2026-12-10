@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### `prw config me` returns the reviewer's login
+
+- **Fixed** `prw config me` now prints your GitHub login again. It previously failed with `no such setting: me` after top-level `me` was removed from `config.json`.
+
 ### A fix session reads its story's notes folder, and a wait on you names the card's Chat
 - **Fixed** Fix sessions now read their story's notes folder (`$WORK`) as read-only and get its path beside story
   decisions.

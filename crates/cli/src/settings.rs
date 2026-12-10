@@ -16,7 +16,9 @@ pub struct SharedSettings<'a> {
 
 impl SharedSettings<'_> {
     pub fn config(&self, key: &str) -> Reply {
-        ConfigFile::of(self.state_dir).get(key).map_err(refused)
+        ConfigFile::of(self.state_dir)
+            .get(key, self.adapters.host())
+            .map_err(refused)
     }
 
     pub fn hours(&self, said: Parsed<Hours>) -> Reply {

@@ -18,6 +18,14 @@ fn plan(window: bool, kind: Option<&str>) -> Plan {
     }
 }
 
+struct FakeAgyUsage;
+
+impl AgyUsage for FakeAgyUsage {
+    fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
+        Vec::new()
+    }
+}
+
 fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Db)) -> Vec<String> {
     std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
     let dir = std::env::temp_dir().join(format!("prw-answer-{name}-{}", std::process::id()));
@@ -31,7 +39,7 @@ fn lines_of(name: &str, read: Plan, prep: impl FnOnce(&StateDir, &Db)) -> Vec<St
     let mut link = MockProvider::new();
     link.expect_plan().returning(move || Ok(read.clone()));
 
-    let tab = Answer::new(&mut conn, &state_dir, &link, NOW, &[])
+    let tab = Answer::new(&mut conn, &state_dir, &link, &FakeAgyUsage, NOW, &[])
         .json()
         .unwrap();
 

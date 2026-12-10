@@ -1,6 +1,8 @@
 use super::GateAsk;
 use crate::cmds::devhome::DevHome;
 use crate::loops::pass::Pass;
+use crate::Error;
+use serde_json::json;
 use std::fs;
 
 #[test]
@@ -25,7 +27,15 @@ fn two_quiet_looks_while_shut_write_no_wait_line() {
     fs::write(state.join("gate.json"), r#"{"mode":"week"}"#).unwrap();
     fs::write(state.join("gate-held.json"), r#"{"until":"4102444800"}"#).unwrap();
     for _ in 0..2 {
-        GateAsk::has_room_quiet_at(&tools, "dig", &mut |_| {});
+        assert!(!GateAsk::has_room_quiet_with(
+            &tools,
+            "dig",
+            &mut |_| {},
+            &|_| json!({}),
+            &|_, _| Err(Error::Failed(
+                "Build waits for room: the week is 91% used. Room about 11:31".into()
+            )),
+        ));
     }
     let log = fs::read_to_string(state.join("queue.log")).unwrap_or_default();
     assert!(!log.contains("Build waits for room"), "{log}");

@@ -249,6 +249,8 @@ impl GateAsk {
             say,
             log: true,
             refused: String::new(),
+            board: &crate::progress::Progress::read,
+            run_usage: &crate::cmds::usage::World::run,
         };
         let open = Self::ask(&DevHome::of(tools).join("state"), lane, &mut world);
         (open, world.refused)
@@ -262,6 +264,29 @@ impl GateAsk {
         Self::room_at(tools, lane, say, false)
     }
 
+    #[cfg(test)]
+    fn has_room_quiet_with(
+        tools: &Path,
+        lane: &str,
+        say: &mut dyn FnMut(&str),
+        board: BoardReader<'_>,
+        run_usage: UsageRunner<'_>,
+    ) -> bool {
+        Self::has_room(
+            &DevHome::of(tools).join("state"),
+            lane,
+            &mut Real {
+                tools,
+                lane,
+                say,
+                log: false,
+                refused: String::new(),
+                board,
+                run_usage,
+            },
+        )
+    }
+
     fn room_at(tools: &Path, lane: &str, say: &mut dyn FnMut(&str), log: bool) -> bool {
         Self::has_room(
             &DevHome::of(tools).join("state"),
@@ -272,6 +297,8 @@ impl GateAsk {
                 say,
                 log,
                 refused: String::new(),
+                board: &crate::progress::Progress::read,
+                run_usage: &crate::cmds::usage::World::run,
             },
         )
     }
@@ -291,6 +318,8 @@ impl GateAsk {
                 say,
                 log: true,
                 refused: String::new(),
+                board: &crate::progress::Progress::read,
+                run_usage: &crate::cmds::usage::World::run,
             },
             pools,
         )
@@ -308,12 +337,17 @@ impl GateAsk {
     }
 }
 
+type BoardReader<'a> = &'a dyn Fn(&Path) -> Value;
+type UsageRunner<'a> = &'a dyn Fn(&Path, &[String]) -> Result<String, Error>;
+
 struct Real<'a> {
     tools: &'a Path,
     lane: &'a str,
     say: &'a mut dyn FnMut(&str),
     log: bool,
     refused: String,
+    board: BoardReader<'a>,
+    run_usage: UsageRunner<'a>,
 }
 
 impl GateWorld for Real<'_> {
@@ -326,10 +360,8 @@ impl GateWorld for Real<'_> {
     }
 
     fn board(&mut self) -> Result<Value, Error> {
-        catch_unwind(AssertUnwindSafe(|| {
-            crate::progress::Progress::read(self.tools)
-        }))
-        .map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
+        catch_unwind(AssertUnwindSafe(|| (self.board)(self.tools)))
+            .map_err(|panic| Error::Failed(LoopCmd::panic_line(panic.as_ref())))
     }
 
     fn usage(&mut self, figures: &[String]) -> Option<String> {
@@ -339,9 +371,7 @@ impl GateWorld for Real<'_> {
             &["--lane".to_string(), self.lane.to_string()],
         ]
         .concat();
-        match catch_unwind(AssertUnwindSafe(|| {
-            crate::cmds::usage::World::run(self.tools, &args)
-        })) {
+        match catch_unwind(AssertUnwindSafe(|| (self.run_usage)(self.tools, &args))) {
             Ok(Ok(word)) => Some(word),
             Ok(Err(why)) => {
                 self.refused = why.to_string();

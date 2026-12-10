@@ -172,7 +172,37 @@ fn cloud_checks() -> Checks {
     }
 }
 
-fn phases(checks: &Checks, tests: bool, packages: &Packages) -> [Vec<Step>; 3] {
+fn dir_has_doctests(dir: &Path, in_src: bool) -> bool {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let name = entry.file_name();
+        if path.is_dir() {
+            if name == "target" {
+                continue;
+            }
+            if dir_has_doctests(&path, in_src || name == "src") {
+                return true;
+            }
+        } else if in_src
+            && path.extension().is_some_and(|ext| ext == "rs")
+            && fs::read_to_string(&path).is_ok_and(|text| {
+                text.lines().any(|line| {
+                    let trimmed = line.trim_start();
+                    (trimmed.starts_with("///") || trimmed.starts_with("//!"))
+                        && trimmed.contains("```")
+                })
+            })
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn phases(checks: &Checks, tests: bool, packages: &Packages, doctests: bool) -> [Vec<Step>; 3] {
     let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
     if checks.app {
         fmt.push(owned(FMT));
@@ -196,7 +226,9 @@ fn phases(checks: &Checks, tests: bool, packages: &Packages) -> [Vec<Step>; 3] {
             args
         }));
         slow.push(("dev test", packages.dev_test()));
-        slow.push(owned(DOCTEST));
+        if doctests {
+            slow.push(owned(DOCTEST));
+        }
     }
     if tests && checks.devboard {
         slow.push(owned(BOARD_TEST));
@@ -211,8 +243,12 @@ pub struct Cargo<'a> {
 }
 
 impl Cargo<'_> {
+    pub fn has_doctests(root: &Path) -> bool {
+        dir_has_doctests(&root.join("crates"), false)
+    }
+
     pub fn cloud_steps() -> Vec<String> {
-        phases(&cloud_checks(), true, &Packages::default())
+        phases(&cloud_checks(), true, &Packages::default(), false)
             .into_iter()
             .flatten()
             .map(|(_, args)| {
@@ -230,8 +266,8 @@ impl Cargo<'_> {
     }
 
     pub fn cloud_covers(checks: &Checks) -> bool {
-        let cloud = phases(&cloud_checks(), true, &Packages::default());
-        phases(checks, true, &Packages::default())
+        let cloud = phases(&cloud_checks(), true, &Packages::default(), false);
+        phases(checks, true, &Packages::default(), false)
             .iter()
             .flatten()
             .all(|step| cloud.iter().flatten().any(|held| held == step))
@@ -462,7 +498,12 @@ impl Cargo<'_> {
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
         self.run_steps(
-            &phases(checks, true, &Packages::read(self.root)),
+            &phases(
+                checks,
+                true,
+                &Packages::read(self.root),
+                Self::has_doctests(self.root),
+            ),
             around,
             on_flakes,
         )
@@ -470,7 +511,7 @@ impl Cargo<'_> {
 
     pub fn free(&self, checks: &Checks, around: &mut Around) -> Vec<String> {
         self.run_steps(
-            &phases(checks, false, &Packages::read(self.root)),
+            &phases(checks, false, &Packages::read(self.root), false),
             around,
             &mut |_| {},
         )

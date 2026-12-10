@@ -733,7 +733,7 @@ fn rest(s: &mut Settings, pool: Step) {
     );
 }
 
-fn pool_card_read(settings: Settings, usage: Usage) -> serde_json::Value {
+fn pool_card_read(settings: &Settings, usage: Usage) -> serde_json::Value {
     let now = Timestamp::now();
     let refill = Timestamp::from_second(now.as_second() + 3 * 24 * 3600)
         .unwrap()
@@ -785,7 +785,7 @@ fn card_harness(read: serde_json::Value) -> egui_kittest::Harness<'static> {
 fn ready_pool_is_in_use_with_no_waits_pill() {
     use egui_kittest::kittest::Queryable;
     let settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
-    let read = pool_card_read(settings, Usage::default());
+    let read = pool_card_read(&settings, Usage::default());
     let harness = card_harness(read);
     assert!(harness.query_by_label("Antigravity Claude").is_some());
     assert!(harness.query_by_label("in use").is_some());
@@ -800,9 +800,14 @@ fn resting_pool_hands_the_card_to_the_next_step() {
     use egui_kittest::kittest::Queryable;
     let mut settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
     rest(&mut settings, CLAUDE_POOL);
-    let harness = card_harness(pool_card_read(settings, Usage::default()));
+    let mut read = pool_card_read(&settings, Usage::default());
+    read["quota"]["limits"][0]["left"] = serde_json::json!(0);
+    let harness = card_harness(read);
     assert!(harness.query_by_label("Max 5x").is_some());
     assert!(harness.query_by_label("in use").is_none());
+    assert!(harness
+        .query_by_label_contains("0 % week left · back")
+        .is_some());
 }
 
 #[test]
@@ -811,7 +816,7 @@ fn held_pool_hands_the_card_to_the_next_step() {
     let mut settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
     let mut usage = Usage::default();
     hold(&mut settings, &mut usage, CLAUDE_POOL);
-    let harness = card_harness(pool_card_read(settings, usage));
+    let harness = card_harness(pool_card_read(&settings, usage));
     assert!(harness.query_by_label("Max 5x").is_some());
     assert!(harness.query_by_label("in use").is_none());
     assert!(harness
@@ -826,9 +831,15 @@ fn every_step_waiting_names_the_first_and_shows_its_wait() {
     settings.held.week_full = true;
     let mut usage = Usage::default();
     hold(&mut settings, &mut usage, CLAUDE_POOL);
-    let harness = card_harness(pool_card_read(settings, usage));
+    let mut read = pool_card_read(&settings, usage);
+    read["usage"]["line"]["Ok"]["week"] = serde_json::json!(100.0);
+    read["usage"]["line"]["Ok"]["week_used"] = serde_json::json!(100.0);
+    let harness = card_harness(read);
     assert!(harness.query_by_label("Antigravity Claude").is_some());
     assert!(harness.query_by_label("in use").is_some());
+    assert!(harness
+        .query_by_label_contains("100.0 % week used")
+        .is_some());
     assert!(harness
         .query_by_label("Waits for room until Fri 17:02")
         .is_some());

@@ -83,3 +83,22 @@ fn a_pr_with_no_head_yet_shows_an_empty_head() {
     let facts = Shown::new(&card, "github.com", "acme/orders").facts();
     assert_eq!(facts["head"], "", "{facts}");
 }
+
+#[test]
+fn a_pr_never_reviewed_sends_no_review() {
+    let card = card(Pr::InReview, "", Picture::default());
+    let shown = Shown::new(&card, "github.com", "acme/orders");
+    assert_eq!(shown.review_part(&[]), serde_json::Value::Null);
+}
+
+#[test]
+fn a_reviewed_pr_sends_its_stored_summary() {
+    let pic = Picture {
+        private_head: Some("abc1234".parse().unwrap()),
+        ..Picture::default()
+    };
+    let mut card = card(Pr::InReview, "", pic);
+    card.review.summary = "S".into();
+    let shown = Shown::new(&card, "github.com", "acme/orders");
+    assert_eq!(shown.review_part(&[])["summary"], "S");
+}

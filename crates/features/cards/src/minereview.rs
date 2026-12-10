@@ -28,7 +28,12 @@ impl MineReview {
         let review = &pr["review"];
         let (summary, criteria) = (text(&review["summary"]), Criteria::of(review));
         let (criteria_json, fixed) = (criteria.json(&key), fixed(&entry));
-        let (facts_json, settled) = (facts.json(), SettledFold::json(pr, now));
+        let settled = if review.is_null() {
+            Value::Null
+        } else {
+            SettledFold::json(pr, now)
+        };
+        let facts_json = facts.json();
         let rows = MineFold::review_rows(pr, now);
         let bare = summary.is_empty()
             && rows.is_empty()

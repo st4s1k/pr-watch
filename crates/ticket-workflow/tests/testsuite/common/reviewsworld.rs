@@ -91,11 +91,11 @@ pub fn pass_answers(repo: &str, number: u32, author: &str) -> Vec<serde_json::Va
             "main",
             "main",
         ),
-        answer(&["api", &reviews], &["event=REQUEST_CHANGES"], "9001\n"),
-        answer(&["api", &reviews], &["event=COMMENT"], "9002\n"),
-        answer(&["api", &dismissed], &[], "{}"),
-        answer(&["api", &dismissals], &[], "{}"),
-        answer(&["api", &issue_comments], &[], "7001\n"),
+        json!({"call": format!("POST {reviews}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+        json!({"call": format!("POST {reviews}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
+        json!({"call": format!("PUT {dismissals}"), "body": {}}),
+        json!({"call": format!("PUT {dismissed}"), "body": {}}),
+        json!({"call": format!("POST {issue_comments}"), "body": {"id": 7001}}),
     ]
 }
 

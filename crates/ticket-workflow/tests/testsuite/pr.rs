@@ -1,7 +1,7 @@
 mod pr_ask {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with, ticket_session};
+    use common::ghworld::{mine, open_prs_with, ticket_session};
     use common::gitworld::{kept, remote, BRANCH};
     use serde_json::json;
     use testkit::Sandbox;
@@ -94,7 +94,7 @@ mod pr_ask {
             vec![
                 search(),
                 post(),
-                answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}"),
+                json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}),
             ],
         );
         check(&s);
@@ -118,7 +118,8 @@ mod pr_ask {
         node["reviews"] = json!({"nodes": [review("ann", "APPROVED", "0000001")]});
         node["reviewThreads"] = json!({"nodes": [{"id": "t-ann", "isResolved": false,
         "comments": {"nodes": [{"author": {"login": "ann", "name": "Ann"}}]}}]});
-        let note = answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}");
+        let note =
+            json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}});
         open_prs_with(&s, &[(number, node)], vec![search(), post(), note]);
         check(&s);
         check(&s);
@@ -129,7 +130,7 @@ mod pr_ask {
         );
         let sent = asked(&s);
         assert_eq!(sent.len(), 1, "{sent:?}");
-        assert!(sent[0].contains("reviewers[]=ann"), "{sent:?}");
+        assert!(sent[0].contains(r#"{"reviewers":["ann"]}"#), "{sent:?}");
     }
 
     fn group_check(s: &Sandbox, already: bool) {
@@ -145,7 +146,11 @@ mod pr_ask {
     fn who(s: &Sandbox) -> Vec<String> {
         let mut who: Vec<String> = asked(s)
             .iter()
-            .filter_map(|call| call.rsplit("reviewers[]=").next().map(String::from))
+            .filter_map(|call| {
+                let (_, body) = call.split_once("requested_reviewers ")?;
+                let json: serde_json::Value = serde_json::from_str(body).ok()?;
+                json["reviewers"][0].as_str().map(String::from)
+            })
             .collect();
         who.sort();
         who
@@ -254,7 +259,7 @@ mod pr_edit {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{again, answer, mine, open_prs_with, pr_list};
+    use common::ghworld::{again, mine, open_prs_with, pr_list};
     use serde_json::{json, Value};
     use testkit::{Run, Sandbox};
 
@@ -279,7 +284,7 @@ mod pr_edit {
         let mut answers = more;
         answers.extend([
             pr_list(&serde_json::from_str(listed).unwrap(), &[]),
-            answer(&["pr", "edit"], &[], ""),
+            json!({"call": "PATCH repos/acme/orders/pulls/168", "body": {}}),
         ]);
         open_prs_with(
             &s,
@@ -324,10 +329,9 @@ mod pr_edit {
     }
 
     fn edits(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.starts_with("pr edit"))
+        s.github_seen()
+            .into_iter()
+            .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/168 "))
             .collect()
     }
 
@@ -363,7 +367,7 @@ mod pr_edit {
         edited_once(
             &s,
             &run,
-            "pr edit 168 -R acme/orders --title ORD-5 New",
+            r#"PATCH repos/acme/orders/pulls/168 {"title":"ORD-5 New"}"#,
             "title",
         );
     }
@@ -378,7 +382,7 @@ mod pr_edit {
         edited_once(
             &s,
             &run,
-            &format!("pr edit 168 -R acme/orders --body-file {file}"),
+            r#"PATCH repos/acme/orders/pulls/168 {"body":"text\n"}"#,
             "description",
         );
     }
@@ -396,7 +400,13 @@ mod pr_edit {
             &["--body-file", &file.display().to_string()],
         );
         assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(s.gh_body_file().unwrap(), ESCAPES.as_bytes());
+        let body: Value = serde_json::from_str(
+            edits(&s)[0]
+                .strip_prefix("PATCH repos/acme/orders/pulls/168 ")
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(body["body"], ESCAPES);
     }
 
     #[test]
@@ -406,7 +416,7 @@ mod pr_edit {
         assert_eq!(run.code, 0, "{}", run.err);
         assert_eq!(
             edits(&s),
-            ["pr edit 168 -R acme/orders --title a \\u0000 b"]
+            [r#"PATCH repos/acme/orders/pulls/168 {"title":"a \\u0000 b"}"#]
         );
     }
 
@@ -450,7 +460,7 @@ mod pr_edit {
         edited_once(
             &s,
             &run,
-            "pr edit 168 -R acme/orders --base feature/other",
+            r#"PATCH repos/acme/orders/pulls/168 {"base":"feature/other"}"#,
             "base",
         );
     }
@@ -482,7 +492,7 @@ mod pr_edit {
         edited_once(
             &s,
             &run,
-            "pr edit 168 -R acme/orders --title ORD-5 New",
+            r#"PATCH repos/acme/orders/pulls/168 {"title":"ORD-5 New"}"#,
             "title",
         );
     }
@@ -517,7 +527,10 @@ mod pr_edit {
         let s = world(&below("OPEN", "me"));
         let run = ask(&s, build_id(), &["--base", "main"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(edits(&s), ["pr edit 168 -R acme/orders --base main"]);
+        assert_eq!(
+            edits(&s),
+            [r#"PATCH repos/acme/orders/pulls/168 {"base":"main"}"#]
+        );
     }
 
     #[test]
@@ -525,7 +538,10 @@ mod pr_edit {
         let s = world("[]");
         let run = ask(&s, build_id(), &["--base", "release/1"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(edits(&s), ["pr edit 168 -R acme/orders --base release/1"]);
+        assert_eq!(
+            edits(&s),
+            [r#"PATCH repos/acme/orders/pulls/168 {"base":"release/1"}"#]
+        );
     }
 
     #[test]
@@ -586,7 +602,7 @@ mod pr_edit {
 mod pr_reopened {
     use crate::common;
 
-    use common::ghworld::{answer, thread_quiet};
+    use common::ghworld::thread_quiet;
     use common::gitworld::{kept, picture, remote, send};
     use common::PRW;
     use serde_json::json;
@@ -599,8 +615,7 @@ mod pr_reopened {
         let s = Sandbox::new(PRW);
         s.config(CONFIG);
         s.world(
-            &json!({"answers": [thread_quiet(), answer(&["api", "graphql"], &[], "{}")]})
-                .to_string(),
+            &json!({"answers": [thread_quiet(), {"call": "POST graphql", "body": {}}]}).to_string(),
         );
         s
     }
@@ -1087,16 +1102,12 @@ mod pr_state {
     }
 
     fn read_only(s: &Sandbox) {
-        for call in s.gh_calls() {
-            if call[..2] == ["repo", "clone"] {
-                continue;
-            }
-            assert_eq!(call[0], "api", "{call:?}");
+        assert!(s.gh_calls().is_empty(), "{:?}", s.gh_calls());
+        for call in s.github_seen() {
             assert!(
-                !call
-                    .iter()
-                    .any(|a| a == "-X" || a == "--method" || a == "PATCH"),
-                "{call:?}"
+                call.starts_with("GET ")
+                    || (call.starts_with("POST graphql ") && !call.contains("mutation")),
+                "{call}"
             );
         }
     }

@@ -8,6 +8,7 @@ pub mod effective;
 mod error;
 pub mod fields;
 pub mod file;
+pub mod gitcredential;
 pub mod github;
 pub mod githubchecks;
 pub mod githubtoken;

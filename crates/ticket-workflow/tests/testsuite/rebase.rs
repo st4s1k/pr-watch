@@ -3,7 +3,7 @@ pub(crate) mod pr_rebase {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, merged_by_me, mine, open_prs, open_prs_with};
+    use common::ghworld::{merged_by_me, mine, open_prs, open_prs_with};
     use common::gitworld::{git, kept, picture, remote, send, stage, Remote, BRANCH, STACK};
     use common::server::Server;
     use common::{World, PRW};
@@ -111,7 +111,7 @@ pub(crate) mod pr_rebase {
             &[mine(167, (&head, BRANCH, "main"), "conflict")],
             vec![
                 merged_by_me(&serde_json::from_str(&merged(&parent)).unwrap()),
-                answer(&["api", "-X", "POST"], &["issues/167/comments"], "{}"),
+                json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}),
             ],
         );
         (w, remote, head)
@@ -122,9 +122,8 @@ pub(crate) mod pr_rebase {
     }
 
     fn gh_calls_with(s: &Sandbox, word: &str) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains(word))
             .collect()
     }
@@ -135,7 +134,10 @@ pub(crate) mod pr_rebase {
         check(&w.s);
         check(&w.s);
         assert!(w.session(conflict_session()).is_some());
-        assert_eq!(gh_calls_with(&w.s, "pr edit"), Vec::<String>::new());
+        assert_eq!(
+            gh_calls_with(&w.s, "PATCH repos/acme/orders/pulls/"),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -465,7 +467,7 @@ mod act_base_change {
     use crate::common;
 
     use super::pr_rebase::{checkout_dir, conflict_session, rebasing, state};
-    use common::ghworld::{answer, mine, open_prs, open_prs_with, pr_list};
+    use common::ghworld::{mine, open_prs, open_prs_with, pr_list};
     use common::gitworld::{git, kept, remote, BRANCH, STACK};
     use common::{tag_env, World};
     use serde_json::Value;
@@ -522,8 +524,8 @@ mod act_base_change {
                     &serde_json::from_str(&under("me", "MERGED", &remote.head)).unwrap(),
                     &[&format!("head={BRANCH}")],
                 ),
-                answer(&["pr", "edit"], &[], ""),
-                answer(&["api", "-X", "POST"], &["issues/168/comments"], "{}"),
+                serde_json::json!({"call": "PATCH repos/acme/orders/pulls/168", "body": {}}),
+                serde_json::json!({"call": "POST repos/acme/orders/issues/168/comments", "body": {"id": 7001}}),
             ],
         );
         (w, remote)
@@ -559,13 +561,12 @@ mod act_base_change {
         let log = actions(&w.s);
         assert!(!log.contains("no conflict session"), "{log}");
         let edits: Vec<String> =
-            w.s.gh_calls()
-                .iter()
-                .map(|call| call.join(" "))
-                .filter(|call| call.contains("pr edit"))
+            w.s.github_seen()
+                .into_iter()
+                .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/168 "))
                 .collect();
         assert_eq!(edits.len(), 1, "{edits:?}");
-        assert!(edits[0].contains("--base main"), "{edits:?}");
+        assert!(edits[0].contains(r#""base":"main""#), "{edits:?}");
 
         let off = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
         let (w2, _) = setup_merged_parent_clash(off, "conflict");
@@ -579,13 +580,12 @@ mod act_base_change {
         );
         assert_eq!(kept_picture(&w2.s, "orders#168")["base"], "main");
         let edits2: Vec<String> =
-            w2.s.gh_calls()
-                .iter()
-                .map(|call| call.join(" "))
-                .filter(|call| call.contains("pr edit"))
+            w2.s.github_seen()
+                .into_iter()
+                .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/168 "))
                 .collect();
         assert_eq!(edits2.len(), 1, "{edits2:?}");
-        assert!(edits2[0].contains("--base main"), "{edits2:?}");
+        assert!(edits2[0].contains(r#""base":"main""#), "{edits2:?}");
         assert!(!actions(&w2.s).contains("no conflict session"));
     }
 
@@ -606,13 +606,12 @@ mod act_base_change {
         assert_eq!(kept_picture(&w.s, "orders#168")["base"], "main");
         assert_eq!(kept(&w.s, "orders#168")["state"], "in_review");
         let edits: Vec<String> =
-            w.s.gh_calls()
-                .iter()
-                .map(|call| call.join(" "))
-                .filter(|call| call.contains("pr edit"))
+            w.s.github_seen()
+                .into_iter()
+                .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/168 "))
                 .collect();
         assert_eq!(edits.len(), 1, "{edits:?}");
-        assert!(edits[0].contains("--base main"), "{edits:?}");
+        assert!(edits[0].contains(r#""base":"main""#), "{edits:?}");
     }
 
     #[test]
@@ -654,9 +653,9 @@ mod act_base_change {
             "{prompt}"
         );
         let edits =
-            w.s.gh_calls()
+            w.s.github_seen()
                 .iter()
-                .filter(|call| call.join(" ").contains("pr edit"))
+                .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/"))
                 .count();
         assert_eq!(edits, 0);
     }
@@ -690,9 +689,9 @@ mod act_base_change {
         let folder = checkout_dir(&w.s);
         assert!(folder.exists());
         let edits =
-            w.s.gh_calls()
+            w.s.github_seen()
                 .iter()
-                .filter(|call| call.join(" ").contains("pr edit"))
+                .filter(|call| call.starts_with("PATCH repos/acme/orders/pulls/"))
                 .count();
         assert_eq!(edits, 0);
     }
@@ -890,7 +889,7 @@ mod act_rebase_guards {
 mod act_rebase_once {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with};
+    use common::ghworld::{mine, open_prs_with};
     use common::gitworld::{kept, remote, BRANCH};
     use common::PRW;
     use testkit::Sandbox;
@@ -899,13 +898,13 @@ mod act_rebase_once {
     "auto_rebase": {"on": true}}"#;
 
     fn post() -> serde_json::Value {
-        answer(&["api"], &["issues/167/comments"], "{}")
+        serde_json::json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}})
     }
 
     fn notes(s: &Sandbox) -> usize {
-        s.gh_calls()
+        s.github_seen()
             .iter()
-            .filter(|call| call.join(" ").contains("issues/167/comments"))
+            .filter(|call| call.starts_with("POST repos/acme/orders/issues/167/comments "))
             .count()
     }
 
@@ -946,7 +945,7 @@ mod act_rebase_once {
 mod act_rebase_patches {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with};
+    use common::ghworld::{mine, open_prs_with};
     use common::gitworld::{git, kept, remote, Remote, BRANCH};
     use common::PRW;
     use testkit::Sandbox;
@@ -1004,7 +1003,9 @@ mod act_rebase_patches {
         open_prs_with(
             &s,
             &[mine(167, (&remote.head, BRANCH, "main"), "behind")],
-            vec![answer(&["api"], &["issues/167/comments"], "{}")],
+            vec![
+                serde_json::json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}),
+            ],
         );
         for _ in 0..2 {
             let run = s.prw(&["check", "--once"]);
@@ -1048,10 +1049,9 @@ mod act_rebase_patches {
 
     fn comment(s: &Sandbox) -> String {
         let comments: Vec<String> = s
-            .gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.contains("issues/167/comments"))
+            .github_seen()
+            .into_iter()
+            .filter(|call| call.starts_with("POST repos/acme/orders/issues/167/comments "))
             .collect();
         assert_eq!(comments.len(), 1, "{comments:?}");
         comments[0].clone()
@@ -1892,7 +1892,7 @@ pub(crate) mod rebase_own_session {
 mod rebase_unsaved {
     use crate::common;
 
-    use common::ghworld::{answer, mine, open_prs_with};
+    use common::ghworld::{mine, open_prs_with};
     use common::gitworld::{git, kept, remote, BRANCH};
     use common::server::Server;
     use common::PRW;
@@ -1923,7 +1923,9 @@ mod rebase_unsaved {
         open_prs_with(
             &s,
             &[mine(167, (&theirs, BRANCH, "main"), "behind")],
-            vec![answer(&["api"], &["issues/167/comments"], "{}")],
+            vec![
+                serde_json::json!({"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}),
+            ],
         );
         (s, folder)
     }

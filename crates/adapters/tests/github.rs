@@ -37,19 +37,24 @@ pub(crate) mod github_owner {
 
     #[test]
     fn a_comment_is_one_post_that_answers_its_id() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "7001\n"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let wrote = github.comment(&repo(), prw_types::PrNumber::new(167), "the words");
         assert_eq!(wrote, Wrote::Done("7001".into()));
         assert_eq!(
-            s.gh_seen(),
-            ["api repos/acme/orders/issues/167/comments --jq .id -f body=the words"]
+            s.github_seen(),
+            [r#"POST repos/acme/orders/issues/167/comments {"body":"the words"}"#]
         );
+        assert_eq!(s.gh_seen(), Vec::<String>::new());
     }
 
     #[test]
     fn a_gh_call_writes_one_span() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "7001\n"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let state = prw_types::statedir::StateDir::new(s.state());
         let (wrote, lines) = prw_core::spans::Spans::caught(&state, || {
@@ -58,41 +63,53 @@ pub(crate) mod github_owner {
         assert_eq!(wrote, Wrote::Done("7001".into()), "{lines:?}");
         assert_eq!(lines.len(), 1);
         assert_eq!(lines[0]["span"], "github.call");
-        assert_eq!(lines[0]["what"], "api comments");
+        assert_eq!(lines[0]["what"], "POST comments");
         assert_eq!(lines[0]["ok"], true);
     }
 
     #[test]
     fn a_reply_in_a_thread_is_one_graphql_mutation_with_the_footer() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api", "graphql"], "stdout": "{}"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.reply(&repo(), prw_types::PrNumber::new(167), "PRRT_1", "agreed"),
             Wrote::Done(_)
         ));
-        let call = s.gh_seen().remove(0);
-        assert!(call.starts_with("api graphql -f query=mutation($thread: ID!, $body: String!)"));
-        assert!(call.contains("-f thread=PRRT_1 -f body=agreed"), "{call}");
+        let call = s.github_seen().remove(0);
+        assert!(call.contains("addPullRequestReviewThreadReply"), "{call}");
+        assert!(call.contains(r#""thread":"PRRT_1""#), "{call}");
+        assert!(call.contains(r#""body":"agreed"#), "{call}");
     }
 
     #[test]
     fn a_base_change_is_one_pr_edit() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["pr", "edit"], "stdout": ""}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "PATCH repos/acme/orders/pulls/168", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.set_base(&repo(), prw_types::PrNumber::new(168), "main"),
             Wrote::Done(_)
         ));
-        assert_eq!(s.gh_seen(), ["pr edit 168 -R acme/orders --base main"]);
+        assert_eq!(
+            s.github_seen(),
+            [r#"PATCH repos/acme/orders/pulls/168 {"base":"main"}"#]
+        );
     }
 
     #[test]
     fn an_edit_is_one_pr_edit_with_only_the_flags_named() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["pr", "edit"], "stdout": ""}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "PATCH repos/acme/orders/pulls/168", "body": {}}
+        ]));
+        let body_file = s.root().join("body.md");
+        std::fs::write(&body_file, "from file\n").expect("body file");
         let github = GhCli::find().expect("the fake gh");
         let edit = Edit {
             title: Some("ORD-5 New".into()),
-            body_file: Some("body.md".into()),
+            body_file: Some(body_file.to_string_lossy().into_owned()),
             ..Edit::default()
         };
         assert!(matches!(
@@ -100,19 +117,21 @@ pub(crate) mod github_owner {
             Wrote::Done(_)
         ));
         assert_eq!(
-            s.gh_seen(),
-            ["pr edit 168 -R acme/orders --title ORD-5 New --body-file body.md"]
+            s.github_seen(),
+            [r#"PATCH repos/acme/orders/pulls/168 {"body":"from file\n","title":"ORD-5 New"}"#]
         );
     }
 
     #[test]
     fn a_fold_is_one_graphql_mutation_on_the_node() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api", "graphql"], "stdout": "{}"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(github.minimize(&repo(), "IC_9"), Wrote::Done(_)));
-        let call = s.gh_seen().remove(0);
+        let call = s.github_seen().remove(0);
         assert!(
-            call.contains("minimizeComment") && call.ends_with("-f id=IC_9"),
+            call.contains("minimizeComment") && call.contains(r#""id":"IC_9""#),
             "{call}"
         );
     }
@@ -214,9 +233,9 @@ pub(crate) mod github_owner {
 
     #[test]
     fn githubs_no_is_a_refusal() {
-        let _s = testkit::Sandbox::answering(
-            &json!([{"args": ["api"], "stderr": "HTTP 422: Validation Failed", "code": 1}]),
-        );
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "status": 422, "body": {"message": "Validation Failed"}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.comment(&repo(), prw_types::PrNumber::new(167), "x"),
@@ -226,7 +245,9 @@ pub(crate) mod github_owner {
 
     #[test]
     fn a_gh_that_is_killed_may_have_landed() {
-        let _s = testkit::Sandbox::answering(&json!([{"args": ["api"], "sleep_ms": 5000}]));
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "sleep_ms": 5000}
+        ]));
         std::env::set_var("PRW_GH_LIMIT_MS", "300");
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
@@ -235,16 +256,26 @@ pub(crate) mod github_owner {
         ));
     }
 
-    #[cfg(unix)]
     #[test]
-    fn a_gh_that_cannot_start_never_left_this_mac() {
-        use std::os::unix::fs::PermissionsExt;
-        let s = testkit::Sandbox::answering(&json!([]));
-        let gh = s.bin().join("gh");
-        std::fs::remove_file(&gh).expect("the fake gh's link");
-        std::fs::write(&gh, "#!/no/such/interpreter\n").expect("a gh that cannot start");
-        std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).expect("mode");
-        let github = GhCli::find().expect("a gh on PATH");
+    fn a_dropped_write_may_have_landed() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "drop": true}
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        assert!(matches!(
+            github.comment(&repo(), prw_types::PrNumber::new(167), "x"),
+            Wrote::Unsure(_)
+        ));
+    }
+
+    #[test]
+    fn a_refused_connection_never_left_this_mac() {
+        let _s = testkit::Sandbox::answering(&json!([]));
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("port");
+        let addr = listener.local_addr().expect("addr");
+        drop(listener);
+        std::env::set_var("PRW_GITHUB_API", format!("http://{addr}"));
+        let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.comment(&repo(), prw_types::PrNumber::new(167), "x"),
             Wrote::Unreached(_)
@@ -275,13 +306,14 @@ mod github_owner_first {
     }
 
     fn posts(s: &testkit::Sandbox) -> usize {
-        s.gh_seen()
+        s.github_seen()
             .iter()
             .filter(|call| {
-                call.contains("-f body=")
-                    || call.contains("-X POST")
-                    || call.contains("event=DISMISS")
-                    || call.contains("--input -")
+                call.starts_with("POST repos/")
+                    || call.starts_with("PUT repos/")
+                    || call.starts_with("PATCH repos/")
+                    || call.starts_with("DELETE repos/")
+                    || (call.starts_with("POST graphql") && call.contains("mutation"))
             })
             .count()
     }
@@ -318,7 +350,7 @@ mod github_owner_first {
         let s = testkit::Sandbox::answering(&json!([
             view(&json!({"state": "OPEN"})),
             comments("me", "<!-- pr-watch:rebase -->\nRebased on main, earlier"),
-            {"args": ["api", "repos/acme/orders/issues/167/comments"], "stdout": "7001\n"}
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
@@ -333,7 +365,7 @@ mod github_owner_first {
         let s = testkit::Sandbox::answering(&json!([
             view(&json!({"state": "OPEN"})),
             comments("ann", NOTE),
-            {"args": ["api", "repos/acme/orders/issues/167/comments"], "stdout": "7002\n"}
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7002}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
@@ -344,7 +376,8 @@ mod github_owner_first {
     }
 
     fn asked(fields: &serde_json::Value) -> Wrote {
-        let post = json!({"args": ["api", "-X", "POST"], "stdout": "{}"});
+        let post =
+            json!({"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "body": {}});
         let _s = testkit::Sandbox::answering(&json!([view(fields), post]));
         GhCli::find().expect("the fake gh").request_reviewers(
             &repo(),
@@ -382,11 +415,11 @@ mod github_owner_first {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews/55", "body": {"state": standing}},
             {"call": "GET repos/acme/orders/pulls/167", "body": pr},
-            {"args": ["api", "repos/acme/orders/pulls/167/reviews/55/dismissals"], "stdout": "{}"}
+            {"call": "PUT repos/acme/orders/pulls/167/reviews/55/dismissals", "body": {}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         let wrote = github.dismiss(&repo(), prw_types::PrNumber::new(167), "55", "released");
-        (wrote, s.gh_seen())
+        (wrote, s.github_seen())
     }
 
     #[test]
@@ -421,7 +454,7 @@ mod github_owner_first {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews/55", "status": 404, "body": {"message": "Not Found"}},
             {"call": "GET repos/acme/orders/pulls/167", "body": facts("open", "abcdef0")},
-            {"args": ["api", "repos/acme/orders/pulls/167/reviews/55/dismissals"], "stdout": "{}"}
+            {"call": "PUT repos/acme/orders/pulls/167/reviews/55/dismissals", "body": {}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(prw_core::githost::GitHost::review_off(
@@ -434,14 +467,17 @@ mod github_owner_first {
             github.dismiss(&repo(), prw_types::PrNumber::new(167), "55", "released"),
             Wrote::Already
         );
-        assert!(s.gh_seen().iter().all(|call| !call.contains("dismissals")));
+        assert!(s
+            .github_seen()
+            .iter()
+            .all(|call| !call.contains("dismissals")));
     }
 
     fn approved(facts: &str, reviews: &serde_json::Value) -> (Wrote, usize) {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews?per_page=100", "body": reviews},
             {"call": "GET repos/acme/orders/pulls/167", "body": facts},
-            {"args": ["api", "repos/acme/orders/pulls/167/reviews", "--jq", ".id"], "stdout": "81\n"}
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 81}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         let head = "abcdef0".parse().unwrap();
@@ -489,7 +525,7 @@ mod github_owner_first {
     #[test]
     fn an_approval_goes_up_when_github_does_not_answer_the_reads() {
         let s = testkit::Sandbox::answering(&json!([
-            {"args": ["api", "repos/acme/orders/pulls/167/reviews", "--jq", ".id"], "stdout": "82\n"}
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 82}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
@@ -514,7 +550,9 @@ mod github_owner_merge {
 
     #[test]
     fn a_merge_names_its_method_and_the_head_it_read() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["pr", "merge"], "stdout": ""}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "PUT repos/acme/orders/pulls/167/merge", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let wrote = github.merge(
             &repo(),
@@ -522,16 +560,18 @@ mod github_owner_merge {
             MergeMethod::Squash,
             &"a000167".parse().unwrap(),
         );
-        assert_eq!(wrote, Wrote::Done(String::new()));
+        assert_eq!(wrote, Wrote::Done("{}".into()));
         assert_eq!(
-            s.gh_seen(),
-            ["pr merge 167 -R acme/orders --squash --match-head-commit a000167"]
+            s.github_seen(),
+            [r#"PUT repos/acme/orders/pulls/167/merge {"merge_method":"squash","sha":"a000167"}"#]
         );
     }
 
     #[test]
     fn reviewers_are_asked_in_one_post() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "{}"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.request_reviewers(
@@ -549,21 +589,25 @@ mod github_owner_merge {
             ),
             Wrote::Done(_)
         ));
+        let posts: Vec<String> = s
+            .github_seen()
+            .into_iter()
+            .filter(|call| call.starts_with("POST repos/"))
+            .collect();
         assert_eq!(
-        s.gh_seen(),
-        [
-            "api -X POST repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=ann",
-            "api -X POST repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=ann -f reviewers[]=bob"
-        ]
-    );
-        assert_eq!(s.github_seen().len(), 2);
+            posts,
+            [
+                r#"POST repos/acme/orders/pulls/167/requested_reviewers {"reviewers":["ann"]}"#,
+                r#"POST repos/acme/orders/pulls/167/requested_reviewers {"reviewers":["ann","bob"]}"#
+            ]
+        );
     }
 
     #[test]
     fn a_request_github_refuses_is_a_refusal_and_one_never_sent_is_not() {
-        let _s = testkit::Sandbox::answering(
-            &json!([{"args": ["api"], "stderr": "HTTP 422: not a collaborator", "code": 1}]),
-        );
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "status": 422, "body": {"message": "not a collaborator"}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
             github.request_reviewers(
@@ -573,9 +617,9 @@ mod github_owner_merge {
             ),
             Wrote::Refused(_)
         ));
-        let _s = testkit::Sandbox::answering(
-            &json!([{"args": ["api"], "stderr": "HTTP 502: Bad Gateway", "code": 1}]),
-        );
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/pulls/167/requested_reviewers", "status": 502, "body": {"message": "Bad Gateway"}}
+        ]));
         assert!(matches!(
             github.request_reviewers(
                 &repo(),
@@ -588,7 +632,9 @@ mod github_owner_merge {
 
     #[test]
     fn remove_reviewers_deletes_the_request() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "{}"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/pulls/167/requested_reviewers", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let logins = ["bob".parse().unwrap()];
         assert!(matches!(
@@ -596,8 +642,8 @@ mod github_owner_merge {
             Wrote::Done(_)
         ));
         assert_eq!(
-            s.gh_seen(),
-            ["api -X DELETE repos/acme/orders/pulls/167/requested_reviewers -f reviewers[]=bob"]
+            s.github_seen(),
+            [r#"DELETE repos/acme/orders/pulls/167/requested_reviewers {"reviewers":["bob"]}"#]
         );
     }
 
@@ -606,7 +652,7 @@ mod github_owner_merge {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/actions/runs?head_sha=a000167&status=failure&per_page=100",
              "body": {"workflow_runs": [{"id": 11}, {"id": 12}]}},
-            {"args": ["run", "rerun"], "stdout": ""}
+            {"call": "POST repos/acme/orders/actions/runs/11/rerun-failed-jobs", "body": ""}
         ]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
@@ -621,9 +667,12 @@ mod github_owner_merge {
         );
         assert_eq!(
             s.github_seen(),
-            ["GET repos/acme/orders/actions/runs?head_sha=a000167&status=failure&per_page=100"]
+            [
+                "GET repos/acme/orders/actions/runs?head_sha=a000167&status=failure&per_page=100",
+                "POST repos/acme/orders/actions/runs/11/rerun-failed-jobs"
+            ]
         );
-        assert_eq!(s.gh_seen(), ["run rerun 11 -R acme/orders --failed"]);
+        assert_eq!(s.gh_seen(), Vec::<String>::new());
     }
 
     #[test]
@@ -714,23 +763,25 @@ mod github_owner_merge {
 
     #[test]
     fn a_branch_is_deleted_and_one_gone_already_is_already() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": ""}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/git/refs/heads/feature/x", "body": ""}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(
             github.delete_branch(&repo(), "feature/x"),
             Wrote::Done(String::new())
         );
         assert_eq!(
-            s.gh_seen(),
-            ["api -X DELETE repos/acme/orders/git/refs/heads/feature/x"]
+            s.github_seen(),
+            ["DELETE repos/acme/orders/git/refs/heads/feature/x"]
         );
-        let _s = testkit::Sandbox::answering(
-            &json!([{"args": ["api"], "stderr": "HTTP 422: Reference does not exist", "code": 1}]),
-        );
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/git/refs/heads/feature/x", "status": 422, "body": {"message": "Reference does not exist"}}
+        ]));
         assert_eq!(github.delete_branch(&repo(), "feature/x"), Wrote::Already);
-        let _s = testkit::Sandbox::answering(
-            &json!([{"args": ["api"], "stderr": "HTTP 403: Forbidden", "code": 1}]),
-        );
+        let _s = testkit::Sandbox::answering(&json!([
+            {"call": "DELETE repos/acme/orders/git/refs/heads/feature/x", "status": 403, "body": {"message": "Forbidden"}}
+        ]));
         assert!(matches!(
             github.delete_branch(&repo(), "feature/x"),
             Wrote::Refused(_)
@@ -749,22 +800,20 @@ mod github_owner_repo {
 
     #[test]
     fn a_pr_is_created_as_a_draft_and_answers_its_address() {
-        let s = testkit::Sandbox::answering(
-            &json!([{"args": ["pr", "create"], "stdout": "warning\nhttps://x/pull/9\n"}]),
-        );
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/pulls", "body": {"html_url": "https://x/pull/9"}}
+        ]));
+        let body_file = s.root().join("body.md");
+        std::fs::write(&body_file, "pr body").expect("body file");
         let github = GhCli::find().expect("the fake gh");
-        let wrote = github.create_pr(
-            &repo(),
-            "PRJ-1",
-            "main",
-            "PRJ-1: title",
-            std::path::Path::new("body.md"),
-        );
+        let wrote = github.create_pr(&repo(), "PRJ-1", "main", "PRJ-1: title", &body_file);
         assert_eq!(wrote, Wrote::Done("https://x/pull/9".into()));
         assert_eq!(
-        s.gh_seen(),
-        ["pr create --repo acme/orders --base main --head PRJ-1 --title PRJ-1: title --body-file body.md --draft"]
-    );
+            s.github_seen(),
+            [
+                r#"POST repos/acme/orders/pulls {"base":"main","body":"pr body","draft":true,"head":"PRJ-1","title":"PRJ-1: title"}"#
+            ]
+        );
     }
 
     #[test]
@@ -853,7 +902,7 @@ mod github_owner_repo {
         let away = github
             .unreadable("git.x.com", &"acme/away".parse().unwrap())
             .expect("no answer");
-        assert_eq!(away.reach, Reach::Offline);
+        assert_eq!(away.reach, Reach::Lost);
         assert_eq!(
             github.visible("git.x.com").unwrap(),
             [VisibleRepo {
@@ -866,34 +915,33 @@ mod github_owner_repo {
 
     #[test]
     fn a_note_is_a_comment_with_the_footer_on_it() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "7001\n"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/issues/167/comments", "body": {"id": 7001}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let wrote = github.note(&repo(), prw_types::PrNumber::new(167), "the words");
         assert_eq!(wrote, Wrote::Done("7001".into()));
-        let call = s.gh_seen().remove(0);
+        let call = s.github_seen().remove(0);
         assert!(
-            call.starts_with(
-                "api repos/acme/orders/issues/167/comments --jq .id -f body=the words"
-            ),
+            call.starts_with(r#"POST repos/acme/orders/issues/167/comments {"body":"the words"#),
             "{call}"
         );
-        assert!(
-            call.len()
-                > "api repos/acme/orders/issues/167/comments --jq .id -f body=the words".len()
-        );
+        assert!(call.contains("🤖 Written by AI."), "{call}");
     }
 
     #[test]
     fn an_inline_edit_is_one_patch_with_the_footer_on_it_once() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "{}"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "PATCH repos/acme/orders/pulls/comments/17375", "body": {}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let wrote = github.edit_inline(&repo(), "17375", "Rename this.");
         assert!(matches!(wrote, Wrote::Done(_)));
-        let calls = s.gh_seen();
+        let calls = s.github_seen();
         assert_eq!(calls.len(), 1, "{calls:?}");
         assert!(
             calls[0].starts_with(
-                "api repos/acme/orders/pulls/comments/17375 -X PATCH -f body=Rename this."
+                r#"PATCH repos/acme/orders/pulls/comments/17375 {"body":"Rename this."#
             ),
             "{}",
             calls[0]
@@ -950,7 +998,7 @@ mod github_owner_repo {
         let _s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews/55", "status": 403, "body": {"message": "forbidden"}},
             {"call": "GET repos/acme/orders/pulls/167", "status": 403, "body": {"message": "forbidden"}},
-            {"args": ["api"], "stderr": "HTTP 403: forbidden", "code": 1}
+            {"call": "DELETE repos/acme/orders/issues/comments/9", "status": 403, "body": {"message": "forbidden"}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert!(matches!(
@@ -1020,7 +1068,9 @@ mod github_owner_reviews {
 
     #[test]
     fn a_review_is_one_post_of_json_on_stdin_that_answers_its_id() {
-        let s = testkit::Sandbox::answering(&json!([{"args": ["api"], "stdout": "55\n"}]));
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST repos/acme/orders/pulls/167/reviews", "body": {"id": 55}}
+        ]));
         let github = GhCli::find().expect("the fake gh");
         let inline = [Inline {
             path: "a.rs".into(),
@@ -1036,15 +1086,15 @@ mod github_owner_reviews {
             &inline,
         );
         assert_eq!(wrote, Wrote::Done("55".into()));
-        let call = s.gh_seen().remove(0);
+        let call = s.github_seen().remove(0);
         assert!(
-            call.starts_with("api repos/acme/orders/pulls/167/reviews --jq .id --input -"),
+            call.starts_with("POST repos/acme/orders/pulls/167/reviews "),
             "{call}"
         );
         for part in [
-            "event=REQUEST_CHANGES",
-            "commit_id=abcdef0",
-            "comments[0][path]=a.rs",
+            r#""event":"REQUEST_CHANGES""#,
+            r#""commit_id":"abcdef0""#,
+            r#""path":"a.rs""#,
         ] {
             assert!(call.contains(part), "{part} in {call}");
         }
@@ -1055,7 +1105,7 @@ mod github_owner_reviews {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews/55", "body": {"state": "DISMISSED"}},
             {"call": "GET repos/acme/orders/pulls/167/reviews/56", "status": 404, "body": {"message": "Not Found"}},
-            {"args": ["api"], "stdout": "{}"}
+            {"call": "PUT repos/acme/orders/pulls/167/reviews/57", "body": {}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
@@ -1074,16 +1124,13 @@ mod github_owner_reviews {
                 .unwrap(),
             Standing::Gone
         );
-        let calls = s.gh_seen();
+        let seen = s.github_seen();
         assert!(
-            calls[0].starts_with("api repos/acme/orders/pulls/167/reviews/57 -X PUT -f body=new"),
+            seen[0].starts_with(r#"PUT repos/acme/orders/pulls/167/reviews/57 {"body":"new"#),
             "{}",
-            calls[0]
+            seen[0]
         );
-        assert_eq!(
-            s.github_seen()[0],
-            "GET repos/acme/orders/pulls/167/reviews/55"
-        );
+        assert_eq!(seen[1], "GET repos/acme/orders/pulls/167/reviews/55");
     }
 
     #[test]
@@ -1091,7 +1138,7 @@ mod github_owner_reviews {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews/55", "status": 422, "body": {"message": "Can not dismiss a dismissed pull request review"}},
             {"call": "GET repos/acme/orders/pulls/167", "status": 422, "body": {"message": "err"}},
-            {"args": ["api"], "stderr": "Can not dismiss a dismissed pull request review", "code": 1}
+            {"call": "PUT repos/acme/orders/pulls/167/reviews/55/dismissals", "status": 422, "body": {"message": "Can not dismiss a dismissed pull request review"}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         let wrote = github.dismiss(&repo(), prw_types::PrNumber::new(167), "55", "released");
@@ -1100,25 +1147,22 @@ mod github_owner_reviews {
             s.github_seen(),
             [
                 "GET repos/acme/orders/pulls/167/reviews/55",
-                "GET repos/acme/orders/pulls/167"
+                "GET repos/acme/orders/pulls/167",
+                r#"PUT repos/acme/orders/pulls/167/reviews/55/dismissals {"event":"DISMISS","message":"released"}"#
             ]
-        );
-        assert_eq!(
-            s.gh_seen(),
-            ["api repos/acme/orders/pulls/167/reviews/55/dismissals -X PUT -f event=DISMISS -f message=released"]
         );
     }
 
     #[test]
     fn a_comment_gone_already_is_already_deleted() {
         let s = testkit::Sandbox::answering(&json!([
-            {"args": ["api"], "stderr": "HTTP 404: Not Found", "code": 1}
+            {"call": "DELETE repos/acme/orders/issues/comments/9", "status": 404, "body": {"message": "Not Found"}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         assert_eq!(github.delete_comment(&repo(), "9"), Wrote::Already);
         assert_eq!(
-            s.gh_seen(),
-            ["api repos/acme/orders/issues/comments/9 -X DELETE"]
+            s.github_seen(),
+            ["DELETE repos/acme/orders/issues/comments/9"]
         );
     }
 
@@ -1200,8 +1244,8 @@ mod github_owner_reviews {
          "resolvedBy": {"login": "ann"},
          "comments": {"nodes": [{"author": {"login": "bob"}, "body": "first\nsecond"}]}})]);
         let s = testkit::Sandbox::answering(&json!([
-            {"args": ["api", "graphql", "-f", "query=mutation"], "stdout": "{}"},
-            {"args": ["api", "graphql"], "stdout": nodes}
+            {"call": "POST graphql", "has": ["resolveReviewThread"], "body": {}},
+            {"call": "POST graphql", "body": nodes}
         ]));
         let github = GhCli::find().expect("the fake gh");
         let host: &dyn prw_core::githost::GitHost = &github;
@@ -1221,29 +1265,70 @@ mod github_owner_reviews {
             [("bob".to_string(), "first".to_string())]
         );
         assert!(matches!(github.resolve(&repo(), "T1"), Wrote::Done(_)));
-        let read = s.github_seen();
-        assert!(read[0].contains(r#""number":167"#), "{}", read[0]);
-        let calls = s.gh_seen();
-        assert!(calls[0].contains("resolveReviewThread") && calls[0].ends_with("-f id=T1"));
+        let seen = s.github_seen();
+        assert!(seen[0].contains(r#""number":167"#), "{}", seen[0]);
+        assert!(
+            seen[1].contains("resolveReviewThread") && seen[1].contains(r#""id":"T1""#),
+            "{}",
+            seen[1]
+        );
     }
 
     #[test]
     fn a_review_is_folded_by_its_node_id() {
         let s = testkit::Sandbox::answering(&json!([
             {"call": "GET repos/acme/orders/pulls/167/reviews/55", "body": {"node_id": "PRR_1"}},
-            {"args": ["api", "graphql"], "stdout": "{}"}
+            {"call": "POST graphql", "has": ["minimizeComment"], "body": {}}
         ]));
         let github = GhCli::find().expect("the fake gh");
         github
             .hide_review(&repo(), prw_types::PrNumber::new(167), "55")
             .landed()
             .unwrap();
-        assert_eq!(
-            s.github_seen(),
-            ["GET repos/acme/orders/pulls/167/reviews/55"]
+        let seen = s.github_seen();
+        assert_eq!(seen[0], "GET repos/acme/orders/pulls/167/reviews/55");
+        assert!(
+            seen[1].contains("minimizeComment") && seen[1].contains(r#""id":"PRR_1""#),
+            "{}",
+            seen[1]
         );
-        let calls = s.gh_seen();
-        assert!(calls[0].contains("minimizeComment") && calls[0].ends_with("-f id=PRR_1"));
+    }
+
+    #[test]
+    fn a_draft_pr_is_marked_ready_once() {
+        let s = testkit::Sandbox::answering(&json!([
+            {"call": "POST graphql", "has": ["markPullRequestReadyForReview"], "body": {}},
+            again(&json!({"id": "PR_167", "state": "OPEN", "isDraft": true}))
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        assert!(matches!(
+            github.ready(&repo(), prw_types::PrNumber::new(167)),
+            Wrote::Done(_)
+        ));
+        let seen = s.github_seen();
+        assert_eq!(seen.len(), 2, "{seen:?}");
+        assert!(
+            seen[1].contains("markPullRequestReadyForReview"),
+            "{}",
+            seen[1]
+        );
+        assert!(seen[1].contains(r#""id":"PR_167""#), "{}", seen[1]);
+
+        let _s = testkit::Sandbox::answering(&json!([again(
+            &json!({"id": "PR_167", "state": "OPEN", "isDraft": false})
+        )]));
+        assert_eq!(
+            github.ready(&repo(), prw_types::PrNumber::new(167)),
+            Wrote::Already
+        );
+
+        let _s = testkit::Sandbox::answering(&json!([again(
+            &json!({"id": "PR_167", "state": "MERGED", "mergeCommit": {"oid": "a1"}})
+        )]));
+        assert!(matches!(
+            github.ready(&repo(), prw_types::PrNumber::new(167)),
+            Wrote::Refused(_)
+        ));
     }
 
     #[test]
@@ -1597,8 +1682,26 @@ mod github_owner_reviews {
 
     #[test]
     fn a_download_from_another_host_names_it_in_the_repo_and_has_no_hostname_flag() {
-        let s =
-            testkit::Sandbox::answering(&json!([{"args": ["release", "download"], "stdout": ""}]));
+        let s = testkit::Sandbox::answering(&json!([]));
+        let asset_file = s.root().join("release.zip");
+        std::fs::write(&asset_file, [0x50u8, 0x4b, 0x03, 0x04]).expect("asset");
+        let work = s.root().join("work");
+        std::fs::create_dir_all(&work).expect("work");
+        std::fs::write(work.join("PR-Watch-v1.1.0.zip"), b"old").expect("old");
+        s.world(
+            &json!({"answers": [
+                {
+                    "call": "GET repos/acme/pr-watch/releases/tags/v1.1.0",
+                    "body": {"assets": [{"name": "PR-Watch-v1.1.0.zip", "url": "repos/acme/pr-watch/releases/assets/99"}]}
+                },
+                {
+                    "call": "GET repos/acme/pr-watch/releases/assets/99",
+                    "has": ["accept: application/octet-stream"],
+                    "file": asset_file.to_string_lossy()
+                }
+            ]})
+            .to_string(),
+        );
         let github = GhCli::find().expect("the fake gh");
         let feed: &dyn ReleaseFeed = &github;
         feed.download(
@@ -1606,13 +1709,21 @@ mod github_owner_reviews {
             &"acme/pr-watch".parse().unwrap(),
             "v1.1.0",
             "PR-Watch-v1.1.0.zip",
-            std::path::Path::new("work"),
+            &work,
         )
         .expect("the download");
         assert_eq!(
-            s.gh_seen(),
-            ["release download v1.1.0 -R git.example.com/acme/pr-watch -p PR-Watch-v1.1.0.zip -D work --clobber"]
+            std::fs::read(work.join("PR-Watch-v1.1.0.zip")).expect("read"),
+            [0x50u8, 0x4b, 0x03, 0x04]
         );
+        assert_eq!(
+            s.github_seen(),
+            [
+                "GET repos/acme/pr-watch/releases/tags/v1.1.0",
+                "GET repos/acme/pr-watch/releases/assets/99"
+            ]
+        );
+        assert_eq!(s.gh_seen(), Vec::<String>::new());
     }
 
     #[test]

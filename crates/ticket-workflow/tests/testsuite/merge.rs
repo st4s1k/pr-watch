@@ -23,9 +23,8 @@ pub(crate) mod pr_merge {
     }
 
     fn calls(s: &Sandbox, word: &str) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains(word))
             .collect()
     }
@@ -48,7 +47,7 @@ pub(crate) mod pr_merge {
     }
 
     pub(crate) fn post() -> Value {
-        answer(&["api", "-X", "POST"], &["requested_reviewers"], "{}")
+        json!({"call": "POST ", "has": ["requested_reviewers"], "body": {}})
     }
 
     pub(crate) fn review(by: &str, state: &str, head: &str) -> Value {
@@ -66,7 +65,7 @@ pub(crate) mod pr_merge {
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
         let mut answers = vec![
             json!({"call": "GET repos/acme/orders/actions/runs", "body": {"workflow_runs": [{"id": 555}]}}),
-            answer(&["run", "rerun", "555"], &[], ""),
+            json!({"call": "POST repos/acme/orders/actions/runs/555/rerun-failed-jobs", "body": {}}),
         ];
         answers.extend(more);
         open_prs_with(&w.s, &[(number, node)], answers);
@@ -81,20 +80,20 @@ pub(crate) mod pr_merge {
         let w = World::new(CONFIG);
         let remote = remote(&w.s);
         red(&w, &remote, vec![]);
-        let reruns = |w: &World| calls(&w.s, "run rerun");
+        let reruns = |w: &World| calls(&w.s, "rerun-failed-jobs");
 
         let main_red = main_checks("failure");
         red(&w, &remote, vec![main_red]);
         check(&w.s);
         assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
-        assert!(reruns(&w).is_empty(), "{:?}", w.s.gh_calls());
+        assert!(reruns(&w).is_empty(), "{:?}", w.s.github_seen());
         assert!(session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none());
 
         let main_green = main_checks("success");
         red(&w, &remote, vec![main_green.clone()]);
         check(&w.s);
         assert_eq!(reruns(&w).len(), 1, "{:?}", reruns(&w));
-        assert!(reruns(&w)[0].contains("-R acme/orders") && reruns(&w)[0].contains("--failed"));
+        assert!(reruns(&w)[0].contains("repos/acme/orders/actions/runs/555/rerun-failed-jobs"));
         assert_eq!(state(&w.s, "orders#167"), "waits_for_github");
         assert!(
             session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none(),
@@ -135,7 +134,11 @@ pub(crate) mod pr_merge {
         check(&w.s);
         check(&w.s);
         assert_ne!(state(&w.s, "orders#167"), "check_failing");
-        assert!(calls(&w.s, "run rerun").is_empty(), "{:?}", w.s.gh_calls());
+        assert!(
+            calls(&w.s, "rerun-failed-jobs").is_empty(),
+            "{:?}",
+            w.s.github_seen()
+        );
         assert!(session(&w, session_id(Kind::Check, "ORD-5", "orders", "167")).is_none());
         let server = Server::start(&w.s, &[]);
         let card = &server.api("GET", "/api/status", &json!({})).json()["myPrs"][0];
@@ -279,7 +282,7 @@ pub(crate) mod pr_merge {
         let (number, mut node) = mine(167, (&remote.head, BRANCH, "main"), "clean");
         node["commits"] = json!({"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [named_test()]}}}}]});
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", &remote.head)]});
-        let mut rerun = answer(&["run", "rerun", "555"], &[], "");
+        let mut rerun = json!({"call": "POST repos/acme/orders/actions/runs/555/rerun-failed-jobs", "body": {}});
         rerun["sleep_ms"] = json!(1500);
         open_prs_with(
             &w.s,
@@ -345,14 +348,15 @@ pub(crate) mod pr_merge {
     }
 
     fn merges(s: &Sandbox) -> Vec<String> {
-        calls(s, "pr merge")
+        calls(s, "/merge ")
     }
 
     #[test]
     fn a_wait_holds_the_merge_until_it_is_cleared() {
         let s = Sandbox::new(common::PRW);
         s.config(CONFIG);
-        let merge = || vec![answer(&["pr", "merge"], &[], "")];
+        let merge =
+            || vec![json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}})];
         approved(&s, "a000167", false, merge());
         check(&s);
         approved(&s, "a000167", true, merge());
@@ -367,7 +371,7 @@ pub(crate) mod pr_merge {
         assert_eq!(marked.code, 0, "{}", marked.err);
         assert_eq!(marked.out.lines().count(), 1, "{}", marked.out);
         check(&s);
-        assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
         let cards = s.prw(&["cards", "--json"]).json();
         assert_eq!(cards["cards"][0]["merge"]["kind"], "held");
         assert_eq!(cards["cards"][0]["merge"]["text"], "held: waits for Lena");
@@ -391,9 +395,9 @@ pub(crate) mod pr_merge {
         let done = merges(&s);
         assert_eq!(done.len(), 1, "{done:?}");
         assert!(
-            done[0].contains("167")
-                && done[0].contains("--squash")
-                && done[0].contains("--match-head-commit a000167")
+            done[0].contains("pulls/167/merge")
+                && done[0].contains(r#""merge_method":"squash""#)
+                && done[0].contains(r#""sha":"a000167""#)
         );
         assert_eq!(state(&s, "orders#167"), "merged");
 
@@ -413,7 +417,9 @@ pub(crate) mod pr_merge {
         let (number, mut node) = mine(167, ("a000167", BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review("me", "COMMENTED", "a000167"), review("ann", "APPROVED", "a000167")]});
         let world = |node: &Value| {
-            let merge = vec![answer(&["pr", "merge"], &[], "")];
+            let merge = vec![
+                json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}}),
+            ];
             open_prs_with(&s, &[(167, node.clone()), (168, base_node.clone())], merge);
         };
         let _ = number;
@@ -421,7 +427,7 @@ pub(crate) mod pr_merge {
         let marked = s.prw(&["wait", "orders", "167", "--after", "168"]);
         assert_eq!(marked.code, 0, "{}", marked.err);
         check(&s);
-        assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
         let cards = s.prw(&["cards", "--json"]).json();
         let card = cards["cards"]
             .as_array()
@@ -443,7 +449,7 @@ pub(crate) mod pr_merge {
         assert_eq!(cleared.json()["ok"], true, "{}", cleared.body);
         server.stop();
         check(&s);
-        assert_eq!(merges(&s).len(), 1, "{:?}", s.gh_calls());
+        assert_eq!(merges(&s).len(), 1, "{:?}", s.github_seen());
     }
 
     #[test]
@@ -455,7 +461,7 @@ pub(crate) mod pr_merge {
         other["number"] = json!(168);
         other["headRefName"] = json!("feature/y-168");
         let more = vec![
-            answer(&["api", "-X", "DELETE"], &[], ""),
+            json!({"call": "DELETE repos/acme/orders/git/refs/heads/", "body": {}}),
             json!({"call": "GET repos/acme/orders/pulls?state=open&base=feature%2Fy-168", "body": [{"number": 170}]}),
             json!({"call": "GET repos/acme/orders/pulls?state=open&base=", "body": []}),
             json!({"call": "GET repos/acme/orders/pulls?state=open&head=", "body": []}),
@@ -485,7 +491,7 @@ pub(crate) mod pr_merge {
             &json!({"repo": "orders", "pr": 167}),
         );
         assert_eq!(deleted.json()["ok"], true, "{}", deleted.body);
-        let sent = calls(&s, "-X DELETE");
+        let sent = calls(&s, "DELETE ");
         assert_eq!(sent.len(), 1, "{sent:?}");
         assert!(
             sent[0].contains("repos/acme/orders/git/refs/heads/feature/x-167"),
@@ -521,7 +527,7 @@ pub(crate) mod pr_merge {
         );
         assert_eq!(many.json()["results"].as_array().unwrap().len(), 1);
         assert_eq!(
-            calls(&s, "-X DELETE").len(),
+            calls(&s, "DELETE ").len(),
             1,
             "a branch with an open PR on it stays"
         );
@@ -717,7 +723,7 @@ pub(crate) mod pr_merge {
 mod act_merge {
     use crate::common;
 
-    use common::ghworld::{answer, main_checks, mine, open_prs_with};
+    use common::ghworld::{main_checks, mine, open_prs_with};
     use common::gitworld::{kept, remote, BRANCH};
     use common::server::Server;
     use common::PRW;
@@ -741,9 +747,16 @@ mod act_merge {
         let (number, mut node) = mine(167, (head, BRANCH, "main"), "clean");
         node["reviews"] = json!({"nodes": [review_at("me", "COMMENTED", head), review_at("ann", "APPROVED", head)]});
         change(&mut node);
-        let mut said = answer(&["pr", "merge"], &[], "");
-        said["stderr"] = json!(merge.0);
-        said["code"] = json!(merge.1);
+        let said = if merge.1 == 0 {
+            json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}})
+        } else {
+            let body = if merge.0.is_empty() {
+                Value::Null
+            } else {
+                json!({"message": merge.0})
+            };
+            json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "status": 422, "body": body})
+        };
         let main = main_checks("success");
         open_prs_with(s, &[(number, node)], vec![said, main]);
     }
@@ -756,10 +769,9 @@ mod act_merge {
     }
 
     pub(crate) fn merges(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.contains("pr merge"))
+        s.github_seen()
+            .into_iter()
+            .filter(|call| call.contains("/merge "))
             .collect()
     }
 
@@ -804,7 +816,7 @@ mod act_merge {
         );
         check(&s);
         check(&s);
-        assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
         assert_eq!(line(&s)["text"], "waits: a check failed");
 
         let s = start(ON);
@@ -817,7 +829,7 @@ mod act_merge {
         );
         check(&s);
         check(&s);
-        assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
         assert_eq!(line(&s)["text"], "waits: changes requested");
         assert_ne!(state(&s), "merged");
     }
@@ -828,7 +840,7 @@ mod act_merge {
         github(&s, quiet, ("", 0));
         check(&s);
         check(&s);
-        assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
         assert_eq!(state(&s), "waits_for_github");
         let yours = |s: &Sandbox| {
             let url = s.prw(&["cards", "--json"]).json()["cards"][0]["url"].clone();
@@ -843,7 +855,7 @@ mod act_merge {
             0
         );
         check(&s);
-        assert!(merges(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(merges(&s).is_empty(), "{:?}", s.github_seen());
         assert_eq!(line(&s), yours(&s), "the card's switch is off: the same");
     }
 
@@ -861,7 +873,7 @@ mod act_merge {
         assert_eq!(first["owner"], "GitHub", "{first}");
         assert_eq!(
             first["say"],
-            "Not merged: Pull request is not mergeable: the base branch policy prohibits the merge. \
+            "Not merged: Pull request is not mergeable: the base branch policy prohibits the merge. (HTTP 422) \
              · tried again at the next check",
             "{first}"
         );
@@ -1007,27 +1019,26 @@ mod act_merge {
         check(&s);
         check(&s);
         assert_eq!(state(&s), "merge_refused");
-        assert_eq!(merge_row(&s)["say"], "Merge refused: gh failed · you");
+        assert_eq!(merge_row(&s)["say"], "Merge refused:  (HTTP 422) · you");
     }
 }
 
 mod act_merge_guards {
     use crate::common;
 
-    use common::ghworld::{answer, main_checks, mine, open_prs_with};
+    use common::ghworld::{main_checks, mine, open_prs_with};
     use common::gitworld::BRANCH;
     use serde_json::{json, Value};
     use testkit::Sandbox;
 
     use super::act_merge::{line, merges, start, ON};
 
-    const MERGED: &str = "pr merge 16";
+    const MERGED: &str = "pulls/16";
     const HOURS: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}], "auto_merge": {"on": true},
     "working_hours": {"on": true, "from": "08:00", "to": "19:00"}}"#;
 
     fn merge_answers() -> Vec<Value> {
-        let mut said = answer(&["pr", "merge"], &[], "");
-        said["code"] = json!(0);
+        let said = json!({"call": "PUT repos/acme/orders/pulls/", "has": ["/merge"], "body": {}});
         let main = main_checks("success");
         vec![said, main]
     }
@@ -1063,7 +1074,7 @@ mod act_merge_guards {
         world(&s, &[approved(167, "release/1.0")], vec![]);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(merged(&s), 0, "{:?}", s.gh_calls());
+        assert_eq!(merged(&s), 0, "{:?}", s.github_seen());
         let said = line(&s);
         assert_eq!(said["kind"], "base", "{said}");
         assert_eq!(said["text"], "not merged: its base is release/1.0");
@@ -1085,7 +1096,7 @@ mod act_merge_guards {
     #[test]
     fn nothing_is_merged_outside_the_working_hours() {
         let (s, count) = check_at("2026-11-02T22:00:00Z");
-        assert_eq!(count, 0, "{:?}", s.gh_calls());
+        assert_eq!(count, 0, "{:?}", s.github_seen());
         assert_eq!(
             line(&s)["text"],
             "merges when approved and green",
@@ -1102,7 +1113,7 @@ mod act_merge_guards {
         world(&s, &[approved(167, "main")], vec![other]);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert_eq!(merged(&s), 0, "{:?}", s.gh_calls());
+        assert_eq!(merged(&s), 0, "{:?}", s.github_seen());
         let errors = s.prw(&["errors", "--json"]).json()["errors"].to_string();
         assert!(
             errors.contains("mallory"),
@@ -1346,11 +1357,11 @@ mod merged_list {
         let (reply, _) = delete(230);
         assert_eq!(reply.code, 409, "{}", reply.body);
         assert!(
-            s.gh_calls()
+            s.github_seen()
                 .iter()
-                .all(|call| !call.join(" ").contains("-X DELETE")),
+                .all(|call| !call.starts_with("DELETE ")),
             "a fork's branch is never deleted from here: {:?}",
-            s.gh_calls()
+            s.github_seen()
         );
         let world = |delete: Value| {
             s.world(
@@ -1362,7 +1373,7 @@ mod merged_list {
             );
         };
         world(
-            json!({"args": ["api", "-X", "DELETE"], "stderr": "Resource not accessible by integration", "code": 1}),
+            json!({"call": "DELETE repos/acme/orders/git/refs/heads/", "status": 422, "body": {"message": "Resource not accessible by integration"}}),
         );
         let (reply, list) = delete(231);
         assert_eq!(reply.code, 502, "{}", reply.body);
@@ -1372,7 +1383,7 @@ mod merged_list {
             one["refused"].as_str().unwrap().contains("not accessible"),
             "{one}"
         );
-        world(answer(&["api", "-X", "DELETE"], &[], ""));
+        world(json!({"call": "DELETE repos/acme/orders/git/refs/heads/", "body": {}}));
         let (reply, list) = delete(231);
         assert_eq!(reply.code, 200, "{}", reply.body);
         let one = line(&list, "prs", 231);

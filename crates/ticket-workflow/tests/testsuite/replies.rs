@@ -26,21 +26,23 @@ mod act_hide_notes {
     }
 
     fn hidden(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
+        s.github_seen()
             .iter()
-            .map(|call| call.join(" "))
             .filter(|call| call.contains("minimizeComment"))
-            .map(|call| call.rsplit("id=").next().unwrap_or_default().to_string())
+            .filter_map(|call| {
+                let json = call.strip_prefix("POST graphql ")?;
+                let body: Value = serde_json::from_str(json).ok()?;
+                body["variables"]["id"].as_str().map(String::from)
+            })
             .collect()
     }
 
     fn fold() -> Value {
-        answer(
-            &["api", "graphql"],
-            &["minimizeComment"],
-            &json!({"data": {"minimizeComment": {"minimizedComment": {"isMinimized": true}}}})
-                .to_string(),
-        )
+        json!({
+            "call": "POST graphql",
+            "has": ["minimizeComment"],
+            "body": {"data": {"minimizeComment": {"minimizedComment": {"isMinimized": true}}}}
+        })
     }
 
     fn check_with(comments: &[Value], merged: bool) -> Sandbox {
@@ -156,7 +158,7 @@ mod act_hide_notes {
         open_prs_with(&s, &[(168, pr)], vec![fold()]);
         let run = s.prw(&["check", "--once"]);
         assert_eq!(run.code, 0, "{}", run.err);
-        assert!(hidden(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(hidden(&s).is_empty(), "{:?}", s.github_seen());
     }
 
     #[test]
@@ -171,7 +173,7 @@ mod act_hide_notes {
         rebase("IC_1", 1), rebase("IC_2", 2), comment("IC_3", "me", 3, "Fixed in the next push.", false)]}}}}});
         let more = vec![
             fold(),
-            answer(&["pr", "merge"], &[], ""),
+            json!({"call": "PUT repos/acme/orders/pulls/167/merge", "body": {}}),
             answer(
                 &["api", "graphql"],
                 &["comments(last: 100) { nodes { id createdAt body"],
@@ -188,7 +190,7 @@ mod act_hide_notes {
 mod act_post_reply {
     use crate::common;
 
-    use common::ghworld::{answer, thread_quiet};
+    use common::ghworld::thread_quiet;
     use common::gitworld::{picture, remote, send, stage};
     use common::server::Server;
     use common::PRW;
@@ -200,9 +202,8 @@ mod act_post_reply {
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
     fn posts(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains("addPullRequestReviewThreadReply"))
             .collect()
     }
@@ -211,7 +212,7 @@ mod act_post_reply {
         s.world(
             &json!({"answers": [
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                {"call": "POST graphql", "has": ["addPullRequestReviewThreadReply"], "body": {}},
             ]})
             .to_string(),
         );
@@ -249,7 +250,7 @@ mod act_post_reply {
                 "{call}"
             );
         }
-        let calls: Vec<String> = s.gh_calls().iter().map(|c| c.join(" ")).collect();
+        let calls = s.github_seen();
         assert!(
             calls
                 .iter()
@@ -277,7 +278,7 @@ mod act_post_reply {
 
         let run = s.prw(&["fixes-staged", "orders", "167", "--json"]);
         assert_eq!(run.json()["outcome"], "lease_lost");
-        assert!(posts(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(posts(&s).is_empty(), "{:?}", s.github_seen());
         let _: Value = run.json();
     }
 
@@ -331,7 +332,7 @@ mod act_post_reply {
         let posted = posts(&s);
         assert_eq!(posted.len(), 1, "the push posts nothing twice: {posted:?}");
         assert!(posted[0].contains("t-1") && posted[0].contains("Fixed: renamed it."));
-        let calls: Vec<String> = s.gh_calls().iter().map(|c| c.join(" ")).collect();
+        let calls = s.github_seen();
         assert!(
             calls
                 .iter()
@@ -1055,7 +1056,7 @@ mod held_session_told {
 mod open_shows_draft {
     use crate::common;
 
-    use common::ghworld::{answer, thread_quiet};
+    use common::ghworld::thread_quiet;
     use common::gitworld::{picture, remote, send, stage};
     use common::PRW;
     use serde_json::json;
@@ -1076,7 +1077,7 @@ mod open_shows_draft {
         s.world(
             &json!({"answers": [
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                {"call": "POST graphql", "has": ["addPullRequestReviewThreadReply"], "body": {}},
             ]})
             .to_string(),
         );
@@ -1142,9 +1143,9 @@ mod post_not_changed {
     }
 
     fn posts(w: &World) -> usize {
-        w.s.gh_calls()
+        w.s.github_seen()
             .iter()
-            .filter(|call| call.join(" ").contains("addPullRequestReviewThreadReply"))
+            .filter(|call| call.contains("addPullRequestReviewThreadReply"))
             .count()
     }
 
@@ -1183,7 +1184,7 @@ mod post_not_changed {
     fn a_not_changed_reply_goes_up_at_the_check_when_no_push_is_due_and_the_pr_leaves_fixing() {
         let (w, remote) = written(CONFIG);
         check(&w, T9);
-        assert_eq!(posts(&w), 1, "{:?}", w.s.gh_calls());
+        assert_eq!(posts(&w), 1, "{:?}", w.s.github_seen());
         github(&w, &remote, &threads(Some("me")));
         let idle = prw(
             &w,
@@ -1215,7 +1216,7 @@ mod post_not_changed {
         let (w, remote) = written(CONFIG);
         github(&w, &remote, &threads(Some("me")));
         check(&w, T9);
-        assert_eq!(posts(&w), 0, "{:?}", w.s.gh_calls());
+        assert_eq!(posts(&w), 0, "{:?}", w.s.github_seen());
     }
 
     #[test]
@@ -1240,7 +1241,7 @@ mod post_not_changed {
         );
         assert_eq!(fixed.code, 0, "{}", fixed.err);
         check(&w, T9);
-        assert_eq!(posts(&w), 0, "{:?}", w.s.gh_calls());
+        assert_eq!(posts(&w), 0, "{:?}", w.s.github_seen());
     }
 }
 
@@ -1256,9 +1257,8 @@ mod reply_answered {
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
     fn posts(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains("addPullRequestReviewThreadReply"))
             .collect()
     }
@@ -1279,7 +1279,7 @@ mod reply_answered {
                     .to_string(),
                 ),
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                {"call": "POST graphql", "has": ["addPullRequestReviewThreadReply"], "body": {}},
             ]})
             .to_string(),
         );
@@ -1295,7 +1295,7 @@ mod reply_answered {
         assert_eq!(run.json()["outcome"], "pushed");
         let posted = posts(&s);
         assert_eq!(posted.len(), 1, "{posted:?}");
-        assert!(posted[0].contains("thread=t-2"), "{posted:?}");
+        assert!(posted[0].contains(r#""thread":"t-2""#), "{posted:?}");
 
         let _ = s.prw(&["check", "--once"]);
         assert_eq!(posts(&s).len(), 1, "{:?}", posts(&s));
@@ -1308,7 +1308,7 @@ mod reply_answered {
 mod reply_drop {
     use crate::common;
 
-    use common::ghworld::{answer, thread_quiet};
+    use common::ghworld::thread_quiet;
     use common::gitworld::{picture, remote, send, stage};
     use common::PRW;
     use serde_json::json;
@@ -1317,9 +1317,8 @@ mod reply_drop {
     const CONFIG: &str = r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
 
     fn posts(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains("addPullRequestReviewThreadReply"))
             .collect()
     }
@@ -1331,7 +1330,7 @@ mod reply_drop {
         s.world(
             &json!({"answers": [
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                {"call": "POST graphql", "has": ["addPullRequestReviewThreadReply"], "body": {}},
             ]})
             .to_string(),
         );
@@ -1369,7 +1368,7 @@ mod reply_drop {
         assert_eq!(pushed.json()["outcome"], "pushed");
         let posted = posts(&s);
         assert_eq!(posted.len(), 1, "{posted:?}");
-        assert!(posted[0].contains("thread=t-2"), "{posted:?}");
+        assert!(posted[0].contains(r#""thread":"t-2""#), "{posted:?}");
 
         let late = s.prw(&["reply", "orders", "167", "t-2", "--drop"]);
         assert_eq!(late.code, 1, "{}", late.out);
@@ -1849,8 +1848,8 @@ mod teammates_post {
                     "comments": {"nodes": line}}}}).to_string()),
                 answer(&["api", "graphql"], &["again:"], &json!({"data": {"repository": {"again": crate::common::ghworld::whole_node(
                     json!({"comments": {"nodes": conversation}}))}}}).to_string()),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
-                answer(&["api", ISSUE], &[], "{}"),
+                {"call": "POST graphql", "has": ["addPullRequestReviewThreadReply"], "body": {}},
+                {"call": format!("POST {ISSUE}"), "body": {"id": 7001}},
             ]})
             .to_string(),
         );
@@ -1862,9 +1861,8 @@ mod teammates_post {
     }
 
     fn calls(s: &Sandbox, word: &str) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains(word))
             .collect()
     }
@@ -1903,7 +1901,7 @@ mod teammates_post {
         assert!(
             calls(&s, "addPullRequestReviewThreadReply").is_empty(),
             "{:?}",
-            s.gh_calls()
+            s.github_seen()
         );
     }
 
@@ -1919,7 +1917,7 @@ mod teammates_post {
         assert!(
             calls(&s, "addPullRequestReviewThreadReply").is_empty(),
             "{:?}",
-            s.gh_calls()
+            s.github_seen()
         );
     }
 
@@ -1941,7 +1939,7 @@ mod teammates_post {
             &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
         );
         let posted = calls(&s, ISSUE);
-        assert_eq!(posted.len(), 1, "{:?}", s.gh_calls());
+        assert_eq!(posted.len(), 1, "{:?}", s.github_seen());
         assert!(
         posted[0].contains(
             "> [lena](https://github.com/acme/orders/pull/167#issuecomment-IC_1): Rename the flag."
@@ -1969,7 +1967,7 @@ mod teammates_post {
                 "IC_1",
                 &json!({"threads": [conversation_thread()], "teammate_comments": 1}),
             );
-            assert!(calls(&s, ISSUE).is_empty(), "{:?}", s.gh_calls());
+            assert!(calls(&s, ISSUE).is_empty(), "{:?}", s.github_seen());
         }
     }
 }
@@ -2011,7 +2009,7 @@ mod waiting_reply_ends {
             read("t-3", &quiet()),
         ];
         answers.extend(post_first);
-        answers.push(answer(&["api", "graphql"], &[POST], "{}"));
+        answers.push(json!({"call": "POST graphql", "has": [POST], "body": {}}));
         s.world(&json!({ "answers": answers }).to_string());
     }
 
@@ -2040,9 +2038,8 @@ mod waiting_reply_ends {
     }
 
     fn posts(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains(POST))
             .collect()
     }
@@ -2089,7 +2086,7 @@ mod waiting_reply_ends {
         let posted = posts(s);
         assert_eq!(posted.len(), 2, "{posted:?}");
         assert!(
-            posted[0].contains("thread=t-2") && posted[1].contains("thread=t-3"),
+            posted[0].contains(r#""thread":"t-2""#) && posted[1].contains(r#""thread":"t-3""#),
             "{posted:?}"
         );
     }
@@ -2145,13 +2142,12 @@ mod waiting_reply_ends {
     #[test]
     fn a_network_failure_on_the_first_reply_stops_the_loop() {
         let s = Sandbox::new(PRW);
-        let down = json!({"args": ["api", "graphql"], "has": [POST, "thread=t-1"], "stdout": "",
-        "stderr": "error connecting to api.github.com", "code": 1});
+        let down = json!({"call": "POST graphql", "has": [POST, "thread=t-1"], "drop": true});
         world(&s, &quiet(), Some(down));
         pushed(&s);
-        let calls: Vec<String> = s.gh_calls().iter().map(|call| call.join(" ")).collect();
+        let calls = s.github_seen();
         assert!(
-            calls.iter().all(|call| !call.contains("thread=t-2")),
+            calls.iter().all(|call| !call.contains(r#""thread":"t-2""#)),
             "{calls:?}"
         );
         assert_eq!(rows(&s, "t-1") + rows(&s, "t-2") + rows(&s, "t-3"), 3);
@@ -2261,17 +2257,18 @@ mod waiting_reply_ends {
     const NOTE_POST: &str = "issues/167/comments";
 
     fn note_posts(s: &Sandbox) -> usize {
-        s.gh_calls()
+        s.github_seen()
             .iter()
-            .filter(|call| call.join(" ").contains(NOTE_POST))
+            .filter(|call| call.starts_with(&format!("POST repos/acme/orders/{NOTE_POST}")))
             .count()
     }
 
     fn note_pushed(s: &Sandbox, take_it: bool) -> String {
         s.config(CONFIG);
         let remote = remote(s);
-        let no = json!({"args": ["api"], "has": [NOTE_POST], "stdout": "", "stderr": "HTTP 502", "code": 1});
-        let yes = answer(&["api"], &[NOTE_POST], "{}");
+        let no = json!({"call": format!("POST repos/acme/orders/{NOTE_POST}"), "status": 502, "body": {"message": "Bad Gateway"}});
+        let yes =
+            json!({"call": format!("POST repos/acme/orders/{NOTE_POST}"), "body": {"id": 7001}});
         s.world(&json!({"answers": [if take_it { yes } else { no }]}).to_string());
         send(s, &[picture(&remote.head, &json!({}))]);
         stage(s, "fix.txt", "the fix\n");
@@ -2302,13 +2299,14 @@ mod waiting_reply_ends {
             1
         );
 
-        let yes = answer(&["api"], &[NOTE_POST], "{}");
+        let yes =
+            json!({"call": format!("POST repos/acme/orders/{NOTE_POST}"), "body": {"id": 7001}});
         let mut world = common::ghworld::before_a_push(&[167]);
         world.insert(0, yes);
         let mine = common::ghworld::mine(167, (&head, common::gitworld::BRANCH, "main"), "clean");
         common::ghworld::open_prs_with(&s, &[mine], world);
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
-        assert_eq!(note_posts(&s), 2, "{:?}", s.gh_calls());
+        assert_eq!(note_posts(&s), 2, "{:?}", s.github_seen());
         assert_eq!(
             count(
                 &s,
@@ -2371,7 +2369,7 @@ mod waiting_reply_ends {
 mod waiting_word {
     use crate::common;
 
-    use common::ghworld::{answer, thread_quiet};
+    use common::ghworld::thread_quiet;
     use common::gitworld::{picture, remote, send, stage};
     use common::PRW;
     use serde_json::json;
@@ -2384,11 +2382,11 @@ mod waiting_word {
     ];
 
     fn world(s: &Sandbox, reads: bool) {
-        let mut answers = vec![answer(
-            &["api", "graphql"],
-            &["addPullRequestReviewThreadReply"],
-            "{}",
-        )];
+        let mut answers = vec![json!({
+            "call": "POST graphql",
+            "has": ["addPullRequestReviewThreadReply"],
+            "body": {}
+        })];
         if reads {
             answers.insert(0, thread_quiet());
         }
@@ -2520,12 +2518,12 @@ mod waiting_word {
         start(&s, false);
         reply(&s, "t-1");
         push(&s, &[]);
-        let mut slow = answer(
-            &["api", "graphql"],
-            &["addPullRequestReviewThreadReply"],
-            "{}",
-        );
-        slow["sleep_ms"] = json!(3000);
+        let slow = json!({
+            "call": "POST graphql",
+            "has": ["addPullRequestReviewThreadReply"],
+            "body": {},
+            "sleep_ms": 3000
+        });
         s.world(&json!({ "answers": [thread_quiet(), slow] }).to_string());
 
         let post = || s.prw(&["post-replies", "orders", "167"]);
@@ -2537,10 +2535,9 @@ mod waiting_word {
         });
 
         let posts = s
-            .gh_calls()
+            .github_seen()
             .iter()
             .filter(|call| {
-                let call = call.join(" ");
                 call.contains("addPullRequestReviewThreadReply") && call.contains("Fixed: renamed")
             })
             .count();

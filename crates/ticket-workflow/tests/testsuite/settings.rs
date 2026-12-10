@@ -1119,3 +1119,75 @@ fn the_claude_code_answer_lists_the_switches_the_rules_and_your_instructions_and
     assert_eq!(undo["rows"][0]["what"], "Two → One", "{undo}");
     server.stop();
 }
+
+#[test]
+fn git_credential_get_prints_the_hosts_token() {
+    let s = Sandbox::new(PRW);
+    s.github_token("ghe.example.com", Some("ghe-secret"));
+    let run = s.prw_with(
+        &[],
+        "protocol=https\nhost=ghe.example.com\n\n",
+        &["git-credential", "get"],
+    );
+    assert_eq!(run.code, 0, "{}", run.err);
+    assert_eq!(run.out, "username=x-access-token\npassword=ghe-secret\n");
+}
+
+#[test]
+fn git_credential_get_prints_nothing_without_one() {
+    let s = Sandbox::new(PRW);
+    for args in [
+        &["git-credential", "get"][..],
+        &["git-credential", "store"],
+        &["git-credential", "erase"],
+    ] {
+        let run = s.prw_with(&[], "protocol=https\nhost=unknown.example.com\n\n", args);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.out, "");
+    }
+}
+
+#[test]
+fn signed_git_gets_the_token_from_prw() {
+    use std::io::Write as _;
+    let s = Sandbox::new(PRW);
+    s.remove("gh");
+    s.github_token("ghe.example.com", Some("test-token"));
+    let git = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+        .map(|dir| dir.join("git"))
+        .find(|path| path.is_file())
+        .expect("git");
+    let clean_path =
+        std::env::join_paths([s.bin().as_path(), Path::new("/usr/bin"), Path::new("/bin")])
+            .expect("path");
+    let helper = format!("credential.helper=!'{PRW}' git-credential");
+    let mut cmd = s.command(&git);
+    cmd.env("PATH", clean_path)
+        .args([
+            "-c",
+            "credential.helper=",
+            "-c",
+            &helper,
+            "credential",
+            "fill",
+        ])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    let mut child = cmd.spawn().expect("git credential fill");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(b"protocol=https\nhost=ghe.example.com\n\n")
+        .expect("write");
+    let output = child.wait_with_output().expect("wait");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let out = String::from_utf8_lossy(&output.stdout);
+    assert!(out.contains("username=x-access-token\n"), "{out}");
+    assert!(out.contains("password=test-token\n"), "{out}");
+}

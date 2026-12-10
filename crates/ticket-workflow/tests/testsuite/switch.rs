@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use common::ghworld::{answer, mine, node, open_prs_with};
+use common::ghworld::{mine, node, open_prs_with};
 use common::gitworld::BRANCH;
 use common::server::Server;
 use common::switchworld::{old_settings, write, Old, LABEL, VERSION};
@@ -92,7 +92,7 @@ fn github(old: &Old) {
     open_prs_with(
         &old.s,
         &[(167, yours), (170, theirs)],
-        vec![answer(&["pr", "merge"], &[], "")],
+        vec![json!({"call": "PUT repos/acme/orders/pulls/167/merge", "body": {}})],
     );
 }
 
@@ -138,9 +138,9 @@ fn names(old: &Old, sql: &str) -> Vec<String> {
 
 fn merges(old: &Old) -> usize {
     old.s
-        .gh_calls()
+        .github_seen()
         .iter()
-        .filter(|call| call.join(" ").contains("pr merge"))
+        .filter(|call| call.starts_with("PUT repos/acme/orders/pulls/") && call.contains("/merge "))
         .count()
 }
 
@@ -296,7 +296,7 @@ fn the_switch_takes_over_from_the_old_app_once() {
             .unwrap(),
         0
     );
-    assert_eq!(merges(&old), 0, "{:?}", old.s.gh_calls());
+    assert_eq!(merges(&old), 0, "{:?}", old.s.github_seen());
     let cards = old.s.prw(&["cards", "--json"]).json();
     assert_eq!(cards["cards"][0]["merge"]["text"], "held: waits for Lena");
     let items_after = names(

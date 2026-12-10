@@ -121,7 +121,6 @@ pub trait Git: Send + Sync {
     ) -> Result<Vec<(String, String)>, Failed>;
     fn merge_ff(&self, dir: &Path, target: &str) -> Result<(), Failed>;
     fn restore(&self, dir: &Path, paths: &[String]) -> Result<(), Failed>;
-    fn fetch_with_gh(&self, dir: &Path, refs: &[String], host: &str) -> Result<(), Failed>;
     fn prefix(&self, dir: &Path) -> Result<String, Failed>;
     fn origin_symrefs(&self, dir: &Path) -> Result<String, Failed>;
     fn fetch_ref(&self, dir: &Path, branch: &str) -> Result<(), Failed>;

@@ -180,6 +180,12 @@ impl ReviewApp {
             }
             .hours(said),
             Action::WritingCheck(paths) => SharedSettings::writing(paths),
+            Action::GitCredential(verb) => Ok(SharedSettings {
+                state_dir,
+                adapters,
+                args,
+            }
+            .git_credential(verb)),
             Action::Jira(said) => JiraReads {
                 state_dir,
                 adapters,

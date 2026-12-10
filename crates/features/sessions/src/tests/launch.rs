@@ -197,6 +197,43 @@ fn a_session_s_environment_names_its_kind() {
 }
 
 #[test]
+fn session_environment_sets_git_credential_helper_via_git_config_env() {
+    let state = StateDir::new("/no/such/state");
+    let job = job_of(Kind::Fix, "", "");
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let provider = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let launcher = Launcher::of(&state, &sessions, &programs, &provider, &notifier, None);
+    for (prw, expected_value) in [
+        ("/bin/prw", "!'/bin/prw' git-credential"),
+        (
+            "/Applications/PR Watch.app/Contents/MacOS/prw",
+            "!'/Applications/PR Watch.app/Contents/MacOS/prw' git-credential",
+        ),
+    ] {
+        let env = launcher.environment(
+            Path::new(prw),
+            &job,
+            Kind::Fix,
+            &"orders-1-fix".parse().unwrap(),
+        );
+        for pair in [
+            ("GIT_CONFIG_COUNT", "2"),
+            ("GIT_CONFIG_KEY_0", "credential.helper"),
+            ("GIT_CONFIG_VALUE_0", ""),
+            ("GIT_CONFIG_KEY_1", "credential.helper"),
+            ("GIT_CONFIG_VALUE_1", expected_value),
+        ] {
+            assert!(
+                env.contains(&(pair.0.to_string(), pair.1.to_string())),
+                "missing {pair:?} in {env:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn a_launch_whose_plugin_folder_lacks_its_first_skill_fails_and_starts_no_session() {
     let world = SessionWorld::new("no-first-skill");
     let session = Record::new("fix-1".parse().unwrap());

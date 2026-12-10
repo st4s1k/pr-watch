@@ -1,7 +1,7 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
 use prw_core::notifier::Notifier;
-use prw_core::reach::{reach, Reach};
+use prw_core::reach::says_network;
 use prw_core::{log, process};
 use prw_errors::Report;
 use prw_pr::check::Check;
@@ -70,10 +70,7 @@ impl Outcome {
                 steps.failed(&why, clock.now());
                 Self::failed(why)
             }
-            Err(why)
-                if matches!(reach(&why), Reach::Offline)
-                    && Place::github_gone(state_dir, account) =>
-            {
+            Err(why) if says_network(&why) && Place::github_gone(state_dir, account) => {
                 steps.paused(&Place::GitHub.text(), clock.now());
                 checker.offline();
                 Self::paused(Place::GitHub)
@@ -88,7 +85,8 @@ impl Outcome {
                 if report.read.iter().any(|one| {
                     one.skipped
                         .as_deref()
-                        .is_some_and(|why| matches!(reach(why), Reach::Offline))
+                        .or(one.error.as_deref())
+                        .is_some_and(says_network)
                 }) && Place::github_gone(state_dir, account) =>
             {
                 steps.paused(&Place::GitHub.text(), clock.now());

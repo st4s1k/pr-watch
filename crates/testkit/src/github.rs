@@ -239,7 +239,7 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
             request.method,
             request.path.trim_start_matches('/')
         );
-        reply(&mut stream, 404, &[], &body);
+        reply(&mut stream, 404, "application/json", &[], body.as_bytes());
         return;
     };
     if entry["drop"] == true {
@@ -255,10 +255,19 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
     if let Some(ms) = entry["sleep_ms"].as_u64() {
         thread::sleep(Duration::from_millis(ms));
     }
-    let body = match &entry["body"] {
-        Value::String(text) => text.clone(),
-        Value::Null => String::new(),
-        other => other.to_string(),
+    let (content_type, body) = match entry["file"].as_str() {
+        Some(path) => (
+            "application/octet-stream",
+            fs::read(path).unwrap_or_default(),
+        ),
+        None => (
+            "application/json",
+            match &entry["body"] {
+                Value::String(text) => text.as_bytes().to_vec(),
+                Value::Null => Vec::new(),
+                other => other.to_string().into_bytes(),
+            },
+        ),
     };
     let headers: Vec<(String, String)> = entry["headers"]
         .as_object()
@@ -270,19 +279,26 @@ fn answer(mut stream: TcpStream, world: &PathBuf, log: &PathBuf) {
         .as_u64()
         .and_then(|code| u16::try_from(code).ok())
         .unwrap_or(200);
-    reply(&mut stream, status, &headers, &body);
+    reply(&mut stream, status, content_type, &headers, &body);
 }
 
-fn reply(stream: &mut TcpStream, status: u16, headers: &[(String, String)], body: &str) {
+fn reply(
+    stream: &mut TcpStream,
+    status: u16,
+    content_type: &str,
+    headers: &[(String, String)],
+    body: &[u8],
+) {
     let extra = headers
         .iter()
         .fold(String::new(), |mut lines, (name, value)| {
             let _ = write!(lines, "{name}: {value}\r\n");
             lines
         });
-    let text = format!(
-        "HTTP/1.1 {status} Answer\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+    let head = format!(
+        "HTTP/1.1 {status} Answer\r\nContent-Type: {content_type}\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n",
         body.len()
     );
-    let _ = stream.write_all(text.as_bytes());
+    let _ = stream.write_all(head.as_bytes());
+    let _ = stream.write_all(body);
 }

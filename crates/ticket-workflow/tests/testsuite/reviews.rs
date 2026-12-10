@@ -148,7 +148,7 @@ mod cards {
             "API Error: Unable to connect to API (ConnectionRefused)",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
-        w.s.world(&json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}, {"call": "GET ", "drop": true}]}).to_string());
+        w.s.world(&json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}, {"call": "", "drop": true}]}).to_string());
         *w.now.borrow_mut() = T1_5.into();
         let _ = w.run(
             &[("PRW_ZONE_OFFSET_MINUTES", "0")],
@@ -1179,11 +1179,7 @@ mod reviews_first_look {
                 &world_for(&prs).to_string(),
             ),
             pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
-            answer(
-                &["api", "repos/acme/orders/pulls/201/reviews"],
-                &["event=REQUEST_CHANGES"],
-                "9001\n",
-            ),
+            json!({"call": "POST repos/acme/orders/pulls/201/reviews", "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
         ];
         answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
         w.s.world(&json!({ "answers": answers }).to_string());
@@ -1245,7 +1241,6 @@ mod reviews_fold_old {
 
     const CONFIG: &str = r#"{"me": "me", "review_level": "comments",
     "repos": [{"repo": "acme/orders", "name": "orders"}]}"#;
-    const REVIEWS: &str = "repos/acme/orders/pulls/301/reviews";
     const HEAD: &str = "206fde1000000000000000000000000000000000";
     const SHORT: &str = "<sub>🤖 Written by AI. It can be wrong.</sub>";
 
@@ -1271,12 +1266,12 @@ mod reviews_fold_old {
                 &json!({"data": {"repository": {"pullRequest": {"reviews": {"nodes": reviews}}}}})
                     .to_string(),
             ),
-            answer(&["api", "graphql"], &["minimizeComment"], "{}"),
+            json!({"call": "POST graphql", "has": ["minimizeComment"], "body": {"data": {}}}),
         ];
         if lock {
             answers.insert(
                 1,
-                answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
+                json!({"call": "POST repos/acme/orders/pulls/301/reviews", "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
             );
         }
         s.world(&json!({ "answers": answers }).to_string());
@@ -1296,11 +1291,14 @@ mod reviews_fold_old {
     }
 
     fn hidden(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| call.contains("minimizeComment"))
-            .map(|call| call.rsplit("id=").next().unwrap_or_default().to_string())
+            .filter_map(|call| {
+                let (_, body) = call.split_once('{')?;
+                let parsed: serde_json::Value = serde_json::from_str(&format!("{{{body}")).ok()?;
+                parsed["variables"]["id"].as_str().map(String::from)
+            })
             .collect()
     }
 
@@ -1341,7 +1339,7 @@ mod reviews_fold_old {
     fn nothing_is_folded_when_the_new_lock_did_not_go_up() {
         let s = world(false, &[review(50620, "me", "DISMISSED", true, false)]);
         start(&s);
-        assert!(hidden(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(hidden(&s).is_empty(), "{:?}", s.github_seen());
     }
 }
 
@@ -1789,7 +1787,7 @@ mod reviews_idle_holds {
 mod reviews_lock_note {
     use crate::common;
 
-    use common::ghworld::{answer, no_threads};
+    use common::ghworld::no_threads;
     use common::PRW;
     use serde_json::json;
     use testkit::{Run, Sandbox};
@@ -1808,10 +1806,10 @@ mod reviews_lock_note {
         &json!({"answers": [
             common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
             common::ghworld::pr_facts("acme/orders", 301, "open", HEAD, "ann", "main", "main"),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
-            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
+            json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}}),
+            json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
             no_threads(),
         ]})
         .to_string(),
@@ -1836,15 +1834,17 @@ mod reviews_lock_note {
     }
 
     fn bodies(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        s.github_seen()
+            .into_iter()
             .filter(|call| {
-                call.contains("reviews/9001 -X PUT") || call.contains("event=REQUEST_CHANGES")
+                call.starts_with(&format!("PUT {REVIEWS}/9001 "))
+                    || (call.starts_with(&format!("POST {REVIEWS} "))
+                        && call.contains(r#""event":"REQUEST_CHANGES""#))
             })
-            .map(|call| {
-                let rest = &call[call.find("body=").expect("a body") + 5..];
-                rest.split(" -f ").next().unwrap().to_string()
+            .filter_map(|call| {
+                let (_, body) = call.split_once('{')?;
+                let parsed: serde_json::Value = serde_json::from_str(&format!("{{{body}")).ok()?;
+                parsed["body"].as_str().map(String::from)
             })
             .collect()
     }
@@ -3352,14 +3352,14 @@ mod reviews_private {
     }
 
     fn writes(w: &World) -> Vec<String> {
-        w.s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
+        w.s.github_seen()
+            .into_iter()
             .filter(|call| {
-                call.contains("event=")
-                    || call.contains("body=")
-                    || call.contains("DELETE")
-                    || call.contains("mutation")
+                call.starts_with("POST repos/")
+                    || call.starts_with("PUT ")
+                    || call.starts_with("PATCH ")
+                    || call.starts_with("DELETE ")
+                    || (call.starts_with("POST graphql") && call.contains("mutation"))
             })
             .collect()
     }
@@ -5300,19 +5300,15 @@ mod reviews_second_pass_words {
                 "main",
                 "main",
             ));
-            answers.push(answer(
-                &["api", &format!("repos/acme/orders/pulls/{number}/reviews")],
-                &["event=REQUEST_CHANGES"],
-                "9001\n",
-            ));
-            answers.push(answer(
-                &[
-                    "api",
-                    &format!("repos/acme/orders/issues/{number}/comments"),
-                ],
-                &[],
-                "7001\n",
-            ));
+            answers.push(json!({
+                "call": format!("POST repos/acme/orders/pulls/{number}/reviews"),
+                "has": ["event=REQUEST_CHANGES"],
+                "body": {"id": 9001},
+            }));
+            answers.push(json!({
+                "call": format!("POST repos/acme/orders/issues/{number}/comments"),
+                "body": {"id": 7001},
+            }));
         }
         w.s.world(&json!({ "answers": answers }).to_string());
     }
@@ -5679,17 +5675,17 @@ mod reviews_words {
         common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
         common::ghworld::api(&format!("GET {REVIEWS}/9002"), &[], r#"{"node_id":"NODE9002"}"#),
         common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
-        answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
-        answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
-        answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
-        answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
-        answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
-        answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
-        answer(&["api", "repos/acme/orders/issues/comments/7001"], &[], ""),
-        answer(&["api", "graphql"], &["resolveReviewThread"], "{}"),
+        json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+        json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
+        json!({"call": format!("POST {REVIEWS}"), "has": ["event=APPROVE"], "body": {"id": 9003}}),
+        json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}}),
+        json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
+        json!({"call": "POST repos/acme/orders/issues/301/comments", "body": {"id": 7001}}),
+        json!({"call": "DELETE repos/acme/orders/issues/comments/7001", "body": {}}),
+        json!({"call": "POST graphql", "has": ["resolveReviewThread"], "body": {"data": {}}}),
         answer(&["api", "graphql"], &["comments(first: 1)", "id=t-1"], &starter("me")),
         answer(&["api", "graphql"], &["comments(first: 1)", "id=t-3"], &starter("vic")),
-        answer(&["api", "graphql"], &["minimizeComment"], "{}"),
+        json!({"call": "POST graphql", "has": ["minimizeComment"], "body": {"data": {}}}),
         answer(
             &["api", "graphql"],
             &["reviewThreads"],
@@ -5716,17 +5712,18 @@ mod reviews_words {
     }
 
     fn calls(s: &Sandbox) -> Vec<String> {
-        s.gh_calls().iter().map(|call| call.join(" ")).collect()
+        s.github_seen()
     }
 
     fn writes(s: &Sandbox) -> Vec<String> {
         calls(s)
             .into_iter()
             .filter(|call| {
-                call.contains("event=")
-                    || call.contains("body=")
-                    || call.contains("DELETE")
-                    || call.contains("mutation")
+                call.starts_with("POST repos/")
+                    || call.starts_with("PUT ")
+                    || call.starts_with("PATCH ")
+                    || call.starts_with("DELETE ")
+                    || (call.starts_with("POST graphql") && call.contains("mutation"))
             })
             .collect()
     }
@@ -5736,9 +5733,10 @@ mod reviews_words {
     }
 
     fn body_of(call: &str) -> String {
-        let at = call.find("body=").expect("a body");
-        let rest = &call[at + 5..];
-        rest.split(" -f ").next().unwrap().to_string()
+        let (_, raw) = call.split_once('{').expect("a json body");
+        let parsed: serde_json::Value =
+            serde_json::from_str(&format!("{{{raw}")).expect("json body");
+        parsed["body"].as_str().expect("body string").to_string()
     }
 
     fn one_line(run: &Run) -> String {
@@ -5832,7 +5830,7 @@ mod reviews_words {
             "{said}"
         );
         let lock = calls(&s);
-        let locks = with(&lock, "event=REQUEST_CHANGES");
+        let locks = with(&lock, r#""event":"REQUEST_CHANGES""#);
         assert_eq!(locks.len(), 1, "{lock:?}");
         let body = body_of(locks[0]);
         assert!(body.contains("**Reviewing** · step 2 of 6"), "{body}");
@@ -5848,7 +5846,7 @@ mod reviews_words {
         let second = prw(&s, "s2", &["review", "start-pass", "orders", "301"]);
         assert!(refused(&second).contains("s1"), "{}", second.err);
         assert_eq!(
-            with(&calls(&s), "event=REQUEST_CHANGES").len(),
+            with(&calls(&s), r#""event":"REQUEST_CHANGES""#).len(),
             1,
             "no second lock"
         );
@@ -5868,7 +5866,7 @@ mod reviews_words {
             ],
         ));
         let beat = calls(&s);
-        let edits = with(&beat, "reviews/9001 -X PUT");
+        let edits = with(&beat, "PUT repos/acme/orders/pulls/301/reviews/9001 ");
         assert_eq!(edits.len(), 1, "{beat:?}");
         let body = body_of(edits[0]);
         assert!(
@@ -5904,7 +5902,7 @@ mod reviews_words {
             &["review", "post", "orders", "301", &findings(&s)],
         ));
         let posted = calls(&s);
-        let review = with(&posted, "event=COMMENT");
+        let review = with(&posted, r#""event":"COMMENT""#);
         assert_eq!(review.len(), 1, "{posted:?}");
         assert_eq!(review[0].matches(LONG).count(), 2, "{}", review[0]);
         assert_eq!(footers(review[0]), 2, "{}", review[0]);
@@ -5936,16 +5934,18 @@ mod reviews_words {
         let all = writes(&s);
         let after: Vec<&String> = all.iter().skip(before).collect();
         assert!(
-            after[0].contains("reviews/9001 -X PUT") && body_of(after[0]).contains("Reviewed"),
+            after[0].contains("PUT repos/acme/orders/pulls/301/reviews/9001 ")
+                && body_of(after[0]).contains("Reviewed"),
             "{after:?}"
         );
         assert!(
-            after[1].contains("reviews/9001/dismissals") && after[1].contains("event=DISMISS"),
+            after[1].contains("reviews/9001/dismissals")
+                && after[1].contains(r#""event":"DISMISS""#),
             "{after:?}"
         );
         let reviews: Vec<&&String> = after
             .iter()
-            .filter(|call| call.contains("event=COMMENT"))
+            .filter(|call| call.contains(r#""event":"COMMENT""#))
             .collect();
         assert_eq!(reviews.len(), 1, "{after:?}");
         let note_body = body_of(reviews[0]);
@@ -5965,8 +5965,8 @@ mod reviews_words {
         );
         let everything = calls(&s);
         assert!(
-            with(&everything, "event=APPROVE").is_empty()
-                && with(&everything, "event=REQUEST_CHANGES").len() == 1,
+            with(&everything, r#""event":"APPROVE""#).is_empty()
+                && with(&everything, r#""event":"REQUEST_CHANGES""#).len() == 1,
             "{everything:?}"
         );
 
@@ -5982,7 +5982,9 @@ mod reviews_words {
         let second_note = note(&s, "One thing is open.");
         world(
             &s,
-            vec![answer(&["api", REVIEWS], &["event=COMMENT"], "9003\n")],
+            vec![
+                json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9003}}),
+            ],
         );
         prw(
             &s,
@@ -5998,7 +6000,7 @@ mod reviews_words {
         let api_last: Vec<String> = s.github_seen().into_iter().skip(before_api).collect();
         let up = last
             .iter()
-            .position(|call| call.contains("event=COMMENT"))
+            .position(|call| call.contains(r#""event":"COMMENT""#))
             .expect("a review");
         let hidden = last
             .iter()
@@ -6072,7 +6074,10 @@ mod reviews_words {
         ));
         let calls1 = calls(&s);
         assert_eq!(with(&calls1, "issues/301/comments").len(), 1, "{calls1:?}");
-        assert!(with(&calls1, "event=COMMENT").is_empty(), "{calls1:?}");
+        assert!(
+            with(&calls1, r#""event":"COMMENT""#).is_empty(),
+            "{calls1:?}"
+        );
         one_line(&prw(
             &s,
             "s2",
@@ -6083,14 +6088,14 @@ mod reviews_words {
         let second = note(&s, "Still fine.");
         one_line(&end_comment(&s, "s2", &second));
         let all = calls(&s);
-        assert_eq!(with(&all, "event=COMMENT").len(), 1, "{all:?}");
+        assert_eq!(with(&all, r#""event":"COMMENT""#).len(), 1, "{all:?}");
         assert_eq!(
             with(&all, "issues/301/comments").len(),
             1,
             "no second note: {all:?}"
         );
         assert_eq!(
-            with(&all, "issues/comments/7001 -X DELETE").len(),
+            with(&all, "DELETE repos/acme/orders/issues/comments/7001").len(),
             1,
             "{all:?}"
         );
@@ -6104,7 +6109,7 @@ mod reviews_words {
         world(&s, vec![]);
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
         let mut refusing = vec![
-            json!({"args": ["api", &format!("{REVIEWS}/9001")], "stdout": "", "stderr": "422 Could not edit", "code": 1}),
+            json!({"call": format!("PUT {REVIEWS}/9001"), "status": 422, "body": {"message": "Could not edit"}}),
         ];
         refusing.push(common::ghworld::pr_facts(
             "acme/orders",
@@ -6163,7 +6168,7 @@ mod reviews_words {
         let all = writes(&s);
         let after: Vec<&String> = all.iter().skip(before).collect();
         assert!(
-            after[0].contains("reviews/9001 -X PUT")
+            after[0].contains("PUT repos/acme/orders/pulls/301/reviews/9001 ")
                 && body_of(after[0]).contains("**Stopped at step 2**")
                 && body_of(after[0])
                     .contains("The review stopped early. A new push starts another review."),
@@ -6192,7 +6197,7 @@ mod reviews_words {
         world(
             &s,
             vec![
-                json!({"args": ["api", REVIEWS], "has": ["event=COMMENT"], "stdout": "9002\n", "until": "go"}),
+                json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}, "until": "go"}),
             ],
         );
         let file = note(&s, "Nothing outstanding.");
@@ -6214,7 +6219,7 @@ mod reviews_words {
         );
         assert_eq!(end.code, 0, "{}", end.err);
         assert!(common::wait(
-            || !with(&calls(&s), "event=COMMENT").is_empty()
+            || !with(&calls(&s), r#""event":"COMMENT""#).is_empty()
         ));
         let second = prw(&s, "s1", &["review", "finish", "orders", "301"]);
         assert_eq!(second.code, 0, "{}", second.err);
@@ -6227,7 +6232,7 @@ mod reviews_words {
         .out
         .contains("reviewed a000301")));
         assert_eq!(
-            with(&calls(&s), "event=COMMENT").len(),
+            with(&calls(&s), r#""event":"COMMENT""#).len(),
             1,
             "{:?}",
             calls(&s)
@@ -6251,7 +6256,7 @@ mod reviews_words {
         world(
             &s,
             vec![
-                json!({"args": ["api", "repos/acme/orders/issues/301/comments"], "stdout": "", "stderr": "422 no", "code": 1}),
+                json!({"call": "POST repos/acme/orders/issues/301/comments", "status": 422, "body": {"message": "no"}}),
             ],
         );
         let file = note(&s, "Nothing outstanding.");
@@ -6277,7 +6282,7 @@ mod reviews_words {
         let all = calls(&s);
         assert_eq!(with(&all, "reviews/9001/dismissals").len(), 1, "{all:?}");
         assert_eq!(with(&all, "issues/301/comments").len(), 2, "{all:?}");
-        assert_eq!(with(&all, "event=APPROVE").len(), 1, "{all:?}");
+        assert_eq!(with(&all, r#""event":"APPROVE""#).len(), 1, "{all:?}");
         assert!(prw(&s, "s3", &["review", "status", "orders", "301"])
             .out
             .contains("reviewed a000301"));
@@ -6300,7 +6305,7 @@ mod reviews_words {
         world(
             &s,
             vec![
-                json!({"args": ["api", "repos/acme/orders/issues/301/comments"], "stdout": "", "stderr": "422 no", "code": 1}),
+                json!({"call": "POST repos/acme/orders/issues/301/comments", "status": 422, "body": {"message": "no"}}),
             ],
         );
         let file = note(&s, "Nothing outstanding.");
@@ -6333,7 +6338,7 @@ mod reviews_words {
         let again = prw(&s, "s1", &second);
         assert_eq!(again.code, 0, "{}", again.err);
         assert_eq!(
-            with(&calls(&s), "event=COMMENT").len(),
+            with(&calls(&s), r#""event":"COMMENT""#).len(),
             1,
             "{:?}",
             calls(&s)
@@ -6348,9 +6353,7 @@ mod reviews_words {
         prw(&s, "s1", &["review", "start-pass", "orders", "301"]);
         world(
             &s,
-            vec![
-                json!({"args": ["api", &format!("{REVIEWS}/9001")], "stdout": "{}", "sleep_ms": 3000}),
-            ],
+            vec![json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}, "sleep_ms": 3000})],
         );
         let file = note(&s, "Nothing outstanding.");
         s.prw_with(
@@ -6398,8 +6401,8 @@ mod reviews_words {
         world(
             &s,
             vec![json!({
-                "args": ["api", format!("{REVIEWS}/9001")],
-                "stdout": "7001\n",
+                "call": format!("PUT {REVIEWS}/9001"),
+                "body": {},
                 "until": "go",
             })],
         );
@@ -6435,7 +6438,7 @@ mod reviews_words {
         std::fs::write(s.root().join("go"), "").unwrap();
         assert!(end.out.contains("goes on"), "{}", end.out);
         let done = common::wait(|| {
-            !with(&calls(&s), "event=COMMENT").is_empty()
+            !with(&calls(&s), r#""event":"COMMENT""#).is_empty()
                 && prw(&s, "s3", &["review", "status", "orders", "301"])
                     .out
                     .contains("reviewed a000301")
@@ -6452,8 +6455,8 @@ mod reviews_words {
         world(
             &s,
             vec![json!({
-                "args": ["api", format!("{REVIEWS}/9001")],
-                "stdout": "7001\n",
+                "call": format!("PUT {REVIEWS}/9001"),
+                "body": {},
                 "until": "go",
             })],
         );
@@ -6534,31 +6537,11 @@ mod reviews_workers {
                 r#"{"state":"CHANGES_REQUESTED"}"#,
             ),
             common::ghworld::pr_facts("acme/orders", 201, "open", head, "ann", "main", "main"),
-            answer(
-                &["api", "repos/acme/orders/pulls/201/reviews"],
-                &["event=REQUEST_CHANGES"],
-                "9001\n",
-            ),
-            answer(
-                &["api", "repos/acme/orders/pulls/201/reviews"],
-                &["event=COMMENT"],
-                "9002\n",
-            ),
-            answer(
-                &["api", "repos/acme/orders/pulls/201/reviews/9001"],
-                &[],
-                "{}",
-            ),
-            answer(
-                &["api", "repos/acme/orders/pulls/201/reviews/9001/dismissals"],
-                &[],
-                "{}",
-            ),
-            answer(
-                &["api", "repos/acme/orders/issues/201/comments"],
-                &[],
-                "7001\n",
-            ),
+            json!({"call": "POST repos/acme/orders/pulls/201/reviews", "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+            json!({"call": "POST repos/acme/orders/pulls/201/reviews", "has": ["event=COMMENT"], "body": {"id": 9002}}),
+            json!({"call": "PUT repos/acme/orders/pulls/201/reviews/9001/dismissals", "body": {}}),
+            json!({"call": "PUT repos/acme/orders/pulls/201/reviews/9001", "body": {}}),
+            json!({"call": "POST repos/acme/orders/issues/201/comments", "body": {"id": 7001}}),
         ];
         answers.extend(common::reviewsworld::pass_answers("orders", 202, "bob"));
         w.s.world(&json!({ "answers": answers }).to_string());
@@ -7785,7 +7768,7 @@ mod short_passes {
     use crate::common::session_id;
     use prw_core::session::Kind;
 
-    use common::ghworld::{answer, main_checks, node, open_prs_with};
+    use common::ghworld::{main_checks, node, open_prs_with};
     use common::gitworld::{git, remote, Remote, BRANCH, TITLE};
     use common::server::Server;
     use common::{tag_env, World};
@@ -7815,15 +7798,12 @@ mod short_passes {
             fields[name] = value.clone();
         }
         let mut answers = first;
-        answers.push(answer(
-            &["api", "repos/acme/orders/issues/comments/7001"],
-            &[],
-            "",
-        ));
+        answers.push(json!({"call": "DELETE repos/acme/orders/issues/comments/7001", "body": {}}));
+        answers.push(json!({"call": "PATCH repos/acme/orders/issues/comments/7001", "body": {}}));
         answers.extend(
             posted
                 .iter()
-                .map(|id| answer(&["api", COMMENTS], &[], &format!("{id}\n"))),
+                .map(|id| json!({"call": format!("POST {COMMENTS}"), "body": {"id": id}})),
         );
         answers.push(main_checks("success"));
         open_prs_with(&w.s, &[(167, node(167, "bob", TITLE, &fields))], answers);
@@ -7847,18 +7827,16 @@ mod short_passes {
     }
 
     fn posts(w: &World) -> Vec<String> {
-        w.s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.contains("issues/167/comments") && call.contains("body="))
+        w.s.github_seen()
+            .into_iter()
+            .filter(|call| call.starts_with(&format!("POST {COMMENTS}")))
             .collect()
     }
 
     fn deleted(w: &World) -> Vec<String> {
-        w.s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.contains("-X DELETE"))
+        w.s.github_seen()
+            .into_iter()
+            .filter(|call| call.starts_with("DELETE "))
             .collect()
     }
 
@@ -8537,7 +8515,6 @@ mod debate_unread {
 mod leftovers_locks {
     use crate::common;
 
-    use common::ghworld::answer;
     use common::PRW;
     use serde_json::{json, Value};
     use testkit::{Run, Sandbox};
@@ -8552,22 +8529,21 @@ mod leftovers_locks {
             dismissal,
             common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
             common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", "main", "main"),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
-            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
-            answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
+            json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
+            json!({"call": "POST repos/acme/orders/issues/301/comments", "body": {"id": 7001}}),
         ]})
         .to_string(),
     );
     }
 
     fn refusing() -> Value {
-        json!({"args": ["api", &format!("{REVIEWS}/9001/dismissals")], "stdout": "",
-        "stderr": "HTTP 502 bad gateway", "code": 1})
+        json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "status": 502, "body": {"message": "bad gateway"}})
     }
 
     fn working() -> Value {
-        answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}")
+        json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}})
     }
 
     fn prw(s: &Sandbox, words: &[&str]) -> Run {
@@ -8582,9 +8558,9 @@ mod leftovers_locks {
     }
 
     fn dismissals(s: &Sandbox) -> usize {
-        s.gh_calls()
-            .iter()
-            .filter(|call| call.join(" ").contains("9001/dismissals"))
+        s.github_seen()
+            .into_iter()
+            .filter(|call| call.contains("9001/dismissals") && call.starts_with("PUT "))
             .count()
     }
 
@@ -8712,12 +8688,12 @@ mod act_review_post {
             common::ghworld::user("me"),
             common::ghworld::api(&format!("GET {REVIEWS}/9001"), &[], r#"{"state":"CHANGES_REQUESTED"}"#),
             common::ghworld::pr_facts("acme/orders", 301, "open", "a000301", "ann", base, default_branch),
-            answer(&["api", REVIEWS], &["event=REQUEST_CHANGES"], "9001\n"),
-            answer(&["api", REVIEWS], &["event=COMMENT"], "9002\n"),
-            answer(&["api", REVIEWS], &["event=APPROVE"], "9003\n"),
-            answer(&["api", &format!("{REVIEWS}/9001")], &[], "{}"),
-            answer(&["api", &format!("{REVIEWS}/9001/dismissals")], &[], "{}"),
-            answer(&["api", "repos/acme/orders/issues/301/comments"], &[], "7001\n"),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=REQUEST_CHANGES"], "body": {"id": 9001}}),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=COMMENT"], "body": {"id": 9002}}),
+            json!({"call": format!("POST {REVIEWS}"), "has": ["event=APPROVE"], "body": {"id": 9003}}),
+            json!({"call": format!("PUT {REVIEWS}/9001/dismissals"), "body": {}}),
+            json!({"call": format!("PUT {REVIEWS}/9001"), "body": {}}),
+            json!({"call": "POST repos/acme/orders/issues/301/comments", "body": {"id": 7001}}),
             threads,
         ]})
         .to_string(),
@@ -8729,10 +8705,13 @@ mod act_review_post {
     }
 
     fn posts(s: &Sandbox) -> Vec<String> {
-        s.gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .filter(|call| call.contains("event=") || call.contains("issues/301/comments"))
+        s.github_seen()
+            .into_iter()
+            .filter(|call| {
+                call.starts_with(&format!("POST {REVIEWS}"))
+                    || call.starts_with(&format!("PUT {REVIEWS}/9001/dismissals"))
+                    || call.starts_with("POST repos/acme/orders/issues/301/comments")
+            })
             .collect()
     }
 
@@ -8800,7 +8779,7 @@ mod act_review_post {
         assert!(
             !calls
                 .iter()
-                .any(|c| c.contains("event=COMMENT") || c.contains("dismissals")),
+                .any(|c| c.contains(r#""event":"COMMENT""#) || c.contains("dismissals")),
             "{calls:?}"
         );
         assert_eq!(end(&s, "comment").code, 0);
@@ -8875,27 +8854,27 @@ mod act_review_post {
         let done = end(&s, "comment");
         assert_eq!(done.code, 0, "{}", done.err);
         let all = posts(&s);
-        assert_eq!(count(&all, "event=APPROVE"), 0, "{all:?}");
+        assert_eq!(count(&all, r#""event":"APPROVE""#), 0, "{all:?}");
         assert_eq!(
-            count(&all, "event=REQUEST_CHANGES"),
+            count(&all, r#""event":"REQUEST_CHANGES""#),
             1,
             "only the lock: {all:?}"
         );
         assert_eq!(
-            count(&all, "event=DISMISS"),
+            count(&all, r#""event":"DISMISS""#),
             1,
             "the lock is dismissed: {all:?}"
         );
         let lock_at = all
             .iter()
-            .position(|call| call.contains("event=REQUEST_CHANGES"))
+            .position(|call| call.contains(r#""event":"REQUEST_CHANGES""#))
             .unwrap();
         let dismiss_at = all
             .iter()
-            .position(|call| call.contains("event=DISMISS"))
+            .position(|call| call.contains(r#""event":"DISMISS""#))
             .unwrap();
         assert!(lock_at < dismiss_at, "{all:?}");
-        assert_eq!(count(&all, "event=COMMENT"), 2, "{all:?}");
+        assert_eq!(count(&all, r#""event":"COMMENT""#), 2, "{all:?}");
         assert_eq!(
             count(&all, "issues/301/comments"),
             0,
@@ -8928,7 +8907,7 @@ mod act_review_post {
             .into_iter()
             .find(|call| call.contains("Rename this."))
             .unwrap();
-        assert!(review.contains("comments[0][line]=4"), "{review}");
+        assert!(review.contains(r#""line":4"#), "{review}");
         assert!(!review.contains("side"), "{review}");
     }
 
@@ -8942,13 +8921,13 @@ mod act_review_post {
         assert_eq!(done.code, 0, "{}", done.err);
         let all = posts(&s);
         assert_eq!(
-            count(&all, "event=REQUEST_CHANGES"),
+            count(&all, r#""event":"REQUEST_CHANGES""#),
             1,
             "only the lock: {all:?}"
         );
-        assert_eq!(count(&all, "event=DISMISS"), 1, "{all:?}");
-        assert_eq!(count(&all, "event=APPROVE"), 0, "{all:?}");
-        assert_eq!(count(&all, "event=COMMENT"), 0, "{all:?}");
+        assert_eq!(count(&all, r#""event":"DISMISS""#), 1, "{all:?}");
+        assert_eq!(count(&all, r#""event":"APPROVE""#), 0, "{all:?}");
+        assert_eq!(count(&all, r#""event":"COMMENT""#), 0, "{all:?}");
         assert_eq!(count(&all, "issues/301/comments"), 1, "the note: {all:?}");
     }
 
@@ -8962,7 +8941,12 @@ mod act_review_post {
         refused(&end(&s, "approve"));
         let done = end(&s, "comment");
         assert_eq!(done.code, 0, "{}", done.err);
-        assert_eq!(count(&posts(&s), "event=APPROVE"), 0, "{:?}", posts(&s));
+        assert_eq!(
+            count(&posts(&s), r#""event":"APPROVE""#),
+            0,
+            "{:?}",
+            posts(&s)
+        );
 
         let server = Server::start(&s, &[]);
         let press = |head: &str| -> Value {
@@ -8978,22 +8962,23 @@ mod act_review_post {
             false,
             "not the head the pass offered"
         );
-        assert_eq!(count(&posts(&s), "event=APPROVE"), 0);
+        assert_eq!(count(&posts(&s), r#""event":"APPROVE""#), 0);
         assert_eq!(press("a000301")["ok"], true);
         assert_eq!(press("a000301")["ok"], false, "once");
         server.stop();
         let all = posts(&s);
-        assert_eq!(count(&all, "event=APPROVE"), 1, "{all:?}");
+        assert_eq!(count(&all, r#""event":"APPROVE""#), 1, "{all:?}");
         assert!(
-            all.iter()
-                .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=a000301")),
+            all.iter().any(|call| {
+                call.contains(r#""event":"APPROVE""#) && call.contains(r#""commit_id":"a000301""#)
+            }),
             "{all:?}"
         );
     }
 
     fn end_with_note(verdict: &str, text: &str) -> (Run, usize) {
         let (run, all) = end_over(verdict, text, &no_threads());
-        (run, count(&all, "event=APPROVE"))
+        (run, count(&all, r#""event":"APPROVE""#))
     }
 
     fn end_over(verdict: &str, text: &str, threads: &Value) -> (Run, Vec<String>) {
@@ -9053,7 +9038,7 @@ mod act_review_post {
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         let body = all
             .iter()
-            .find(|call| call.contains("event=COMMENT"))
+            .find(|call| call.contains(r#""event":"COMMENT""#))
             .expect("a COMMENT review");
         assert!(body.contains("**Triage: head `a000301`.**"), "{body}");
         assert!(!body.contains("Nothing outstanding."), "{body}");
@@ -9069,7 +9054,7 @@ mod act_review_post {
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         let body = all
             .iter()
-            .find(|call| call.contains("event=COMMENT"))
+            .find(|call| call.contains(r#""event":"COMMENT""#))
             .expect("a COMMENT review");
         assert!(body.contains("Nothing outstanding."), "{body}");
         assert!(!body.contains("Still open"), "{body}");
@@ -9092,7 +9077,7 @@ mod act_review_post {
         assert_eq!(run.code, 0, "{} {}", run.out, run.err);
         let body = all
             .iter()
-            .find(|call| call.contains("event=COMMENT"))
+            .find(|call| call.contains(r#""event":"COMMENT""#))
             .expect("a COMMENT review");
         assert!(!body.contains("Nothing outstanding."), "{body}");
         assert!(body.contains("enum or plain String"), "{body}");
@@ -9119,13 +9104,8 @@ mod act_review_post {
         started(&s);
         let run = end(&s, "comment");
         assert_eq!(run.code, 0, "{}", run.err);
-        let all = s
-            .gh_calls()
-            .iter()
-            .map(|call| call.join(" "))
-            .collect::<Vec<_>>()
-            .join("\n");
-        (all, count(&posts(&s), "event=APPROVE"))
+        let all = s.github_seen().join("\n");
+        (all, count(&posts(&s), r#""event":"APPROVE""#))
     }
 
     #[test]
@@ -9158,7 +9138,7 @@ mod act_review_post {
             "{}",
             run.err
         );
-        assert_eq!(count(&posts(&s), "event=APPROVE"), 0);
+        assert_eq!(count(&posts(&s), r#""event":"APPROVE""#), 0);
     }
 
     #[test]
@@ -9170,10 +9150,11 @@ mod act_review_post {
         let done = end(&s, "approve");
         assert_eq!(done.code, 0, "{}", done.err);
         let all = posts(&s);
-        assert_eq!(count(&all, "event=APPROVE"), 1, "{all:?}");
+        assert_eq!(count(&all, r#""event":"APPROVE""#), 1, "{all:?}");
         assert!(
-            all.iter()
-                .any(|call| call.contains("event=APPROVE") && call.contains("commit_id=a000301")),
+            all.iter().any(|call| {
+                call.contains(r#""event":"APPROVE""#) && call.contains(r#""commit_id":"a000301""#)
+            }),
             "{all:?}"
         );
     }
@@ -9195,7 +9176,7 @@ mod act_review_post {
         .unwrap();
         let done = end(&s, "approve");
         assert_eq!(done.code, 0, "{}", done.err);
-        assert_eq!(count(&posts(&s), "event=APPROVE"), 1);
+        assert_eq!(count(&posts(&s), r#""event":"APPROVE""#), 1);
     }
 
     fn approve_under(config: &str) -> (Run, usize) {
@@ -9204,7 +9185,7 @@ mod act_review_post {
         world(&s);
         started(&s);
         let run = end(&s, "approve");
-        (run, count(&posts(&s), "event=APPROVE"))
+        (run, count(&posts(&s), r#""event":"APPROVE""#))
     }
 
     #[test]
@@ -9267,12 +9248,12 @@ mod act_review_post {
             .find(|call| call.contains("Quote"))
             .unwrap();
         for want in [
-            "comments[0][path]=chart/a.yaml",
-            "comments[0][line]=4",
-            "comments[0][body]=Quote {{ .Values.name }} here.",
-            "comments[1][path]=chart/b.yaml",
-            "comments[1][line]=9",
-            "comments[1][body]=Drop this.",
+            r#""path":"chart/a.yaml""#,
+            r#""line":4"#,
+            "Quote {{ .Values.name }} here.",
+            r#""path":"chart/b.yaml""#,
+            r#""line":9"#,
+            "Drop this.",
         ] {
             assert!(post.contains(want), "{want} missing in {post}");
         }
@@ -9293,7 +9274,7 @@ mod act_review_post {
         let (done, all) = request_under(&["Already there: Rename this."]);
         assert_eq!(done.code, 1, "{}", done.out);
         assert!(done.err.contains("Already there"), "{}", done.err);
-        assert_eq!(count(&all, "event=DISMISS"), 0, "{all:?}");
+        assert_eq!(count(&all, r#""event":"DISMISS""#), 0, "{all:?}");
     }
 
     #[test]
@@ -9330,9 +9311,9 @@ mod act_review_post {
             .find(|call| call.contains("Old bug"))
             .unwrap();
         assert!(
-            post.contains("comments[0][body]=Already there: Old bug."),
+            post.contains(r#""body":"Already there: Old bug."#),
             "{post}"
         );
-        assert!(post.contains("comments[1][body]=New bug."), "{post}");
+        assert!(post.contains(r#""body":"New bug."#), "{post}");
     }
 }

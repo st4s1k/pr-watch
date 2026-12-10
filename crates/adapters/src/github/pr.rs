@@ -35,27 +35,19 @@ impl GithubPr<'_> {
 
     pub(super) fn comment(&self, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/{}/comments", self.repo.repo, self.number);
-        self.github.write(
-            self.repo,
-            &["api", &path, "--jq", ".id", "-f", &format!("body={body}")],
-        )
+        match self
+            .github
+            .write_rest(self.repo, "POST", &path, Some(json!({"body": body})))
+        {
+            Wrote::Done(out) => Wrote::Done(GhCli::json_id(&out)),
+            other => other,
+        }
     }
 
     pub(super) fn reply(&self, thread: &str, body: &str) -> Wrote {
         let body = Footer::Short.add(body);
-        self.github.write(
-            self.repo,
-            &[
-                "api",
-                "graphql",
-                "-f",
-                &format!("query={REPLY}"),
-                "-f",
-                &format!("thread={thread}"),
-                "-f",
-                &format!("body={body}"),
-            ],
-        )
+        self.github
+            .write_graphql(self.repo, REPLY, &json!({"thread": thread, "body": body}))
     }
 
     pub(super) fn commits(&self) -> Result<Vec<CommitAuthor>, Error> {
@@ -87,18 +79,23 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn edit(&self, edit: &Edit) -> Wrote {
-        let number = self.number.to_string();
-        let mut args = vec!["pr", "edit", &number, "-R", self.repo.repo.as_str()];
-        for (flag, value) in [
-            ("--title", edit.title.as_deref()),
-            ("--body-file", edit.body_file.as_deref()),
-            ("--base", edit.base.as_deref()),
-        ] {
-            if let Some(value) = value {
-                args.extend([flag, value]);
-            }
+        let mut payload = serde_json::Map::new();
+        if let Some(title) = &edit.title {
+            payload.insert("title".into(), Value::String(title.clone()));
         }
-        self.github.write(self.repo, &args)
+        if let Some(body_file) = &edit.body_file {
+            let body = match std::fs::read_to_string(body_file) {
+                Ok(body) => body,
+                Err(why) => return refused(&format!("cannot read {body_file}: {why}")),
+            };
+            payload.insert("body".into(), Value::String(body));
+        }
+        if let Some(base) = &edit.base {
+            payload.insert("base".into(), Value::String(base.clone()));
+        }
+        let path = format!("repos/{}/pulls/{}", self.repo.repo, self.number);
+        self.github
+            .write_rest(self.repo, "PATCH", &path, Some(Value::Object(payload)))
     }
 
     pub(super) fn set_base(&self, base: &str) -> Wrote {
@@ -209,40 +206,48 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn ready(&self) -> Wrote {
-        if let Ok(now) = self.view(&format!("{} isDraft", ViewAnswer::STATE)) {
-            match StateAnswer::parse(&now) {
-                PrState::Merged { .. } => {
-                    return Wrote::Refused(Why("PR is already merged".into()));
-                }
-                PrState::Closed => {
-                    return Wrote::Refused(Why("PR is closed".into()));
-                }
-                PrState::Open if now["isDraft"] == false => return Wrote::Already,
-                PrState::Open | PrState::Unknown => {}
-            }
+        let query = format!(
+            "query($owner: String!, $name: String!) {{ repository(owner: $owner, name: $name) {{ \
+             again: pullRequest(number: {}) {{ id state mergeCommit {{ oid }} isDraft }} }} }}",
+            self.number
+        );
+        let mut variables = serde_json::Map::new();
+        variables.insert("owner".into(), self.repo.repo.owner().into());
+        variables.insert("name".into(), self.repo.repo.name().into());
+        let now =
+            match self
+                .github
+                .api
+                .graphql(&self.repo.host, &query, &Value::Object(variables), LIMIT)
+            {
+                Ok(out) => serde_json::from_str::<Value>(&out)
+                    .ok()
+                    .map(|mut body| body["data"]["repository"]["again"].take()),
+                Err(failed) => return super::wrote::WriteAnswer::classify(&failed),
+            };
+        let Some(now) = now.filter(|node| !node.is_null()) else {
+            return refused("GitHub's PR is not read");
+        };
+        match StateAnswer::parse(&now) {
+            PrState::Merged { .. } => return refused("PR is already merged"),
+            PrState::Closed => return refused("PR is closed"),
+            PrState::Open if now["isDraft"] == false => return Wrote::Already,
+            PrState::Open | PrState::Unknown => {}
         }
-        let number = self.number.to_string();
-        self.github.write(
-            self.repo,
-            &["pr", "ready", &number, "-R", self.repo.repo.as_str()],
-        )
+        let Some(id) = now["id"].as_str().filter(|id| !id.is_empty()) else {
+            return refused("GitHub's PR has no id");
+        };
+        self.github
+            .write_graphql(self.repo, READY, &json!({"id": id}))
     }
 
     pub(super) fn merge(&self, method: MergeMethod, head: &CommitSha) -> Wrote {
-        let number = self.number.to_string();
-        let how = format!("--{}", method.word());
-        self.github.write(
+        let path = format!("repos/{}/pulls/{}/merge", self.repo.repo, self.number);
+        self.github.write_rest(
             self.repo,
-            &[
-                "pr",
-                "merge",
-                &number,
-                "-R",
-                self.repo.repo.as_str(),
-                &how,
-                "--match-head-commit",
-                head.as_str(),
-            ],
+            "PUT",
+            &path,
+            Some(json!({"sha": head.as_str(), "merge_method": method.word()})),
         )
     }
 
@@ -264,20 +269,14 @@ impl GithubPr<'_> {
         self.reviewers("POST", logins)
     }
 
-    fn reviewers(&self, method: &str, logins: &[GitLogin]) -> Wrote {
+    fn reviewers(&self, method: &'static str, logins: &[GitLogin]) -> Wrote {
         let path = format!(
             "repos/{}/pulls/{}/requested_reviewers",
             self.repo.repo, self.number
         );
-        let fields: Vec<String> = logins
-            .iter()
-            .map(|login| format!("reviewers[]={login}"))
-            .collect();
-        let mut args = vec!["api", "-X", method, &path];
-        for field in &fields {
-            args.extend(["-f", field]);
-        }
-        self.github.write(self.repo, &args)
+        let who: Vec<&str> = logins.iter().map(GitLogin::as_str).collect();
+        self.github
+            .write_rest(self.repo, method, &path, Some(json!({"reviewers": who})))
     }
 
     fn reviews_path(&self) -> String {
@@ -311,18 +310,23 @@ impl GithubPr<'_> {
             payload["body"] = Footer::Short.add(body).into();
         }
         let path = self.reviews_path();
-        self.github.write_with_input(
-            self.repo,
-            &["api", &path, "--jq", ".id", "--input", "-"],
-            &payload.to_string(),
-        )
+        match self
+            .github
+            .write_rest(self.repo, "POST", &path, Some(payload))
+        {
+            Wrote::Done(out) => Wrote::Done(GhCli::json_id(&out)),
+            other => other,
+        }
     }
 
     pub(super) fn edit_review(&self, id: &str, body: &str) -> Wrote {
         let path = format!("{}/{id}", self.reviews_path());
-        let body = format!("body={}", Footer::Short.add(body));
-        self.github
-            .write(self.repo, &["api", &path, "-X", "PUT", "-f", &body])
+        self.github.write_rest(
+            self.repo,
+            "PUT",
+            &path,
+            Some(json!({"body": Footer::Short.add(body)})),
+        )
     }
 
     pub(super) fn standing(&self, id: &str) -> Result<Standing, Error> {
@@ -353,18 +357,11 @@ impl GithubPr<'_> {
             return Wrote::Already;
         }
         let path = format!("{}/{id}/dismissals", self.reviews_path());
-        let wrote = self.github.write(
+        let wrote = self.github.write_rest(
             self.repo,
-            &[
-                "api",
-                &path,
-                "-X",
-                "PUT",
-                "-f",
-                "event=DISMISS",
-                "-f",
-                &format!("message={message}"),
-            ],
+            "PUT",
+            &path,
+            Some(json!({"event": "DISMISS", "message": message})),
         );
         match wrote {
             Wrote::Refused(why) if why.0.contains(ALREADY) => Wrote::Already,
@@ -516,6 +513,8 @@ fn needless(now: &Value, logins: &[GitLogin]) -> bool {
 }
 
 const COMMENTS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { comments(last: 100) { nodes { id createdAt body isMinimized author { login } } } } } }";
+
+const READY: &str = "mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }";
 
 const REVIEWS: &str = "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { reviews(last: 100) { nodes { id databaseId state body isMinimized author { login } } } } } }";
 

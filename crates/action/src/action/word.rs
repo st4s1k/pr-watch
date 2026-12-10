@@ -96,6 +96,7 @@ prw_types::worded! {
         Watch = "watch",
         Update = "update",
         Writing = "writing",
+        GitCredential = "git-credential",
         CheckoutKeep = "checkout-keep",
         CheckoutThrow = "checkout-throw",
         NotMine = "not-mine",
@@ -110,7 +111,11 @@ impl Word {
     }
 
     pub fn listed(self) -> bool {
-        !self.retired() && !matches!(self, Word::CheckoutKeep | Word::CheckoutThrow)
+        !self.retired()
+            && !matches!(
+                self,
+                Word::CheckoutKeep | Word::CheckoutThrow | Word::GitCredential
+            )
     }
 }
 

@@ -250,6 +250,7 @@ impl App {
             Action::Watch(said) => WatchWords::of(app)?.run(said),
             Action::Update(said) => UpdateWords { app, args }.run(said),
             Action::WritingCheck(paths) => prw_cli::settings::SharedSettings::writing(paths),
+            Action::GitCredential(verb) => Ok(SettingsWords { app, args }.git_credential(verb)),
         }
     }
 

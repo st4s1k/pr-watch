@@ -3,7 +3,6 @@ use std::time::Duration;
 
 use serde_json::{json, Map, Value};
 
-use crate::gh::Gh;
 use crate::keychain::Keychain;
 use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
@@ -78,14 +77,12 @@ const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on 
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
 
 pub struct GhCli {
-    gh: Gh,
     api: Api,
 }
 
 impl GhCli {
     pub fn find() -> Result<GhCli, Error> {
         Ok(GhCli {
-            gh: Gh::find()?,
             api: Api::new().map_err(Error::from_failed)?,
         })
     }
@@ -104,10 +101,6 @@ impl GhCli {
 
     fn read_on(&self, host: &str, path: &str) -> Result<String, Error> {
         self.api.read(host, path, LIMIT).map_err(Error::from_failed)
-    }
-
-    fn read_within(&self, host: &str, args: &[String], limit: Duration) -> Result<String, Failed> {
-        self.gh.call(host, args, limit).map(|reply| reply.out)
     }
 
     fn look(&self, host: &str, path: &str) -> Result<String, Failed> {
@@ -150,22 +143,36 @@ impl GhCli {
             .map_err(Error::from_failed)
     }
 
-    fn run(&self, host: &str, args: &[&str], input: &str) -> Result<String, Failed> {
-        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
-        self.gh
-            .call_with_input(host, &args, LIMIT, input)
-            .map(|reply| reply.out)
-    }
-
-    fn write(&self, repo: &Repo, args: &[&str]) -> Wrote {
-        self.write_with_input(repo, args, "")
-    }
-
-    fn write_with_input(&self, repo: &Repo, args: &[&str], input: &str) -> Wrote {
-        match self.run(&repo.host, args, input) {
+    pub(super) fn write_rest(
+        &self,
+        repo: &Repo,
+        method: &'static str,
+        path: &str,
+        body: Option<Value>,
+    ) -> Wrote {
+        match self.api.write(&repo.host, method, path, body, LIMIT) {
             Ok(out) => Wrote::Done(out.trim().to_string()),
             Err(failed) => WriteAnswer::classify(&failed),
         }
+    }
+
+    pub(super) fn write_graphql(&self, repo: &Repo, query: &str, variables: &Value) -> Wrote {
+        match self.api.graphql(&repo.host, query, variables, LIMIT) {
+            Ok(out) => Wrote::Done(out.trim().to_string()),
+            Err(failed) => WriteAnswer::classify(&failed),
+        }
+    }
+
+    pub(super) fn json_id(out: &str) -> String {
+        serde_json::from_str::<Value>(out)
+            .ok()
+            .and_then(|body| {
+                body["id"]
+                    .as_u64()
+                    .map(|id| id.to_string())
+                    .or_else(|| body["id"].as_str().map(String::from))
+            })
+            .unwrap_or_default()
     }
 
     fn graphql(&self, repo: &Repo, query: &str, number: PrNumber) -> Result<String, Error> {
@@ -583,16 +590,12 @@ impl GitHost for GhCli {
     }
 
     fn minimize(&self, repo: &Repo, node: &str) -> Wrote {
-        let query = format!("query={MINIMIZE}");
-        self.write(
-            repo,
-            &["api", "graphql", "-f", &query, "-f", &format!("id={node}")],
-        )
+        self.write_graphql(repo, MINIMIZE, &json!({"id": node}))
     }
 
     fn delete_comment(&self, repo: &Repo, id: &str) -> Wrote {
         let path = format!("repos/{}/issues/comments/{id}", repo.repo);
-        match self.write(repo, &["api", &path, "-X", "DELETE"]) {
+        match self.write_rest(repo, "DELETE", &path, None) {
             Wrote::Refused(why) if says_gone(&why.0) => Wrote::Already,
             other => other,
         }
@@ -600,36 +603,23 @@ impl GitHost for GhCli {
 
     fn edit_comment(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
         let path = format!("repos/{}/issues/comments/{id}", repo.repo);
-        let body = format!("body={}", prw_types::footer::Footer::Short.add(body));
-        self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
+        let payload = json!({"body": prw_types::footer::Footer::Short.add(body)});
+        self.write_rest(repo, "PATCH", &path, Some(payload))
     }
 
     fn edit_inline(&self, repo: &Repo, id: &str, body: &str) -> Wrote {
         let path = format!("repos/{}/pulls/comments/{id}", repo.repo);
-        let body = format!("body={}", prw_types::footer::Footer::Inline.add(body));
-        self.write(repo, &["api", &path, "-X", "PATCH", "-f", &body])
+        let payload = json!({"body": prw_types::footer::Footer::Inline.add(body)});
+        self.write_rest(repo, "PATCH", &path, Some(payload))
     }
 
     fn resolve(&self, repo: &Repo, thread: &str) -> Wrote {
-        let query = format!("query={RESOLVE}");
-        self.write(
-            repo,
-            &[
-                "api",
-                "graphql",
-                "-f",
-                &query,
-                "-f",
-                &format!("id={thread}"),
-            ],
-        )
+        self.write_graphql(repo, RESOLVE, &json!({"id": thread}))
     }
 
     fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote {
-        self.write(
-            repo,
-            &["run", "rerun", run, "-R", repo.repo.as_str(), "--failed"],
-        )
+        let path = format!("repos/{}/actions/runs/{run}/rerun-failed-jobs", repo.repo);
+        self.write_rest(repo, "POST", &path, None)
     }
 
     fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, Error> {
@@ -728,33 +718,38 @@ impl GitHost for GhCli {
             repo.repo,
             encode(branch, true)
         );
-        match self.write(repo, &["api", "-X", "DELETE", &path]) {
+        match self.write_rest(repo, "DELETE", &path, None) {
             Wrote::Refused(why) if why.0.to_lowercase().contains(MISSING) => Wrote::Already,
             other => other,
         }
     }
 
     fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote {
-        let wrote = self.write(
-            repo,
-            &[
-                "pr",
-                "create",
-                "--repo",
-                repo.repo.as_str(),
-                "--base",
-                base,
-                "--head",
-                branch,
-                "--title",
-                title,
-                "--body-file",
-                &body.to_string_lossy(),
-                "--draft",
-            ],
-        );
-        match wrote {
-            Wrote::Done(out) => Wrote::Done(out.lines().last().unwrap_or_default().trim().into()),
+        let text = match std::fs::read_to_string(body) {
+            Ok(text) => text,
+            Err(why) => {
+                return Wrote::Refused(prw_core::githost::Why(format!(
+                    "cannot read {}: {why}",
+                    body.display()
+                )))
+            }
+        };
+        let path = format!("repos/{}/pulls", repo.repo);
+        let payload = json!({
+            "title": title,
+            "head": branch,
+            "base": base,
+            "body": text,
+            "draft": true,
+        });
+        match self.write_rest(repo, "POST", &path, Some(payload)) {
+            Wrote::Done(out) => {
+                let url = serde_json::from_str::<Value>(&out)
+                    .ok()
+                    .and_then(|created| created["html_url"].as_str().map(String::from))
+                    .unwrap_or_default();
+                Wrote::Done(url)
+            }
             other => other,
         }
     }
@@ -831,19 +826,8 @@ impl GitHost for GhCli {
     }
 
     fn clone_repo(&self, repo: &Repo, target: &str) -> Result<(), Failed> {
-        let args: Vec<String> = [
-            "repo",
-            "clone",
-            repo.repo.as_str(),
-            target,
-            "--",
-            "--quiet",
-            "--no-checkout",
-        ]
-        .map(String::from)
-        .into();
-        self.read_within(repo.host_or_default(), &args, CLONE)
-            .map(drop)
+        let url = format!("https://{}/{}.git", repo.host_or_default(), repo.repo);
+        crate::gitcli::GitCli::clone_https(&url, target, CLONE)
     }
 
     fn file_since(
@@ -999,23 +983,34 @@ impl ReleaseFeed for GhCli {
         name: &str,
         folder: &Path,
     ) -> Result<(), Error> {
-        let args: Vec<String> = [
-            "release",
-            "download",
-            tag,
-            "-R",
-            &format!("{host}/{repo}"),
-            "-p",
-            name,
-            "-D",
-            &folder.to_string_lossy(),
-            "--clobber",
-        ]
-        .map(String::from)
-        .to_vec();
-        self.read_within(host, &args, DOWNLOAD)
-            .map(drop)
-            .map_err(Error::from_failed)
+        let out = self.read_on(host, &format!("repos/{repo}/releases/tags/{tag}"))?;
+        let release: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: format!("GitHub's release {tag} is no JSON"),
+            why,
+        })?;
+        let url = release["assets"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|asset| asset["name"].as_str() == Some(name))
+            .and_then(|asset| asset["url"].as_str())
+            .map(str::trim)
+            .filter(|url| !url.is_empty())
+            .ok_or_else(|| Error::Said(format!("release {tag} has no asset {name}")))?;
+        let bytes = self
+            .api
+            .read_bytes(
+                host,
+                url,
+                &[("Accept", "application/octet-stream")],
+                DOWNLOAD,
+            )
+            .map_err(Error::from_failed)?;
+        std::fs::create_dir_all(folder)
+            .map_err(|why| Error::Said(format!("cannot create {}: {why}", folder.display())))?;
+        let target = folder.join(name);
+        std::fs::write(&target, bytes)
+            .map_err(|why| Error::Said(format!("cannot write {}: {why}", target.display())))
     }
 }
 

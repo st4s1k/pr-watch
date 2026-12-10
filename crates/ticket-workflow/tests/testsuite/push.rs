@@ -316,9 +316,9 @@ mod pushes {
                 "{heard:?}"
             );
             let resolved =
-                w.s.gh_calls()
+                w.s.github_seen()
                     .iter()
-                    .any(|call| call.join(" ").contains("resolveReviewThread"));
+                    .any(|call| call.contains("resolveReviewThread"));
             assert!(!resolved, "prw itself resolves no thread");
         }
 
@@ -1486,7 +1486,7 @@ mod pr_push {
             &json!({"answers": [
                 common::ghworld::user("me"),
                 thread_quiet(),
-                answer(&["api", "graphql"], &["addPullRequestReviewThreadReply"], "{}"),
+                json!({"call": "POST graphql", "has": ["addPullRequestReviewThreadReply"], "body": {}}),
                 common::ghworld::open_list("acme/orders", &[167]),
                 answer(&["api", "graphql"], &["name=orders"], &world_for(&[(167, pr)]).to_string()),
             ]})
@@ -1499,9 +1499,9 @@ mod pr_push {
     }
 
     fn posted(s: &Sandbox) -> usize {
-        s.gh_calls()
+        s.github_seen()
             .iter()
-            .filter(|call| call.join(" ").contains("addPullRequestReviewThreadReply"))
+            .filter(|call| call.contains("addPullRequestReviewThreadReply"))
             .count()
     }
 

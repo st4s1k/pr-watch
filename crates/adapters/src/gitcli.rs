@@ -37,24 +37,26 @@ const FETCH: [&str; 6] = [
     "--no-write-fetch-head",
 ];
 
-fn fetch_args(refs: &[String]) -> Vec<&str> {
-    ["fetch", "--quiet", "origin"]
-        .into_iter()
-        .chain(refs.iter().map(String::as_str))
-        .collect()
+fn helper_value(program: &Path) -> String {
+    let quoted = program.to_string_lossy().replace('\'', "'\\''");
+    format!("!'{quoted}' git-credential")
 }
 
-fn with_gh_helper(args: &[&str]) -> Vec<String> {
+fn signed_with(program: &Path, args: &[&str]) -> Vec<String> {
     [
-        "-c",
-        "credential.helper=",
-        "-c",
-        "credential.helper=!gh auth git-credential",
+        "-c".to_string(),
+        "credential.helper=".to_string(),
+        "-c".to_string(),
+        format!("credential.helper={}", helper_value(program)),
     ]
     .into_iter()
-    .chain(args.iter().copied())
-    .map(String::from)
+    .chain(args.iter().copied().map(String::from))
     .collect()
+}
+
+fn signed(args: &[&str]) -> Vec<String> {
+    let program = prw_core::session::start::program().unwrap_or_else(|_| PathBuf::from("prw"));
+    signed_with(&program, args)
 }
 
 pub struct GitCli {
@@ -62,8 +64,8 @@ pub struct GitCli {
 }
 
 impl GitCli {
-    pub fn find() -> Result<GitCli, GitError> {
-        let program = which::which("git")
+    fn locate() -> Result<PathBuf, GitError> {
+        which::which("git")
             .ok()
             .or_else(|| {
                 PLACES
@@ -71,8 +73,31 @@ impl GitCli {
                     .map(PathBuf::from)
                     .find(|place| place.is_file())
             })
-            .ok_or(GitError::NoGit)?;
-        Ok(GitCli { program })
+            .ok_or(GitError::NoGit)
+    }
+
+    pub fn find() -> Result<GitCli, GitError> {
+        Ok(GitCli {
+            program: Self::locate()?,
+        })
+    }
+
+    pub(crate) fn clone_https(url: &str, target: &str, limit: Duration) -> Result<(), Failed> {
+        let program = Self::locate().map_err(|why| Failed::Said(why.to_string()))?;
+        let args = signed(&["clone", "--quiet", "--no-checkout", url, target]);
+        let mut command = Command::new(program);
+        command.args(&args).env("GIT_TERMINAL_PROMPT", "0");
+        let target_path = Path::new(target);
+        if let Some(parent) = target_path
+            .parent()
+            .filter(|parent| target_path.is_absolute() && parent.is_dir())
+        {
+            command.current_dir(parent);
+        }
+        for name in CLEAR_ENV {
+            command.env_remove(name);
+        }
+        prw_core::process::run(command, "git", limit).map(drop)
     }
 
     fn command(&self, dir: &Path, args: &[&str]) -> Command {
@@ -114,6 +139,16 @@ impl GitCli {
                 .trim()
                 .to_string(),
         ))
+    }
+
+    fn run_signed(&self, dir: &Path, args: &[&str]) -> Result<String, Failed> {
+        let owned = signed(args);
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+        self.run(dir, &refs)
+    }
+
+    fn done_signed(&self, dir: &Path, args: &[&str]) -> Result<(), Failed> {
+        self.run_signed(dir, args).map(drop)
     }
 
     fn ask(&self, dir: &Path, args: &[&str]) -> Option<String> {
@@ -519,22 +554,26 @@ impl Git for GitCli {
     fn push_leased(&self, dir: &Path, branch: &str, read: &CommitSha) -> Result<(), Failed> {
         let target = format!("HEAD:refs/heads/{branch}");
         let lease = format!("--force-with-lease=refs/heads/{branch}:{read}");
-        self.done(dir, &["push", "--quiet", &lease, "origin", &target])
+        self.done_signed(dir, &["push", "--quiet", &lease, "origin", &target])
     }
 
     fn remote_head(&self, dir: &Path, branch: &str) -> Result<Option<CommitSha>, Failed> {
         let remote = format!("refs/heads/{branch}");
-        let listed = self.run(dir, &["ls-remote", "origin", &remote])?;
+        let listed = self.run_signed(dir, &["ls-remote", "origin", &remote])?;
         listed.split_whitespace().next().map(parse_sha).transpose()
     }
 
     fn fetch(&self, dir: &Path, refs: &[String]) -> Result<(), Failed> {
-        self.done(dir, &fetch_args(refs))
+        let args: Vec<&str> = ["fetch", "--quiet", "origin"]
+            .into_iter()
+            .chain(refs.iter().map(String::as_str))
+            .collect();
+        self.done_signed(dir, &args)
     }
 
     fn fetch_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let remote = format!("refs/heads/{branch}");
-        self.done(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
+        self.done_signed(dir, &["fetch", "--quiet", "--no-tags", "origin", &remote])
     }
 
     fn reset_keep(&self, dir: &Path, sha: &CommitSha) -> bool {
@@ -704,12 +743,6 @@ impl Git for GitCli {
         self.run(dir, &["config", "remote.origin.url"]).ok()
     }
 
-    fn fetch_with_gh(&self, dir: &Path, refs: &[String], host: &str) -> Result<(), Failed> {
-        let args = with_gh_helper(&fetch_args(refs));
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        self.run_env(dir, &args, &[("GH_HOST", host)]).map(drop)
-    }
-
     fn expanded_url(&self, dir: &Path) -> Option<String> {
         self.run(dir, &["remote", "get-url", "origin"]).ok()
     }
@@ -751,7 +784,7 @@ impl Git for GitCli {
             .into_iter()
             .chain(refs.iter().map(String::as_str))
             .collect();
-        self.done(dir, &args)
+        self.done_signed(dir, &args)
     }
 
     fn titles(
@@ -788,7 +821,7 @@ impl Git for GitCli {
     }
 
     fn origin_symrefs(&self, dir: &Path) -> Result<String, Failed> {
-        self.run(
+        self.run_signed(
             dir,
             &[
                 "ls-remote",
@@ -805,7 +838,7 @@ impl Git for GitCli {
         let spec = format!("+refs/heads/{branch}:refs/remotes/origin/{branch}");
         let mut args = FETCH.to_vec();
         args.extend(["origin", &spec]);
-        self.done(dir, &args)
+        self.done_signed(dir, &args)
     }
 
     fn ls_tree(&self, dir: &Path, tree: &str) -> Result<Vec<(String, bool)>, Failed> {
@@ -860,7 +893,7 @@ impl Git for GitCli {
     }
 
     fn fetch_prune(&self, dir: &Path) -> Result<(), Failed> {
-        self.done(dir, &["fetch", "--quiet", "--prune", "origin"])
+        self.done_signed(dir, &["fetch", "--quiet", "--prune", "origin"])
     }
 
     fn stash_tracked(&self, dir: &Path) -> Result<(), Failed> {
@@ -881,7 +914,7 @@ impl Git for GitCli {
 
     fn push_branch(&self, dir: &Path, branch: &str) -> Result<(), Failed> {
         let target = format!("{branch}:{branch}");
-        self.done(dir, &["push", "--quiet", "-u", "origin", &target])
+        self.done_signed(dir, &["push", "--quiet", "-u", "origin", &target])
     }
 
     fn intent_to_add(&self, dir: &Path) -> Result<Vec<String>, Failed> {

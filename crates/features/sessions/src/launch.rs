@@ -735,11 +735,20 @@ impl<'a> Launcher<'a> {
         path.extend(std::env::split_paths(
             &std::env::var_os("PATH").unwrap_or_default(),
         ));
+        let helper = format!(
+            "!'{}' git-credential",
+            prw.to_string_lossy().replace('\'', "'\\''")
+        );
         let mut env = vec![
             ("PR_WATCH_BACKGROUND".to_string(), id.to_string()),
             ("PRW_STATE_DIR".into(), state_dir.display().to_string()),
             ("PRW_SESSION_KIND".into(), kind.word().to_string()),
             ("GH_BROWSER".into(), "true".into()),
+            ("GIT_CONFIG_COUNT".into(), "2".into()),
+            ("GIT_CONFIG_KEY_0".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_0".into(), String::new()),
+            ("GIT_CONFIG_KEY_1".into(), "credential.helper".into()),
+            ("GIT_CONFIG_VALUE_1".into(), helper),
             (
                 "PATH".into(),
                 std::env::join_paths(path)

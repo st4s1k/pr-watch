@@ -132,7 +132,7 @@ impl<'a> Event<'a> {
     }
 
     pub fn apply(&self, word: &str, input: &str) -> Result<String, Error> {
-        let (state_dir, id) = (self.state_dir, self.id);
+        let id = self.id;
         if ![
             "stop", "approval", "idle", "end", "tool", "status", "prompt", "start", "ask",
         ]
@@ -145,96 +145,158 @@ impl<'a> Event<'a> {
         let unread = |why: &dyn std::fmt::Display| {
             log::action(&format!("{id}: its {word} hook was not read: {why}"));
         };
-        let mut conn = store::open(&state_dir.db()).inspect_err(|why| unread(why))?;
+        let mut conn = store::open(&self.state_dir.db()).inspect_err(|why| unread(why))?;
         let session = Record::get(&conn, &session_id)
             .inspect_err(|why| unread(why))?
             .ok_or_else(|| Error::NoSession(id.into()))?;
         if word == "status" {
-            let shown = StoryLine::of(state_dir).lines(&session.key.to_string());
-            return Ok(if shown.is_empty() {
-                shown
-            } else {
-                shown + "\n"
-            });
+            return Ok(self.status(&session));
         }
-        let provider = session.cli.provider();
         if session.state == "ended" {
-            let story = if word == "prompt" {
-                StoryLine::of(state_dir).block(&session)
-            } else {
-                String::new()
-            };
-            return Ok(provider
-                .hook_reply(&HookReply::Ended {
-                    id,
-                    word,
-                    story: &story,
-                })
-                .unwrap_or_default());
+            return Ok(self.ended_reply(&session, word));
         }
-        let payload = provider.read_hook(&hook);
+        let payload = session.cli.provider().read_hook(&hook);
         let at = clock::now();
-        if word == "start" {
-            Self::clear_asking(&conn, &session_id);
-            if let Some(conv) = payload.conversation_id.as_ref() {
-                Record::set_conversation(&mut conn, &session_id, conv)?;
-            }
-            let started = Change {
-                state: Some(if session.first.is_empty() {
-                    Session::unprompted(session.kind)
-                } else {
-                    Session::Working
-                }),
-                event: "start",
-                heard: true,
-                ..Change::default()
-            };
-            Record::change(&mut conn, &session_id, &started, at)?;
-            let story = StoryLine::of(state_dir).block(&session);
-            return Ok(provider
-                .hook_reply(&HookReply::Start { id, story: &story })
-                .unwrap_or_default());
+        match word {
+            "start" => self.start(&mut conn, &session, &payload, at),
+            "ask" => self.ask(&mut conn, &session, &payload, at),
+            _ => self.turn(&mut conn, &session, word, &hook, &payload, at),
         }
-        if word == "ask" {
-            Self::remember_conversation(&mut conn, &session, &payload)?;
-            let ask_id = payload
-                .tool_call_id
-                .as_deref()
-                .map_or_else(|| format!("ask-{at}"), String::from);
-            let args = payload.tool_input.as_ref().unwrap_or(&Value::Null);
-            let note = json!({"id": ask_id, "args": args});
-            keep::Keep::on(&conn).note_put(ASKING, id, &note.to_string())?;
-            return Ok(provider
-                .hook_reply(&HookReply::Ask { id })
-                .unwrap_or_default());
+    }
+
+    fn status(&self, session: &Record) -> String {
+        let shown = StoryLine::of(self.state_dir).lines(&session.key.to_string());
+        if shown.is_empty() {
+            shown
+        } else {
+            shown + "\n"
         }
-        if word == "stop" && payload.stop_incomplete {
-            return Ok(provider
-                .hook_reply(&HookReply::Ok { id, word })
-                .unwrap_or_default());
+    }
+
+    fn ended_reply(&self, session: &Record, word: &str) -> String {
+        let story = if word == "prompt" {
+            StoryLine::of(self.state_dir).block(session)
+        } else {
+            String::new()
+        };
+        session
+            .cli
+            .provider()
+            .hook_reply(&HookReply::Ended {
+                id: self.id,
+                word,
+                story: &story,
+            })
+            .unwrap_or_default()
+    }
+
+    fn start(
+        &self,
+        conn: &mut store::Connection,
+        session: &Record,
+        payload: &HookPayload,
+        at: i64,
+    ) -> Result<String, Error> {
+        Self::clear_asking(conn, &session.id);
+        if let Some(conv) = payload.conversation_id.as_ref() {
+            Record::set_conversation(conn, &session.id, conv)?;
         }
-        if word == "stop" {
-            let owed = if Transcript::owed(&session, &payload).is_empty() {
-                unanswered::Unanswered::new(&conn, &session, &payload)
-                    .owed()
-                    .map(Error::SayInChat)
+        let started = Change {
+            state: Some(if session.first.is_empty() {
+                Session::unprompted(session.kind)
             } else {
-                Some(Error::SayFirst)
-            };
-            if let Some(why) = owed {
-                let reason = why.to_string();
-                return match provider.hook_reply(&HookReply::StopOwed { reason: &reason }) {
-                    Some(reply) => Ok(reply),
-                    None => Err(why),
-                };
+                Session::Working
+            }),
+            event: "start",
+            heard: true,
+            ..Change::default()
+        };
+        Record::change(conn, &session.id, &started, at)?;
+        let story = StoryLine::of(self.state_dir).block(session);
+        Ok(session
+            .cli
+            .provider()
+            .hook_reply(&HookReply::Start {
+                id: self.id,
+                story: &story,
+            })
+            .unwrap_or_default())
+    }
+
+    fn ask(
+        &self,
+        conn: &mut store::Connection,
+        session: &Record,
+        payload: &HookPayload,
+        at: i64,
+    ) -> Result<String, Error> {
+        Self::remember_conversation(conn, session, payload)?;
+        let ask_id = payload
+            .tool_call_id
+            .as_deref()
+            .map_or_else(|| format!("ask-{at}"), String::from);
+        let args = payload.tool_input.as_ref().unwrap_or(&Value::Null);
+        let note = json!({"id": ask_id, "args": args});
+        keep::Keep::on(conn).note_put(ASKING, self.id, &note.to_string())?;
+        Ok(session
+            .cli
+            .provider()
+            .hook_reply(&HookReply::Ask { id: self.id })
+            .unwrap_or_default())
+    }
+
+    fn stop_owed(
+        conn: &store::Connection,
+        session: &Record,
+        payload: &HookPayload,
+    ) -> Option<Result<String, Error>> {
+        let owed = if Transcript::owed(session, payload).is_empty() {
+            unanswered::Unanswered::new(conn, session, payload)
+                .owed()
+                .map(Error::SayInChat)
+        } else {
+            Some(Error::SayFirst)
+        }?;
+        let reason = owed.to_string();
+        Some(
+            match session
+                .cli
+                .provider()
+                .hook_reply(&HookReply::StopOwed { reason: &reason })
+            {
+                Some(reply) => Ok(reply),
+                None => Err(owed),
+            },
+        )
+    }
+
+    fn turn(
+        &self,
+        conn: &mut store::Connection,
+        session: &Record,
+        word: &str,
+        hook: &Value,
+        payload: &HookPayload,
+        at: i64,
+    ) -> Result<String, Error> {
+        let (id, state_dir) = (self.id, self.state_dir);
+        let provider = session.cli.provider();
+        if word == "stop" {
+            if payload.stop_incomplete {
+                return Ok(provider
+                    .hook_reply(&HookReply::Ok { id, word })
+                    .unwrap_or_default());
+            }
+            if let Some(reply) = Self::stop_owed(conn, session, payload) {
+                return reply;
             }
         }
-        Self::remember_conversation(&mut conn, &session, &payload)?;
+        Self::remember_conversation(conn, session, payload)?;
         let tool_name = payload.tool_name.as_deref().unwrap_or("");
         if matches!(word, "prompt" | "stop" | "end")
             || (word == "tool" && matches!(tool_name, "ask_question" | "AskUserQuestion"))
         {
-            Self::clear_asking(&conn, &session_id);
+            Self::clear_asking(conn, &session.id);
         }
         let base = || Change {
             event: word,
@@ -242,10 +304,10 @@ impl<'a> Event<'a> {
             ..Change::default()
         };
         let answer = matches!(word, "idle" | "stop")
-            .then(|| Self::answer(&session, &payload))
+            .then(|| Self::answer(session, payload))
             .flatten();
         let said = answer.as_deref().map(Self::one_line);
-        let line = Self::tool_line(&payload);
+        let line = Self::tool_line(payload);
         let change = match word {
             "prompt" => Change {
                 state: Some(Session::Working),
@@ -271,31 +333,30 @@ impl<'a> Event<'a> {
                 ..base()
             },
             _ => {
-                self.ended(&mut conn, &session, at)?;
+                self.ended(conn, session, at)?;
                 return Ok(provider
                     .hook_reply(&HookReply::Ok { id, word: "end" })
                     .unwrap_or_default());
             }
         };
-        Record::change(&mut conn, &session_id, &change, at)?;
+        Record::change(conn, &session.id, &change, at)?;
         if word == "idle" || word == "stop" {
-            NetStop::of(&conn, id).turn_ended(answer.as_deref())?;
+            NetStop::of(conn, id).turn_ended(answer.as_deref())?;
             if session.kind == Kind::Fix {
-                OwnStop::of(&conn, id).turn_ended(Self::last_call(&session, &payload).as_ref())?;
+                OwnStop::of(conn, id).turn_ended(Self::last_call(session, payload).as_ref())?;
             }
         }
         if word == "prompt" {
-            let story = StoryLine::of(state_dir).block(&session);
+            let story = StoryLine::of(state_dir).block(session);
             return Ok(provider
                 .hook_reply(&HookReply::Prompt { story: &story })
                 .unwrap_or_default());
         }
         if word == "tool" {
-            Done::keep(&mut conn, id, session.kind, &hook, at)?;
+            Done::keep(conn, id, session.kind, hook, at)?;
         }
-        if word == "stop" && session.done_since(&conn)? {
-            End::of(state_dir, self.sessions, self.programs, self.jira)
-                .close(&mut conn, &session)?;
+        if word == "stop" && session.done_since(conn)? {
+            End::of(state_dir, self.sessions, self.programs, self.jira).close(conn, session)?;
         }
         Ok(provider
             .hook_reply(&HookReply::Ok { id, word })

@@ -11,6 +11,7 @@ pub trait LandRun {
     fn session(&self, task: &str, label: &str, item: &str, retry: bool) -> End;
     fn read(&self, path: &str) -> String;
     fn page_tests(&self) -> Vec<String>;
+    fn drop_ignored(&self);
     fn check(&self, log: &str) -> bool;
     fn hold(&self);
     fn let_go(&self);

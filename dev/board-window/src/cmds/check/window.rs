@@ -1,3 +1,4 @@
+use super::fmt::FmtTests;
 use super::lints::LintTests;
 use super::ticketboard::TicketboardTests;
 use super::Check;
@@ -74,6 +75,7 @@ impl WindowTests {
             cmd
         };
         let mut quick: Vec<Step> = vec![
+            Box::new(|| FmtTests::run(tools, tmp)),
             Box::new(|| LintTests::run(tools, tmp)),
             Box::new(|| {
                 let mut rules = guard(&[

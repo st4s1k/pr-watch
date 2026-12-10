@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: reference
   originSessionId: c0dd0b61-89a5-42ad-b631-a524003511d3
-  modified: 2026-12-07T03:02:09.093Z
+  modified: 2026-12-10T09:58:06.493Z
 ---
 
 ## Terminals
@@ -51,7 +51,8 @@ Suggest /clear when a session grows big, after saving the open topic to `~/.pr-w
 
 ## Queue by hand
 
-- Unpark: `./dev/board-window/target/release/prw-dev run queuedir unpark <lane> <id>`, as the devboard does. Take a queue command's form from `dev/board-window/src/lane.rs`, not a note (2026-11-05 8 failed calls).
+- Unpark: `./dev/board-window/target/release/prw-dev run unpark <lane> "<title>" [item file]`, as the devboard does (`LaneCmd::unpark_command`, lanecmd.rs; tools: title only). Take a queue command's form from `dev/board-window/src/lanecmd.rs`, not a note (2026-11-05 8 failed calls).
+- Before unparking a kept build: `git merge-tree --write-tree --name-only origin/main <parked sha>` (no --merge-base: git finds the fork point; `git log $(git merge-base <sha> origin/main)..<sha>` lists what lands). Clash → rebase it by hand first (build agent, `git update-ref` w/ old value), then unpark; else the lane builds the whole item again from its plan (2026-12-10 usage-card: unparked, caught, parked again; I guessed part 3 as the base, briefed "2 test files", part 3 code clashed too).
 - Unparked item resumes its parked build `refs/parked/<slug>` when it replays onto main + the item's words are unchanged; else lane builds again from the plan (`resume_parked`, `dev/board-window/src/loops/buildrun.rs`, checked 2026-12-07). So a park on a failing check is unparked (lane runs a fix session on the kept build). Never edit a parked item's words before unpark (drops the build).
 - Picture "no" on a parked tools item: never unpark (tools unpark lands the parked build as is, `resume_parked` tools.rs:352), never edit its words (drops the build). Build agent commits the fix on top of `refs/parked/<slug>`, then `git update-ref refs/parked/<slug> <new> <old>`; on the yes, unpark lands it (2026-12-10 usage-card, 61eb461c79).
 - Tools item parked "clashes with main, rebase it by hand" → landed by hand, never unparked (build doesn't replay → lane builds from nothing): rebase in worktree, run its tests, push main, `queuedir remove tools <id> "Shipped by hand as <sha>"` (2026-11-08 usage-stack). A parked item is landed at once in any mode, never "raise in the morning" (2026-11-14 08:14 night mode tools park sat 90 min). By-hand landing of a parted item removes only parts shipped or re-queues the rest the same minute (47d2cf7e8 shipped part 1 of 2, `queuedir remove` dropped part 2, 2026-11-15 01:48).

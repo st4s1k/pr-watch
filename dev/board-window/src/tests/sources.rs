@@ -410,7 +410,7 @@ fn the_source_in_use_is_the_one_that_runs_when_the_claude_week_is_full() {
 #[test]
 fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
     let mut s = order_with_gemini();
-    s.held.gate = true;
+    s.held.pools = vec![Step::Subscription];
     assert_eq!(Sources::in_use(&s), GEMINI);
     assert!(
         !Sources::off_subscription(&s, "bugs"),
@@ -422,4 +422,31 @@ fn the_source_in_use_is_the_one_that_runs_when_the_gate_has_no_room() {
         Step::Subscription,
         "no other step: it waits on the subscription"
     );
+}
+
+#[test]
+fn a_pool_over_its_line_is_not_the_source_in_use() {
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let mut s = Settings {
+        antigravity_on: true,
+        ..Settings::default()
+    };
+    with_orders(&mut s, &[agy_claude, GEMINI, Step::Subscription]);
+    assert_eq!(Sources::in_use(&s), agy_claude);
+    s.held.pools = vec![agy_claude];
+    assert_eq!(Sources::in_use(&s), GEMINI);
+}
+
+#[test]
+fn a_gate_wait_names_the_step_it_waits_on_never_the_api() {
+    let mut s = Settings {
+        api_credit: true,
+        ..Settings::default()
+    };
+    with_orders(&mut s, &[Step::Subscription, Step::Api]);
+    s.held.pools = vec![Step::Subscription];
+    assert_eq!(Sources::in_use(&s), Step::Subscription);
+    s.held.pools.clear();
+    s.held.week_full = true;
+    assert_eq!(Sources::in_use(&s), Step::Api);
 }

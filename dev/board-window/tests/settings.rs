@@ -843,3 +843,24 @@ fn the_runs_on_column_says_this_machine_not_mac() {
     let (texts, _) = texts_and_dots(&h);
     assert!(!texts.iter().any(|t| t.words == "Mac"), "no Mac face");
 }
+
+#[test]
+fn held_pools_are_read_while_they_last() {
+    let t = Tools::new("held-pools");
+    let at = |hours: i64| {
+        (jiff::Zoned::now() + jiff::SignedDuration::from_hours(hours))
+            .strftime("%Y-%m-%dT%H:%M:%S")
+            .to_string()
+    };
+    let held = |look: i64| json!({"since": at(-2), "week_reset": at(48), "goes_on": at(5), "next_look": at(look)});
+    assert!(read_in(&t).held.pools.is_empty(), "no file");
+    t.file(
+        "state/gate-pools.json",
+        &json!({
+            "antigravity-claude-subscription": held(-1),
+            "antigravity-gemini-subscription": json!({"since": at(-6), "week_reset": at(48), "goes_on": at(-1), "next_look": at(-1)}),
+        })
+        .to_string(),
+    );
+    assert_eq!(read_in(&t).held.pools, vec![CLAUDE_SUB]);
+}

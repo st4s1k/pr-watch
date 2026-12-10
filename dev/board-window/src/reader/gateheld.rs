@@ -40,6 +40,15 @@ impl GateHeld {
         }))
     }
 
+    pub fn lasts(v: &Value, now: &Zoned) -> bool {
+        let Ok(held) = serde_json::from_value::<GateHeld>(v.clone()) else {
+            return false;
+        };
+        let at = now.timestamp().as_second();
+        iso(&held.week_reset).is_some_and(|reset| reset.as_second() > at)
+            && iso(&held.goes_on).is_none_or(|back| back.as_second() > at)
+    }
+
     pub fn pause(v: &Value, now: &Zoned) -> Option<GatePause> {
         let held: GateHeld = serde_json::from_value(v.clone()).ok()?;
         let at = now.timestamp().as_second();

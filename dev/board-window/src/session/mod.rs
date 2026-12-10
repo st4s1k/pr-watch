@@ -46,7 +46,7 @@ use crate::reader::settings::{Source, JOBS, JOB_SETTINGS};
 use crate::reader::sources::{Pool, Step};
 use crate::reader::when::When;
 use agy::{Agy, AGY_GOES_ON};
-use chain::{Chain, ChainSources};
+use chain::{Chain, ChainSources, Take, WalkRule};
 use clock::Clock;
 use cloud::{Cloud, CloudEnd, BLOCKER};
 use config::SessionConfig;
@@ -884,9 +884,23 @@ impl<'a> Session<'a> {
         let open = if step.is_agy_signin() {
             self.pool_open(step, idx, quota)
         } else {
-            self.can_take(steps, step, walk, quota.gated)
+            self.sources.ready(&step)
         };
-        open && (!step.paced() || self.has_room(steps, tried, step, walk, quota))
+        if !open {
+            return false;
+        }
+        let rule = self.rule(walk);
+        let gated = quota.gated;
+        match rule.take(steps, step, gated, || {
+            self.room_of(steps, tried, rule, quota)
+        }) {
+            Take::Yes => true,
+            Take::Skip => false,
+            Take::Gated => {
+                quota.gated = true;
+                false
+            }
+        }
     }
 
     fn pool_open(&self, step: Step, idx: usize, quota: &mut QuotaPick) -> bool {
@@ -911,32 +925,21 @@ impl<'a> Session<'a> {
         true
     }
 
-    fn has_fallback(steps: &[Step]) -> bool {
-        Chain::has_fallback(steps)
-    }
-
-    fn skip_subscription_for_week(&self, steps: &[Step], walk: Walk) -> bool {
-        self.sources.week_full() && (walk.job_waits || Self::has_fallback(steps))
-    }
-
-    fn can_take(&self, steps: &[Step], step: Step, walk: Walk, gated: bool) -> bool {
-        match step {
-            Step::Subscription => !self.skip_subscription_for_week(steps, walk),
-            Step::Api | Step::Agy(..) => self.sources.ready(&step) && !gated,
+    fn rule(&self, walk: Walk) -> WalkRule {
+        WalkRule {
+            week_full: self.sources.week_full(),
+            job_waits: walk.job_waits,
+            urgent: walk.urgent,
         }
     }
 
-    fn has_room(
+    fn room_of(
         &self,
         steps: &[Step],
         tried: &[bool],
-        step: Step,
-        walk: Walk,
+        rule: WalkRule,
         quota: &mut QuotaPick,
-    ) -> bool {
-        if walk.urgent || !Self::has_fallback(steps) {
-            return true;
-        }
+    ) -> Option<Step> {
         if !quota.asked {
             let pools: Vec<Step> = steps
                 .iter()
@@ -945,25 +948,20 @@ impl<'a> Session<'a> {
                     !**was_tried
                         && s.paced()
                         && self.sources.ready(s)
-                        && (**s != Step::Subscription
-                            || !self.skip_subscription_for_week(steps, walk))
+                        && (**s != Step::Subscription || !rule.skips_subscription(steps))
                 })
                 .map(|(s, _)| *s)
                 .collect();
             quota.room = self.sources.room_on(&pools);
             quota.asked = true;
         }
-        if quota.room == Some(step) {
-            return true;
-        }
-        quota.gated = true;
-        false
+        quota.room
     }
 
     fn no_source_yet(&self, steps: &[Step], walk: Walk, quota: &QuotaPick) -> bool {
         (walk.held_pick() && !steps.iter().any(|s| self.sources.ready(s)))
             || quota.gated
-            || self.skip_subscription_for_week(steps, walk)
+            || self.rule(walk).skips_subscription(steps)
     }
 
     fn held_wait_line(

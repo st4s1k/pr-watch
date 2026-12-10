@@ -3,6 +3,7 @@ use super::models::{self, ModelRow};
 use super::sources::{default_equal, through_equal, EqualPair, Orders, Pool, Step, Way, NEON};
 use super::{record, Kept};
 use crate::cmds::files::{object, pretty, put_beside, with_lock};
+use crate::session::chain::{Chain, ChainSources, Take, WalkRule};
 use crate::session::pool::KeyRest;
 use crate::session::Settings as SessionSettings;
 use crate::Error;
@@ -543,7 +544,7 @@ pub struct Settings {
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct Held {
     pub week_full: bool,
-    pub gate: bool,
+    pub pools: Vec<Step>,
 }
 
 impl Default for Settings {
@@ -1079,9 +1080,18 @@ fn week_full(kept: &mut Kept, state: &Path) -> bool {
         .is_some_and(|line| line.week_used.unwrap_or(line.week) >= 100.0)
 }
 
-fn gate_held(kept: &mut Kept, state: &Path) -> bool {
-    kept.json(&state.join("gate-held.json"))
-        .is_some_and(|held| super::gateheld::GateHeld::pause(&held, &jiff::Zoned::now()).is_some())
+fn gate_pools(kept: &mut Kept, state: &Path) -> Vec<Step> {
+    let now = jiff::Zoned::now();
+    kept.json(&state.join("gate-pools.json"))
+        .and_then(|v| v.as_object().cloned())
+        .map(|pools| {
+            pools
+                .iter()
+                .filter(|(_, held)| super::gateheld::GateHeld::lasts(held, &now))
+                .filter_map(|(word, _)| Step::parse(word))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Settings {
@@ -1110,7 +1120,7 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         quota: super::quota::read(kept, state),
         held: Held {
             week_full: week_full(kept, state),
-            gate: gate_held(kept, state),
+            pools: gate_pools(kept, state),
         },
     }
 }
@@ -1201,23 +1211,13 @@ impl Settings {
             api: self.api_credit,
             agy: self.antigravity_on,
         };
-        let src = crate::session::chain::ChainSources {
+        let src = ChainSources {
             order: self.orders.of(stage),
             cat: &self.agy,
             cells,
             keys: self.agy.keys,
         };
-        crate::session::chain::Chain::of(&src, pick, masters, base, label)
-    }
-
-    fn step_runs(&self, steps: &[Step], step: Step, now: jiff::Timestamp) -> bool {
-        self.step_ready(step, now)
-            && !(step == Step::Subscription
-                && crate::session::chain::Chain::subscription_skipped(
-                    steps,
-                    self.held.week_full,
-                    self.held.gate,
-                ))
+        Chain::of(&src, pick, masters, base, label)
     }
 
     fn step_ready(&self, step: Step, now: jiff::Timestamp) -> bool {
@@ -1249,14 +1249,52 @@ impl Settings {
         self.first_of(&self.chain_of(pick, stage, base, cells, label), now, true)
     }
 
-    fn first_of(&self, steps: &[Step], now: jiff::Timestamp, walk: bool) -> (Step, bool) {
-        let picked = crate::session::chain::Chain::first_ready(steps, |step| {
-            if walk {
-                self.step_runs(steps, *step, now)
-            } else {
-                self.step_ready(*step, now)
+    fn week_skipped(&self, steps: &[Step], step: Step) -> bool {
+        step == Step::Subscription && self.walk_rule().skips_subscription(steps)
+    }
+
+    fn walk_rule(&self) -> WalkRule {
+        WalkRule {
+            week_full: self.held.week_full,
+            ..WalkRule::default()
+        }
+    }
+
+    fn walk_first(&self, steps: &[Step], now: jiff::Timestamp) -> Option<Step> {
+        let rule = self.walk_rule();
+        let room = || {
+            steps.iter().copied().find(|s| {
+                s.paced()
+                    && self.step_ready(*s, now)
+                    && !self.week_skipped(steps, *s)
+                    && !self.held.pools.contains(s)
+            })
+        };
+        let mut gated = false;
+        for &step in steps {
+            if !self.step_ready(step, now) {
+                continue;
             }
-        })
+            match rule.take(steps, step, gated, room) {
+                Take::Yes => return Some(step),
+                Take::Skip => {}
+                Take::Gated => gated = true,
+            }
+        }
+        None
+    }
+
+    fn first_of(&self, steps: &[Step], now: jiff::Timestamp, walk: bool) -> (Step, bool) {
+        let ready = |step: &Step| self.step_ready(*step, now);
+        let picked = if walk {
+            self.walk_first(steps, now).or_else(|| {
+                Chain::first_ready(steps, |step| {
+                    ready(step) && !self.week_skipped(steps, *step)
+                })
+            })
+        } else {
+            Chain::first_ready(steps, ready)
+        }
         .unwrap_or(Step::Subscription);
         let has_fallback = steps
             .iter()
@@ -1281,9 +1319,9 @@ impl Settings {
                 .unwrap_or_default()
         };
         let stage_key = if is_job {
-            crate::session::chain::Chain::stage(key)
+            Chain::stage(key)
         } else {
-            crate::session::chain::Chain::stage(stage)
+            Chain::stage(stage)
         };
         let label = if is_job { key } else { stage };
         let (base, cells) = if is_job {

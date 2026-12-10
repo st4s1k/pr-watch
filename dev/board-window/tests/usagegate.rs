@@ -818,6 +818,35 @@ fn a_pool_with_room_opens_the_ask_and_says_its_word() {
 }
 
 #[test]
+fn a_pool_ask_records_the_pools_it_holds() {
+    let c = Case::new("gate-pool-records");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    c.reading(55.0, reset, Value::Null);
+    quota(
+        &c,
+        &[
+            week("Claude Opus", 70, reset),
+            week("Gemini 4 Neon", 20, reset),
+        ],
+    );
+    let all = [CLAUDE_POOL, GEMINI_POOL, "subscription"].join(",");
+    assert_eq!(c.gate(&["--pool", &all]), (0, GEMINI_POOL.to_string()));
+    let pools = c.read("state", "gate-pools.json");
+    assert!(pools.get(CLAUDE_POOL).is_some(), "{pools}");
+    assert!(pools.get(GEMINI_POOL).is_none(), "{pools}");
+    quota(
+        &c,
+        &[
+            week("Claude Opus", 20, reset),
+            week("Gemini 4 Neon", 20, reset),
+        ],
+    );
+    assert_eq!(c.gate(&["--pool", &all]), (0, CLAUDE_POOL.to_string()));
+    assert!(!c.at("state", "gate-pools.json").exists());
+}
+
+#[test]
 fn no_pool_flag_answers_the_claude_week() {
     let c = Case::new("gate-no-pool");
     let reset = now() + 7 * DAY / 2;
@@ -899,4 +928,36 @@ fn workdays_on_a_pool_keep_a_share_for_each_workday_left() {
     has(&words, "work days left, ");
     quota(&c, &[week("Gemini 4 Neon", 1, reset)]);
     assert_eq!(c.gate(&["--pool", GEMINI_POOL]).0, 0);
+}
+
+#[test]
+fn a_second_ask_on_another_pool_list_keeps_the_first_ones_hold() {
+    let c = Case::new("gate-pool-keeps");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0}));
+    c.reading(20.0, reset, Value::Null);
+    quota(
+        &c,
+        &[
+            week("Claude Opus", 70, reset),
+            week("Gemini 4 Neon", 20, reset),
+        ],
+    );
+    let all = [CLAUDE_POOL, GEMINI_POOL, "subscription"].join(",");
+    assert_eq!(c.gate(&["--pool", &all]), (0, GEMINI_POOL.to_string()));
+    assert_eq!(c.gate(&[]), (0, String::new()));
+    let pools = c.read("state", "gate-pools.json");
+    assert!(pools.get(CLAUDE_POOL).is_some(), "{pools}");
+}
+
+#[test]
+fn a_claude_wait_caused_by_the_builds_cost_is_recorded() {
+    let c = Case::new("gate-pool-cost");
+    let reset = now() + 7 * DAY / 2;
+    c.write("state", "gate.json", &json!({"points": 0, "resume": false}));
+    c.reading(49.7, reset, Value::Null);
+    let (code, _) = c.gate(&["--cost", "0.2", "--running", "0.2"]);
+    assert_eq!(code, 2);
+    let pools = c.read("state", "gate-pools.json");
+    assert!(pools.get("subscription").is_some(), "{pools}");
 }

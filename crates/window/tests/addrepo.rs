@@ -225,10 +225,6 @@ impl Prw for Fake {
         mpsc::channel().1
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
     fn check_access(&self) -> Receiver<Result<Access, String>> {
         mpsc::channel().1
     }
@@ -731,10 +727,6 @@ impl Prw for Whole {
     }
 
     fn set_setting(&self, _key: String, _value: String) -> Receiver<Result<String, String>> {
-        mpsc::channel().1
-    }
-
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
         mpsc::channel().1
     }
 

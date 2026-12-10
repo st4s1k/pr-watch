@@ -69,7 +69,7 @@ impl Gh {
         }
     }
 
-    fn endpoint(path: &str) -> &str {
+    pub(crate) fn endpoint(path: &str) -> &str {
         let path = path.split('?').next().unwrap_or_default().trim_matches('/');
         let parts: Vec<&str> = path.split('/').collect();
         let first = parts.first().copied().unwrap_or_default();

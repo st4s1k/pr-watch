@@ -1,5 +1,6 @@
 use crate::prw::Prw;
 use crate::settings::Section;
+use crate::tokenrow::{GithubTokens, TokenRow};
 use eframe::egui::{Frame, OpenUrl, RichText, ScrollArea, Ui};
 use prw_ui::{theme, widgets};
 use serde::Deserialize;
@@ -33,8 +34,8 @@ pub struct MissingRow {
     pub button: String,
     pub link: String,
     pub after: String,
-    pub sign_in: String,
-    pub command: String,
+    pub token: String,
+    pub token_page: String,
     pub choices: Vec<Choice>,
 }
 
@@ -43,14 +44,12 @@ pub enum Go {
     Settings(Section),
     AddRepo,
     PickProvider(String),
-    SignIn(String),
+    SaveToken { host: String, token: String },
 }
 
 impl MissingRow {
     pub fn go(&self) -> Option<Go> {
-        if !self.sign_in.is_empty() {
-            Some(Go::SignIn(self.sign_in.clone()))
-        } else if self.key == "login" || self.key.starts_with("login:") {
+        if self.key == "login" || self.key.starts_with("login:") {
             Some(Go::Settings(Section::Github))
         } else if self.key == "jira" {
             Some(Go::Settings(Section::Jira))
@@ -135,10 +134,11 @@ impl WelcomeState {
 
 pub struct WelcomePane<'a> {
     pub state: &'a WelcomeState,
+    pub tokens: &'a mut GithubTokens,
 }
 
 impl WelcomePane<'_> {
-    pub fn ui(&self, ui: &mut Ui) -> Option<Go> {
+    pub fn ui(&mut self, ui: &mut Ui) -> Option<Go> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         let mut pressed = None;
@@ -170,7 +170,7 @@ impl WelcomePane<'_> {
                         ui.label(RichText::new("Each row says what to do.").color(t.muted));
                         for row in &answer.rows {
                             ui.add_space(theme::KIT_SECTION_GAP);
-                            if let Some(go) = Self::row(ui, row) {
+                            if let Some(go) = Self::row(ui, row, self.tokens) {
                                 pressed = Some(go);
                             }
                         }
@@ -179,7 +179,7 @@ impl WelcomePane<'_> {
         pressed
     }
 
-    fn row(ui: &mut Ui, row: &MissingRow) -> Option<Go> {
+    fn row(ui: &mut Ui, row: &MissingRow, tokens: &mut GithubTokens) -> Option<Go> {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         ui.label(
@@ -192,6 +192,15 @@ impl WelcomePane<'_> {
         if !row.after.is_empty() {
             ui.label(RichText::new(&row.after).color(t.muted));
             return None;
+        }
+        if !row.token.is_empty() {
+            return TokenRow {
+                host: &row.token,
+                page: &row.token_page,
+                tokens,
+            }
+            .ui(ui)
+            .map(|(host, token)| Go::SaveToken { host, token });
         }
         if !row.choices.is_empty() {
             let mut picked = None;
@@ -215,12 +224,6 @@ impl WelcomePane<'_> {
             }
             None
         };
-        if !row.command.is_empty() {
-            ui.add_space(theme::ROW_GAP);
-            ui.label(
-                RichText::new(format!("Or run {} in a terminal.", row.command)).color(t.muted),
-            );
-        }
         pressed
     }
 }

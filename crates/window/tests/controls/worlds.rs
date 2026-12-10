@@ -156,16 +156,6 @@ impl Worlds {
         fixed
     }
 
-    pub fn github_signed_out() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
-            .expect("valid accounts world fixture");
-        accounts.github.hosts[0].signed_in = String::new();
-        accounts.github.hosts[0].why = "gh is not signed in".into();
-        let mut fixed = Self::prs();
-        fixed.accounts = Some(accounts);
-        fixed
-    }
-
     pub fn both_providers() -> Fixed {
         let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
             .expect("valid accounts world fixture");
@@ -250,22 +240,6 @@ impl Worlds {
         fixed
     }
 
-    pub fn github_device_code() -> Fixed {
-        let mut accounts = Accounts::parse(include_str!("../worlds/settings.json"))
-            .expect("valid accounts world fixture");
-        accounts.github.hosts[0].signed_in = String::new();
-        accounts.github.hosts[0].why = "gh is not signed in".into();
-        accounts.github.hosts[0].sign_in = Some(SignIn {
-            target: "gh:github.com".into(),
-            code: "4F2A-91BC".into(),
-            link: "https://github.com/login/device".into(),
-            ..Default::default()
-        });
-        let mut fixed = Self::prs();
-        fixed.accounts = Some(accounts);
-        fixed
-    }
-
     pub fn appearance() -> Fixed {
         let mut fixed = Self::prs();
         fixed.look = Some(Appearance::default());
@@ -324,16 +298,15 @@ impl Worlds {
         fixed
     }
 
-    pub fn welcome_sign_in() -> Fixed {
+    pub fn welcome_github_token() -> Fixed {
         let mut fixed = Self::prs();
         fixed.welcome = Some(prw_window::welcome::Welcome {
             rows: vec![prw_window::welcome::MissingRow {
                 key: "login".into(),
                 title: "GitHub: not signed in".into(),
-                say: "Sign in so PR Watch can read your PRs.".into(),
-                button: "Sign in…".into(),
-                sign_in: "gh:github.com".into(),
-                command: "gh auth login --hostname github.com".into(),
+                say: "Paste a token so PR Watch can read your PRs.".into(),
+                token: "github.com".into(),
+                token_page: "https://github.com/settings/tokens/new".into(),
                 ..Default::default()
             }],
         });

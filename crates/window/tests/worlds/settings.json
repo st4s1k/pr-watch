@@ -6,7 +6,7 @@
         "signedIn": "me",
         "answered": true,
         "why": "",
-        "signIn": null
+        "tokenPage": "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20Mac"
       }
     ]
   },

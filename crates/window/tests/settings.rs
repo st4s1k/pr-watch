@@ -9,7 +9,7 @@ use prw_window::fields::Fields;
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
 use prw_window::prw::{CardAction, Prw, Told};
-use prw_window::settings::{Section, SIGN_IN_EVERY};
+use prw_window::settings::Section;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -44,7 +44,6 @@ struct Fake {
     sets: Sets,
     set_pending: Mutex<VecDeque<Receiver<Result<String, String>>>>,
     set_reply: Mutex<Result<String, String>>,
-    sign_ins: Arc<AtomicUsize>,
     target_sign_ins: Arc<Mutex<Vec<String>>>,
     sign_in_codes: Arc<Mutex<Vec<(String, String)>>>,
     sign_in_cancels: Arc<Mutex<Vec<String>>>,
@@ -55,6 +54,8 @@ struct Fake {
     jira_test_reply: Arc<Mutex<Result<String, String>>>,
     jira_saves: Arc<Mutex<Vec<(String, String)>>>,
     jira_save_reply: Mutex<Result<String, String>>,
+    github_saves: Arc<Mutex<Vec<(String, String)>>>,
+    github_save_reply: Mutex<Result<String, String>>,
 }
 
 impl Fake {
@@ -74,7 +75,6 @@ impl Fake {
             sets: Arc::new(Mutex::new(Vec::new())),
             set_pending: Mutex::new(VecDeque::new()),
             set_reply: Mutex::new(Ok("Saved.".into())),
-            sign_ins: Arc::new(AtomicUsize::new(0)),
             target_sign_ins: Arc::new(Mutex::new(Vec::new())),
             sign_in_codes: Arc::new(Mutex::new(Vec::new())),
             sign_in_cancels: Arc::new(Mutex::new(Vec::new())),
@@ -92,6 +92,8 @@ impl Fake {
             jira_save_reply: Mutex::new(Ok(
                 "Saved to ~/.config/jira/credentials, readable only by you.".into(),
             )),
+            github_saves: Arc::new(Mutex::new(Vec::new())),
+            github_save_reply: Mutex::new(Ok("Signed in as octo on github.com".into())),
         }
     }
 }
@@ -242,36 +244,7 @@ impl Prw for Fake {
         receive
     }
 
-    fn sign_in(&self) -> Receiver<Result<String, String>> {
-        self.sign_in_target("gh:github.com".into())
-    }
-
     fn sign_in_target(&self, target: String) -> Receiver<Result<String, String>> {
-        if target == "gh" || target.starts_with("gh:") {
-            self.sign_ins.fetch_add(1, Ordering::SeqCst);
-            self.target_sign_ins.lock().unwrap().push(target.clone());
-            let host = target.strip_prefix("gh:").unwrap_or("github.com");
-            let mut acc = self.accounts_fallback.lock().unwrap();
-            if let Some(row) = acc
-                .github
-                .hosts
-                .iter_mut()
-                .find(|h| h.effective_host() == host)
-            {
-                row.sign_in = Some(SignIn {
-                    target: target.clone(),
-                    code: "8F2A-91C3".into(),
-                    link: format!("https://{host}/login/device"),
-                    done: false,
-                    ok: false,
-                    said: Vec::new(),
-                    ..Default::default()
-                });
-            }
-            let (send, receive) = mpsc::channel();
-            let _ = send.send(Ok(String::new()));
-            return receive;
-        }
         self.target_sign_ins.lock().unwrap().push(target.clone());
         let reply = self.target_sign_in_reply.lock().unwrap().clone();
         if reply.is_ok() && target == "claude" {
@@ -290,6 +263,14 @@ impl Prw for Fake {
                 ..Default::default()
             });
         }
+        let (send, receive) = mpsc::channel();
+        let _ = send.send(reply);
+        receive
+    }
+
+    fn save_github_token(&self, host: String, token: String) -> Receiver<Result<String, String>> {
+        self.github_saves.lock().unwrap().push((host, token));
+        let reply = self.github_save_reply.lock().unwrap().clone();
         let (send, receive) = mpsc::channel();
         let _ = send.send(reply);
         receive
@@ -568,8 +549,8 @@ fn signed_out() -> Accounts {
                 host: "github.com".into(),
                 signed_in: String::new(),
                 answered: true,
-                why: "gh is not logged in".into(),
-                sign_in: None,
+                why: "Not signed in".into(),
+                token_page: "https://github.com/settings/tokens/new?scopes=repo,read:org,workflow&description=Ann%27s%20Mac".into(),
             }],
         },
         jira: JiraAccount::default(),
@@ -582,61 +563,6 @@ fn signed_out() -> Accounts {
             agy: None,
         },
     }
-}
-
-#[test]
-fn a_running_sign_in_asks_for_no_frame_while_its_read_is_open() {
-    let prw = Fake::new(signed_out());
-    let reads = Arc::clone(&prw.accounts_reads);
-    let held_reads = Arc::clone(&prw.accounts_pending);
-    let mut h = harness("sign-in-read-open.json", prw);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    h.get_by_label("Sign in").click();
-    h.run_steps(4);
-    h.get_by_label("8F2A-91C3");
-    let after_start = reads.load(Ordering::SeqCst);
-
-    let (_never_answers, held) = mpsc::channel();
-    held_reads.lock().unwrap().push_back(held);
-    let next_time = h.ctx.input(|i| i.time) + SIGN_IN_EVERY + 0.1;
-    h.input_mut().time = Some(next_time);
-    h.run_steps(3);
-
-    assert_eq!(
-        reads.load(Ordering::SeqCst),
-        after_start + 1,
-        "the sign-in's next read is open"
-    );
-    let now = h.ctx.input(|i| i.time);
-    assert_eq!(h.state().state.settings.next_sign_in_wait(now), None);
-}
-
-#[test]
-fn a_running_sign_in_shows_its_code_and_reads_again() {
-    let prw = Fake::new(signed_out());
-    let reads = Arc::clone(&prw.accounts_reads);
-    let sign_ins = Arc::clone(&prw.sign_ins);
-    let mut h = harness("sign-in.json", prw);
-    h.get_by_label("Settings").click();
-    h.run_steps(4);
-    assert_eq!(reads.load(Ordering::SeqCst), 1);
-
-    h.get_by_label("Sign in").click();
-    h.run_steps(4);
-
-    assert_eq!(sign_ins.load(Ordering::SeqCst), 1);
-    h.get_by_label("8F2A-91C3");
-    h.get_by_label("https://github.com/login/device");
-    let after_start = reads.load(Ordering::SeqCst);
-
-    let next_time = h.ctx.input(|i| i.time) + SIGN_IN_EVERY + 0.1;
-    h.input_mut().time = Some(next_time);
-    h.run_steps(3);
-    assert!(
-        reads.load(Ordering::SeqCst) > after_start,
-        "a running sign-in reads again after 1 s"
-    );
 }
 
 #[test]
@@ -770,15 +696,12 @@ fn a_saved_field_keeps_its_new_value_while_the_follow_up_read_is_in_flight() {
 }
 
 #[test]
-fn check_access_and_sign_in_wait_for_an_in_flight_save() {
+fn check_access_waits_for_an_in_flight_save() {
     let prw = Fake::new(signed_out());
     let (tx_save1, rx_save1) = mpsc::channel();
-    let (tx_save2, rx_save2) = mpsc::channel();
     prw.set_pending.lock().unwrap().push_back(rx_save1);
-    prw.set_pending.lock().unwrap().push_back(rx_save2);
     let sets = Arc::clone(&prw.sets);
     let checks = Arc::clone(&prw.access_checks);
-    let sign_ins = Arc::clone(&prw.sign_ins);
     let mut h = harness("wait-for-save.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -809,33 +732,6 @@ fn check_access_and_sign_in_wait_for_an_in_flight_save() {
         1,
         "Check GitHub access runs once the save finishes"
     );
-
-    h.get_by_role_and_label(egui::Role::Button, "Jira").click();
-    h.run_steps(3);
-    let team = h.get_by_label("Jira team");
-    team.focus();
-    team.type_text("CORE");
-    h.run_steps(2);
-    h.get_by_role_and_label(egui::Role::Button, "GitHub")
-        .click();
-    h.run_steps(3);
-    h.get_by_label("Sign in").click();
-    h.run_steps(3);
-
-    assert_eq!(sets.lock().unwrap().len(), 2);
-    assert_eq!(
-        sign_ins.load(Ordering::SeqCst),
-        0,
-        "Sign in waits while the field save is in flight"
-    );
-
-    tx_save2.send(Ok("Saved.".into())).unwrap();
-    h.run_steps(4);
-    assert_eq!(
-        sign_ins.load(Ordering::SeqCst),
-        1,
-        "Sign in runs once the save finishes"
-    );
 }
 
 #[test]
@@ -847,18 +743,17 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
             signed_in: "octo".into(),
             answered: true,
             why: String::new(),
-            sign_in: None,
+            token_page: String::new(),
         },
         GithubHost {
             host: "ghe.acme.test".into(),
             signed_in: String::new(),
             answered: true,
             why: "Not signed in".into(),
-            sign_in: None,
+            token_page: String::new(),
         },
     ];
     let prw = Fake::new(acc);
-    let target_sign_ins = Arc::clone(&prw.target_sign_ins);
     let mut h = harness("two-hosts.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
@@ -868,38 +763,64 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
     assert!(h.query_by_label("Host").is_none());
     assert!(h.query_by_label("Your login").is_none());
 
-    h.get_by_label("Sign in").click();
-    h.run_steps(4);
-    assert_eq!(
-        *target_sign_ins.lock().unwrap(),
-        vec!["gh:ghe.acme.test".to_string()]
-    );
-    h.get_by_label("https://ghe.acme.test/login/device");
+    assert_eq!(h.get_all_by_label("Token").count(), 2);
 }
 
 #[test]
-fn signed_in_github_host_hides_stale_failure() {
-    let mut acc = world();
-    acc.github.hosts = vec![GithubHost {
-        host: "github.com".into(),
-        signed_in: "octo".into(),
-        answered: true,
-        why: String::new(),
-        sign_in: Some(SignIn {
-            target: "gh:github.com".into(),
-            done: true,
-            ok: false,
-            error: "old failure".into(),
-            ..Default::default()
-        }),
-    }];
-    let prw = Fake::new(acc);
-    let mut h = harness("signed-in-stale-failure.json", prw);
+fn saving_a_github_token_sends_the_host_and_the_token_and_clears_the_field() {
+    let prw = Fake::new(signed_out());
+    let saves = Arc::clone(&prw.github_saves);
+    let mut h = harness("github-token.json", prw);
     h.get_by_label("Settings").click();
     h.run_steps(4);
 
+    let token = h.get_by_label("Token");
+    token.focus();
+    token.type_text("ghp_secret");
+    h.run_steps(2);
+    h.get_by_label("Save").click();
+    h.run_steps(4);
+
+    assert_eq!(
+        *saves.lock().unwrap(),
+        vec![("github.com".to_string(), "ghp_secret".to_string())]
+    );
     h.get_by_label("Signed in as octo on github.com");
-    assert!(h.query_by_label("old failure").is_none());
+    assert!(!h
+        .state()
+        .state
+        .settings
+        .github_tokens
+        .is_saving("github.com"));
+}
+
+#[test]
+fn a_refused_github_token_shows_one_red_line_and_keeps_the_field() {
+    let prw = Fake::new(signed_out());
+    *prw.github_save_reply.lock().unwrap() = Err("GitHub refused this token.".into());
+    let mut h = harness("github-token-refused.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+
+    let token = h.get_by_label("Token");
+    token.focus();
+    token.type_text("ghp_bad");
+    h.run_steps(2);
+    h.get_by_label("Save").click();
+    h.run_steps(4);
+
+    h.get_by_label("GitHub refused this token.");
+    h.get_by_label("github.com: Not signed in");
+}
+
+#[test]
+fn the_github_row_links_to_the_new_token_page() {
+    let prw = Fake::new(signed_out());
+    let mut h = harness("github-token-link.json", prw);
+    h.get_by_label("Settings").click();
+    h.run_steps(4);
+
+    h.get_by_label("Create a token ↗");
 }
 
 #[test]

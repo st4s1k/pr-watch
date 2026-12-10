@@ -19,6 +19,8 @@ fn world(s: &Sandbox) {
             {"args": ["api", "repos/acme/orders"], "stdout": "{\"n\": \"acme/orders\"}"},
             {"args": ["api", "repos/acme/billing"], "stdout": "{\"n\": \"acme/billing\"}"},
             {"args": ["pr", "view", "167"], "stdout": "{\"state\": \"OPEN\", \"author\": {\"login\": \"me\"}}"},
+        ], "http": [
+            {"call": "GET user", "body": {"login": "me"}},
         ]})
         .to_string(),
     );
@@ -717,6 +719,88 @@ fn the_settings_answer_names_the_gh_login_and_claude_code_s() {
         answer["provider"]["claude"]["why"],
         "claude is not logged in"
     );
+}
+
+#[test]
+fn saving_a_github_token_shows_the_login() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.github_token("github.com", None);
+    s.world(
+        &json!({"answers": [], "http": [
+            {"call": "GET user", "status": 200, "headers": {"X-OAuth-Scopes": "repo, read:org, workflow"}, "body": {"login": "ann"}},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+
+    let saved = server.api(
+        "POST",
+        "/api/settings/github/token",
+        &json!({"host": "github.com", "token": "ghp_new"}),
+    );
+
+    assert_eq!(saved.code, 200, "{}", saved.body);
+    assert_eq!(saved.json()["message"], "Signed in as ann on github.com");
+    assert_eq!(s.github_tokens()["pr-watch-github/github.com"], "ghp_new");
+    let answer = server.api("GET", "/api/settings", &json!({})).json();
+    assert_eq!(answer["github"]["hosts"][0]["signedIn"], "ann");
+    assert!(
+        !server
+            .api("GET", "/api/settings", &json!({}))
+            .body
+            .contains("ghp_new"),
+        "the token never goes back out"
+    );
+    server.stop();
+}
+
+#[test]
+fn a_refused_github_token_saves_nothing_and_says_so() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.github_token("github.com", None);
+    s.world(
+        &json!({"answers": [], "http": [
+            {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+
+    let refused = server.api(
+        "POST",
+        "/api/settings/github/token",
+        &json!({"host": "github.com", "token": "ghp_bad"}),
+    );
+
+    assert_eq!(refused.code, 400, "{}", refused.body);
+    assert_eq!(refused.json()["message"], "GitHub refused this token.");
+    assert!(s.github_tokens().is_empty());
+    server.stop();
+}
+
+#[test]
+fn a_token_github_refuses_later_turns_the_row_signed_out() {
+    let s = Sandbox::new(PRW);
+    s.config(CONFIG);
+    s.world(
+        &json!({"answers": [], "http": [
+            {"call": "GET user", "status": 401, "body": {"message": "Bad credentials"}},
+        ]})
+        .to_string(),
+    );
+    let server = Server::start(&s, &[]);
+
+    let answer = server.api("GET", "/api/settings", &json!({})).json();
+
+    assert_eq!(answer["github"]["hosts"][0]["signedIn"], "", "{answer}");
+    assert_eq!(answer["github"]["hosts"][0]["answered"], true, "{answer}");
+    assert_eq!(answer["github"]["hosts"][0]["why"], "Not signed in");
+    assert!(answer["github"]["hosts"][0]["tokenPage"]
+        .as_str()
+        .is_some_and(|page| page.contains("scopes=repo,read:org,workflow")));
+    server.stop();
 }
 
 #[test]

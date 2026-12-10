@@ -259,6 +259,9 @@ impl App {
             Shown::Close => self.close_pane(Pane::Welcome),
             Shown::Keep => {}
         }
+        if std::mem::take(&mut self.state.settings.github_tokens.saved) {
+            self.state.welcome.read(&*self.prw);
+        }
         if self.state.settings.poll(&*self.prw, now) {
             if let Some(accounts) = &self.state.settings.accounts {
                 if self.set_jira_signed_in(accounts.jira.signed_in) {
@@ -1382,12 +1385,7 @@ impl App {
     }
 
     fn start_sign_in(&mut self, target: String) {
-        let section = if target.starts_with("gh:") {
-            Section::Github
-        } else {
-            Section::Claude
-        };
-        self.open_setting(section);
+        self.open_setting(Section::Claude);
         self.state
             .settings
             .send(SettingsAsk::SignIn(target), &*self.prw);
@@ -1396,7 +1394,10 @@ impl App {
     fn go(&mut self, go: Option<Go>) {
         match go {
             Some(Go::Settings(section)) => self.open_setting(section),
-            Some(Go::SignIn(target)) => self.start_sign_in(target),
+            Some(Go::SaveToken { host, token }) => self
+                .state
+                .settings
+                .send(SettingsAsk::SaveGithubToken { host, token }, &*self.prw),
             Some(Go::AddRepo) => {
                 self.state.add_repo.get_or_insert_with(AddRepo::new);
             }

@@ -6,6 +6,7 @@ use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::programs::Programs;
 use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -18,6 +19,7 @@ pub struct Accounts<'a> {
     pub state_dir: &'a StateDir,
     pub git: Option<&'a dyn Git>,
     pub account: Result<&'a dyn GitHost, &'a str>,
+    pub programs: &'a dyn Programs,
     pub board: &'a dyn TicketBoard,
 }
 
@@ -26,24 +28,28 @@ impl<'a> Accounts<'a> {
         state_dir: &'a StateDir,
         git: Option<&'a dyn Git>,
         account: Result<&'a dyn GitHost, &'a str>,
+        programs: &'a dyn Programs,
         board: &'a dyn TicketBoard,
     ) -> Self {
         Self {
             state_dir,
             git,
             account,
+            programs,
             board,
         }
     }
 
     pub fn answer(&self, sign_ins: &BTreeMap<String, Value>) -> Value {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
+        let note = self.programs.mac_name();
         let hosts: Vec<Value> = Settings::from(raw.clone())
             .hosts()
             .into_iter()
             .map(|host| {
-                let (signed_in, answered, why) = match github::login_of(self.account, &host) {
-                    Ok(login) => (login, true, String::new()),
+                let (signed_in, answered, why) = match github::token_login_of(self.account, &host) {
+                    Ok(Some(login)) => (login, true, String::new()),
+                    Ok(None) => (String::new(), true, "Not signed in".to_string()),
                     Err(why) => {
                         let why = why.to_string();
                         let answered = why != github::SILENT;
@@ -55,7 +61,7 @@ impl<'a> Accounts<'a> {
                     "signedIn": signed_in,
                     "answered": answered,
                     "why": why,
-                    "signIn": signed_in.is_empty().then(|| sign_ins.get(&format!("gh:{host}"))).flatten(),
+                    "tokenPage": self.account.map(|account| account.token_page(&host, &note)).unwrap_or_default(),
                 })
             })
             .collect();

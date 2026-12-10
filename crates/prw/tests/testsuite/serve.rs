@@ -3094,7 +3094,7 @@ mod json_answers {
 
     const SKIPPED: &[(&str, &str)] = &[
         ("/api/quit", "stops the server"),
-        ("/api/settings/github/sign-in", "starts a device sign-in"),
+        ("/api/settings/github/token", "checks and saves a token"),
         ("/api/settings/sign-in", "starts a CLI sign-in"),
         ("/api/update", "starts the update"),
         ("/api/setup/uninstall", "removes the install"),

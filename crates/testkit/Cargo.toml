@@ -25,6 +25,11 @@ path = "src/bin/fake-gh.rs"
 test = false
 
 [[bin]]
+name = "fake-security"
+path = "src/bin/fake-security.rs"
+test = false
+
+[[bin]]
 name = "fake-tty"
 path = "src/bin/fake-tty.rs"
 test = false

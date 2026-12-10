@@ -2,6 +2,7 @@ use jiff::Timestamp;
 use prw_dev::loops::gate::{GateAsk, GateWorld};
 use prw_dev::reader::settings::{Rest, Settings, Source};
 use prw_dev::reader::sources::Step;
+use prw_dev::session::masters::Masters;
 use prw_dev::Error;
 use serde_json::{json, Value};
 use std::fs;
@@ -216,7 +217,7 @@ fn antigravity_adds_nothing_while_it_runs() {
     d["queues"]["bugs"]["rows"] = json!([item("x", 1.0, Some(0.0))]);
     let with = |switch: bool, until: Option<i64>, features: bool| {
         let mut set = Settings {
-            antigravity_on: switch,
+            on: Masters::two(false, switch),
             ..Settings::default()
         };
         for step in Step::AGY {
@@ -521,7 +522,7 @@ fn gate_claims_room_only_for_claude_subscription_builds() {
 
     let state = state("only-claude");
     let mut set = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     set.orders.plan = vec![agy_gemini, Step::Subscription];
@@ -556,7 +557,7 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
 
     let agy_gemini = Step::Agy(Pool::Gemini, Way::Subscription);
     let mut set_all_agy = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     set_all_agy.orders.plan = vec![agy_gemini, Step::Subscription];
@@ -580,7 +581,7 @@ fn has_room_and_mixed_stage_ask_still_check_claude_gate() {
     assert!(!state.join(".gate-claims.json").exists());
 
     let mut set_mixed = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     set_mixed.orders.plan = vec![Step::Subscription];
@@ -618,7 +619,7 @@ fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
     let claude = Step::Agy(Pool::Claude, Way::Subscription);
     let gemini = Step::Agy(Pool::Gemini, Way::Subscription);
     let mut set = Settings {
-        antigravity_on: true,
+        on: Masters::two(false, true),
         ..Settings::default()
     };
     set.orders.build = vec![claude, gemini, Step::Subscription];
@@ -644,7 +645,7 @@ fn a_lane_on_a_pool_asks_the_gate_for_its_pools() {
     );
 
     let mut api_first = Settings {
-        api_credit: true,
+        on: Masters::two(true, false),
         ..Settings::default()
     };
     api_first.orders.build = vec![Step::Api, Step::Subscription];

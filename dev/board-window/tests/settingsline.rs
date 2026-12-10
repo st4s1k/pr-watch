@@ -16,14 +16,8 @@ const GEMINI_SUB: Step = Step::Agy(Pool::Gemini, Way::Subscription);
 const CLAUDE_API: Step = Step::Agy(Pool::Claude, Way::Api);
 const GEMINI_API: Step = Step::Agy(Pool::Gemini, Way::Api);
 
-const OFF: Masters = Masters {
-    api: false,
-    agy: false,
-};
-const ON: Masters = Masters {
-    api: true,
-    agy: true,
-};
+const OFF: Masters = Masters::two(false, false);
+const ON: Masters = Masters::two(true, true);
 
 fn words(list: &[&str]) -> Vec<String> {
     list.iter().map(std::string::ToString::to_string).collect()
@@ -31,6 +25,12 @@ fn words(list: &[&str]) -> Vec<String> {
 
 fn said(args: &[&str], json: &Value) -> String {
     SettingsLine::line(&words(args), Some(json), OFF)
+}
+
+fn all_on(state: &std::path::Path) {
+    for step in Step::ALL {
+        Masters::set(state, step, true).unwrap();
+    }
 }
 
 fn source(lane: &str, json: &Value, masters: Masters) -> String {
@@ -74,10 +74,7 @@ fn no_file_gives_the_defaults() {
         SettingsLine::line(
             &words(&["--job", "doctor", "--source"]),
             None,
-            Masters {
-                api: true,
-                agy: false
-            }
+            Masters::two(true, false)
         ),
         "subscription",
         "the subscription comes before the credit"
@@ -345,10 +342,7 @@ fn a_job_has_its_own_line() {
         job(
             &["--job", "docsweep", "--source"],
             &own,
-            Masters {
-                api: true,
-                agy: false
-            }
+            Masters::two(true, false)
         ),
         "subscription"
     );
@@ -396,22 +390,8 @@ fn a_source_counts_only_while_its_switch_is_on() {
     );
     assert_eq!(
         [
-            source(
-                "bugs",
-                &picks,
-                Masters {
-                    api: true,
-                    agy: false
-                }
-            ),
-            source(
-                "tools",
-                &picks,
-                Masters {
-                    api: true,
-                    agy: false
-                }
-            )
+            source("bugs", &picks, Masters::two(true, false)),
+            source("tools", &picks, Masters::two(true, false))
         ],
         ["api", "subscription"]
     );
@@ -468,7 +448,7 @@ fn a_source_counts_only_while_its_switch_is_on() {
 fn each_source_has_its_own_rest_its_own_files_and_its_own_misses() {
     let t = tools("rest-per-source");
     let state = t.join("state");
-    fs::write(state.join("antigravity.on"), "x").unwrap();
+    all_on(&state);
     let now = Timestamp::now();
     assert!(KeyRest::rest(
         &state,
@@ -535,7 +515,7 @@ fn each_source_has_its_own_rest_its_own_files_and_its_own_misses() {
 fn the_old_rest_files_hold_no_source_back() {
     let t = tools("old-rest-files");
     let state = t.join("state");
-    fs::write(state.join("antigravity.on"), "x").unwrap();
+    all_on(&state);
     let now = Timestamp::now();
     for old in [
         "antigravity-key-until",

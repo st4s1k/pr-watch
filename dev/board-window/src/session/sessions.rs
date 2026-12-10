@@ -1,9 +1,10 @@
 use super::cloudstart::CloudStart;
 use crate::reader::agy::AgyCatalog;
+use crate::reader::sources::Step;
 
 pub trait Sessions {
     fn claude(&self, answer: &str, label: &str, args: &[String], bin: &str) -> u64;
-    fn agy_signed_in(&self, _answer: &str) -> bool {
+    fn agy_signed_in(&self, _answer: &str, _step: Step) -> bool {
         false
     }
     fn agy_note(&self) -> String;

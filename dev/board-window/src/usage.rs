@@ -133,12 +133,12 @@ impl UsageCard {
             WeekChart::pool(ui, pool, q.as_ref(), &history);
             let mut rows = vec![Self::claude_row(&u, tok)];
             rows.extend(Self::agy_rows_except(
-                s.antigravity_on,
+                s.on.any_agy(),
                 q.as_ref(),
                 Some(pool),
                 tok,
             ));
-            rows.extend(Self::source_rows(&u, s.api_credit, tok));
+            rows.extend(Self::source_rows(&u, s.on.is_on(Step::Api), tok));
             Self::sources(ui, &rows);
             split(ui);
             ui.label(RichText::new("Claude subscription").color(tok.muted));
@@ -162,8 +162,8 @@ impl UsageCard {
             });
             WeekChart::week(ui, b, &u);
         }
-        let mut rows = Self::source_rows(&u, s.api_credit, tok);
-        rows.extend(Self::agy_rows(s.antigravity_on, q.as_ref(), tok));
+        let mut rows = Self::source_rows(&u, s.on.is_on(Step::Api), tok);
+        rows.extend(Self::agy_rows(s.on.any_agy(), q.as_ref(), tok));
         Self::sources(ui, &rows);
         split(ui);
         Self::gate(ui, b, &u);

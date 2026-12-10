@@ -2,6 +2,7 @@ use crate::sessionkit;
 use prw_dev::reader::settings::Source;
 use prw_dev::reader::sources::{Pool, Step, Way};
 use prw_dev::session::cloud::{CloudTask, BLOCKER};
+use prw_dev::session::masters::Masters;
 use prw_dev::session::{End, Opts};
 use serde_json::Value;
 use sessionkit::{answered, run_session, world, Fake, HoldFlags};
@@ -249,4 +250,21 @@ fn a_local_build_line_names_the_ram_peak_its_session_gives() {
     let mut none = mac_only();
     run_session(&mut none, "Do it.", "build", Opts::default());
     assert!(!said(&none, "RAM peak"), "{:?}", none.said);
+}
+
+#[test]
+fn no_cloud_build_while_the_subscription_is_off() {
+    let gemini = Step::Agy(Pool::Gemini, Way::Subscription);
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![gemini, Step::Subscription]),
+        agy: true,
+        on: [Masters::NONE.with(gemini, true)].into(),
+        cloud_out: [STARTED].into(),
+        ..world(&[answered(READY)])
+    };
+    let end = run(&mut w);
+    assert_eq!(end.result, "READY abc1234 build");
+    assert!(w.cloud_tasks.is_empty(), "{:?}", w.cloud_tasks);
+    assert_eq!(bins(&w), ["agy"]);
 }

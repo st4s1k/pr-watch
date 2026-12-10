@@ -19,7 +19,7 @@ impl QuotaBeat {
 
     fn tick(tools: &Path) {
         let state = DevHome::of(tools).join("state");
-        if !state.join("antigravity.on").exists() {
+        if !crate::session::masters::Masters::of(&state).any_agy() {
             return;
         }
         let home = std::env::var_os("HOME")

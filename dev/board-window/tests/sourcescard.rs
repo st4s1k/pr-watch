@@ -3,6 +3,7 @@ use common::{card, choose, fold, picture, running, saved, set, settle, wait_for,
 use eframe::egui::accesskit::Role;
 use egui_kittest::kittest::{By, NodeT, Queryable};
 use prw_dev::reader::sources::{Pool, Step, Way};
+use prw_dev::session::masters::Masters;
 use prw_dev::Recorder;
 use serde_json::Value;
 
@@ -197,7 +198,7 @@ fn the_sources_card_with_one_source_to_add() {
 #[test]
 fn the_antigravity_row_has_no_quota_link() {
     let mut r = saved();
-    set(&mut r, |s| s.antigravity_on = true);
+    set(&mut r, |s| s.on = Masters::two(s.on.is_on(Step::Api), true));
     let mut h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     picture(&mut h, "sources-antigravity", Some(frame));
@@ -208,14 +209,18 @@ fn the_antigravity_row_has_no_quota_link() {
 fn each_api_source_with_no_key_has_its_own_line_in_the_keychain_note() {
     let mut r = saved();
     set(&mut r, |s| {
-        s.antigravity_on = true;
+        s.on = Masters::two(s.on.is_on(Step::Api), true);
         s.agy.keys = prw_dev::reader::agy::Keys::default();
     });
     let mut h = open(r, &Recorder::new());
     let frame = card(&h, "SOURCES").frame;
     picture(&mut h, "sources-antigravity-no-key", Some(frame));
-    h.get_by_label("Antigravity Claude API, no key in the keychain");
-    h.get_by_label("Antigravity Gemini API, no key in the keychain");
+    assert_eq!(
+        h.query_all(By::new().label("No key in the keychain"))
+            .count(),
+        2,
+        "one note on each API row"
+    );
 }
 
 #[test]
@@ -249,7 +254,7 @@ fn antigravity_off_json_reads_as_the_time_it_was_switched_off() {
 fn a_switch_off_for_the_sign_in_shows_its_reason_in_amber() {
     let mut r = saved();
     set(&mut r, |s| {
-        s.antigravity_on = false;
+        s.on = Masters::two(s.on.is_on(Step::Api), false);
         s.antigravity_off_at = Ok(Some(jiff::Timestamp::now().as_second()));
     });
     let h = open(r, &Recorder::new());
@@ -262,10 +267,90 @@ fn a_switch_off_for_the_sign_in_shows_its_reason_in_amber() {
 fn a_used_up_credit_says_the_subscription_runs_meanwhile() {
     let mut r = saved();
     set(&mut r, |s| {
-        s.api_credit = true;
+        s.on = Masters::two(true, s.on.any_agy());
         s.used_up = Ok(Some(jiff::Timestamp::now().as_second()));
     });
     let h = open(r, &Recorder::new());
     h.get_by_label_contains("Sessions run on the subscription meanwhile.");
     h.get_by_label_contains("tries again");
+}
+
+fn switches_in(h: &H) -> Vec<(f32, String)> {
+    let frame = card(h, "SOURCES").frame;
+    let mut found: Vec<(f32, String)> = h
+        .query_all(By::new().role(Role::Switch))
+        .filter(|n| frame.contains(n.rect().center()))
+        .map(|n| {
+            (
+                n.rect().min.y,
+                n.accesskit_node().label().unwrap_or_default(),
+            )
+        })
+        .collect();
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    found
+}
+
+fn switch_named<'a>(h: &'a H, name: &'a str) -> egui_kittest::Node<'a> {
+    h.query_all(By::new().label(name).role(Role::Switch))
+        .next()
+        .unwrap_or_else(|| panic!("no switch {name}"))
+}
+
+#[test]
+fn six_switches_in_source_order_each_runs_source_switch() {
+    let rec = Recorder::new();
+    let mut h = open(saved(), &rec);
+    let names: Vec<String> = switches_in(&h).into_iter().map(|(_, n)| n).collect();
+    let want: Vec<&str> = Step::ALL.iter().map(Step::label).collect();
+    assert_eq!(names, want);
+    switch_named(&h, Step::ALL[1].label()).click();
+    wait_for(&mut h, &rec, 1);
+    switch_named(&h, Step::Subscription.label()).click();
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [
+            "source-switch antigravity-gemini-subscription on",
+            "source-switch subscription off",
+        ]
+    );
+    let frame = card(&h, "SOURCES").frame;
+    let api = switch_named(&h, Step::Api.label()).rect();
+    let billing = h
+        .query_all(By::new().label("Billing"))
+        .find(|n| frame.contains(n.rect().center()))
+        .expect("a Billing link on the card")
+        .rect();
+    assert!(
+        api.y_range().contains(billing.center().y),
+        "{api:?} {billing:?}"
+    );
+}
+
+#[test]
+fn an_off_source_fades_and_its_controls_still_run_set_order() {
+    let rec = Recorder::new();
+    let mut h = open(saved(), &rec);
+    assert_eq!(
+        h.get_by_label("Plan step 4 source")
+            .accesskit_node()
+            .description()
+            .as_deref(),
+        Some("off")
+    );
+    assert_eq!(
+        h.get_by_label("Plan step 3 source")
+            .accesskit_node()
+            .description(),
+        None
+    );
+    let frame = card(&h, "SOURCES").frame;
+    let row = h.get_by_label("Plan step 4 source").rect();
+    h.query_all(By::new().label("Move up").role(Role::Button))
+        .find(|n| frame.contains(n.rect().center()) && row.y_range().contains(n.rect().center().y))
+        .expect("Move up on step 4")
+        .click();
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-order plan up 4"]);
 }

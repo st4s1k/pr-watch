@@ -1,4 +1,6 @@
 use prw_dev::cmds;
+use prw_dev::reader::sources::{Pool, Step, Way};
+use prw_dev::session::masters::Masters;
 use prw_dev::{Runner, Shell};
 use serde_json::{json, Value};
 use std::fs;
@@ -545,7 +547,7 @@ fn api_credit_on_drops_used_up_and_off_keeps_the_record() {
         r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[{"at":"a","usd":1}],"used_up_at":"b","other":1}"#,
     )
     .unwrap();
-    press(&t, &["api-credit", "on"]).unwrap();
+    press(&t, &["source-switch", "api", "on"]).unwrap();
     let file = json_of(&t.join("state/api-credit.json"));
     let mut keys: Vec<&String> = file.as_object().unwrap().keys().collect();
     keys.sort();
@@ -553,11 +555,11 @@ fn api_credit_on_drops_used_up_and_off_keeps_the_record() {
     assert_eq!(file["spent"], 2.5);
     assert_ne!(file["since"], "2026-10-01T00:00:00.000Z");
     assert!(file["since"].as_str().unwrap().ends_with('Z'));
-    assert!(t.join("state/api-key.on").exists());
-    press(&t, &["api-credit", "off"]).unwrap();
-    assert!(!t.join("state/api-key.on").exists());
+    assert!(Masters::of(&t.join("state")).is_on(Step::Api));
+    press(&t, &["source-switch", "api", "off"]).unwrap();
+    assert!(!Masters::of(&t.join("state")).is_on(Step::Api));
     assert_eq!(json_of(&t.join("state/api-credit.json"))["spent"], 2.5);
-    assert!(press(&t, &["api-credit", "maybe"])
+    assert!(press(&t, &["source-switch", "api", "maybe"])
         .unwrap_err()
         .starts_with("usage:"));
 }
@@ -612,39 +614,63 @@ fn a_used_up_credit_rests_an_hour_and_a_paid_session_ends_it() {
 }
 
 #[test]
-fn antigravity_on_keeps_the_waits() {
+fn source_switch_changes_one_source_only() {
     let t = tools("agy");
+    let state = t.join("state");
     let waits = [
         "antigravity-gemini-api-until",
         "antigravity-gemini-api-misses",
     ];
     for w in waits {
-        fs::write(t.join("state").join(w), "9\n").unwrap();
+        fs::write(state.join(w), "9\n").unwrap();
     }
-    press(&t, &["antigravity", "on"]).unwrap();
-    assert!(t.join("state/antigravity.on").exists());
-    assert!(waits.iter().all(|w| t.join("state").join(w).exists()));
-    press(&t, &["antigravity", "off"]).unwrap();
-    assert!(!t.join("state/antigravity.on").exists());
+    fs::write(
+        state.join("api-credit.json"),
+        r#"{"since":"2026-10-01T00:00:00.000Z","spent":2.5,"sessions":[]}"#,
+    )
+    .unwrap();
+    let gemini_api = Step::Agy(Pool::Gemini, Way::Api);
+    let before = Masters::of(&state);
+    press(&t, &["source-switch", gemini_api.word(), "on"]).unwrap();
+    assert_eq!(Masters::of(&state), before.with(gemini_api, true));
+    assert!(waits.iter().all(|w| state.join(w).exists()));
+    for step in Step::ALL {
+        press(&t, &["source-switch", step.word(), "on"]).unwrap();
+    }
+    assert_eq!(Masters::of(&state), Masters::ALL);
+    assert_eq!(json_of(&state.join("api-credit.json"))["spent"], 2.5);
+    for step in Step::ALL {
+        let was = Masters::of(&state);
+        press(&t, &["source-switch", step.word(), "off"]).unwrap();
+        assert_eq!(
+            Masters::of(&state),
+            was.with(step, false),
+            "{}",
+            step.word()
+        );
+        press(&t, &["source-switch", step.word(), "on"]).unwrap();
+    }
+    assert!(press(&t, &["source-switch", "nope", "on"])
+        .unwrap_err()
+        .starts_with("usage: source-switch"));
+    assert!(press(&t, &["source-switch", "api"])
+        .unwrap_err()
+        .starts_with("usage: source-switch"));
 }
 
 #[test]
-fn antigravity_key_and_signin_are_unknown_words_and_the_usage_line_is_the_answer() {
+fn source_switch_on_for_the_google_sign_in_step_drops_its_off_note() {
     let t = tools("agy-way");
     let state = t.join("state");
-    press(&t, &["antigravity", "on"]).unwrap();
-    for word in ["key", "signin"] {
-        assert_eq!(
-            press(&t, &["antigravity", word]).unwrap_err(),
-            "usage: antigravity on|off",
-            "{word}"
-        );
-    }
-    assert!(!state.join("antigravity-key").exists());
-    assert!(
-        state.join("antigravity.on").exists(),
-        "the switch is as it was"
+    fs::write(state.join("antigravity-off.json"), "{}").unwrap();
+    press(&t, &["source-switch", "antigravity-gemini-api", "on"]).unwrap();
+    assert!(!state.join("antigravity-off.json").exists());
+    assert!(!state.join("antigravity.on").exists());
+    assert_eq!(
+        press(&t, &["source-switch", "antigravity-gemini-api", "key"]).unwrap_err(),
+        "usage: source-switch <source word> on|off"
     );
+    assert!(Masters::of(&state).is_on(Step::Agy(Pool::Gemini, Way::Api)));
 }
 
 #[test]
@@ -1212,8 +1238,7 @@ fn the_last_commands_keep_their_exit_codes() {
         (vec!["gate-set", "nope"], "usage:"),
         (vec!["lane-mark", "x", "bad"], "usage:"),
         (vec!["endsession", "1"], "usage:"),
-        (vec!["api-credit", "nope"], "usage: api-credit"),
-        (vec!["antigravity", "nope"], "usage: antigravity"),
+        (vec!["source-switch", "nope"], "usage: source-switch"),
         (vec!["overlap"], "usage:"),
         (vec!["test-sweep"], "usage:"),
     ] {

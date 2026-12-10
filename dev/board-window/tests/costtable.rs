@@ -8,6 +8,7 @@ use prw_dev::reader::estimate::CostUnit;
 use prw_dev::reader::itemcosts::{ChartRow, History, SizeRow};
 use prw_dev::reader::settings::Rest;
 use prw_dev::reader::sources::{Pool, Step, Way};
+use prw_dev::session::masters::Masters;
 use prw_dev::Recorder;
 use serde_json::{json, Value};
 
@@ -45,7 +46,7 @@ fn four() -> Vec<SizeRow> {
 fn with_rows(rows: &[SizeRow]) -> Value {
     let mut r = saved();
     set(&mut r, |s| {
-        s.antigravity_on = false;
+        s.on = Masters::two(s.on.is_on(Step::Api), false);
         s.rests.clear();
     });
     r["item_costs"] = json!(rows);
@@ -213,8 +214,8 @@ fn default_pick_follows_current_source_and_holds_across_redraws() {
         let mut r = with_rows(&rows);
         set(&mut r, |s| {
             s.orders.build = vec![agy_claude, agy_gemini, Step::Subscription, Step::Api];
-            s.antigravity_on = antigravity_on;
-            s.api_credit = true;
+            s.on = Masters::two(s.on.is_on(Step::Api), antigravity_on);
+            s.on = Masters::two(true, s.on.any_agy());
             s.rests.clear();
             if rest_agy_claude {
                 s.rests.insert(
@@ -284,7 +285,7 @@ fn dropdown_lists_sources_with_rows_and_current_source() {
     let mut r = with_rows(&rows);
     set(&mut r, |s| {
         s.orders.build = vec![Step::Api, Step::Subscription, agy_gemini];
-        s.api_credit = true;
+        s.on = Masters::two(true, s.on.any_agy());
     });
 
     let mut h = running(r, &rec, WIDE);
@@ -423,7 +424,7 @@ fn empty_source_shows_zeros_dashes_empty_chart_and_note() {
     let mut r = with_rows(&rows);
     set(&mut r, |s| {
         s.orders.build = vec![Step::Api, Step::Subscription];
-        s.api_credit = true;
+        s.on = Masters::two(true, s.on.any_agy());
     });
 
     let mut h = running(r, &rec, WIDE);

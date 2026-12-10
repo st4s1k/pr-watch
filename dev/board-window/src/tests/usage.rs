@@ -565,12 +565,11 @@ fn pool_card_paces_the_pool() {
         line: Ok(line),
         ..Usage::default()
     };
-    usage.pools.insert(
-        Step::Agy(Pool::Gemini, Way::Subscription).word().into(),
-        GatePause::default(),
-    );
+    let mut settings = pool_order(&[GEMINI_POOL, Step::Subscription]);
+    settings.held.week_full = true;
+    hold(&mut settings, &mut usage, GEMINI_POOL);
     let mut read = serde_json::json!({
-        "settings": gemini_settings(),
+        "settings": settings,
         "usage": usage,
         "quota": quota,
         "quota_history": [],
@@ -592,7 +591,9 @@ fn pool_card_paces_the_pool() {
     assert!(harness
         .query_by_label("Paces every weekly subscription source.")
         .is_some());
-    assert!(harness.query_by_label("Waits for room").is_some());
+    assert!(harness
+        .query_by_label("Waits for room until Fri 17:02")
+        .is_some());
     assert!(harness.query_by_label("Claude subscription").is_none());
     assert!(harness.query_by_label("Claude").is_some());
 }
@@ -696,4 +697,139 @@ fn narrow_card_keeps_left_axis_tag_inside_card() {
         tag_rects[0],
         rect.left()
     );
+}
+
+const CLAUDE_POOL: Step = Step::Agy(Pool::Claude, Way::Subscription);
+const GEMINI_POOL: Step = Step::Agy(Pool::Gemini, Way::Subscription);
+
+fn pool_order(order: &[Step]) -> Settings {
+    let mut s = Settings {
+        on: Masters::two(false, true),
+        ..Settings::default()
+    };
+    s.orders.build = order.to_vec();
+    s.orders.plan = s.orders.build.clone();
+    s
+}
+
+fn hold(s: &mut Settings, usage: &mut Usage, pool: Step) {
+    s.held.pools.push(pool);
+    usage.pools.insert(
+        pool.word().into(),
+        GatePause {
+            until: "Fri 17:02".into(),
+            next_look: String::new(),
+        },
+    );
+}
+
+fn rest(s: &mut Settings, pool: Step) {
+    s.rests.insert(
+        pool.word().into(),
+        crate::reader::settings::Rest {
+            until: Ok(Some(Timestamp::now().as_second() + 24 * 3600)),
+            why: String::new(),
+        },
+    );
+}
+
+fn pool_card_read(settings: Settings, usage: Usage) -> serde_json::Value {
+    let now = Timestamp::now();
+    let refill = Timestamp::from_second(now.as_second() + 3 * 24 * 3600)
+        .unwrap()
+        .to_string();
+    let limit = |family: &str, left| crate::reader::quota::Limit {
+        family: family.into(),
+        span: Span::Week,
+        left: Some(left),
+        refill: refill.clone(),
+    };
+    let quota = Quota {
+        at: now.as_second(),
+        limits: vec![limit("Claude", 40), limit("Gemini", 40)],
+        error: None,
+    };
+    let usage = Usage {
+        line: Ok(Line {
+            plan: "Max 5x".into(),
+            window: Some(45.0),
+            week: 80.0,
+            week_used: Some(80.0),
+            week_resets: "Mon 14 07:00".into(),
+            ..Line::default()
+        }),
+        ..usage
+    };
+    let mut read = serde_json::json!({
+        "settings": settings,
+        "usage": usage,
+        "quota": quota,
+        "quota_history": [],
+    });
+    Chart::fill_in(&mut read, &TimeZone::system());
+    read
+}
+
+fn card_harness(read: serde_json::Value) -> egui_kittest::Harness<'static> {
+    let mut board = Board::new(read);
+    let mut harness = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| UsageCard::usage(ui, &mut board));
+    harness.run_ok();
+    harness
+}
+
+#[test]
+fn ready_pool_is_in_use_with_no_waits_pill() {
+    use egui_kittest::kittest::Queryable;
+    let settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
+    let read = pool_card_read(settings, Usage::default());
+    let harness = card_harness(read);
+    assert!(harness.query_by_label("Antigravity Claude").is_some());
+    assert!(harness.query_by_label("in use").is_some());
+    assert!(harness
+        .query_by_label("Waits for room until Fri 17:02")
+        .is_none());
+    assert!(harness.query_by_label("Max 5x").is_none());
+}
+
+#[test]
+fn resting_pool_hands_the_card_to_the_next_step() {
+    use egui_kittest::kittest::Queryable;
+    let mut settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
+    rest(&mut settings, CLAUDE_POOL);
+    let harness = card_harness(pool_card_read(settings, Usage::default()));
+    assert!(harness.query_by_label("Max 5x").is_some());
+    assert!(harness.query_by_label("in use").is_none());
+}
+
+#[test]
+fn held_pool_hands_the_card_to_the_next_step() {
+    use egui_kittest::kittest::Queryable;
+    let mut settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
+    let mut usage = Usage::default();
+    hold(&mut settings, &mut usage, CLAUDE_POOL);
+    let harness = card_harness(pool_card_read(settings, usage));
+    assert!(harness.query_by_label("Max 5x").is_some());
+    assert!(harness.query_by_label("in use").is_none());
+    assert!(harness
+        .query_by_label("Waits for room until Fri 17:02")
+        .is_none());
+}
+
+#[test]
+fn every_step_waiting_names_the_first_and_shows_its_wait() {
+    use egui_kittest::kittest::Queryable;
+    let mut settings = pool_order(&[CLAUDE_POOL, Step::Subscription]);
+    settings.held.week_full = true;
+    let mut usage = Usage::default();
+    hold(&mut settings, &mut usage, CLAUDE_POOL);
+    let harness = card_harness(pool_card_read(settings, usage));
+    assert!(harness.query_by_label("Antigravity Claude").is_some());
+    assert!(harness.query_by_label("in use").is_some());
+    assert!(harness
+        .query_by_label("Waits for room until Fri 17:02")
+        .is_some());
 }

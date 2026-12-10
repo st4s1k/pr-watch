@@ -18,6 +18,8 @@ pub struct Flight {
     pub text: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub checked: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub later: Vec<(String, String)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -124,7 +126,7 @@ impl Flight {
             if old.pushed {
                 old.behind
             } else {
-                Some(Box::new(old)).filter(|old| old.checked)
+                Some(Box::new(old)).filter(|old| old.checked || old.held)
             }
         });
         let named = if title.is_empty() {
@@ -162,6 +164,21 @@ impl Flight {
         }
     }
 
+    pub fn note_held_unchecked(git: &dyn Git, release: &dyn ShipRelease, folder: &str, sha: &str) {
+        if let Some(record) = Self::record_of(git, release, folder, sha) {
+            release.set_flight(
+                folder,
+                Some(&Flight {
+                    sha: sha.to_string(),
+                    pushed: false,
+                    checked: false,
+                    held: true,
+                    ..record
+                }),
+            );
+        }
+    }
+
     pub fn resumable(
         git: &dyn Git,
         queue: &dyn ShipQueue,
@@ -170,7 +187,7 @@ impl Flight {
     ) -> Option<Flight> {
         let record = release
             .flight(folder)
-            .filter(|record| !record.pushed && record.checked)?;
+            .filter(|record| !record.pushed && (record.checked || record.held))?;
         let why = if git.subject(&record.sha).is_empty() {
             "its commit is gone"
         } else if !record
@@ -250,16 +267,32 @@ impl Flight {
     }
 
     pub fn note_pushed(git: &dyn Git, release: &dyn ShipRelease, folder: &str, sha: &str) {
-        if let Some(record) = Self::record_of(git, release, folder, sha) {
-            release.set_flight(
-                folder,
-                Some(&Flight {
-                    sha: sha.to_string(),
-                    pushed: true,
-                    ..record
-                }),
-            );
+        Self::note_pushed_for(git, release, folder, sha, sha);
+    }
+
+    pub fn note_pushed_for(
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        folder: &str,
+        record_sha: &str,
+        pushed_sha: &str,
+    ) {
+        let Some(record) = Self::record_of(git, release, folder, record_sha)
+            .or_else(|| Self::record_of(git, release, folder, pushed_sha))
+        else {
+            return;
+        };
+        if record.pushed && record.sha == pushed_sha {
+            return;
         }
+        release.set_flight(
+            folder,
+            Some(&Flight {
+                sha: pushed_sha.to_string(),
+                pushed: true,
+                ..record
+            }),
+        );
     }
 
     pub fn item_seen(w: &dyn ShipWorld, title: &str) -> Option<String> {

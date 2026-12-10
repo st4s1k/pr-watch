@@ -1,3 +1,6 @@
+use super::flight::Flight;
+use super::git::Git;
+use super::release::ShipRelease;
 use super::ShipWorld;
 
 pub const KEPT: [&str; 5] = [
@@ -65,5 +68,28 @@ impl Each {
             parks: vec![],
             shipped: Some(all.into_iter().map(|c| c.subject).collect()),
         }
+    }
+
+    pub fn titles_of(
+        each: &Each,
+        git: &dyn Git,
+        release: &dyn ShipRelease,
+        folder: &str,
+        sha: &str,
+        title: &str,
+    ) -> Vec<String> {
+        let own = if title.is_empty() {
+            git.subject(sha)
+        } else {
+            title.to_string()
+        };
+        let recorded = || Flight::record_of(git, release, folder, sha).map(|record| record.titles);
+        each.shipped
+            .clone()
+            .or_else(recorded)
+            .unwrap_or_else(|| vec![own])
+            .into_iter()
+            .filter(|t| !t.is_empty())
+            .collect()
     }
 }

@@ -1,5 +1,6 @@
 use crate::diskfull::DiskFull;
 use crate::session::End;
+use crate::ship::train::TrainResult;
 
 pub trait LandRun {
     fn t(&self) -> String;
@@ -18,4 +19,7 @@ pub trait LandRun {
     fn hold_ship(&self);
     fn let_go_ship(&self);
     fn keep_left(&self);
+    fn train_land(&self, _item: &str, _branch: &str, _sha: &str) -> Option<TrainResult> {
+        None
+    }
 }

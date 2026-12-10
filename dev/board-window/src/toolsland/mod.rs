@@ -19,6 +19,7 @@ use crate::reader::parts::Parts;
 use crate::session::End;
 use crate::ship::push::Push;
 use crate::ship::short;
+use crate::ship::train::TrainResult;
 use checkfailed::CheckFailed;
 use clock::Clock;
 use git::Git;
@@ -497,7 +498,56 @@ impl ToolsLand<'_> {
         loop {
             self.run
                 .flight(&["check", "--note", "the runner's own check"]);
-            let Err(CheckFailed { why, clash }) = self.verify(branch, &log, &passed) else {
+            let mut fix_log = log.clone();
+            let can_train = passed.is_empty()
+                && self.git.branch_now() == branch
+                && self.git.dirty().is_empty()
+                && self.git.ahead(branch) > 0
+                && self.run.page_tests().is_empty();
+            let outcome = if can_train {
+                if let Some(text) = self.queue.close_joins(item) {
+                    passed.clear();
+                    if self.build_joined(item, branch, &text) {
+                        continue;
+                    }
+                    return;
+                }
+                let head = self.git.head(&wt);
+                let landed = self.run.train_land(item, branch, &head);
+                self.queue.open_joins(item);
+                match landed {
+                    Some(TrainResult::Shipped { sha }) => {
+                        self.run.say(&format!("  pushed {} to main", short(&sha)));
+                        self.run.hold();
+                        self.git.drop_tree(branch);
+                        self.goes_live();
+                        return self.run.let_go();
+                    }
+                    Some(TrainResult::Stopping) => return,
+                    Some(TrainResult::Failed {
+                        bad,
+                        log: train_log,
+                        ..
+                    }) => {
+                        if !train_log.is_empty() {
+                            fix_log = train_log;
+                        }
+                        let checks = if bad.is_empty() {
+                            "check".to_string()
+                        } else {
+                            bad.join(" ")
+                        };
+                        Err(CheckFailed {
+                            why: format!("the check failed ({checks})"),
+                            clash: false,
+                        })
+                    }
+                    Some(TrainResult::Conflict { .. }) | None => self.verify(branch, &log, &passed),
+                }
+            } else {
+                self.verify(branch, &log, &passed)
+            };
+            let Err(CheckFailed { why, clash }) = outcome else {
                 if let Some(text) = self.queue.joined(item) {
                     passed.clear();
                     if self.build_joined(item, branch, &text) {
@@ -534,7 +584,7 @@ impl ToolsLand<'_> {
                 return self.park_item(
                     item,
                     branch,
-                    &format!("{why} after a fix session (log: {log})"),
+                    &format!("{why} after a fix session (log: {fix_log})"),
                 );
             }
             let retry = fixes >= 1;
@@ -557,7 +607,7 @@ impl ToolsLand<'_> {
                 "--failed",
                 &what,
             ]);
-            let task = Self::fix_prompt(&t, &wt, item, branch, &why, &log);
+            let task = Self::fix_prompt(&t, &wt, item, branch, &why, &fix_log);
             let mut end = self.run.session(&task, "fix", item, retry);
             last = retry || end.model.to_lowercase().contains("opus");
             if !last && !end.stopped && !end.cut_off() && !end.result.starts_with("READY") {

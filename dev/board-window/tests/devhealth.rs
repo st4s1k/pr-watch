@@ -345,7 +345,7 @@ fn left_for_the_maintainer_after_the_last_look() {
         none()
     );
     let long = at(1, &format!("{}left for the maintainer", "x ".repeat(100)));
-    assert_eq!(with(vec![long]).left_for_you()[0].what.chars().count(), 120);
+    assert_eq!(with(vec![long]).left_for_you()[0].what.chars().count(), 223);
     let unseen = Facts {
         last_look: None,
         ..with(vec![left])
@@ -957,4 +957,25 @@ fn the_error_list_is_asked_at_the_kept_address_and_the_key_stays_out() {
         assert_eq!(code, 1);
         assert!(!said.contains(KEY), "the key is in the answer");
     }
+}
+
+#[test]
+fn a_stopped_worker_line_clears_when_the_worker_runs_or_is_gone() {
+    let line = at(
+        20,
+        "watchdog: worker 2 of the tools runner stopped with no word of its own: left for the maintainer (the 4th in 12 h)",
+    );
+    let facts = |sessions: &str, up: &[&str]| {
+        let mut f = Facts {
+            lines: vec![line.clone()],
+            ..world()
+        };
+        f.sessions = sessions.into();
+        f.up = up.iter().map(ToString::to_string).collect();
+        f.left_for_you().len()
+    };
+    assert_eq!(facts(r#"{"tools":{"workers":1}}"#, &[]), 0);
+    let two = r#"{"tools":{"workers":2}}"#;
+    assert_eq!(facts(two, &["pr-watch-tools-runner-2"]), 0);
+    assert_eq!(facts(two, &["pr-watch-tools-runner"]), 1);
 }

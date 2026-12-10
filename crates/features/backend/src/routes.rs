@@ -255,6 +255,7 @@ impl Backend {
             "/api/tickets/auto" => Some(TicketWord::Auto),
             "/api/tickets/choose" => Some(TicketWord::Choose),
             "/api/tickets/question" => Some(TicketWord::Question),
+            "/api/tickets/question-dismiss" => Some(TicketWord::QuestionDismiss),
             "/api/tickets/decision" => Some(TicketWord::Decision),
             _ => None,
         }

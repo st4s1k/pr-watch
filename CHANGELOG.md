@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Closed tickets clear their Questions rows
+
+- **Fixed** Closed tickets now clear their open `Questions` rows automatically when Jira marks them done and no reopen fix runs.
+- **Fixed** You can dismiss a note or question with `ticket-workflow press question-dismiss <KEY> <id>` without waking a session.
+- **Fixed** Answering a non-blocking note, a closed ticket, or a session-less question in Chat now settles it directly instead of waking an ended session.
+
 ### Clear stale Changes requested after re-requesting a reviewer
 
 - **Fixed** A PR card no longer stays amber with `Changes requested` after you push, resolve the reviewer's threads, and re-request them.

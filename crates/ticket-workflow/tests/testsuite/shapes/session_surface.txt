@@ -181,6 +181,7 @@ prompts-and-skills ticket-workflow ask --again
 prompts-and-skills ticket-workflow ask --recommended --why
 prompts-and-skills ticket-workflow cards --json
 prompts-and-skills ticket-workflow change
+prompts-and-skills ticket-workflow change --finding
 prompts-and-skills ticket-workflow change --finding --why
 prompts-and-skills ticket-workflow chat
 prompts-and-skills ticket-workflow chat --after-push
@@ -263,6 +264,7 @@ prompts-and-skills ticket-workflow press mine
 prompts-and-skills ticket-workflow press pr-push
 prompts-and-skills ticket-workflow press pr-ready
 prompts-and-skills ticket-workflow press question
+prompts-and-skills ticket-workflow press question-dismiss
 prompts-and-skills ticket-workflow press quiet-move
 prompts-and-skills ticket-workflow press rebase-now --ask
 prompts-and-skills ticket-workflow press review-busy --always
@@ -401,6 +403,7 @@ review pr-watch review hide
 review pr-watch review limit
 review pr-watch review post
 review pr-watch review release
+review pr-watch review reply
 review pr-watch review resolve
 review pr-watch review searched
 review pr-watch review self-end

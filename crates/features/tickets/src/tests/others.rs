@@ -160,3 +160,314 @@ fn an_answer_to_a_question_for_others_goes_to_the_session_and_becomes_a_decision
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn close_done_stamps_closed_tickets_and_skips_indeterminate_or_fixing() {
+    let path = std::env::temp_dir().join(format!("prw-others-close-done-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+
+    let parts = json!({"title": "A note"});
+    for key in ["PRJ-401", "PRJ-402", "PRJ-403", "PRJ-404"] {
+        Question::add(
+            &mut conn,
+            key,
+            &NewQuestion {
+                role: "architect",
+                blocks: "none",
+                parts: &parts,
+                pr: None,
+                decision: None,
+                note: true,
+            },
+            100,
+        )
+        .unwrap();
+    }
+
+    let live_id: prw_types::SessionId = "PRJ-403-orders-build".parse().unwrap();
+    let live = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-403"),
+        host: Some(live_id.clone()),
+        ..Record::new(live_id)
+    };
+    Record::claim(&mut conn, &live, false).unwrap();
+
+    let mut reg = prw_store::registry::Registry::default();
+    reg.add(prw_core::state::table_of::<Step>());
+    for (event, by) in [
+        ("plan", "session:PRJ-404-build"),
+        ("written", "session:PRJ-404-build"),
+        ("build_it", "you"),
+    ] {
+        let call = prw_store::door::Call {
+            tbl: crate::flow::TABLE,
+            key: "PRJ-404",
+            event,
+            by,
+            version: None,
+            why: Some(event),
+            job_kind: None,
+        };
+        call.send(&mut conn, &reg, 100).unwrap();
+    }
+    prw_store::keep::Keep::on(&conn)
+        .note_put(
+            "ticket-work",
+            "PRJ-404",
+            &json!({"repo": "orders", "folder": "/tmp/f", "branch": "PRJ-404-fix"}).to_string(),
+        )
+        .unwrap();
+
+    let data = json!({
+        "rows": [
+            {"key": "PRJ-401", "category": "done"},
+            {"key": "PRJ-402", "category": "indeterminate"},
+            {"key": "PRJ-403", "category": "done"},
+            {"key": "PRJ-404", "category": "done"}
+        ]
+    });
+
+    Others::close_done(&dir, &mut conn, &data);
+    Others::close_done(&dir, &mut conn, &data);
+
+    let closed = Question::all(&conn, "PRJ-401");
+    assert_eq!(closed.len(), 1);
+    assert_eq!(closed[0]["decided"], json!("Ticket closed in Jira"));
+    assert_eq!(closed[0]["parts"]["title"], json!("A note"));
+    assert_eq!(Others::questions(&conn, &["PRJ-401"]), Vec::<Value>::new());
+
+    assert_eq!(Others::questions(&conn, &["PRJ-402"]).len(), 1);
+    assert_eq!(Others::questions(&conn, &["PRJ-403"]).len(), 1);
+    assert_eq!(Others::questions(&conn, &["PRJ-404"]).len(), 1);
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}
+
+#[test]
+fn dismiss_stamps_decided_and_keeps_record() {
+    let mut conn = conn();
+    let parts = json!({"title": "Note to dismiss"});
+    let id = Question::add(
+        &mut conn,
+        "PRJ-2122",
+        &NewQuestion {
+            role: "architect",
+            blocks: "none",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: true,
+        },
+        100,
+    )
+    .unwrap();
+
+    assert!(Others::dismiss(&mut conn, "PRJ-2122", "q99").is_err());
+    assert_eq!(
+        Others::dismiss(&mut conn, "PRJ-2122", &id).unwrap(),
+        format!("PRJ-2122/{id}: dismissed")
+    );
+    assert_eq!(
+        Others::dismiss(&mut conn, "PRJ-2122", &id).unwrap(),
+        format!("PRJ-2122/{id}: dismissed")
+    );
+    let kept = Question::all(&conn, "PRJ-2122");
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0]["decided"], json!("Dismissed"));
+    assert_eq!(kept[0]["parts"]["title"], json!("Note to dismiss"));
+    assert_eq!(Others::questions(&conn, &["PRJ-2122"]), Vec::<Value>::new());
+    assert!(!Others::waits(&conn, "PRJ-2122", Some(&id)));
+}
+
+#[test]
+fn answer_settles_non_blocking_or_done_without_waking_ended_session() {
+    let path = std::env::temp_dir().join(format!("prw-others-settle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&path);
+    std::fs::create_dir_all(&path).unwrap();
+    let dir = StateDir::new(&path);
+    let mut conn = store::open(&dir.db()).unwrap();
+
+    let ended_id: prw_types::SessionId = "PRJ-301-orders-build".parse().unwrap();
+    let ended = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-301"),
+        host: Some(ended_id.clone()),
+        state: "ended".into(),
+        ..Record::new(ended_id)
+    };
+    Record::claim(&mut conn, &ended, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            ["PRJ-301-orders-build"],
+        )
+    })
+    .unwrap();
+
+    let parts = json!({"title": "Note on build"});
+    let note_id = Question::add(
+        &mut conn,
+        "PRJ-301",
+        &NewQuestion {
+            role: "architect",
+            blocks: "none",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: true,
+        },
+        100,
+    )
+    .unwrap();
+    let non_block_id = Question::add(
+        &mut conn,
+        "PRJ-301",
+        &NewQuestion {
+            role: "lead",
+            blocks: "none",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: false,
+        },
+        101,
+    )
+    .unwrap();
+    let blocking_id = Question::add(
+        &mut conn,
+        "PRJ-301",
+        &NewQuestion {
+            role: "lead",
+            blocks: "the build",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: false,
+        },
+        102,
+    )
+    .unwrap();
+
+    let done_id: prw_types::SessionId = "PRJ-302-orders-build".parse().unwrap();
+    let done_session = Record {
+        kind: Kind::Build,
+        key: prw_sessions::SessionKey::parse("PRJ-302"),
+        host: Some(done_id.clone()),
+        state: "ended".into(),
+        ..Record::new(done_id)
+    };
+    Record::claim(&mut conn, &done_session, false).unwrap();
+    conn.write(|tx| {
+        tx.exec(
+            "UPDATE sessions SET state = 'ended' WHERE id = ?1",
+            ["PRJ-302-orders-build"],
+        )
+    })
+    .unwrap();
+    Read::keep(
+        &mut conn,
+        &json!({"rows": [
+            {"key": "PRJ-301", "category": "indeterminate"},
+            {"key": "PRJ-302", "category": "done"}
+        ]}),
+    );
+    let done_q = Question::add(
+        &mut conn,
+        "PRJ-302",
+        &NewQuestion {
+            role: "lead",
+            blocks: "the build",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: false,
+        },
+        103,
+    )
+    .unwrap();
+
+    let sessionless_q = Question::add(
+        &mut conn,
+        "PRJ-303",
+        &NewQuestion {
+            role: "lead",
+            blocks: "the build",
+            parts: &parts,
+            pr: None,
+            decision: None,
+            note: false,
+        },
+        104,
+    )
+    .unwrap();
+
+    let mut sessions = MockSessions::new();
+    sessions.expect_send().times(0);
+    let wake_id: prw_types::SessionId = "PRJ-301-orders-build".parse().unwrap();
+    sessions
+        .expect_info()
+        .with(eq(wake_id))
+        .returning(|_| Ok(json!({})));
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let run = TicketRun {
+        state_dir: &dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        jira: None,
+        git: None,
+        branches: None,
+        reads: None,
+    };
+
+    let open = Others { key: "PRJ-301" };
+    assert_eq!(
+        open.answer(&mut conn, &run, &note_id, "Noted", "", 200)
+            .unwrap(),
+        format!("PRJ-301/{note_id}: decided")
+    );
+    assert_eq!(
+        open.answer(&mut conn, &run, &non_block_id, "Keep it", "", 201)
+            .unwrap(),
+        format!("PRJ-301/{non_block_id}: decided")
+    );
+    let kept = Question::all(&conn, "PRJ-301");
+    assert_eq!(kept[0]["answer"]["text"], "Noted");
+    assert_eq!(kept[0]["decided"], "Noted");
+    assert_eq!(kept[1]["decided"], "Keep it");
+    assert!(open.shown(&conn).iter().any(|d| d["text"] == "Noted"));
+
+    let blocking_res = open.answer(&mut conn, &run, &blocking_id, "Use v2", "", 202);
+    assert!(
+        blocking_res.is_err(),
+        "open blocking question with ended session still tries run.tell"
+    );
+
+    let done = Others { key: "PRJ-302" };
+    assert_eq!(
+        done.answer(&mut conn, &run, &done_q, "Closed anyway", "", 203)
+            .unwrap(),
+        format!("PRJ-302/{done_q}: decided")
+    );
+    assert_eq!(Others::questions(&conn, &["PRJ-302"]), Vec::<Value>::new());
+
+    let sessionless = Others { key: "PRJ-303" };
+    assert_eq!(
+        sessionless
+            .answer(&mut conn, &run, &sessionless_q, "Decided", "", 204)
+            .unwrap(),
+        format!("PRJ-303/{sessionless_q}: decided")
+    );
+    assert_eq!(Others::questions(&conn, &["PRJ-303"]), Vec::<Value>::new());
+
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+}

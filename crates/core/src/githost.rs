@@ -168,7 +168,7 @@ pub trait GitHost: Send + Sync {
     fn rerun_failed(&self, repo: &Repo, run: &str) -> Wrote;
 
     fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, HostError>;
-    fn branches(&self, repo: &Repo) -> Result<Vec<String>, HostError>;
+    fn branches(&self, repo: &Repo, keys: &[TicketKey]) -> Result<Vec<String>, HostError>;
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, HostError>;
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, HostError>;
     fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, HostError>;

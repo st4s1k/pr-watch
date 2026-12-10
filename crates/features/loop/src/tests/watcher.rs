@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use prw_core::notifier::MockNotifier;
 use prw_pr::check::{JiraStep, Progress, Report};
+use prw_pr::engine::Answer;
 use prw_types::clock::{self, FixedClock};
 use prw_types::clocks::Sleeping;
 use prw_types::failure::{refused, Failure};
@@ -80,23 +81,7 @@ impl Check for TwoChecks {
         if after.len() == 2 {
             self.stop.send(true).unwrap();
         }
-        Ok(Report {
-            repos: 0,
-            calls: 0,
-            secs: 0.0,
-            names: 0,
-            read: Vec::new(),
-            unread: Vec::new(),
-            seen: HashSet::new(),
-            failed: Vec::new(),
-            stuck: Vec::new(),
-            worked: Vec::new(),
-            prs: Vec::new(),
-            found: Vec::new(),
-            before: std::collections::HashMap::new(),
-            jira: JiraStep::skipped(""),
-            main: Vec::new(),
-        })
+        Ok(report_of(Vec::new()))
     }
 
     fn offline(&self) {}
@@ -164,6 +149,25 @@ async fn after_hours_the_next_check_comes_an_hour_later_on_the_clock() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+fn report_of(prs: Vec<(Answer, String)>) -> Report {
+    Report {
+        repos: 0,
+        calls: 0,
+        names: 0,
+        read: Vec::new(),
+        unread: Vec::new(),
+        seen: HashSet::new(),
+        failed: Vec::new(),
+        stuck: Vec::new(),
+        worked: Vec::new(),
+        prs,
+        found: Vec::new(),
+        before: std::collections::HashMap::new(),
+        jira: JiraStep::skipped(""),
+        main: Vec::new(),
+    }
+}
+
 struct CountingCheck {
     checks: AtomicU64,
     offlines: AtomicU64,
@@ -172,23 +176,7 @@ struct CountingCheck {
 impl Check for CountingCheck {
     fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
         self.checks.fetch_add(1, Ordering::SeqCst);
-        Ok(Report {
-            repos: 0,
-            calls: 0,
-            secs: 0.0,
-            names: 0,
-            read: Vec::new(),
-            unread: Vec::new(),
-            seen: HashSet::new(),
-            failed: Vec::new(),
-            stuck: Vec::new(),
-            worked: Vec::new(),
-            prs: Vec::new(),
-            found: Vec::new(),
-            before: std::collections::HashMap::new(),
-            jira: JiraStep::skipped(""),
-            main: Vec::new(),
-        })
+        Ok(report_of(Vec::new()))
     }
 
     fn offline(&self) {

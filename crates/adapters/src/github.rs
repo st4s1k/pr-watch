@@ -213,7 +213,7 @@ impl GhCli {
         })
     }
 
-    fn refs(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
+    fn repository(&self, repo: &Repo, query: &str, extra: &[(&str, &str)]) -> Result<Value, Error> {
         let (owner, name) = (repo.repo.owner(), repo.repo.name());
         let mut fields = vec![
             format!("query={query}"),
@@ -227,7 +227,7 @@ impl GhCli {
         }
         let out = self.read(repo, &args)?;
         let page: Value = serde_json::from_str(&out).map_err(|why| Self::garbled(repo, why))?;
-        Ok(page["data"]["repository"]["refs"].clone())
+        Ok(page["data"]["repository"].clone())
     }
 
     fn pr_fields(&self, repo: &Repo, number: PrNumber, fields: &str) -> Result<Value, Error> {
@@ -683,27 +683,45 @@ impl GitHost for GhCli {
     }
 
     fn branches_named(&self, repo: &Repo, key: &TicketKey) -> Result<Vec<String>, Error> {
-        Ok(names(&self.refs(repo, NAMED, &[("key", key.as_str())])?))
+        let found = self.repository(repo, NAMED, &[("key", key.as_str())])?;
+        Ok(names(&found["refs"]))
     }
 
-    fn branches(&self, repo: &Repo) -> Result<Vec<String>, Error> {
-        let mut found = Vec::new();
-        let mut after = String::new();
-        for _ in 0..PAGES {
-            let extra: Vec<(&str, &str)> = if after.is_empty() {
-                vec![]
-            } else {
-                vec![("after", &after)]
-            };
-            let refs = self.refs(repo, ALL, &extra)?;
-            found.extend(names(&refs));
-            let cursor = &refs["pageInfo"]["endCursor"];
-            if refs["pageInfo"]["hasNextPage"] != true || !cursor.is_string() {
-                break;
-            }
-            after = cursor.as_str().unwrap_or_default().into();
+    fn branches(&self, repo: &Repo, keys: &[TicketKey]) -> Result<Vec<String>, Error> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
         }
-        Ok(found)
+        let declared: Vec<String> = (0..keys.len())
+            .map(|n| format!(", $k{n}: String!"))
+            .collect();
+        let asked: Vec<String> = (0..keys.len())
+            .map(|n| {
+                format!(
+                    "k{n}: refs(refPrefix: \"refs/heads/\", query: $k{n}, first: 100) {{ nodes {{ name }} }}"
+                )
+            })
+            .collect();
+        let query = format!(
+            "query($owner: String!, $name: String!{}) {{ repository(owner: $owner, name: $name) {{ {} }} }}",
+            declared.concat(),
+            asked.join(" ")
+        );
+        let values: Vec<(String, &str)> = keys
+            .iter()
+            .enumerate()
+            .map(|(n, key)| (format!("k{n}"), key.as_str()))
+            .collect();
+        let extra: Vec<(&str, &str)> = values
+            .iter()
+            .map(|(name, key)| (name.as_str(), *key))
+            .collect();
+        let found = self.repository(repo, &query, &extra)?;
+        let mut all: Vec<String> = (0..keys.len())
+            .flat_map(|n| names(&found[format!("k{n}")]))
+            .collect();
+        all.sort();
+        all.dedup();
+        Ok(all)
     }
 
     fn open_prs_on(&self, repo: &Repo, branch: &str) -> Result<Vec<String>, Error> {
@@ -1036,9 +1054,6 @@ impl ReleaseFeed for GhCli {
 
 const NAMED: &str = "query($owner: String!, $name: String!, $key: String!) { repository(owner: $owner, name: $name) \
     { refs(refPrefix: \"refs/heads/\", query: $key, first: 100) { nodes { name } } } }";
-const ALL: &str = "query($owner: String!, $name: String!, $after: String) { repository(owner: $owner, name: $name) \
-    { refs(refPrefix: \"refs/heads/\", first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { name } } } }";
-const PAGES: usize = 20;
 const SEARCH: &str = "query($q: String!, $after: String) { search(query: $q, type: ISSUE, first: 100, after: $after) \
     { pageInfo { hasNextPage endCursor } nodes { ... on PullRequest { number title url closedAt mergedAt headRefName body \
     repository { nameWithOwner } } } } }";

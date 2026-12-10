@@ -76,7 +76,6 @@ fn a_pr_is_a_first_look_opened_not_read_or_no_change_and_the_news_follows() {
     let report = Report {
         repos: 1,
         calls: 0,
-        secs: 0.0,
         names: 0,
         read: Vec::new(),
         unread: vec![(

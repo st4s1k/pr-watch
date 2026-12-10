@@ -1,4 +1,5 @@
 use prw_core::config::Settings;
+use prw_core::git::Failed;
 use prw_core::git::MockGit;
 use prw_core::githost::MockGitHost;
 use prw_core::log;
@@ -45,7 +46,7 @@ fn filled(world: &World, git: &MockGit, picture: &mut Picture) {
         git,
         branches: &branches,
     };
-    trial.fill(&Settings::of(&world.state_dir), picture);
+    trial.fill_all(&Settings::of(&world.state_dir), vec![picture]);
 }
 
 fn world(name: &str) -> World {
@@ -141,4 +142,73 @@ fn a_rebase_that_still_runs_in_the_folder_is_no_clash_to_a_check() {
     drop(turn);
     filled(&world, &git, &mut seen);
     assert!(seen.main_diff.conflicts);
+}
+
+#[test]
+fn a_clone_with_four_pr_branches_gets_one_fetch() {
+    let world = world("one-fetch");
+    let mut git = MockGit::new();
+    git.expect_fetch()
+        .times(1)
+        .withf(|_, specs| {
+            let main = specs
+                .iter()
+                .filter(|spec| spec.contains(":refs/remotes/origin/main"))
+                .count();
+            main == 1 && specs.len() == 5
+        })
+        .returning(|_, _| Ok(()));
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_is_ancestor().returning(|_, _, _| true);
+    git.expect_merges().returning(|_, _, _| Ok(true));
+    git.expect_rebasing_from().returning(|_| None);
+    let mut four: Vec<Picture> = (0..4)
+        .map(|n| Picture {
+            branch: format!("PRJ-{n}-work"),
+            ..card()
+        })
+        .collect();
+    let branches = MockGitHost::new();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &git,
+        branches: &branches,
+    };
+    trial.fill_all(&Settings::of(&world.state_dir), four.iter_mut().collect());
+}
+
+#[test]
+fn one_gone_branch_loses_only_its_own_trial_merge() {
+    let world = world("one-gone");
+    let mut git = MockGit::new();
+    git.expect_fetch().returning(|_, specs| {
+        if specs.iter().any(|spec| spec.contains("PRJ-2-work")) {
+            Err(Failed::Said("couldn't find remote ref PRJ-2-work".into()))
+        } else {
+            Ok(())
+        }
+    });
+    git.expect_default_branch().returning(|_| "main".into());
+    git.expect_has_commit().returning(|_, _| true);
+    git.expect_is_ancestor().returning(|_, _, _| false);
+    git.expect_merges().returning(|_, _, _| Ok(true));
+    git.expect_resolve().returning(|_, _| None);
+    git.expect_remote_url().returning(|_| None);
+    git.expect_rebasing_from().returning(|_| None);
+    let mut four: Vec<Picture> = (0..4)
+        .map(|n| Picture {
+            branch: format!("PRJ-{n}-work"),
+            ..card()
+        })
+        .collect();
+    let branches = MockGitHost::new();
+    let trial = Trial {
+        state_dir: &world.state_dir,
+        git: &git,
+        branches: &branches,
+    };
+    trial.fill_all(&Settings::of(&world.state_dir), four.iter_mut().collect());
+    let behind: Vec<bool> = four.iter().map(|one| one.main_diff.behind_main).collect();
+    assert_eq!(behind, [true, true, false, true]);
 }

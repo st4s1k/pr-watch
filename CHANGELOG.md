@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared four strays of the shape check in settings
+
+- **Changed** Nothing changes for you, only the code. The settings crate no longer has two collection aliases
+  or two functions that take a tuple. The shape check's number for settings is now 0 for both.
+
 ### prw merge-after names a PR of the same ticket
 
 - **Fixed** `prw merge-after` now takes a PR such as `team-repo-ops#321` as well as a Jira key. A PR that must

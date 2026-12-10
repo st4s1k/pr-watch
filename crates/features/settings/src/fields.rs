@@ -34,7 +34,7 @@ const fn number(key: &'static str, least: i64, off: bool, rule: &'static str) ->
     }
 }
 
-const fn upto(key: &'static str, (least, most): (i64, i64), rule: &'static str) -> Field {
+const fn upto(key: &'static str, least: i64, most: i64, rule: &'static str) -> Field {
     Field {
         key,
         test: Test::Number {
@@ -132,12 +132,14 @@ pub static FIELDS: [Field; 24] = [
     number("auto_review.max_wait", 60, true, "at least 1 min, or Off"),
     upto(
         "auto_review.at_once.prs",
-        (1, AT_ONCE_MOST),
+        1,
+        AT_ONCE_MOST,
         "a whole number from 1 to 8",
     ),
     upto(
         "auto_review.at_once.mine",
-        (1, AT_ONCE_MOST),
+        1,
+        AT_ONCE_MOST,
         "a whole number from 1 to 8",
     ),
     pick(
@@ -150,7 +152,8 @@ pub static FIELDS: [Field; 24] = [
     number("merged_keep", 60, true, "at least 1 min, or Off"),
     upto(
         "keep_logs_days",
-        (1, 90),
+        1,
+        90,
         "a whole number of days from 1 to 90",
     ),
     pat(
@@ -158,10 +161,11 @@ pub static FIELDS: [Field; 24] = [
         pattern::BRANCH,
         "a branch name, e.g. main or origin/main",
     ),
-    upto("tickets.at_once", (1, 4), "a whole number from 1 to 4"),
+    upto("tickets.at_once", 1, 4, "a whole number from 1 to 4"),
     upto(
         "tickets.remind_hours",
-        (1, 168),
+        1,
+        168,
         "a whole number from 1 to 168",
     ),
     pick(

@@ -34,7 +34,7 @@ impl Press<'_> {
 
     fn hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, Error> {
         self.need_config()?;
-        self.put_hours((from, to), on)
+        self.put_hours(from, to, on)
             .map_err(|why| Error::Refused(format!("Not saved: {why}")))
     }
 
@@ -198,13 +198,13 @@ impl Press<'_> {
 
     pub fn hours_said(&self, said: &Hours<'_>) -> Result<String, Error> {
         match *said {
-            Hours::On => self.put_hours(("", ""), Some(true)),
-            Hours::Off => self.put_hours(("", ""), Some(false)),
-            Hours::Window { from, to } => self.put_hours((from, to), Some(true)),
+            Hours::On => self.put_hours("", "", Some(true)),
+            Hours::Off => self.put_hours("", "", Some(false)),
+            Hours::Window { from, to } => self.put_hours(from, to, Some(true)),
         }
     }
 
-    pub fn put_hours(&self, (from, to): (&str, &str), on: Option<bool>) -> Result<String, Error> {
+    pub fn put_hours(&self, from: &str, to: &str, on: Option<bool>) -> Result<String, Error> {
         let raw = ConfigFile::of(self.state_dir).open()?;
         let saved = WorkingHours::of(&raw);
         let time = |given: &str, kept: String| {

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::ops::{Deref, DerefMut};
 use std::path::Path;
 
 use prw_action::action::{GrepWords, Refs};
@@ -15,7 +16,41 @@ use crate::refcommits::RefCommits;
 use crate::refdocs::RefDocs;
 use crate::refs::{label, line, Kind, RefRepos};
 
-pub type Reads = BTreeMap<String, BTreeMap<String, String>>;
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct Reads(BTreeMap<String, BTreeMap<String, String>>);
+
+impl Deref for Reads {
+    type Target = BTreeMap<String, BTreeMap<String, String>>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl DerefMut for Reads {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.0
+    }
+}
+
+impl IntoIterator for Reads {
+    type Item = (String, BTreeMap<String, String>);
+    type IntoIter = std::collections::btree_map::IntoIter<String, BTreeMap<String, String>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.into_iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a Reads {
+    type Item = (&'a String, &'a BTreeMap<String, String>);
+    type IntoIter = std::collections::btree_map::Iter<'a, String, BTreeMap<String, String>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
+    }
+}
 
 const SESSION_READS: &str = "refs-session";
 const OLD: i64 = 3600;

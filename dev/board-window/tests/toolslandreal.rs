@@ -106,6 +106,7 @@ fn made(name: &str, files: &[(&str, &str)]) -> Made {
             cargo_lock: w.tmp.join("cargo.lock"),
             check: made_up,
             start: failing_session,
+            train: false,
         },
         w,
         other,

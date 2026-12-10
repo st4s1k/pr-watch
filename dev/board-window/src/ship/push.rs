@@ -206,7 +206,7 @@ impl Push {
         Self::landed(clock, git, release, sha).ok()
     }
 
-    fn bump_of(
+    pub(crate) fn bump_of(
         git: &dyn Git,
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,

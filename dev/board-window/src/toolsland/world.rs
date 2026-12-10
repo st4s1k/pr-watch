@@ -2,6 +2,7 @@ use super::checkparts::CheckParts;
 use super::clock::Clock;
 use super::git::Git;
 use super::notes::Notes;
+use super::partsubject::PartSubject;
 use super::queue::LandQueue;
 use super::rebase::LandRebase;
 use super::run::LandRun;
@@ -26,6 +27,8 @@ use crate::ship::process::Process;
 use crate::ship::queueby::QueueBy;
 use crate::ship::rebase::Rebase;
 use crate::ship::release::ShipRelease as _;
+use crate::ship::train::{MergeTrain, TrainCar, TrainResult};
+use crate::ship::trainworld::TrainReal;
 use crate::ship::world::CLEAN_IGNORED;
 use crate::ship::world::{Real as Ship, LOCK as SHIP_LOCK};
 use crate::ship::{ShipJoins as _, MAIN};
@@ -44,6 +47,7 @@ pub struct Real {
     pub cargo_lock: PathBuf,
     pub check: fn(&Path) -> Command,
     pub start: fn(&Path, &Path, &str, &str, Opts) -> End,
+    pub train: bool,
 }
 
 impl Real {
@@ -67,6 +71,7 @@ impl Real {
             cargo_lock: home.join(".cargo/prw-test.lock"),
             check: Program::cargo_run,
             start: SessionCmd::start,
+            train: true,
         }
     }
 
@@ -666,6 +671,38 @@ impl LandRun for Real {
                 ],
             );
         }
+    }
+
+    fn train_land(&self, item: &str, branch: &str, sha: &str) -> Option<TrainResult> {
+        if !self.train {
+            return None;
+        }
+        let part = self.part_path(item);
+        let md = self.read(&part);
+        if let Some(message) = PartSubject::part_message(&self.message(), &md) {
+            self.reword(&message);
+        }
+        let head = self.head(&self.wt());
+        let head = if head.is_empty() {
+            sha.to_string()
+        } else {
+            head
+        };
+        let ship = self.ship.borrow();
+        let car = TrainCar {
+            id: format!("tools-{}-{}", std::process::id(), crate::ship::short(&head)),
+            lane: "tools".to_string(),
+            folder: "tools".to_string(),
+            sha: head,
+            title: item.to_string(),
+            titles: vec![item.to_string()],
+            branch: branch.to_string(),
+            queued_at: ship.seconds(),
+            pid: std::process::id(),
+            marks: String::new(),
+            base: String::new(),
+        };
+        Some(MergeTrain::join(&TrainReal::of(&ship), &car))
     }
 }
 

@@ -1518,6 +1518,7 @@ fn a_clean_ship_lands_on_a_real_origin() {
     std::env::set_var("PR_WATCH_WORK", tmp.join("work"));
     std::env::set_var("HOME", tmp.join("home"));
     std::env::set_var("PATH", "/usr/bin:/bin");
+    std::env::set_var("PRW_TRAIN_COALESCE", "0");
     fs::create_dir_all(tmp.join("work")).unwrap();
 
     assert_eq!(Shipping::main(&tools, &[]), 2);
@@ -2264,4 +2265,245 @@ fn cargo_stops_at_the_first_failing_step_inside_a_phase() {
     assert_eq!(lines.len(), 2, "expected only fmt and first clippy: {ran}");
     assert!(lines[0].starts_with("fmt"), "{ran}");
     assert!(lines[1].starts_with("clippy"), "{ran}");
+}
+
+struct FakeShipTrain {
+    joined: std::cell::RefCell<Vec<String>>,
+    result: prw_dev::ship::train::TrainResult,
+}
+
+impl FakeShipTrain {
+    fn shipping(sha: &str) -> Self {
+        Self {
+            joined: std::cell::RefCell::new(vec![]),
+            result: prw_dev::ship::train::TrainResult::Shipped {
+                sha: sha.to_string(),
+            },
+        }
+    }
+}
+
+impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
+    fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {
+        self.joined.borrow_mut().push(car.sha.clone());
+    }
+    fn dequeue_batch(&self, _max: usize) -> Vec<prw_dev::ship::train::TrainCar> {
+        vec![]
+    }
+    fn try_lead(&self) -> bool {
+        true
+    }
+    fn release_lead(&self) {}
+    fn write_result(&self, _id: &str, _result: &prw_dev::ship::train::TrainResult) {}
+    fn read_result(&self, _id: &str) -> Option<prw_dev::ship::train::TrainResult> {
+        Some(self.result.clone())
+    }
+    fn fetch_main(&self) -> String {
+        String::new()
+    }
+    fn stack_car(&self, _base: &str, _car: &prw_dev::ship::train::TrainCar) -> Option<String> {
+        None
+    }
+    fn check_tip(
+        &self,
+        _stacked: &[prw_dev::ship::train::StackedCar],
+    ) -> prw_dev::ship::train::TrainCheck {
+        prw_dev::ship::train::TrainCheck::Green
+    }
+    fn push_tip(&self, _stacked: &[prw_dev::ship::train::StackedCar]) -> Option<String> {
+        None
+    }
+    fn mark_shipped(&self, _stacked: &[prw_dev::ship::train::StackedCar], _sha: &str) {}
+    fn sleep(&self, _seconds: u64) {}
+    fn now(&self) -> i64 {
+        0
+    }
+    fn stopped(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn held_app_commit_via_train_still_runs_checks_on_resume_and_records_shipped() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    w.bugs = 1;
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Held
+    );
+    assert!(train.joined.borrow().is_empty());
+    let record = shipkit::flight_record_of(&mut w, "app", SHA).expect("held flight kept");
+    assert!(record.held && !record.checked);
+    assert!(!shipkit::flight_is_checked(&mut w, "app", SHA));
+    w.queued = vec![("app".into(), TITLE.into())];
+    assert!(shipkit::flight_resumable(&mut w, "app").is_some());
+
+    w.bugs = 0;
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(train.joined.borrow().as_slice(), [SHA]);
+    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(w.steps_of("shipped"), ["shipped pushed999"]);
+}
+
+#[test]
+fn ship_via_train_clears_flight_when_parse_or_coverage_parks() {
+    let mut bad_parse = changed(&[("bad.sh", "if then (\n")]);
+    bad_parse.parses = vec![Parsed {
+        ok: false,
+        said: "bad.sh: line 1: syntax error\n".into(),
+        timed_out: false,
+    }];
+    bad_parse.ends = vec![ended("", "opus")];
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut bad_parse, &train, &lane(""), SHA, TITLE),
+        Shipped::Parked
+    );
+    assert!(bad_parse.flights.is_empty(), "{:?}", bad_parse.flights);
+
+    let mut bad_cov = changed(&[("dashboard/ui/x.js", "export const x = 1;\n")]);
+    bad_cov.ends = vec![ended("", "opus")];
+    assert_eq!(
+        shipkit::ship_with_train(&mut bad_cov, &train, &lane(""), SHA, TITLE),
+        Shipped::Parked
+    );
+    assert!(bad_cov.flights.is_empty(), "{:?}", bad_cov.flights);
+}
+
+struct RecordingShipTrain<'a> {
+    roles: &'a shipkit::Roles,
+    result: prw_dev::ship::train::TrainResult,
+}
+
+impl prw_dev::ship::train::TrainWorld for RecordingShipTrain<'_> {
+    fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {
+        self.roles
+            .borrow_mut()
+            .steps
+            .push(format!("train enqueue {}", car.sha));
+    }
+    fn dequeue_batch(&self, _max: usize) -> Vec<prw_dev::ship::train::TrainCar> {
+        vec![]
+    }
+    fn try_lead(&self) -> bool {
+        true
+    }
+    fn release_lead(&self) {}
+    fn write_result(&self, _id: &str, _result: &prw_dev::ship::train::TrainResult) {}
+    fn read_result(&self, _id: &str) -> Option<prw_dev::ship::train::TrainResult> {
+        Some(self.result.clone())
+    }
+    fn fetch_main(&self) -> String {
+        String::new()
+    }
+    fn stack_car(&self, _base: &str, _car: &prw_dev::ship::train::TrainCar) -> Option<String> {
+        None
+    }
+    fn check_tip(
+        &self,
+        _stacked: &[prw_dev::ship::train::StackedCar],
+    ) -> prw_dev::ship::train::TrainCheck {
+        prw_dev::ship::train::TrainCheck::Green
+    }
+    fn push_tip(&self, _stacked: &[prw_dev::ship::train::StackedCar]) -> Option<String> {
+        None
+    }
+    fn mark_shipped(&self, _stacked: &[prw_dev::ship::train::StackedCar], _sha: &str) {}
+    fn sleep(&self, _seconds: u64) {}
+    fn now(&self) -> i64 {
+        0
+    }
+    fn stopped(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn ship_with_train_closes_joins_before_train_and_opens_after() {
+    use prw_dev::ship::train::TrainResult;
+
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    let how = shipkit::with_kit(&mut w, |c| {
+        let train = RecordingShipTrain {
+            roles: c,
+            result: TrainResult::Shipped {
+                sha: "pushed999".into(),
+            },
+        };
+        Shipping::new(c, c, c, c, c, c).ship_with_train(&train, &lane(""), SHA, TITLE)
+    });
+    assert_eq!(how, Shipped::Shipped);
+    let at = |steps: &[String], step: &str| {
+        steps
+            .iter()
+            .position(|s| s == step)
+            .unwrap_or_else(|| panic!("no step {step}: {steps:?}"))
+    };
+    assert!(
+        at(&w.steps, "close joins") < at(&w.steps, &format!("train enqueue {SHA}"))
+            && at(&w.steps, &format!("train enqueue {SHA}")) < at(&w.steps, "open joins"),
+        "{:?}",
+        w.steps
+    );
+
+    let mut stop = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    let how = shipkit::with_kit(&mut stop, |c| {
+        let train = RecordingShipTrain {
+            roles: c,
+            result: TrainResult::Stopping,
+        };
+        Shipping::new(c, c, c, c, c, c).ship_with_train(&train, &lane(""), SHA, TITLE)
+    });
+    assert_eq!(how, Shipped::Stopping);
+    assert!(
+        at(&stop.steps, "close joins") < at(&stop.steps, &format!("train enqueue {SHA}"))
+            && at(&stop.steps, &format!("train enqueue {SHA}")) < at(&stop.steps, "open joins"),
+        "{:?}",
+        stop.steps
+    );
+
+    let mut red = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    red.ends = vec![ended("READY fixed00 fix", "sonnet")];
+    let how = shipkit::with_kit(&mut red, |c| {
+        let train = RecordingShipTrain {
+            roles: c,
+            result: TrainResult::Failed {
+                sha: SHA.into(),
+                bad: vec!["cargo".into()],
+                log: String::new(),
+                checks: Checks::default(),
+            },
+        };
+        Shipping::new(c, c, c, c, c, c).ship_with_train(&train, &lane(""), SHA, TITLE)
+    });
+    assert_eq!(how, Shipped::Shipped);
+    assert!(
+        at(&red.steps, "close joins") < at(&red.steps, &format!("train enqueue {SHA}"))
+            && at(&red.steps, &format!("train enqueue {SHA}")) < at(&red.steps, "open joins")
+            && at(&red.steps, "open joins") < at(&red.steps, &format!("fix session on {SHA}")),
+        "{:?}",
+        red.steps
+    );
+}
+
+#[test]
+fn ship_with_train_records_ship_tracing_span() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    let train = FakeShipTrain::shipping("pushed999");
+    let (how, lines) = traced("ship-train-span", || {
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE)
+    });
+    assert_eq!(how, Shipped::Shipped);
+    let span = lines
+        .iter()
+        .find(|l| l.name == "ship")
+        .unwrap_or_else(|| panic!("{lines:?}"));
+    assert_eq!(span.fields["lane"], "app");
+    assert_eq!(span.fields["item"], TITLE);
+    assert_eq!(span.fields["sha"], SHA);
+    assert_eq!(span.fields["result"], "shipped");
 }

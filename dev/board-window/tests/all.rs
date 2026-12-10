@@ -190,6 +190,7 @@ mod topics;
 mod topicscard;
 mod trace;
 mod tracefind;
+mod train;
 mod tray;
 mod usage;
 mod usagecalendar;

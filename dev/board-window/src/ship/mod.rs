@@ -34,6 +34,8 @@ pub mod shipped;
 pub mod shipping;
 pub mod shipworld;
 pub mod suite;
+pub mod train;
+pub mod trainworld;
 pub mod warning;
 pub mod world;
 pub mod wrong;

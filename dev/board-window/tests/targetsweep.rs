@@ -1269,9 +1269,11 @@ fn low_main_disk_spares_builds_disk_targets_and_active_state_protects_worktrees(
     let bugs2_twin = folder(&builds.join("bugs-2-fix"));
     let tools_wt = folder(&work.join("tools"));
     let ship_wt = folder(&work.join("ship"));
+    let train_wt = folder(&work.join("train"));
     put(&state.join("shipping-bugs.json"), "{}");
     put(&state.join("tools-flight.json"), r#"{"stage":"build"}"#);
     put(&state.join(".ship.lock"), "");
+    put(&state.join(".train.lock"), "");
     TargetSweep::net_at(
         &Fake {
             free: 20.0,
@@ -1300,6 +1302,28 @@ fn low_main_disk_spares_builds_disk_targets_and_active_state_protects_worktrees(
         "tools-flight.json protects tools"
     );
     assert!(ship_wt.join("target").exists(), ".ship.lock protects ship");
+    assert!(
+        train_wt.join("target").exists(),
+        ".train.lock protects train"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn idle_train_worktree_without_lock_is_swept() {
+    let dir = temp("train-unlocked");
+    let tools = dir.join("clone/dev");
+    let work = dir.join("pr-watch-work");
+    let train_wt = folder(&work.join("train"));
+    TargetSweep::net_at(
+        &Fake {
+            free: 20.0,
+            ..idle(0)
+        },
+        &tools,
+        &[work],
+    );
+    assert!(!train_wt.join("target").exists());
     let _ = fs::remove_dir_all(&dir);
 }
 

@@ -68,7 +68,13 @@ login):
 
   A red run names each failed test in a `Linux red:` line. A test that needs a GPU or real macOS state is marked
   ignored off macOS, with its reason. Each docker call runs under a time limit (`limited.rs`). The screen guard
-  refuses a session's own `docker run`.
+  refuses a session's own `docker run`. This check takes no Mac cargo slot (`board-window/src/cmds/linuxtest.rs`).
+
+- Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
+  pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, `Shipping` and
+  `ToolsLand` push ready commits to `ci/check/<sha7>`. GitHub runs `Cargo::cloud_steps()` on `ubuntu-latest`. When it
+  passes, git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots
+  across all lanes. When `gh` or Actions is unavailable, checks fall back to this Mac.
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (long and complex functions, the shape guard's strays,
@@ -276,6 +282,10 @@ headless session builds and commits the first item and ends with `READY <sha>`. 
 goes on a branch `stopped/dev-<time>` (found 2026-10-09: an earlier build's leftovers stop the next one). The
 runner (no tokens) then checks the item and pushes it; each failed check gets one fix session, then the item
 parks and the queue goes on. An unparked item (the tools runner too) resumes from `refs/parked/<slug>`, or builds again from its plan if it no longer rebases onto main. A release waits for the full suite.
+- Cross-lane merge-train (`board-window/src/ship/train.rs`). Ready commits from `app`, `bugs`, `refactor`, `testfix`,
+  and `tools` join `state/train/`. One leader waits up to 2 minutes or 6 commits, stacks them in `work/train`, and runs
+  one check on the tip. On green, it pushes once to `main` and marks all items done. On red, it bisects the stack to
+  isolate the failing commit, sends it to its fix session, and pushes the rest.
 - A picked item with a missing `~/.pr-watch-dev/mockups/...png` path waits in `state/picture-waits.json` while a mockup session draws it again, until Yes (`queuedir picture-yes <lane> <id>`).
 - A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
   green, release is a go"). The bugs queued at the last release finish; refactor items never hold it (2026-11-30). Then the full suite runs on

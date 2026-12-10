@@ -16,6 +16,8 @@ use super::queueby::QueueBy;
 use super::release::ShipRelease;
 use super::sessionend::SessionEnd;
 use super::shipped::Shipped;
+use super::train::{MergeTrain, TrainCar, TrainResult, TrainWorld};
+use super::trainworld::TrainReal;
 use super::world::Real;
 use super::wrong::Wrong;
 use super::{short, Replayed, ShipJoins, ShipWorld, MAIN};
@@ -56,6 +58,15 @@ impl<'a> Shipping<'a> {
     }
 
     pub fn ship(&self, lane: &Lane, sha: &str, given: &str) -> Shipped {
+        Self::in_ship_span(lane, sha, given, || self.walk(lane, sha, given))
+    }
+
+    fn in_ship_span(
+        lane: &Lane,
+        sha: &str,
+        given: &str,
+        work: impl FnOnce() -> Shipped,
+    ) -> Shipped {
         let span = tracing::info_span!(
             "ship",
             lane = lane.folder.as_str(),
@@ -66,7 +77,7 @@ impl<'a> Shipping<'a> {
         if !given.is_empty() {
             span.record("item", given);
         }
-        let how = span.in_scope(|| self.walk(lane, sha, given));
+        let how = span.in_scope(work);
         span.record("result", how.word());
         how
     }
@@ -94,10 +105,176 @@ impl<'a> Shipping<'a> {
         let how = if seen.is_none() && self.parked_during_build(sha, &title) {
             Shipped::Parked
         } else {
-            self.ship_checked(lane, sha, &title, seen.as_deref(), skip)
+            self.ship_checked_with(lane, sha, &title, seen.as_deref(), skip, None)
         };
         if how == Shipped::Parked {
             self.release.set_flight(folder, None);
+        }
+        how
+    }
+
+    pub fn ship_with_train(
+        &self,
+        train: &dyn TrainWorld,
+        lane: &Lane,
+        sha: &str,
+        given: &str,
+    ) -> Shipped {
+        Self::in_ship_span(lane, sha, given, || {
+            self.walk_with_train(train, lane, sha, given)
+        })
+    }
+
+    fn walk_with_train(
+        &self,
+        train: &dyn TrainWorld,
+        lane: &Lane,
+        sha: &str,
+        given: &str,
+    ) -> Shipped {
+        let folder = lane.folder.as_str();
+        if !self.w.is_commit(sha) {
+            self.release
+                .say(&format!("  {sha} is not a commit: nothing shipped"));
+            Flight::forget(self.release, folder, sha);
+            return Shipped::Held;
+        }
+        Flight::settle_left(self.git, self.queue, self.release, folder);
+        let title = Flight::title_for(self.git, self.release, folder, sha, given);
+        if !title.is_empty() && self.w.item_done(&title, sha) {
+            self.release.say(&format!(
+                "  {} not checked: its item is done with this commit",
+                short(sha)
+            ));
+            return Shipped::Shipped;
+        }
+        let seen = Flight::item_seen(self.w, &title);
+        let skip = Flight::is_checked(self.release, folder, sha);
+        let seen = Flight::note_ship(self.git, self.release, folder, sha, &title, seen);
+        if seen.is_none() && self.parked_during_build(sha, &title) {
+            self.release.set_flight(folder, None);
+            return Shipped::Parked;
+        }
+        if skip || (!title.is_empty() && self.joins.joined(&title).is_some()) {
+            return self.finish_ship_checked(lane, sha, &title, seen.as_deref(), skip, None);
+        }
+        MacWait::hold_while(self.clock, self.release, &mut Hold::default());
+        let check = Checked::of(self.w, self.release, sha);
+        if !check.timed_out.is_empty() {
+            self.release.say(&format!(
+                "  the parse check timed out on {}: stopping",
+                check.timed_out
+            ));
+            return Shipped::Stopping;
+        }
+        if !check.bad.is_empty() {
+            let wrong = Wrong::not_parsing(sha, &check.bad, &check.log);
+            return self.finish_ship_checked(
+                lane,
+                sha,
+                &title,
+                seen.as_deref(),
+                false,
+                Some(wrong),
+            );
+        }
+        let missing = Covered::check(self.w, self.release, &lane.env, sha);
+        if !missing.is_empty() {
+            let wrong = if lane.env.is_empty() {
+                Wrong::uncovered(sha, &missing)
+            } else {
+                Wrong::page_tested(sha, &missing)
+            };
+            return self.finish_ship_checked(
+                lane,
+                sha,
+                &title,
+                seen.as_deref(),
+                false,
+                Some(wrong),
+            );
+        }
+        if Flight::item_changed(self.w, self.release, sha, &title, seen.as_deref())
+            || Flight::later_changed(self.w, self.release, folder, sha)
+        {
+            self.release.set_flight(folder, None);
+            return Shipped::Held;
+        }
+        let each = Each::of(self.w, &lane.env, sha);
+        if each.sha.is_empty() {
+            for p in &each.parks {
+                if !Park::run(self.git, self.queue, self.release, &p.sha, &p.why, &p.title) {
+                    return Shipped::Stopping;
+                }
+            }
+            self.release.set_flight(folder, None);
+            return Shipped::Parked;
+        }
+        if lane.env.is_empty() {
+            let bugs = self.w.bugs_queued();
+            if bugs > 0 {
+                self.release.say(&format!(
+                    "  {} not pushed: {bugs} bugs queued",
+                    short(&each.sha)
+                ));
+                Flight::note_held_unchecked(self.git, self.release, folder, &each.sha);
+                return Shipped::Held;
+            }
+        }
+        if !title.is_empty() && self.joins.close_joins(&title).is_some() {
+            return self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None);
+        }
+        let titles = Each::titles_of(&each, self.git, self.release, folder, &each.sha, &title);
+        let car = TrainCar {
+            id: format!("{folder}-{}-{}", std::process::id(), short(&each.sha)),
+            lane: lane.env.clone(),
+            folder: folder.to_string(),
+            sha: each.sha.clone(),
+            title: title.clone(),
+            titles,
+            branch: String::new(),
+            queued_at: self.clock.seconds(),
+            pid: std::process::id(),
+            marks: lane.marks.clone(),
+            base: String::new(),
+        };
+        let joined = MergeTrain::join(train, &car);
+        if !title.is_empty() {
+            self.joins.open_joins(&title);
+        }
+        match joined {
+            TrainResult::Shipped { sha } => {
+                self.release.shipped(&sha);
+                Shipped::Shipped
+            }
+            TrainResult::Stopping => Shipped::Stopping,
+            TrainResult::Failed {
+                sha,
+                bad,
+                log,
+                checks,
+            } => {
+                let wrong = Wrong::cargo_failing(&sha, &bad, &log, &checks);
+                self.finish_ship_checked(lane, &sha, &title, seen.as_deref(), false, Some(wrong))
+            }
+            TrainResult::Conflict { .. } => {
+                self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None)
+            }
+        }
+    }
+
+    fn finish_ship_checked(
+        &self,
+        lane: &Lane,
+        sha: &str,
+        title: &str,
+        seen: Option<&str>,
+        skip: bool,
+        wrong: Option<Wrong>,
+    ) -> Shipped {
+        let how = self.ship_checked_with(lane, sha, title, seen, skip, wrong);
+        if how == Shipped::Parked {
+            self.release.set_flight(&lane.folder, None);
         }
         how
     }
@@ -226,13 +403,14 @@ impl<'a> Shipping<'a> {
         (self.w.fix_session(&prompt, true, sha, title, seen), true)
     }
 
-    fn ship_checked(
+    fn ship_checked_with(
         &self,
         lane: &Lane,
         sha: &str,
         title: &str,
         seen: Option<&str>,
         mut skip: bool,
+        mut initial_wrong: Option<Wrong>,
     ) -> Shipped {
         let mut sha = sha.to_string();
         let mut seen = seen.map(str::to_string);
@@ -240,7 +418,9 @@ impl<'a> Shipping<'a> {
         let mut cloud = !skip && self.git.cloud_checked(&sha);
         loop {
             MacWait::hold_while(self.clock, self.release, &mut Hold::default());
-            let checked = if std::mem::take(&mut skip) {
+            let checked = if let Some(wrong) = initial_wrong.take() {
+                Ok(Some(wrong))
+            } else if std::mem::take(&mut skip) {
                 Ok(None)
             } else {
                 let cloud = std::mem::take(&mut cloud);
@@ -419,22 +599,8 @@ impl<'a> Shipping<'a> {
                 Err(Some(broke)) => return Err(broke),
                 Err(None) => return Ok(Shipped::Unpushed),
             };
-            let own = if title.is_empty() {
-                self.git.subject(&landed)
-            } else {
-                title.to_string()
-            };
-            let recorded = || {
-                Flight::record_of(self.git, self.release, &lane.folder, &landed)
-                    .map(|record| record.titles)
-            };
-            let titles: Vec<String> = each
-                .shipped
-                .or_else(recorded)
-                .unwrap_or_else(|| vec![own])
-                .into_iter()
-                .filter(|t| !t.is_empty())
-                .collect();
+            let titles =
+                Each::titles_of(&each, self.git, self.release, &lane.folder, &landed, title);
             Flight::mark_shipped(
                 self.git,
                 self.queue,
@@ -469,8 +635,12 @@ impl Shipping<'_> {
         real.answer = word(1).to_string();
         real.say_disk_waits();
         let lane = real.lane.clone();
-        let how =
-            Shipping::new(&real, &real, &real, &real, &real, &real).ship(&lane, word(0), word(2));
+        let how = Shipping::new(&real, &real, &real, &real, &real, &real).ship_with_train(
+            &TrainReal::of(&real),
+            &lane,
+            word(0),
+            word(2),
+        );
         if !word(1).is_empty() {
             let _ = std::fs::write(word(1), format!("{}\n", how.word()));
         }

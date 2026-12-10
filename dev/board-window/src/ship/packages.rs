@@ -3,6 +3,18 @@ use serde_json::Value;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+pub const DEV_FILTER: &str = concat!(
+    "(package(=prw-app) & (binary(=pr-watch-app) | test(/^devchat::/))) | ",
+    "(package(=prw-window) & (",
+    "test(/^(devchat|devpanes|profile|uikit|windowhosts|devchatbutton::developer)::/) | ",
+    "test(/^icon::dev_/) | ",
+    "test(/^iconbar::build_notifications_uses_bell_icon$/) | ",
+    "test(/^look::ui_kit_picture$/) | ",
+    "test(/^frame::(a_developer_build_lists_the_ui_kit_in_the_view_menu|keys_show_the_nth_pane_and_the_next_one|ctrl_tab_steps_through_the_tools_of_a_slot_and_wraps)$/) | ",
+    "test(/^tray::.*the_status_item_is_made_with_the_fixed_autosave_name$/))) | ",
+    "not (package(=prw-app) | package(=prw-window))"
+);
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packages {
     pub guard: String,
@@ -83,7 +95,12 @@ impl Packages {
         for name in self.dev.iter().filter(|n| n.as_str() != self.guard) {
             args.extend(["-p".to_string(), name.clone()]);
         }
-        args.extend(["--features".to_string(), "dev".to_string()]);
+        args.extend([
+            "--features".to_string(),
+            "dev".to_string(),
+            "-E".to_string(),
+            DEV_FILTER.to_string(),
+        ]);
         args
     }
 

@@ -330,11 +330,14 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
 
 #[test]
 fn a_bugs_or_refactor_cloud_prompt_asks_for_the_full_check() {
-    let dev_test = "cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev";
+    let dev_test = format!(
+        "cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E '{}'",
+        crate::ship::packages::DEV_FILTER
+    );
     for lane in ["bugs", "refactor"] {
         let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
         assert!(task.contains("CHECKED"), "{task}");
-        assert!(task.contains(dev_test), "{task}");
+        assert!(task.contains(&dev_test), "{task}");
         assert!(
             task.contains(
                 "cargo nextest run --no-fail-fast --manifest-path dev/board-window/Cargo.toml"
@@ -351,6 +354,6 @@ fn a_bugs_or_refactor_cloud_prompt_asks_for_the_full_check() {
     for lane in ["", "tools", "testfix"] {
         let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
         assert!(!task.contains("CHECKED"), "{task}");
-        assert!(!task.contains(dev_test), "{task}");
+        assert!(!task.contains(&dev_test), "{task}");
     }
 }

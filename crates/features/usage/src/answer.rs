@@ -1,6 +1,7 @@
 use num_traits::ToPrimitive;
 use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
+use prw_core::cli::usagegroup::UsageGroup;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_store::store::Db;
@@ -31,10 +32,33 @@ fn set(value: Option<f64>) -> Value {
     value.map_or(Value::Null, number)
 }
 
+pub trait AgyUsage {
+    fn groups(&self, state_dir: &StateDir) -> Vec<UsageGroup>;
+}
+
+pub struct RealAgyUsage;
+
+impl AgyUsage for RealAgyUsage {
+    fn groups(&self, state_dir: &StateDir) -> Vec<UsageGroup> {
+        if Providers::new(state_dir)
+            .login_state_for(Cli::Agy)
+            .is_none()
+        {
+            Cli::Agy
+                .provider()
+                .usage_groups(state_dir)
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        }
+    }
+}
+
 pub struct Answer<'a> {
     conn: &'a mut Db,
     state_dir: &'a StateDir,
     link: &'a dyn Provider,
+    agy: &'a dyn AgyUsage,
     now: i64,
     passes: Passes,
     agy_units: f64,
@@ -45,6 +69,7 @@ impl<'a> Answer<'a> {
         conn: &'a mut Db,
         state_dir: &'a StateDir,
         link: &'a dyn Provider,
+        agy: &'a dyn AgyUsage,
         now: i64,
         passes: &[Pass],
     ) -> Answer<'a> {
@@ -52,6 +77,7 @@ impl<'a> Answer<'a> {
             conn,
             state_dir,
             link,
+            agy,
             now,
             passes: Passes::of(passes),
             agy_units: Passes::agy_units_since(passes, now - Span::Week.length()),
@@ -141,35 +167,27 @@ impl<'a> Answer<'a> {
         } else {
             String::new()
         };
-        let agy_meters: Vec<Value> = if Providers::new(state_dir)
-            .login_state_for(Cli::Agy)
-            .is_none()
-        {
-            Cli::Agy
-                .provider()
-                .usage_groups(state_dir)
-                .unwrap_or_default()
-                .into_iter()
-                .flat_map(|group| {
-                    let gname = group.name;
-                    group.buckets.into_iter().map(move |bucket| {
-                        let remaining = bucket.remaining_percent();
-                        let used = bucket.used_percent();
-                        json!({
-                            "group": gname,
-                            "id": bucket.id,
-                            "name": bucket.name,
-                            "window": bucket.window,
-                            "remainingPercent": remaining,
-                            "usedPercent": used,
-                            "resetTime": bucket.reset_time,
-                        })
+        let agy_meters: Vec<Value> = self
+            .agy
+            .groups(state_dir)
+            .into_iter()
+            .flat_map(|group| {
+                let gname = group.name;
+                group.buckets.into_iter().map(move |bucket| {
+                    let remaining = bucket.remaining_percent();
+                    let used = bucket.used_percent();
+                    json!({
+                        "group": gname,
+                        "id": bucket.id,
+                        "name": bucket.name,
+                        "window": bucket.window,
+                        "remainingPercent": remaining,
+                        "usedPercent": used,
+                        "resetTime": bucket.reset_time,
                     })
                 })
-                .collect()
-        } else {
-            Vec::new()
-        };
+            })
+            .collect();
         let mut base = json!({"ok": true, "read": true, "lines": [], "kinds": [], "failed": null, "spend": SPEND,
         "limits": Self::view(&limits, None), "head": "", "waits": "", "agyLine": agy_line, "agyMeters": agy_meters, "chart": null});
         let week_rows = self.passes.by_kind(now - Span::Week.length());

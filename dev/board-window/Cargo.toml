@@ -34,7 +34,7 @@ await_holding_refcell_ref = "deny"
 unsafe_op_in_unsafe_fn = "warn"
 
 [dependencies]
-eframe = { version = "0.37", features = ["persistence"] }
+eframe = "0.37"
 prw-ui = { path = "../../crates/ui" }
 prw-chat = { path = "../../crates/features/chat" }
 prw-adapters = { path = "../../crates/adapters" }

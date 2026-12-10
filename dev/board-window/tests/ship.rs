@@ -1142,6 +1142,10 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
     );
     let filter = "package(=prw) & (test(=jobs::a_job_fails) | test(=a_job_fails))";
     assert_eq!(Cargo::nextest_filter("prw::jobs::a_job_fails"), filter);
+    let dev_test = format!(
+        "nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E {}",
+        prw_dev::ship::packages::DEV_FILTER
+    );
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
@@ -1150,8 +1154,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
         GUARD_RULES,
         APP_TEST,
         &format!("nextest run --no-fail-fast --test-threads 4 -E {filter}"),
-        "nextest run --no-fail-fast -p prw-app -p prw-window --features dev",
-        "test --doc",
+        dev_test.as_str(),
     ];
     assert_eq!(
         fs::read_to_string(&calls)
@@ -1173,7 +1176,7 @@ fn a_test_that_passes_alone_is_a_flake_and_the_step_passes() {
             .iter()
             .filter(|l| l.starts_with("took ") && l.ends_with('s'))
             .count(),
-        8,
+        7,
         "{said}"
     );
     assert!(
@@ -1303,6 +1306,10 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         &mut |tests| flakes.extend_from_slice(tests),
     );
     assert_eq!((bad, flakes), (Vec::<String>::new(), Vec::<String>::new()));
+    let dev_test = format!(
+        "nextest run --no-fail-fast -p prw-app -p prw-window --features dev -E {}",
+        prw_dev::ship::packages::DEV_FILTER
+    );
     let words = [
         "fmt --check",
         "clippy --all-targets --message-format=json",
@@ -1311,8 +1318,7 @@ fn a_run_stopped_by_a_signal_runs_again_whole_and_names_no_flake() {
         GUARD_RULES,
         APP_TEST,
         APP_TEST,
-        "nextest run --no-fail-fast -p prw-app -p prw-window --features dev",
-        "test --doc",
+        dev_test.as_str(),
     ];
     assert_eq!(
         fs::read_to_string(&calls)
@@ -2184,4 +2190,55 @@ fn a_resumed_cloud_checked_build_checks_its_fix_commit_with_cargo() {
         w.said
     );
     assert_eq!(w.steps_of("cargo"), ["cargo fixed00"], "{:?}", w.steps);
+}
+
+#[test]
+fn doctest_runs_only_when_workspace_has_doctests() {
+    let dir = temp("doctest-skip");
+    let (cargo, log, calls) = (
+        dir.join("cargo"),
+        dir.join("sessions/cargo-doctest.log"),
+        dir.join("calls.txt"),
+    );
+    program(
+        &cargo,
+        &format!(
+            "#!/bin/sh\necho \"$*\" >> \"{}\"\necho ok\n",
+            calls.display()
+        ),
+    );
+    let checks = Checks {
+        app: true,
+        ..Default::default()
+    };
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(&checks, &mut |run| run(), &mut |_| {});
+    assert_eq!(bad, Vec::<String>::new());
+    let without = fs::read_to_string(&calls).unwrap();
+    assert!(
+        !without.lines().any(|line| line == "test --doc"),
+        "{without}"
+    );
+
+    fs::remove_file(&calls).unwrap();
+    let lib = dir.join("crates/a/src/lib.rs");
+    fs::create_dir_all(lib.parent().unwrap()).unwrap();
+    fs::write(
+        &lib,
+        "/// ```\n/// assert_eq!(1, 1);\n/// ```\npub fn one() {}\n",
+    )
+    .unwrap();
+    let bad = Cargo {
+        root: &dir,
+        log: &log,
+        program: &cargo,
+    }
+    .run(&checks, &mut |run| run(), &mut |_| {});
+    assert_eq!(bad, Vec::<String>::new());
+    let with = fs::read_to_string(&calls).unwrap();
+    assert!(with.lines().any(|line| line == "test --doc"), "{with}");
 }

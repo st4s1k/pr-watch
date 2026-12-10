@@ -163,7 +163,7 @@ impl Build for OneItem<'_> {
             self.pass.say(&line);
             return None;
         }
-        let prefix = format!("cloud/{}/{}", self.queue.lane(), slug_of(&self.pick.title));
+        let prefix = cloud_prefix(&self.queue.lane(), &slug_of(&self.pick.title));
         let branch = format!("{prefix}-{}", self.cloud.cloud_tries(&prefix) + 1);
         let own = self.cloud.cloud_prompt();
         Some(CloudTask {
@@ -172,6 +172,11 @@ impl Build for OneItem<'_> {
             wait_minutes: self.cloud.cloud_wait(),
         })
     }
+}
+
+pub(crate) fn cloud_prefix(lane: &str, slug: &str) -> String {
+    let lane = if lane.is_empty() { "queue" } else { lane };
+    format!("cloud/{lane}/{slug}")
 }
 
 impl OneItem<'_> {
@@ -227,3 +232,7 @@ impl RecheckWorld for Rechecker<'_> {
         self.pass.came()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/builditem.rs"]
+mod tests;

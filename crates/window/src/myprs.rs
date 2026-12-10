@@ -3,6 +3,7 @@ use crate::blockedline::BlockedLine;
 use crate::did::DidPanel;
 use crate::handsteps::HandSteps;
 use crate::reviewersrow::Reviewers;
+use crate::reviewfold::{ReviewFacts, ReviewFixed, ReviewSettled};
 use crate::sessions::Watch;
 use prw_ui::theme::Tone;
 use prw_ui::widgets::Mark;
@@ -421,6 +422,9 @@ pub struct CardReview {
     #[serde(deserialize_with = "null_default")]
     pub summary: String,
     pub criteria: Option<ReviewCriteria>,
+    pub facts: ReviewFacts,
+    pub fixed: Option<ReviewFixed>,
+    pub settled: Option<ReviewSettled>,
     #[serde(deserialize_with = "null_default")]
     pub rows: Vec<FoldRow>,
     #[serde(flatten)]
@@ -601,6 +605,7 @@ pub mod parts {
     pub const SOFT: &str = "soft";
     pub const REVIEW: &str = "review";
     pub const PLAN: &str = "plan";
+    pub const SETTLED: &str = "settled";
 }
 
 impl Card {

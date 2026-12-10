@@ -1,5 +1,6 @@
 use super::clock::Clock;
 use super::lints::Lints;
+use super::packages::Packages;
 use super::process::Process;
 use super::release::ShipRelease;
 use super::{short, wait_for_room, ShipWorld};
@@ -41,32 +42,7 @@ const BOARD_CRATES: [&str; 13] = [
 const JOBS: &str = "4";
 const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);
 const CLIPPY: (&str, &[&str]) = (Lints::STEP, &Lints::ARGS);
-const DEV_FREE: (&str, &[&str]) = (Lints::DEV_STEP, &Lints::DEV_ARGS);
-const LOCKED: [(&str, &[&str]); 3] = [
-    (
-        "test",
-        &[
-            "nextest",
-            "run",
-            "--no-fail-fast",
-            "-E",
-            "not ((package(=prw) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))",
-        ],
-    ),
-    (
-        "dev test",
-        &[
-            "nextest",
-            "run",
-            "--no-fail-fast",
-            "-p",
-            "prw-window",
-            "--features",
-            "dev",
-        ],
-    ),
-    ("doctest", &["test", "--doc"]),
-];
+const DOCTEST: (&str, &[&str]) = ("doctest", &["test", "--doc"]);
 
 const CLOUD_CLIPPY: [&str; 7] = [
     "--",
@@ -93,34 +69,17 @@ const BOARD_TEST: (&str, &[&str]) = (
 
 static RUST: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^(rust/|crates/|Cargo\.(toml|lock)$)"));
-const GUARD: [(&str, &[&str]); 2] = [
-    (
-        "guard test",
-        &[
-            "nextest",
-            "run",
-            "--no-fail-fast",
-            "-p",
-            "prw",
-            "-E",
-            GUARD_TESTS,
-        ],
-    ),
-    (
-        "guard test",
-        &[
-            "nextest",
-            "run",
-            "--no-fail-fast",
-            "-p",
-            "prw-ui",
-            "--test",
-            "all",
-            "--no-tests=fail",
-            "-E",
-            RULES_TESTS,
-        ],
-    ),
+const RULES_ARGS: [&str; 10] = [
+    "nextest",
+    "run",
+    "--no-fail-fast",
+    "-p",
+    "prw-ui",
+    "--test",
+    "all",
+    "--no-tests=fail",
+    "-E",
+    RULES_TESTS,
 ];
 static FAILED: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
@@ -213,21 +172,31 @@ fn cloud_checks() -> Checks {
     }
 }
 
-fn phases(checks: &Checks, tests: bool) -> [Vec<Step>; 3] {
+fn phases(checks: &Checks, tests: bool, packages: &Packages) -> [Vec<Step>; 3] {
     let (mut fmt, mut quick, mut slow) = (vec![], vec![], vec![]);
     if checks.app {
         fmt.push(owned(FMT));
-        quick.extend([CLIPPY, DEV_FREE].map(owned));
+        quick.push(owned(CLIPPY));
+        quick.push((Lints::DEV_STEP, packages.dev_clippy()));
     }
     for dir in &checks.crates {
         fmt.push(of_crate(FMT, dir));
         quick.push(of_crate(CLIPPY, dir));
     }
     if checks.app || checks.guard {
-        quick.extend(GUARD.map(owned));
+        quick.push(("guard test", packages.guard_test(GUARD_TESTS)));
+        quick.push(("guard test", RULES_ARGS.map(String::from).to_vec()));
     }
     if tests && checks.app {
-        slow.extend(LOCKED.map(owned));
+        slow.push(("test", {
+            let mut args: Vec<String> = ["nextest", "run", "--no-fail-fast", "-E"]
+                .map(String::from)
+                .to_vec();
+            args.push(packages.app_filter());
+            args
+        }));
+        slow.push(("dev test", packages.dev_test()));
+        slow.push(owned(DOCTEST));
     }
     if tests && checks.devboard {
         slow.push(owned(BOARD_TEST));
@@ -243,7 +212,7 @@ pub struct Cargo<'a> {
 
 impl Cargo<'_> {
     pub fn cloud_steps() -> Vec<String> {
-        phases(&cloud_checks(), true)
+        phases(&cloud_checks(), true, &Packages::default())
             .into_iter()
             .flatten()
             .map(|(_, args)| {
@@ -261,8 +230,8 @@ impl Cargo<'_> {
     }
 
     pub fn cloud_covers(checks: &Checks) -> bool {
-        let cloud = phases(&cloud_checks(), true);
-        phases(checks, true)
+        let cloud = phases(&cloud_checks(), true, &Packages::default());
+        phases(checks, true, &Packages::default())
             .iter()
             .flatten()
             .all(|step| cloud.iter().flatten().any(|held| held == step))
@@ -492,11 +461,19 @@ impl Cargo<'_> {
         around: &mut Around,
         on_flakes: &mut dyn FnMut(&[String]),
     ) -> Vec<String> {
-        self.run_steps(&phases(checks, true), around, on_flakes)
+        self.run_steps(
+            &phases(checks, true, &Packages::read(self.root)),
+            around,
+            on_flakes,
+        )
     }
 
     pub fn free(&self, checks: &Checks, around: &mut Around) -> Vec<String> {
-        self.run_steps(&phases(checks, false), around, &mut |_| {})
+        self.run_steps(
+            &phases(checks, false, &Packages::read(self.root)),
+            around,
+            &mut |_| {},
+        )
     }
 
     fn run_steps(

@@ -80,6 +80,7 @@ pub mod program;
 pub mod progress;
 pub mod queue;
 mod queuecard;
+pub mod quota_beat;
 pub mod quota_read;
 pub mod read;
 pub mod reader;

@@ -5,10 +5,18 @@ use crate::stalewait::StaleWait;
 use jiff::Timestamp;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
 pub const FRESH: i64 = 60;
+pub const BEAT: i64 = 180;
 const TIMEOUT: Duration = Duration::from_secs(20);
+
+static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 pub struct QuotaRead;
 
@@ -26,7 +34,39 @@ impl QuotaRead {
     }
 
     pub fn refresh_bin(state: &Path, bin: &str, force: bool, now: Timestamp) -> Quota {
+        let _only = one_at_a_time();
         Self::refresh_with(state, force, now, || Self::run_agy(bin))
+    }
+
+    pub fn beat_due(prev: Option<&Quota>, now: Timestamp) -> bool {
+        prev.is_none_or(|q| q.error.is_some() || now.as_second() - q.at >= BEAT)
+    }
+
+    pub fn beat(state: &Path, bin: &str, now: Timestamp) {
+        Self::beat_with(state, now, || Self::run_agy(bin));
+    }
+
+    pub fn beat_with(
+        state: &Path,
+        now: Timestamp,
+        ask: impl FnOnce() -> Result<String, Error>,
+    ) -> bool {
+        if !Self::beat_due(quota::read_file(state).as_ref(), now) {
+            return false;
+        }
+        let _only = match ONE_AT_A_TIME.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::Poisoned(p)) => p.into_inner(),
+            Err(TryLockError::WouldBlock) => return false,
+        };
+        let Ok(out) = ask() else {
+            return true;
+        };
+        if quota::parse(&out).is_empty() {
+            return true;
+        }
+        Self::refresh_with(state, true, now, || Ok(out));
+        true
     }
 
     fn refill_passed(quota: &Quota, now: Timestamp) -> bool {

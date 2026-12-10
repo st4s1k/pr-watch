@@ -103,6 +103,7 @@ fn watching(tools: &Path, poll: bool, wake: Sender<()>) -> Option<Box<dyn Watche
 }
 
 pub fn start(tools: &Path, ctx: Option<Context>) -> Live {
+    crate::quota_beat::QuotaBeat::start(tools);
     run(tools, ctx, false, read)
 }
 

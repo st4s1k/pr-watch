@@ -37,6 +37,8 @@ deleted", with "a bit of a buffer".
 2. Lessons: each mistake of this topic. Seen twice: the highest fix that works (design, types, a lint or hook, a
    test), shown failing on the real past mistake; then `"fix": "check"` and `"by"` its file. Else a DECISIONS or memory
    line: `"fix": "decision"` or `"memory"`, `"by"` that file.
+   The save adds a checks.md row only for fix check, or fix memory with by checks.md or no file; others are held
+   elsewhere.
 3. Mark the topic done: its state in `~/.pr-watch-dev/topics/<name>.md` says closed (keep ", high (…)" after the word).
 4. Run /handover with `"done": true` and the lessons from step 2 in the save, and "Closed: <topic>. Clearing." as the
    last line. It writes the file and the pictures, saves, and the chat clears by itself and resumes.

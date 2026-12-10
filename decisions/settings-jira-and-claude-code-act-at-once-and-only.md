@@ -23,3 +23,5 @@ Then (2026-11-22): the Claude Code switches are three, `--skills`, `--session-li
 switch and "the board on turns the skill on" go with the board's move out of PR Watch ("One optional extra: ticket-workflow
 ..."). The ticket-workflow switch stands alone. Why: the maintainer, 2026-11-22: "I don't think we need to ship
 ticketboard with PR Watch".
+
+Then (2026-12-10): Claude-only rows in Settings hide when Claude Code is not in use. Those rows are Show waiting PRs, Ticket-workflow skill, Permission rules and Start in my session. Settings help text names no off provider. Why: the maintainer asked to show only controls and data for the source in use everywhere.

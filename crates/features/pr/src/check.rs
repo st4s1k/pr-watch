@@ -5,7 +5,7 @@ use prw_core::notify::Notice;
 use prw_types::failure::Failure;
 use serde_json::{json, Value};
 
-use crate::engine::Answer;
+use crate::engine::{Answer, Waits};
 use crate::picture::Picture;
 
 pub trait Check: Send + Sync {
@@ -44,6 +44,12 @@ impl Report {
                 pr
             }).collect::<Vec<_>>(),
         })
+    }
+
+    pub fn again(&self) -> bool {
+        self.prs
+            .iter()
+            .any(|(answer, _)| answer.waits == Waits::SecondCheck)
     }
 
     pub fn text(&self) -> String {

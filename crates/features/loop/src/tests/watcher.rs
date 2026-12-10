@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use prw_core::notifier::MockNotifier;
 use prw_pr::check::{JiraStep, Progress, Report};
-use prw_pr::engine::Answer;
+use prw_pr::engine::{Answer, Waits};
 use prw_types::clock::{self, FixedClock};
 use prw_types::clocks::Sleeping;
 use prw_types::failure::{refused, Failure};
@@ -235,4 +235,38 @@ async fn watcher_reads_account_fresh_on_each_check() {
     );
 
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+struct Sighting(bool);
+
+impl Check for Sighting {
+    fn check(&self, _progress: &mut dyn FnMut(Progress)) -> Result<Report, Failure> {
+        let mut answer = Answer::new("acme/orders#1", "InReview");
+        if self.0 {
+            answer.waits = Waits::SecondCheck;
+        }
+        Ok(report_of(vec![(answer, String::new())]))
+    }
+
+    fn offline(&self) {}
+}
+
+async fn due_after_a_check(name: &str, first_sighting: bool) -> bool {
+    let dir = hourly_after_hours(name);
+    let clock = Arc::new(FixedClock(clock::parse(OUTSIDE).unwrap()));
+    let watcher = watcher(&dir, Arc::new(Sighting(first_sighting)), clock);
+    watcher.check().await;
+    let due = watcher.due();
+    std::fs::remove_dir_all(&dir).unwrap();
+    due
+}
+
+#[tokio::test]
+async fn a_first_sighting_makes_the_next_check_due_at_once() {
+    assert!(due_after_a_check("sighting", true).await);
+}
+
+#[tokio::test]
+async fn a_check_with_no_first_sighting_waits_the_interval() {
+    assert!(!due_after_a_check("no-sighting", false).await);
 }

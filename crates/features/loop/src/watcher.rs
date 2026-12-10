@@ -202,6 +202,7 @@ impl Watcher {
             }
         };
         let now = self.clock.now();
+        let again = outcome.again;
         {
             let mut mark = self.mark();
             match (outcome.paused, mark.paused.take()) {
@@ -224,6 +225,9 @@ impl Watcher {
             mark.running = false;
             mark.last_end = Some(self.clock.begin());
             mark.last = Some((now, outcome.said, outcome.ok));
+        }
+        if again {
+            self.asked.store(true, Ordering::SeqCst);
         }
         self.ended.send_modify(|ended| *ended += 1);
     }

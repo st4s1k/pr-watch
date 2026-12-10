@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The check lists ticket branches in one request per repo and fetches each clone once
+
+- **Fixed** A check takes about 50 to 75 s, not about 2 minutes. It asks each repo for your open tickets' branches
+  in one request, all repos at once. It finds a ticket's branch in a repo of any size.
+- **Fixed** The check fetches each clone once, with all its PR branches. All clones are fetched at once.
+- **Fixed** The check line in `actions.log` gives the check's time from its start to its end, and each step's time.
+- **Fixed** A PR behind main or in conflict moves one check after its first sighting. That check starts at once, with
+  no 60 s pause.
+
 ### Fixed a review pass's state changes carrying a stale time
 
 - **Fixed** The window no longer warns that a pass "ended 15 s late" when it drew the change at once. A pass

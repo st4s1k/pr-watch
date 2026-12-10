@@ -628,6 +628,11 @@ impl Pr {
         }
     }
 
+    pub fn awaits_second_check(self, picture: &Picture) -> bool {
+        let fact = Fact::first(picture);
+        self.answer_to(picture, fact) == Answer::Twice && fact.awaits_second_check(picture)
+    }
+
     pub fn moved_by(self, picture: &Picture) -> Option<Pr> {
         let fact = Fact::first(picture);
         let moves = match self.answer_to(picture, fact) {

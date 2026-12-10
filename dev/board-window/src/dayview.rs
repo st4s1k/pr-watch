@@ -15,6 +15,8 @@ use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints,
     Points, VLine,
 };
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY, SMALL};
@@ -37,6 +39,20 @@ pub struct DayView;
 impl DayView {
     pub fn start(d: &Value) -> i64 {
         Whole::of(num(d, "start"))
+    }
+
+    fn start_hour(d: &Value) -> usize {
+        let ms = Self::start(d);
+        if ms <= 0 {
+            return 7;
+        }
+        Timestamp::from_millisecond(ms).map_or(7, |t| {
+            usize::try_from(t.to_zoned(TimeZone::system()).hour()).unwrap_or(7)
+        })
+    }
+
+    fn hour(d: &Value, n: usize) -> String {
+        format!("{:02}", (Self::start_hour(d) + n) % 24)
     }
 
     pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
@@ -79,7 +95,7 @@ impl DayView {
             legend(ui, &marks);
         });
         Self::chart(ui, u, d);
-        if let Some(words) = Self::calendar_under(d) {
+        if let Some(words) = Self::calendar_under(u, d) {
             ui.label(RichText::new(words).color(tok.faint));
         }
         if d["today"].as_bool() == Some(true) {
@@ -96,11 +112,14 @@ impl DayView {
             && !DayScale::runs(&points(&d["zig"]), num(d, "floor"), num(d, "high")).is_empty()
     }
 
-    pub fn calendar_under(d: &Value) -> Option<String> {
+    pub fn calendar_under(u: &Usage, d: &Value) -> Option<String> {
         let until = match &d["calendar_up"] {
             Value::Null => return None,
             Value::String(_) => "all day".to_string(),
-            x => format!("until {}", WeekAxis::when(x.as_f64()?).split_once(' ')?.1),
+            x => format!(
+                "until {}",
+                WeekChart::when(u, x.as_f64()?).split_once(' ')?.1
+            ),
         };
         Some(format!("The calendar is under this day's start {until}."))
     }
@@ -121,7 +140,7 @@ impl DayView {
                     b.day = Some(Self::start(before));
                 }
             }
-            let first = WeekAxis::hour(0);
+            let first = Self::hour(&days[i], 0);
             ui.label(
                 RichText::new(format!(
                     "{}, {first}:00 to {first}:00",
@@ -146,7 +165,7 @@ impl DayView {
 
     fn pace(ui: &mut Ui, d: &Value) {
         let t = theme::tokens(ui.ctx());
-        let end = format!("{}:00", WeekAxis::hour(0));
+        let end = format!("{}:00", Self::hour(d, 0));
         let words = match point(&d["cross"]) {
             Some(_) => "At this week's pace, the week runs out within this day.".to_string(),
             None => format!("At this week's pace, the week lasts past {end}, this day's end."),
@@ -182,7 +201,7 @@ impl DayView {
             if let Some(x) = at {
                 ui.label(RichText::new("till").color(tok.faint));
                 ui.label(
-                    RichText::new(WeekAxis::when(x).replace(' ', "\u{a0}"))
+                    RichText::new(WeekChart::when(u, x).replace(' ', "\u{a0}"))
                         .font(semibold(BODY))
                         .color(tok.amber),
                 );
@@ -253,8 +272,8 @@ impl DayView {
         ui.label(
             RichText::new(format!(
                 "{}:00 to {}:00",
-                WeekAxis::hour(h),
-                WeekAxis::hour(h + 1)
+                Self::hour(d, h),
+                Self::hour(d, h + 1)
             ))
             .font(semibold(SMALL))
             .color(t.text),
@@ -301,6 +320,7 @@ impl DayView {
         let week = UsageCard::tone(u).colour(t);
         let used = points(&d["used"]);
         let today = d["today"].as_bool() == Some(true);
+        let start_h = Self::start_hour(d);
         ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new("day chart")
             .id(egui::Id::unique(("day chart", Self::start(d))))
@@ -338,7 +358,7 @@ impl DayView {
                 let h = ((m.value - from) / hour_x).round();
                 let on = (m.value - (from + h * hour_x)).abs() < 1e-6;
                 if on && Whole::count(h).is_multiple_of(3) && h < 24.0 {
-                    WeekAxis::hour(Whole::count(h))
+                    format!("{:02}", (start_h + Whole::count(h)) % 24)
                 } else {
                     String::new()
                 }

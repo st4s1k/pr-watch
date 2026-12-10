@@ -844,3 +844,374 @@ fn every_step_waiting_names_the_first_and_shows_its_wait() {
         .query_by_label("Waits for room until Fri 17:02")
         .is_some());
 }
+
+#[test]
+fn pool_card_shows_week_day_toggle_and_renders_day_view() {
+    use egui_kittest::kittest::Queryable;
+    let now = Timestamp::now();
+    let refill = Timestamp::from_second(now.as_second() + 3 * 24 * 3600)
+        .unwrap()
+        .to_string();
+    let quota = Quota {
+        at: now.as_second(),
+        limits: vec![crate::reader::quota::Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(60),
+            refill,
+        }],
+        error: None,
+    };
+    let settings = pool_order(&[GEMINI_POOL, Step::Subscription]);
+    let mut read = serde_json::json!({
+        "settings": settings,
+        "usage": Usage::default(),
+        "quota": quota,
+        "quota_history": [],
+        "agy_series": {
+            "points": [[0.0, 0.0], [50.0, 40.0]],
+            "builds": [[0.0, 0.0], [50.0, 20.0]],
+            "prwatch": [[0.0, 0.0], [50.0, 10.0]],
+        },
+    });
+    Chart::fill_in(&mut read, &TimeZone::system());
+    let mut board = Board::new(read.clone());
+    let mut week = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| UsageCard::body(ui, &mut board));
+    week.run_ok();
+    assert!(week.query_by_label("chart").is_some());
+    week.get_by_label("chart").click();
+    week.run();
+    assert!(week.query_by_label("Day").is_some());
+
+    let mut day_board = Board::new(read);
+    day_board.picks.insert("chart".into(), "Day".into());
+    let mut day = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 900.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| UsageCard::body(ui, &mut day_board));
+    day.run_ok();
+    assert!(day.query_by_label("Back to the week").is_some());
+    assert!(day.query_all_by_label("Builds").count() >= 2);
+    assert!(day.query_all_by_label("PR Watch").count() >= 2);
+    assert!(day.query_all_by_label("Your sessions").count() >= 2);
+}
+
+#[test]
+fn agy_transcripts_split_pool_series_and_day_table_by_caller() {
+    use crate::reader::series::{agy_split, read_agy_rows, AgyWindow};
+    use crate::reader::Kept;
+    let dir = std::env::temp_dir().join(format!(
+        "prw-agy-split-{}-{}",
+        std::process::id(),
+        Timestamp::now().as_nanosecond()
+    ));
+    let tools = dir.join("tools");
+    let dev_home = crate::cmds::devhome::DevHome::of(&tools);
+    let sessions_dir = dev_home.join("sessions");
+    let brain = dir.join("brain");
+    std::fs::create_dir_all(&sessions_dir).unwrap();
+    std::fs::create_dir_all(&brain).unwrap();
+
+    let tz = TimeZone::system();
+    let now_ts = Timestamp::now().as_second();
+    let end = now_ts + 3 * 24 * 3600 - 4 * 3600;
+    let start = end - 7 * 24 * 3600;
+    let t1 = now_ts - 3600;
+    let t2 = now_ts - 1800;
+    let t3 = now_ts - 900;
+
+    let sid_stamp = Timestamp::from_second(t1)
+        .unwrap()
+        .to_zoned(tz.clone())
+        .strftime("%Y%m%d-%H%M%S")
+        .to_string();
+    std::fs::write(
+        sessions_dir.join(format!("{sid_stamp}-build.txt.sid")),
+        "sid-build\n",
+    )
+    .unwrap();
+
+    let db_path = dir.join("pr-watch.db");
+    {
+        let db = prw_store::store::open(&db_path).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                ("s1", "review", "k1", "org/repo#1", "j1", "github.com", "sid-prw", t1, "done"),
+            )?;
+            Ok::<_, anyhow::Error>(())
+        })
+        .unwrap();
+    }
+
+    let write_log = |sid: &str, at: i64, input: u64, output: u64| {
+        let log_dir = brain.join(sid).join(".system_generated/logs");
+        std::fs::create_dir_all(&log_dir).unwrap();
+        let ts = Timestamp::from_second(at).unwrap().to_string();
+        let line = serde_json::json!({
+            "step_index": 1,
+            "created_at": ts,
+            "type": "PLANNER_RESPONSE",
+            "model": "gemini-2.5-pro",
+            "input_tokens": input,
+            "output_tokens": output,
+            "content": "ok"
+        });
+        std::fs::write(log_dir.join("transcript_full.jsonl"), format!("{line}\n")).unwrap();
+    };
+    write_log("sid-build", t1, 500, 100);
+    write_log("sid-prw", t2, 200, 100);
+    write_log("sid-user", t3, 100, 0);
+
+    let mut kept = Kept::default();
+    let rows = read_agy_rows(
+        &mut kept,
+        &tools,
+        &brain,
+        &db_path,
+        AgyWindow {
+            pool: Pool::Gemini,
+            start,
+            end,
+        },
+        &tz,
+    );
+    assert_eq!(rows.len(), 3);
+
+    let raw = vec![(now_ts, 40.0)];
+    let split = agy_split(&raw, &rows, start, end).unwrap();
+    assert_eq!(split.points.last().unwrap()[1], 40.0);
+    assert!(split.builds.last().unwrap()[1] > 0.0);
+    assert!(split.prwatch.last().unwrap()[1] > 0.0);
+
+    let refill = Timestamp::from_second(end).unwrap().to_string();
+    let quota = Quota {
+        at: now_ts,
+        limits: vec![crate::reader::quota::Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(60),
+            refill,
+        }],
+        error: None,
+    };
+    let now_zoned = Timestamp::from_second(now_ts).unwrap().to_zoned(tz.clone());
+    let u = PaceView::pool_with_split(
+        &Usage::default(),
+        Pool::Gemini,
+        Some(&quota),
+        &[],
+        Some(split),
+        &now_zoned,
+    );
+    let series = u.series().unwrap();
+    assert!(series.builds.last().unwrap()[1] > 0.0);
+    assert!(series.prwatch.last().unwrap()[1] > 0.0);
+
+    let chart = Chart::of(&serde_json::json!({}), &u, &tz);
+    let days = chart["days"].as_array().unwrap();
+    let today = days
+        .iter()
+        .find(|d| d["today"].as_bool() == Some(true))
+        .unwrap();
+    let total = &today["who"]["total"];
+    assert!(total["builds"].as_f64().unwrap() > 0.0, "{total}");
+    assert!(total["prwatch"].as_f64().unwrap() > 0.0, "{total}");
+    assert!(total["sessions"].as_f64().unwrap() > 0.0, "{total}");
+    assert!(today["who"]["bands"]["builds"].as_array().unwrap().len() >= 2);
+    assert!(today["who"]["bands"]["prwatch"].as_array().unwrap().len() >= 2);
+    assert!(today["who"]["bands"]["all"].as_array().unwrap().len() >= 2);
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn pool_day_name_matches_day_start_for_offset_reset_minutes() {
+    use crate::weekchart::WeekChart;
+    let tz = TimeZone::system();
+
+    let check = |year: i16,
+                 month: i8,
+                 day: i8,
+                 hour: i8,
+                 minute: i8,
+                 expected_first: &str,
+                 expected_second: &str| {
+        let end_z = jiff::civil::date(year, month, day)
+            .at(hour, minute, 0, 0)
+            .to_zoned(tz.clone())
+            .unwrap();
+        let end = end_z.timestamp().as_second();
+        let start = end - 7 * 24 * 3600;
+        let now_ts = start + 2 * 24 * 3600 + 3600;
+        let now_z = Timestamp::from_second(now_ts).unwrap().to_zoned(tz.clone());
+        let refill = end_z.timestamp().to_string();
+        let history = vec![crate::reader::quota::QuotaReading {
+            at: start + 3600,
+            limits: vec![crate::reader::quota::Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(90),
+                refill: refill.clone(),
+            }],
+        }];
+        let quota = Quota {
+            at: now_ts,
+            limits: vec![crate::reader::quota::Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(60),
+                refill,
+            }],
+            error: None,
+        };
+        let u = PaceView::pool(
+            &Usage::default(),
+            Pool::Gemini,
+            Some(&quota),
+            &history,
+            &now_z,
+        );
+        let chart = Chart::of(&serde_json::json!({}), &u, &tz);
+        let days = chart["days"].as_array().unwrap();
+        assert_eq!(WeekChart::day_name(&u, &days[0]), expected_first);
+        assert_eq!(WeekChart::day_name(&u, &days[1]), expected_second);
+    };
+
+    check(2026, 12, 14, 10, 6, "Mon 7 Dec", "Tue 8 Dec");
+    check(2026, 12, 14, 23, 45, "Tue 8 Dec", "Wed 9 Dec");
+
+    let fallback_usage = Usage {
+        pace_line: Some(crate::reader::usage::PaceLine {
+            from: "2026-12-07T07:00:00+02:00".into(),
+            to: String::new(),
+            now: String::new(),
+        }),
+        ..Usage::default()
+    };
+    assert_eq!(
+        WeekChart::day_name(&fallback_usage, &serde_json::json!({"from": 0.0})),
+        "Mon 7 Dec"
+    );
+}
+
+#[test]
+fn agy_split_keeps_rows_across_flat_polls_and_ignores_jitter() {
+    use crate::reader::series::{agy_split, AgyRow, Caller};
+    let start = 0;
+    let end = 7 * 24 * 3600;
+    let raw = vec![
+        (300, 10.0),
+        (600, 10.0),
+        (900, 10.0),
+        (1200, 10.0),
+        (1500, 11.0),
+        (1800, 10.0),
+        (2100, 11.0),
+        (2400, 12.0),
+    ];
+    let rows = vec![
+        AgyRow {
+            at: 100,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: 700,
+            units: 300.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+        AgyRow {
+            at: 1000,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::PrWatch,
+        },
+        AgyRow {
+            at: 2000,
+            units: 100.0,
+            pool: Pool::Gemini,
+            caller: Caller::Builds,
+        },
+    ];
+    let split = agy_split(&raw, &rows, start, end).unwrap();
+    assert_eq!(split.points.last().unwrap()[1], 12.0);
+    assert_eq!(split.builds.last().unwrap()[1], 11.75);
+    assert_eq!(split.prwatch.last().unwrap()[1], 0.25);
+}
+
+#[test]
+fn read_agy_rows_prunes_stale_and_removed_cache_entries() {
+    use crate::reader::series::{read_agy_rows, AgyWindow};
+    use crate::reader::Kept;
+    let dir = std::env::temp_dir().join(format!(
+        "prw-agy-prune-{}-{}",
+        std::process::id(),
+        Timestamp::now().as_nanosecond()
+    ));
+    let tools = dir.join("tools");
+    let dev_home = crate::cmds::devhome::DevHome::of(&tools);
+    let brain = dir.join("brain");
+    let db_path = dir.join("missing.db");
+    std::fs::create_dir_all(&brain).unwrap();
+
+    let tz = TimeZone::system();
+    let now_ts = Timestamp::now().as_second();
+    let write_log = |sid: &str, at: i64| {
+        let log_dir = brain.join(sid).join(".system_generated/logs");
+        std::fs::create_dir_all(&log_dir).unwrap();
+        let ts = Timestamp::from_second(at).unwrap().to_string();
+        let line = serde_json::json!({
+            "step_index": 1,
+            "created_at": ts,
+            "type": "PLANNER_RESPONSE",
+            "model": "gemini-2.5-pro",
+            "input_tokens": 100,
+            "output_tokens": 50,
+            "content": "ok"
+        });
+        std::fs::write(log_dir.join("transcript_full.jsonl"), format!("{line}\n")).unwrap();
+    };
+    write_log("sid-keep", now_ts - 60);
+    write_log("sid-removed", now_ts - 60);
+
+    let cache_file = dev_home.join("usage/agy-usage-cache.json");
+    let read_keys = || -> Vec<String> {
+        let text = std::fs::read_to_string(&cache_file).unwrap();
+        let map: serde_json::Map<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
+        map.keys().cloned().collect()
+    };
+
+    let mut kept = Kept::default();
+    let window = AgyWindow {
+        pool: Pool::Gemini,
+        start: now_ts - 3600,
+        end: now_ts + 3600,
+    };
+    let rows = read_agy_rows(&mut kept, &tools, &brain, &db_path, window, &tz);
+    assert_eq!(rows.len(), 2);
+    assert_eq!(read_keys(), vec!["sid-keep", "sid-removed"]);
+
+    std::fs::remove_dir_all(brain.join("sid-removed")).unwrap();
+    let rows = read_agy_rows(&mut kept, &tools, &brain, &db_path, window, &tz);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(read_keys(), vec!["sid-keep"]);
+
+    let future = AgyWindow {
+        pool: Pool::Gemini,
+        start: now_ts + 3600,
+        end: now_ts + 7200,
+    };
+    let rows = read_agy_rows(&mut kept, &tools, &brain, &db_path, future, &tz);
+    assert_eq!(rows, vec![]);
+    assert_eq!(read_keys(), Vec::<String>::new());
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

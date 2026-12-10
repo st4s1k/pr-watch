@@ -10,12 +10,12 @@ fn the_calendar_under_the_base_until_the_hour_it_climbs_to_it() {
     let up = calendar_up(0.0, 14.2857, 28.5714, 20.0);
     assert_eq!(up, json!(20.0));
     assert_eq!(
-        DayView::calendar_under(&json!({"calendar_up": up})).as_deref(),
+        DayView::calendar_under(&Usage::default(), &json!({"calendar_up": up})).as_deref(),
         Some("The calendar is under this day's start until 16:36.")
     );
     assert_eq!(calendar_up(0.0, 14.2857, 28.5714, 40.0), json!("never"));
     assert_eq!(
-        DayView::calendar_under(&json!({"calendar_up": "never"})).as_deref(),
+        DayView::calendar_under(&Usage::default(), &json!({"calendar_up": "never"})).as_deref(),
         Some("The calendar is under this day's start all day.")
     );
 }
@@ -23,7 +23,10 @@ fn the_calendar_under_the_base_until_the_hour_it_climbs_to_it() {
 #[test]
 fn no_line_when_the_calendar_starts_above() {
     assert_eq!(calendar_up(0.0, 14.2857, 28.5714, 10.0), Value::Null);
-    assert_eq!(DayView::calendar_under(&json!({"calendar_up": null})), None);
+    assert_eq!(
+        DayView::calendar_under(&Usage::default(), &json!({"calendar_up": null})),
+        None
+    );
 }
 
 #[test]

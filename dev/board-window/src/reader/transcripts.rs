@@ -1,3 +1,4 @@
+use super::sources::Pool;
 use crate::Error;
 use jiff::Timestamp;
 use prw_core::cli::{log::SessionLog, logtokens::LogTokens, logwho::LogWho, Cli};
@@ -121,6 +122,33 @@ pub fn agy_token_units(tokens: &LogTokens) -> f64 {
 pub fn agy_log_of(brain: &Path, sid: &str) -> Option<PathBuf> {
     let id = sid.parse().ok()?;
     Cli::Agy.provider().info().brain_log_in(brain, &id)
+}
+
+pub fn agy_model_replies(text: &str) -> Vec<(i64, f64, Pool)> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for entry in SessionLog::parse(Cli::Agy, text) {
+        if entry.who != LogWho::Model {
+            continue;
+        }
+        let Some(t) = entry.tokens else {
+            continue;
+        };
+        if !t.message_key.is_empty() && !seen.insert(t.message_key.clone()) {
+            continue;
+        }
+        let Some(pool) = Pool::of_model(&t.model) else {
+            continue;
+        };
+        let Ok(ts) = entry.at_raw.parse::<Timestamp>() else {
+            continue;
+        };
+        let units = agy_token_units(&t);
+        if units > 0.0 {
+            out.push((ts.as_second(), units, pool));
+        }
+    }
+    out
 }
 
 pub fn add_lines(text: &str, place: &mut Place, since: Option<Timestamp>) {

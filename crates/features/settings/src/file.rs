@@ -3,6 +3,8 @@ use std::fs;
 use std::path::PathBuf;
 
 use prw_core::cli::Cli;
+use prw_core::config::Settings;
+use prw_core::githost::GitHost;
 use prw_core::log::{self, Logs};
 use prw_types::computer::Computer;
 use prw_types::statedir::StateDir;
@@ -185,11 +187,41 @@ impl<'a> ConfigFile<'a> {
             .map(|folder| folder.to_string_lossy().into_owned())
     }
 
-    pub fn get(&self, key: &str) -> Result<String, Error> {
+    fn login(config: &Value, account: Option<&dyn GitHost>) -> Result<String, Error> {
+        if let Some(me) = config["me"]
+            .as_str()
+            .map(str::trim)
+            .filter(|text| !text.is_empty())
+        {
+            return Ok(me.to_string());
+        }
+        let settings = Settings::from(config.clone());
+        if let Some(me) = settings.watched().into_iter().find_map(|repo| repo.me) {
+            return Ok(me.to_string());
+        }
+        if let Some(account) = account {
+            let mut last_err = None;
+            for host in settings.hosts() {
+                match account.login(&host) {
+                    Ok(login) => return Ok(login.to_string()),
+                    Err(unread) => last_err = Some(unread.why),
+                }
+            }
+            if let Some(why) = last_err {
+                return Err(Error::Refused(why));
+            }
+        }
+        Err(Error::Refused("no GitHub login found".into()))
+    }
+
+    pub fn get(&self, key: &str, account: Option<&dyn GitHost>) -> Result<String, Error> {
         let raw = self
             .read_raw()?
             .ok_or_else(|| Error::NoConfigAt(self.state_dir.config()))?;
         let config = Defaults::expanded(&Self::moved(&raw));
+        if key == "me" {
+            return Ok(format!("{}\n", Self::login(&config, account)?));
+        }
         if key == "services" {
             return Ok(config["repos"]
                 .as_array()
@@ -267,3 +299,7 @@ impl<'a> ConfigFile<'a> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "tests/file.rs"]
+mod tests;

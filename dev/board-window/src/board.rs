@@ -288,16 +288,27 @@ impl Board {
     pub fn reading(&mut self, reading: live::Reading) {
         match reading {
             Ok(mut read) => {
+                let usage_before = read.get("usage").cloned();
                 self.holds.over(&mut read);
-                chart::Chart::fill(&mut read);
-                self.read = Arc::new(read);
-                if let Some(tools) = self.tools.as_deref() {
-                    self.topics = Some(topics::open(tools));
-                    self.digs = Some(crate::loops::digs::Real::at(tools).in_order());
+                if read["usage"]["chart"].is_null() || read.get("usage") != usage_before.as_ref() {
+                    chart::Chart::fill(&mut read);
+                }
+                if self.tools.is_some() {
+                    if let Some(v) = read.get("topics") {
+                        if let Ok(t) = serde_json::from_value(v.clone()) {
+                            self.topics = Some(t);
+                        }
+                    }
+                    if let Some(v) = read.get("digs") {
+                        if let Ok(d) = serde_json::from_value(v.clone()) {
+                            self.digs = Some(d);
+                        }
+                    }
                 } else {
                     self.topics = None;
                     self.digs = None;
                 }
+                self.read = Arc::new(read);
                 self.undo.clear();
                 self.read_failed = false;
                 if !self.holds.any() {

@@ -15,7 +15,7 @@ pub const MIN_GAP: Duration = Duration::from_millis(250);
 const QUIET: Duration = Duration::from_millis(60);
 const EVERY: Duration = Duration::from_secs(30);
 const POLL_EVERY: Duration = Duration::from_millis(50);
-const WATCHED: [&str; 3] = ["state", "queue", "sessions"];
+const WATCHED: [&str; 4] = ["state", "queue", "sessions", "topics"];
 
 pub type Reading = Result<Value, Error>;
 
@@ -55,6 +55,13 @@ pub fn read(tools: &Path, kept: &mut Kept) -> Reading {
     guarded(|| {
         let mut read = json!({});
         Moment::now(tools).overlay(kept, &mut read);
+        crate::chart::Chart::fill(&mut read);
+        if let Ok(v) = serde_json::to_value(crate::topics::open(tools)) {
+            read["topics"] = v;
+        }
+        if let Ok(v) = serde_json::to_value(crate::loops::digs::Real::at(tools).in_order()) {
+            read["digs"] = v;
+        }
         read
     })
 }

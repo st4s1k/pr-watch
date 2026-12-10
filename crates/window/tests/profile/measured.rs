@@ -14,8 +14,9 @@ pub struct Measured {
 
 impl Measured {
     pub fn of(screen: &Screen) -> Measured {
-        let profiler = Profiler::new(layout("measured"));
+        let mut profiler = Profiler::new(layout("measured"));
         let mut shown = screen.warmed();
+        profiler.toggle();
         let mut times = Vec::new();
         let mut frames = Vec::new();
         for _ in 0..=MEASURED_FRAMES {

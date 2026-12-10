@@ -17,3 +17,19 @@ fn a_slow_frame_writes_one_line() {
     assert_eq!(lines[0]["span"], "window.frame");
     assert_eq!(lines[0]["ms"], 23.0);
 }
+
+#[test]
+fn the_wait_between_logic_and_drawing_is_not_a_slow_frame() {
+    let dir = std::env::temp_dir().join(format!("prw-frames-gap-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let ((), lines) = Spans::caught(&StateDir::new(&dir), || {
+        let mut frames = Frames::default();
+        frames.begin();
+        frames.pause();
+        std::thread::sleep(Duration::from_millis(40));
+        frames.resume();
+        frames.end();
+    });
+    assert!(lines.is_empty(), "the wait is not work: {lines:?}");
+}

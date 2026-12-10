@@ -1717,9 +1717,11 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
         self.timing.begin();
         self.run_logic(ctx);
+        self.timing.pause();
     }
 
     fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        self.timing.resume();
         self.show(ui);
         self.timing.end();
     }

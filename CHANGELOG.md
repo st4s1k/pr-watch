@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A window frame no longer counts the wait before drawing
+
+- **Fixed** The `window.frame` budget warning no longer fires for a frame that only waited. The frame timer ran from
+  the logic step to the end of drawing. A pause between the two (up to 5.5 s in `spans.log`) counted as slow. It now
+  adds up the logic step and the drawing, and leaves the wait out.
+
 ### A fix session waiting on you is no longer re-sent open findings
 
 - **Fixed** A fix session that says it waits for you (`prw now --waits … --on …`) now stays undisturbed. PR Watch no

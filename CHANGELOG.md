@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Restore dropped approval after a clean re-review
+
+- **Fixed** A clean re-review on an already approved commit now restores your approval on GitHub automatically, even when
+  auto-approve is off. Before this fix, the PR stayed in Ready to approve after the lock came off.
+
 ### GitHub writes, clones and git sign-in now use the pasted token
 - **Changed** Comments, reviews, merges, clones, fetches and pushes now use your token in Settings › GitHub instead of `gh`.
   Your `~/.gitconfig` stays unchanged.

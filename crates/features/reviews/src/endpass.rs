@@ -451,11 +451,15 @@ impl<'a> EndPass<'a> {
             triage.put(ctx.conn, key)?;
             triage.replace(old, repo, pr, self.writes);
         }
-        let offer = (carried
+        let clean = carried
             && !level.comments_only()
-            && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr)))
-        .then_some(head.as_str());
-        if offer.is_some() || event == ReviewEvent::Approve {
+            && !Self::holds_approval(ask.note.as_deref(), &self.threads_or_none(repo, pr));
+        let restored = clean && Claim::dropped(ctx.conn, key)?.as_deref() == Some(head.as_str());
+        if restored {
+            self.writes.approve(repo, pr.number(), head).landed()?;
+        }
+        let offer = (clean && !restored).then_some(head.as_str());
+        if clean || event == ReviewEvent::Approve {
             Claim::drop_approval(ctx.conn, key, None)?;
         }
         Claim::offer(ctx.conn, key, offer)?;

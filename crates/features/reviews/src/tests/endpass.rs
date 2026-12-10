@@ -629,3 +629,101 @@ fn no_mark_keeps_the_last_finished_head() {
         Some("old0001".into())
     );
 }
+
+#[test]
+fn a_clean_rereview_on_the_same_head_restores_the_dropped_approval() {
+    let mut w = World::new();
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"me": "me", "review_level": "full", "auto_approve": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000301")).unwrap();
+    w.asked();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.writes
+        .expect_approve()
+        .withf(|_, number, head| {
+            *number == prw_types::PrNumber::new(301) && head.as_str() == "a000301"
+        })
+        .times(1)
+        .returning(|_, _, _| Wrote::Done("5503".into()));
+    w.finish();
+    assert_eq!(Claim::dropped(&w.conn, KEY).unwrap(), None);
+    assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
+}
+
+#[test]
+fn a_rereview_with_findings_holding_approval_keeps_the_dropped_approval() {
+    let mut w = World::new();
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"me": "me", "review_level": "full", "auto_approve": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000301")).unwrap();
+    w.programs
+        .expect_prw()
+        .returning(|_, _| Err(std::io::Error::other("not here")));
+    let _ = w.run(|end, ctx| {
+        end.run(
+            ctx,
+            &repo(),
+            &pr(),
+            &Ask {
+                session: "s1",
+                head: "a000301",
+                verdict: "comment",
+                note: Some("**Spec**\n- missing check".into()),
+                no_mark: false,
+            },
+        )
+    });
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.finish();
+    assert_eq!(
+        Claim::dropped(&w.conn, KEY).unwrap(),
+        Some("a000301".into())
+    );
+    assert_eq!(Claim::offered(&w.conn, KEY).unwrap(), None);
+}
+
+#[test]
+fn a_clean_rereview_on_a_moved_head_does_not_restore_the_dropped_approval() {
+    let mut w = World::new();
+    std::fs::write(
+        StateDir::new(&w.dir).config(),
+        r#"{"me": "me", "review_level": "full", "auto_approve": false,
+            "repos": [{"repo": "acme/orders", "name": "orders"}]}"#,
+    )
+    .unwrap();
+    Claim::drop_approval(&mut w.conn, KEY, Some("a000300")).unwrap();
+    w.asked();
+    w.facts("a000301", "main");
+    w.no_threads();
+    w.lock_comes_off();
+    w.writes
+        .expect_review()
+        .times(1)
+        .returning(|_, _, _, _, _, _| Wrote::Done("5502".into()));
+    w.finish();
+    assert_eq!(Claim::dropped(&w.conn, KEY).unwrap(), None);
+    assert_eq!(
+        Claim::offered(&w.conn, KEY).unwrap(),
+        Some("a000301".into())
+    );
+}

@@ -208,6 +208,41 @@ fn cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
+fn holds_row(l: &Lesson, repo: &Path) -> bool {
+    match l.fix {
+        Fix::Check => true,
+        Fix::Decision => false,
+        Fix::Memory => {
+            let file = l.by.split([':', '#']).next().unwrap_or("");
+            file.ends_with("memory/checks.md")
+                || (!is_path(&l.by, repo) && !is_path(&format!("dev/{}", l.by), repo))
+        }
+    }
+}
+
+fn table_text(tools: &Path, s: &Settle) -> Option<String> {
+    let repo = tools.parent().unwrap_or(tools);
+    let rows: Vec<&Lesson> = s.lessons.iter().filter(|l| holds_row(l, repo)).collect();
+    if rows.is_empty() {
+        return None;
+    }
+    let mut text =
+        fs::read_to_string(tools.join("memory/checks.md")).unwrap_or_else(|_| TABLE.to_string());
+    if !text.is_empty() && !text.ends_with('\n') {
+        text.push('\n');
+    }
+    for l in rows {
+        let _ = writeln!(
+            text,
+            "| {} | {} | {} |",
+            cell(&l.rule),
+            cell(&l.by),
+            cell(&l.mistake)
+        );
+    }
+    Some(text)
+}
+
 fn save(tools: &Path) -> Result<(), Error> {
     let tools = &tools.canonicalize().at(tools.display().to_string())?;
     let mut input = String::new();
@@ -223,19 +258,8 @@ fn save(tools: &Path) -> Result<(), Error> {
         fs::write(path, text).at(path.display().to_string())
     };
     write(&DevHome::of(tools).join(HANDOVER), &handover(&s))?;
-    if !s.lessons.is_empty() {
-        let table = tools.join("memory/checks.md");
-        let mut text = fs::read_to_string(&table).unwrap_or_else(|_| TABLE.to_string());
-        for l in &s.lessons {
-            let _ = writeln!(
-                text,
-                "| {} | {} | {} |",
-                cell(&l.rule),
-                cell(&l.by),
-                cell(&l.mistake)
-            );
-        }
-        write(&table, &text)?;
+    if let Some(text) = table_text(tools, &s) {
+        write(&tools.join("memory/checks.md"), &text)?;
     }
     let topic = DevHome::of(tools)
         .join("topics")

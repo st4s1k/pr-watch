@@ -80,6 +80,169 @@ fn lesson(seen: u32, fix: Fix, by: &str) -> Lesson {
     }
 }
 
+const TABLE: &str = "| Rule | Enforced by | The past mistake |\n|---|---|---|\n";
+
+fn real(fix: Fix, by: &str, rule: &str, mistake: &str) -> Lesson {
+    Lesson {
+        rule: rule.into(),
+        seen: 1,
+        fix,
+        by: by.into(),
+        mistake: mistake.into(),
+    }
+}
+
+fn checks_file(repo: &Repo) -> PathBuf {
+    repo.tools().join("memory/checks.md")
+}
+
+fn save_lessons(repo: &Repo, lessons: Vec<Lesson>) -> Output {
+    let s = settle(&["DECISIONS.md:1"], "", lessons);
+    repo.run("save", &serde_json::to_string(&s).unwrap())
+}
+
+fn preset_checks(repo: &Repo, text: &str) {
+    fs::create_dir_all(repo.tools().join("memory")).unwrap();
+    fs::write(checks_file(repo), text).unwrap();
+}
+
+fn tooltip() -> Lesson {
+    real(
+        Fix::Decision,
+        "decisions/the-window-and-the-devboard-share-one-egui-toolkit.md",
+        "A tooltip never takes the click",
+        "a tooltip over a button ate the click",
+    )
+}
+
+#[test]
+fn a_decision_lesson_adds_no_row() {
+    let repo = Repo::new("row-decision");
+    fs::create_dir_all(repo.0.join("decisions")).unwrap();
+    fs::write(
+        repo.0
+            .join("decisions/the-window-and-the-devboard-share-one-egui-toolkit.md"),
+        "x\n",
+    )
+    .unwrap();
+    let before = format!("{TABLE}| a | b | c |\n");
+    preset_checks(&repo, &before);
+    let out = save_lessons(&repo, vec![tooltip()]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(fs::read_to_string(checks_file(&repo)).unwrap(), before);
+}
+
+#[test]
+fn a_memory_lesson_held_by_another_note_adds_no_row() {
+    let repo = Repo::new("row-memory-note");
+    fs::create_dir_all(repo.tools().join("memory")).unwrap();
+    fs::write(repo.tools().join("memory/source-order.md"), "x\n").unwrap();
+    let before = format!("{TABLE}| a | b | c |\n");
+    preset_checks(&repo, &before);
+    let lesson = real(
+        Fix::Memory,
+        "dev/memory/source-order.md",
+        "Sources card lists are the maintainer's",
+        "the list was reordered",
+    );
+    let out = save_lessons(&repo, vec![lesson]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(fs::read_to_string(checks_file(&repo)).unwrap(), before);
+}
+
+#[test]
+fn a_check_lesson_by_a_queued_item_adds_one_row() {
+    let repo = Repo::new("row-check");
+    fs::create_dir_all(repo.0.join("home/.pr-watch-dev/queue/tools")).unwrap();
+    fs::write(
+        repo.0.join("home/.pr-watch-dev/queue/tools/some-item.json"),
+        "{}",
+    )
+    .unwrap();
+    let before = format!("{TABLE}| a | b | c |\n");
+    preset_checks(&repo, &before);
+    let lesson = real(
+        Fix::Check,
+        "~/.pr-watch-dev/queue/tools/some-item.json",
+        "A rule",
+        "a mistake",
+    );
+    let out = save_lessons(&repo, vec![lesson]);
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+    let after = fs::read_to_string(checks_file(&repo)).unwrap();
+    assert_eq!(
+        after,
+        format!("{before}| A rule | ~/.pr-watch-dev/queue/tools/some-item.json | a mistake |\n")
+    );
+}
+
+#[test]
+fn a_memory_lesson_by_checks_or_no_file_adds_a_row() {
+    let repo = Repo::new("row-memory-own");
+    let lessons = vec![
+        real(
+            Fix::Memory,
+            "dev/memory/checks.md",
+            "Rule one",
+            "mistake one",
+        ),
+        real(Fix::Memory, "", "Rule two", "mistake two"),
+    ];
+    let out = save_lessons(&repo, lessons);
+    assert_eq!(out.status.code(), Some(0));
+    let after = fs::read_to_string(checks_file(&repo)).unwrap();
+    assert_eq!(
+        after.lines().filter(|l| l.starts_with("| Rule ")).count(),
+        3
+    );
+    assert!(after.contains("| Rule one |") && after.contains("| Rule two |"));
+}
+
+#[test]
+fn a_row_after_a_file_with_no_last_newline_starts_its_own_line() {
+    let repo = Repo::new("row-no-newline");
+    let old = "| queuedir picture-yes | DECISIONS.md | a past mistake |";
+    preset_checks(&repo, &format!("{TABLE}{old}"));
+    let out = save_lessons(
+        &repo,
+        vec![real(
+            Fix::Check,
+            "DECISIONS.md",
+            "A new rule",
+            "a new mistake",
+        )],
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let after = fs::read_to_string(checks_file(&repo)).unwrap();
+    assert_eq!(
+        after,
+        format!("{TABLE}{old}\n| A new rule | DECISIONS.md | a new mistake |\n")
+    );
+    assert!(!after.contains("\n\n|"));
+}
+
+#[test]
+fn a_save_adding_no_row_leaves_checks_byte_for_byte() {
+    let repo = Repo::new("row-none");
+    fs::create_dir_all(repo.0.join("decisions")).unwrap();
+    fs::write(
+        repo.0
+            .join("decisions/the-window-and-the-devboard-share-one-egui-toolkit.md"),
+        "x\n",
+    )
+    .unwrap();
+    let before = format!("{TABLE}| a | b | c |");
+    preset_checks(&repo, &before);
+    let out = save_lessons(&repo, vec![tooltip()]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(fs::read_to_string(checks_file(&repo)).unwrap(), before);
+}
+
 #[test]
 fn flag_set_prints_clear_once_and_clears_flag() {
     let repo = Repo::new("flag");

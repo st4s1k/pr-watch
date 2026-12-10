@@ -11,6 +11,8 @@ use std::path::Path;
 
 pub struct ChatRoom;
 
+const ITEM_AGENT_UNITS: f64 = 60_000.0;
+
 impl ChatRoom {
     pub fn room(used: f64, now: i64, reset: i64, tz: &TimeZone) -> (Line, i64, f64) {
         let line = Line::week(used, now, reset);
@@ -34,25 +36,55 @@ impl ChatRoom {
         let (used, reset) = Reading::week_now(w, now, &rows)?;
         let (l, until, room) = Self::room(used, now, reset, &w.tz);
         let when = Self::until_words(w, until, now);
+        let cal = w.json(&w.usage("usage-calibration.json"));
         Some(Self::room_words(
             used,
             &l,
             room,
             &when,
             &w.said(reset, "%A %H:%M"),
+            cal.as_ref().and_then(Self::price),
         ))
     }
 
-    pub fn room_words(used: f64, line: &Line, room: f64, when: &str, reset: &str) -> String {
+    pub fn price(cal: &Value) -> Option<f64> {
+        cal["week_per_pct"]
+            .as_f64()
+            .filter(|p| *p > 0.0)
+            .map(|p| ITEM_AGENT_UNITS / p)
+    }
+
+    fn agents_words(room: f64, price: Option<f64>) -> String {
+        match price {
+            Some(price) if price > 0.0 && room >= price => {
+                format!(
+                    " item agents: about {} fit, {price:.2} % each.",
+                    (room / price).floor()
+                )
+            }
+            Some(price) => format!(" item agents: none fit, {price:.2} % each."),
+            None => String::new(),
+        }
+    }
+
+    pub fn room_words(
+        used: f64,
+        line: &Line,
+        room: f64,
+        when: &str,
+        reset: &str,
+        price: Option<f64>,
+    ) -> String {
         let rule = if room < 0.05 {
             "no room: start only agents the maintainer asked for."
         } else {
             "start agents only within room."
         };
         format!(
-            "week: used {used:.1} %, line {:.1} % now +{:.1} %/day to {reset}, room {room:.1} % until {when} (all work). {rule}",
+            "week: used {used:.1} %, line {:.1} % now +{:.1} %/day to {reset}, room {room:.1} % until {when} (all work). {rule}{}",
             line.y0,
             line.per_day(),
+            Self::agents_words(room, price),
         )
     }
 

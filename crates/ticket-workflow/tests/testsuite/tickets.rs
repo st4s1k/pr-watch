@@ -805,10 +805,7 @@ mod subtasks {
     }
 
     fn listed(server: &Server) -> Value {
-        server
-            .get(&format!("/api/tickets?t={}", server.token))
-            .json()["questions"][0]
-            .clone()
+        server.get("/api/tickets").json()["questions"][0].clone()
     }
 
     #[test]
@@ -840,9 +837,7 @@ mod subtasks {
         assert_eq!(answered["ok"], true, "{answered}");
         let read = say(&w, id, &["decided", "PRJ-2121", "q1", "read it"]);
         assert_eq!(read.code, 0, "{}", read.err);
-        let tab = server
-            .get(&format!("/api/tickets?t={}", server.token))
-            .json();
+        let tab = server.get("/api/tickets").json();
         assert_eq!(
             tab["questions"].as_array().map(Vec::len),
             Some(0),
@@ -897,7 +892,7 @@ mod tickets_auto {
         assert_eq!(word.code, 1, "{}", word.out);
         assert_eq!(
             word.err.trim(),
-            format!("prw: {}", pressed["message"].as_str().unwrap())
+            format!("ticket-workflow: {}", pressed["message"].as_str().unwrap())
         );
 
         let all = w.run(&[], "", &["press"]);
@@ -1766,7 +1761,7 @@ mod tickets_instructions {
             let (code, said) = change(&server, "add", &body);
             assert_eq!((code, said["message"].as_str()), (400, Some(why)), "{body}");
         }
-        let listed = server.get(&format!("{LIST}?t={}", server.token)).json();
+        let listed = server.get(LIST).json();
         assert_eq!(listed["items"].as_array().unwrap().len(), 3, "{listed}");
 
         let (_, said) = change(
@@ -1808,7 +1803,7 @@ mod tickets_instructions {
             "{said}"
         );
         std::fs::remove_dir_all(w.s.home().join(".claude/skills/my-style")).unwrap();
-        let listed = server.get(&format!("{LIST}?t={}", server.token)).json();
+        let listed = server.get(LIST).json();
         assert_eq!(
             listed["mine"]["gone"], "your skill is gone: my-style",
             "{listed}"
@@ -1840,7 +1835,7 @@ mod tickets_instructions {
         std::fs::write(w.s.state().join("tickets/secret.md"), "not yours\n").unwrap();
         let server = serve(&w, "drafts");
         let read = |query: &str| {
-            let reply = server.get(&format!("/api/tickets/draft?{query}&t={}", server.token));
+            let reply = server.get(&format!("/api/tickets/draft?{query}"));
             (reply.code, reply.json())
         };
 
@@ -4178,9 +4173,7 @@ mod tickets_last_list {
     }
 
     fn tab(server: &Server) -> Value {
-        server
-            .get(&format!("/api/tickets?t={}", server.token))
-            .json()
+        server.get("/api/tickets").json()
     }
 
     fn keys(tab: &Value) -> Vec<String> {
@@ -4434,14 +4427,11 @@ mod tickets_my_session {
             json!({"act": "unclaim", "label": "Claim", "primary": false, "title": "PR Watch plans it again."}),
             "the claim can be given back"
         );
-        let open = json!({"ticket": "PRJ-1", "mine": true, "cols": 100, "rows": 30});
-        let term = server.stream("/api/terminal/open", &open);
-        assert!(term.head.starts_with("HTTP/1.1 200"), "{}", term.head);
-        assert_eq!(
-            term.header("x-terminal-session").as_deref(),
-            yours["id"].as_str()
-        );
-        drop(term);
+        let screen = server.get(&format!(
+            "/api/sessions/screen?id={}",
+            yours["id"].as_str().unwrap()
+        ));
+        assert_eq!(screen.code, 200, "{}", screen.body);
         let again = post(&server, "/api/tickets/mine", &json!({"key": "PRJ-1"}));
         assert_eq!(again["ok"], false, "{again}");
         assert!(
@@ -5161,9 +5151,7 @@ mod tickets_work {
         std::fs::write(rules.join("ops-only.md"), "Ops only\n").unwrap();
         let server = serve(&w, "work");
 
-        let listed = server
-            .get(&format!("/api/tickets/instructions?t={}", server.token))
-            .json();
+        let listed = server.get("/api/tickets/instructions").json();
         assert_eq!(listed["items"][0]["text"], "Use AssertJ\n");
         assert_eq!(listed["repos"], json!(["ops", "orders"]));
 
@@ -5430,7 +5418,10 @@ mod ticket_type {
         sources(&crates.join("core/src"), &mut files);
         sources(&crates.join("store/src"), &mut files);
         sources(&crates.join("adapters/src"), &mut files);
-        sources(&crates.join("prw/src"), &mut files);
+        sources(&crates.join("app/src"), &mut files);
+        sources(&crates.join("cli/src"), &mut files);
+        sources(&crates.join("pr-watch/src"), &mut files);
+        sources(&crates.join("ticket-workflow/src"), &mut files);
         let words = [
             "Step::Read",
             "Step::Plan",

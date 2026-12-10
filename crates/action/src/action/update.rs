@@ -1,4 +1,5 @@
 use super::Parsed;
+use prw_types::binary::Binary;
 use prw_types::failure::usage;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -11,7 +12,7 @@ pub enum Update {
     Status,
 }
 
-const USAGE: &str = "prw update check | apply | auto | skills | releases | status";
+const USAGE: &str = "{bin} update check | apply | auto | skills | releases | status";
 
 pub(super) fn parse(rest: &[&str]) -> Parsed<Update> {
     match rest {
@@ -21,7 +22,7 @@ pub(super) fn parse(rest: &[&str]) -> Parsed<Update> {
         ["skills"] => Ok(Update::Skills),
         ["releases"] => Ok(Update::Releases),
         ["status"] => Ok(Update::Status),
-        _ => Err(usage(USAGE)),
+        _ => Err(usage(Binary::said(USAGE))),
     }
 }
 

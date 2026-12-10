@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use serde_json::Value;
 
 use super::{Parsed, Steer};
@@ -312,7 +313,8 @@ impl<'a> Button<'a> {
         let word = rest.first().and_then(|first| ButtonWord::parse(first));
         let (Some(word), Some(rest)) = (word, rest.get(1..)) else {
             return Err(usage(format!(
-                "usage: prw press <button> ...\n{}",
+                "usage: {} press <button> ...\n{}",
+                Binary::name(),
                 Steer::lines().trim_end()
             )));
         };

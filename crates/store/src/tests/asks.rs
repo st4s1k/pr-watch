@@ -127,3 +127,83 @@ fn sweep_answers_drops_older_rows() {
     drop(db);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_new_ask_never_reads_the_answer_an_older_ask_left() {
+    let (dir, _state, db) = temp_state("left-answer");
+    let asks = Asks::on(&db);
+    let status = asks
+        .enqueue(Ask::Status, &json!({}), "2026-12-09T00:00:00Z")
+        .unwrap();
+    asks.finish_ask(
+        status,
+        true,
+        &json!({"said": "status"}),
+        "2026-12-09T00:00:01Z",
+    )
+    .unwrap();
+
+    let shutdown = asks
+        .enqueue(Ask::Shutdown, &json!({}), "2026-12-09T00:00:02Z")
+        .unwrap();
+
+    assert_ne!(shutdown, status);
+    assert_eq!(asks.answer(shutdown).unwrap(), None);
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_ask_given_up_is_taken_back_so_it_never_runs_late() {
+    let (dir, _state, db) = temp_state("given-up");
+    let asks = Asks::on(&db);
+    let id = asks
+        .enqueue(Ask::Shutdown, &json!({}), "2026-12-09T00:00:00Z")
+        .unwrap();
+
+    assert_eq!(asks.wait_answer(id, Duration::ZERO).unwrap(), None);
+
+    assert_eq!(asks.list().unwrap(), Vec::<AskRow>::new());
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn asks_made_before_a_start_are_dropped_and_later_ones_kept() {
+    let (dir, _state, db) = temp_state("before-start");
+    let asks = Asks::on(&db);
+    asks.enqueue(Ask::Quit, &json!({}), "2026-12-09T00:00:00Z")
+        .unwrap();
+    let later = asks
+        .enqueue(Ask::Status, &json!({}), "2026-12-09T00:05:00Z")
+        .unwrap();
+
+    assert_eq!(asks.drop_asks_before("2026-12-09T00:05:00Z").unwrap(), 1);
+
+    let left: Vec<i64> = asks.list().unwrap().iter().map(|row| row.id).collect();
+    assert_eq!(left, vec![later]);
+
+    drop(db);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_ask_finished_twice_leaves_no_second_answer() {
+    let (dir, state, db) = temp_state("twice");
+    let cli = Store::open_cli(&state, crate::Role::TicketWorkflow).unwrap();
+    let id = Asks::on(&cli)
+        .enqueue(Ask::Status, &json!({}), "2026-12-09T00:00:00Z")
+        .unwrap();
+    let asks = Asks::on(&db);
+    asks.finish_ask(id, true, &json!({}), "2026-12-09T00:00:01Z")
+        .unwrap();
+    assert!(Asks::on(&cli).take_answer(id).unwrap().is_some());
+
+    asks.finish_ask(id, true, &json!({}), "2026-12-09T00:00:02Z")
+        .unwrap();
+    assert_eq!(asks.answer(id).unwrap(), None);
+    drop((cli, db));
+    let _ = std::fs::remove_dir_all(dir);
+}

@@ -113,7 +113,7 @@ impl InstallWords<'_> {
             leave_app: args.has("--leave-app"),
         };
         if !ask.dry {
-            prw_serve::Serve::of(state_dir).quit()?;
+            crate::appclient::AppClient::of(state_dir).quit()?;
         }
         let done = Uninstall::new(state_dir, self.app.adapters().sessions(), &ask)
             .run()

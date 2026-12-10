@@ -1,0 +1,86 @@
+use super::*;
+
+fn raw(words: &[&str]) -> Vec<String> {
+    words.iter().map(std::string::ToString::to_string).collect()
+}
+
+#[test]
+fn window_icon_writes_icns_ico_and_png_files() {
+    let folder = std::env::temp_dir().join(format!("prw-window-icon-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+
+    let icns = folder.join("AppIcon.icns");
+    let ico = folder.join("AppIcon.ico");
+    let png = folder.join("icon.png");
+
+    assert_eq!(
+        Runner::icon(icns.to_str().unwrap(), None),
+        Ok(String::new())
+    );
+    assert_eq!(Runner::icon(ico.to_str().unwrap(), None), Ok(String::new()));
+    assert_eq!(
+        Runner::icon(png.to_str().unwrap(), Some(256)),
+        Ok(String::new())
+    );
+
+    assert!(std::fs::read(&icns).unwrap().starts_with(b"icns"));
+    assert!(std::fs::read(&ico).unwrap().starts_with(&[0, 0, 1, 0]));
+    assert!(std::fs::read(&png).unwrap().starts_with(b"\x89PNG"));
+
+    let bad = folder.join("icon.txt");
+    let err = Runner::icon(bad.to_str().unwrap(), None).unwrap_err();
+    assert_eq!(err.code, 2);
+
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn the_apps_own_program_starts_the_window_as_the_app() {
+    for program_path in [
+        "/Applications/PR Watch.app/Contents/MacOS/PR Watch",
+        "/Users/me/target/release/pr-watch-app",
+    ] {
+        let program = Some(std::ffi::OsStr::new(program_path));
+        assert_eq!(
+            Runner::as_the_app(program, raw(&[])),
+            raw(&["window", "--app"])
+        );
+        assert_eq!(
+            Runner::as_the_app(program, raw(&["-psn_0_123", "--relaunched", "hidden"])),
+            raw(&["window", "--app", "--relaunched", "hidden"])
+        );
+    }
+}
+
+#[test]
+fn the_apps_own_program_still_runs_a_word_it_is_given_and_other_bins_stay_unchanged() {
+    let program = Some(std::ffi::OsStr::new(
+        "/x/PR Watch.app/Contents/MacOS/PR Watch",
+    ));
+    let notify = raw(&["window", "notify", "{}"]);
+    assert_eq!(Runner::as_the_app(program, notify.clone()), notify);
+    let cli = Some(std::ffi::OsStr::new("/usr/local/bin/ticket-workflow"));
+    assert_eq!(Runner::as_the_app(cli, raw(&[])), raw(&[]));
+    assert_eq!(Runner::as_the_app(cli, raw(&["window"])), raw(&["window"]));
+}
+
+#[test]
+fn a_second_start_leaves_a_database_of_another_schema_as_it_is() {
+    let folder = std::env::temp_dir().join(format!("prw-second-start-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let state = StateDir::new(&folder);
+    drop(rusqlite::Connection::open(state.db()).unwrap());
+
+    let asked = Runner::enqueue_show_window(&state);
+
+    let raw = rusqlite::Connection::open(state.db()).unwrap();
+    let version: u32 = raw
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    assert!(asked.is_err(), "a second start asked on another schema");
+    assert_eq!(version, 0, "a second start moved the schema");
+    drop(raw);
+    let _ = std::fs::remove_dir_all(&folder);
+}

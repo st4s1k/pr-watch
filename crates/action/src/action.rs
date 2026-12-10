@@ -33,6 +33,7 @@ pub use watch::{Watch, WatchMove};
 pub use word::Word;
 
 use crate::wire::Args;
+use prw_types::binary::Binary;
 use prw_types::chatid::ChatId;
 use prw_types::failure::{usage, Failure};
 use prw_types::prkey::PrKey;
@@ -556,11 +557,14 @@ fn two<'a>(rest: &'a [&'a str]) -> Option<(&'a str, &'a str)> {
 }
 
 fn not_how_for(binary: &str, word: Word, how: &str) -> Failure {
-    usage(format!("that is not how {binary} {word} is written: {how}"))
+    usage(format!(
+        "that is not how {binary} {word} is written: {}",
+        Binary::said(how)
+    ))
 }
 
 fn not_how(word: Word, how: &str) -> Failure {
-    not_how_for("prw", word, how)
+    not_how_for(Binary::name(), word, how)
 }
 
 fn sessions<'a>(rest: &'a [&'a str], args: &Args) -> Option<Action<'a>> {

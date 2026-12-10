@@ -1,0 +1,123 @@
+use std::time::Duration;
+
+use prw_action::action::LoopButton;
+use prw_action::wire;
+use prw_core::here::Here;
+use prw_core::open::Target;
+use prw_store::applock::AppLock;
+use prw_store::asks::{Ask, Asks};
+use prw_store::power::Power;
+use prw_store::store::Store;
+use prw_store::Role;
+use prw_types::clock;
+use prw_types::failure::{refused, usage, Reply};
+use prw_types::statedir::StateDir;
+use prw_types::window::Window;
+use serde_json::{json, Value};
+
+const STOP_WAIT: Duration = Duration::from_secs(10);
+const QUIT_ANSWER_WAIT: Duration = Duration::from_secs(5);
+const PRESS_WAIT: Duration = Duration::from_secs(30);
+const POLL: Duration = Duration::from_millis(50);
+
+pub struct AppClient<'a>(&'a StateDir);
+
+impl<'a> AppClient<'a> {
+    pub fn of(state_dir: &'a StateDir) -> Self {
+        Self(state_dir)
+    }
+
+    pub fn open_after_update(window: Option<Window>) -> Reply {
+        let window = window.unwrap_or(Window::Hidden);
+        let bundle = Here::find()
+            .map_err(|why| usage(why.to_string()))?
+            .app
+            .ok_or_else(|| refused("no app to open: PR Watch runs from a checkout"))?;
+        Target(&bundle)
+            .app(window)
+            .map_err(|why| refused(format!("the app did not open: {why}")))?;
+        Ok(format!("PR Watch opened {}\n", window.word()))
+    }
+
+    pub fn quit(&self) -> Reply {
+        if !AppLock::is_running(self.0) {
+            return Ok("PR Watch is not running\n".into());
+        }
+        let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
+        let asks = Asks::on(&db);
+        let id = asks.enqueue(Ask::Quit, &json!({}), &clock::stamp(clock::now()))?;
+        let reply = asks
+            .wait_answer(id, QUIT_ANSWER_WAIT)?
+            .ok_or_else(|| usage("PR Watch did not answer quit"))?;
+        drop(db);
+        if reply.body["draining"] == true {
+            return Ok("PR Watch is stopping\n".into());
+        }
+        let began = clock::begin();
+        while began.elapsed() < STOP_WAIT {
+            if !AppLock::is_running(self.0) {
+                return Ok("PR Watch stopped\n".into());
+            }
+            std::thread::sleep(POLL);
+        }
+        Err(usage("PR Watch did not stop within 10 s"))
+    }
+
+    pub fn press(&self, button: LoopButton, json: bool) -> Reply {
+        let word = button.word().as_str();
+        let power = |on: bool| if on { "on" } else { "shut down" };
+        let answer: Value = if AppLock::is_running(self.0) {
+            let db = Store::open_cli(self.0, Role::TicketWorkflow).map_err(usage)?;
+            let ask = match button {
+                LoopButton::Status => Ask::Status,
+                LoopButton::Shutdown => Ask::Shutdown,
+                LoopButton::PowerOn => Ask::PowerOn,
+                LoopButton::Reopen => Ask::Reopen,
+                LoopButton::Run => Ask::Run,
+            };
+            let asks = Asks::on(&db);
+            let id = asks.enqueue(ask, &json!({}), &clock::stamp(clock::now()))?;
+            let timeout = if button == LoopButton::Run {
+                PRESS_WAIT
+            } else {
+                QUIT_ANSWER_WAIT
+            };
+            let reply = asks
+                .wait_answer(id, timeout)?
+                .ok_or_else(|| usage(format!("PR Watch did not answer {word}")))?;
+            reply.body
+        } else {
+            match button {
+                LoopButton::Shutdown | LoopButton::PowerOn => {
+                    let on = button == LoopButton::PowerOn;
+                    Power::of(self.0).set(on)?;
+                    json!({
+                        "ok": true,
+                        "message": format!("{word} is kept; PR Watch is not running"),
+                        "status": {"watcher": {"power": power(on)}},
+                    })
+                }
+                LoopButton::Reopen => json!({
+                    "ok": true,
+                    "message": "PR Watch is not running",
+                    "status": {"watcher": {"power": power(!Power::of(self.0).is_off())}},
+                }),
+                LoopButton::Run | LoopButton::Status => {
+                    return Err(refused("PR Watch is not running"))
+                }
+            }
+        };
+        let message = answer["message"].as_str().unwrap_or_default().to_string();
+        let ok = answer["ok"] == true;
+        let reply = if json {
+            wire::json(answer)
+        } else {
+            format!("{message}\n")
+        };
+        if ok || button == LoopButton::Status {
+            Ok(reply)
+        } else {
+            Err(refused(message))
+        }
+    }
+}

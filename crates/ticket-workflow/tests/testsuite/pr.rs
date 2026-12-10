@@ -235,7 +235,7 @@ mod pr_checks_first {
                 2,
                 "--waits and --on go together",
             ),
-            (&["now"], 2, "usage: prw now <repo> <pr>"),
+            (&["now"], 2, "usage: ticket-workflow now <repo> <pr>"),
             (
                 &["pr-edit", "orders"],
                 1,
@@ -1400,7 +1400,10 @@ mod pr_type {
         sources(&crates.join("core/src"), &mut files);
         sources(&crates.join("store/src"), &mut files);
         sources(&crates.join("adapters/src"), &mut files);
-        sources(&crates.join("prw/src"), &mut files);
+        sources(&crates.join("cli/src"), &mut files);
+        sources(&crates.join("pr-watch/src"), &mut files);
+        sources(&crates.join("ticket-workflow/src"), &mut files);
+        sources(&crates.join("app/src"), &mut files);
         let state = state_words();
         let naming: Vec<String> = files
             .iter()

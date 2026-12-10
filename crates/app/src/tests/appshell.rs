@@ -1,0 +1,100 @@
+use super::*;
+use crate::parts::AppParts;
+use prw_store::applock::AppLock;
+use prw_store::store::Store;
+use serde_json::json;
+use testkit::Sandbox;
+
+fn runtime_world() -> (AppAround, StateDir, Sandbox) {
+    let s = Sandbox::answering(&json!([]));
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let tokio = Arc::new(
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    );
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let around = AppAround::new(
+        state_dir.clone(),
+        &s.root().join("pr-watch-app"),
+        None,
+        tokio,
+        runtime,
+    );
+    (around, state_dir, s)
+}
+
+#[test]
+fn stop_everything_shuts_down_runtime_and_releases_lock() {
+    let (around, state_dir, _s) = runtime_world();
+    assert!(AppLock::is_running(&state_dir));
+    let said = around.stop_everything().recv().unwrap();
+    assert_eq!(said, "app stopped");
+    assert!(!AppLock::is_running(&state_dir));
+}
+
+#[test]
+fn leaving_releases_lock_and_relaunches_swapped_bundle() {
+    let s = Sandbox::answering(&json!([]));
+    let open_log = s.root().join("open-calls.log");
+    std::env::set_var("PRW_OPEN_LOG", &open_log);
+    let state_dir = StateDir::new(s.state());
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+    let tokio = Arc::new(
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap(),
+    );
+    let parts = AppParts::new(&state_dir);
+    let runtime = tokio
+        .block_on(AppRuntime::start(
+            state_dir.clone(),
+            parts,
+            lock,
+            None,
+            None,
+        ))
+        .unwrap();
+    let bundle = s.root().join("PR Watch.app");
+    let around = AppAround::new(
+        state_dir.clone(),
+        &bundle.join("Contents/MacOS/PR Watch"),
+        Some(&bundle),
+        tokio,
+        runtime,
+    );
+    around.leaving(false);
+    assert!(!AppLock::is_running(&state_dir));
+    let logged = std::fs::read_to_string(&open_log).unwrap();
+    assert!(logged.contains("PR Watch.app"), "{logged}");
+    assert!(logged.contains("hidden"), "{logged}");
+}
+
+#[test]
+fn a_failure_of_the_apps_own_is_kept_in_errors_as_reported_by_pr_watch() {
+    let (around, state_dir, s) = runtime_world();
+    std::env::set_var("PRW_NOTIFY_LOG", s.root().join("notified.log"));
+    around.report("Open at Login could not be turned on", "no bundle");
+    let conn = Store::open_read(&state_dir.db()).unwrap();
+    let kept = prw_errors::Record::list(&conn, true).unwrap();
+    drop(conn);
+    around.stop_everything().recv().unwrap();
+    let one = kept
+        .iter()
+        .find(|one| one.message == "Open at Login could not be turned on")
+        .expect("the error is kept");
+    assert_eq!(one.reporter, "PR Watch");
+    assert_eq!(one.detail.as_deref(), Some("no bundle"));
+}

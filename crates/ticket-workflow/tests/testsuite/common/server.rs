@@ -1,58 +1,181 @@
-#![allow(dead_code)]
-use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
-use std::path::Path;
-use std::process::{Child, Stdio};
-use std::time::Duration;
+use std::collections::BTreeSet;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
 
+use prw_backend::{AppRuntime, Backend, BackendParts, Checker};
+use prw_cli::adapters::Adapters;
+use prw_core::cli::provider::Provider;
+use prw_core::git::Git;
+use prw_core::githost::GitHost;
+use prw_core::log::Logs;
+use prw_core::notifier::Notifier;
+use prw_core::programs::Programs;
+use prw_core::releasefeed::ReleaseFeed;
+use prw_core::sessions::Sessions;
+use prw_core::spans::Spans;
+use prw_core::ticketboard::TicketBoard;
+use prw_store::applock::AppLock;
+use prw_store::store::Store;
+use prw_store::Role;
+use prw_switch::{OldFiles, Switch};
+use prw_types::clocks::Clock;
+use prw_types::statedir::StateDir;
 use serde_json::Value;
 use testkit::Sandbox;
 
-const PRW: &str = env!("CARGO_BIN_EXE_ticket-workflow");
+struct TestParts(Arc<Adapters>);
+
+impl BackendParts for TestParts {
+    fn git(&self) -> Option<&dyn Git> {
+        self.0.git()
+    }
+
+    fn git_or(&self) -> Result<&dyn Git, &str> {
+        self.0.git_or()
+    }
+
+    fn host(&self) -> Option<&dyn GitHost> {
+        self.0.host()
+    }
+
+    fn host_or(&self) -> Result<&dyn GitHost, &str> {
+        self.0.host_or()
+    }
+
+    fn feed(&self) -> Option<&dyn ReleaseFeed> {
+        self.0.feed()
+    }
+
+    fn sessions(&self) -> &dyn Sessions {
+        self.0.sessions()
+    }
+
+    fn programs(&self) -> &dyn Programs {
+        self.0.programs()
+    }
+
+    fn claude(&self) -> &dyn Provider {
+        self.0.claude()
+    }
+
+    fn notifier(&self) -> &dyn Notifier {
+        self.0.notifier()
+    }
+
+    fn board(&self) -> &dyn TicketBoard {
+        self.0.board()
+    }
+
+    fn watcher_clock(&self) -> Arc<dyn Clock> {
+        self.0.watcher_clock()
+    }
+
+    fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+        self.0.watcher_notifier()
+    }
+
+    fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+        self.0.watcher_host()
+    }
+}
+
+static SERVER_GUARD: Mutex<()> = Mutex::new(());
 
 pub struct Server {
-    pub child: Child,
-    pub port: u16,
-    pub token: String,
-    pub line: String,
+    pub runtime: Arc<AppRuntime>,
+    tokio: tokio::runtime::Runtime,
+    prev_cwd: Option<PathBuf>,
+    prev_env: Vec<(OsString, Option<OsString>)>,
+    _guard: MutexGuard<'static, ()>,
 }
 
 impl Server {
     pub fn start(s: &Sandbox, env: &[(&str, &str)]) -> Server {
-        let mut command = s.command(Path::new(PRW));
-        command.arg("serve").envs(env.iter().copied());
-        Server::spawn(command)
-    }
+        let guard = SERVER_GUARD
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let command = s.command(Path::new(crate::common::PRW));
+        let mut keys = BTreeSet::new();
+        for (key, _) in command.get_envs() {
+            keys.insert(key.to_os_string());
+        }
+        for (key, _) in env {
+            keys.insert(OsString::from(key));
+        }
+        let prev_env: Vec<(OsString, Option<OsString>)> = keys
+            .into_iter()
+            .map(|key| {
+                let was = std::env::var_os(&key);
+                (key, was)
+            })
+            .collect();
+        let prev_cwd = std::env::current_dir().ok();
+        let _ = std::env::set_current_dir(s.root());
+        for (key, value) in command.get_envs() {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            }
+        }
+        for (key, value) in env {
+            std::env::set_var(key, value);
+        }
+        prw_types::uncounted::reset();
+        prw_core::cli::providers::Providers::clear_cache();
+        prw_health::Health::clear_cache();
 
-    pub fn spawn(mut command: std::process::Command) -> Server {
-        let mut child = command
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .expect("prw serve runs");
-        let mut line = String::new();
-        BufReader::new(child.stdout.take().expect("stdout"))
-            .read_line(&mut line)
-            .expect("the address line");
-        let line = line.trim().to_string();
-        let Some(rest) = line.strip_prefix("http://127.0.0.1:") else {
-            let _ = child.kill();
-            let said = child
-                .wait_with_output()
-                .map(|out| out.stderr)
-                .unwrap_or_default();
-            panic!(
-                "not the address line: {line:?}; its stderr: {}",
-                String::from_utf8_lossy(&said)
+        let state_dir = env
+            .iter()
+            .rev()
+            .find(|(key, _)| *key == "PRW_STATE_DIR")
+            .map_or_else(
+                || StateDir::new(s.state()),
+                |(_, path)| StateDir::new(PathBuf::from(path)),
             );
-        };
-        let (port, token) = rest.split_once("/?t=").expect("port and token");
+
+        Store::set_process_role(Role::App);
+        Adapters::init_notices();
+        Spans::over_budget_to(prw_errors::Report::over_budget);
+        Logs::new(&state_dir).init();
+        prw_errors::Report::release_from(Adapters::running_version);
+
+        let parts: Arc<dyn BackendParts> = Arc::new(TestParts(Arc::new(Adapters::new(&state_dir))));
+        let registry = Checker::full_registry(&parts);
+        Switch::new(&state_dir, &registry, parts.programs(), parts.git()).on_start();
+        let lock = AppLock::acquire(&state_dir, false)
+            .expect("app lock")
+            .expect("app lock held by another test server");
+
+        let tokio = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .expect("tokio runtime");
+        let runtime = tokio
+            .block_on(AppRuntime::start(
+                state_dir.clone(),
+                Arc::clone(&parts),
+                lock,
+                None,
+                None,
+            ))
+            .expect("app runtime");
+
+        let old_dir = state_dir;
+        let old_parts = parts;
+        tokio.spawn(async move {
+            let _ = tokio::task::spawn_blocking(move || {
+                OldFiles::new(&old_dir, old_parts.programs(), old_parts.git()).on_listen();
+            })
+            .await;
+        });
+
         Server {
-            port: port.parse().expect("a port"),
-            token: token.to_string(),
-            line,
-            child,
+            runtime,
+            tokio,
+            prev_cwd,
+            prev_env,
+            _guard: guard,
         }
     }
 
@@ -60,71 +183,48 @@ impl Server {
         drop(self);
     }
 
-    pub fn get(&self, path: &str) -> Reply {
-        self.ask("GET", path, &[], "")
+    pub fn is_running(&self) -> bool {
+        self.runtime.lock_held()
     }
 
-    pub fn api(&self, method: &str, path: &str, body: &Value) -> Reply {
-        let origin = format!("http://127.0.0.1:{}", self.port);
-        let with = format!("{path}{}t={}", join(path), self.token);
-        self.ask(method, &with, &[("Origin", &origin)], &body.to_string())
+    pub fn get(&self, path: &str) -> Reply {
+        let (code, value) = Backend::get(&self.runtime, path);
+        Reply {
+            code,
+            head: String::new(),
+            body: value.to_string(),
+        }
     }
 
     pub fn page(&self, path: &str) -> Reply {
-        self.get(&format!("{path}{}t={}", join(path), self.token))
+        self.get(path)
     }
 
-    pub fn form(&self, path: &str, fields: &[(&str, &str)]) -> Reply {
-        let origin = format!("http://127.0.0.1:{}", self.port);
-        let path = format!("{path}{}t={}", join(path), self.token);
-        let body: Vec<String> = fields
-            .iter()
-            .map(|(name, text)| format!("{}={}", encode(name), encode(text)))
-            .collect();
-        let headers = [
-            ("Origin", origin.as_str()),
-            ("HX-Request", "true"),
-            ("Content-Type", "application/x-www-form-urlencoded"),
-        ];
-        self.ask("POST", &path, &headers, &body.join("&"))
-    }
-
-    pub fn ask(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &str) -> Reply {
-        let host = format!("127.0.0.1:{}", self.port);
-        request(
-            &format!("127.0.0.1:{}", self.port),
-            &host,
-            method,
-            path,
-            headers,
-            body,
-        )
+    pub fn api(&self, method: &str, path: &str, body: &Value) -> Reply {
+        if method == "GET" {
+            return self.get(path);
+        }
+        let (code, value) = Backend::post(&self.runtime, path, body);
+        Reply {
+            code,
+            head: String::new(),
+            body: value.to_string(),
+        }
     }
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn encode(text: &str) -> String {
-    text.bytes()
-        .map(|b| match b {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'.' | b'_' | b'-' => {
-                char::from(b).to_string()
+        self.tokio.block_on(self.runtime.shutdown());
+        if let Some(cwd) = self.prev_cwd.take() {
+            let _ = std::env::set_current_dir(cwd);
+        }
+        for (key, value) in self.prev_env.drain(..) {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
             }
-            _ => format!("%{b:02X}"),
-        })
-        .collect()
-}
-
-pub fn join(path: &str) -> &'static str {
-    if path.contains('?') {
-        "&"
-    } else {
-        "?"
+        }
     }
 }
 
@@ -138,176 +238,5 @@ impl Reply {
     pub fn json(&self) -> Value {
         serde_json::from_str(&self.body)
             .unwrap_or_else(|why| panic!("not JSON ({why}): {}", self.body))
-    }
-}
-
-pub fn request(
-    to: &str,
-    host: &str,
-    method: &str,
-    path: &str,
-    headers: &[(&str, &str)],
-    body: &str,
-) -> Reply {
-    let mut stream = TcpStream::connect(to).unwrap_or_else(|why| panic!("connect {to}: {why}"));
-    stream
-        .set_read_timeout(Some(Duration::from_secs(60)))
-        .unwrap();
-    let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
-    for (name, value) in headers {
-        let _ = writeln!(text, "{name}: {value}\r");
-    }
-    let _ = write!(
-        text,
-        "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-        body.len()
-    );
-    stream.write_all(text.as_bytes()).unwrap();
-    let mut raw = Vec::new();
-    let mut read = Ok(());
-    let mut chunk = [0u8; 8192];
-    loop {
-        match stream.read(&mut chunk) {
-            Ok(0) => break,
-            Ok(n) => raw.extend_from_slice(&chunk[..n]),
-            Err(why) => {
-                read = Err(why);
-                break;
-            }
-        }
-        let seen = String::from_utf8_lossy(&raw).to_ascii_lowercase();
-        if seen.contains("\r\n\r\n") && seen.contains("text/event-stream") {
-            break;
-        }
-    }
-    let raw = String::from_utf8_lossy(&raw).into_owned();
-    let (head, body) = raw.split_once("\r\n\r\n").unwrap_or((&raw, ""));
-    let code = head
-        .split_whitespace()
-        .nth(1)
-        .and_then(|code| code.parse().ok())
-        .unwrap_or_else(|| panic!("no status in {head:?} for {method} {path} (read: {read:?})"));
-    Reply {
-        code,
-        head: head.to_string(),
-        body: body.to_string(),
-    }
-}
-
-pub struct Stream {
-    pub head: String,
-    conn: TcpStream,
-    body: Vec<u8>,
-}
-
-impl Stream {
-    pub fn header(&self, name: &str) -> Option<String> {
-        let prefix = format!("{}:", name.to_ascii_lowercase());
-        self.head.lines().find_map(|line| {
-            let lower = line.to_ascii_lowercase();
-            lower
-                .starts_with(&prefix)
-                .then(|| line[prefix.len()..].trim().to_string())
-        })
-    }
-
-    pub fn sees(&mut self, text: &str, seconds: u64) -> bool {
-        let ends = std::time::Instant::now() + Duration::from_secs(seconds);
-        self.conn
-            .set_read_timeout(Some(Duration::from_millis(100)))
-            .unwrap();
-        while std::time::Instant::now() < ends {
-            if String::from_utf8_lossy(&self.body).contains(text) {
-                return true;
-            }
-            let mut chunk = [0u8; 4096];
-            match self.conn.read(&mut chunk) {
-                Ok(0) => return false,
-                Ok(n) => self.body.extend_from_slice(&chunk[..n]),
-                Err(_) => {}
-            }
-        }
-        String::from_utf8_lossy(&self.body).contains(text)
-    }
-
-    pub fn text(&self) -> String {
-        String::from_utf8_lossy(&self.body).into_owned()
-    }
-}
-
-impl Server {
-    pub fn stream(&self, path: &str, body: &Value) -> Stream {
-        let origin = format!("http://127.0.0.1:{}", self.port);
-        let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
-        let body = body.to_string();
-        let text = format!(
-            "POST {path}?t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nOrigin: {origin}\r\n\
-             Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
-            self.token,
-            self.port,
-            body.len()
-        );
-        stream.write_all(text.as_bytes()).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_secs(60)))
-            .unwrap();
-        let mut raw = Vec::new();
-        let mut chunk = [0u8; 1];
-        while !raw.ends_with(b"\r\n\r\n") {
-            match stream.read(&mut chunk) {
-                Ok(1) => raw.push(chunk[0]),
-                _ => break,
-            }
-        }
-        let head = String::from_utf8_lossy(&raw).into_owned();
-        Stream {
-            head,
-            conn: stream,
-            body: Vec::new(),
-        }
-    }
-
-    pub fn app_stream(&self) -> TcpStream {
-        let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
-        let text = format!(
-            "GET /api/stream?app=1&t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
-            self.token, self.port
-        );
-        stream.write_all(text.as_bytes()).unwrap();
-        stream
-    }
-
-    pub fn heard_after(&self, app: bool, wanted: &str, after: impl FnOnce()) -> String {
-        let mut after = Some(after);
-        let mut stream = TcpStream::connect(format!("127.0.0.1:{}", self.port)).unwrap();
-        let mark = if app { "app=1&" } else { "" };
-        let origin = format!(
-            "GET /api/stream?{mark}t={} HTTP/1.1\r\nHost: 127.0.0.1:{}\r\n\r\n",
-            self.token, self.port
-        );
-        stream.write_all(origin.as_bytes()).unwrap();
-        stream
-            .set_read_timeout(Some(Duration::from_millis(200)))
-            .unwrap();
-        let mut seen = String::new();
-        let mut chunk = [0u8; 1024];
-        let ends = std::time::Instant::now() + Duration::from_secs(8);
-        while std::time::Instant::now() < ends {
-            if let Ok(n) = stream.read(&mut chunk) {
-                seen.push_str(&String::from_utf8_lossy(&chunk[..n]));
-            }
-            if seen.contains(": open") {
-                if let Some(after) = after.take() {
-                    after();
-                }
-            }
-            let line = seen
-                .lines()
-                .find(|line| line.starts_with("data:") && line.contains(wanted));
-            if let Some(line) = line {
-                return line.to_string();
-            }
-        }
-        panic!("no event arrived: {seen:?}");
     }
 }

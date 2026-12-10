@@ -32,6 +32,11 @@ pub fn tick() {
     spans.done.retain(|(_, end)| wall - end < FORGET);
 }
 
+pub fn reset() {
+    let Ok(mut spans) = SPANS.lock() else { return };
+    *spans = Spans::default();
+}
+
 pub fn paused(on: bool, now: i64) {
     let Ok(mut spans) = SPANS.lock() else { return };
     match (on, spans.paused_from) {

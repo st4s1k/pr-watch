@@ -2,6 +2,7 @@ use prw_core::log;
 use prw_pr::engine::Ctx;
 use prw_pr::met::Met;
 use prw_pr::waits::{Held, Mark};
+use prw_types::binary::Binary;
 use prw_types::clock;
 use prw_types::failure::{refused, usage, Failure};
 use prw_types::prkey::PrKey;
@@ -79,9 +80,9 @@ impl Waits {
             return Ok(format!("{key} merges after {then}\n"));
         }
         let [who, what] = said else {
-            return Err(usage(
-                "usage: prw wait <repo> <pr> <who> <what> [--link <url>] [--story] | --after <pr>",
-            ));
+            return Err(usage(Binary::said(
+                "usage: {bin} wait <repo> <pr> <who> <what> [--link <url>] [--story] | --after <pr>",
+            )));
         };
         let said = Said {
             who,

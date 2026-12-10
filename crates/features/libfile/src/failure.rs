@@ -9,7 +9,7 @@ pub struct Failure {
 }
 
 pub const USAGE: &str =
-    "usage: prw libfile <path> [<entry>] | libfile [<cache|folder|jar>] --find <name> | \
+    "usage: {bin} libfile <path> [<entry>] | libfile [<cache|folder|jar>] --find <name> | \
 libfile <cache|folder|jar> --grep <text> [--include <glob>]";
 
 pub type Reply = Result<String, Failure>;

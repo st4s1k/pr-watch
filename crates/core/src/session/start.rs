@@ -74,6 +74,14 @@ pub fn bin_dir() -> io::Result<PathBuf> {
             return Ok(bin);
         }
     }
+    if let Some(up) = parent
+        .as_deref()
+        .filter(|dir| dir.file_name() == Some(std::ffi::OsStr::new("deps")))
+        .and_then(|dir| dir.parent())
+        .filter(|up| has_tools(up))
+    {
+        return Ok(up.to_path_buf());
+    }
     if let Some(dir) = parent {
         return Ok(dir);
     }

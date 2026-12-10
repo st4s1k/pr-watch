@@ -65,6 +65,7 @@ impl<'a> Providers<'a> {
     }
 
     pub fn clear_cache() {
+        WAITING.store(false, Ordering::SeqCst);
         if let Ok(mut last) = LAST.lock() {
             last.clear();
         }

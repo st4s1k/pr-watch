@@ -159,10 +159,8 @@ answering your session, planning a ticket, building a ticket, local work, chat, 
 **What it runs.** `claude "<prompt>"` in its own session host. The prompt: the `prw-pr-review` skill on
 that PR, with the claim and release steps and the session's id.
 
-- **Open terminal** on its card shows the session in the window's Sessions pane: `ticket-workflow serve` attaches to the session host
-  and the pane draws the session's screen, view only. Closing the pane detaches. To type in the session, run `ticket-workflow attach`.
-- Only on the Mac itself, with PR Watch's token and its own Origin on every
-  request.
+- **Open terminal** on its card shows the session in the window's Sessions pane: the app reads the session host's screen directly
+  and draws it view only. Closing the pane closes the view. To type in the session, allow input there or run `ticket-workflow attach`.
 - The card has the **Open terminal** link beside **Stop**. Sessions are rows in `pr-watch.db`.
 - A newer review of the PR closes the older idle session.
 - **Export** turns the session's own log (`~/.claude/projects/<folder>/<id>.jsonl`) into one Markdown file in

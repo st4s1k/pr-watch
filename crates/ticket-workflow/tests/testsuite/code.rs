@@ -2253,9 +2253,28 @@ mod layers {
                     .any(|dep| dep["name"] == "prw-adapters")
             })
             .filter_map(|package| package["name"].as_str())
-            .filter(|name| !["prw-cli", "ticket-workflow", "prw-host"].contains(name))
+            .filter(|name| !["prw-cli", "prw-app", "ticket-workflow", "prw-host"].contains(name))
             .collect();
         assert!(naming.is_empty(), "{naming:?} name prw-adapters");
+    }
+
+    #[test]
+    fn no_workspace_crate_depends_on_axum() {
+        let meta = metadata();
+        let naming: Vec<&str> = meta["packages"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|package| {
+                package["dependencies"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|dep| dep["name"] == "axum")
+            })
+            .filter_map(|package| package["name"].as_str())
+            .collect();
+        assert!(naming.is_empty(), "{naming:?} depend on axum");
     }
 
     #[test]
@@ -2627,8 +2646,8 @@ mod swift_gone {
     fn the_bundle_starts_prw_as_the_window() {
         let build = std::fs::read_to_string(root().join("bin/build-app.sh")).unwrap();
         assert!(
-            build.contains(r#"cp "$WORK/ticket-workflow" "$APP/Contents/MacOS/$EXECUTABLE""#),
-            "the app's program is not ticket-workflow"
+            build.contains(r#"cp "$WORK/pr-watch-app" "$APP/Contents/MacOS/$EXECUTABLE""#),
+            "the app's program is not pr-watch-app"
         );
     }
 }
@@ -2827,39 +2846,35 @@ mod server_ends {
 
     use common::server::Server;
     use common::PRW;
+    use prw_store::applock::AppLock;
+    use prw_types::statedir::StateDir;
     use std::panic::{catch_unwind, AssertUnwindSafe};
-    use std::process::Command;
     use testkit::Sandbox;
-
-    fn alive(pid: u32) -> bool {
-        Command::new("kill")
-            .args(["-0", &pid.to_string()])
-            .stderr(std::process::Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
-    }
 
     #[test]
     fn a_server_is_gone_when_its_test_ends() {
         let s = Sandbox::new(PRW);
+        let state = StateDir::new(s.state());
         let server = Server::start(&s, &[]);
-        let pid = server.child.id();
-        assert!(alive(pid));
+        assert!(server.is_running() && AppLock::is_running(&state));
         drop(server);
-        assert!(!alive(pid), "the server of a passing test still runs");
+        assert!(
+            !AppLock::is_running(&state),
+            "the server of a passing test still runs"
+        );
     }
 
     #[test]
     fn a_server_is_gone_when_its_test_panics() {
         let s = Sandbox::new(PRW);
-        let mut pid = 0;
+        let state = StateDir::new(s.state());
         let _ = catch_unwind(AssertUnwindSafe(|| {
             let server = Server::start(&s, &[]);
-            pid = server.child.id();
+            assert!(server.is_running() && AppLock::is_running(&state));
             panic!("a failed test");
         }));
         assert!(
-            pid != 0 && !alive(pid),
+            !AppLock::is_running(&state),
             "the server of a failed test still runs"
         );
     }
@@ -3558,7 +3573,9 @@ mod table_walk {
 
     #[test]
     fn tables_have_no_stuck_state_and_no_clash() {
-        let app = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/app.rs"));
+        let app = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../features/backend/src/checker.rs"),
+        );
         let here = include_str!("code.rs");
         let walked = here
             .split_once("mod table_walk {")
@@ -3835,7 +3852,7 @@ mod provider_layer {
         ("crates/features/usage/src/share.rs", 2),
         ("crates/features/usage/src/units.rs", 3),
         ("crates/features/usage/src/week.rs", 3),
-        ("crates/ticket-workflow/src/devchat.rs", 2),
+        ("crates/app/src/devchat.rs", 2),
         ("crates/window/src/providerrules.rs", 6),
         ("dev/board-window/src/cmds/devsetup/machine.rs", 1),
         ("dev/board-window/src/cmds/healthcheck.rs", 1),
@@ -4258,29 +4275,24 @@ mod release_devboard_isolation {
     #[test]
     fn release_feature_set_links_no_devboard_code() {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-        let out = Command::new(cargo)
-            .current_dir(root())
-            .args([
-                "tree",
-                "--offline",
-                "-p",
-                "ticket-workflow",
-                "--prefix",
-                "none",
-            ])
-            .output()
-            .expect("cargo tree runs");
-        assert!(
-            out.status.success(),
-            "cargo tree failed: {}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-        let tree = String::from_utf8_lossy(&out.stdout);
-        assert!(
-            !tree.lines().any(|line| line.starts_with("prw-dev ")),
-            "default prw links prw-dev:\n{tree}"
-        );
-        #[cfg(all(unix, not(feature = "dev")))]
+        for pkg in ["ticket-workflow", "prw-app"] {
+            let out = Command::new(&cargo)
+                .current_dir(root())
+                .args(["tree", "--offline", "-p", pkg, "--prefix", "none"])
+                .output()
+                .expect("cargo tree runs");
+            assert!(
+                out.status.success(),
+                "cargo tree failed for {pkg}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let tree = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                !tree.lines().any(|line| line.starts_with("prw-dev ")),
+                "default {pkg} links prw-dev:\n{tree}"
+            );
+        }
+        #[cfg(unix)]
         {
             let nm = Command::new("nm")
                 .args(["-u", env!("CARGO_BIN_EXE_ticket-workflow")])

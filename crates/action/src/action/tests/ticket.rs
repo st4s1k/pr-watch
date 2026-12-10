@@ -1,6 +1,7 @@
 use super::*;
 use crate::action::Action;
 use crate::wire::Args;
+use prw_types::binary::Binary;
 
 fn parsed<'a>(words: &'a [&'a str]) -> Action<'a> {
     Action::parse(words, &Args::parse(&[]).expect("no flags")).expect("a word of prw")
@@ -75,7 +76,7 @@ fn a_ticket_word_in_a_wrong_shape_parses_into_the_usage_line_and_keeps_a_ticket_
     ] {
         assert_eq!(
             parsed(words),
-            Action::Ticket(Err(usage(USAGE))),
+            Action::Ticket(Err(usage(Binary::said(USAGE)))),
             "{words:?}"
         );
     }
@@ -88,7 +89,7 @@ fn a_ticket_word_in_a_wrong_shape_parses_into_the_usage_line_and_keeps_a_ticket_
             parsed(words),
             Action::Ticket(Ok(Ticket::Wrong {
                 key: "SHOP-12",
-                how: usage(USAGE)
+                how: usage(Binary::said(USAGE))
             })),
             "{words:?}"
         );

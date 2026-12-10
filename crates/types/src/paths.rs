@@ -4,7 +4,7 @@ pub struct Entry {
     pub lifetime: &'static str,
 }
 
-pub const ENTRIES: [Entry; 31] = [
+pub const ENTRIES: [Entry; 30] = [
     Entry {
         path: "app.lock",
         owner: "prw-store's app lock",
@@ -24,11 +24,6 @@ pub const ENTRIES: [Entry; 31] = [
         path: "wrong-findings.log",
         owner: "prw-reviews' wrongs: one JSON line for each finding that ended wrong, with its PR and head",
         lifetime: "kept; never in git, it holds PR names",
-    },
-    Entry {
-        path: "serve.lock",
-        owner: "prw-serve's single start",
-        lifetime: "locked while prw serve runs; the system drops the lock with the process",
     },
     Entry {
         path: "rebase.lock",

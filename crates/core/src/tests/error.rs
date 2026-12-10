@@ -231,7 +231,7 @@ fn the_other_errors_keep_their_words() {
         ),
         (
             StartError::NoCommand.into(),
-            "prw host needs a command after --".into(),
+            "ticket-workflow host needs a command after --".into(),
         ),
         (
             StartError::AlreadyRunning("s1".into()).into(),

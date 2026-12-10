@@ -261,6 +261,31 @@ fn manual_and_check_now() {
     server.stop();
 }
 
+#[test]
+fn a_check_asked_from_the_command_line_leaves_status_answered_while_it_runs() {
+    let s = Sandbox::new(PRW);
+    s.config(&config(r#", "check_interval": 0"#));
+    let mut held: Value = serde_json::from_str(&world(&[], 0)).unwrap();
+    held["answers"][1]["until"] = json!("go");
+    s.world(&held.to_string());
+    let server = serve(&s, INSIDE);
+
+    std::thread::scope(|scope| {
+        let run = scope.spawn(|| s.prw(&["run", "--json"]));
+        assert!(wait(|| s
+            .gh_calls()
+            .iter()
+            .any(|call| call.iter().any(|arg| arg.contains("/pulls?")))));
+        let status = s.prw(&["status", "--json"]);
+        std::fs::write(s.root().join("go"), "").unwrap();
+        assert_eq!(status.code, 0, "{}", status.err);
+        assert_eq!(status.json()["ok"], true, "{}", status.out);
+        let run = run.join().unwrap();
+        assert_eq!(run.code, 0, "{}", run.err);
+    });
+    server.stop();
+}
+
 fn github_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
@@ -1351,9 +1376,7 @@ mod sessions {
             .to_string();
         file(pid, &own, "PR Watch's own session", json!({}));
         let server = serve(&w.s, &[]);
-        let sheet = server
-            .get(&format!("/api/sessions?t={}", server.token))
-            .json();
+        let sheet = server.get("/api/sessions").json();
         let yours: Vec<&Value> = sheet["rows"]
             .as_array()
             .unwrap()

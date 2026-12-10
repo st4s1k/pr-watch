@@ -24,6 +24,8 @@ dbg_macro = "warn"
 unimplemented = "warn"
 unwrap_used = "warn"
 expect_used = "warn"
+await_holding_lock = "deny"
+await_holding_refcell_ref = "deny"
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "warn"

@@ -25,7 +25,7 @@ members = [
     "crates/features/rebase",
     "crates/features/reads",
     "crates/features/reviews",
-    "crates/features/serve",
+    "crates/features/backend",
     "crates/features/settings",
     "crates/features/switch",
     "crates/features/sessions",
@@ -34,6 +34,7 @@ members = [
     "crates/features/usage",
     "crates/features/writing",
     "crates/cli",
+    "crates/app",
     "crates/pr-watch",
     "crates/ticket-workflow",
     "crates/testkit",
@@ -53,7 +54,6 @@ version = "0.1.0"
 anyhow = "1.0.104"
 arboard = { version = "3.7.0", default-features = false }
 arc-swap = "1.9"
-axum = { version = "0.8.9", default-features = false, features = ["form", "http1", "tokio", "json", "query"] }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 chrono = { version = "0.4.42", default-features = false, features = ["clock"] }
 crossterm = { version = "0.29.0", default-features = false, features = ["windows"] }
@@ -65,7 +65,6 @@ egui_extras = { version = "0.37", features = ["svg", "image", "file"] }
 egui_kittest = { version = "0.37", features = ["wgpu", "snapshot", "eframe"] }
 egui_plot = "0.38"
 fd-lock = "4"
-futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 flate2 = { version = "1.1.10", default-features = false, features = ["rust_backend"] }
 fontique = { version = "0.11.1", features = ["system"] }
 getrandom = { version = "0.3.4", features = ["std"] }
@@ -133,7 +132,7 @@ prw-push = { path = "crates/features/push" }
 prw-rebase = { path = "crates/features/rebase" }
 prw-reads = { path = "crates/features/reads" }
 prw-reviews = { path = "crates/features/reviews" }
-prw-serve = { path = "crates/features/serve" }
+prw-backend = { path = "crates/features/backend" }
 prw-settings = { path = "crates/features/settings" }
 prw-store = { path = "crates/store" }
 prw-sessions = { path = "crates/features/sessions" }

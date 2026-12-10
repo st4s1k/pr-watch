@@ -6,7 +6,6 @@ pub mod gitworld;
 pub mod guardworld;
 pub mod jiraworld;
 pub mod loopworld;
-pub mod pages;
 pub mod privateworld;
 pub mod reviewsworld;
 pub mod server;

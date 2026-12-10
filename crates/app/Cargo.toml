@@ -1,0 +1,58 @@
+[package]
+name = "prw-app"
+description = "PR Watch: one-process desktop app with window and check loops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+autotests = false
+
+[lib]
+doctest = false
+
+[[bin]]
+name = "pr-watch-app"
+path = "src/main.rs"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[features]
+dev = ["prw-window/dev", "prw-updates/dev", "dep:prw-dev"]
+
+[lints]
+workspace = true
+
+[dependencies]
+arc-swap.workspace = true
+prw-action.workspace = true
+prw-adapters.workspace = true
+prw-backend.workspace = true
+prw-chat.workspace = true
+prw-cli.workspace = true
+prw-core.workspace = true
+prw-dev = { path = "../../dev/board-window", optional = true }
+prw-errors.workspace = true
+prw-install.workspace = true
+prw-reads.workspace = true
+prw-sessions.workspace = true
+prw-store.workspace = true
+prw-switch.workspace = true
+prw-types.workspace = true
+prw-updates.workspace = true
+prw-window.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+prw-pr.workspace = true
+prw-reviews.workspace = true
+rusqlite.workspace = true
+serde_json.workspace = true
+testkit = { path = "../testkit" }
+
+[build-dependencies]
+winresource.workspace = true

@@ -1,10 +1,11 @@
 use crate::Error;
-use prw_core::session::Kind;
+use prw_core::session::{ClientError, Kind};
 use prw_core::sessions::Sessions;
 use prw_sessions::record::{Change, Record};
 use prw_sessions::Session;
 use prw_store::chat::Chat;
 use prw_store::store::{params, AsRx, Db, Row, SqlResult};
+use prw_types::SessionId;
 
 const NO_ANSWER: i64 = 10 * 60;
 
@@ -12,6 +13,21 @@ pub enum Delivery {
     Sent,
     Queued,
     Prompt,
+}
+
+pub struct PendingAskSend {
+    pub host: SessionId,
+    pub text: String,
+    ask: Ask,
+    was: String,
+    was_at: i64,
+    session_id: SessionId,
+    hooked: bool,
+}
+
+enum Deliver {
+    Done(Delivery),
+    Send(Box<PendingAskSend>),
 }
 
 #[derive(Clone)]
@@ -135,6 +151,31 @@ impl Ask {
         Some(Self::tell(sessions, conn, chat, &record, text, now))
     }
 
+    pub fn prepare_answer(
+        &self,
+        conn: &mut Db,
+        chat: &Chat,
+        text: &str,
+        now: i64,
+    ) -> Option<Result<Option<PendingAskSend>, Error>> {
+        let Some(record) = self
+            .session
+            .parse()
+            .ok()
+            .and_then(|id| Record::get(conn, &id).ok().flatten())
+            .filter(|one| one.state != "ended")
+        else {
+            let _ = self.close(conn);
+            return None;
+        };
+        Some(
+            Self::prepare_tell(conn, chat, &record, text, now).map(|step| match step {
+                Deliver::Done(_) => None,
+                Deliver::Send(pending) => Some(*pending),
+            }),
+        )
+    }
+
     fn answers(kind: Kind) -> bool {
         match kind {
             Kind::Plan | Kind::Build | Kind::Chat => true,
@@ -160,20 +201,23 @@ impl Ask {
         )
     }
 
-    fn deliver(
+    fn prepare_deliver(
         &mut self,
-        sessions: &dyn Sessions,
         conn: &mut Db,
         session: &Record,
         now: i64,
-    ) -> Result<Delivery, Error> {
+    ) -> Result<Deliver, Error> {
         let hooked = session.kind != Kind::Mine;
         match session.state.as_str() {
-            "waits_for_approval" => return Ok(Delivery::Prompt),
+            "waits_for_approval" => return Ok(Deliver::Done(Delivery::Prompt)),
             "idle" => {}
-            _ if hooked => return Ok(Delivery::Queued),
+            _ if hooked => return Ok(Deliver::Done(Delivery::Queued)),
             _ => {}
         }
+        let host = session
+            .host
+            .clone()
+            .ok_or_else(|| Error::Client(ClientError::NotRunning(String::new())))?;
         let (was, was_at) = (self.state.clone(), self.at);
         let sent = if Self::answers(session.kind) {
             "sent"
@@ -183,42 +227,63 @@ impl Ask {
         self.state = sent.into();
         self.at = now;
         self.put(conn)?;
-        let outcome = session
-            .host
-            .as_ref()
-            .ok_or_else(|| {
-                crate::Error::Client(prw_core::session::ClientError::NotRunning(String::new()))
-            })
-            .and_then(|host| {
-                sessions
-                    .send(host, &self.mark(session.kind))
-                    .map_err(Into::into)
-            });
+        Ok(Deliver::Send(Box::new(PendingAskSend {
+            host,
+            text: self.mark(session.kind),
+            ask: self.clone(),
+            was,
+            was_at,
+            session_id: session.id.clone(),
+            hooked,
+        })))
+    }
+
+    pub fn finish_deliver(
+        conn: &mut Db,
+        mut pending: PendingAskSend,
+        outcome: Result<(), ClientError>,
+        now: i64,
+    ) -> Result<Delivery, Error> {
         if let Err(why) = outcome {
-            self.state = was;
-            self.at = was_at;
-            self.put(conn)?;
-            return Err(why);
+            pending.ask.state = pending.was;
+            pending.ask.at = pending.was_at;
+            pending.ask.put(conn)?;
+            return Err(why.into());
         }
-        if hooked {
+        if pending.hooked {
             let change = Change {
                 state: Some(Session::Working),
                 event: "prompt",
                 ..Change::default()
             };
-            Record::change(conn, &session.id, &change, now)?;
+            Record::change(conn, &pending.session_id, &change, now)?;
         }
         Ok(Delivery::Sent)
     }
 
-    pub fn tell(
+    fn deliver(
+        &mut self,
         sessions: &dyn Sessions,
+        conn: &mut Db,
+        session: &Record,
+        now: i64,
+    ) -> Result<Delivery, Error> {
+        match self.prepare_deliver(conn, session, now)? {
+            Deliver::Done(delivery) => Ok(delivery),
+            Deliver::Send(pending) => {
+                let outcome = sessions.send(&pending.host, &pending.text);
+                Self::finish_deliver(conn, *pending, outcome, now)
+            }
+        }
+    }
+
+    fn prepare_tell(
         conn: &mut Db,
         chat: &Chat,
         session: &Record,
         text: &str,
         now: i64,
-    ) -> Result<String, Error> {
+    ) -> Result<Deliver, Error> {
         let name = &session.id;
         let mut ask = match Self::open(conn, &chat.id, name.as_str()) {
             Some(open) if open.state == "queued" => Ask {
@@ -247,16 +312,38 @@ impl Ask {
             }
         };
         ask.put(conn)?;
-        let line = match ask.deliver(sessions, conn, session, now)? {
+        let step = ask.prepare_deliver(conn, session, now)?;
+        if matches!(step, Deliver::Done(Delivery::Prompt)) {
+            Chat::status(
+                conn,
+                &chat.id,
+                &format!("{name} waits for your approval in its window"),
+                now,
+            );
+        }
+        Ok(step)
+    }
+
+    pub fn tell(
+        sessions: &dyn Sessions,
+        conn: &mut Db,
+        chat: &Chat,
+        session: &Record,
+        text: &str,
+        now: i64,
+    ) -> Result<String, Error> {
+        let name = &session.id;
+        let delivery = match Self::prepare_tell(conn, chat, session, text, now)? {
+            Deliver::Done(delivery) => delivery,
+            Deliver::Send(pending) => {
+                let outcome = sessions.send(&pending.host, &pending.text);
+                Self::finish_deliver(conn, *pending, outcome, now)?
+            }
+        };
+        let line = match delivery {
             Delivery::Sent if !Self::answers(session.kind) => format!("Sent to {name}"),
             Delivery::Sent | Delivery::Queued => format!("Queued for {name}"),
             Delivery::Prompt => {
-                Chat::status(
-                    conn,
-                    &chat.id,
-                    &format!("{name} waits for your approval in its window"),
-                    now,
-                );
                 return Ok(format!(
                     "{name} waits for your approval in its window; nothing was sent"
                 ));

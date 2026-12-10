@@ -18,7 +18,6 @@ path = "tests/all.rs"
 prw-action.workspace = true
 prw-cli.workspace = true
 prw-core.workspace = true
-prw-errors.workspace = true
 prw-guard.workspace = true
 prw-pr.workspace = true
 prw-reviews.workspace = true

@@ -313,7 +313,11 @@ fn the_check_names_what_is_missing_and_changes_nothing() {
             checked.out
         );
     }
-    assert!(checked.out.contains("fix: prw install"), "{}", checked.out);
+    assert!(
+        checked.out.contains("fix: ticket-workflow install"),
+        "{}",
+        checked.out
+    );
     assert_eq!(snapshot(&w.s), before);
 
     let ready = World::new(&signed_in());
@@ -592,9 +596,7 @@ mod the_waiting_prs_hook_of_the_real_home {
     }
 
     fn start_serve(w: &World, own: &Path) {
-        let mut command = w.s.command(Path::new(PRW));
-        command.arg("serve").env("PRW_STATE_DIR", own);
-        drop(Server::spawn(command));
+        Server::start(&w.s, &[("PRW_STATE_DIR", own.to_str().unwrap())]).stop();
     }
 
     fn own_folder(w: &World, session_list: bool) -> std::path::PathBuf {

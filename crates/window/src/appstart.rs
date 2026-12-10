@@ -1,13 +1,14 @@
 use crate::app::App;
 use crate::around::Around;
 use crate::loginitem::Login;
+use crate::presence::Knock;
 use crate::refusal::Refusal;
 use crate::shell::Shell;
 use crate::swap::{Swap, EVERY};
 use crate::wake::Wake;
 use eframe::egui::Context;
 use std::path::PathBuf;
-use std::sync::mpsc::channel;
+use std::sync::mpsc::{channel, Receiver, Sender};
 
 pub struct AppStart {
     pub around: Box<dyn Around>,
@@ -16,6 +17,8 @@ pub struct AppStart {
     pub state_dir: PathBuf,
     pub program: PathBuf,
     pub checkout: bool,
+    pub show_window: Option<Receiver<()>>,
+    pub quit_window: Option<Receiver<()>>,
 }
 
 impl AppStart {
@@ -24,6 +27,20 @@ impl AppStart {
             Some(shown) => !shown,
             None => login_launch,
         }
+    }
+
+    fn forward(receiver: Option<Receiver<()>>, knocks: Sender<Knock>, knock: Knock, ctx: Context) {
+        let Some(receiver) = receiver else {
+            return;
+        };
+        std::thread::spawn(move || {
+            while receiver.recv().is_ok() {
+                if knocks.send(knock).is_err() {
+                    break;
+                }
+                ctx.request_repaint();
+            }
+        });
     }
 
     pub fn apply(self, app: App, ctx: &Context, wake: Wake) -> App {
@@ -35,6 +52,9 @@ impl AppStart {
         #[cfg(not(target_os = "macos"))]
         let login_launch = false;
         let hidden = self.hidden(login_launch);
+        let knocks = app.knocks();
+        Self::forward(self.show_window, knocks.clone(), Knock::Reopen, ctx.clone());
+        Self::forward(self.quit_window, knocks, Knock::Quit, ctx.clone());
         let swapped = if self.checkout {
             channel().1
         } else {

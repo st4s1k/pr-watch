@@ -314,7 +314,7 @@ fn a_ticket_chat_that_edits_its_ticket_hears_the_line_of_a_wrong_show_and_a_wron
     for (words, line) in [
         (
             &["ticket-draft", &id, "show", "more"][..],
-            "usage: prw ticket-draft <chat> set <field>=<value>...",
+            "usage: ticket-workflow ticket-draft <chat> set <field>=<value>...",
         ),
         (
             &["ticket-draft", &id, "body", "one", "two"],

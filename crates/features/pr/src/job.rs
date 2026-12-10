@@ -1,5 +1,6 @@
 use prw_store::door;
 use prw_store::keep;
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 
 use crate::engine::{Ctx, PR};
@@ -44,7 +45,11 @@ impl Reply {
             "give" if owns => return Ok(Reply::Go),
             "give" => return Ok(Reply::Wait(format!("{job} does not own {key}"))),
             "take" => {}
-            _ => return Err(usage("usage: prw state job <key> <job> take|give")),
+            _ => {
+                return Err(usage(Binary::said(
+                    "usage: {bin} state job <key> <job> take|give",
+                )))
+            }
         }
         let rebase = Job::of_id(job) == Some(Job::Rebase);
         let pushing = matches!(state, Pr::Staged | Pr::Pushing)

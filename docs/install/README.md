@@ -22,7 +22,7 @@ Welcome has one row for each thing that is missing, with what to do:
 
 ### Its menus and keys
 
-The app is the new window (`ticket-workflow window --app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
+The app runs as one process (`PR Watch.app` / `pr-watch-app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
 its key. Both `pr-watch` (reviews) and `ticket-workflow` (delivery and app control) ship inside the app off `PATH`, and the app adds its `bin/` folder to each session's `PATH`. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
 everything, and opening the app starts it again. If the app ends any other way, such as a crash, it opens again within a minute.
 
@@ -91,8 +91,8 @@ A git checkout gets the same window and menu bar, built on your Mac.
 
 ### Moving from a checkout to the app
 
-Both use the same state folder, `~/.pr-watch`, so the review marks, logs and your own team presets go on. One `ticket-workflow serve`
-runs at a time.
+Both use the same state folder, `~/.pr-watch`, so the review marks, logs and your own team presets go on. One PR Watch app
+runs at a time, with no local server or port.
 
 ## What macOS will ask
 

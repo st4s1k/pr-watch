@@ -587,7 +587,7 @@ mod act_rules_write {
         let now: Value = serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
         assert_eq!(now["model"], "x");
         assert_eq!(now["permissions"]["allow"][0], "Bash(ls:*)");
-        assert_eq!(now["permissions"]["allow"].as_array().unwrap().len(), 2);
+        assert_eq!(now["permissions"]["allow"].as_array().unwrap().len(), 3);
 
         let again = press(&server);
         assert_eq!(again["status"], "present");

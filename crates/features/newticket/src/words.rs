@@ -8,6 +8,7 @@ use prw_core::ticketboard::{TicketBoard, TicketScope};
 use prw_jira::{Match, Unnamed};
 use prw_store::chat::{Chat, ENDED};
 use prw_store::store::Db;
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
@@ -363,7 +364,7 @@ impl DraftWords<'_> {
             DraftWord::Edit { key, shape } => {
                 shape?;
                 if key.parse::<TicketKey>().is_err() {
-                    return Err(usage(TicketDraft::USAGE));
+                    return Err(usage(Binary::said(TicketDraft::USAGE)));
                 }
                 self.edit(&chat, key)
             }

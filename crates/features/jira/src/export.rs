@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs;
@@ -102,7 +103,7 @@ impl<'a> Export<'a> {
             .and_then(|top| top.file_name().map(|n| n.to_string_lossy().into_owned()));
         top.filter(|name| !name.is_empty()).ok_or_else(|| {
             usage(format!(
-                "cannot tell which service {root} belongs to: run it inside the service's repo, or name the repo: prw jira sync {key} <service-repo-name>"
+                "cannot tell which service {root} belongs to: run it inside the service's repo, or name the repo: {} jira sync {key} <service-repo-name>", Binary::name()
             ))
         })
     }

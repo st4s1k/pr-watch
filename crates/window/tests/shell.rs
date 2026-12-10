@@ -474,7 +474,7 @@ fn a_copy_on_the_disk_image_or_in_quarantine_is_asked_to_move_to_applications() 
         "/Volumes/PR Watch/PR Watch.app",
         "/private/var/folders/x/AppTranslocation/ABC/d/PR Watch.app",
     ] {
-        let refusal = Refusal::of(Path::new(bundle), &program).expect(bundle);
+        let refusal = Refusal::of(Path::new(bundle), &program, &program).expect(bundle);
         assert_eq!(refusal.title, "Move PR Watch to Applications first");
         assert_eq!(
             refusal.text,
@@ -482,21 +482,21 @@ fn a_copy_on_the_disk_image_or_in_quarantine_is_asked_to_move_to_applications() 
         );
     }
     assert_eq!(
-        Refusal::of(Path::new("/Applications/PR Watch.app"), &program),
+        Refusal::of(Path::new("/Applications/PR Watch.app"), &program, &program),
         None
     );
 }
 
 #[test]
 fn a_copy_with_no_program_says_so() {
-    let refusal = Refusal::of(
-        Path::new("/Applications/PR Watch.app"),
-        Path::new(
-            "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow-missing",
-        ),
-    )
-    .unwrap();
+    let program = std::env::current_exe().unwrap();
+    let missing = Path::new("/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/missing");
+    let refusal = Refusal::of(Path::new("/Applications/PR Watch.app"), missing, &program).unwrap();
     assert_eq!(refusal.title, "PR Watch cannot find its program");
+    assert!(refusal.text.contains("bin/pr-watch"));
+    let refusal = Refusal::of(Path::new("/Applications/PR Watch.app"), &program, missing).unwrap();
+    assert_eq!(refusal.title, "PR Watch cannot find its program");
+    assert!(refusal.text.contains("bin/ticket-workflow"));
 }
 
 #[test]
@@ -1160,9 +1160,11 @@ fn app_dialog_pictures() {
 
     let (prw, _) = Panelled::new(&[WORLD]);
     let layout = self::folder("picture-refusal").join("layout.json");
+    let program = std::env::current_exe().unwrap();
     let refusal = Refusal::of(
         Path::new("/Volumes/PR Watch/PR Watch.app"),
-        &std::env::current_exe().unwrap(),
+        &program,
+        &program,
     )
     .unwrap();
     let mut harness = Harness::builder()

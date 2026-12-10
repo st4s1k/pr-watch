@@ -226,9 +226,15 @@ fn the_switch_takes_over_from_the_old_app_once() {
         .iter()
         .map(|rule| rule.as_str().unwrap())
         .collect();
+    let reviews = Path::new(&prw).with_file_name("pr-watch");
     assert_eq!(
         allow,
-        ["Bash(launchctl:*)", "Bash(ls:*)", &format!("Bash({prw}:*)")]
+        [
+            "Bash(launchctl:*)",
+            "Bash(ls:*)",
+            &format!("Bash({}:*)", reviews.display()),
+            &format!("Bash({prw}:*)")
+        ]
     );
 
     assert_eq!(old.memory("switch-version").as_deref(), Some(VERSION));
@@ -364,8 +370,8 @@ mod switch_app {
     fn the_app_is_prw_itself_and_names_no_python() {
         let build = read("bin/build-app.sh");
         assert!(
-            build.contains(r#"cp "$WORK/ticket-workflow" "$APP/Contents/MacOS/$EXECUTABLE""#),
-            "the bundle's program is not ticket-workflow"
+            build.contains(r#"cp "$WORK/pr-watch-app" "$APP/Contents/MacOS/$EXECUTABLE""#),
+            "the bundle's program is not pr-watch-app"
         );
         assert!(!build.contains("swiftc"), "the build still compiles Swift");
         let plist = read("crates/window/assets/Info.plist.template");
@@ -377,21 +383,78 @@ mod switch_app {
             plist.contains("<key>LSUIElement</key><false/>"),
             "a Dock click on a running app reaches it only with a regular activation policy"
         );
-        let app = read("crates/ticket-workflow/src/appshell.rs");
+        let app = read("crates/app/src/appshell.rs");
         for python in ["python3", "pr-watch-ctl.sh", "prwatch.py", "server.py"] {
             assert!(!app.contains(python), "the app still names {python}");
         }
-        for arguments in [
-            "HostPrograms::spawn_serve(",
-            "Serve::of(&shared.state_dir).quit()",
-            "LoopButton::Reopen",
-        ] {
+        for arguments in ["runtime.shutdown()", "Target(bundle).app(mode)"] {
             assert!(app.contains(arguments), "the app does not run {arguments}");
         }
-        let host = read("crates/adapters/src/programs.rs");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_old_sessions_hook_still_answers_through_bin_prw() {
+        use std::io::Write as _;
+        use std::process::Stdio;
+
+        let build = read("bin/build-app.sh");
         assert!(
-            host.contains(r#"["serve", "--app"]"#),
-            r#"HostPrograms::spawn_serve does not run ["serve", "--app"]"#
+            build.contains(r#"ln -sf ticket-workflow "$RES/bin/prw""#),
+            "the app no longer keeps bin/prw for the sessions started before the update"
+        );
+        let (s, folder) = crate::common::guardworld::world();
+        let old_bin = s.root().join("old-bin");
+        fs::create_dir_all(&old_bin).unwrap();
+        std::os::unix::fs::symlink(crate::common::PRW, old_bin.join("prw")).unwrap();
+        let limits = crate::common::guardworld::limits("build", &folder, &[]);
+        let call = serde_json::json!({"tool_name": "Bash", "tool_input": {"command": "ls"}, "cwd": folder});
+
+        let mut hook = s
+            .command(&old_bin.join("prw"))
+            .args(["guard", &limits])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the old hook runs");
+        hook.stdin
+            .take()
+            .unwrap()
+            .write_all(call.to_string().as_bytes())
+            .unwrap();
+        let said = hook.wait_with_output().unwrap();
+
+        assert_eq!(
+            said.status.code(),
+            Some(0),
+            "{}",
+            String::from_utf8_lossy(&said.stderr)
+        );
+    }
+
+    #[test]
+    fn the_release_uploads_each_tool_the_build_makes() {
+        let build = read("bin/build-app.sh");
+        let workflow = read(".github/workflows/release-dmg.yml");
+        assert!(
+            build.contains("for tool in pr-watch ticket-workflow; do"),
+            "the build no longer makes one file per tool"
+        );
+        for tool in ["pr-watch", "ticket-workflow"] {
+            for file in [
+                format!("\"dist/{tool}-$TAG\""),
+                format!("\"dist/{tool}-$TAG.sha256\""),
+            ] {
+                assert!(
+                    workflow.contains(&file),
+                    "the release does not upload {file}"
+                );
+            }
+        }
+        assert!(
+            !workflow.contains("prw-$TAG"),
+            "the release uploads a prw file the build no longer makes"
         );
     }
 
@@ -785,7 +848,7 @@ mod switch_old_files {
         listing(&old.state(""))
             .into_iter()
             .filter(|rel| {
-                !["logs", "pr-watch.db", "serve."]
+                !["logs", "pr-watch.db", "serve.", "app.lock"]
                     .iter()
                     .any(|own| rel.starts_with(own))
             })

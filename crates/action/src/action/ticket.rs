@@ -1,4 +1,5 @@
 use super::{Parsed, Word};
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -49,16 +50,17 @@ pub enum Ticket<'a> {
 impl Ticket<'_> {
     pub fn chat_only(word: Word, key: &str) -> String {
         format!(
-            "prw {} runs only in {key}'s chat, when the user asks",
+            "{} {} runs only in {key}'s chat, when the user asks",
+            Binary::name(),
             word.as_str()
         )
     }
 }
 
-const USAGE: &str = "usage: prw claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | decision <KEY> \"<decision>\" [--link <url>] | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
+const USAGE: &str = "usage: {bin} claim-ticket <KEY> | unclaim-ticket <KEY> | yield <KEY> \"<why>\" | pr-staged <KEY> --title \"<title>\" --message-file <file> --body-file <file> | step <KEY> read|plan|planned|build|test|pr|done | ask <KEY> \"<question>\" [--recommended \"<answer>\" [--why \"<line>\"]] [\"<question>\" ...] | ask <KEY> --again \"<reply>\" | unask <KEY> \"<why>\" | question <KEY> --for <role> --blocks <what|none> --file <json> [--pr <repo>#<PR>] | decided <KEY> <id> \"<what it read>\" | decision <KEY> \"<decision>\" [--link <url>] | repo <KEY> <repo> | ticket-needed <KEY> --what \"<line>\" --why \"<line>\" | ticket-needed-done [<KEY>] <id> --why \"<line>\" | ticket-reopen <KEY> | ticket-start <KEY>";
 
 pub(super) fn said(shape: Option<Ticket<'_>>) -> Parsed<Ticket<'_>> {
-    shape.ok_or_else(|| usage(USAGE))
+    shape.ok_or_else(|| usage(Binary::said(USAGE)))
 }
 
 pub(super) fn on_ticket<'a>(
@@ -68,7 +70,7 @@ pub(super) fn on_ticket<'a>(
     let (key, rest) = rest.split_first()?;
     Some(shape(key, rest).unwrap_or_else(|| Ticket::Wrong {
         key,
-        how: usage(USAGE),
+        how: usage(Binary::said(USAGE)),
     }))
 }
 

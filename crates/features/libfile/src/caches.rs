@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::env;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -109,7 +110,8 @@ impl Caches {
         fail(
             2,
             format!(
-                "{flag} comes after the path: prw libfile <cache, folder or jar> {flag} <text>; the caches: {}",
+                "{flag} comes after the path: {} libfile <cache, folder or jar> {flag} <text>; the caches: {}",
+                Binary::name(),
                 Self::said()
             ),
         )
@@ -191,7 +193,9 @@ fn checkout_of(dir: &Path) -> Option<PathBuf> {
 
 pub fn read(args: &[String]) -> Reply {
     let (shown, entry) = match args {
-        [flag] if flag == "--help" || flag == "-h" => return Ok(format!("{USAGE}\n")),
+        [flag] if flag == "--help" || flag == "-h" => {
+            return Ok(format!("{}\n", Binary::said(USAGE)))
+        }
         [flag, ..] if flag.starts_with("--") && flag != "--help" => {
             here()?;
             return Err(Caches::path_first(flag));
@@ -204,7 +208,7 @@ pub fn read(args: &[String]) -> Reply {
             return search::run(&caches, &real, path, &query);
         }
         [path, entry] => (path, entry.as_str()),
-        _ => return Err(fail(2, USAGE.into())),
+        _ => return Err(fail(2, Binary::said(USAGE))),
     };
     let (home, caches) = here()?;
     let real = resolve(shown, &home)?;

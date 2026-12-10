@@ -35,7 +35,7 @@ belongs in `WORK.md`, which is where the round-by-round record lives.
 - **A teammate's reply you must answer** → write the words to a file and reply in that thread; never post a
   `COMMENT` review for it, and never call `gh api` yourself:
   ```bash
-  prw review reply <repo> <pr> <thread-id> <file>
+  pr-watch review reply <repo> <pr> <thread-id> <file>
   ```
 - **The `COMMENT` review those comments hung off** → fold it away once its threads are resolved. Its body is a
   summary of the round, which asks for nothing, and it cannot be blanked (see §5):

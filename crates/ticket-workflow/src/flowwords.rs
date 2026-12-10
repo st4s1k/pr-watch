@@ -15,7 +15,7 @@ use serde_json::{json, Value};
 
 use crate::app::App;
 
-const ITEM: &str = "usage: prw state item <pr> <item> <event> --by <you|app|session:id> [--job <id>] [--kind <kind>]";
+const ITEM: &str = "usage: ticket-workflow state item <pr> <item> <event> --by <you|app|session:id> [--job <id>] [--kind <kind>]";
 
 pub struct FlowWords<'a> {
     pub(crate) app: &'a App,
@@ -33,9 +33,9 @@ impl FlowWords<'_> {
                 Ok(self.answers_of(&found))
             }
             Flow::Done { key, outcome } => {
-                let job = args
-                    .flag("--job")
-                    .ok_or_else(|| usage("usage: prw state done <key> <outcome> --job <id>"))?;
+                let job = args.flag("--job").ok_or_else(|| {
+                    usage("usage: ticket-workflow state done <key> <outcome> --job <id>")
+                })?;
                 let answer = PullRequest::done(&mut ctx, key, outcome, job)?;
                 Ok(self.answer_of(&answer))
             }

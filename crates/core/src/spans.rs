@@ -58,6 +58,7 @@ struct Open {
 
 pub struct Spans {
     state: StateDir,
+    follow_active: bool,
     overs: Mutex<Overs>,
     budgets: &'static [Budget],
     hook: Option<OverHook>,
@@ -67,9 +68,17 @@ impl Spans {
     pub fn new(state: &StateDir) -> Self {
         Self {
             state: state.clone(),
+            follow_active: false,
             overs: Mutex::new(Overs::default()),
             budgets: BUDGETS,
             hook: HOOK.get().copied(),
+        }
+    }
+
+    pub(crate) fn active(state: &StateDir) -> Self {
+        Self {
+            follow_active: true,
+            ..Self::new(state)
         }
     }
 
@@ -107,16 +116,25 @@ impl Spans {
             .collect()
     }
 
-    fn write(&self, fields: Map<String, Value>) {
-        let name = fields.get("span").and_then(Value::as_str).map(String::from);
-        let ms = fields.get("ms").and_then(Value::as_f64);
-        Logs::new(&self.state).line(SPANS, &Value::Object(fields).to_string());
-        if let (Some(name), Some(ms)) = (name, ms) {
-            self.check(&name, ms);
+    fn state_dir(&self) -> StateDir {
+        if self.follow_active {
+            crate::log::active_dir().unwrap_or_else(|| self.state.clone())
+        } else {
+            self.state.clone()
         }
     }
 
-    fn check(&self, name: &str, ms: f64) {
+    fn write(&self, fields: Map<String, Value>) {
+        let name = fields.get("span").and_then(Value::as_str).map(String::from);
+        let ms = fields.get("ms").and_then(Value::as_f64);
+        let dir = self.state_dir();
+        Logs::new(&dir).line(SPANS, &Value::Object(fields).to_string());
+        if let (Some(name), Some(ms)) = (name, ms) {
+            self.check(&dir, &name, ms);
+        }
+    }
+
+    fn check(&self, dir: &StateDir, name: &str, ms: f64) {
         let Some(over) = Budget::of(self.budgets, name).and_then(|budget| budget.passed_by(ms))
         else {
             return;
@@ -127,7 +145,7 @@ impl Spans {
             .lock()
             .is_ok_and(|mut overs| overs.due(name, clock::now()));
         if due {
-            hook(&self.state, &over);
+            hook(dir, &over);
         }
     }
 }

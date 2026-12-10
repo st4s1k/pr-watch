@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
+use prw_types::binary::Binary;
 use std::path::Path;
 
 use prw_action::wire::Args;
@@ -201,10 +202,10 @@ impl Ask<'_, '_> {
     pub fn run(mut self, edit: &Edit, reviewers: &Reviewers) -> Result<Done, Failure> {
         let nothing = edit.title.is_none() && edit.body_file.is_none() && edit.base.is_none();
         if nothing && reviewers.is_empty() {
-            return Err(usage(
-                "usage: prw pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>] \
+            return Err(usage(Binary::said(
+                "usage: {bin} pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base <branch>] \
                  [--add-reviewer <login>] [--remove-reviewer <login>]",
-            ));
+            )));
         }
         let key = self.pr.to_string();
         let asker = self.asker(&key)?;

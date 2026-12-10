@@ -161,7 +161,7 @@ impl FixWords<'_> {
 
     fn now(&self, ctx: &mut Ctx, doing: Parsed<&str>) -> Reply {
         let session = std::env::var("PR_WATCH_BACKGROUND")
-            .map_err(|_| refused("prw now is for a session PR Watch started"))?;
+            .map_err(|_| refused("ticket-workflow now is for a session PR Watch started"))?;
         let waits = match (self.args.flag("--waits"), self.args.flag("--on")) {
             (Some(what), Some(who)) => Some((what, who)),
             (None, None) => None,

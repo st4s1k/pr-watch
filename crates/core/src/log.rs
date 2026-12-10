@@ -4,6 +4,7 @@ use std::fmt::Write as _;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::Mutex;
 
 use flate2::write::GzEncoder;
 use flate2::Compression;
@@ -27,6 +28,15 @@ pub const STATE_MACHINE: &str = "state-machine";
 pub const SETTINGS: &str = "settings";
 pub const SPANS: &str = "spans";
 const LONGEST: usize = 1000;
+
+static ACTIVE_DIR: Mutex<Option<StateDir>> = Mutex::new(None);
+
+pub(crate) fn active_dir() -> Option<StateDir> {
+    ACTIVE_DIR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
+}
 
 struct Lines {
     state_dir: StateDir,
@@ -61,7 +71,8 @@ impl<S: Subscriber + for<'a> LookupSpan<'a>> Layer<S> for Lines {
             .into_iter()
             .find(|name| *name == target)
             .unwrap_or(ACTIONS);
-        Logs::new(&self.state_dir).line(name, &line.0);
+        let dir = active_dir().unwrap_or_else(|| self.state_dir.clone());
+        Logs::new(&dir).line(name, &line.0);
     }
 }
 
@@ -75,13 +86,16 @@ impl<'a> Logs<'a> {
     }
 
     pub fn init(&self) {
+        *ACTIVE_DIR
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(self.state.clone());
         let _ = tracing::subscriber::set_global_default(self.subscriber());
     }
 
     fn subscriber(&self) -> impl Subscriber + Send + Sync {
         tracing_subscriber::registry()
             .with(self.layer())
-            .with(Spans::new(self.state).layer())
+            .with(Spans::active(self.state).layer())
     }
 
     fn layer(&self) -> impl Layer<Registry> {

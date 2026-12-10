@@ -1,26 +1,30 @@
 use prw_action::wire::{self, Args};
 use prw_errors::Report;
-use prw_store::store::Db;
-use prw_types::failure::{usage, Reply};
+use prw_reviews::Reported;
+use prw_store::store;
+use prw_types::binary::Binary;
+use prw_types::failure::{usage, Failure, Reply};
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 use serde_json::json;
 
-const REPORT: &str = "usage: prw report \"<what went wrong>\" [--pr <repo> <number> | --pr <repo>#<number>] [--detail <text>] [--json]";
+use crate::adapters::Adapters;
 
 pub struct ReportWord<'a> {
     pub state_dir: &'a StateDir,
+    pub adapters: &'a Adapters,
     pub args: &'a Args,
 }
 
 impl ReportWord<'_> {
-    pub fn run(
-        &self,
-        text: &str,
-        number: Option<&str>,
-        open: impl FnOnce() -> Option<Db>,
-        on_reported: impl FnOnce(&Db, &str, &str, &str),
-    ) -> Reply {
+    fn how() -> Failure {
+        usage(format!(
+            "usage: {} report \"<what went wrong>\" [--pr <repo> <number> | --pr <repo>#<number>] [--detail <text>] [--json]",
+            Binary::name()
+        ))
+    }
+
+    pub fn run(&self, text: &str, number: Option<&str>) -> Reply {
         let args = self.args;
         let mut error = Report::new("report", "error", text);
         error.detail = args.flag("--detail").map(String::from);
@@ -32,18 +36,19 @@ impl ReportWord<'_> {
                 (false, Some(number)) => {
                     PrKey::of(pr.parse()?, number.parse().map_err(|_| not_a_number())?)
                 }
-                (false, None) => return Err(usage(REPORT)),
+                (false, None) => return Err(Self::how()),
             };
             error.repo = Some(named.repo().to_string());
             error.pr = Some(i64::try_from(named.number().get()).map_err(|_| not_a_number())?);
         } else if number.is_some() {
-            return Err(usage(REPORT));
+            return Err(Self::how());
         }
         let (record, new) = error
             .send(self.state_dir)
             .ok_or_else(|| usage("the error could not be kept in pr-watch.db"))?;
-        if let (Some(session), Some(conn)) = (Report::session(), open()) {
-            on_reported(&conn, &session, &record.id, text);
+        if let (Some(session), Ok(conn)) = (Report::session(), store::open(&self.state_dir.db())) {
+            Reported::of(self.state_dir, self.adapters.sessions())
+                .told(&conn, &session, &record.id, text);
         }
         Ok(if args.json() {
             let mut one = record.json();

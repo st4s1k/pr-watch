@@ -215,7 +215,7 @@ fn the_ships_free_steps_also_run_clippy_with_the_dev_feature_and_a_failure_names
     let said = fs::read_to_string(dir.join("said")).unwrap();
     assert!(
         said.contains(
-            "clippy -p prw-window -p ticket-workflow --all-targets --features dev --message-format=json\n"
+            "clippy -p prw-app -p prw-window --all-targets --features dev --message-format=json\n"
         ),
         "{said}"
     );

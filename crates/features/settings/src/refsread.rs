@@ -8,6 +8,7 @@ use prw_core::git::{self, Git};
 use prw_core::GitError;
 use prw_store::store::Db;
 use prw_store::{keep, store};
+use prw_types::binary::Binary;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::Value;
@@ -272,7 +273,7 @@ impl<'a> RefRead<'a> {
             let (path, record, commit) = match self.reading(key) {
                 Ok(found) => found,
                 Err(why) if args.is_empty() => {
-                    eprintln!("prw: {}", why.1);
+                    eprintln!("{}: {}", Binary::name(), why.1);
                     continue;
                 }
                 Err(why) => return Err(why),

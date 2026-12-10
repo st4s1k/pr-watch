@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::binary::Binary;
 
 #[test]
 fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
@@ -201,7 +202,7 @@ fn a_read_of_the_reference_repos_in_a_wrong_shape_parses_into_the_usage_line() {
         &["permalink", "arch", "a", "3", "9"],
         &["fetch"],
     ] {
-        assert_eq!(refs(rest), Err(usage(REFS_USAGE)), "{rest:?}");
+        assert_eq!(refs(rest), Err(usage(Binary::said(REFS_USAGE))), "{rest:?}");
     }
 }
 

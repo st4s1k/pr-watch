@@ -1,4 +1,5 @@
 use super::Parsed;
+use prw_types::binary::Binary;
 use prw_types::failure::usage;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -22,7 +23,7 @@ pub enum Flow<'a> {
     Items(&'a str),
 }
 
-const USAGE: &str = "usage: prw state pictures | done <key> <outcome> --job <id> | job <key> <job> take|give | change <key> | item <pr> <item> <event> --by <who> | items <pr>";
+const USAGE: &str = "usage: {bin} state pictures | done <key> <outcome> --job <id> | job <key> <job> take|give | change <key> | item <pr> <item> <event> --by <who> | items <pr>";
 
 pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Parsed<Flow<'a>>> {
     Some(Ok(match rest {
@@ -33,7 +34,7 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Parsed<Flow<'a>>> {
         ["item", pr, item, event] => Flow::Item { pr, item, event },
         ["items", pr] => Flow::Items(pr),
         ["pictures" | "done" | "job" | "change" | "item" | "items", ..] => {
-            return Some(Err(usage(USAGE)))
+            return Some(Err(usage(Binary::said(USAGE))))
         }
         _ => return None,
     }))

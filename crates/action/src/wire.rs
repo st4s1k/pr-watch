@@ -2,6 +2,7 @@ use std::process::ExitCode;
 
 use serde_json::{Map, Value};
 
+use prw_types::binary::Binary;
 use prw_types::failure::{usage, Failure, Reply};
 
 pub const VERSION: u32 = 1;
@@ -112,7 +113,7 @@ pub fn finish(reply: Reply) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(failure) => {
-            eprintln!("prw: {}", failure.line);
+            eprintln!("{}: {}", Binary::name(), failure.line);
             ExitCode::from(failure.code)
         }
     }

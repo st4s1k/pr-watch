@@ -19,7 +19,7 @@ const SHA: &str = "abc1234def5678";
 const LOG: &str = "/t/sessions/suite-abc1234.log";
 const FAILS: &str = "        FAIL [   0.9s] ( 3/9) prw::testsuite status::the_x\n--- STDERR ---\nthread 'status::the_x' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
 
-const PAGE_FAILS: &str = "        FAIL [   0.9s] ( 3/9) prw::testsuite chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme\n--- STDERR ---\nthread 'the_ui_kit' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
+const PAGE_FAILS: &str = "        FAIL [   0.9s] ( 3/9) ticket-workflow::testsuite chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme\n--- STDERR ---\nthread 'the_ui_kit' panicked at src/a.rs:1:1:\nleft is not right\n     Summary [ 1.0s] 9 tests run: 8 passed, 1 failed";
 
 fn at(day: i8, h: i8, m: i8) -> Zoned {
     date(2026, 10, day)
@@ -254,7 +254,8 @@ fn a_suite_with_only_page_tests_red_names_them_as_page_tests() {
         TestsJob::release_suite(&mut w, SHA),
         Suite::Red { .. }
     ));
-    let page = "prw::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme";
+    let page =
+        "ticket-workflow::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme";
     assert_eq!(
         w.did("state"),
         [

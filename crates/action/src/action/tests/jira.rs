@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::binary::Binary;
 use prw_types::failure::usage;
 
 #[test]
@@ -64,7 +65,8 @@ fn any_other_shape_parses_into_the_line_that_says_how_jira_is_written() {
         assert_eq!(
             parse(rest),
             Err(usage(format!(
-                "that is not how prw jira is written: {WORDS}"
+                "that is not how ticket-workflow jira is written: {}",
+                Binary::said(WORDS)
             ))),
             "{rest:?}"
         );
@@ -91,7 +93,8 @@ fn parent_and_assign_parse() {
         assert_eq!(
             parse(rest),
             Err(usage(format!(
-                "that is not how prw jira is written: {WORDS}"
+                "that is not how ticket-workflow jira is written: {}",
+                Binary::said(WORDS)
             ))),
             "{rest:?}"
         );

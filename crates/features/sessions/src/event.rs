@@ -192,7 +192,7 @@ impl<'a> Event<'a> {
 
     fn start(
         &self,
-        conn: &mut store::Connection,
+        conn: &mut store::Db,
         session: &Record,
         payload: &HookPayload,
         at: i64,
@@ -225,7 +225,7 @@ impl<'a> Event<'a> {
 
     fn ask(
         &self,
-        conn: &mut store::Connection,
+        conn: &mut store::Db,
         session: &Record,
         payload: &HookPayload,
         at: i64,
@@ -246,7 +246,7 @@ impl<'a> Event<'a> {
     }
 
     fn stop_owed(
-        conn: &store::Connection,
+        conn: &store::Db,
         session: &Record,
         payload: &HookPayload,
     ) -> Option<Result<String, Error>> {
@@ -272,7 +272,7 @@ impl<'a> Event<'a> {
 
     fn turn(
         &self,
-        conn: &mut store::Connection,
+        conn: &mut store::Db,
         session: &Record,
         word: &str,
         hook: &Value,

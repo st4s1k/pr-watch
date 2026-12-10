@@ -330,7 +330,7 @@ fn cloud_prompt_has_branch_end_rule_plan_and_no_mac_paths() {
 
 #[test]
 fn a_bugs_or_refactor_cloud_prompt_asks_for_the_full_check() {
-    let dev_test = "cargo nextest run --no-fail-fast -p prw-window --features dev";
+    let dev_test = "cargo nextest run --no-fail-fast -p prw-app -p prw-window --features dev";
     for lane in ["bugs", "refactor"] {
         let task = On::cloud_prompt("OWN", "Fix X.", "", "b", lane);
         assert!(task.contains("CHECKED"), "{task}");

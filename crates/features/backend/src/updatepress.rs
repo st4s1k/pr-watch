@@ -1,0 +1,88 @@
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use prw_types::statedir::StateDir;
+use serde_json::{json, Value};
+use tokio_util::sync::CancellationToken;
+
+use crate::parts::BackendParts;
+use crate::runtime::AppRuntime;
+
+const TURN: f64 = 60.0;
+
+pub struct UpdatePress;
+
+impl UpdatePress {
+    pub fn check(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
+        let answer = prw_updates::Updates::of(
+            state_dir,
+            parts.git(),
+            parts.feed(),
+            parts.programs(),
+            parts.notifier(),
+        )
+        .look_now();
+        let code = if answer["ok"] == true { 200 } else { 500 };
+        (code, answer)
+    }
+
+    pub fn line(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
+        (
+            200,
+            prw_updates::Line(
+                &prw_updates::Updates::of(
+                    state_dir,
+                    parts.git(),
+                    parts.feed(),
+                    parts.programs(),
+                    parts.notifier(),
+                )
+                .status(),
+            )
+            .answer(),
+        )
+    }
+
+    pub fn apply(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
+        let mut answer = prw_updates::Updates::of(
+            state_dir,
+            parts.git(),
+            parts.feed(),
+            parts.programs(),
+            parts.notifier(),
+        )
+        .apply(prw_updates::How::Update);
+        let restarting = answer["updated"] == true && prw_updates::Updates::swapped_app();
+        answer["restarting"] = json!(restarting);
+        let code = if answer["ok"] == true { 200 } else { 409 };
+        (code, answer)
+    }
+
+    pub fn whatsnew(parts: &dyn BackendParts, ask: &HashMap<String, String>) -> (u16, Value) {
+        (200, prw_updates::Updates::whats_new(ask, parts.git()))
+    }
+
+    pub async fn follow(runtime: Arc<AppRuntime>, stop: CancellationToken) {
+        loop {
+            let (dir, parts) = (runtime.state_dir.clone(), Arc::clone(&runtime.parts));
+            let tick = tokio::task::spawn_blocking(move || {
+                prw_updates::Updates::of(
+                    &dir,
+                    parts.git(),
+                    parts.feed(),
+                    parts.programs(),
+                    parts.notifier(),
+                )
+                .tick()
+            });
+            tokio::select! {
+                () = stop.cancelled() => return,
+                _ = tick => {}
+            }
+            tokio::select! {
+                () = tokio::time::sleep(prw_types::clock::real(TURN)) => {}
+                () = stop.cancelled() => return,
+            }
+        }
+    }
+}

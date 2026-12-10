@@ -784,7 +784,11 @@ fn a_fix_sessions_old_word_passes_the_guard_so_prw_names_the_new_one() {
         assert_eq!(passed.code, 0, "{old}: {}", passed.err);
         let answer = s.prw(&[old, "orders", "195", "t1", "fixed"]);
         assert_ne!(answer.code, 0, "{old} does nothing");
-        assert_eq!(answer.err.trim(), format!("prw: {says}"), "{old}");
+        assert_eq!(
+            answer.err.trim(),
+            format!("ticket-workflow: {says}"),
+            "{old}"
+        );
     }
     assert_eq!(refusal_records(&s), 0, "an old word leaves no record");
 
@@ -1012,7 +1016,7 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
     assert!(refused(&cache), "{} {:?}", cache.code, cache.err);
     for want in [
         "is outside your folders",
-        "usage: prw libfile <path> [<entry>]",
+        "usage: ticket-workflow libfile <path> [<entry>]",
         "--grep",
     ] {
         assert!(cache.err.contains(want), "{}", cache.err);
@@ -1023,23 +1027,31 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
         json!({"command": "grep -rn x ~/.m2/repository"}),
     );
     assert!(refused(&root), "{}", root.err);
-    assert!(root.err.contains("prw libfile"), "{}", root.err);
+    assert!(root.err.contains("ticket-workflow libfile"), "{}", root.err);
     let guess = run(
         "review",
         "Bash",
         json!({"command": "cat ~/.m2/repository/a/b/1.2/b-1.2.pom"}),
     );
     assert!(refused(&guess), "{}", guess.err);
-    assert!(guess.err.contains("prw libfile"), "{}", guess.err);
+    assert!(
+        guess.err.contains("ticket-workflow libfile"),
+        "{}",
+        guess.err
+    );
     let escape = run(
         "review",
         "Bash",
         json!({"command": "cat ~/.m2/repository/../nope/x.pom"}),
     );
-    assert!(!escape.err.contains("prw libfile"), "{}", escape.err);
+    assert!(
+        !escape.err.contains("ticket-workflow libfile"),
+        "{}",
+        escape.err
+    );
     let tool = run("review", "Read", json!({"file_path": pom}));
     assert!(refused(&tool), "{}", tool.err);
-    assert!(tool.err.contains("prw libfile"), "{}", tool.err);
+    assert!(tool.err.contains("ticket-workflow libfile"), "{}", tool.err);
     let elsewhere = run(
         "review",
         "Bash",
@@ -1053,10 +1065,18 @@ fn a_read_refused_in_a_package_cache_names_prw_libfile() {
         "{}",
         elsewhere.err
     );
-    assert!(!elsewhere.err.contains("prw libfile"), "{}", elsewhere.err);
+    assert!(
+        !elsewhere.err.contains("ticket-workflow libfile"),
+        "{}",
+        elsewhere.err
+    );
     let watch = run("watch", "Read", json!({"file_path": pom}));
     assert!(refused(&watch), "{}", watch.err);
-    assert!(!watch.err.contains("prw libfile"), "{}", watch.err);
+    assert!(
+        !watch.err.contains("ticket-workflow libfile"),
+        "{}",
+        watch.err
+    );
 }
 
 #[test]
@@ -1078,9 +1098,13 @@ fn a_read_refused_in_a_package_cache_is_info_in_errors() {
     };
     let cache = run("fix", r#"find ~/.m2/repository -type d -name "1.*""#);
     assert!(refused(&cache), "{}", cache.err);
-    assert!(cache.err.contains("prw libfile"), "{}", cache.err);
+    assert!(
+        cache.err.contains("ticket-workflow libfile"),
+        "{}",
+        cache.err
+    );
     let hint = nothing_to_add(&s, "find ~/.m2/repository");
-    assert!(hint.contains("prw libfile"), "{hint}");
+    assert!(hint.contains("ticket-workflow libfile"), "{hint}");
 
     let plain = run("fix", "cat ~/other/c.pom");
     assert!(refused(&plain), "{}", plain.err);

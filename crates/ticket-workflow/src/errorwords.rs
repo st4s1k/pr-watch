@@ -16,20 +16,12 @@ pub struct ErrorWords<'a> {
 
 impl ErrorWords<'_> {
     pub fn report(&self, text: &str, number: Option<&str>) -> Reply {
-        let state_dir = self.app.state_dir();
         ReportWord {
-            state_dir,
+            state_dir: self.app.state_dir(),
+            adapters: self.app.adapters().inner(),
             args: self.args,
         }
-        .run(
-            text,
-            number,
-            || self.app.open().ok(),
-            |conn, session, id, said| {
-                prw_reviews::Reported::of(state_dir, self.app.adapters().sessions())
-                    .told(conn, session, id, said);
-            },
-        )
+        .run(text, number)
     }
 
     fn line(record: &Record) -> String {
@@ -77,7 +69,7 @@ impl ErrorWords<'_> {
     pub fn acknowledge(&self, ids: &[&str]) -> Reply {
         let args = self.args;
         if ids.is_empty() && !args.has("--all") {
-            return Err(usage("usage: prw errors-ack <id>... | --all"));
+            return Err(usage("usage: ticket-workflow errors-ack <id>... | --all"));
         }
         let mut conn = self.app.open()?;
         let ids: Vec<String> = ids.iter().map(std::string::ToString::to_string).collect();

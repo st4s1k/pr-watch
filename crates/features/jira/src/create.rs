@@ -1,3 +1,4 @@
+use prw_types::binary::Binary;
 use std::fmt::Write as _;
 
 use prw_action::wire::Args;
@@ -199,7 +200,7 @@ impl Create<'_> {
     fn needed(args: &Args, name: &str) -> Result<String, Failure> {
         args.flag(name)
             .map(String::from)
-            .ok_or_else(|| usage(format!("prw jira create needs {name}")))
+            .ok_or_else(|| usage(format!("{} jira create needs {name}", Binary::name())))
     }
 
     fn made_already(&self, parent: Option<&TicketKey>) -> Result<Option<TicketKey>, Fail> {

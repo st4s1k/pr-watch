@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use prw_core::session::env;
 use prw_core::session::last::LastScreens;
-use prw_core::session::start::{program, Job, Setup};
+use prw_core::session::start::{bin_dir, Job, Setup};
 use prw_core::session::StartError;
 
 use super::client::Client;
@@ -99,12 +99,12 @@ fn detach(command: &mut Command) {
 impl Launch<'_> {
     fn host_exe(&self) -> Result<PathBuf, StartError> {
         let name = format!("{HOST}{}", std::env::consts::EXE_SUFFIX);
-        let beside = program()
+        let beside = bin_dir()
             .map_err(|why| StartError::Io {
                 step: "the host program is not found",
                 why,
             })?
-            .with_file_name(&name);
+            .join(&name);
         if !beside.exists() {
             return Err(StartError::HostMissing(name));
         }

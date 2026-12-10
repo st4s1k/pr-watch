@@ -595,7 +595,11 @@ mod jira_words {
         ] {
             let run = s.prw(&words);
             assert_eq!(run.code, 1, "{words:?}: {}", run.err);
-            assert!(run.err.contains("prw jira login"), "{words:?}: {}", run.err);
+            assert!(
+                run.err.contains("ticket-workflow jira login"),
+                "{words:?}: {}",
+                run.err
+            );
         }
         assert!(jira.seen().is_empty(), "nothing was asked of Jira");
     }
@@ -1218,8 +1222,8 @@ mod act_jira_comment {
                 json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
             s.prw_with(&[], &call.to_string(), &["guard", &limits])
         };
-        assert_eq!(ask("prw jira comment PRJ-1 note.md").code, 0);
-        let other = ask("prw jira comment PRJ-9 note.md");
+        assert_eq!(ask("ticket-workflow jira comment PRJ-1 note.md").code, 0);
+        let other = ask("ticket-workflow jira comment PRJ-9 note.md");
         assert_eq!(other.code, 2, "{}", other.err);
         assert!(other.err.contains("PRJ-9"), "{}", other.err);
         assert_eq!(
@@ -1432,13 +1436,13 @@ mod act_jira_move {
                 json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
             s.prw_with(&[], &call.to_string(), &["guard", &limits])
         };
-        assert_eq!(ask("prw jira transition PRJ-1 31").code, 0);
+        assert_eq!(ask("ticket-workflow jira transition PRJ-1 31").code, 0);
         assert_eq!(
-            ask("prw jira transition PRJ-9").code,
+            ask("ticket-workflow jira transition PRJ-9").code,
             0,
             "listing is a read"
         );
-        assert_eq!(ask("prw jira transition PRJ-9 31").code, 2);
+        assert_eq!(ask("ticket-workflow jira transition PRJ-9 31").code, 2);
     }
 }
 
@@ -1552,8 +1556,8 @@ mod act_jira_qa {
                 json!({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": s.home()});
             s.prw_with(&[], &call.to_string(), &["guard", &limits])
         };
-        assert_eq!(ask("prw jira qa PRJ-2 qa.md").code, 0);
-        let other = ask("prw jira qa PRJ-9 qa.md");
+        assert_eq!(ask("ticket-workflow jira qa PRJ-2 qa.md").code, 0);
+        let other = ask("ticket-workflow jira qa PRJ-9 qa.md");
         assert_eq!(other.code, 2, "{}", other.err);
         assert!(other.err.contains("PRJ-9"), "{}", other.err);
         assert_eq!(

@@ -243,6 +243,59 @@ fn a_save_adding_no_row_leaves_checks_byte_for_byte() {
     assert_eq!(fs::read_to_string(checks_file(&repo)).unwrap(), before);
 }
 
+fn sized_checks(repo: &Repo, total: usize) {
+    let head = format!("{TABLE}| ");
+    let tail = " |\n";
+    let filler = "x".repeat(total - head.len() - tail.len());
+    preset_checks(repo, &format!("{head}{filler}{tail}"));
+}
+
+#[test]
+fn a_save_over_the_checks_limit_writes_nothing() {
+    let repo = Repo::new("limit-over");
+    sized_checks(&repo, 46_000);
+    let before = fs::read(checks_file(&repo)).unwrap();
+    let mistake = "m".repeat(200);
+    let out = save_lessons(
+        &repo,
+        vec![real(Fix::Check, "DECISIONS.md", "A rule", &mistake)],
+    );
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(1), "{said}");
+    assert!(
+        said.contains("46080") && said.contains("over the limit"),
+        "{said}"
+    );
+    assert_eq!(fs::read(checks_file(&repo)).unwrap(), before);
+    assert!(!repo.tools().join("state/settle-handover.md").exists());
+    assert!(!repo.flag().exists());
+}
+
+#[test]
+fn a_save_ending_at_the_limit_appends() {
+    let repo = Repo::new("limit-at");
+    let row = "| A rule | DECISIONS.md | a mistake |\n";
+    sized_checks(&repo, 46_080 - row.len());
+    let out = save_lessons(
+        &repo,
+        vec![real(Fix::Check, "DECISIONS.md", "A rule", "a mistake")],
+    );
+    assert_eq!(out.status.code(), Some(0));
+    let after = fs::read_to_string(checks_file(&repo)).unwrap();
+    assert_eq!(after.len(), 46_080);
+    assert!(after.ends_with(row));
+}
+
+#[test]
+fn a_save_with_no_row_is_not_measured() {
+    let repo = Repo::new("limit-none");
+    sized_checks(&repo, 47_000);
+    let before = fs::read(checks_file(&repo)).unwrap();
+    let out = save_lessons(&repo, vec![]);
+    assert_eq!(out.status.code(), Some(0));
+    assert_eq!(fs::read(checks_file(&repo)).unwrap(), before);
+}
+
 #[test]
 fn flag_set_prints_clear_once_and_clears_flag() {
     let repo = Repo::new("flag");
@@ -451,7 +504,7 @@ fn bad_topic_names_and_a_done_topics_own_file_refused() {
 #[test]
 fn a_pipe_or_line_break_keeps_its_table_row() {
     let repo = Repo::new("pipes");
-    let mut l = lesson(1, Fix::Memory, "DECISIONS.md");
+    let mut l = lesson(1, Fix::Check, "DECISIONS.md");
     l.mistake = "a | b\nc".into();
     let s = settle(&["DECISIONS.md:1"], "", vec![l]);
     assert_eq!(
@@ -465,6 +518,7 @@ fn a_pipe_or_line_break_keeps_its_table_row() {
         table.contains("| Rows by number | DECISIONS.md | a \\| b c |\n"),
         "{table}"
     );
+    assert!(!table.contains("\n\n|"), "{table}");
 }
 
 #[test]
@@ -798,18 +852,15 @@ fn stop_in(repo: &Repo, title: Option<&str>) -> String {
     String::from_utf8_lossy(&repo.run("stop", &hook).stdout).into_owned()
 }
 
-fn asked(repo: &Repo) -> String {
-    fs::read_to_string(repo.tools().join("state/.settle-asked")).unwrap_or_default()
-}
-
 const CHAT: Option<&str> = Some("pr-watch-dev");
 
 #[test]
-fn a_settled_topic_is_asked_once() {
-    let repo = Repo::new("ask-once");
+fn a_settled_topic_is_asked_at_each_stop() {
+    let repo = Repo::new("ask-each");
     topic_file(&repo, "a", "settled");
-    assert_eq!(stop_in(&repo, CHAT), "settle\n");
-    assert_eq!(stop_in(&repo, CHAT), "");
+    for _ in 0..3 {
+        assert_eq!(stop_in(&repo, CHAT), "settle\n");
+    }
 }
 
 #[test]
@@ -842,7 +893,6 @@ fn a_settle_waits_while_an_earlier_clear_still_waits() {
     topic_file(&repo, "a", "settled");
     handover_file(&repo, 5);
     assert_eq!(stop_in(&repo, CHAT), "");
-    assert_eq!(asked(&repo), "");
     fs::remove_file(repo.tools().join("state/settle-handover.md")).unwrap();
     assert_eq!(stop_in(&repo, CHAT), "settle\n");
 }
@@ -868,15 +918,13 @@ fn a_clear_start_drops_the_flag_its_clear_used() {
 }
 
 #[test]
-fn two_settled_topics_one_per_stop_in_name_order() {
+fn two_settled_topics_ask_at_each_stop() {
     let repo = Repo::new("ask-two");
     topic_file(&repo, "a", "settled");
     topic_file(&repo, "b", "settled, high (a block)");
-    assert_eq!(stop_in(&repo, CHAT), "settle\n");
-    assert_eq!(asked(&repo), "a\n");
-    assert_eq!(stop_in(&repo, CHAT), "settle\n");
-    assert_eq!(asked(&repo), "a\nb\n");
-    assert_eq!(stop_in(&repo, CHAT), "");
+    for _ in 0..3 {
+        assert_eq!(stop_in(&repo, CHAT), "settle\n");
+    }
 }
 
 #[test]
@@ -896,7 +944,6 @@ fn a_tab_of_another_name_or_none_is_never_asked() {
     topic_file(&repo, "a", "settled");
     assert_eq!(stop_in(&repo, Some("temp-worker-1")), "");
     assert_eq!(stop_in(&repo, None), "");
-    assert_eq!(asked(&repo), "");
     assert_eq!(stop_in(&repo, CHAT), "settle\n");
 }
 

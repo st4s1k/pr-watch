@@ -1,4 +1,4 @@
-use super::{names, Branches};
+use super::{at_once, names, Branches};
 use prw_core::githost::MockGitHost;
 use prw_core::HostError;
 use prw_errors::Record;
@@ -43,7 +43,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
     .unwrap();
 
     let mut ok_branches = MockGitHost::new();
-    ok_branches.expect_branches().returning(|repo| {
+    ok_branches.expect_branches().returning(|repo, _| {
         Ok(if repo.name.as_str() == "orders" {
             vec!["feat/PRJ-12".into(), "feat/PRJ-120".into()]
         } else {
@@ -64,7 +64,7 @@ fn look_records_one_branch_error_keeps_old_branches_and_recovers_when_readable()
     let mut failing = MockGitHost::new();
     failing
         .expect_branches()
-        .returning(|_| Err(HostError::Said("down".into())));
+        .returning(|_, _| Err(HostError::Said("down".into())));
     let lines = Branches {
         state_dir: &dir,
         branches: Some(&failing),
@@ -125,4 +125,26 @@ fn naming_filters_branches_by_whole_key_and_fails_without_gh() {
     .is_err());
 
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn look_lists_all_repos_at_once() {
+    let repos: Vec<prw_types::settings::Repo> = ["orders", "billing"]
+        .iter()
+        .map(|name| prw_types::settings::Repo {
+            repo: format!("acme/{name}").parse().unwrap(),
+            name: name.parse().unwrap(),
+            host: String::new(),
+            me: None,
+            folder: String::new(),
+        })
+        .collect();
+    let started = prw_types::clock::begin();
+    let listed = at_once(&repos, |repo| {
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        Ok(repo.name.as_str().to_string())
+    });
+    assert!(prw_types::clock::elapsed(started) < 1.5);
+    let names: Vec<String> = listed.into_iter().map(Result::unwrap).collect();
+    assert_eq!(names, ["orders", "billing"]);
 }

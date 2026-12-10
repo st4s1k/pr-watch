@@ -42,6 +42,30 @@ pub fn took(from: i64, to: i64) -> f64 {
     ((to - from).max(0) / 100).to_f64().unwrap_or_default() / 10.0
 }
 
+fn told(round: &Value, summary: &str, end_ms: i64) -> String {
+    let steps: Vec<Value> = round["steps"].as_array().cloned().unwrap_or_default();
+    let from = steps
+        .first()
+        .and_then(|first| first["startedAt"].as_str())
+        .and_then(clock::parse_ms)
+        .unwrap_or(end_ms);
+    let each: Vec<String> = steps
+        .iter()
+        .map(|one| {
+            format!(
+                "{} {:.1} s",
+                one["name"].as_str().unwrap_or_default(),
+                one["seconds"].as_f64().unwrap_or_default()
+            )
+        })
+        .collect();
+    format!(
+        "{summary}, {:.1} s: {}",
+        took(from, end_ms),
+        each.join(", ")
+    )
+}
+
 pub struct Steps<'a> {
     state_dir: &'a StateDir,
 }
@@ -184,7 +208,7 @@ impl<'a> Steps<'a> {
         self.save(&round);
     }
 
-    pub(crate) fn finish(&self, report: &Report, events: &[Event], ended: i64) {
+    pub(crate) fn finish(&self, report: &Report, events: &[Event], ended: i64) -> String {
         let mut round = self.shown();
         let jira = &report.jira;
         let lines: Vec<Value> = jira
@@ -202,7 +226,9 @@ impl<'a> Steps<'a> {
         );
         round["prs"] = Changes::of(report, events);
         round["endedAt"] = json!(clock::stamp(ended));
+        let line = told(&round, report.summary().trim_end(), clock::wall_ms());
         self.save(&round);
+        line
     }
 
     pub(crate) fn failed(&self, why: &str, ended: i64) {

@@ -83,7 +83,7 @@ impl Outcome {
                 let teller = Teller::new(Settings::of(state_dir), clock.now(), notifier);
                 teller.events(&found);
                 teller.main(&report.main);
-                steps.finish(&report, &found, clock.now());
+                log::action(&steps.finish(&report, &found, clock.now()));
                 let told = |lines: Vec<&str>| lines.join("; ");
                 let (said, ok) = if !report.failed.is_empty() {
                     (

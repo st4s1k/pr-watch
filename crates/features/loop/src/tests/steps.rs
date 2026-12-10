@@ -50,3 +50,19 @@ fn a_skipped_repo_does_not_fail_the_read_step() {
     assert_eq!(Steps::new(&dir).shown()["steps"][0]["state"], "done");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_check_line_gives_the_time_from_start_to_end() {
+    let start = 1_000_000;
+    let at = |ms: i64| clock::stamp_ms(ms);
+    let round = json!({"steps": [
+        {"name": "Read GitHub", "startedAt": at(start), "seconds": 1.0},
+        {"name": "Write the cards", "startedAt": at(start + 1_000), "seconds": 2.0},
+        {"name": "Act on each PR", "startedAt": at(start + 3_000), "seconds": 3.0},
+        {"name": "Read Jira", "startedAt": at(start + 6_000), "seconds": 4.0}
+    ]});
+    assert_eq!(
+        told(&round, "check: 2 repos, 3 PRs, 5 calls", start + 10_000),
+        "check: 2 repos, 3 PRs, 5 calls, 10.0 s: Read GitHub 1.0 s, Write the cards 2.0 s, Act on each PR 3.0 s, Read Jira 4.0 s"
+    );
+}

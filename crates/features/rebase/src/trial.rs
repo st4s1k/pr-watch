@@ -1,4 +1,5 @@
-use std::path::Path;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
 
 use prw_core::check::Round;
 use prw_core::config::Settings;
@@ -16,6 +17,8 @@ use crate::rebase::By;
 use crate::turn::Turn;
 use crate::unsaved::Worktree;
 use crate::Error;
+
+struct Clones(HashMap<String, Result<PathBuf, String>>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct BaseFacts {
@@ -41,22 +44,92 @@ impl Trial<'_> {
             branches,
         };
         let settings = Settings::of(round.state_dir);
-        for picture in Pictures::found(round.found)
+        let pictures = Pictures::found(round.found);
+        let open = pictures
             .iter_mut()
             .filter(|one| one.mine && !one.your_draft() && !one.merged && !one.closed)
-        {
-            trial.fill(&settings, picture);
+            .collect();
+        trial.fill_all(&settings, open);
+    }
+
+    fn owner_of(settings: &Settings, picture: &Picture) -> Option<(PrKey, Repo)> {
+        let pr = picture.key.parse::<PrKey>().ok()?;
+        let repo = pr.repo_name().and_then(|name| settings.repo(&name))?;
+        Some((pr, repo))
+    }
+
+    fn fill_all(&self, settings: &Settings, pictures: Vec<&mut Picture>) {
+        let mut wanted: BTreeMap<String, (Repo, BTreeSet<String>)> = BTreeMap::new();
+        for picture in &pictures {
+            if let Some((_, repo)) = Self::owner_of(settings, picture) {
+                let refs = &mut wanted
+                    .entry(repo.name.as_str().to_string())
+                    .or_insert_with(|| (repo, BTreeSet::new()))
+                    .1;
+                refs.insert(picture.base.clone());
+                refs.insert(picture.branch.clone());
+            }
+        }
+        let checkouts = Checkouts::new(self.state_dir, self.git, self.branches);
+        let clones = std::thread::scope(|scope| {
+            let jobs: Vec<_> = wanted
+                .iter()
+                .map(|(name, (repo, refs))| {
+                    let checkouts = &checkouts;
+                    scope.spawn(move || {
+                        let refs: Vec<&str> = refs.iter().map(String::as_str).collect();
+                        let fetched = checkouts
+                            .clone_fetch(repo, &refs)
+                            .map_err(|why| why.to_string());
+                        (name.clone(), fetched)
+                    })
+                })
+                .collect();
+            Clones(jobs.into_iter().filter_map(|job| job.join().ok()).collect())
+        });
+        let shared: HashMap<String, usize> = pictures
+            .iter()
+            .filter_map(|one| Self::owner_of(settings, one))
+            .fold(HashMap::new(), |mut sums, (_, repo)| {
+                *sums.entry(repo.name.as_str().to_string()).or_default() += 1;
+                sums
+            });
+        for picture in pictures {
+            let alone = Self::owner_of(settings, picture)
+                .filter(|(_, repo)| shared.get(repo.name.as_str()).is_some_and(|n| *n > 1))
+                .filter(|(_, repo)| matches!(clones.0.get(repo.name.as_str()), Some(Err(_))))
+                .map(|(_, repo)| {
+                    let refs = [picture.base.as_str(), picture.branch.as_str()];
+                    checkouts
+                        .clone_fetch(&repo, &refs)
+                        .map_err(|why| why.to_string())
+                });
+            match alone {
+                Some(fetched) => self.fill(settings, picture, &fetched),
+                None => self.fill_from(settings, picture, &clones),
+            }
         }
     }
 
-    fn fill(&self, settings: &Settings, picture: &mut Picture) {
-        let Ok(pr) = picture.key.parse::<PrKey>() else {
+    fn fill_from(&self, settings: &Settings, picture: &mut Picture, clones: &Clones) {
+        let Some((_, repo)) = Self::owner_of(settings, picture) else {
             return;
         };
-        let Some(repo) = pr.repo_name().and_then(|name| settings.repo(&name)) else {
+        match clones.0.get(repo.name.as_str()) {
+            Some(fetched) => self.fill(settings, picture, fetched),
+            None => self.fill(settings, picture, &Err(Error::NotFetched.to_string())),
+        }
+    }
+
+    fn fill(&self, settings: &Settings, picture: &mut Picture, fetched: &Result<PathBuf, String>) {
+        let Some((pr, _)) = Self::owner_of(settings, picture) else {
             return;
         };
-        match self.look(&repo, picture) {
+        let looked = match fetched {
+            Ok(clone) => self.look(clone, picture).map_err(|why| why.to_string()),
+            Err(why) => Err(why.clone()),
+        };
+        match looked {
             Ok(Some((behind, conflicts, base_facts))) => {
                 picture.main_diff.behind_main = behind;
                 picture.main_diff.conflicts = conflicts;
@@ -83,25 +156,23 @@ impl Trial<'_> {
 
     fn look(
         &self,
-        repo: &Repo,
+        clone: &Path,
         picture: &Picture,
     ) -> Result<Option<(bool, bool, Option<BaseFacts>)>, Error> {
-        let clone = Checkouts::new(self.state_dir, self.git, self.branches)
-            .clone_fetch(repo, &[&picture.base, &picture.branch])?;
-        if picture.base != self.git.default_branch(&clone) {
+        if picture.base != self.git.default_branch(clone) {
             return Ok(None);
         }
         let base = format!("refs/remotes/origin/{}", picture.base);
         let Some(head) = &picture.head else {
             return Err(Error::NotFetched);
         };
-        if !self.git.has_commit(&clone, head) {
+        if !self.git.has_commit(clone, head) {
             return Err(Error::NotFetched);
         }
-        let behind = !self.git.is_ancestor(&clone, &base, head.as_str());
-        let merges = self.git.merges(&clone, &base, head.as_str())?;
+        let behind = !self.git.is_ancestor(clone, &base, head.as_str());
+        let merges = self.git.merges(clone, &base, head.as_str())?;
         let facts = if behind {
-            self.base_facts(&clone, &base, head.as_str())
+            self.base_facts(clone, &base, head.as_str())
         } else {
             None
         };

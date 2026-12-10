@@ -17,7 +17,6 @@ pub trait Check: Send + Sync {
 pub struct Report {
     pub repos: usize,
     pub calls: usize,
-    pub secs: f64,
     pub names: usize,
     pub read: Vec<RepoRead>,
     pub unread: Vec<(String, prw_types::PrNumber, String)>,
@@ -35,7 +34,7 @@ pub struct Report {
 impl Report {
     pub fn json(&self) -> Value {
         json!({
-            "repos": self.repos, "calls": self.calls, "seconds": self.secs, "names": self.names,
+            "repos": self.repos, "calls": self.calls, "names": self.names,
             "failed": self.failed.iter().map(|(repo, why)| json!({"repo": repo, "why": why})).collect::<Vec<_>>(),
             "jira": {"state": self.jira.state, "summary": self.jira.summary,
                 "lines": self.jira.lines.iter().map(|(text, _)| text).collect::<Vec<_>>()},
@@ -61,11 +60,10 @@ impl Report {
 
     pub fn summary(&self) -> String {
         format!(
-            "check: {} repos, {} PRs, {} calls, {:.1} s\n",
+            "check: {} repos, {} PRs, {} calls\n",
             self.repos,
             self.prs.len(),
-            self.calls,
-            self.secs
+            self.calls
         )
     }
 }

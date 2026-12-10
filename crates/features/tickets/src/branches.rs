@@ -5,6 +5,7 @@ use prw_core::HostError;
 use prw_errors::{Message, Report};
 use prw_store::keep;
 use prw_store::store::Connection;
+use prw_types::settings::Repo;
 use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
@@ -72,15 +73,18 @@ impl Branches<'_> {
             .filter(|row| !read::done(row))
             .filter_map(|row| row["key"].as_str())
             .collect();
+        let tickets: Vec<TicketKey> = keys.iter().filter_map(|key| key.parse().ok()).collect();
         let before = Self::kept(conn);
         let mut lines = Vec::new();
         let mut found: serde_json::Map<String, Value> = serde_json::Map::new();
         let mut failed = Vec::new();
-        for repo in Settings::of(state_dir).watched() {
-            let listed = self
-                .branches
+        let repos = Settings::of(state_dir).watched();
+        let listings = at_once(&repos, |repo| {
+            self.branches
                 .ok_or(HostError::NoProgram)
-                .and_then(|branches| branches.branches(&repo));
+                .and_then(|branches| branches.branches(repo, &tickets))
+        });
+        for (repo, listed) in repos.iter().zip(listings) {
             let named = match listed {
                 Ok(listed) => naming_any(repo.name.as_str(), &listed, &keys),
                 Err(why) => {
@@ -120,6 +124,27 @@ impl Branches<'_> {
         let why: Vec<String> = failed.iter().map(|one| Message(one).one_line()).collect();
         Some(format!("{what}: {}", why.join("; ")))
     }
+}
+
+fn at_once<T: Send>(
+    repos: &[Repo],
+    list: impl Fn(&Repo) -> Result<T, HostError> + Sync,
+) -> Vec<Result<T, HostError>> {
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = repos
+            .iter()
+            .map(|repo| {
+                let list = &list;
+                scope.spawn(move || list(repo))
+            })
+            .collect();
+        jobs.into_iter()
+            .map(|job| {
+                job.join()
+                    .unwrap_or_else(|_| Err(HostError::Said("the listing stopped".into())))
+            })
+            .collect()
+    })
 }
 
 fn naming_any(repo: &str, listed: &[String], keys: &[&str]) -> Vec<(String, String)> {

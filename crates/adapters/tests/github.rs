@@ -694,22 +694,22 @@ mod github_owner_repo {
     }
 
     #[test]
-    fn the_branches_of_a_repo_are_paged_by_graphql() {
-        let page = |after: bool, name: &str| {
-            json!({"data": {"repository": {"refs": {
-            "pageInfo": {"hasNextPage": after, "endCursor": "C1"}, "nodes": [{"name": name}]}}}})
-            .to_string()
-        };
+    fn a_ticket_branch_is_found_in_a_repo_of_any_size() {
+        let found = json!({"data": {"repository": {
+            "k0": {"nodes": [{"name": "zz/PRJ-1"}]}, "k1": {"nodes": []}}}});
+        let crowd = json!({"data": {"repository": {"refs": {
+            "pageInfo": {"hasNextPage": true, "endCursor": "C1"}, "nodes": [{"name": "aa"}]}}}});
         let s = testkit::Sandbox::answering(&json!([
-            {"args": ["api", "graphql"], "has": ["after=C1"], "stdout": page(false, "two")},
-            {"args": ["api", "graphql"], "stdout": page(true, "one")}
+            {"args": ["api", "graphql"], "has": ["k0=PRJ-1"], "stdout": found.to_string()},
+            {"args": ["api", "graphql"], "stdout": crowd.to_string()}
         ]));
         let github = GhCli::find().expect("the fake gh");
+        let keys = ["PRJ-1".parse().unwrap(), "PRJ-2".parse().unwrap()];
         assert_eq!(
-            github.branches(&repo()).unwrap(),
-            vec!["one".to_string(), "two".to_string()]
+            github.branches(&repo(), &keys).unwrap(),
+            vec!["zz/PRJ-1".to_string()]
         );
-        assert_eq!(s.gh_seen().len(), 2);
+        assert_eq!(s.gh_seen().len(), 1);
         let named = json!({"data": {"repository": {"refs": {"nodes": [{"name": "PRJ-1-x"}]}}}});
         let _s = testkit::Sandbox::answering(
             &json!([{"args": ["api", "graphql"], "stdout": named.to_string()}]),

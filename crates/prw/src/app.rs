@@ -412,6 +412,7 @@ impl App {
             return Err(usage("usage: prw check --once [--json]"));
         }
         let report = self.check(&mut |_| {})?;
+        log::action(report.summary().trim_end());
         Ok(if args.json() {
             wire::json(report.json())
         } else {
@@ -517,7 +518,6 @@ impl Check for App {
         .run(round.registry, round.conn, self.adapters.board());
         round.run(Place::After);
         let report = read.report(repos.len(), names, answers, jira);
-        log::action(report.summary().trim_end());
         Ok(report)
     }
 

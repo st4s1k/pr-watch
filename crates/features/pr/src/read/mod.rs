@@ -6,7 +6,6 @@ mod repo;
 
 pub use node::Node;
 
-use num_traits::ToPrimitive;
 use prw_core::config::Settings;
 use std::collections::{HashMap, HashSet};
 use std::thread;
@@ -263,10 +262,6 @@ impl Repos {
         jira: JiraStep,
     ) -> Report {
         let calls: Vec<&Call> = self.timed.iter().flat_map(|one| &one.calls).collect();
-        let secs = calls
-            .iter()
-            .map(|call| (call.end - call.start).to_f64().unwrap_or_default() / 1000.0)
-            .sum();
         let ticket_of = |key: &str| {
             let read = self.found.iter().find(|picture| picture.key == key);
             read.and_then(|picture| picture.ticket.as_ref())
@@ -275,7 +270,6 @@ impl Repos {
         Report {
             repos,
             calls: calls.len(),
-            secs,
             names,
             prs: answers
                 .into_iter()

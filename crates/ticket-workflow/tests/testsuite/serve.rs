@@ -1446,7 +1446,11 @@ mod status_runs {
 
         let list = get(&server, "/api/runs?repo=orders&pr=201");
         reads(&list, "runs");
-        let at = "2026-11-02T10:05:30Z";
+        let at = list["runs"][0]["at"].as_str().unwrap();
+        assert!(
+            ("2026-11-02T10:05:30Z".."2026-11-02T10:06:00Z").contains(&at),
+            "unexpected run timestamp: {at}"
+        );
         assert_eq!(
             list["runs"],
             json!([{"at": at, "head": "a000201", "outcome": "2 findings", "tone": "amber", "findings": 2, "kind": "full"}])

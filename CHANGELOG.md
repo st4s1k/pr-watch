@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The bottom bar and chat pickers name the CLI a session would start on
+
+- **Changed** The bottom bar now reads `Sessions: Claude Code`, or `Sessions: Antigravity` when Claude Code is at its
+  limit and the fallback is on. Its hover names the model and effort of that start.
+- **Changed** A new chat, or a chat whose session ended, lists the models of the CLI it would start on. The dev chat
+  picker also follows the week filling up between messages.
+
 ### History puts PRs left in No sprint into their sprint
 
 - **Changed** Merged and closed PRs that sat in No sprint now show in their sprint fold in History.

@@ -123,3 +123,19 @@ fn a_plan_that_cannot_be_read_holds_nothing() {
 
     assert_eq!(answer, Ok(None));
 }
+
+#[test]
+fn waiting_reads_the_kept_wait_of_a_kind_only_until_it_ends() {
+    let w = World::new("waiting-read", true);
+    prw_store::keep::Keep::on(&w.conn)
+        .note_put(
+            crate::held::WAITS,
+            "fix",
+            &json!({"limit": "week stop", "until": NOW + 600}).to_string(),
+        )
+        .unwrap();
+
+    assert!(Held::waiting(&w.conn, "fix", NOW).is_some());
+    assert!(Held::waiting(&w.conn, "plan", NOW).is_none());
+    assert!(Held::waiting(&w.conn, "fix", NOW + 601).is_none());
+}

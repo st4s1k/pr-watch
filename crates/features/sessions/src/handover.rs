@@ -16,6 +16,7 @@ use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
 use prw_types::SessionId;
+use prw_usage::held::Held;
 
 use crate::launch::Launcher;
 use crate::record::Record;
@@ -115,6 +116,71 @@ impl Handover {
         Ok(None)
     }
 
+    fn candidate(cli: Cli, picked_cli: Cli, picked_model: &str) -> Pick {
+        Pick {
+            model: if cli == picked_cli {
+                picked_model.to_string()
+            } else {
+                String::new()
+            },
+            ..Pick::plain(cli)
+        }
+    }
+
+    fn exhausted_read(
+        conn: &Db,
+        state_dir: &StateDir,
+        pick: &Pick,
+        kind: Kind,
+        now: i64,
+    ) -> Option<String> {
+        let cli = pick.cli;
+        let out = format!("{} reached its usage limit", cli.name());
+        if Self::plan_until(conn, cli, now).is_some() {
+            return Some(out);
+        }
+        if cli.provider().info().has_local_usage_hold() {
+            return Held::waiting(conn, kind.word(), now).map(|_| out);
+        }
+        let chosen = if pick.model.is_empty() {
+            Settings::of(state_dir).model_of(cli, kind.model_row()).0
+        } else {
+            pick.model.clone()
+        };
+        Self::agy_out(state_dir, &chosen).then_some(out)
+    }
+
+    pub fn starts_on(conn: &Db, state_dir: &StateDir, pick: Pick, kind: Kind, now: i64) -> Pick {
+        let net = Providers::new(state_dir);
+        Self::starts_on_with(conn, state_dir, pick, kind, now, &|cli| {
+            net.login_state_for(cli).is_none()
+        })
+    }
+
+    pub(crate) fn starts_on_with(
+        conn: &Db,
+        state_dir: &StateDir,
+        pick: Pick,
+        kind: Kind,
+        now: i64,
+        signed_in: &dyn Fn(Cli) -> bool,
+    ) -> Pick {
+        let fallback_on = Cli::usage_fallback(&Settings::of(state_dir));
+        let picked_cli = pick.cli;
+        let picked_model = pick.model.clone();
+        let kept = pick.clone();
+        Self::before_start_with(
+            pick,
+            fallback_on,
+            &mut |cli| {
+                let candidate = Self::candidate(cli, picked_cli, &picked_model);
+                Ok(Self::exhausted_read(conn, state_dir, &candidate, kind, now))
+            },
+            signed_in,
+        )
+        .unwrap_or(kept)
+    }
+
     pub fn before_start(
         conn: &mut Db,
         state_dir: &StateDir,
@@ -132,16 +198,7 @@ impl Handover {
             pick,
             fallback_on,
             &mut |cli| {
-                let candidate = Pick {
-                    cli,
-                    model: if cli == picked_cli {
-                        picked_model.clone()
-                    } else {
-                        String::new()
-                    },
-                    effort: String::new(),
-                    why: String::new(),
-                };
+                let candidate = Self::candidate(cli, picked_cli, &picked_model);
                 Self::exhausted(conn, state_dir, &candidate, kind, now, claude, notifier)
             },
             &|cli| net.login_state_for(cli).is_none(),

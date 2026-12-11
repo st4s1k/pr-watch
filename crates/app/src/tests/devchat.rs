@@ -259,3 +259,34 @@ fn dev_chat_prepare_for_copies_github_settings_from_app_state_dir() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn dev_chat_plain_read_follows_the_week_filling_between_sends() {
+    let (root, app_state, dev_home, checkout) = temp_world("plain-read");
+    let api = DevChatApi::with_paths(app_state.clone(), dev_home.clone(), checkout);
+    let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
+    let chat = Chat::open_record(&mut conn, &json!({"name": "pr-watch-dev"}), 10).unwrap();
+    api.prepare_for(&mut conn, Some(&chat.id), true, true);
+    assert_eq!(
+        Settings::of(api.dev_state_dir()).setting("sessions")["cli"],
+        json!("claude")
+    );
+
+    fs::write(
+        dev_home.join("state/sources-on.json"),
+        json!({"antigravity-gemini-subscription": true}).to_string(),
+    )
+    .unwrap();
+    fs::write(
+        dev_home.join("usage/usage-live.json"),
+        json!({"week": 100.0, "week_reset": "2999-01-01T00:00:00Z"}).to_string(),
+    )
+    .unwrap();
+    api.handle_read(&format!("/api/chat?id={}", chat.id));
+
+    assert_eq!(
+        Settings::of(api.dev_state_dir()).setting("sessions")["cli"],
+        json!("agy")
+    );
+    let _ = fs::remove_dir_all(&root);
+}

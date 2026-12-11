@@ -26,6 +26,16 @@ impl Held {
         Ok(WEEK_HELD.get(conn)? == json!(true))
     }
 
+    pub fn waiting(conn: &Db, kind: &str, now: i64) -> Option<String> {
+        let text = prw_store::keep::Keep::on(conn)
+            .note_get(WAITS, kind)
+            .ok()
+            .flatten()?;
+        let one: serde_json::Value = serde_json::from_str(&text).ok()?;
+        let (limit, until) = (one["limit"].as_str()?, one["until"].as_i64()?);
+        (until > now).then(|| UsageWords::waits(limit, until, now))
+    }
+
     pub fn waits_line(conn: &Db, now: i64) -> Result<String, Failure> {
         let mut soonest: Option<(String, i64)> = None;
         for (_, text) in prw_store::keep::Keep::on(conn).notes(WAITS)? {

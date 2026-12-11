@@ -105,7 +105,7 @@ pub use asks::Asks;
 pub use autofix::AutoFix;
 pub use button::Button;
 pub use card::Card;
-pub use check::Check;
+pub use check::{Check, Fetched, Kept};
 pub use claimask::ClaimAsk;
 pub use claimer::{Claimer, Live};
 pub use claims::Claims;

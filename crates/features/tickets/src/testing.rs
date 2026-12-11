@@ -20,17 +20,29 @@ impl std::ops::Deref for Testing {
 }
 
 impl Testing {
-    fn statuses(conn: &mut Db, board: &dyn TicketBoard, now: i64) -> Vec<String> {
-        let kept: Value = keep::Keep::on(conn)
+    pub fn kept(conn: &Db) -> Value {
+        keep::Keep::on(conn)
             .serve_get(KEPT)
             .ok()
             .flatten()
             .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    pub fn keep(conn: &Db, put: &Value) {
+        let _ = keep::Keep::on(conn).serve_put(KEPT, &put.to_string());
+    }
+
+    pub fn fetch(
+        state_dir: &StateDir,
+        kept: &Value,
+        board: &dyn TicketBoard,
+        now: i64,
+    ) -> (Self, Option<Value>) {
         let site = board.site();
         let fresh = kept["site"] == site && kept["at"].as_i64().is_some_and(|at| now - at < DAY);
-        let names = if fresh {
-            kept["names"].clone()
+        let (names, put) = if fresh {
+            (kept["names"].clone(), None)
         } else {
             match board.all_statuses() {
                 Ok(listed) => {
@@ -40,18 +52,24 @@ impl Testing {
                         .filter(|name| !name.is_empty())
                         .collect();
                     let put = json!({"site": site, "at": now, "names": names});
-                    let _ = keep::Keep::on(conn).serve_put(KEPT, &put.to_string());
-                    put["names"].clone()
+                    (put["names"].clone(), Some(put))
                 }
-                Err(_) => kept["names"].clone(),
+                Err(_) => (kept["names"].clone(), None),
             }
         };
-        names
+        let extra = Self::given(state_dir);
+        let mut found: Vec<String> = Vec::new();
+        for name in names
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(|one| one.as_str().map(String::from))
-            .collect()
+        {
+            if extra.named(&name) && !found.iter().any(|one| one.eq_ignore_ascii_case(&name)) {
+                found.push(name);
+            }
+        }
+        (Self(found), put)
     }
 
     pub fn given(state_dir: &StateDir) -> Self {
@@ -67,14 +85,12 @@ impl Testing {
     }
 
     pub fn read(state_dir: &StateDir, conn: &mut Db, board: &dyn TicketBoard) -> Self {
-        let extra = Self::given(state_dir);
-        let mut found: Vec<String> = Vec::new();
-        for name in Self::statuses(conn, board, clock::now()) {
-            if extra.named(&name) && !found.iter().any(|one| one.eq_ignore_ascii_case(&name)) {
-                found.push(name);
-            }
+        let kept = Self::kept(conn);
+        let (testing, put) = Self::fetch(state_dir, &kept, board, clock::now());
+        if let Some(put) = put {
+            Self::keep(conn, &put);
         }
-        Self(found)
+        testing
     }
 
     pub fn named(&self, name: &str) -> bool {

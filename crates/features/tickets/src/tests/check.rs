@@ -372,3 +372,79 @@ fn handover_limited_does_not_write_plan_until_when_continuation_cannot_start() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn fetch_now_reads_jira_without_holding_a_db_writer_and_apply_fetched_saves_both() {
+    let dir = std::env::temp_dir().join(format!("prw-check-fetch-now-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    let mut conn = prw_store::store::open(&state_dir.db()).unwrap();
+    let now = 1_762_074_000;
+
+    let kept = Check::read_kept(&conn);
+    assert!(!Check::is_young(&kept, now));
+
+    let mut board = MockTicketBoard::new();
+    board.expect_check_login().returning(|| Ok(()));
+    board
+        .expect_site()
+        .return_const("https://j.test".to_string());
+    board.expect_all_statuses().returning(|| {
+        Ok(vec![prw_core::jira::metadata::StatusSpec {
+            id: "1".into(),
+            name: "Ready for QA".into(),
+            category: "In Progress".into(),
+        }])
+    });
+    board.expect_me().returning(|| {
+        Ok(Person {
+            account_id: "me".parse().ok(),
+            display_name: "Me".into(),
+            ..Person::default()
+        })
+    });
+    board.expect_my_tickets().returning(|_| {
+        let mut ticket = Ticket::stub("PRJ-7".parse().unwrap());
+        ticket.summary = "Ship fast".into();
+        ticket.issue_type = IssueType {
+            name: "Story".into(),
+            subtask: false,
+        };
+        ticket.status = TicketStatus {
+            name: "In Progress".into(),
+            category: "In Progress".into(),
+        };
+        Ok(TicketList {
+            tickets: vec![ticket],
+            ..TicketList::default()
+        })
+    });
+    board.expect_subtasks_of().returning(|_| Ok(Vec::new()));
+
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let check = Check {
+        state_dir: &state_dir,
+        sessions: &sessions,
+        programs: &programs,
+        claude: &claude,
+        notifier: &notifier,
+        git: None,
+        branches: None,
+        reads: None,
+        now,
+    };
+    let fetched = check.fetch_now(&kept, &board).expect("fetched");
+    assert_eq!(Read::kept(&conn)["rows"], Value::Null);
+
+    check.apply_fetched(&mut conn, fetched);
+    let saved = Check::read_kept(&conn);
+    assert!(Check::is_young(&saved, now + 5));
+    assert_eq!(Read::kept(&conn)["rows"][0]["key"], "PRJ-7");
+    assert_eq!(Testing::kept(&conn)["names"][0], "Ready for QA");
+
+    let _ = std::fs::remove_dir_all(&dir);
+}

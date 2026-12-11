@@ -96,3 +96,35 @@ fn ticket_workflow_lists_every_prior_prw_word() {
         }
     }
 }
+
+#[test]
+fn pr_watch_handles_git_credential_while_keeping_it_unlisted() {
+    let s = Sandbox::new(PR_WATCH);
+    s.github_token("ghe.example.com", Some("ghe-secret"));
+
+    let help = s.prw(&["--help"]);
+    assert_eq!(help.code, 0, "stderr: {}", help.err);
+    assert!(
+        !tokens(&help.out).contains("git-credential"),
+        "unexpected git-credential in:\n{}",
+        help.out
+    );
+
+    let get = s.prw_with(
+        &[],
+        "protocol=https\nhost=ghe.example.com\n\n",
+        &["git-credential", "get"],
+    );
+    assert_eq!(get.code, 0, "stderr: {}", get.err);
+    assert_eq!(get.out, "username=x-access-token\npassword=ghe-secret\n");
+
+    for args in [
+        &["git-credential", "get"][..],
+        &["git-credential", "store"],
+        &["git-credential", "erase"],
+    ] {
+        let run = s.prw_with(&[], "protocol=https\nhost=unknown.example.com\n\n", args);
+        assert_eq!(run.code, 0, "args={args:?} stderr={}", run.err);
+        assert_eq!(run.out, "");
+    }
+}

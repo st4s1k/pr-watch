@@ -1,4 +1,4 @@
-use prw_action::action::{Action, Fix, Merge};
+use prw_action::action::{Action, Fix, Merge, Word};
 use prw_action::wire::{self, Args};
 use prw_cli::adapters::Adapters;
 use prw_cli::after::MergeAfterWord;
@@ -88,7 +88,10 @@ impl ReviewApp {
         if args.has("--help") || matches!(words.as_slice(), ["help" | "-h"]) {
             return help.answer();
         }
-        if !words.first().is_some_and(|first| help.known(first)) {
+        let allowed = words.first().is_some_and(|first| {
+            help.known(first) || Word::parse(first) == Some(Word::GitCredential)
+        });
+        if !allowed {
             return Err(help.refused());
         }
         match Action::parse(&words, args) {

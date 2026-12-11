@@ -151,6 +151,10 @@ impl<'a> Owner<'a> {
     }
 
     pub fn held(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
+        self.held_in(&Looked::default(), conn, state_dir)
+    }
+
+    pub fn held_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<String> {
         if let Some(claim) = self
             .ticket
             .and_then(|ticket| claimed::Claims(conn).held(ticket))
@@ -163,7 +167,7 @@ impl<'a> Owner<'a> {
                 self.key
             ));
         }
-        let one = self.found(&Looked::default(), conn, state_dir)?;
+        let one = self.found(looked, conn, state_dir)?;
         Some(format!(
             "{} is held by your session {} in {}: PR Watch's session stops here",
             self.ticket.map_or(self.key, TicketKey::as_str),
@@ -178,7 +182,11 @@ impl<'a> Owner<'a> {
     }
 
     pub fn by(&self, conn: &Db, state_dir: &StateDir) -> Option<String> {
-        self.session(conn, state_dir)
+        self.by_in(&Looked::default(), conn, state_dir)
+    }
+
+    pub fn by_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<String> {
+        self.session_in(looked, conn, state_dir)
             .or_else(|| self.claim(conn))
             .or_else(|| {
                 self.ticket
@@ -196,7 +204,11 @@ impl<'a> Owner<'a> {
     }
 
     pub fn holder(&self, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
-        self.found(&Looked::default(), conn, state_dir)
+        self.holder_in(&Looked::default(), conn, state_dir)
+    }
+
+    pub fn holder_in(&self, looked: &Looked, conn: &Db, state_dir: &StateDir) -> Option<Listed> {
+        self.found(looked, conn, state_dir)
     }
 }
 

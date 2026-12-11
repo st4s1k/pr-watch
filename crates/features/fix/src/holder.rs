@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use prw_core::cli::provider::Provider;
 use prw_core::git::Git;
 use prw_core::log;
@@ -8,7 +10,7 @@ use prw_pr::request::PullRequest;
 use prw_sessions::listed::Listed;
 use prw_sessions::messenger::Messenger;
 use prw_sessions::once::{self, Once};
-use prw_sessions::owner::Owner;
+use prw_sessions::owner::{Looked, Owner};
 use prw_store::check::Round;
 use prw_store::claimed;
 use prw_store::keep;
@@ -96,18 +98,28 @@ impl Held<'_> {
     fn marked(ctx: &mut Ctx, state_dir: &StateDir, git: Option<&dyn Git>) -> Result<(), Failure> {
         let open = PullRequest::open_keys(ctx)?;
         Claim::clear_gone(ctx.conn, &open)?;
+        let existing: HashMap<String, String> = keep::Keep::on(ctx.conn)
+            .notes(autofix::HELD_BY)?
+            .into_iter()
+            .collect();
+        let looked = Looked::default();
         for key in &open {
             let picture = ctx.picture(key)?;
             let holder = Owner::of(key, picture.ticket.as_ref(), &picture.branch, git)
-                .by(ctx.conn, state_dir);
+                .by_in(&looked, ctx.conn, state_dir);
             match holder {
-                Some(name) => keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, &name)?,
-                None => keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?,
+                Some(name) if existing.get(key) != Some(&name) => {
+                    keep::Keep::on(ctx.conn).note_put(autofix::HELD_BY, key, &name)?;
+                }
+                None if existing.contains_key(key) => {
+                    keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?;
+                }
+                _ => {}
             }
         }
-        for (key, _) in keep::Keep::on(ctx.conn).notes(autofix::HELD_BY)? {
-            if !open.contains(&key) {
-                keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, &key)?;
+        for key in existing.keys() {
+            if !open.contains(key) {
+                keep::Keep::on(ctx.conn).note_del(autofix::HELD_BY, key)?;
             }
         }
         Ok(())
@@ -212,3 +224,7 @@ impl Held<'_> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/holder.rs"]
+mod tests;

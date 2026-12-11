@@ -166,18 +166,32 @@ impl Branch {
         self.git_repo(&["branch", BRANCH, made.stdout.trim()]).ok()
     }
 
+    pub fn queue_remote(&self) -> &'static str {
+        if self.git_repo(&["remote", "get-url", BRANCH]).ok() {
+            BRANCH
+        } else {
+            "origin"
+        }
+    }
+
     pub fn ensure(&self) -> bool {
         if self.root.join(".git").exists() {
             return true;
         }
-        self.git_repo(&["fetch", "-q", "origin", BRANCH]);
+        let remote_name = self.queue_remote();
+        self.git_repo(&["fetch", "-q", remote_name, BRANCH]);
         let has = |r: &str| self.git_repo(&["rev-parse", "-q", "--verify", r]).ok();
         let (local, remote) = (
             has(&format!("refs/heads/{BRANCH}")),
-            has(&format!("refs/remotes/origin/{BRANCH}")),
+            has(&format!("refs/remotes/{remote_name}/{BRANCH}")),
         );
         if !local && remote {
-            self.git_repo(&["branch", "--track", BRANCH, &format!("origin/{BRANCH}")]);
+            self.git_repo(&[
+                "branch",
+                "--track",
+                BRANCH,
+                &format!("{remote_name}/{BRANCH}"),
+            ]);
         } else if !local && !self.make_branch() {
             return false;
         }
@@ -211,7 +225,7 @@ impl Branch {
             return false;
         }
         if !remote {
-            let pushed = self.git(&["push", "-q", "-u", "origin", BRANCH]);
+            let pushed = self.git(&["push", "-q", "-u", remote_name, BRANCH]);
             if !pushed.ok() {
                 self.say(&format!(
                     "the new branch was not pushed (offline?): {}",
@@ -223,14 +237,15 @@ impl Branch {
     }
 
     pub fn pull_push(&self) -> bool {
+        let remote_name = self.queue_remote();
         for _ in 0..Branch::TRIES {
-            let pulled = self.git(&["pull", "-q", "--rebase", "origin", BRANCH]);
+            let pulled = self.git(&["pull", "-q", "--rebase", remote_name, BRANCH]);
             if !pulled.ok() && !pulled.stderr.contains("couldn't find remote ref") {
                 self.git(&["rebase", "--abort"]);
                 self.say(&format!("pull failed: {}", pulled.stderr.trim()));
                 continue;
             }
-            let pushed = self.git(&["push", "-q", "origin", &format!("HEAD:{BRANCH}")]);
+            let pushed = self.git(&["push", "-q", remote_name, &format!("HEAD:{BRANCH}")]);
             if pushed.ok() {
                 return true;
             }

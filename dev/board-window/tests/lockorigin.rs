@@ -211,3 +211,39 @@ fn a_lost_renewal_keeps_the_lock_and_stops_new_builds() {
         state(&lab.a)
     );
 }
+
+#[test]
+fn uses_the_queue_remote_when_configured_and_leaves_origin_untouched() {
+    let mut lab = Lab::new("queue-remote");
+    let queue_bare = lab.base.join("queue.git");
+    git(
+        &lab.base,
+        &["init", "-q", "--bare", "-b", "queue", "queue.git"],
+    );
+    git(
+        &lab.a.q.branch.repo,
+        &["remote", "add", "queue", queue_bare.to_str().unwrap()],
+    );
+    git(
+        &lab.b.q.branch.repo,
+        &["remote", "add", "queue", queue_bare.to_str().unwrap()],
+    );
+
+    assert_eq!(lab.a.take(), "");
+    assert_eq!(
+        git(&queue_bare, &["log", "-1", "--format=%s", REF]),
+        format!("mac-a {}", utc(NOW))
+    );
+    assert_eq!(lab.sha(), "", "origin stays clean when queue remote exists");
+
+    lab.b.now = NOW + 60;
+    let why = lab.b.take();
+    assert!(
+        why.starts_with("another Mac runs the builds: mac-a"),
+        "{why}"
+    );
+
+    lab.a.keep_lock(false);
+    assert_eq!(git(&queue_bare, &["rev-parse", "-q", "--verify", REF]), "");
+    assert_eq!(lab.sha(), "");
+}

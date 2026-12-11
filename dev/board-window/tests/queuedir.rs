@@ -2385,3 +2385,42 @@ fn join_and_replace_part_on_pre_migration_drifted_and_two_file_items_keep_all_te
         "{edit_md}"
     );
 }
+
+#[test]
+fn uses_the_queue_remote_when_configured_and_leaves_origin_untouched() {
+    let w = world("queue-remote");
+    let queue_bare = w.tmp.join("queue.git");
+    git(
+        &w.tmp,
+        &["init", "-q", "--bare", "-b", "queue", "queue.git"],
+    );
+    git(
+        &w.clone,
+        &["remote", "add", "queue", queue_bare.to_str().unwrap()],
+    );
+
+    assert_eq!(call(&w.q, &["ensure"]), Ok(String::new()));
+    add(&w.q, "private-item", "Private item.");
+
+    let on_queue = Command::new("git")
+        .arg("-C")
+        .arg(&queue_bare)
+        .args(["rev-parse", "-q", "--verify", "refs/heads/queue"])
+        .output()
+        .unwrap();
+    assert!(
+        on_queue.status.success(),
+        "queue branch pushed to queue remote"
+    );
+
+    let on_origin = Command::new("git")
+        .arg("-C")
+        .arg(&w.origin)
+        .args(["rev-parse", "-q", "--verify", "refs/heads/queue"])
+        .output()
+        .unwrap();
+    assert!(
+        !on_origin.status.success(),
+        "origin stays clean of queue branch"
+    );
+}

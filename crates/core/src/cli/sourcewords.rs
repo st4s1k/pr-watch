@@ -14,23 +14,35 @@ pub struct SourceWords {
 }
 
 impl SourceWords {
-    pub fn for_state(state_dir: &StateDir, settings: &Settings) -> Self {
+    pub fn for_state(
+        state_dir: &StateDir,
+        settings: &Settings,
+        starts: &dyn Fn(Kind, Pick) -> Pick,
+    ) -> Self {
         let net = Providers::new(state_dir);
-        Self::resolve(state_dir, settings, &|cli| {
-            net.login_state_for(cli).is_none()
-        })
+        Self::resolve(
+            state_dir,
+            settings,
+            &|cli| net.login_state_for(cli).is_none(),
+            starts,
+        )
     }
 
     pub fn resolve(
         state_dir: &StateDir,
         settings: &Settings,
         signed_in: &dyn Fn(Cli) -> bool,
+        starts: &dyn Fn(Kind, Pick) -> Pick,
     ) -> Self {
-        let default_cli = Cli::default_for(settings, signed_in);
+        let default_cli = starts(
+            Kind::Chat,
+            Pick::plain(Cli::default_for(settings, signed_in)),
+        )
+        .cli;
         let mut has_other = false;
         let mut hover = Vec::with_capacity(Kind::STARTED.len());
         for kind in Kind::STARTED {
-            let pick = Pick::resolve(settings, kind, signed_in);
+            let pick = starts(kind, Pick::resolve(settings, kind, signed_in));
             if pick.cli != default_cli {
                 has_other = true;
             }
@@ -38,9 +50,13 @@ impl SourceWords {
             hover.push(Self::line(kind, pick.cli, &runs_on.name, &runs_on.effort));
         }
         let label = if has_other {
-            format!("{} + {}", default_cli.name(), default_cli.other().name())
+            format!(
+                "Sessions: {} + {}",
+                default_cli.name(),
+                default_cli.other().name()
+            )
         } else {
-            default_cli.name().to_string()
+            format!("Sessions: {}", default_cli.name())
         };
         Self { label, hover }
     }

@@ -155,14 +155,7 @@ impl DevChatApi {
         }
     }
 
-    pub fn prepare_for(
-        &self,
-        conn: &mut Db,
-        chat_id: Option<&str>,
-        claude_has_room: bool,
-        agy_has_room: bool,
-    ) -> (Cli, String, String) {
-        let (active, model, effort) = self.pick_provider_with_room(claude_has_room, agy_has_room);
+    fn sync_settings(&self, active: Cli, model: &str, effort: &str) {
         let github = Settings::of(&self.app_state_dir).setting("github");
         if !github.is_null() {
             let _ = Settings::put(&self.dev_state_dir, &["github"], github);
@@ -183,6 +176,17 @@ impl DevChatApi {
             json!([])
         };
         let _ = Settings::put(&self.dev_state_dir, &["sessions", "provider_rules"], rules);
+    }
+
+    pub fn prepare_for(
+        &self,
+        conn: &mut Db,
+        chat_id: Option<&str>,
+        claude_has_room: bool,
+        agy_has_room: bool,
+    ) -> (Cli, String, String) {
+        let (active, model, effort) = self.pick_provider_with_room(claude_has_room, agy_has_room);
+        self.sync_settings(active, &model, &effort);
         let sessions = SessionHost::new(&self.dev_state_dir);
         if let Some(id) = chat_id {
             if let Some(chat) = Chat::get(conn, id) {
@@ -264,6 +268,11 @@ impl DevChatApi {
         }
         let conn = store::open(&self.dev_state_dir.db()).ok()?;
         Chat::get(&conn, &id)?;
+        let (active, model, effort) = self.pick_provider_with_room(
+            DevChat::claude_has_room_now(&self.dev_home),
+            DevChat::agy_has_room_now(&self.dev_home),
+        );
+        self.sync_settings(active, &model, &effort);
         let since = Self::query(path, "since").parse().unwrap_or(0);
         let adapters = Adapters::new(&self.dev_state_dir);
         let (status, body) =

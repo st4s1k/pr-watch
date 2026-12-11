@@ -462,6 +462,9 @@ impl CardRoutes {
         answer["cliSource"] = json!(prw_core::cli::sourcewords::SourceWords::for_state(
             state_dir,
             &Settings::of(state_dir),
+            &|kind, pick| prw_sessions::handover::Handover::starts_on(
+                conn, state_dir, pick, kind, now
+            ),
         ));
     }
 

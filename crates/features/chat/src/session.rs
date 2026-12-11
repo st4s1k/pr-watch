@@ -13,6 +13,7 @@ use prw_core::session::ClientError;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
 use prw_sessions::end::End;
+use prw_sessions::handover::Handover;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Options, Pass};
 use prw_sessions::record::{Change, Record};
@@ -281,6 +282,7 @@ impl<'a> ChatSession<'a> {
 
     fn pick(state_dir: &StateDir, conn: &Db, chat: &Chat) -> Pick {
         let pick = Pick::for_state(state_dir, &Settings::of(state_dir), Kind::Chat);
+        let pick = Handover::starts_on(conn, state_dir, pick, Kind::Chat, clock::now());
         let kept = Self::found(conn, chat).ok().flatten();
         match kept {
             Some(record) if record.cli != pick.cli => Pick {

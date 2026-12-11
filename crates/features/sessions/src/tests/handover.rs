@@ -30,6 +30,100 @@ fn before_start_switches_to_the_other_provider_when_picked_is_out_and_fallback_i
     assert!(picked.why.contains("Claude Code reached its usage limit"));
 }
 
+fn starts_world(
+    name: &str,
+    config: &str,
+) -> (
+    std::path::PathBuf,
+    prw_types::statedir::StateDir,
+    prw_store::store::Db,
+) {
+    let dir = std::env::temp_dir().join(format!("prw-starts-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let state = prw_types::statedir::StateDir::new(dir.join("state"));
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(state.config(), config).unwrap();
+    let conn = prw_store::store::open(&state.db()).unwrap();
+    (dir, state, conn)
+}
+
+#[test]
+fn starts_on_names_the_other_cli_when_the_plan_is_at_its_limit_and_writes_nothing() {
+    let (dir, state, conn) = starts_world(
+        "limit",
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+    let before = prw_store::keep::Keep::on(&conn)
+        .notes("usage-waits")
+        .unwrap();
+
+    let picked = Handover::starts_on_with(
+        &conn,
+        &state,
+        pick_of(Cli::Claude),
+        Kind::Chat,
+        100,
+        &|_| true,
+    );
+
+    assert_eq!(picked.cli, Cli::Agy);
+    assert_eq!(picked.model, "");
+    assert_eq!(
+        prw_store::keep::Keep::on(&conn)
+            .notes("usage-waits")
+            .unwrap(),
+        before
+    );
+    assert_eq!(
+        prw_store::keep::Keep::on(&conn)
+            .notes("usage-told")
+            .unwrap(),
+        Vec::<(String, String)>::new()
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn starts_on_keeps_the_pick_with_room_or_without_a_fallback() {
+    let (dir, state, conn) = starts_world(
+        "room",
+        r#"{"sessions":{"cli":"claude","usage_fallback":true}}"#,
+    );
+    let room = Handover::starts_on_with(
+        &conn,
+        &state,
+        pick_of(Cli::Claude),
+        Kind::Chat,
+        100,
+        &|_| true,
+    );
+    assert_eq!(room.cli, Cli::Claude);
+    assert_eq!(room.model, "opus");
+
+    std::fs::write(
+        state.config(),
+        r#"{"sessions":{"cli":"claude","usage_fallback":false}}"#,
+    )
+    .unwrap();
+    prw_store::keep::Keep::on(&conn)
+        .note_put("plan-until", "claude", "9999999999")
+        .unwrap();
+    let held = Handover::starts_on_with(
+        &conn,
+        &state,
+        pick_of(Cli::Claude),
+        Kind::Chat,
+        100,
+        &|_| true,
+    );
+    assert_eq!(held.cli, Cli::Claude);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn before_start_holds_when_fallback_is_off_or_other_provider_is_out() {
     let off = Handover::before_start_with(

@@ -63,6 +63,7 @@ fn every_kind_reads_the_folder_of_each_skill_it_lists_and_a_fix_session_a_few_mo
     .read_folders(Kind::Fix, false);
     for extra in [
         "/s/skills/prw-pr-implement/references",
+        "/s/session-skills/skills/prw-pr-implement/references",
         "~/.claude/skills/code-style-rules",
         "~/.claude/skills/verify-changes",
     ] {

@@ -799,6 +799,12 @@ impl<'a> Launcher<'a> {
                     .display()
                     .to_string(),
             );
+            folders.push(
+                plugin
+                    .join("skills/prw-pr-implement/references")
+                    .display()
+                    .to_string(),
+            );
             folders.push("~/.claude/skills/verify-changes".into());
             folders.extend(
                 Settings::of(self.state_dir)

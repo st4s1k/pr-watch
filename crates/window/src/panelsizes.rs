@@ -45,12 +45,17 @@ impl PanelSizes {
         (width * 0.45).max(theme::SIDE_MIN)
     }
 
+    pub fn right_limit(width: f32, left_width: f32) -> f32 {
+        (width - left_width - theme::SIDE_MIN).max(theme::SIDE_MIN)
+    }
+
     pub fn left_fit(self, width: f32) -> f32 {
         self.left.clamp(theme::SIDE_MIN, Self::side_limit(width))
     }
 
-    pub fn right_fit(self, width: f32) -> f32 {
-        self.right.clamp(theme::SIDE_MIN, Self::side_limit(width))
+    pub fn right_fit(self, width: f32, left_width: f32) -> f32 {
+        self.right
+            .clamp(theme::SIDE_MIN, Self::right_limit(width, left_width))
     }
 
     pub fn zone(self, slot: Slot, area: Rect, shown: impl Fn(Slot) -> bool) -> Rect {
@@ -64,10 +69,20 @@ impl PanelSizes {
                 area.min,
                 pos2(area.left() + self.left_fit(area.width()), side_bottom),
             ),
-            Slot::RightTop => Rect::from_min_max(
-                pos2(area.right() - self.right_fit(area.width()), area.top()),
-                pos2(area.right(), side_bottom),
-            ),
+            Slot::RightTop => {
+                let left_width = if shown(Slot::LeftTop) {
+                    self.left_fit(area.width())
+                } else {
+                    0.0
+                };
+                Rect::from_min_max(
+                    pos2(
+                        area.right() - self.right_fit(area.width(), left_width),
+                        area.top(),
+                    ),
+                    pos2(area.right(), side_bottom),
+                )
+            }
             Slot::LeftBottom => Rect::from_min_max(
                 pos2(area.left(), top),
                 pos2(if both { split } else { area.right() }, area.bottom()),

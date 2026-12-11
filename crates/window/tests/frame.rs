@@ -1497,6 +1497,35 @@ fn a_side_tint_is_as_wide_as_the_side_panel_opens() {
         wide.zone(Slot::RightTop, area, shown).width(),
         theme::SIDE_MIN
     );
+
+    let wide_right = PanelSizes {
+        left: 300.0,
+        right: 1100.0,
+        ..PanelSizes::default()
+    };
+    assert_eq!(
+        wide_right.zone(Slot::RightTop, area, shown).width(),
+        1190.0 - theme::SIDE_MIN
+    );
+    assert_eq!(
+        wide_right
+            .zone(Slot::RightTop, area, |slot| slot == Slot::LeftTop)
+            .width(),
+        1190.0 - 300.0 - theme::SIDE_MIN
+    );
+}
+
+#[test]
+fn right_sidebar_can_expand_past_45_percent_when_left_is_closed() {
+    use eframe::egui::{pos2, Rect};
+    let area = Rect::from_min_max(pos2(0.0, 0.0), pos2(1000.0, 600.0));
+    let wide = PanelSizes {
+        right: 750.0,
+        ..PanelSizes::default()
+    };
+    let right = wide.zone(Slot::RightTop, area, |slot| slot == Slot::RightTop);
+    assert_eq!(right.width(), 750.0);
+    assert!(right.width() > area.width() * 0.45);
 }
 
 #[test]

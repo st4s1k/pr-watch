@@ -522,6 +522,7 @@ fn real_path(path: &Path, create: bool) -> Result<PathBuf, StoreError> {
     Ok(fs::canonicalize(folder).map_err(not_made)?.join(name))
 }
 
+#[cfg_attr(not(unix), allow(clippy::unnecessary_wraps))]
 pub(crate) fn set_private_file_mode(path: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {

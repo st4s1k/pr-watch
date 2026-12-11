@@ -1,5 +1,6 @@
 use prw_core::config::Settings;
 use prw_core::githost::GitHost;
+use prw_core::hosterror::HostError;
 use prw_core::log;
 use prw_errors::Report;
 use prw_pr::engine::{Ctx, PR};
@@ -38,6 +39,9 @@ impl Stale<'_> {
         let Err(not_edited) = edited else {
             return true;
         };
+        if matches!(not_edited, HostError::Gone(_)) {
+            return true;
+        }
         let pr = &picture.key;
         let number = PrKey::parts_of(pr).1;
         let said = format!(

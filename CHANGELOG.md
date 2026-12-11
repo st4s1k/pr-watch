@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stale short comments already gone on GitHub no longer warn
+
+- **Fixed** PR Watch stops warning and retrying when a stale short comment is already gone.
+  If deleting the comment times out and the fallback edit gets HTTP 404, PR Watch now treats it as taken down.
+
 ### A queue step no longer counts usage and login checks
 
 - **Fixed** A queue step no longer reports a slow warning when reading plan usage or checking CLI login takes over 5 s.

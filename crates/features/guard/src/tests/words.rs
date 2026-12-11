@@ -56,7 +56,7 @@ fn a_session_only_skill_is_allowed_by_its_plugin_name() {
 #[test]
 fn a_shipped_skill_is_allowed_by_its_prw_name_and_by_your_small_skill_of_the_plain_name() {
     let review = words("review")["skills"].to_string();
-    for name in ["prw-pr-review", "pr-review"] {
+    for name in ["prw-pr-review", "pr-review", "prw-tests", "tests"] {
         assert!(review.contains(&format!("\"{name}\"")), "{review}");
     }
     let fix = words("fix");

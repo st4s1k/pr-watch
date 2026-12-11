@@ -370,6 +370,7 @@ const REVIEW: Spec = Spec {
         "prw-jira-ticket",
         "code-style-rules",
         "prw-writing-std",
+        "prw-tests",
     ],
     git_writes: &[],
     put_back: PutBack::Head,

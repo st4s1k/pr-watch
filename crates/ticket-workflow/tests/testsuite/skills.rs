@@ -459,6 +459,7 @@ fn new_skills_are_short_and_loadable() {
         ("check", vec!["prw-tests", "prw-diagnose"]),
         ("build", vec!["prw-tests", "prw-diagnose"]),
         ("plan", vec!["prw-tests"]),
+        ("review", vec!["prw-tests"]),
     ] {
         let run = s.prw(&["guard", "words", kind, "--json"]);
         assert_eq!(run.code, 0, "{}", run.err);

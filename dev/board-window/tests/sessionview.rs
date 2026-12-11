@@ -217,6 +217,8 @@ fn steps_high(h: &H) -> f32 {
 }
 
 fn drag_grip(h: &mut H, by: f32) {
+    h.get_by_label("Session height").scroll_to_me();
+    settle(h);
     let from = h.get_by_label("Session height").rect().center();
     h.hover_at(from);
     settle(h);

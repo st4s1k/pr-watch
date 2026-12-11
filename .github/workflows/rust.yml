@@ -1,8 +1,6 @@
-# Rust builds and runs its tests on Windows, Linux and macOS, on the private github.com copy: once a day the dev runner
-# pushes main's head, when it changed crates/ since the last daily run, to the branch ci/<sha7> there and waits for this run
-# (dev/board-window/src/cmds/systemsday.rs); a run per system, each job named by its system. The machines are self-hosted: the
-# maintainer's Windows PC, Linux in Docker and macOS on the maintainer's Mac (prw-dev run setup ci, docs/development/dev-tools.md). Decided 7
-# of dev/specs/rust-migration.md is the maintainer's ask for a workflow.
+# Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day the dev runner
+# pushes main's head, when it changed crates/ since the last daily run, to the branch ci/<sha7> and waits for this run
+# (dev/board-window/src/cmds/systemsday.rs); a run per system, each job named by its system on GitHub-hosted runners.
 name: rust
 
 on:
@@ -12,6 +10,7 @@ on:
 
 env:
   RUST_VERSION: "1.99.1"
+  PR_WATCH_TOOLS: ${{ github.workspace }}/dev
 
 jobs:
   cargo:
@@ -22,20 +21,44 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows, os: [self-hosted, Windows] }
-          - { name: linux, os: [self-hosted, Linux] }
-          - { name: macos, os: [self-hosted, macOS] }
+          - { name: windows, os: windows-latest }
+          - { name: linux, os: ubuntu-latest }
+          - { name: macos, os: macos-latest }
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
 
+      - name: Linux deps
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
+          echo "CARGO_BUILD_JOBS=4" >> "$GITHUB_ENV"
+
+      - name: Stubs and git
+        run: |
+          mkdir -p "$RUNNER_TEMP/prw-stub/bin"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            printf '@echo off\r\nexit /b 0\r\n' > "$RUNNER_TEMP/prw-stub/bin/claude.cmd"
+            printf '@echo off\r\necho stub\r\nexit /b 0\r\n' > "$RUNNER_TEMP/prw-stub/bin/agy.cmd"
+          else
+            printf '#!/bin/sh\nexit 0\n' > "$RUNNER_TEMP/prw-stub/bin/claude"
+            printf '#!/bin/sh\necho "stub"\nexit 0\n' > "$RUNNER_TEMP/prw-stub/bin/agy"
+            chmod +x "$RUNNER_TEMP/prw-stub/bin/claude" "$RUNNER_TEMP/prw-stub/bin/agy"
+          fi
+          echo "$RUNNER_TEMP/prw-stub/bin" >> "$GITHUB_PATH"
+          git config --global init.defaultBranch main
+          git config --global user.name rust-ci
+          git config --global user.email rust-ci@example.invalid
+
       - name: Rust
-        if: runner.os != 'Windows'                  # the Windows PC has rustup already (docs/development/dev-tools.md)
         run: |
           [ -x "$HOME/.cargo/bin/cargo" ] \
             || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
           "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy
           "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
 
@@ -44,6 +67,16 @@ jobs:
           case "$RUNNER_OS" in Linux) os=linux ;; macOS) os=mac ;; *) os=windows-tar ;; esac
           mkdir -p "$HOME/.cargo/bin"
           curl -LsSf "https://get.nexte.st/0.9.150/$os" | tar zxf - -C "$HOME/.cargo/bin"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - name: Format
         run: '"$HOME/.cargo/bin/cargo" fmt --check'
@@ -54,7 +87,7 @@ jobs:
           "$HOME/.cargo/bin/cargo" clippy --all-targets -- -D warnings -A clippy::unwrap_used -A clippy::expect_used
 
       - name: Test
-        run: '"$HOME/.cargo/bin/cargo" nextest run'
+        run: '"$HOME/.cargo/bin/cargo" nextest run --no-fail-fast'
 
       - name: Doctests                               # nextest runs none
         run: '"$HOME/.cargo/bin/cargo" test --doc'

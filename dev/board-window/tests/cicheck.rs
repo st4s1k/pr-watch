@@ -183,3 +183,29 @@ fn workflows_pin_cargo_rust_version() {
         "rust.yml must pass comma-separated rustup components"
     );
 }
+
+#[test]
+fn workflows_use_public_github_runners_and_parallel_board_job() {
+    let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let linux = std::fs::read_to_string(workflows.join("linux-check.yml")).unwrap();
+    let rust = std::fs::read_to_string(workflows.join("rust.yml")).unwrap();
+    assert!(
+        !rust.contains("self-hosted") && !rust.contains("private github.com"),
+        "rust.yml still assumes private/self-hosted runners"
+    );
+    for runner in ["windows-latest", "ubuntu-latest", "macos-latest"] {
+        assert!(rust.contains(runner), "rust.yml misses {runner}");
+    }
+    assert!(
+        !rust.contains("if: runner.os != 'Windows'"),
+        "rust.yml skips pinning RUST_VERSION on Windows"
+    );
+    assert!(
+        rust.contains("PR_WATCH_TOOLS"),
+        "rust.yml misses PR_WATCH_TOOLS"
+    );
+    assert!(
+        linux.contains("\n  board:\n"),
+        "linux-check.yml must run board checks in a separate parallel job"
+    );
+}

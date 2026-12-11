@@ -102,16 +102,23 @@ impl WeekChart {
         )
     }
 
+    pub(crate) fn zone(u: &Usage) -> TimeZone {
+        Self::chart(u)["zone"]
+            .as_str()
+            .and_then(|name| TimeZone::get(name).ok())
+            .unwrap_or_else(TimeZone::system)
+    }
+
     pub(crate) fn marks(u: &Usage) -> Vec<(f64, &'static str)> {
         match u.pool.and(u.week_from()) {
-            Some(start) => Self::pool_day_marks(start, start + WEEK_SECS, &TimeZone::system()),
+            Some(start) => Self::pool_day_marks(start, start + WEEK_SECS, &Self::zone(u)),
             None => WeekAxis::days(),
         }
     }
 
     pub(crate) fn when(u: &Usage, x: f64) -> String {
         match u.pool.and(u.week_from()) {
-            Some(start) => Self::pool_when(start, x, &TimeZone::system()),
+            Some(start) => Self::pool_when(start, x, &Self::zone(u)),
             None => WeekAxis::when(x),
         }
     }
@@ -197,7 +204,7 @@ impl WeekChart {
         if start > 0 {
             if let Ok(ts) = Timestamp::from_millisecond(start) {
                 return ts
-                    .to_zoned(TimeZone::system())
+                    .to_zoned(Self::zone(u))
                     .date()
                     .strftime("%a %-d %b")
                     .to_string();

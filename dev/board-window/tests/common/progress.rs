@@ -71,7 +71,20 @@ impl Case {
     }
 
     pub fn expected(&self) -> String {
-        fs::read_to_string(source(&self.name).join("expected.txt")).unwrap()
+        let mut text = fs::read_to_string(source(&self.name).join("expected.txt")).unwrap();
+        if text.contains("{sha:next}") {
+            let repo = self.tools.path().parent().unwrap();
+            let out = Command::new("git")
+                .arg("-C")
+                .arg(repo)
+                .args(["rev-parse", "--short=7", "next"])
+                .output()
+                .unwrap();
+            assert!(out.status.success());
+            let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            text = text.replace("{sha:next}", &sha);
+        }
+        text
     }
 
     pub fn env(&self) -> Vec<(&'static str, PathBuf)> {

@@ -15,7 +15,6 @@ use egui_plot::{
     AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints,
     Points, VLine,
 };
-use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
@@ -41,18 +40,18 @@ impl DayView {
         Whole::of(num(d, "start"))
     }
 
-    fn start_hour(d: &Value) -> usize {
+    fn start_hour(u: &Usage, d: &Value) -> usize {
         let ms = Self::start(d);
         if ms <= 0 {
             return 7;
         }
         Timestamp::from_millisecond(ms).map_or(7, |t| {
-            usize::try_from(t.to_zoned(TimeZone::system()).hour()).unwrap_or(7)
+            usize::try_from(t.to_zoned(WeekChart::zone(u)).hour()).unwrap_or(7)
         })
     }
 
-    fn hour(d: &Value, n: usize) -> String {
-        format!("{:02}", (Self::start_hour(d) + n) % 24)
+    fn hour(u: &Usage, d: &Value, n: usize) -> String {
+        format!("{:02}", (Self::start_hour(u, d) + n) % 24)
     }
 
     pub fn day(ui: &mut Ui, b: &mut Board, u: &Usage) {
@@ -100,7 +99,7 @@ impl DayView {
         }
         if d["today"].as_bool() == Some(true) {
             ui.add_space(4.0);
-            Self::pace(ui, d);
+            Self::pace(ui, u, d);
             Self::room(ui, u, d);
         }
         ui.add_space(6.0);
@@ -140,7 +139,7 @@ impl DayView {
                     b.day = Some(Self::start(before));
                 }
             }
-            let first = Self::hour(&days[i], 0);
+            let first = Self::hour(u, &days[i], 0);
             ui.label(
                 RichText::new(format!(
                     "{}, {first}:00 to {first}:00",
@@ -163,9 +162,9 @@ impl DayView {
         });
     }
 
-    fn pace(ui: &mut Ui, d: &Value) {
+    fn pace(ui: &mut Ui, u: &Usage, d: &Value) {
         let t = theme::tokens(ui.ctx());
-        let end = format!("{}:00", Self::hour(d, 0));
+        let end = format!("{}:00", Self::hour(u, d, 0));
         let words = match point(&d["cross"]) {
             Some(_) => "At this week's pace, the week runs out within this day.".to_string(),
             None => format!("At this week's pace, the week lasts past {end}, this day's end."),
@@ -263,7 +262,7 @@ impl DayView {
         );
     }
 
-    pub fn hover(ui: &mut Ui, d: &Value, h: usize) {
+    pub fn hover(ui: &mut Ui, u: &Usage, d: &Value, h: usize) {
         let t = theme::tokens(ui.ctx());
         let row = &list(&d["who"]["hours"])
             .get(h)
@@ -272,8 +271,8 @@ impl DayView {
         ui.label(
             RichText::new(format!(
                 "{}:00 to {}:00",
-                Self::hour(d, h),
-                Self::hour(d, h + 1)
+                Self::hour(u, d, h),
+                Self::hour(u, d, h + 1)
             ))
             .font(semibold(SMALL))
             .color(t.text),
@@ -320,7 +319,7 @@ impl DayView {
         let week = UsageCard::tone(u).colour(t);
         let used = points(&d["used"]);
         let today = d["today"].as_bool() == Some(true);
-        let start_h = Self::start_hour(d);
+        let start_h = Self::start_hour(u, d);
         ui.visuals_mut().override_text_color = Some(t.faint);
         let shown = Plot::new("day chart")
             .id(egui::Id::unique(("day chart", Self::start(d))))
@@ -474,7 +473,7 @@ impl DayView {
             let h = Whole::count(((at.x - from) / hour_x).floor()).min(23);
             shown
                 .response
-                .on_hover_ui_at_pointer(|ui| Self::hover(ui, d, h));
+                .on_hover_ui_at_pointer(|ui| Self::hover(ui, u, d, h));
         }
     }
 

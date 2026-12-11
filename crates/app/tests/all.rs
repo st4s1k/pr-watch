@@ -11,6 +11,7 @@ use prw_store::asks::{Ask, Asks};
 use prw_store::keep::Keep;
 use prw_store::store::Store;
 use prw_store::Role;
+use prw_types::clock;
 use prw_types::statedir::StateDir;
 use prw_window::prw::Prw;
 use prw_window::wake::Wake;
@@ -104,12 +105,25 @@ fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
         .unwrap();
     drop(external);
 
+    let deadline = clock::begin() + Duration::from_secs(3);
+    let mut notified = false;
+    let mut mode = Value::Null;
+    while let Some(left) = deadline.checked_duration_since(clock::begin()) {
+        if changes.recv_timeout(left).is_err() {
+            break;
+        }
+        notified = true;
+        let look = prw.look().recv().unwrap().unwrap();
+        mode = look.body()["mode"].clone();
+        if mode == json!("dark") {
+            break;
+        }
+    }
     assert!(
-        changes.recv_timeout(Duration::from_secs(3)).is_ok(),
+        notified,
         "DbWatch did not fire changes() after external DB write"
     );
-    let look = prw.look().recv().unwrap().unwrap();
-    assert_eq!(look.body()["mode"], json!("dark"));
+    assert_eq!(mode, json!("dark"));
 
     tokio.block_on(runtime.shutdown());
 }

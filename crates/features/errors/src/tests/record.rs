@@ -114,3 +114,28 @@ fn a_repo_that_works_again_closes_only_its_own_record() {
     assert!(open("web"));
     let _ = std::fs::remove_dir_all(dir.db().parent().unwrap());
 }
+
+#[test]
+fn summary_excludes_info_records() {
+    let info = Record {
+        id: "e-info".into(),
+        severity: "info".into(),
+        ..record()
+    };
+    let warning = Record {
+        id: "e-warn".into(),
+        severity: "warning".into(),
+        ..record()
+    };
+    let resolved_error = Record {
+        id: "e-done".into(),
+        severity: "error".into(),
+        acknowledged_at: Some(NOON),
+        ..record()
+    };
+    assert_eq!(Record::summary(std::slice::from_ref(&info)), (0, None));
+    assert_eq!(
+        Record::summary(&[info, warning, resolved_error]),
+        (1, Some("warning"))
+    );
+}

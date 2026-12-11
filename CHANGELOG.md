@@ -9,13 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Open-source release on public GitHub
-- **Changed** Open-sourced PR Watch on public GitHub (`st4s1k/pr-watch`) so in-app updates work without signing in to github.com.
-
 ## 2026-12
 
+- [v1.415.1](changelog/v1.415.1.md) · 2026-12-11 · Open-source release on public GitHub
 - [v1.415.0](changelog/v1.415.0.md) · 2026-12-11 · PR reviews moves Stages into Review Detail; Closing waiting ticket asks from any chat; PR Watch (Dev) corner tab app icon and Dev chat icon
 - [v1.414.0](changelog/v1.414.0.md) · 2026-12-10 · One-click dismiss for note rows in questions; Default CLI, Chat pickers, and status copy follow the active provider; Antigravity sessions default to Gemini 4 Neon; Closed tickets clear their Questions rows; Clear stale Changes requested after re-requesting a reviewer
 - [v1.413.1](changelog/v1.413.1.md) · 2026-12-10 · Restore dropped approval after a clean re-review; GitHub writes, clones and git sign-in now use the pasted token; `prw config me` returns the reviewer's login; A fix session reads its story's notes folder, and a wait on you names the card's Chat; Tickets stuck in Pending find Ready to Test, and stuck rows open Jira; PR Watch reads checks, diffs and releases with your token; Faster check rounds, queue steps, and My PRs ticket lookups; Two tools and no server; PR Watch reads PRs, reviews and threads with your token; Cleared four strays of the shape check in settings; prw merge-after names a PR of the same ticket; prw merge-after names a PR of the same ticket; Settings › GitHub signs in with a token you paste; A window frame no longer counts the wait before drawing; A fix session waiting on you is no longer re-sent open findings; The Review fold waits for a review and shows its summary, and the Reviewers row lists one login per line; The check lists ticket branches in one request per repo and fetches each clone once; Fixed a review pass's state changes carrying a stale time; Fixed a review pass's state changes carrying a stale time; A queue step no longer counts the start of a review; A review session can reply in a review thread; A markdown link whose text is code shows as one code-styled link; Rebase now takes a PR at Waits for GitHub that is behind main; An older PR Watch stops on a newer database instead of failing on its replies; Fixed the dev app's PATH and tmux read errors; Cleared shape guard strays in testkit; Fix sessions wait and resume after PR Watch errors; The git host is one port: writes, branches and sign-ins go through it

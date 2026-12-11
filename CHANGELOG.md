@@ -9,58 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### PR Watch no longer needs the GitHub CLI
-
-- **Changed** PR Watch now calls GitHub directly with a token you paste in Settings, so `gh` is no longer needed.
-  Install, Welcome and Health no longer check for `gh`.
-- **Changed** Sessions read and write GitHub through `pr-watch` and `ticket-workflow` instead of `gh`.
-  Your own git pushes and fetches in PR Watch use `ticket-workflow git-credential`, so your `~/.gitconfig` stays unchanged.
-
-### Faster session-hold checks during Act on each PR
-
-- **Fixed** Check rounds no longer scan live sessions and run `git` once per open PR during Act on each PR. PR Watch
-  now reads live sessions and their git folders once per step and skips unchanged hold-note writes.
-
-### Status counts exclude info guard refusals
-
-- **Fixed** The `Status` badge no longer counts `info`-severity records, such as background session guard refusals. They stay visible in the Errors tab under Info.
-
-### Sidebar badges and status pills have more breathing room
-
-- **Fixed** Sidebar count badges now leave clear space before button labels and widen to fit two-digit counts.
-  Status pills also have extra vertical padding so their text no longer looks cramped.
-
-### A push from the dev chat authenticates with GitHub and never waits on a prompt
-
-- **Fixed** Pushing from the dev chat now authenticates with GitHub instead of hanging on a terminal prompt.
-  The dev chat copies your `github` settings from the main app, so `git-credential` finds your configured hosts.
-- **Fixed** `prw-dev run hand-push` now runs `git` non-interactively and strips session `GIT_CONFIG_*` overrides.
-  It uses your normal git credentials and fails right away instead of blocking under `.ship.lock`.
-
-### Sending `/exit` or `/clear` in the chat box stops or clears the chat
-
-- **Changed** Sending `/exit` in the chat box stops the chat's live session without starting a new one.
-  Sending `/clear` wipes the tab in place without starting a session.
-  Messages with attachments or extra words still go to the session as text.
-
-### Live panel slices include update status
-
-- **Fixed** The bottom-bar version button and What's new dialog now stay visible after live updates.
-  Live panel slices now include the update status, so they no longer clear `panel.version` or `panel.update`.
-
-### Antigravity nudges no longer hit a foreign language server
-
-- **Fixed** Nudging a live Antigravity session now sends the message to its own host instead of an inherited `ANTIGRAVITY_LS_ADDRESS`.
-- **Fixed** Starting the app from an Antigravity shell now clears inherited `ANTIGRAVITY_*` environment variables.
-
-### Git credential calls work from `pr-watch` and `pr-watch-app`
-
-- **Fixed** Git fetch, trial merges, and review reads now get tokens from `pr-watch-app` and `pr-watch`. Previously both programs rejected `git-credential` calls with an error.
-
 ## 2026-12
 
+- [v1.416.0](changelog/v1.416.0.md) · 2026-12-11 · PR Watch no longer needs the GitHub CLI; Faster session-hold checks during Act on each PR; Status counts exclude info guard refusals; Sidebar badges and status pills have more breathing room; A push from the dev chat authenticates with GitHub and never waits on a prompt; Sending `/exit` or `/clear` in the chat box stops or clears the chat; Live panel slices include update status; Antigravity nudges no longer hit a foreign language server; Git credential calls work from `pr-watch` and `pr-watch-app`
 - [v1.415.1](changelog/v1.415.1.md) · 2026-12-11 · Open-source release on public GitHub
 - [v1.415.0](changelog/v1.415.0.md) · 2026-12-11 · PR reviews moves Stages into Review Detail; Closing waiting ticket asks from any chat; PR Watch (Dev) corner tab app icon and Dev chat icon
 - [v1.414.0](changelog/v1.414.0.md) · 2026-12-10 · One-click dismiss for note rows in questions; Default CLI, Chat pickers, and status copy follow the active provider; Antigravity sessions default to Gemini 4 Neon; Closed tickets clear their Questions rows; Clear stale Changes requested after re-requesting a reviewer

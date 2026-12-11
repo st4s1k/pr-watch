@@ -666,6 +666,9 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   hooks`). A hand build that keeps its worktree runs it itself. The tools runner removes its worktree whole.
 - `net` is the watchdog's, at most once an hour. It deletes each `target/` folder of a work folder or agent worktree that
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
+  It also sweeps the main checkout's `target/`, `rust/target/`, `dev/ticketboard/crates/ticketboard/target/`,
+  `dev/board-window/target/debug`, and `dev/board-window/target/tmp` under the same rules. It keeps
+  `dev/board-window/target/release` and skips the main checkout while cargo or rustc runs.
 A folder that a process works in or names is kept. So is one where the check fails. `net` checks again just before
 each delete, so a build that starts while it deletes keeps its folder. A folder outside the work folder
 and the agent worktrees has no twin on the builds disk, so a test never touches the disk.

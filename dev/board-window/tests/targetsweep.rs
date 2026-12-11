@@ -1355,3 +1355,115 @@ fn done_tools_flight_does_not_protect_tools_worktrees() {
     );
     let _ = fs::remove_dir_all(&dir);
 }
+
+fn main_checkout_caches(clone: &Path) -> Vec<PathBuf> {
+    let caches = vec![
+        clone.join("target"),
+        clone.join("rust/target"),
+        clone.join("dev/ticketboard/crates/ticketboard/target"),
+        clone.join("dev/board-window/target/debug"),
+        clone.join("dev/board-window/target/tmp"),
+    ];
+    for cache in &caches {
+        put(&cache.join("artifact.rlib"), "x");
+    }
+    put(
+        &clone.join("dev/board-window/target/release/prw-dev"),
+        "bin",
+    );
+    caches
+}
+
+#[test]
+fn the_net_sweeps_main_checkout_caches_and_preserves_release() {
+    let dir = temp("main-checkout-idle");
+    let clone = dir.join("clone");
+    let tools = clone.join("dev");
+    let caches = main_checkout_caches(&clone);
+    let release = clone.join("dev/board-window/target/release/prw-dev");
+    let prw_dev = proc("42", &release.display().to_string());
+    let chat_cwd = vec![("43".into(), fs::canonicalize(&clone).unwrap())];
+
+    TargetSweep::net_at(
+        &Fake {
+            procs: Ok(vec![prw_dev.clone()]),
+            cwds: Ok(chat_cwd.clone()),
+            ..idle(23)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    for cache in &caches {
+        assert!(cache.exists(), "23 h idle keeps {}", cache.display());
+    }
+    assert!(release.exists());
+
+    TargetSweep::net_at(
+        &Fake {
+            procs: Ok(vec![prw_dev.clone()]),
+            cwds: Ok(chat_cwd.clone()),
+            ..idle(25)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    for cache in &caches {
+        assert!(!cache.exists(), "25 h idle sweeps {}", cache.display());
+    }
+    assert!(release.exists(), "release binary stays after idle sweep");
+
+    let caches = main_checkout_caches(&clone);
+    TargetSweep::net_at(
+        &Fake {
+            procs: Ok(vec![prw_dev]),
+            cwds: Ok(chat_cwd),
+            free: 20.0,
+            ..idle(0)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    for cache in &caches {
+        assert!(!cache.exists(), "20 GB free sweeps {}", cache.display());
+    }
+    assert!(
+        release.exists(),
+        "release binary stays after low-disk sweep"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_net_keeps_main_checkout_caches_while_cargo_runs() {
+    let dir = temp("main-checkout-busy");
+    let clone = dir.join("clone");
+    let tools = clone.join("dev");
+    let caches = main_checkout_caches(&clone);
+
+    TargetSweep::net_at(
+        &Fake {
+            procs: Ok(vec![proc("42", "cargo build")]),
+            free: 20.0,
+            ..idle(25)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    for cache in &caches {
+        assert!(cache.exists(), "running cargo keeps {}", cache.display());
+    }
+
+    let in_target = clone.join("target/debug");
+    fs::create_dir_all(&in_target).unwrap();
+    TargetSweep::net_at(
+        &Fake {
+            cwds: Ok(vec![("43".into(), fs::canonicalize(&in_target).unwrap())]),
+            free: 20.0,
+            ..idle(25)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    assert!(clone.join("target").exists(), "cwd inside target keeps it");
+    let _ = fs::remove_dir_all(&dir);
+}

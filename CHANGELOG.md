@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated docs and review skill for recent changes
+
+- **Changed** The docs and `prw-pr-review` now match the single-process app, GitHub token sign-in, draft ticket PRs, and `ticket-workflow` commands.
+- **Changed** `prw-pr-review` now notes that `pr-watch merge-after` accepts a PR key such as `repo#321` as well as a Jira key.
+
 ### The bottom bar and chat pickers name the CLI a session would start on
 
 - **Changed** The bottom bar now reads `Sessions: Claude Code`, or `Sessions: Antigravity` when Claude Code is at its

@@ -63,7 +63,7 @@ thin line.
 
 - **Check now**: looks at GitHub right away. From the press until the answer the status says **Checking** and the
   button is greyed. A check that works says nothing more.
-- **Power** (an icon alone): always red. A click asks first, **Shut down PR Watch?**, with one sentence and its
+- **Power** (an icon alone): red while running and green while shut down. A click asks first, **Shut down PR Watch?**, with one sentence and its
   buttons. While a review runs, the buttons let it finish or stop it. Shut down, a click powers it on without asking.
   The picker is hidden while shut down. The window stays open.
 

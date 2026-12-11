@@ -21,7 +21,7 @@ Key `jira_site`, default `""`, e.g. `https://acme.atlassian.net`. Rule: starts w
 
 Jira takes a token only with the address of the account that made it.
 
-PR Watch keeps it with the token in `~/.config/jira/credentials`, never in `config.json`. `prw jira login` writes the
+PR Watch keeps it with the token in `~/.config/jira/credentials`, never in `config.json`. `ticket-workflow jira login` writes the
 same file. Press **Save** beside the token to keep it.
 
 ### API token

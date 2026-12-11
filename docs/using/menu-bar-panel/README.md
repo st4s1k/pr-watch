@@ -65,8 +65,8 @@ on (see [The header → Quit the app](../header/README.md#check-now-and-power)).
 
 ## In the new window
 
-`prw window` draws the icon and the panel itself. The icon sits under one fixed name, `PRWatchStatusItem`, so macOS keeps
-its place. Both read `GET /api/panel`. That is every ten seconds while the panel is shut and every two while it is open.
+The single app process draws the menu-bar icon and panel in-process with no local HTTP server. The icon sits under one fixed name, `PRWatchStatusItem`, so macOS keeps
+its place. Both refresh in-process every ten seconds while the panel is shut and every two while it is open.
 
 The new panel has the power button (it asks first), the interval's presets and Check now. It has the state, a waiting release with Update, the four tiles
 with their first five PRs and the four switches. The rows are Open PR Watch, Logs, Errors, Sessions, Settings… and Quit. A

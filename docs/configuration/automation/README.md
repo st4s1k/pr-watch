@@ -51,7 +51,7 @@ Key `tickets.finish_in_jira`, default `true`.
 
 ### Ask for reviewers
 
-At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
+Ticket PRs open as drafts, and Ask for reviewers skips drafts. At the check after PR Watch marks the PR ready, GitHub has asked its code owners. When it asked nobody and
 nobody reviewed the PR yet, PR Watch asks reviewers. When the repo has a reviewer group (`reviewer_group`) or a default
 group (`default_reviewer_group`) is set, PR Watch asks the whole group at once. With no group set, it asks one person
 who reviewed the repo's PRs merged in the last 30 days, taking turns by login. Never a bot, never you. One line in

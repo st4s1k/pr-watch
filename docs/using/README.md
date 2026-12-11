@@ -191,8 +191,8 @@ opened, its PR merged, a story's last subtask merged), by itself or asked first;
 is asked and each is made by itself. After the last merge the ticket stands at *"Moving in Jira"* until Jira is at its
 status, then it is Done. A move asked is the row's owner line, *"You: its last subtask merged. Move it to Ready to
 Test?"*, with **Move** and **Not now** at its right. Build it tells the session to build. On a ticket with no ready plan, Build it is refused and says the ticket's step. The session picks its
-base itself, never asking you: an open PR's branch whose code the work needs, else main. PR Watch puts the ticket's folder on that base when the build starts, and again when the base moves. A folder with a change that is not committed stays, and its session hears why. The session then opens its
-PR, *"Nothing for you now: PR #201 is open, on My PRs."*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
+base itself, never asking you: an open PR's branch whose code the work needs, else main. PR Watch puts the ticket's folder on that base when the build starts, and again when the base moves. A folder with a change that is not committed stays, and its session hears why. The session opens its
+PR as a draft, *"Nothing for you now: PR #201 is open, on My PRs."*, and My PRs takes over. PR Watch reviews it privately, marks it ready once nothing is left, and asks reviewers then. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
 kind of session, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
 (its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
@@ -227,7 +227,7 @@ All three are off by default; each runs only inside the working hours. A ticket'
   My PRs. A ticket whose own choice you set (Start's dialog, or its card's **Fully automatic** switch) keeps it. Turning the
   switch changes the PRs of the tickets that follow it, not the others.
 
-At the check after the session's PR opens, when GitHub asked nobody to review (no code owners), PR Watch asks the whole
+At the check after PR Watch marks the PR ready, when GitHub asked nobody to review (no code owners), PR Watch asks the whole
 reviewer group at once when one is set, or one recent reviewer of the repo in turn with no group
 ([Ask for reviewers](../configuration/automation/README.md#ask-for-reviewers)).
 The session lists a test CI does not run in the PR under "Not run by CI".

@@ -23,9 +23,9 @@ triage notes". So:
   asking for a code change was posted once and was called out as wrong.
 - A no to the merge question (§4, "The merge question") is an open ask. It leads the note, with what must happen first
   and who does it.
-- **A merge order is no ask.** When the PR must merge only after another ticket is deployed, the note gets one line,
-  "Merge after ABC-12.", and you run `pr-watch merge-after <repo> <pr> ABC-12` once. The card shows it until that ticket
-  is deployed; it holds neither the approval nor Merge. The merge question decides the verdict: a merge before the
+- **A merge order is no ask.** When the PR must merge only after another ticket is deployed or another PR of the same ticket merges, the note gets one line,
+  "Merge after ABC-12." (or "Merge after repo#321."), and you run `pr-watch merge-after <repo> <pr> <KEY|repo#N>` once (a Jira key or a PR key such as `repo#321`). The card shows it until that ticket
+  is deployed or that PR merges; it holds neither the approval nor Merge. The merge question decides the verdict: a merge before the
   deploy that fails loud, or that a revert undoes, does not stop the approval. Why: on 2026-11-19 a clean PR ended
   with a comment for its merge order alone, and nothing on its card said why.
 - Then, after the review is posted, the triage note: which open item matters most and what goes wrong if

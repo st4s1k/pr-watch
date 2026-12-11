@@ -153,6 +153,7 @@ on the session's row in the **Sessions** panel.
 - **Approve again**, on a card whose review left findings that stand and dropped your approval of that commit. An
   amber line says so: "Your approval of 2150000 was dropped by this review: its findings stand". It posts your
   approval at that commit, only when you press it. A new push takes it away, and so does an approval of yours there.
+  A clean re-review on the same commit restores a dropped approval automatically.
 - **Already there**, a tag on a finding of the review whose defect main has without the PR: it holds neither Ready to
   merge nor your approval. A defect the PR makes reachable or worse holds, even on a line the PR did not change.
 - A card of your own PR lists every found finding in the **Review** part of the **Detail** pane. Each row has the
@@ -175,8 +176,7 @@ More: [Reviews → Background review sessions](../../reviews/README.md#backgroun
 
 ## In the new window
 
-**PR reviews** on the left bar of `prw window`, or **View › Show PR reviews**, opens the **PR reviews** view. It reads
-`prw serve` (`/api/reviews`) when it comes on screen, every 10 seconds, and again after **Check now**.
+**PR reviews** on the left bar of the app window, or **View › Show PR reviews**, opens the **PR reviews** view. The single app process reads PR reviews in-process with no `prw serve` when it comes on screen, every 10 seconds, and again after **Check now**.
 
 - The header shows how many PRs of others are open. **Refresh PR reviews**, the round arrow at the right, reads again.
 - The sections stand in the order above: **Review requested**, **In review**, **Approved**, **Draft**, **Not reviewed**, and **Merged today**. Empty sections are left out, except **Review requested**, which says *"Nothing needs you right now"*. Each section sorts newest first, and **In review** puts cards that need you first.

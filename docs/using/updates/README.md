@@ -44,13 +44,11 @@ themselves when auto-update is on.
 
 ## The restart
 
-While it installs, the dialog says **Installing the new version…**. The app swaps itself in Applications and restarts
-within seconds: `prw serve` restarts itself and opens the app again once the old one has gone, with its window only if
+While it installs, the dialog says **Installing the new version…**. The single app process swaps itself in Applications and relaunches
+within seconds once the old one has gone, with its window only if
 it was open.
 
-The app always runs the code on disk, never a mix of old and new. `prw serve` restarts as soon as the update is done
-(never before). Opening the app never reuses a `prw serve` on older code: it stops that one and starts the new one on
-the same port.
+The app always runs the code on disk, never a mix of old and new. There is no `prw serve` process.
 
 ## What's new
 

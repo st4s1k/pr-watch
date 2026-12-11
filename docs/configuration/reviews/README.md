@@ -115,7 +115,7 @@ When you switch a kind to another provider, its saved values for the first provi
 Every kind has a default model and effort on each provider. Full reviews, private first reviews, and ticket planning use a strong model at high effort. Rechecks, conflict passes, answering your session, local work, chats, and fixes use a mid-tier model at medium effort. Failing-check passes and building a ticket use high effort. Description-only passes use a light model at low effort.
 
 - On Claude Code, defaults use `opus`, `sonnet`, and `haiku` at `high`, `medium`, or `low` effort.
-- On Antigravity, defaults use `gemini-4-neon`, `gemini-4-carbon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).
+- On Antigravity, defaults use `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).
 - A recheck that turns into a full review keeps the recheck row's model and effort.
 - **Chat (default for new chats)** is what a chat takes at its first start. A pick in the chat's message box then wins for that chat.
 - **Fix** is for the sessions that fix your PRs.

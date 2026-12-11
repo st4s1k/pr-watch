@@ -10,7 +10,7 @@ Open Settings with the gear in the top bar and pick **Updates**.
 ### Install updates automatically
 
 Keeps PR Watch up to date without you: a new release installs by itself, also while sessions work (they go on calling
-the new `prw`), and you get a notification with what changed. Manual stops the PR checks only: updates still look every
+`pr-watch` and `ticket-workflow`), and you get a notification with what changed. Manual stops the PR checks only: updates still look every
 5 min and install by themselves. A release whose download is not attached yet is no update until it is. One that
 cannot install now (a running check, local changes, a download that failed) is not announced: **Update** says why in
 its tooltip and dialog, and it tries again at the next check, within 5 min. With it on,

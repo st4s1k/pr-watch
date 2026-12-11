@@ -697,3 +697,56 @@ fn merged_today_head_keeps_its_title_under_the_break() {
         assert_eq!(harness.state().1, Some(ListAction::Merged(go)), "{words}");
     }
 }
+
+#[test]
+fn detail_switches_align_vertically_in_narrow_panel() {
+    let mut state = my_prs_state();
+    if let Some(data) = state.my_prs.as_mut() {
+        data.band.cards[0].auto_review = Some(prw_window::autoreview::AutoReviewLine {
+            on: true,
+            words: "From the repo rule".into(),
+        });
+    }
+
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(260.0, 600.0))
+        .with_context_setup(crate::common::setup)
+        .build_ui_state(
+            |ui, state: &mut State| {
+                Detail {
+                    state,
+                    view: MainView::MyPrs,
+                }
+                .ui(ui);
+            },
+            state,
+        );
+    harness.run();
+
+    let fix = harness
+        .get_by_role_and_label(Role::CheckBox, "Auto-fix")
+        .rect();
+    let push = harness
+        .get_by_role_and_label(Role::CheckBox, "Auto-push")
+        .rect();
+    let review = harness
+        .get_by_role_and_label(Role::CheckBox, "Auto review")
+        .rect();
+
+    assert!(
+        (fix.left() - push.left()).abs() <= 0.5,
+        "Auto-fix {fix:?} and Auto-push {push:?} switches do not share x-position"
+    );
+    assert!(
+        (fix.left() - review.left()).abs() <= 0.5,
+        "Auto-fix {fix:?} and Auto review {review:?} switches do not share x-position"
+    );
+    assert!(
+        fix.bottom() <= push.top() + 0.5,
+        "Auto-fix {fix:?} overlaps or does not sit above Auto-push {push:?}"
+    );
+    assert!(
+        push.bottom() <= review.top() + 0.5,
+        "Auto-push {push:?} overlaps or does not sit above Auto review {review:?}"
+    );
+}

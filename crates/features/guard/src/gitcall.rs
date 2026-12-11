@@ -168,15 +168,26 @@ impl<'a> GitCall<'a> {
             {
                 self.inside(paths, line)
             }
-            [sub, flag, source, paths @ ..]
-                if sub == "restore"
-                    && flag == "--source"
-                    && source == MAIN
-                    && put_back.takes(source) =>
-            {
+            [sub, rest @ ..] if sub == "restore" => {
+                let paths = match rest {
+                    [flag, source, tail @ ..]
+                        if flag == "--source" && source == MAIN && put_back.takes(source) =>
+                    {
+                        tail
+                    }
+                    [flag, tail @ ..]
+                        if flag.strip_prefix("--source=") == Some(MAIN) && put_back.takes(MAIN) =>
+                    {
+                        tail
+                    }
+                    _ => rest,
+                };
+                let paths = match paths {
+                    [dashes, tail @ ..] if dashes == "--" => tail,
+                    _ => paths,
+                };
                 self.inside(paths, line)
             }
-            [sub, paths @ ..] if sub == "restore" => self.inside(paths, line),
             _ => Err(line.into()),
         }
     }

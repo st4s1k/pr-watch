@@ -2,8 +2,8 @@ use egui::{vec2, Color32, FontFamily};
 use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use num_traits::ToPrimitive;
-use prw_ui::parts::{code_job, cut, grid, log_box, time_tail, LOG_DEFAULT};
-use prw_ui::theme::{regular, BODY, CONTROL_HIGH};
+use prw_ui::parts::{code_job, cut, grid, log_box, pill, time_tail, LOG_DEFAULT};
+use prw_ui::theme::{regular, semibold, Tone, BODY, CONTROL_HIGH, SMALL};
 use std::rc::Rc;
 
 fn in_a_small_room(words: &'static str) -> (bool, Harness<'static>) {
@@ -254,4 +254,77 @@ fn a_long_logs_area_has_the_given_height() {
         "the area is {} high",
         area.height()
     );
+}
+
+fn set_up_semibold(ctx: &egui::Context) {
+    let mut defs = egui::FontDefinitions::default();
+    let regular = defs.families[&FontFamily::Proportional].clone();
+    defs.families
+        .insert(FontFamily::Name(prw_ui::theme::SEMIBOLD.into()), regular);
+    ctx.set_fonts(defs);
+}
+
+#[test]
+fn pill_adds_vertical_padding() {
+    let heights = Rc::new(std::cell::Cell::new((0.0_f32, 0.0_f32)));
+    let out = Rc::clone(&heights);
+    let mut h = Harness::builder()
+        .with_size(vec2(200.0, 60.0))
+        .build_ui(move |ui| {
+            set_up_semibold(ui.ctx());
+            let text_h = ui
+                .painter()
+                .layout_no_wrap("Ready to approve".into(), semibold(SMALL), Color32::WHITE)
+                .size()
+                .y;
+            let rect = pill(ui, "Ready to approve", Tone::Green, false).rect;
+            out.set((rect.height(), text_h));
+        });
+    h.run();
+    let (pill_h, text_h) = heights.get();
+    assert!(
+        pill_h >= text_h + 4.0,
+        "pill height {pill_h} must be at least text height {text_h} + 4.0"
+    );
+}
+
+#[test]
+fn sidebar_badges_leave_breathing_room_and_fit_multi_digit_counts() {
+    use prw_ui::stripebutton::StripeButton;
+    use prw_ui::theme::{BADGE_PAD_X, BADGE_SIDE, BADGE_TEXT, TOOL_BUTTON};
+
+    let mut h = Harness::builder()
+        .with_size(vec2(200.0, 60.0))
+        .build_ui(|ui| {
+            set_up_semibold(ui.ctx());
+            let icon_box =
+                egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(TOOL_BUTTON));
+            let label_left = StripeButton::label_left(icon_box);
+            for count in ["3", "11", "27", "99"] {
+                let badge = StripeButton::badge_rect(ui, icon_box, count);
+                let text_w = ui
+                    .painter()
+                    .layout_no_wrap(count.into(), semibold(BADGE_TEXT), Color32::WHITE)
+                    .size()
+                    .x;
+                assert!(
+                    badge.width() >= (text_w + BADGE_PAD_X).max(BADGE_SIDE) - 0.01,
+                    "badge {count} width {} too narrow for text {text_w}",
+                    badge.width()
+                );
+                let gap = label_left - badge.right();
+                assert!(
+                    gap >= 4.0,
+                    "badge {count} leaves only {gap} px before label (badge right {}, label left {label_left})",
+                    badge.right()
+                );
+            }
+            let wide = StripeButton::badge_rect(ui, icon_box, "27");
+            assert!(
+                wide.width() > BADGE_SIDE,
+                "2-digit badge width {} should expand beyond {BADGE_SIDE}",
+                wide.width()
+            );
+        });
+    h.run();
 }

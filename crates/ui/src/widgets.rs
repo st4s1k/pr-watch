@@ -114,6 +114,15 @@ fn badge_colours(t: &Palette, tone: Tone) -> BadgeColours {
     }
 }
 
+pub fn badge_width(ui: &Ui, text: &str) -> f32 {
+    let galley = ui.painter().layout_no_wrap(
+        text.to_owned(),
+        theme::semibold(theme::BADGE_TEXT),
+        Color32::TRANSPARENT,
+    );
+    (galley.size().x + theme::BADGE_PAD_X).max(theme::BADGE_SIDE)
+}
+
 pub fn badge(ui: &Ui, rect: Rect, text: &str, tone: Tone) {
     let t = theme::tokens(ui.ctx());
     let colours = badge_colours(t, tone);

@@ -41,6 +41,18 @@ pub struct StripeButton<'a> {
 }
 
 impl StripeButton<'_> {
+    pub fn badge_rect(ui: &Ui, icon_box: Rect, text: &str) -> Rect {
+        let width = widgets::badge_width(ui, text);
+        Rect::from_min_size(
+            icon_box.right_top() + egui::vec2(theme::BADGE_INSET_X, theme::BADGE_INSET_Y),
+            Vec2::new(width, theme::BADGE_SIDE),
+        )
+    }
+
+    pub fn label_left(icon_box: Rect) -> f32 {
+        icon_box.right() + theme::STRIPE_LABEL_LEFT
+    }
+
     pub fn show(self, ui: &mut Ui, picked: bool, sense: Sense) -> Response {
         let (rect, response) =
             ui.allocate_exact_size(Vec2::new(self.width, theme::TOOL_BUTTON), sense);
@@ -66,10 +78,7 @@ impl StripeButton<'_> {
             ink,
         );
         if let Some((text, tone)) = self.badge {
-            let badge_rect = Rect::from_min_size(
-                icon_box.right_top() + egui::vec2(theme::BADGE_INSET_X, theme::BADGE_INSET_Y),
-                Vec2::splat(theme::BADGE_SIDE),
-            );
+            let badge_rect = Self::badge_rect(ui, icon_box, &text);
             widgets::badge(ui, badge_rect, &text, tone);
         }
         if let Some(text) = self.label {
@@ -77,7 +86,7 @@ impl StripeButton<'_> {
                 ui.painter()
                     .layout_no_wrap(text.to_owned(), theme::regular(theme::BODY), ink);
             let pos = Pos2::new(
-                icon_box.right() + theme::STRIPE_LABEL_LEFT,
+                Self::label_left(icon_box),
                 rect.center().y - galley.size().y / 2.0,
             );
             ui.painter().galley(pos, galley, ink);

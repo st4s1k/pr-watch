@@ -68,6 +68,7 @@ pub fn facts(ui: &mut Ui, all: &[Fact]) {
 }
 
 const PILL_SIDES: f32 = 12.0;
+const PILL_PAD_Y: f32 = 4.0;
 
 pub fn pill_width(ctx: &Context, words: &str) -> f32 {
     text_width(ctx, words, semibold(SMALL)) + PILL_SIDES
@@ -100,7 +101,10 @@ pub fn pill_within(
         overflow_character: Some('…'),
     };
     let galley = ui.painter().layout_job(job);
-    let size = vec2(galley.size().x + spin + PILL_SIDES, galley.size().y + 1.0);
+    let size = vec2(
+        galley.size().x + spin + PILL_SIDES,
+        galley.size().y + PILL_PAD_Y,
+    );
     let (rect, res) = ui.allocate_exact_size(size, sense);
     res.widget_info(|| WidgetInfo::labeled(Role::Label, true, words));
     let wash = if sense.senses_click() && res.hovered() {

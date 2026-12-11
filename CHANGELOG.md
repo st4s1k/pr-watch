@@ -9,63 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Only show data and controls for the active AI provider
-
-- **Changed** Usage, Settings, Activity, Health, Sessions and Welcome now show only data and controls for your active AI provider.
-
-### Bundled app finds its skills
-
-- **Fixed** The bundled macOS app now finds its skills in `Contents/Resources/pr-watch/skills-prw` instead of showing `Not installed` in Settings.
-
-### Relaunching after auto-update on macOS starts the new app
-
-- **Fixed** After an automatic update on macOS, PR Watch now starts the updated app reliably.
-  The relaunch command passes `-n` to `open` so macOS starts a new instance while the old one exits.
-
-### Right sidebar can expand past 45% of the window
-
-- **Fixed** You can now widen the right sidebar past 45% of the window. It expands up to leaving room for the middle pane and any open left panel.
-
-### Tickets waiting on others no longer restart their ended session
-
-- **Fixed** PR Watch no longer restarts a closed session while its ticket has an open question in Questions for others.
-  It also stops reporting a second session end in that state.
-
-### Stale short comments already gone on GitHub no longer warn
-
-- **Fixed** PR Watch stops warning and retrying when a stale short comment is already gone.
-  If deleting the comment times out and the fallback edit gets HTTP 404, PR Watch now treats it as taken down.
-
-### A queue step no longer counts usage and login checks
-
-- **Fixed** A queue step no longer reports a slow warning when reading plan usage or checking CLI login takes over 5 s.
-  Those external checks now run before the `queue.step` span starts.
-
-### Fix sessions read the shared rules and review sessions read prw-tests
-
-- **Fixed** Fix sessions now read `prw-pr-implement/references/rules.md` without guard refusals, and review sessions can now read `prw-tests`.
-
-### Removed unused dependencies from `prw-app`
-
-- **Changed** Nothing changes for you. Removed four unused dependencies from `prw-app` (`arc-swap`, `prw-install`,
-  `prw-reads`, and `prw-updates`), forwarding the `dev` feature through `prw-backend`.
-
-### Conflict passes handle force-pushes and missing conflict files
-
-- **Fixed** `conflict-start` now falls back to the fetched PR branch tip when a force-push removes the saved commit.
-  `conflict-end` without `--none` now refuses when `conflict-start` recorded no files and the PR still conflicts.
-
-### Background sessions allow more safe forms and quiet expected refusals
-
-- **Fixed** Background sessions now allow semicolon-separated print ranges in `sed -n`.
-  Build and fix sessions can now run git-tracked `.sh` and `.zsh` scripts with `zsh`.
-  Fix sessions can now run `git restore` with `--source=origin/main` and `--`.
-  Refused `python3` or `dotnet` calls in review sessions and `update_steps` in Antigravity sessions now log as `info` in Errors.
-
 ## 2026-12
 
+- [v1.417.0](changelog/v1.417.0.md) · 2026-12-11 · Only show data and controls for the active AI provider; Bundled app finds its skills; Relaunching after auto-update on macOS starts the new app; Right sidebar can expand past 45% of the window; Tickets waiting on others no longer restart their ended session; Stale short comments already gone on GitHub no longer warn; A queue step no longer counts usage and login checks; Fix sessions read the shared rules and review sessions read prw-tests; Removed unused dependencies from `prw-app`; Conflict passes handle force-pushes and missing conflict files; Background sessions allow more safe forms and quiet expected refusals
 - [v1.416.0](changelog/v1.416.0.md) · 2026-12-11 · PR Watch no longer needs the GitHub CLI; Faster session-hold checks during Act on each PR; Status counts exclude info guard refusals; Sidebar badges and status pills have more breathing room; A push from the dev chat authenticates with GitHub and never waits on a prompt; Sending `/exit` or `/clear` in the chat box stops or clears the chat; Live panel slices include update status; Antigravity nudges no longer hit a foreign language server; Git credential calls work from `pr-watch` and `pr-watch-app`
 - [v1.415.1](changelog/v1.415.1.md) · 2026-12-11 · Open-source release on public GitHub
 - [v1.415.0](changelog/v1.415.0.md) · 2026-12-11 · PR reviews moves Stages into Review Detail; Closing waiting ticket asks from any chat; PR Watch (Dev) corner tab app icon and Dev chat icon

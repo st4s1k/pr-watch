@@ -6,7 +6,21 @@ use prw_types::clock;
 use prw_types::prkey::PrKey;
 use serde_json::{json, Value};
 
-use crate::prlinks::{Link, SprintPick};
+use crate::prlinks::{Link, SprintPick, NO_SPRINT};
+
+struct KnownSprint {
+    id: String,
+    name: String,
+    start: String,
+    end: String,
+    end_raw: String,
+}
+
+struct SprintPlace {
+    id: String,
+    name: String,
+    end: String,
+}
 
 struct TicketMeta {
     title: String,
@@ -250,6 +264,7 @@ impl HistoryGroups {
         let link_map: HashMap<&str, &Link> =
             links.iter().map(|link| (link.pr.as_str(), link)).collect();
         let (active_ids, meta, rows) = Self::read_info(read);
+        let known = Self::known_sprints(read, links);
         let mut sprints: HashMap<String, SprintBucket> = HashMap::new();
         let mut total = 0usize;
 
@@ -275,32 +290,42 @@ impl HistoryGroups {
                 .flatten();
             let sprint_val = link
                 .map(|one| one.sprint.as_str())
-                .filter(|s| !s.is_empty())
+                .filter(|s| !s.is_empty() && *s != NO_SPRINT)
                 .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
                 .or_else(|| row.and_then(SprintPick::of))
                 .or_else(|| story_row.and_then(SprintPick::of));
-            let (id, name, end) = match sprint_val.as_ref() {
-                Some(sprint) => {
-                    let id = Self::sprint_id(sprint);
-                    if id.is_empty() {
-                        ("none".to_string(), "No sprint".to_string(), String::new())
-                    } else {
-                        let name = sprint["name"].as_str().unwrap_or(&id).to_string();
-                        let end = sprint["end"].as_str().unwrap_or("").to_string();
-                        (id, name, end)
-                    }
-                }
-                None => ("none".to_string(), "No sprint".to_string(), String::new()),
+            let place = match sprint_val
+                .as_ref()
+                .map(|sprint| (Self::sprint_id(sprint), sprint))
+                .filter(|(id, _)| !id.is_empty())
+            {
+                Some((id, sprint)) => SprintPlace {
+                    name: sprint["name"].as_str().unwrap_or(&id).to_string(),
+                    end: sprint["end"].as_str().unwrap_or("").to_string(),
+                    id,
+                },
+                None => match Self::sprint_by_day(&known, pr["day"].as_str().unwrap_or("")) {
+                    Some(sprint) => SprintPlace {
+                        id: sprint.id.clone(),
+                        name: sprint.name.clone(),
+                        end: sprint.end_raw.clone(),
+                    },
+                    None => SprintPlace {
+                        id: "none".to_string(),
+                        name: "No sprint".to_string(),
+                        end: String::new(),
+                    },
+                },
             };
-            let active = id != "none" && active_ids.contains(&id);
+            let active = place.id != "none" && active_ids.contains(&place.id);
             let entry = Self::pr_entry(key, pr, now);
             total += 1;
             sprints
-                .entry(id.clone())
+                .entry(place.id.clone())
                 .or_insert_with(|| SprintBucket {
-                    id,
-                    name,
-                    end,
+                    id: place.id,
+                    name: place.name,
+                    end: place.end,
                     active,
                     items: Vec::new(),
                 })
@@ -393,6 +418,76 @@ impl HistoryGroups {
             }
         }
         (active_ids, meta, rows)
+    }
+
+    fn known_sprints(read: Option<&Value>, links: &[Link]) -> Vec<KnownSprint> {
+        let mut by_id: HashMap<String, KnownSprint> = HashMap::new();
+        let mut record = |sprint: &Value| {
+            if !sprint.is_object() {
+                return;
+            }
+            let id = Self::sprint_id(sprint);
+            if id.is_empty() || id == "none" {
+                return;
+            }
+            let Some(start) = sprint["start"].as_str().and_then(Self::day_of) else {
+                return;
+            };
+            let Some(end) = sprint["end"].as_str().and_then(Self::day_of) else {
+                return;
+            };
+            if start > end {
+                return;
+            }
+            by_id.entry(id.clone()).or_insert_with(|| KnownSprint {
+                name: sprint["name"].as_str().unwrap_or(&id).to_string(),
+                id,
+                start: start.to_string(),
+                end: end.to_string(),
+                end_raw: sprint["end"].as_str().unwrap_or("").to_string(),
+            });
+        };
+        if let Some(read) = read {
+            for row in claimed::rows(read) {
+                record(&row["sprint"]);
+                record(&row["past"]);
+            }
+        }
+        for link in links {
+            if link.sprint.is_empty() || link.sprint == NO_SPRINT {
+                continue;
+            }
+            if let Ok(sprint) = serde_json::from_str::<Value>(&link.sprint) {
+                record(&sprint);
+            }
+        }
+        by_id.into_values().collect()
+    }
+
+    fn day_of(raw: &str) -> Option<&str> {
+        let bytes = raw.as_bytes();
+        if bytes.len() < 10 {
+            return None;
+        }
+        let ok = bytes[0..4].iter().all(u8::is_ascii_digit)
+            && bytes[4] == b'-'
+            && bytes[5..7].iter().all(u8::is_ascii_digit)
+            && bytes[7] == b'-'
+            && bytes[8..10].iter().all(u8::is_ascii_digit);
+        ok.then(|| &raw[..10])
+    }
+
+    fn sprint_by_day<'a>(known: &'a [KnownSprint], pr_day: &str) -> Option<&'a KnownSprint> {
+        let day = Self::day_of(pr_day)?;
+        known
+            .iter()
+            .filter(|one| one.start.as_str() <= day && day <= one.end.as_str())
+            .max_by(|a, b| {
+                a.start
+                    .cmp(&b.start)
+                    .then_with(|| a.end.cmp(&b.end))
+                    .then_with(|| a.id.cmp(&b.id))
+            })
     }
 
     fn sprint_id(sprint: &Value) -> String {

@@ -33,6 +33,7 @@ pub enum TicketScope {
     Check,
     Print,
     Changes,
+    Sprints,
 }
 
 #[derive(Debug)]

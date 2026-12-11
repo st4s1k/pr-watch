@@ -1,11 +1,30 @@
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
+use prw_core::jira::ticket::{IssueType, Sprint, Ticket, TicketParent};
+use prw_core::ticketboard::{BatchItem, MockTicketBoard, TicketScope};
 use prw_store::claimed::Claims;
 use prw_store::store;
+use prw_types::ticketkey::TicketKey;
 use serde_json::json;
 
 use super::HistoryLink;
-use crate::prlinks::{Link, PrLinks};
+use crate::prlinks::{Link, PrLinks, NO_SPRINT};
+
+fn tk(key: &str) -> TicketKey {
+    key.parse().unwrap()
+}
+
+fn sprint(id: i64, name: &str, state: &str, start: &str, end: &str) -> Sprint {
+    Sprint {
+        id: Some(id),
+        name: name.into(),
+        state: state.into(),
+        start_date: Some(start.into()),
+        end_date: Some(end.into()),
+        complete_date: (state == "closed").then(|| end.into()),
+    }
+}
 
 #[test]
 fn every_found_pr_is_linked_from_the_search() {
@@ -30,7 +49,12 @@ fn every_found_pr_is_linked_from_the_search() {
         ]
     });
 
-    HistoryLink { conn: &conn }.run(&found).unwrap();
+    HistoryLink {
+        conn: &conn,
+        board: None,
+    }
+    .run(&found)
+    .unwrap();
 
     assert_eq!(
         PrLinks(&conn).all().unwrap(),
@@ -49,4 +73,161 @@ fn every_found_pr_is_linked_from_the_search() {
             },
         ]
     );
+}
+
+#[test]
+fn missing_tickets_are_fetched_in_one_batch_and_get_active_or_last_closed_sprint() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let active = sprint(
+        23,
+        "Sprint 23",
+        "active",
+        "2026-11-18T09:00:00Z",
+        "2026-12-01T17:00:00Z",
+    );
+    let closed_old = sprint(
+        21,
+        "Sprint 21",
+        "closed",
+        "2026-10-21T09:00:00Z",
+        "2026-11-03T17:00:00Z",
+    );
+    let closed_new = sprint(
+        22,
+        "Sprint 22",
+        "closed",
+        "2026-11-04T09:00:00Z",
+        "2026-11-17T17:00:00Z",
+    );
+    let found = json!({
+        "at": {"github.com": "2026-12-02T12:00:00Z"},
+        "prs": [
+            {"key": "acme/harbor#1", "host": "github.com", "title": "A", "ticket": "KIT-1"},
+            {"key": "acme/harbor#2", "host": "github.com", "title": "B", "ticket": "KIT-2"},
+            {"key": "acme/harbor#3", "host": "github.com", "title": "C", "ticket": "KIT-3"},
+        ]
+    });
+
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_tickets()
+        .times(1)
+        .withf(|keys, scope| {
+            *scope == TicketScope::Sprints && keys == [tk("KIT-1"), tk("KIT-2"), tk("KIT-3")]
+        })
+        .returning(move |_, _| {
+            let mut t1 = Ticket::stub(tk("KIT-1"));
+            t1.sprints = Some(vec![closed_new.clone(), active.clone()]);
+            let mut t2 = Ticket::stub(tk("KIT-2"));
+            t2.sprints = Some(vec![closed_old.clone(), closed_new.clone()]);
+            t2.issue_type = IssueType {
+                name: "Sub-task".into(),
+                subtask: true,
+            };
+            t2.parent = Some(TicketParent {
+                key: tk("KIT-10"),
+                summary: "Story".into(),
+            });
+            let mut t3 = Ticket::stub(tk("KIT-3"));
+            t3.sprints = Some(Vec::new());
+            vec![
+                BatchItem {
+                    key: tk("KIT-1"),
+                    result: Ok(Some(t1)),
+                },
+                BatchItem {
+                    key: tk("KIT-2"),
+                    result: Ok(Some(t2)),
+                },
+                BatchItem {
+                    key: tk("KIT-3"),
+                    result: Ok(Some(t3)),
+                },
+            ]
+        });
+
+    HistoryLink {
+        conn: &conn,
+        board: Some(&board),
+    }
+    .run(&found)
+    .unwrap();
+
+    let all = PrLinks(&conn).all().unwrap();
+    assert_eq!(all.len(), 3);
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&all[0].sprint).unwrap()["name"],
+        "Sprint 23"
+    );
+    assert_eq!(all[1].story, "KIT-10");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&all[1].sprint).unwrap()["name"],
+        "Sprint 22"
+    );
+    assert_eq!(all[2].sprint, NO_SPRINT);
+}
+
+#[test]
+fn missing_tickets_chunk_at_100_and_second_pass_makes_zero_calls() {
+    let conn = store::open(Path::new(":memory:")).unwrap();
+    let prs: Vec<serde_json::Value> = (1..=150)
+        .map(|n| {
+            json!({
+                "key": format!("acme/harbor#{n:03}"),
+                "host": "github.com",
+                "title": format!("PR {n}"),
+                "ticket": format!("KIT-{n}")
+            })
+        })
+        .collect();
+    let found = json!({"at": {"github.com": "2026-12-02T12:00:00Z"}, "prs": prs});
+
+    let sizes: Arc<Mutex<Vec<usize>>> = Arc::new(Mutex::new(Vec::new()));
+    let sizes_seen = Arc::clone(&sizes);
+    let closed = sprint(
+        22,
+        "Sprint 22",
+        "closed",
+        "2026-11-04T09:00:00Z",
+        "2026-11-17T17:00:00Z",
+    );
+
+    let mut board = MockTicketBoard::new();
+    board
+        .expect_read_tickets()
+        .times(2)
+        .withf(|_, scope| *scope == TicketScope::Sprints)
+        .returning(move |keys, _| {
+            sizes_seen.lock().unwrap().push(keys.len());
+            keys.iter()
+                .enumerate()
+                .map(|(i, key)| {
+                    let mut ticket = Ticket::stub(key.clone());
+                    ticket.sprints = Some(if i % 2 == 0 {
+                        vec![closed.clone()]
+                    } else {
+                        Vec::new()
+                    });
+                    BatchItem {
+                        key: key.clone(),
+                        result: Ok(Some(ticket)),
+                    }
+                })
+                .collect()
+        });
+
+    HistoryLink {
+        conn: &conn,
+        board: Some(&board),
+    }
+    .run(&found)
+    .unwrap();
+    HistoryLink {
+        conn: &conn,
+        board: Some(&board),
+    }
+    .run(&found)
+    .unwrap();
+
+    assert_eq!(*sizes.lock().unwrap(), vec![100, 50]);
 }

@@ -574,3 +574,73 @@ fn rest_board_search_text_keeps_quotes_and_backslashes_inside_one_phrase() {
     assert_eq!(asked["jql"], r#"text ~ "\"a\\\" OR key = \\\"X\\\\\"""#);
     assert_eq!(asked["maxResults"], 10);
 }
+
+#[test]
+fn rest_board_batches_sprints_in_hundreds_with_active_and_closed_sprints() {
+    let fields_resp = json!([{"id": "customfield_10020", "name": "Sprint"}]).to_string();
+    let issues: Vec<serde_json::Value> = (1..=150)
+        .map(|n| {
+            json!({
+                "key": format!("KIT-{n}"),
+                "fields": {
+                    "customfield_10020": [
+                        {
+                            "id": 21,
+                            "name": "Sprint 21",
+                            "state": "closed",
+                            "startDate": "2026-10-21T09:00:00.000Z",
+                            "endDate": "2026-11-03T09:00:00.000Z",
+                            "completeDate": "2026-11-03T17:00:00.000Z"
+                        },
+                        {
+                            "id": 22,
+                            "name": "Sprint 22",
+                            "state": "active",
+                            "startDate": "2026-11-04T09:00:00.000Z",
+                            "endDate": "2026-11-17T09:00:00.000Z"
+                        }
+                    ],
+                    "issuetype": {"subtask": true},
+                    "parent": {"key": "KIT-10", "fields": {"summary": "Parent story"}}
+                }
+            })
+        })
+        .collect();
+    let page = json!({"issues": issues}).to_string();
+    let fake = FakeJira::start(&[
+        ("GET /rest/api/3/field", &fields_resp),
+        ("POST /rest/api/3/search/jql", &page),
+    ]);
+    let board = RestBoard::with(&fake.url, "me@example.test", "secret");
+    let keys: Vec<TicketKey> = (1..=150).map(|n| tk(&format!("KIT-{n}"))).collect();
+
+    let batch = board.read_tickets(&keys, TicketScope::Sprints);
+    assert_eq!(batch.len(), 150);
+    let first = batch[0].result.as_ref().unwrap().as_ref().unwrap();
+    let sprints = first.sprints.as_ref().expect("sprints parsed");
+    assert_eq!(sprints.len(), 2);
+    assert_eq!(sprints[0].state, "closed");
+    assert_eq!(sprints[1].state, "active");
+    assert_eq!(first.parent.as_ref().unwrap().key, tk("KIT-10"));
+
+    let searches: Vec<_> = fake
+        .seen()
+        .into_iter()
+        .filter(|one| one.method == "POST" && one.path == "/rest/api/3/search/jql")
+        .collect();
+    assert_eq!(searches.len(), 2);
+    let first_body = body(&searches[0].body);
+    let second_body = body(&searches[1].body);
+    assert!(first_body["jql"]
+        .as_str()
+        .unwrap()
+        .starts_with("key in (KIT-1, KIT-2, "));
+    assert!(first_body["jql"].as_str().unwrap().ends_with("KIT-100)"));
+    assert!(second_body["jql"]
+        .as_str()
+        .unwrap()
+        .starts_with("key in (KIT-101, KIT-102, "));
+    assert!(second_body["jql"].as_str().unwrap().ends_with("KIT-150)"));
+    let asked_fields = first_body["fields"].as_array().unwrap();
+    assert!(asked_fields.iter().any(|f| f == "customfield_10020"));
+}

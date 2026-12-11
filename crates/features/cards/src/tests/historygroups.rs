@@ -148,3 +148,163 @@ fn a_pr_on_an_open_card_is_left_out() {
         "acme/harbor#214"
     );
 }
+
+#[test]
+fn pr_with_no_ticket_goes_into_the_sprint_holding_its_merge_day() {
+    let now = clock::parse("2026-12-02T12:00:00Z").unwrap();
+    let s22 = json!({
+        "id": 22,
+        "name": "Sprint 22",
+        "state": "closed",
+        "start": "2026-11-04T09:00:00Z",
+        "end": "2026-11-17T17:00:00Z"
+    });
+    let s23 = json!({
+        "id": 23,
+        "name": "Sprint 23",
+        "state": "active",
+        "start": "2026-11-18T09:00:00Z",
+        "end": "2026-12-01T17:00:00Z"
+    });
+    let found = json!({
+        "at": {"github.com": "2026-12-02T12:00:00Z"},
+        "prs": [
+            pr_entry("acme/harbor", 10, "Unticketed fix", "merged", "2026-11-12T14:00:00Z"),
+        ]
+    });
+    let links = vec![link_row("acme/harbor#10", "", "", &Value::Null)];
+    let read = json!({
+        "site": "https://jira.example",
+        "rows": [
+            {"key": "KIT-1", "title": "A", "url": "https://jira.example/browse/KIT-1", "subtask": false, "sprint": s23, "past": s22},
+        ]
+    });
+
+    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = grouped["sprints"].as_array().unwrap();
+    assert_eq!(sprints.len(), 1);
+    assert_eq!(sprints[0]["name"], "Sprint 22");
+    assert_eq!(sprints[0]["prs"][0]["key"], "acme/harbor#10");
+}
+
+#[test]
+fn ticket_with_no_sprint_uses_merge_day_and_touching_start_day_picks_later_sprint() {
+    let now = clock::parse("2026-12-02T12:00:00Z").unwrap();
+    let s22 = json!({
+        "id": 22,
+        "name": "Sprint 22",
+        "state": "closed",
+        "start": "2026-11-04T09:00:00Z",
+        "end": "2026-11-18T09:00:00Z"
+    });
+    let s23 = json!({
+        "id": 23,
+        "name": "Sprint 23",
+        "state": "active",
+        "start": "2026-11-18T10:00:00Z",
+        "end": "2026-12-01T17:00:00Z"
+    });
+    let found = json!({
+        "at": {"github.com": "2026-12-02T12:00:00Z"},
+        "prs": [
+            pr_entry("acme/harbor", 20, "Mid sprint", "merged", "2026-11-12T10:00:00Z"),
+            pr_entry("acme/harbor", 21, "Start day", "merged", "2026-11-18T08:00:00Z"),
+        ]
+    });
+    let links = vec![
+        link_row("acme/harbor#20", "KIT-200", "", &Value::Null),
+        Link {
+            pr: "acme/harbor#21".into(),
+            ticket: "KIT-201".into(),
+            story: String::new(),
+            sprint: "none".into(),
+        },
+    ];
+    let read = json!({
+        "site": "https://jira.example",
+        "rows": [
+            {"key": "KIT-1", "title": "A", "url": "https://jira.example/browse/KIT-1", "subtask": false, "sprint": s23, "past": s22},
+        ]
+    });
+
+    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = grouped["sprints"].as_array().unwrap();
+    assert_eq!(sprints.len(), 2);
+    assert_eq!(sprints[0]["name"], "Sprint 23");
+    assert_eq!(sprints[0]["tickets"][0]["key"], "KIT-201");
+    assert_eq!(sprints[1]["name"], "Sprint 22");
+    assert_eq!(sprints[1]["tickets"][0]["key"], "KIT-200");
+}
+
+#[test]
+fn merge_day_outside_every_sprint_stays_in_no_sprint() {
+    let now = clock::parse("2026-12-10T12:00:00Z").unwrap();
+    let s22 = json!({
+        "id": 22,
+        "name": "Sprint 22",
+        "state": "closed",
+        "start": "2026-11-04T09:00:00Z",
+        "end": "2026-11-17T17:00:00Z"
+    });
+    let found = json!({
+        "at": {"github.com": "2026-12-10T12:00:00Z"},
+        "prs": [
+            pr_entry("acme/harbor", 30, "Too early", "merged", "2026-10-15T10:00:00Z"),
+            pr_entry("acme/harbor", 31, "Too late", "merged", "2026-12-05T10:00:00Z"),
+        ]
+    });
+    let links = vec![
+        link_row("acme/harbor#30", "", "", &Value::Null),
+        link_row("acme/harbor#31", "", "", &Value::Null),
+    ];
+    let read = json!({
+        "site": "https://jira.example",
+        "rows": [
+            {"key": "KIT-1", "title": "A", "url": "https://jira.example/browse/KIT-1", "subtask": false, "past": s22},
+        ]
+    });
+
+    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = grouped["sprints"].as_array().unwrap();
+    assert_eq!(sprints.len(), 1);
+    assert_eq!(sprints[0]["name"], "No sprint");
+    assert_eq!(sprints[0]["count"], 2);
+}
+
+#[test]
+fn pr_with_a_ticket_sprint_keeps_it_even_when_merged_in_another_sprint() {
+    let now = clock::parse("2026-12-02T12:00:00Z").unwrap();
+    let s22 = json!({
+        "id": 22,
+        "name": "Sprint 22",
+        "state": "closed",
+        "start": "2026-11-04T09:00:00Z",
+        "end": "2026-11-17T17:00:00Z"
+    });
+    let s23 = json!({
+        "id": 23,
+        "name": "Sprint 23",
+        "state": "active",
+        "start": "2026-11-18T09:00:00Z",
+        "end": "2026-12-01T17:00:00Z"
+    });
+    let found = json!({
+        "at": {"github.com": "2026-12-02T12:00:00Z"},
+        "prs": [
+            pr_entry("acme/harbor", 40, "Late merge", "merged", "2026-11-19T10:00:00Z"),
+        ]
+    });
+    let links = vec![link_row("acme/harbor#40", "KIT-40", "", &s22)];
+    let read = json!({
+        "site": "https://jira.example",
+        "rows": [
+            {"key": "KIT-1", "title": "A", "url": "https://jira.example/browse/KIT-1", "subtask": false, "sprint": s23, "past": s22},
+        ]
+    });
+
+    let grouped = HistoryGroups::of(&found, &links, Some(&read), &HashSet::new(), now);
+    let sprints = grouped["sprints"].as_array().unwrap();
+    assert_eq!(sprints.len(), 1);
+    assert_eq!(sprints[0]["name"], "Sprint 22");
+    assert_eq!(sprints[0]["tickets"][0]["key"], "KIT-40");
+}

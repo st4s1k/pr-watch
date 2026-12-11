@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### History puts PRs left in No sprint into their sprint
+
+- **Changed** Merged and closed PRs that sat in No sprint now show in their sprint fold in History.
+- **Changed** PR Watch reads missing ticket sprints from Jira once, in batches of 100, and keeps them.
+- **Changed** A PR with no ticket or sprint lands in the sprint that covers its merge day.
+
 ### Faster ticket reads without stalling database writes
 
 - **Fixed** Opening or refreshing My tickets no longer blocks other database writes while waiting on Jira.

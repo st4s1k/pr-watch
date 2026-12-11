@@ -240,7 +240,8 @@ impl CardRoutes {
             _ => prw_cards::historyfind::HistoryFind::kept(conn),
         };
         if open {
-            prw_cards::historylink::HistoryLink { conn }.run(&found)?;
+            let board = parts.board().signed_in().then(|| parts.board());
+            prw_cards::historylink::HistoryLink { conn, board }.run(&found)?;
         }
         let links = prw_cards::prlinks::PrLinks(conn).all()?;
         let read = prw_store::claimed::Claims(conn).read();

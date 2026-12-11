@@ -67,20 +67,27 @@ pub(crate) fn in_lane(path: &str, id: &str) -> bool {
         .is_some_and(|r| r.starts_with('/'))
 }
 
+fn has_ref(repo: &Path, full_ref: &str) -> bool {
+    let Some(dir) = common_dir(repo) else {
+        return false;
+    };
+    if dir.join(full_ref).is_file() {
+        return true;
+    }
+    let needle = format!(" {full_ref}");
+    std::fs::read_to_string(dir.join("packed-refs"))
+        .is_ok_and(|text| text.lines().any(|line| line.ends_with(&needle)))
+}
+
 pub fn queue_commits(kept: &mut Kept, repo: &Path) -> Result<Vec<Commit>, Error> {
-    let log = kept_git(
-        kept,
-        repo,
-        QUEUE,
-        &[
-            "log",
-            "queue",
-            "origin/queue",
-            "--name-only",
-            "--format=%x00%H%x09%cI%x09%s",
-        ],
-        "git log of the queue branch",
-    )?;
+    let mut args = vec!["log", "queue"];
+    if has_ref(repo, "refs/remotes/queue/queue") {
+        args.push("queue/queue");
+    } else if has_ref(repo, "refs/remotes/origin/queue") {
+        args.push("origin/queue");
+    }
+    args.extend(["--name-only", "--format=%x00%H%x09%cI%x09%s"]);
+    let log = kept_git(kept, repo, QUEUE, &args, "git log of the queue branch")?;
     let mut out = vec![];
     for record in log.split('\0').skip(1) {
         let mut lines = record.lines();
@@ -236,6 +243,7 @@ fn common_dir(repo: &Path) -> Option<PathBuf> {
 
 pub(crate) const QUEUE: &[&str] = &[
     "refs/heads/queue",
+    "refs/remotes/queue/queue",
     "refs/remotes/origin/queue",
     "packed-refs",
 ];

@@ -539,3 +539,25 @@ fn many_done_titles_are_matched_through_one_map_per_read() {
     assert_eq!(app.unwrap().len(), 120);
     assert!(calls < 1_000, "{calls} calls of plain");
 }
+
+#[test]
+fn reads_queue_commits_from_private_queue_remote_without_origin_queue() {
+    let r = Repo::new("queue-remote");
+    let a7 = r.a[..7].to_string();
+    r.done("app", "older", "Older item", &r.a, 10 * DAY);
+    r.done("app", "from-queue", "From queue", &r.a, 10 * DAY - 5);
+    git(
+        &r.dir,
+        &ago(0),
+        &["update-ref", "-d", "refs/remotes/origin/queue"],
+    );
+    git(
+        &r.dir,
+        &ago(0),
+        &["update-ref", "refs/remotes/queue/queue", "refs/heads/queue"],
+    );
+    git(&r.dir, &ago(0), &["reset", "--hard", "HEAD~1"]);
+    let rows = r.rows("queue");
+    assert_eq!(titles(&rows), ["From queue", "Older item"]);
+    assert_eq!(rows[0].sha, a7);
+}

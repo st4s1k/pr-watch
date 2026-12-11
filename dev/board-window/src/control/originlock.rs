@@ -68,8 +68,9 @@ impl Origin {
     }
 
     pub fn read(&self) -> Seen {
+        let remote = self.q.branch.queue_remote();
         let git = |args: &[&str]| self.q.branch.run(&self.q.branch.repo, args, "");
-        let ls = git(&["ls-remote", "origin", REF]);
+        let ls = git(&["ls-remote", remote, REF]);
         if !ls.ok() {
             return Seen::Unreached;
         }
@@ -82,7 +83,7 @@ impl Origin {
                 "--quiet",
                 "--no-tags",
                 "--no-write-fetch-head",
-                "origin",
+                remote,
                 REF,
             ]);
         }
@@ -121,6 +122,7 @@ impl Origin {
             .stdout
             .trim()
             .to_string();
+        let remote = b.queue_remote();
         !tree.is_empty()
             && !commit.is_empty()
             && b.run(
@@ -129,7 +131,7 @@ impl Origin {
                     "push",
                     "--quiet",
                     &format!("--force-with-lease={REF}:{old}"),
-                    "origin",
+                    remote,
                     &format!("{commit}:{REF}"),
                 ],
                 "",
@@ -222,13 +224,14 @@ impl Origin {
     pub fn let_go(&self) {
         if let Seen::Lock { sha, host, .. } = self.read() {
             if host == self.host {
+                let remote = self.q.branch.queue_remote();
                 self.q.branch.run(
                     &self.q.branch.repo,
                     &[
                         "push",
                         "--quiet",
                         &format!("--force-with-lease={REF}:{sha}"),
-                        "origin",
+                        remote,
                         &format!(":{REF}"),
                     ],
                     "",

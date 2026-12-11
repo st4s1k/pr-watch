@@ -716,9 +716,11 @@ impl<'a> Start<'a> {
     }
 
     pub fn next(&self, ctx: &mut Ctx) -> Result<(), Failure> {
+        let rules = Rules::read(self.state_dir);
+        let round_holds = self.round_holds_if_due(ctx, &rules)?;
         let span = tracing::info_span!(target: "spans", "queue.step", ok = tracing::field::Empty)
             .entered();
-        let planned = self.plan(ctx);
+        let planned = self.plan_with(ctx, &rules, round_holds);
         span.record("ok", planned.is_ok());
         drop(span);
         let (mut free, due) = planned?;
@@ -728,11 +730,38 @@ impl<'a> Start<'a> {
         Ok(())
     }
 
+    fn round_holds_if_due(
+        &self,
+        ctx: &mut Ctx,
+        rules: &Rules,
+    ) -> Result<Option<RoundHolds>, Failure> {
+        let queued = ReviewPass::keys_in(ctx, "queued")?;
+        let any_eligible = Entry::all(ctx.conn)?.into_iter().any(|(key, entry)| {
+            queued.contains(&key) && (rules.background || entry.asked.is_some())
+        });
+        if any_eligible {
+            Ok(Some(RoundHolds::of(self, ctx, rules)?))
+        } else {
+            Ok(None)
+        }
+    }
+
+    #[cfg(test)]
     fn plan(
         &self,
         ctx: &mut Ctx,
     ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
         let rules = Rules::read(self.state_dir);
+        let round_holds = self.round_holds_if_due(ctx, &rules)?;
+        self.plan_with(ctx, &rules, round_holds)
+    }
+
+    fn plan_with(
+        &self,
+        ctx: &mut Ctx,
+        rules: &Rules,
+        mut round_holds: Option<RoundHolds>,
+    ) -> Result<(std::collections::HashMap<&'static str, usize>, Vec<Due>), Failure> {
         let close = self.close();
         let working = close.workers(ctx)?;
         let mut free = std::collections::HashMap::new();
@@ -759,7 +788,6 @@ impl<'a> Start<'a> {
             .filter(|(key, _)| queued.contains(key))
             .collect();
         let mut due = Vec::new();
-        let mut round_holds: Option<RoundHolds> = None;
         for key in Entry::in_order(entries.clone(), ctx.now, rules.max_wait) {
             let Some((_, entry)) = entries.iter().find(|(name, _)| *name == key) else {
                 continue;
@@ -768,10 +796,10 @@ impl<'a> Start<'a> {
                 continue;
             }
             let holds = if let Some(cached) = &round_holds {
-                cached.for_entry(&rules, entry)
+                cached.for_entry(rules, entry)
             } else {
-                let cached = RoundHolds::of(self, ctx, &rules)?;
-                let holds = cached.for_entry(&rules, entry);
+                let cached = RoundHolds::of(self, ctx, rules)?;
+                let holds = cached.for_entry(rules, entry);
                 round_holds = Some(cached);
                 holds
             };

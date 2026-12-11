@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A queue step no longer counts usage and login checks
+
+- **Fixed** A queue step no longer reports a slow warning when reading plan usage or checking CLI login takes over 5 s.
+  Those external checks now run before the `queue.step` span starts.
+
 ### Fix sessions read the shared rules and review sessions read prw-tests
 
 - **Fixed** Fix sessions now read `prw-pr-implement/references/rules.md` without guard refusals, and review sessions can now read `prw-tests`.

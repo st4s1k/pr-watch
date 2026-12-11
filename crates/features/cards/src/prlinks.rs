@@ -1,6 +1,9 @@
+use prw_core::jira::ticket::Sprint;
 use prw_store::store::{params, AsRx, Db};
 use prw_types::failure::Failure;
-use serde_json::Value;
+use serde_json::{json, Value};
+
+pub const NO_SPRINT: &str = "none";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Link {
@@ -21,6 +24,37 @@ impl SprintPick {
         } else {
             None
         }
+    }
+
+    pub fn from_sprints(sprints: &[Sprint]) -> Option<Value> {
+        let mut active: Vec<&Sprint> = sprints.iter().filter(|one| one.state == "active").collect();
+        active.sort_by_key(|one| one.end_date.as_deref().unwrap_or("9999").to_string());
+        if let Some(first) = active.first() {
+            return Some(Self::shaped(first, "active"));
+        }
+        sprints
+            .iter()
+            .filter(|one| one.state == "closed")
+            .map(|one| Self::shaped(one, "closed"))
+            .max_by_key(|one| one["end"].as_str().unwrap_or("").to_string())
+    }
+
+    fn shaped(sprint: &Sprint, state: &str) -> Value {
+        let end = if state == "closed" {
+            sprint
+                .complete_date
+                .as_deref()
+                .or(sprint.end_date.as_deref())
+        } else {
+            sprint.end_date.as_deref()
+        };
+        json!({
+            "id": sprint.id,
+            "name": sprint.name,
+            "state": state,
+            "start": sprint.start_date,
+            "end": end,
+        })
     }
 }
 

@@ -221,13 +221,14 @@ impl RestBoard {
         &self,
         chunk: &[TicketKey],
         scope: TicketScope,
+        sprint_field: Option<&str>,
         answer: Result<Value, Fail>,
     ) -> Vec<BatchItem<Ticket>> {
         match answer {
             Ok(page) => {
                 let mut by_key: HashMap<TicketKey, Result<Ticket, Fail>> = HashMap::new();
                 for raw in page["issues"].as_array().into_iter().flatten() {
-                    match Ticket::from_rest(raw, None, &[], false) {
+                    match Ticket::from_rest(raw, sprint_field, &[], false) {
                         Ok(ticket) => {
                             by_key.insert(ticket.key.clone(), Ok(ticket));
                         }
@@ -261,7 +262,7 @@ impl RestBoard {
             "fields": PRINT_FIELDS,
             "maxResults": 100
         });
-        self.batch_answer(chunk, TicketScope::Print, jira.search(&body))
+        self.batch_answer(chunk, TicketScope::Print, None, jira.search(&body))
     }
 
     fn changes_batch(&self, jira: &Jira, chunk: &[TicketKey]) -> Vec<BatchItem<Ticket>> {
@@ -271,7 +272,29 @@ impl RestBoard {
             jql.join(","),
             chunk.len()
         );
-        self.batch_answer(chunk, TicketScope::Changes, jira.get(&path))
+        self.batch_answer(chunk, TicketScope::Changes, None, jira.get(&path))
+    }
+
+    fn sprints_batch(
+        &self,
+        jira: &Jira,
+        ids: &FieldIds,
+        chunk: &[TicketKey],
+    ) -> Vec<BatchItem<Ticket>> {
+        let joined: Vec<&str> = chunk.iter().map(TicketKey::as_str).collect();
+        let mut fields: Vec<String> = vec!["parent".into(), "issuetype".into()];
+        fields.extend(ids.sprint.clone());
+        let body = json!({
+            "jql": format!("key in ({})", joined.join(", ")),
+            "fields": fields,
+            "maxResults": 100
+        });
+        self.batch_answer(
+            chunk,
+            TicketScope::Sprints,
+            ids.sprint.as_deref(),
+            jira.search(&body),
+        )
     }
 }
 
@@ -431,6 +454,17 @@ impl TicketBoard for RestBoard {
                 None,
                 false,
             ),
+            TicketScope::Sprints => {
+                let ids = self.field_ids(&jira);
+                let path = match &ids.sprint {
+                    Some(field) => {
+                        format!("/rest/api/3/issue/{key}?fields={field},parent,issuetype")
+                    }
+                    None => format!("/rest/api/3/issue/{key}?fields=parent,issuetype"),
+                };
+                let raw = jira.get(&path)?;
+                return Ticket::from_rest_for(key, &raw, ids.sprint.as_deref(), &[], false);
+            }
         };
         let raw = jira.get(&path)?;
         Ticket::from_rest_for(key, &raw, sprint_field, &[], keep_raw)
@@ -457,6 +491,16 @@ impl TicketBoard for RestBoard {
                 };
                 keys.chunks(CHUNK)
                     .flat_map(|chunk| self.changes_batch(&jira, chunk))
+                    .collect()
+            }
+            TicketScope::Sprints => {
+                let jira = match self.jira() {
+                    Ok(jira) => jira,
+                    Err(fail) => return BatchItem::all_failed(keys, &fail),
+                };
+                let ids = self.field_ids(&jira);
+                keys.chunks(CHUNK)
+                    .flat_map(|chunk| self.sprints_batch(&jira, &ids, chunk))
                     .collect()
             }
             TicketScope::Full

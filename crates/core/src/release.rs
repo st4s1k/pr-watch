@@ -10,10 +10,20 @@ impl Release {
             return Ok(PathBuf::from(dir));
         }
         let exe = std::env::current_exe().map_err(ReleaseError::OwnPlace)?;
-        exe.ancestors()
-            .find(|folder| Release::skills_in(folder).is_dir())
-            .map(Path::to_path_buf)
-            .ok_or(ReleaseError::NotFound)
+        Release::folder_from(&exe)
+    }
+
+    pub fn folder_from(start: &Path) -> Result<PathBuf, ReleaseError> {
+        for dir in start.ancestors() {
+            let bundled = dir.join("Resources/pr-watch");
+            if Release::skills_in(&bundled).is_dir() {
+                return Ok(bundled);
+            }
+            if Release::skills_in(dir).is_dir() {
+                return Ok(dir.to_path_buf());
+            }
+        }
+        Err(ReleaseError::NotFound)
     }
 
     pub fn skills_in(release: &Path) -> PathBuf {
@@ -25,3 +35,7 @@ impl Release {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "tests/release.rs"]
+mod tests;

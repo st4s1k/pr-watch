@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fix sessions read the shared rules and review sessions read prw-tests
+
+- **Fixed** Fix sessions now read `prw-pr-implement/references/rules.md` without guard refusals, and review sessions can now read `prw-tests`.
+
 ### Removed unused dependencies from `prw-app`
 
 - **Changed** Nothing changes for you. Removed four unused dependencies from `prw-app` (`arc-swap`, `prw-install`,

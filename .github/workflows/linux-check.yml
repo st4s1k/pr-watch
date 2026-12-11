@@ -20,10 +20,11 @@ jobs:
       - name: Deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev lld zsh rsync lsof procps
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld zsh rsync lsof procps
           sudo mkdir -p /opt/claude-stub/bin
           printf '#!/bin/sh\nexit 0\n' | sudo tee /opt/claude-stub/bin/claude > /dev/null
-          sudo chmod +x /opt/claude-stub/bin/claude
+          printf '#!/bin/sh\necho "stub"\nexit 0\n' | sudo tee /opt/claude-stub/bin/agy > /dev/null
+          sudo chmod +x /opt/claude-stub/bin/claude /opt/claude-stub/bin/agy
           echo "/opt/claude-stub/bin" >> "$GITHUB_PATH"
           git config --global init.defaultBranch main
           git config --global user.name linux-check

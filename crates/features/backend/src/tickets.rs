@@ -29,26 +29,42 @@ impl TicketRoutes {
 
     pub fn tab_read(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
         let at_once = request["now"] == true;
-        let state_dir = runtime.state_dir.clone();
-        let parts = Arc::clone(&runtime.parts);
-        let _ = runtime.write_blocking(move |conn| {
+        let now = clock::now();
+        let kept = runtime
+            .reader()
+            .map(|conn| prw_tickets::Check::read_kept(&conn))
+            .unwrap_or_default();
+        if at_once || !prw_tickets::Check::is_young(&kept, now) {
             let check = prw_tickets::Check {
-                state_dir: &state_dir,
-                sessions: parts.sessions(),
-                programs: parts.programs(),
-                claude: parts.claude(),
-                notifier: parts.notifier(),
+                state_dir: &runtime.state_dir,
+                sessions: runtime.parts.sessions(),
+                programs: runtime.parts.programs(),
+                claude: runtime.parts.claude(),
+                notifier: runtime.parts.notifier(),
                 git: None,
                 branches: None,
                 reads: None,
-                now: clock::now(),
+                now,
             };
-            if at_once {
-                check.read_now(conn, parts.board());
-            } else {
-                check.opened(conn, parts.board());
+            if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
+                let state_dir = runtime.state_dir.clone();
+                let parts = Arc::clone(&runtime.parts);
+                let _ = runtime.write_blocking(move |conn| {
+                    let check = prw_tickets::Check {
+                        state_dir: &state_dir,
+                        sessions: parts.sessions(),
+                        programs: parts.programs(),
+                        claude: parts.claude(),
+                        notifier: parts.notifier(),
+                        git: None,
+                        branches: None,
+                        reads: None,
+                        now,
+                    };
+                    check.apply_fetched(conn, fetched);
+                });
             }
-        });
+        }
         Self::tab(&runtime.state_dir, &*runtime.parts)
     }
 

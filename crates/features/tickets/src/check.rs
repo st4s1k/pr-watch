@@ -49,6 +49,18 @@ use crate::triage::Triage;
 
 const SOURCE: &str = "tickets";
 
+#[derive(Default)]
+pub struct Kept {
+    tickets: Value,
+    statuses: Value,
+}
+
+pub struct Fetched {
+    statuses: Option<Value>,
+    result: Result<Value, Fail>,
+    began: Instant,
+}
+
 pub struct Check<'a> {
     pub state_dir: &'a StateDir,
     pub sessions: &'a dyn Sessions,
@@ -272,33 +284,63 @@ impl Check<'_> {
         lines
     }
 
-    pub fn opened(&self, conn: &mut Db, board: &dyn TicketBoard) {
-        let now = self.now;
-        let kept = Read::kept(conn);
-        let young = kept["at"]
+    pub fn read_kept(conn: &Db) -> Kept {
+        Kept {
+            tickets: Read::kept(conn),
+            statuses: Testing::kept(conn),
+        }
+    }
+
+    pub fn is_young(kept: &Kept, now: i64) -> bool {
+        kept.tickets["at"]
             .as_str()
             .and_then(clock::parse)
             .is_some_and(|at| now - at < 60)
-            && kept["failedAt"].is_null();
-        if !young {
-            self.read_now(conn, board);
+            && kept.tickets["failedAt"].is_null()
+    }
+
+    pub fn fetch_now(&self, kept: &Kept, board: &dyn TicketBoard) -> Option<Fetched> {
+        let began = clock::begin();
+        if board.check_login().is_err() {
+            return None;
+        }
+        let (testing, statuses) = Testing::fetch(self.state_dir, &kept.statuses, board, self.now);
+        let result = Read::fetch(board, &kept.tickets, self.now, &testing);
+        Some(Fetched {
+            statuses,
+            result,
+            began,
+        })
+    }
+
+    pub fn apply_fetched(&self, conn: &mut Db, fetched: Fetched) {
+        if let Some(put) = fetched.statuses {
+            Testing::keep(conn, &put);
+        }
+        match fetched.result {
+            Ok(data) => {
+                Read::keep(conn, &data);
+                Others::close_done(self.state_dir, conn, &data);
+            }
+            Err(fail) => {
+                self.failed_read(conn, &fail, fetched.began);
+            }
+        }
+    }
+
+    pub fn opened(&self, conn: &mut Db, board: &dyn TicketBoard) {
+        let kept = Self::read_kept(conn);
+        if !Self::is_young(&kept, self.now) {
+            if let Some(fetched) = self.fetch_now(&kept, board) {
+                self.apply_fetched(conn, fetched);
+            }
         }
     }
 
     pub fn read_now(&self, conn: &mut Db, board: &dyn TicketBoard) {
-        let Self { state_dir, now, .. } = *self;
-        let began = clock::begin();
-        if board.check_login().is_ok() {
-            let testing = Testing::read(state_dir, conn, board);
-            match Read::fetch(board, &Read::kept(conn), now, &testing) {
-                Ok(data) => {
-                    Read::keep(conn, &data);
-                    Others::close_done(state_dir, conn, &data);
-                }
-                Err(fail) => {
-                    self.failed_read(conn, &fail, began);
-                }
-            }
+        let kept = Self::read_kept(conn);
+        if let Some(fetched) = self.fetch_now(&kept, board) {
+            self.apply_fetched(conn, fetched);
         }
     }
 }

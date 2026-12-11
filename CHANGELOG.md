@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster ticket reads without stalling database writes
+
+- **Fixed** Opening or refreshing My tickets no longer blocks other database writes while waiting on Jira.
+  Jira requests now run before taking the database writer, so check rounds do not stall behind them.
+
 ### Claude usage line in the bottom status bar
 
 - **Added** In the developer edition, the bottom status bar shows your Claude usage line (`fable`, `week`, and time left). It appears only when the Claude subscription is in use and the plan's usage read is on.

@@ -87,7 +87,7 @@ fn a_ticket_with_two_prs_holds_the_ticket_each_prs_checks_the_state_word_the_fol
         "{text}"
     );
     assert!(
-        text.contains("Jira API-5110\nSBK-5110 · Retry uploads"),
+        text.contains("Jira API-5110\nAPI-5110 · Retry uploads"),
         "{text}"
     );
     assert_eq!(
@@ -185,7 +185,7 @@ fn a_pr_target_reads_its_own_card_and_that_cards_ticket() {
         .times(1)
         .returning(|_| Ok("orders #186 · Retry\n".into()));
     let text = CardText::of(&parts).text("orders#186", NOW).unwrap();
-    assert!(text.contains("Jira API-5380\nSBK-5380 · Retry"), "{text}");
+    assert!(text.contains("Jira API-5380\nAPI-5380 · Retry"), "{text}");
     assert!(!text.contains("orders#187"), "{text}");
     assert!(text.contains("No session on this card yet"), "{text}");
 }
@@ -319,7 +319,7 @@ fn a_part_that_fails_says_not_read_and_the_rest_stays() {
     let text = CardText::of(&parts).text("API-5110", NOW).unwrap();
     assert!(text.contains("not read: gh is not signed in"), "{text}");
     assert!(
-        text.contains("Jira API-5110\nSBK-5110 · Retry uploads"),
+        text.contains("Jira API-5110\nAPI-5110 · Retry uploads"),
         "{text}"
     );
     assert!(text.contains("Sessions"), "{text}");

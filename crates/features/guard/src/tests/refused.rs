@@ -421,6 +421,17 @@ fn a_refused_python3_in_a_review_session_logs_as_info() {
 }
 
 #[test]
+fn a_refused_dotnet_in_a_review_session_logs_as_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let run = bash(&s, &review, &folder, "dotnet --version");
+    assert!(refused(&run), "{}", run.err);
+    let hint = nothing_to_add(&s, "dotnet --version");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
 fn a_refused_docker_ps_in_a_build_session_is_info_with_the_same_line() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);

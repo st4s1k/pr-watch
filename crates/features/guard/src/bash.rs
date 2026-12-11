@@ -115,6 +115,7 @@ impl BashCall<'_> {
                     Err(Error::KeptOff(self.not_yours(name)))
                 }
             }
+            "dotnet" if !limits.spec.builds => Err(Error::KeptOff(self.not_yours(name))),
             "rm" if limits.spec.builds => build.rm().map(|()| Pass::Plain),
             "rm" if limits.kind == Kind::Plan => build.plan_rm().map(|()| Pass::Plain),
             "bash" => reading("bash", args).syntax().map(|()| Pass::Plain),

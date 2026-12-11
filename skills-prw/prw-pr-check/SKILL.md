@@ -16,8 +16,8 @@ other check, no other PR. Below, `$REPO` and `$PR` are the repo name and the PR 
 
 ## The job
 
-1. Read why it fails: `gh run view <run> --log-failed` (the run id is in the check's Details link in the prompt), and
-   `gh pr checks $PR` for the rest. If the prompt has the failing-check pass's reading, start from it, but check it.
+1. Read why it fails: `ticket-workflow read run-log $REPO <run> <scratchpad>/<run>.log` (the run id is in the check's Details link in the prompt), and
+   `ticket-workflow read checks $REPO $PR` for the rest. If the prompt has the failing-check pass's reading, start from it, but check it.
 2. A red required check is yours to fix, whoever broke it: the PR's code, main's, a flaky test. Find the cause by the
    `diagnose` skill and make the smallest fix, with a test by the `tests` skill when the fix
    is code.
@@ -36,8 +36,8 @@ do not guess: run `ticket-workflow check-call $REPO $PR "<why, in a sentence or 
 
 ## Never
 
-A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git checkout` of another branch; `gh run rerun`
+A `git commit`, `git push`, `git rebase`, `git merge`, `git reset` or `git checkout` of another branch; rerunning a job
 (PR Watch ran it already); a PR comment; a Jira write. Your list is fixed at your start: reads, git's reads, `git add`,
-`git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), `gh pr view`, `gh pr checks` and `gh run view`, the repo's build and test commands, `ticket-workflow` with
+`git rm`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder), `ticket-workflow read pr`, `ticket-workflow read checks`, `ticket-workflow read runs` and `ticket-workflow read run-log`, the repo's build and test commands, `ticket-workflow` with
 `check-staged` and `check-call` only. What is not on it is refused, and nobody is there to answer.
 Never end a turn to wait for PR Watch: say your result with your `ticket-workflow` word and end the turn.

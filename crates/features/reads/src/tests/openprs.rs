@@ -25,12 +25,14 @@ fn each_open_pr_is_one_line_with_its_repo_number_title_author_and_branch() {
                 title: "Add a door".into(),
                 by: "ann".into(),
                 head: "API-1-door".into(),
+                ..OpenPr::default()
             },
             OpenPr {
                 number: PrNumber::new(9),
                 title: "Fix a bug".into(),
                 by: "bob".into(),
                 head: "fix".into(),
+                ..OpenPr::default()
             },
         ])
     });
@@ -38,11 +40,35 @@ fn each_open_pr_is_one_line_with_its_repo_number_title_author_and_branch() {
     let text = OpenPrs {
         branches: &branches,
     }
-    .text(&[orders()])
+    .text_for(&[orders()], None, None)
     .expect("the list");
 
     assert_eq!(
         text,
         "orders #7 · Add a door · ann · API-1-door\norders #9 · Fix a bug · bob · fix\n"
     );
+}
+
+#[test]
+fn search_prs_uses_state_and_search_and_formats_base_and_state() {
+    let mut branches = MockGitHost::new();
+    branches
+        .expect_search_prs()
+        .withf(|_, state, search| state == "merged" && search.as_deref() == Some("PRJ-1"))
+        .returning(|_, _, _| {
+            Ok(vec![OpenPr {
+                number: PrNumber::new(12),
+                title: "Part".into(),
+                by: "ann".into(),
+                head: "PRJ-1".into(),
+                base: "release".into(),
+                state: "MERGED".into(),
+            }])
+        });
+    let text = OpenPrs {
+        branches: &branches,
+    }
+    .text_for(&[orders()], Some("merged"), Some("PRJ-1"))
+    .expect("the list");
+    assert_eq!(text, "orders #12 · Part · ann · PRJ-1 → release · MERGED\n");
 }

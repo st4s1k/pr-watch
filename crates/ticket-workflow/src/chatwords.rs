@@ -19,14 +19,25 @@ use prw_cli::help::KIND_VAR;
 
 const REFS_FORMS: &str = REFS_USAGE.split_at("usage: {bin} read ".len()).1;
 
-const READS: [(&str, &str); 13] = [
+const READS: [(&str, &str); 18] = [
     ("list", "list"),
     ("/api/", "<address>"),
+    ("repo", "repo [<name>]"),
     (
         "pr",
-        "pr <repo> <n> [diff <from-line> | range <old> <new> | file <path> | grep <pattern>]",
+        "pr <repo> <n> [diff [<from-line>] | range <old> <new> | file <path> | grep <pattern>]",
     ),
-    ("prs", "prs [all|<repo>]"),
+    (
+        "prs",
+        "prs [all|<repo>] [--state open|merged|all] [--search <q>]",
+    ),
+    ("checks", "checks <repo> <n> [--required] [--watch]"),
+    (
+        "runs",
+        "runs <repo> [<run-id> [--attempt <n>] | [--branch <b>] [--workflow <w>] [--head <sha>]]",
+    ),
+    ("run-log", "run-log <repo> <run-id> <file>"),
+    ("comments", "comments <repo> [<n> | --page <p>]"),
     ("ticket", "ticket <KEY>"),
     ("board", "board [open|<words>]"),
     ("log", "log <repo> [<path>]"),
@@ -201,13 +212,19 @@ impl ChatWords<'_> {
                 &CardSources::of(state_dir, adapters).with_registry(self.app.registry()),
             )
             .text(target, clock::now()),
-            Read::Pr { .. }
+            Read::Repo(_)
+            | Read::Pr { .. }
             | Read::PrDiff { .. }
             | Read::PrRange { .. }
             | Read::PrFile { .. }
             | Read::PrSave { .. }
             | Read::PrGrep { .. }
-            | Read::Prs(_)
+            | Read::Checks { .. }
+            | Read::Runs { .. }
+            | Read::RunJobs { .. }
+            | Read::RunLog { .. }
+            | Read::Prs { .. }
+            | Read::Comments { .. }
             | Read::Log { .. }
             | Read::Code { .. }
             | Read::CodeShow { .. }

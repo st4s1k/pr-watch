@@ -48,12 +48,11 @@ A finding may be posted only after a pass whose sole job is to **disprove** it:
 - "this test cannot fail" → name the production line you could delete with the test still green;
   if it is the claim that matters, mutate and run once, and keep the test runner's line
 - "this PR broke a test it does not touch" → **check the job attempts before blaming the PR.** A run
-  whose conclusion is `success` can still contain a failed first attempt, and `gh pr checks` shows
-  whichever it likes. Get the job's own run and compare attempts (`$JOB` = the failing job's name):
+  whose conclusion is `success` can still contain a failed first attempt, and `pr-watch read checks` shows
+  whichever it likes. Find the run for the head and compare attempts:
   ```bash
-  gh api "repos/$REPO/actions/jobs/$JOB_ID" --jq '.run_id'
-  gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '.run_attempt'
-  gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/<attempt>/jobs" --jq '.jobs[] | [.name, .conclusion]'
+  pr-watch read runs <repo> --head <head>
+  pr-watch read runs <repo> <run-id> --attempt <attempt>
   ```
   One call for each attempt.
   Same commit, same base, red then green = a flaky test, and the PR is innocent. Real case: a red
@@ -78,7 +77,7 @@ Then search the repo's own history. "The ticket says X, the code does Y" is the 
 finding that has usually already been argued out and settled the other way:
 
 ```bash
-gh api "repos/$REPO/pulls/comments?per_page=100&sort=created&direction=desc&page=1" --jq '.[] | [.html_url, .body[0:300]]'
+pr-watch read comments <repo> --page 1
 ```
 
 Page by page, then `grep` the names, flags and rules you are about to flag in what you read.

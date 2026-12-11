@@ -7,10 +7,10 @@ Read before step 1 of SKILL.md.
 *Check that the PR may be reviewed at all before reading its diff.*
 
 ```bash
-gh pr view "$PR" --json number,state,mergedAt,isDraft,author,headRefOid --jq '"PR \(.number) \(.state) merged=\(.mergedAt) draft=\(.isDraft) author=\(.author.login) head=\(.headRefOid[0:8])"'
+pr-watch read pr <repo> <pr>
 ```
 
-**Author.** `$ME` (the reviewer) → stop. The reviewer reviews their own work; `gh` runs from their
+**Author.** `$ME` (the reviewer) → stop. The reviewer reviews their own work; PR Watch posts from their
 account, so anything posted there reads as them leaving notes for themselves. Their corrections go in the PR
 **description**; measurements go in one "Measurements" comment
 naming the commit. Replying inside a thread someone else opened is fine.
@@ -45,7 +45,7 @@ same run **without stopping to ask** between them, and report once at the end. W
 was the wrong reading. Stop only when the ask names a single PR.
 
 ```bash
-gh pr list --state open --limit 500 --json number,title,author,additions,deletions,changedFiles,baseRefName --jq 'map(select(.author.login != "<me>")) | sort_by(.additions + .deletions) | .[] | "\(.additions + .deletions)\t\(.changedFiles) files\tPR \(.number)\t\(.author.login)\t->\(.baseRefName)\t\(.title)"'
+pr-watch read prs <repo>
 ```
 
 Smallest first is what gets the most PRs reviewed before usage runs out. Two overrides: **a stack's
@@ -104,7 +104,7 @@ repos and the ticket.
 <!-- one plain command per Bash call -->
 ```bash
 pr-watch review start-pass <repo> <pr>
-gh pr view <pr> -R <owner/repo> --json state -q .state
+pr-watch read pr <repo> <pr>
 pr-watch read refs sync
 pr-watch jira fetch <ticket-key>
 ```
@@ -113,18 +113,18 @@ Reading and finding (§3, §4): the diff and its `@@` anchors, the repo's histor
 a job's attempts; then the findings, a JSON file you wrote (`{"body": "", "comments": [...]}`); then main and the
 checks (only to read why one is red; never to wait for one). A job's log too big to print: save it with `pr-watch read job`,
 then read parts with `sed -n`. A picture the PR adds (a screenshot): save it with `pr-watch read save`, then read the
-file; `curl` and `gh api --output` are refused.
+file; `curl` is refused.
 <!-- one plain command per Bash call -->
 ```bash
 pr-watch read job <repo> <job-id> <scratchpad>/<job-id>.log
 pr-watch read save <repo> <pr> <path> <scratchpad>/<name>.png
 git diff origin/main...origin/<branch> -- <path>
-gh api "repos/<owner/repo>/pulls/comments?per_page=100&sort=created&direction=desc&page=1" --jq '.[] | [.html_url, .body[0:300]]'
-gh api repos/<owner/repo>/actions/runs/<run-id>/attempts/<attempt>/jobs --jq '.jobs[] | [.name, .conclusion]'
-gh api repos/<owner/repo>/branches/main --jq .commit.sha
-gh api "repos/<owner/repo>/actions/runs?head_sha=<head>&event=pull_request" --jq '.workflow_runs[] | [.name, .pull_requests[0].base.sha, .conclusion]'
-gh pr checks <pr> -R <owner/repo> --json workflow,name,bucket
-gh pr checks <pr> -R <owner/repo> --required --json name,bucket,link
+pr-watch read comments <repo> --page 1
+pr-watch read runs <repo> <run-id> --attempt <attempt>
+pr-watch read log <repo>
+pr-watch read runs <repo> --head <head>
+pr-watch read checks <repo> <pr>
+pr-watch read checks <repo> <pr> --required
 pr-watch review post <repo> <pr> <review-file>
 ```
 

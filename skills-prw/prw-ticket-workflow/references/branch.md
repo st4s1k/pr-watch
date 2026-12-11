@@ -117,7 +117,7 @@ see §11), and post a push note whose first line is the hidden marker `<!-- pr-w
 hides all but the newest rebase note on the PR, whoever posted it): "Rebased on #<n> `<sha>`, which is now on main
 `<sha>`. This PR's diff is unchanged.". That push of an unchanged commit needs no go-ahead; any other change still does (PR Watch's own push with Auto-push on is one). Check for it whenever
 a head moves: after every fetch, every message that names a new head, and every push of a lower branch
-(`gh pr view <upper> --json mergeStateStatus`: `DIRTY` or `BEHIND` means late).
+(`ticket-workflow read pr <repo> <upper>`: `merge: DIRTY` or `BEHIND` means late).
 
 **When the parent PR merges, retarget the PR above it to `main` yourself (when PR Watch does not, see above; never in a session PR Watch started): `gh pr edit <n> --base main`.** Some
 GitHub hosts delete the merged branch but do not move the PR stacked on it (TEAM.md says whether yours does). That PR

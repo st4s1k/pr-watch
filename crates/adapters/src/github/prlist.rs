@@ -1,6 +1,7 @@
 use serde_json::{Map, Value};
 
 pub(super) const MINE: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 30) { nodes { ... on PullRequest { number headRefOid isCrossRepository } } } }";
+pub(super) const SEARCH: &str = "query($q: String!) { search(query: $q, type: ISSUE, first: 50) { nodes { ... on PullRequest { number title state headRefName baseRefName author { login } } } } }";
 
 pub(super) struct PrList<'a> {
     pub(super) states: &'static str,

@@ -94,7 +94,7 @@ impl TextPass {
         if body.chars().count() > LONGEST {
             let _ = writeln!(
                 said,
-                "… cut at {LONGEST} characters: gh pr view shows the rest"
+                "… cut at {LONGEST} characters: `pr-watch read pr <repo> <pr>` shows the rest"
             );
         }
         let (mut text, mut code) = (Vec::new(), Vec::new());

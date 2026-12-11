@@ -7,7 +7,7 @@ use super::OpenList;
 #[test]
 fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
     let list = json!([
-        {"number": 7, "title": "Add a door", "author": {"login": "ann"}, "headRefName": "API-1-door"},
+        {"number": 7, "title": "Add a door", "author": {"login": "ann"}, "headRefName": "API-1-door", "baseRefName": "main", "state": "OPEN"},
         {"number": 9, "user": {"login": "bob"}},
         {"number": 11}
     ]);
@@ -19,6 +19,8 @@ fn the_answer_reads_whole_and_a_missing_field_is_its_default() {
                 title: "Add a door".into(),
                 by: "ann".into(),
                 head: "API-1-door".into(),
+                base: "main".into(),
+                state: "OPEN".into(),
             },
             OpenPr {
                 number: PrNumber::new(9),

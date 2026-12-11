@@ -19,6 +19,8 @@ impl OpenList {
             title: one.text("title"),
             by: one.login(),
             head: one.text("headRefName"),
+            base: one.text("baseRefName"),
+            state: one.text("state"),
         })
     }
 }

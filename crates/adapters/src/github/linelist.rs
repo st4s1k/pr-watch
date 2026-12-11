@@ -14,6 +14,7 @@ impl LineList {
 
     fn line(one: &Fields<'_>) -> LineComment {
         LineComment {
+            id: one.u64("id"),
             path: one.text("path"),
             line: one.number("line"),
             by: one.login(),

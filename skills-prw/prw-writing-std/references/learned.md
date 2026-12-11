@@ -84,7 +84,7 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   follow-up "too verbose"; the accepted version was 2 lines.
 
 - **Tag someone only after checking their role.** A ticket in Testing is assigned to its QA, not to whoever built
-  it; the builder is the author of the ticket's PRs (`gh pr list --search <subtask key>`). Check before writing
+  it; the builder is the author of the ticket's PRs (`ticket-workflow read prs <repo> --search <subtask key>`). Check before writing
   "cc @…", and check whether the work is the user's own. **Why:** 2026-10-01, a reply tagged a QA colleague as a
   subtask's owner because Jira listed them. They were its QA, and the subtask was the maintainer's own work.
 

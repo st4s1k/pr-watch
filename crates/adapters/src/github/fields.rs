@@ -24,6 +24,14 @@ impl<'a> Fields<'a> {
         self.0[name].as_i64().unwrap_or(0)
     }
 
+    pub(super) fn flag(&self, name: &str) -> bool {
+        self.0[name].as_bool().unwrap_or(false)
+    }
+
+    pub(super) fn u64(&self, name: &str) -> u64 {
+        self.0[name].as_u64().unwrap_or(0)
+    }
+
     pub(super) fn id(&self) -> Result<u64, serde_json::Error> {
         self.0["id"]
             .as_u64()

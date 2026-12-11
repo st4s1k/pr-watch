@@ -7,6 +7,7 @@ use prw_types::failure::usage;
 pub enum Read<'a> {
     List,
     Address(&'a str),
+    Repo(Option<&'a str>),
     Pr {
         repo: &'a str,
         n: &'a str,
@@ -14,7 +15,7 @@ pub enum Read<'a> {
     PrDiff {
         repo: &'a str,
         n: &'a str,
-        from: &'a str,
+        from: Option<&'a str>,
     },
     PrRange {
         repo: &'a str,
@@ -32,7 +33,38 @@ pub enum Read<'a> {
         n: &'a str,
         pattern: &'a str,
     },
-    Prs(Option<&'a str>),
+    Checks {
+        repo: &'a str,
+        n: &'a str,
+        required: bool,
+        watch: bool,
+    },
+    Runs {
+        repo: &'a str,
+        branch: Option<String>,
+        workflow: Option<String>,
+        head: Option<String>,
+    },
+    RunJobs {
+        repo: &'a str,
+        run: &'a str,
+        attempt: Option<u32>,
+    },
+    RunLog {
+        repo: &'a str,
+        run: &'a str,
+        file: &'a str,
+    },
+    Prs {
+        which: Option<&'a str>,
+        state: Option<String>,
+        search: Option<String>,
+    },
+    Comments {
+        repo: &'a str,
+        n: Option<&'a str>,
+        page: Option<u32>,
+    },
     Ticket(&'a str),
     Board(&'a [&'a str]),
     Log {
@@ -66,17 +98,64 @@ pub enum Read<'a> {
     Card(&'a str),
 }
 
-pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Option<Read<'a>> {
+pub(super) fn parse<'a>(rest: &'a [&'a str], args: &Args) -> Option<Read<'a>> {
     Some(match rest {
         ["list"] => Read::List,
         [address] if address.starts_with('/') => Read::Address(address),
+        ["repo"] => Read::Repo(None),
+        ["repo", name] => Read::Repo(Some(name)),
         ["pr", repo, n] => Read::Pr { repo, n },
-        ["pr", repo, n, "diff", from] => Read::PrDiff { repo, n, from },
+        ["pr", repo, n, "diff"] => Read::PrDiff {
+            repo,
+            n,
+            from: None,
+        },
+        ["pr", repo, n, "diff", from] => Read::PrDiff {
+            repo,
+            n,
+            from: Some(from),
+        },
         ["pr", repo, n, "range", old, new] => Read::PrRange { repo, n, old, new },
         ["pr", repo, n, "file", path] => Read::PrFile { repo, n, path },
         ["pr", repo, n, "grep", pattern] => Read::PrGrep { repo, n, pattern },
-        ["prs"] => Read::Prs(None),
-        ["prs", which] => Read::Prs(Some(which)),
+        ["checks", repo, n] => Read::Checks {
+            repo,
+            n,
+            required: args.has("--required"),
+            watch: args.has("--watch"),
+        },
+        ["runs", repo] => Read::Runs {
+            repo,
+            branch: args.flag("--branch").map(String::from),
+            workflow: args.flag("--workflow").map(String::from),
+            head: args.flag("--head").map(String::from),
+        },
+        ["runs", repo, run] => Read::RunJobs {
+            repo,
+            run,
+            attempt: args.flag("--attempt").map(str::parse).transpose().ok()?,
+        },
+        ["run-log", repo, run, file] => Read::RunLog { repo, run, file },
+        ["prs"] => Read::Prs {
+            which: None,
+            state: args.flag("--state").map(String::from),
+            search: args.flag("--search").map(String::from),
+        },
+        ["prs", which] => Read::Prs {
+            which: Some(which),
+            state: args.flag("--state").map(String::from),
+            search: args.flag("--search").map(String::from),
+        },
+        ["comments", repo, n] => Read::Comments {
+            repo,
+            n: Some(n),
+            page: None,
+        },
+        ["comments", repo] => Read::Comments {
+            repo,
+            n: None,
+            page: args.flag("--page").map(str::parse).transpose().ok()?,
+        },
         ["ticket", key] => Read::Ticket(key),
         ["card", target] => Read::Card(target),
         ["board", words @ ..] => Read::Board(words),

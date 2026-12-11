@@ -6,4 +6,6 @@ pub struct OpenPr {
     pub title: String,
     pub by: String,
     pub head: String,
+    pub base: String,
+    pub state: String,
 }

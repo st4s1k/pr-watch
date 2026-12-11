@@ -100,7 +100,7 @@
   says, what was built, and why its goal still holds or who agreed. Post it with
   `ticket-workflow jira comment <STORY> JIRA-COMMENT.md`, then edit it with `--update <comment id>`. Keep the id
   in `WORK.md`, and open the comment in the browser. A Jira file is Markdown: `ticket-workflow jira` refuses Jira wiki markup (`# ` lists, `{{code}}`, `[text|url]`) and names the Markdown to write. A task with no story is its own story here.
-  **PR links come from `gh pr view <n> --json url --jq .url`, never typed.** A typed link to the wrong host leads
+  **PR links come from `ticket-workflow read pr <repo> <n>`, never typed.** A typed link to the wrong host leads
   nowhere (TEAM.md names the team's GitHub host).
   **QA can use whatever TEAM.md lists** (the HTTP API, the database, the message topics). Every step is a call ready to
   send (method, path, header, body), a query that runs as given, or a topic, key and the records expected in order.
@@ -164,7 +164,7 @@
   "Tests:" is a list: each test by `Class.method` with the numbered items or AC it backs, then the CI run line last.
   A run alone tells the reader nothing about which test proves what.
   **When a PR the story depends on merges, fix every open PR of the story in the same step, not only the one in
-  hand.** Read each open PR's body, one command per PR: `gh pr view <n> --json body --jq .body`. Look in each for the
+  hand.** Read each open PR's body, one command per PR: `ticket-workflow read pr <repo> <n>`. Look in each for the
   merged PR's number and for "still open", "publishes when", "merge … first".
   The Jira status comment is part of the same sweep.
 - **The description is minimal, blunt and stupidly clear.** Follow `writing-std`: short words,
@@ -218,7 +218,7 @@ story as done; and when asked to "update Jira" or "check the comments".
 
 **GitHub, every PR of the story that is open or merged since the last sweep:**
 1. **Others' comments.** Read inline threads, reviews and PR comments:
-   `gh api repos/<owner>/<repo>/pulls/<n>/comments` and `gh pr view <n> --json reviews,comments`. Every thread
+   `ticket-workflow read comments <repo> <n>` and `ticket-workflow read pr <repo> <n>`. Every thread
    someone else opened ends with an answer from us: after the fix is pushed, reply in the thread
    (`gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies -f body=…`) with what changed, or why not. A comment
    an earlier change already settled gets a reply naming that change. Then **resolve the threads that are fixed**
@@ -244,7 +244,7 @@ XML, which can be hours old):
    `ticket-workflow jira comment <KEY> <file> --reply-to <id>` (`jira-ticket` §4b). Re-check every claim in it first.
 3. **The status comment** (rule above): PR table states, "Waiting on" (re-fetch each blocker's status), "When", "For
    QA". Edit it with `--update <id>`. "In dev" only once the deploy run on `main` for the merge commit has
-   succeeded (TEAM.md names the workflow; `gh run list --branch main --workflow <name>`); until then "Merged, dev
+   succeeded (TEAM.md names the workflow; `ticket-workflow read runs <repo> --branch main --workflow <name>`); until then "Merged, dev
    deploy running".
 4. **Our other comments** (one per follow-up PR on a closed subtask, `jira-ticket` §4c). Reread each; one that is out
    of date is edited in place (`--update <id>`), unless a reader has reacted to it: that one stays as it is and gets

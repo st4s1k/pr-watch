@@ -7,13 +7,15 @@ use prw_types::failure::{usage, Failure, Reply};
 
 pub const VERSION: u32 = 1;
 
-const VALUED: [&str; 59] = [
+const VALUED: [&str; 65] = [
     "--add-reviewer",
     "--after",
     "--after-push",
     "--again",
+    "--attempt",
     "--base",
     "--body-file",
+    "--branch",
     "--comment",
     "--blocks",
     "--by",
@@ -38,6 +40,7 @@ const VALUED: [&str; 59] = [
     "--note",
     "--old",
     "--on",
+    "--page",
     "--parent",
     "--pr",
     "--remove-reviewer",
@@ -49,11 +52,13 @@ const VALUED: [&str; 59] = [
     "--reply",
     "--reply-to",
     "--repo",
+    "--search",
     "--since",
     "--size",
     "--skip",
     "--source",
     "--started",
+    "--state",
     "--state-dir",
     "--step",
     "--ticket",
@@ -67,8 +72,9 @@ const VALUED: [&str; 59] = [
     "--waits",
     "--what",
     "--why",
+    "--workflow",
 ];
-const PLAIN: [&str; 35] = [
+const PLAIN: [&str; 37] = [
     "--app",
     "--catalog",
     "--ask",
@@ -100,10 +106,12 @@ const PLAIN: [&str; 35] = [
     "--keep",
     "--leave-app",
     "--old-files",
+    "--required",
     "--session-list",
     "--skills",
     "--switch",
     "--ticket-workflow",
+    "--watch",
 ];
 
 pub fn finish(reply: Reply) -> ExitCode {

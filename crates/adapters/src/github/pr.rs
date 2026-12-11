@@ -443,7 +443,9 @@ impl GithubPr<'_> {
     }
 
     pub(super) fn detail(&self) -> Result<Detail, Error> {
-        Ok(ViewAnswer::detail(&self.view(ViewAnswer::DETAIL)?))
+        Ok(ViewAnswer::detail(
+            &self.view(&ViewAnswer::detail_fields(self.number))?,
+        ))
     }
 
     pub(super) fn diff(&self) -> Result<String, Error> {

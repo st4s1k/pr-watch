@@ -25,6 +25,8 @@ mod prstate;
 mod remark;
 pub mod remotepr;
 mod reviewevent;
+mod runfilter;
+mod runjob;
 mod signinrefused;
 mod standing;
 mod summary;
@@ -33,6 +35,7 @@ mod threadtalk;
 mod unread;
 mod verdict;
 mod visiblerepo;
+mod workflowrun;
 mod wrote;
 
 pub use check::Check;
@@ -61,6 +64,8 @@ pub use prbatch::PrBatch;
 pub use prstate::PrState;
 pub use remark::Remark;
 pub use reviewevent::ReviewEvent;
+pub use runfilter::RunFilter;
+pub use runjob::RunJob;
 pub use signinrefused::SignInRefused;
 pub use standing::Standing;
 pub use summary::Summary;
@@ -69,6 +74,7 @@ pub use threadtalk::ThreadTalk;
 pub use unread::Unread;
 pub use verdict::Verdict;
 pub use visiblerepo::VisibleRepo;
+pub use workflowrun::WorkflowRun;
 pub use wrote::{Why, Wrote};
 
 use std::path::Path;
@@ -134,6 +140,21 @@ pub trait GitHost: Send + Sync {
     fn thread_talk(&self, repo: &Repo, thread: &str) -> Result<Option<ThreadTalk>, HostError>;
     fn check_runs(&self, repo: &Repo, commit: &str) -> Result<Vec<CheckRun>, HostError>;
     fn open_prs(&self, repo: &Repo) -> Result<Vec<OpenPr>, HostError>;
+    fn search_prs(
+        &self,
+        repo: &Repo,
+        state: &str,
+        search: Option<String>,
+    ) -> Result<Vec<OpenPr>, HostError>;
+    fn workflow_runs(&self, repo: &Repo, filter: &RunFilter)
+        -> Result<Vec<WorkflowRun>, HostError>;
+    fn run_jobs(
+        &self,
+        repo: &Repo,
+        run: &str,
+        attempt: Option<u32>,
+    ) -> Result<Vec<RunJob>, HostError>;
+    fn repo_comments(&self, repo: &Repo, page: u32) -> Result<Vec<LineComment>, HostError>;
     fn visible(&self, host: &str) -> Result<Vec<VisibleRepo>, HostError>;
     fn my_ended(&self, host: &str, since: Option<String>) -> Result<Vec<EndedPr>, HostError>;
 

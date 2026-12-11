@@ -25,7 +25,16 @@ build ticket-workflow open
 build ticket-workflow pr-edit --base --body-file --title
 build ticket-workflow pr-staged --body-file --message-file --title
 build ticket-workflow question
+build ticket-workflow read checks
+build ticket-workflow read code
+build ticket-workflow read comments
+build ticket-workflow read job
+build ticket-workflow read pr
+build ticket-workflow read prs
 build ticket-workflow read refs
+build ticket-workflow read repo
+build ticket-workflow read run-log
+build ticket-workflow read runs
 build ticket-workflow repo
 build ticket-workflow report
 build ticket-workflow step
@@ -44,7 +53,12 @@ check ticket-workflow check-staged
 check ticket-workflow libfile
 check ticket-workflow merge-after
 check ticket-workflow now
+check ticket-workflow read checks
+check ticket-workflow read job
+check ticket-workflow read pr
 check ticket-workflow read refs
+check ticket-workflow read run-log
+check ticket-workflow read runs
 check ticket-workflow report
 check ticket-workflow wait-build
 check ticket-workflow writing check
@@ -53,6 +67,7 @@ conflict ticket-workflow conflicts-solved
 conflict ticket-workflow libfile
 conflict ticket-workflow merge-after
 conflict ticket-workflow now
+conflict ticket-workflow read pr
 conflict ticket-workflow read refs
 conflict ticket-workflow report
 conflict ticket-workflow wait-build
@@ -79,7 +94,14 @@ fix ticket-workflow open
 fix ticket-workflow post-replies
 fix ticket-workflow pr-edit --base --body-file --title
 fix ticket-workflow question
+fix ticket-workflow read checks
+fix ticket-workflow read comments
+fix ticket-workflow read job
+fix ticket-workflow read pr
+fix ticket-workflow read prs
 fix ticket-workflow read refs
+fix ticket-workflow read run-log
+fix ticket-workflow read runs
 fix ticket-workflow reply
 fix ticket-workflow reply --drop
 fix ticket-workflow report
@@ -121,7 +143,13 @@ plan ticket-workflow libfile
 plan ticket-workflow merge-after
 plan ticket-workflow now
 plan ticket-workflow question
+plan ticket-workflow read code
+plan ticket-workflow read comments
+plan ticket-workflow read pr
+plan ticket-workflow read prs
 plan ticket-workflow read refs
+plan ticket-workflow read repo
+plan ticket-workflow read runs
 plan ticket-workflow repo
 plan ticket-workflow report
 plan ticket-workflow step
@@ -139,11 +167,17 @@ prompts-and-skills pr-watch jira search
 prompts-and-skills pr-watch libfile
 prompts-and-skills pr-watch merge-after
 prompts-and-skills pr-watch read
+prompts-and-skills pr-watch read checks
 prompts-and-skills pr-watch read code
+prompts-and-skills pr-watch read comments
 prompts-and-skills pr-watch read job
 prompts-and-skills pr-watch read log
 prompts-and-skills pr-watch read pr
+prompts-and-skills pr-watch read prs
 prompts-and-skills pr-watch read refs
+prompts-and-skills pr-watch read repo
+prompts-and-skills pr-watch read run-log
+prompts-and-skills pr-watch read runs
 prompts-and-skills pr-watch read save
 prompts-and-skills pr-watch report
 prompts-and-skills pr-watch report --detail --pr
@@ -285,12 +319,22 @@ prompts-and-skills ticket-workflow queue-order --auto
 prompts-and-skills ticket-workflow read
 prompts-and-skills ticket-workflow read board
 prompts-and-skills ticket-workflow read card
+prompts-and-skills ticket-workflow read checks
+prompts-and-skills ticket-workflow read checks --required
+prompts-and-skills ticket-workflow read checks --watch
 prompts-and-skills ticket-workflow read code
+prompts-and-skills ticket-workflow read comments
 prompts-and-skills ticket-workflow read job
 prompts-and-skills ticket-workflow read list
 prompts-and-skills ticket-workflow read log
 prompts-and-skills ticket-workflow read pr
+prompts-and-skills ticket-workflow read prs --search
+prompts-and-skills ticket-workflow read prs --search --state
+prompts-and-skills ticket-workflow read prs --state
 prompts-and-skills ticket-workflow read refs
+prompts-and-skills ticket-workflow read run-log
+prompts-and-skills ticket-workflow read runs
+prompts-and-skills ticket-workflow read runs --branch --workflow
 prompts-and-skills ticket-workflow read save
 prompts-and-skills ticket-workflow read session --last
 prompts-and-skills ticket-workflow reply
@@ -382,12 +426,17 @@ review pr-watch jira search
 review pr-watch jira text
 review pr-watch libfile
 review pr-watch merge-after
+review pr-watch read checks
 review pr-watch read code
+review pr-watch read comments
 review pr-watch read job
 review pr-watch read log
 review pr-watch read pr
 review pr-watch read prs
 review pr-watch read refs
+review pr-watch read repo
+review pr-watch read run-log
+review pr-watch read runs
 review pr-watch report
 review pr-watch review answer
 review pr-watch review ask

@@ -3,29 +3,43 @@ use prw_types::binary::Binary;
 
 #[test]
 fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
-    assert_eq!(parse(&["list"]), Some(Read::List));
+    let none = flags(&[]);
+    assert_eq!(parse(&["list"], &none), Some(Read::List));
     assert_eq!(
-        parse(&["/api/cards"]),
+        parse(&["/api/cards"], &none),
         Some(Read::Address("/api/cards")),
         "an address starts with a slash"
     );
+    assert_eq!(parse(&["repo"], &none), Some(Read::Repo(None)));
     assert_eq!(
-        parse(&["pr", "orders", "007"]),
+        parse(&["repo", "orders"], &none),
+        Some(Read::Repo(Some("orders")))
+    );
+    assert_eq!(
+        parse(&["pr", "orders", "007"], &none),
         Some(Read::Pr {
             repo: "orders",
             n: "007"
         })
     );
     assert_eq!(
-        parse(&["pr", "orders", "7", "diff", "120"]),
+        parse(&["pr", "orders", "7", "diff"], &none),
         Some(Read::PrDiff {
             repo: "orders",
             n: "7",
-            from: "120"
+            from: None
         })
     );
     assert_eq!(
-        parse(&["pr", "orders", "7", "range", "abc", "def"]),
+        parse(&["pr", "orders", "7", "diff", "120"], &none),
+        Some(Read::PrDiff {
+            repo: "orders",
+            n: "7",
+            from: Some("120")
+        })
+    );
+    assert_eq!(
+        parse(&["pr", "orders", "7", "range", "abc", "def"], &none),
         Some(Read::PrRange {
             repo: "orders",
             n: "7",
@@ -34,7 +48,7 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
         })
     );
     assert_eq!(
-        parse(&["pr", "orders", "7", "file", "src/a.rs"]),
+        parse(&["pr", "orders", "7", "file", "src/a.rs"], &none),
         Some(Read::PrFile {
             repo: "orders",
             n: "7",
@@ -42,7 +56,7 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
         })
     );
     assert_eq!(
-        parse(&["save", "orders", "7", "a/b.png", "/pad/b.png"]),
+        parse(&["save", "orders", "7", "a/b.png", "/pad/b.png"], &none),
         Some(Read::PrSave {
             repo: "orders",
             n: "7",
@@ -50,30 +64,106 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
             file: "/pad/b.png"
         })
     );
-    assert_eq!(parse(&["prs"]), Some(Read::Prs(None)));
-    assert_eq!(parse(&["prs", "orders"]), Some(Read::Prs(Some("orders"))));
-    assert_eq!(parse(&["ticket", "SHOP-12"]), Some(Read::Ticket("SHOP-12")));
-    assert_eq!(parse(&["board"]), Some(Read::Board(&[])));
     assert_eq!(
-        parse(&["board", "late", "orders"]),
+        parse(
+            &["checks", "orders", "7"],
+            &flags(&["--required", "--watch"])
+        ),
+        Some(Read::Checks {
+            repo: "orders",
+            n: "7",
+            required: true,
+            watch: true
+        })
+    );
+    assert_eq!(
+        parse(
+            &["runs", "orders"],
+            &flags(&["--branch", "main", "--workflow", "ci.yml", "--head", "abc"])
+        ),
+        Some(Read::Runs {
+            repo: "orders",
+            branch: Some("main".into()),
+            workflow: Some("ci.yml".into()),
+            head: Some("abc".into())
+        })
+    );
+    assert_eq!(
+        parse(&["runs", "orders", "99"], &flags(&["--attempt", "2"])),
+        Some(Read::RunJobs {
+            repo: "orders",
+            run: "99",
+            attempt: Some(2)
+        })
+    );
+    assert_eq!(
+        parse(&["run-log", "orders", "99", "/pad/run.log"], &none),
+        Some(Read::RunLog {
+            repo: "orders",
+            run: "99",
+            file: "/pad/run.log"
+        })
+    );
+    assert_eq!(
+        parse(&["prs"], &none),
+        Some(Read::Prs {
+            which: None,
+            state: None,
+            search: None
+        })
+    );
+    assert_eq!(
+        parse(
+            &["prs", "orders"],
+            &flags(&["--state", "merged", "--search", "PRJ-1"])
+        ),
+        Some(Read::Prs {
+            which: Some("orders"),
+            state: Some("merged".into()),
+            search: Some("PRJ-1".into())
+        })
+    );
+    assert_eq!(
+        parse(&["comments", "orders", "7"], &none),
+        Some(Read::Comments {
+            repo: "orders",
+            n: Some("7"),
+            page: None
+        })
+    );
+    assert_eq!(
+        parse(&["comments", "orders"], &flags(&["--page", "2"])),
+        Some(Read::Comments {
+            repo: "orders",
+            n: None,
+            page: Some(2)
+        })
+    );
+    assert_eq!(
+        parse(&["ticket", "SHOP-12"], &none),
+        Some(Read::Ticket("SHOP-12"))
+    );
+    assert_eq!(parse(&["board"], &none), Some(Read::Board(&[])));
+    assert_eq!(
+        parse(&["board", "late", "orders"], &none),
         Some(Read::Board(&["late", "orders"]))
     );
     assert_eq!(
-        parse(&["log", "orders"]),
+        parse(&["log", "orders"], &none),
         Some(Read::Log {
             repo: "orders",
             path: None
         })
     );
     assert_eq!(
-        parse(&["log", "orders", "src"]),
+        parse(&["log", "orders", "src"], &none),
         Some(Read::Log {
             repo: "orders",
             path: Some("src")
         })
     );
     assert_eq!(
-        parse(&["code", "orders", "unwrap"]),
+        parse(&["code", "orders", "unwrap"], &none),
         Some(Read::Code {
             repo: "orders",
             pattern: "unwrap",
@@ -81,7 +171,7 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
         })
     );
     assert_eq!(
-        parse(&["code", "orders", "unwrap", "src"]),
+        parse(&["code", "orders", "unwrap", "src"], &none),
         Some(Read::Code {
             repo: "orders",
             pattern: "unwrap",
@@ -89,7 +179,7 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
         })
     );
     assert_eq!(
-        parse(&["code", "orders", "show", "src/a.rs"]),
+        parse(&["code", "orders", "show", "src/a.rs"], &none),
         Some(Read::CodeShow {
             repo: "orders",
             path: "src/a.rs"
@@ -99,21 +189,34 @@ fn a_read_parses_into_what_it_reads_with_its_repo_and_pr_as_said() {
 
 #[test]
 fn a_read_in_a_shape_no_read_takes_parses_into_none() {
+    let none = flags(&[]);
     for rest in [
         &[][..],
         &["cards"],
         &["list", "more"],
+        &["repo", "a", "b"],
         &["pr", "orders"],
-        &["pr", "orders", "7", "diff"],
         &["pr", "orders", "7", "lines", "3"],
         &["prs", "orders", "more"],
+        &["checks", "orders"],
+        &["runs"],
+        &["run-log", "orders", "9"],
+        &["comments"],
         &["ticket"],
         &["log"],
         &["code", "orders"],
         &["code", "orders", "show", "a", "b"],
     ] {
-        assert_eq!(parse(rest), None, "{rest:?}");
+        assert_eq!(parse(rest, &none), None, "{rest:?}");
     }
+    assert_eq!(
+        parse(&["runs", "orders", "99"], &flags(&["--attempt", "x"])),
+        None
+    );
+    assert_eq!(
+        parse(&["comments", "orders"], &flags(&["--page", "x"])),
+        None
+    );
 }
 
 #[test]
@@ -234,11 +337,15 @@ fn read_session_takes_an_id_and_an_optional_last() {
 
 #[test]
 fn read_card_takes_a_ticket_key_or_a_pr_key() {
-    assert_eq!(parse(&["card", "API-5110"]), Some(Read::Card("API-5110")));
+    let none = flags(&[]);
     assert_eq!(
-        parse(&["card", "orders#186"]),
+        parse(&["card", "API-5110"], &none),
+        Some(Read::Card("API-5110"))
+    );
+    assert_eq!(
+        parse(&["card", "orders#186"], &none),
         Some(Read::Card("orders#186"))
     );
-    assert_eq!(parse(&["card"]), None);
-    assert_eq!(parse(&["card", "API-5110", "more"]), None);
+    assert_eq!(parse(&["card"], &none), None);
+    assert_eq!(parse(&["card", "API-5110", "more"], &none), None);
 }

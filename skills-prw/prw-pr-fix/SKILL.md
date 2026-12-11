@@ -53,7 +53,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    on accounts#188's "Roman checked dev's issuer" with no link: "I see no reference link to roman's words".
 6. **A long wait goes to a background agent.** A CI run, a teammate's answer, a rebase check: start a background
    helper agent that waits and reports, then end your turn. PR Watch's next message then lands at once.
-   For a PR's checks the agent runs `gh pr checks $PR --watch` (Bash timeout 600000, again until it ends): Monitor and
+   For a PR's checks the agent runs `ticket-workflow read checks $REPO $PR --watch` (Bash timeout 600000, again until it ends): Monitor and
    a sleep loop are refused. Why: the fix session on a PR, 2026-10-21, could not wait for CI to fill the description's line.
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
    to delegate better".
@@ -109,10 +109,10 @@ first, never `git -C`. The list:
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm`, `git mv`, `git update-index --chmod=+x`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder). No `git commit` and no `git push`: PR Watch folds and pushes.
-- `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `ticket-workflow pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. No `gh api`: PR Watch's commands read the threads and post the replies.
+- `ticket-workflow read pr`, `ticket-workflow read pr <repo> <pr> diff`, `ticket-workflow read checks` (`--watch` waits for them), `ticket-workflow read run-log`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `ticket-workflow pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. PR Watch's commands read the threads and post the replies.
 - `ticket-workflow` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `change`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `waiting`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
-- `ticket-workflow read refs`, `ticket-workflow libfile`, `ticket-workflow config`, `ticket-workflow jira fetch` and `ticket-workflow writing check`.
+- `ticket-workflow read` (`refs`, `pr`, `prs`, `checks`, `runs`, `run-log`, `job`, `comments`), `ticket-workflow libfile`, `ticket-workflow config`, `ticket-workflow jira fetch` and `ticket-workflow writing check`.
 - Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`
   itself is refused). Write a description or the push note to a file in that scratchpad folder, never in the worktree,
   its ignored `target/` included.
@@ -123,7 +123,7 @@ another way, or say in your reply why it waits.
 ## Each fix, in order
 
 1. **Read first.** The finding or comment and its whole thread (`ticket-workflow open $REPO $PR`); the
-   PR's diff and description (`gh pr view $PR --json title,body,headRefOid`, `gh pr diff $PR`); the repo's own rules
+   PR's diff and description (`ticket-workflow read pr $REPO $PR`, `ticket-workflow read pr $REPO $PR diff`); the repo's own rules
    (its CLAUDE.md, README, linters). Read the code at the PR's head, in its folder, never another branch.
 2. **The ticket.** Print it with `ticket-workflow jira fetch <KEY>`: the key in the branch, else the
    one in the title. Then print its parent the same way, the story PR Watch's first prompt names. Give the fetch the

@@ -53,7 +53,7 @@ no Workflow for a PR review | - | SKILL.md | No Workflow for a PR review | local
 one mutation run, for the single claim that matters | - | SKILL.md | One mutation run, for the single claim | local
 one skeptic at most | - | SKILL.md | One skeptic at most | local
 a run killed by the session limit is not resumed | - | SKILL.md | A run killed by the session limit is not resumed | local
-the state re-checked before every post, stopping the post | - | SKILL.md | Re-check `gh pr view --json state` before every post | github: PR is OPEN — re-checked right before posting
+the state re-checked before every post, stopping the post | - | SKILL.md | Re-check `pr-watch read pr <repo> <pr>` before every post | github: PR is OPEN — re-checked right before posting
 private mode posts nothing to GitHub | Your own PRs get a private review on My PRs: nothing of it goes to GitHub | SKILL.md | Private mode: a review of your own PR, nothing on GitHub | github: Your own PR gets private mode
 private mode steps, its end and its report | A private review's report goes to its story's session only | references/private.md | **End:** `pr-watch review self-end <repo> <pr>` | local
 the skill is unfinished on purpose | - | SKILL.md | This skill is unfinished on purpose | local

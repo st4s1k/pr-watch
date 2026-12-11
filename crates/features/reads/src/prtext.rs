@@ -1,8 +1,9 @@
-use prw_core::githost::{Detail, LineComment};
+use prw_core::githost::{Detail, LineComment, RunFilter};
 use prw_core::session::Tool;
 use prw_types::failure::{usage, Failure};
 use prw_types::settings::Repo;
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use crate::arg::Arg;
 
@@ -17,10 +18,30 @@ pub(crate) struct PrText<'a> {
 
 impl PrText<'_> {
     fn head(&self, pr: &Detail, n: prw_types::PrNumber) -> String {
-        format!(
+        let mut out = format!(
             "{} #{n} · {}\nstate: {} · author: {} · branch: {} → {}\n",
             self.name, pr.title, pr.summary.state, pr.summary.author, pr.head, pr.summary.base,
-        )
+        );
+        let mut meta = Vec::new();
+        if !pr.head_oid.is_empty() {
+            meta.push(format!("head: {}", pr.head_oid));
+        }
+        if !pr.merge_state.is_empty() {
+            meta.push(format!("merge: {}", pr.merge_state));
+        }
+        if pr.draft {
+            meta.push("draft".to_string());
+        }
+        if let Some(merged_at) = &pr.merged_at {
+            meta.push(format!("merged: {merged_at}"));
+        }
+        if !meta.is_empty() {
+            let _ = writeln!(out, "{}", meta.join(" · "));
+        }
+        if !pr.url.is_empty() {
+            let _ = writeln!(out, "url: {}", pr.url);
+        }
+        out
     }
 
     fn files(pr: &Detail) -> String {
@@ -31,7 +52,7 @@ impl PrText<'_> {
         format!("\nchanged files:\n{lines}")
     }
 
-    fn checks(pr: &Detail) -> String {
+    fn failing_checks(pr: &Detail) -> String {
         let failing: Vec<String> = pr
             .checks
             .iter()
@@ -67,19 +88,26 @@ impl PrText<'_> {
         let mut out = self.head(&pr, n);
         let _ = writeln!(out, "\n{}", pr.summary.body.trim());
         out.push_str(&Self::files(&pr));
-        out.push_str(&Self::checks(&pr));
+        out.push_str(&Self::failing_checks(&pr));
         if let Ok(diff) = self.reads.diff(self.repo, n) {
             out.push_str("\ndiff:\n");
             out.push_str(&self.page(&diff, 1, n));
         }
         out.push_str("\ncomments:\n");
         for comment in &pr.comments {
-            let _ = writeln!(out, "  {}: {}", comment.by, comment.body.trim());
+            let _ = writeln!(
+                out,
+                "  {}{}: {}",
+                Self::id_prefix(comment.id),
+                comment.by,
+                comment.body.trim()
+            );
         }
         for review in pr.reviews.iter().filter(|one| !one.body.is_empty()) {
             let _ = writeln!(
                 out,
-                "  {} ({}): {}",
+                "  {}{} ({}): {}",
+                Self::id_prefix(review.id),
                 review.by,
                 review.state,
                 review.body.trim()
@@ -89,7 +117,8 @@ impl PrText<'_> {
         for line in self.line_comments(n) {
             let _ = writeln!(
                 out,
-                "  {}:{} {}: {}",
+                "  {}{}:{} {}: {}",
+                Self::id_prefix(line.id),
                 line.path,
                 line.line,
                 line.by,
@@ -104,7 +133,7 @@ impl PrText<'_> {
         let pr = self.detail(n)?;
         let mut out = self.head(&pr, n);
         out.push_str(&Self::files(&pr));
-        out.push_str(&Self::checks(&pr));
+        out.push_str(&Self::failing_checks(&pr));
         out.push_str("\nreviews:\n");
         for review in &pr.reviews {
             let _ = writeln!(out, "  {} ({})", review.by, review.state);
@@ -143,14 +172,193 @@ impl PrText<'_> {
         out
     }
 
-    pub(crate) fn diff(&self, n: &str, from: &str) -> Result<String, Failure> {
+    pub(crate) fn diff(&self, n: &str, from: Option<&str>) -> Result<String, Failure> {
         let number = Arg(n).number()?;
-        Self::from(from)?;
+        if let Some(from) = from {
+            Self::from(from)?;
+        }
         let diff = self
             .reads
             .diff(self.repo, number)
             .map_err(|e| usage(e.to_string()))?;
-        self.paged(n, from, &diff)
+        match from {
+            Some(from) => self.paged(n, from, &diff),
+            None => Ok(diff),
+        }
+    }
+
+    pub(crate) fn checks(
+        &self,
+        n: &str,
+        required: bool,
+        watch: bool,
+        poll_interval: Duration,
+    ) -> Result<String, Failure> {
+        let n = Arg(n).number()?;
+        let mut pr = self.detail(n)?;
+        if watch {
+            for _ in 1..20 {
+                let pending = pr
+                    .checks
+                    .iter()
+                    .filter(|check| !required || check.required)
+                    .any(|check| check.conclusion.is_empty() || is_pending(&check.conclusion));
+                if !pending {
+                    break;
+                }
+                if !poll_interval.is_zero() {
+                    std::thread::sleep(poll_interval);
+                }
+                pr = self.detail(n)?;
+            }
+        }
+        let mut out = String::new();
+        for check in pr.checks.iter().filter(|check| !required || check.required) {
+            let state = if check.conclusion.is_empty() {
+                check.status.as_str()
+            } else {
+                check.conclusion.as_str()
+            };
+            let req = if check.required { " (required)" } else { "" };
+            let url = if check.url.is_empty() {
+                String::new()
+            } else {
+                format!(" · {}", check.url)
+            };
+            let _ = writeln!(out, "{}: {state}{req}{url}", check.name);
+        }
+        if out.is_empty() {
+            out.push_str("none\n");
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn runs(&self, filter: &RunFilter) -> Result<String, Failure> {
+        let runs = self
+            .reads
+            .workflow_runs(self.repo, filter)
+            .map_err(|e| usage(e.to_string()))?;
+        let mut out = String::new();
+        for run in runs {
+            let result = if run.conclusion.is_empty() {
+                run.status.as_str()
+            } else {
+                run.conclusion.as_str()
+            };
+            let _ = writeln!(
+                out,
+                "{} · {} · {result} · attempt {} · {} · {} · {}",
+                run.id, run.name, run.attempt, run.event, run.head_sha, run.base_sha
+            );
+        }
+        if out.is_empty() {
+            out.push_str("none\n");
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn run_jobs(&self, run: &str, attempt: Option<u32>) -> Result<String, Failure> {
+        Self::run_id(run)?;
+        let jobs = self
+            .reads
+            .run_jobs(self.repo, run, attempt)
+            .map_err(|e| usage(e.to_string()))?;
+        let mut out = String::new();
+        for job in jobs {
+            let result = if job.conclusion.is_empty() {
+                job.status.as_str()
+            } else {
+                job.conclusion.as_str()
+            };
+            let _ = writeln!(
+                out,
+                "{} · {} · {result} · attempt {}",
+                job.id, job.name, job.attempt
+            );
+        }
+        if out.is_empty() {
+            out.push_str("none\n");
+        }
+        Ok(out)
+    }
+
+    pub(crate) fn run_log(&self, run: &str, file: &str) -> Result<String, Failure> {
+        Self::run_id(run)?;
+        let jobs = self
+            .reads
+            .run_jobs(self.repo, run, None)
+            .map_err(|e| usage(e.to_string()))?;
+        let mut combined = String::new();
+        for job in jobs.into_iter().filter(|job| {
+            matches!(
+                job.conclusion.as_str(),
+                "FAILURE" | "TIMED_OUT" | "failure" | "timed_out"
+            )
+        }) {
+            let log = self
+                .reads
+                .job_log(self.repo, &job.id)
+                .map_err(|e| usage(e.to_string()))?;
+            let _ = writeln!(combined, "=== {} ({})", job.name, job.id);
+            combined.push_str(&log);
+            if !log.ends_with('\n') {
+                combined.push('\n');
+            }
+        }
+        std::fs::write(file, &combined)
+            .map_err(|e| usage(format!("{file} was not written ({e})")))?;
+        Ok(format!("{file}: {} lines\n", combined.lines().count()))
+    }
+
+    pub(crate) fn comments(&self, n: &str) -> Result<String, Failure> {
+        let n = Arg(n).number()?;
+        let lines = self
+            .reads
+            .line_comments(self.repo, n)
+            .map_err(|e| usage(e.to_string()))?;
+        Ok(Self::format_comments(&lines))
+    }
+
+    pub(crate) fn repo_comments(&self, page: u32) -> Result<String, Failure> {
+        let lines = self
+            .reads
+            .repo_comments(self.repo, page)
+            .map_err(|e| usage(e.to_string()))?;
+        Ok(Self::format_comments(&lines))
+    }
+
+    fn id_prefix(id: u64) -> String {
+        if id == 0 {
+            String::new()
+        } else {
+            format!("[{id}] ")
+        }
+    }
+
+    fn format_comments(lines: &[LineComment]) -> String {
+        let mut out = String::new();
+        for line in lines {
+            let body: String = line.body.trim().chars().take(300).collect();
+            let _ = writeln!(
+                out,
+                "{}{}:{} {}: {body}",
+                Self::id_prefix(line.id),
+                line.path,
+                line.line,
+                line.by
+            );
+        }
+        if out.is_empty() {
+            out.push_str("none\n");
+        }
+        out
+    }
+
+    fn run_id(id: &str) -> Result<(), Failure> {
+        if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(usage(format!("{id:?} is not a run id")));
+        }
+        Ok(())
     }
 
     pub(crate) fn paged(&self, n: &str, from: &str, diff: &str) -> Result<String, Failure> {
@@ -192,6 +400,13 @@ impl PrText<'_> {
             log.lines().count()
         ))
     }
+}
+
+fn is_pending(state: &str) -> bool {
+    matches!(
+        state,
+        "QUEUED" | "IN_PROGRESS" | "PENDING" | "WAITING" | "REQUESTED" | "EXPECTED"
+    )
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ the findings are for them alone, so nothing goes to GitHub. Why: the maintainer,
 user is leaving themselves comments".
 
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
-  session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`, git's reading commands in
+  session may run only `pr-watch read pr`, `pr-watch read prs`, `pr-watch read checks`, `pr-watch read runs`, `pr-watch read run-log`, `pr-watch read comments`, git's reading commands in
   its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: `grep` or `rg`, or `git show
   <commit>:<path>`), `pr-watch read refs`, `pr-watch libfile` and `pr-watch config`, `grep`, `rg` and `find`, and the Read, Grep and Glob
   tools where there are some; it writes only its findings file (below); anything else is refused.

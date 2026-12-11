@@ -1185,8 +1185,12 @@ mod github_owner_reviews {
         );
         let seen = s.github_seen();
         assert_eq!(seen.len(), 2);
-        assert!(!seen[0].contains("headRefName files("), "{}", seen[0]);
-        assert!(seen[1].contains("title headRefName files("), "{}", seen[1]);
+        assert!(!seen[0].contains("headRefName"), "{}", seen[0]);
+        assert!(
+            seen[1].contains("title headRefName") && seen[1].contains("files("),
+            "{}",
+            seen[1]
+        );
     }
 
     #[test]
@@ -1751,5 +1755,99 @@ mod github_owner_reviews {
             s.github_seen(),
             ["GET repos/acme/deploys/contents/shop/dev.yaml"]
         );
+    }
+
+    #[test]
+    fn workflow_runs_and_run_jobs_filter_by_branch_head_workflow_and_attempt() {
+        let s = testkit::Sandbox::answering(&json!([
+            {
+                "call": "GET repos/acme/orders/actions/runs?per_page=50&branch=main&head_sha=aaa111",
+                "body": {"workflow_runs": [
+                    {"id": 10, "name": "CI", "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "failure", "run_attempt": 2, "head_sha": "aaa111", "pull_requests": [{"base": {"sha": "bbb222"}}], "event": "pull_request"},
+                    {"id": 11, "name": "Lint", "path": ".github/workflows/lint.yml", "status": "completed", "conclusion": "success", "run_attempt": 1, "head_sha": "aaa111", "pull_requests": [], "event": "push"}
+                ]}
+            },
+            {
+                "call": "GET repos/acme/orders/actions/runs/10/attempts/2/jobs?per_page=100",
+                "body": {"jobs": [
+                    {"id": 701, "name": "test", "status": "completed", "conclusion": "failure", "run_attempt": 2}
+                ]}
+            }
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let runs = host
+            .workflow_runs(
+                &repo(),
+                &prw_core::githost::RunFilter {
+                    branch: Some("main".into()),
+                    workflow: Some("ci".into()),
+                    head: Some("aaa111".into()),
+                },
+            )
+            .expect("the runs");
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].id, "10");
+        assert_eq!(runs[0].attempt, 2);
+        assert_eq!(runs[0].base_sha, "bbb222");
+        let jobs = host.run_jobs(&repo(), "10", Some(2)).expect("the jobs");
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].id, "701");
+        assert_eq!(jobs[0].conclusion, "failure");
+        assert_eq!(s.github_seen().len(), 2);
+    }
+
+    #[test]
+    fn search_prs_and_repo_comments_call_graphql_and_rest() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["repo:acme/orders is:pr is:merged PRJ-9"],
+                "body": {"data": {"search": {"nodes": [
+                    {"number": 42, "title": "Fix bug", "state": "MERGED", "headRefName": "PRJ-9", "baseRefName": "main", "author": {"login": "ann"}}
+                ]}}}
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/comments?per_page=100&sort=created&direction=desc&page=2",
+                "body": [{"path": "a.rs", "line": 4, "user": {"login": "bob"}, "body": "Rename it"}]
+            }
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let prs = host
+            .search_prs(&repo(), "merged", Some("PRJ-9".into()))
+            .expect("the prs");
+        assert_eq!(prs.len(), 1);
+        assert_eq!(prs[0].number, PrNumber::new(42));
+        assert_eq!(prs[0].state, "MERGED");
+        let comments = host.repo_comments(&repo(), 2).expect("the comments");
+        assert_eq!(comments.len(), 1);
+        assert_eq!(comments[0].path, "a.rs");
+        assert_eq!(comments[0].by, "bob");
+    }
+
+    #[test]
+    fn detail_reads_required_checks() {
+        let _s = testkit::Sandbox::answering(&json!([
+            {
+                "call": "POST graphql",
+                "has": ["isRequired(pullRequestNumber: 7)"],
+                "body": {"data": {"repository": {"again": {
+                    "title": "PR", "state": "OPEN", "author": {"login": "ann"},
+                    "headRefName": "b", "baseRefName": "main", "body": "",
+                    "headRefOid": "deadbeef", "isDraft": false, "url": "https://gh/7", "mergeStateStatus": "CLEAN",
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+                        {"name": "req", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "isRequired": true},
+                        {"name": "opt", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/2", "isRequired": false}
+                    ]}}}}]}
+                }}}}
+            }
+        ]));
+        let github = GhCli::find().expect("the fake gh");
+        let host: &dyn prw_core::githost::GitHost = &github;
+        let detail = host.detail(&repo(), PrNumber::new(7)).expect("the detail");
+        assert_eq!(detail.head_oid, "deadbeef");
+        assert!(detail.checks[0].required);
+        assert!(!detail.checks[1].required);
     }
 }

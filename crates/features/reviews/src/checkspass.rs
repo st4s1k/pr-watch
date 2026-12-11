@@ -73,8 +73,8 @@ impl ChecksPass {
             if let Some(run) = row.run() {
                 let _ = writeln!(
                     out,
-                    "its logs: `gh run view {run} -R {} --log-failed`",
-                    repo.gh_arg()
+                    "its logs: `pr-watch read run-log {} {run} <scratchpad>/{run}.log`",
+                    repo.name
                 );
             }
             out.push('\n');

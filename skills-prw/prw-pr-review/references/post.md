@@ -86,7 +86,7 @@ checks remained green against the old main, and merge broke main." Green checks 
 until the author updates the branch); the maintainer, of pr-watch's old guard: "it's unrelated to this app".
 
 So the review posts **no** `REQUEST_CHANGES` for it (nothing would release it after the author's update). Read the
-check with the others (`gh pr checks <pr>`): red, the triage note says it in one line ("update the branch: main
+check with the others (`pr-watch read checks <repo> <pr>`): red, the triage note says it in one line ("update the branch: main
 moved"); it is not a finding, but the approval waits for the update (end with `--verdict comment`, below).
 
 **Never approve a PR whose base is not `main`.** Why: "don't approve PRs not into
@@ -146,7 +146,7 @@ for many minutes on a queued security scan before posting its verdict).
 - **A check that is already red when you post**: read why. Red because of the PR's own code (a test it breaks, a
   scan finding in its files): a finding, no approval. Red for infra (the runner, a mirror, a flaky job): approve on
   the code and say so in one short line of the approval.
-- **Only a check GitHub requires counts as red** (`gh pr checks <pr> --required`; the Stale main check aside, below). A red check it does not require
+- **Only a check GitHub requires counts as red** (`pr-watch read checks <repo> <pr> --required`; the Stale main check aside, below). A red check it does not require
   (a size labeler, a notification) is no finding, holds no approval and gets no line; name a red check by its name
   ("test red"), never "CI red". Why: the maintainer: "CI red should ignore PR size labeler, its non blocking".
 - **The repo's Stale main check red, or a conflict with main**: the review is posted as always; only the approval

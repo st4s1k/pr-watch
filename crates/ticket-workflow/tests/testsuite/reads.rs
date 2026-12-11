@@ -129,18 +129,14 @@ mod read_usage {
     }
 
     #[test]
-    fn a_session_that_reads_only_refs_gets_the_refs_forms_and_is_told_pr_and_code_are_not_its_reads(
-    ) {
+    fn a_session_that_reads_only_refs_gets_the_refs_forms_and_is_told_code_is_not_its_read() {
         let s = Sandbox::new(PRW);
         let line = usage(&s, session_id(Kind::Fix, "", "orders", "190"), "fix");
         assert!(
-            line.contains("usage: ticket-workflow read refs sync | refs status | refs ls <repo> [<dir>] | refs show <repo> <path> | refs grep"),
+            line.contains("refs sync | refs status | refs ls <repo> [<dir>] | refs show <repo> <path> | refs grep"),
             "{line}"
         );
-        assert!(
-            line.contains("; pr and code are not this session's reads"),
-            "{line}"
-        );
+        assert!(line.contains("; code is not this session's read"), "{line}");
         assert!(!line.contains("refs ..."), "{line}");
         for call in [
             "refs ls ",
@@ -430,5 +426,118 @@ mod read_session {
             "{}",
             run.err
         );
+    }
+}
+
+mod github_reads {
+    use crate::common::PRW;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    fn orders_sandbox(answers: serde_json::Value) -> Sandbox {
+        let s = Sandbox::new(PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        s.world(&json!({"answers": answers}).to_string());
+        s
+    }
+
+    #[test]
+    fn read_repo_checks_runs_run_log_comments_and_prs_work_through_fake_github() {
+        let s = orders_sandbox(json!([
+            {
+                "call": "POST graphql",
+                "has": ["isRequired(pullRequestNumber: 7)"],
+                "body": {"data": {"repository": {"again": {
+                    "title": "PR", "state": "OPEN", "author": {"login": "ann"},
+                    "headRefName": "b", "baseRefName": "main", "body": "",
+                    "comments": {"nodes": [{"databaseId": 511, "author": {"login": "carl"}, "body": "Hi"}]},
+                    "commits": {"nodes": [{"commit": {"statusCheckRollup": {"contexts": {"nodes": [
+                        {"name": "ci", "status": "COMPLETED", "conclusion": "FAILURE", "detailsUrl": "https://ci/1", "isRequired": true},
+                        {"name": "lint", "status": "COMPLETED", "conclusion": "SUCCESS", "isRequired": false}
+                    ]}}}}]}
+                }}}}
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/7/comments",
+                "body": [{"id": 44, "path": "a.rs", "line": 3, "user": {"login": "bob"}, "body": "Fix"}]
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/7",
+                "body": "+a\n"
+            },
+            {
+                "call": "POST graphql",
+                "has": ["repo:acme/orders is:pr is:merged PRJ-1"],
+                "body": {"data": {"search": {"nodes": [
+                    {"number": 9, "title": "Done", "state": "MERGED", "headRefName": "PRJ-1", "baseRefName": "main", "author": {"login": "ann"}}
+                ]}}}
+            },
+            {
+                "call": "GET repos/acme/orders/actions/runs?per_page=50&branch=main",
+                "body": {"workflow_runs": [
+                    {"id": 55, "name": "Build", "path": ".github/workflows/build.yml", "status": "completed", "conclusion": "failure", "run_attempt": 1, "head_sha": "h1", "pull_requests": [], "event": "push"}
+                ]}
+            },
+            {
+                "call": "GET repos/acme/orders/actions/runs/55/jobs?per_page=100",
+                "body": {"jobs": [
+                    {"id": 901, "name": "test", "status": "completed", "conclusion": "FAILURE", "run_attempt": 1}
+                ]}
+            },
+            {
+                "call": "GET repos/acme/orders/actions/jobs/901/logs",
+                "body": "failed here\n"
+            },
+            {
+                "call": "GET repos/acme/orders/pulls/comments?per_page=100&sort=created&direction=desc&page=1",
+                "body": [{"id": 44, "path": "a.rs", "line": 3, "user": {"login": "bob"}, "body": "Fix"}]
+            }
+        ]));
+
+        let pr = s.prw(&["read", "pr", "orders", "7"]);
+        assert_eq!(pr.code, 0, "{}", pr.err);
+        assert!(pr.out.contains("  [511] carl: Hi\n"), "{}", pr.out);
+        assert!(pr.out.contains("  [44] a.rs:3 bob: Fix\n"), "{}", pr.out);
+
+        let repo = s.prw(&["read", "repo", "orders"]);
+        assert_eq!(repo.code, 0, "{}", repo.err);
+        assert_eq!(repo.out, "acme/orders\n");
+
+        let checks = s.prw(&["read", "checks", "orders", "7", "--required"]);
+        assert_eq!(checks.code, 0, "{}", checks.err);
+        assert_eq!(checks.out, "ci: FAILURE (required) · https://ci/1\n");
+
+        let runs = s.prw(&["read", "runs", "orders", "--branch", "main"]);
+        assert_eq!(runs.code, 0, "{}", runs.err);
+        assert!(runs.out.contains("55 · Build · failure"), "{}", runs.out);
+
+        let log_file = s.home().join("run55.log");
+        let run_log = s.prw(&[
+            "read",
+            "run-log",
+            "orders",
+            "55",
+            log_file.to_str().unwrap(),
+        ]);
+        assert_eq!(run_log.code, 0, "{}", run_log.err);
+        assert_eq!(
+            std::fs::read_to_string(&log_file).unwrap(),
+            "=== test (901)\nfailed here\n"
+        );
+
+        let comments = s.prw(&["read", "comments", "orders", "--page", "1"]);
+        assert_eq!(comments.code, 0, "{}", comments.err);
+        assert_eq!(comments.out, "[44] a.rs:3 bob: Fix\n");
+
+        let prs = s.prw(&[
+            "read", "prs", "orders", "--state", "merged", "--search", "PRJ-1",
+        ]);
+        assert_eq!(prs.code, 0, "{}", prs.err);
+        assert_eq!(prs.out, "orders #9 · Done · ann · PRJ-1 · MERGED\n");
+
+        for word in ["repo", "checks", "runs", "run-log", "comments"] {
+            let help = s.prw(&["read", word, "--help"]);
+            assert_eq!(help.code, 0, "{word}: {}", help.err);
+        }
     }
 }

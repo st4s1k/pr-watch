@@ -58,9 +58,14 @@ fn form_says(binary: &str, name: Word, form: &str) -> Option<std::borrow::Cow<'s
         (Word::Jira, "line") => "update or remove one line under a heading: `<KEY> <section> <match> <file>|--remove`",
         (Word::Jira, "transition") => "move a ticket to another status: `<KEY> [<id>]`",
         (Word::Read, "refs") => "read the reference repos at their latest main",
+        (Word::Read, "repo") => "print a repo's owner/repo slug: `[<name>]`",
         (Word::Read, "code") => "search or show a file in a repo: `<repo> <pattern> [<path>]` or `<repo> show <path>`",
-        (Word::Read, "pr") => "read a PR, its diff, range-diff, file or grep: `<repo> <pr> [diff|range|file|grep ...]`",
-        (Word::Read, "prs") => "list open PRs: `[<which>]`",
+        (Word::Read, "pr") => "read a PR, its diff, range-diff, file or grep: `<repo> <pr> [diff [<from-line>]|range|file|grep ...]`",
+        (Word::Read, "prs") => "list PRs: `[<which>] [--state open|merged|all] [--search <q>]`",
+        (Word::Read, "checks") => "list a PR's checks: `<repo> <pr> [--required] [--watch]`",
+        (Word::Read, "runs") => "list workflow runs or a run's jobs: `<repo> [<run> [--attempt <n>]|--branch <b>|--workflow <w>|--head <sha>]`",
+        (Word::Read, "run-log") => "save a run's failed job logs to a file: `<repo> <run> <file>`",
+        (Word::Read, "comments") => "read a PR's line comments or the repo's recent review comments: `<repo> [<pr>|--page <p>]`",
         (Word::Read, "log") => "show a repo's git log: `<repo> [<path>]`",
         (Word::Read, "job") => "save a CI job's log to a file: `<repo> <id> <file>`",
         (Word::Read, "save") => "save a PR's file to disk: `<repo> <pr> <path> <file>`",
@@ -164,11 +169,6 @@ const REPORT: Allowed = word(
     "tell the maintainer about a problem you cannot solve",
 );
 const LIBFILE: Allowed = word(Word::Libfile, &[""], "read a file of a pinned library");
-const READ_REFS: Allowed = word(
-    Word::Read,
-    &["refs"],
-    "read the reference repos at their latest main",
-);
 const STEP: Allowed = word(Word::Step, &[""], "say which step of the ticket you are on");
 const ASK: Allowed = word(
     Word::Ask,
@@ -318,8 +318,21 @@ const REVIEW: Spec = Spec {
         JIRA_READS_REVIEW,
         word(
             Word::Read,
-            &["refs", "code", "pr", "prs", "log", "job", "save"],
-            "read the reference repos, the code, the PRs and their history, save a CI job's log and a PR's file",
+            &[
+                "refs",
+                "repo",
+                "code",
+                "pr",
+                "prs",
+                "checks",
+                "runs",
+                "run-log",
+                "comments",
+                "log",
+                "job",
+                "save",
+            ],
+            "read the reference repos, the code, the PRs, checks, runs, comments and history, save a CI job's or run's log and a PR's file",
         ),
         word(
             Word::Review,
@@ -435,7 +448,20 @@ const FIX: Spec = Spec {
         DECIDED,
         REPORT,
         LIBFILE,
-        READ_REFS,
+        word(
+            Word::Read,
+            &[
+                "refs",
+                "pr",
+                "prs",
+                "checks",
+                "runs",
+                "run-log",
+                "job",
+                "comments",
+            ],
+            "read the reference repos, PRs, checks, runs, failed job logs and review comments",
+        ),
     ],
     skills: &[
         "prw-pr-fix",
@@ -483,7 +509,11 @@ const CONFLICT: Spec = Spec {
         MERGE_AFTER,
         REPORT,
         LIBFILE,
-        READ_REFS,
+        word(
+            Word::Read,
+            &["refs", "pr"],
+            "read the reference repos and the PR",
+        ),
     ],
     skills: &["prw-pr-conflict", "prw-writing-std"],
     git_writes: &["add", "rm", "mv", "update-index", "checkout", "restore"],
@@ -514,7 +544,11 @@ const CHECK: Spec = Spec {
         MERGE_AFTER,
         REPORT,
         LIBFILE,
-        READ_REFS,
+        word(
+            Word::Read,
+            &["refs", "pr", "checks", "runs", "run-log", "job"],
+            "read the reference repos, the PR, its checks, runs and job logs",
+        ),
     ],
     skills: &[
         "prw-pr-check",
@@ -553,7 +587,11 @@ const PLAN: Spec = Spec {
         MERGE_AFTER,
         REPORT,
         LIBFILE,
-        READ_REFS,
+        word(
+            Word::Read,
+            &["refs", "repo", "pr", "prs", "runs", "code", "comments"],
+            "read the reference repos, repo slugs, PRs, runs, code and review comments",
+        ),
     ],
     skills: &[
         "prw-pr-implement",
@@ -583,7 +621,19 @@ const PLAN: Spec = Spec {
 };
 
 const LOCAL: Spec = Spec {
-    words: &[STEP, NOW, WRITING, CONFIG, REPORT, READ_REFS, JIRA_NOTES],
+    words: &[
+        STEP,
+        NOW,
+        WRITING,
+        CONFIG,
+        REPORT,
+        word(
+            Word::Read,
+            &["refs", "pr", "runs"],
+            "read the reference repos, a PR and workflow runs",
+        ),
+        JIRA_NOTES,
+    ],
     skills: &[
         "prw-local-work",
         "prw-jira-ticket",
@@ -641,7 +691,22 @@ const BUILD: Spec = Spec {
         WAIT_BUILD,
         REPORT,
         LIBFILE,
-        READ_REFS,
+        word(
+            Word::Read,
+            &[
+                "refs",
+                "repo",
+                "pr",
+                "prs",
+                "checks",
+                "runs",
+                "run-log",
+                "job",
+                "code",
+                "comments",
+            ],
+            "read the reference repos, repo slugs, PRs, checks, runs, job logs, code and review comments",
+        ),
     ],
     skills: &[
         "prw-pr-implement",

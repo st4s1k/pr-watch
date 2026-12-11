@@ -94,7 +94,7 @@ git status --porcelain
 A build on a conflicted or mid-rebase tree measures nothing.
 
 **The local branch may be behind the PR.** Before you change code for a PR comment, `git fetch` and compare
-`git rev-parse HEAD` with the PR's head (`gh pr view <n> --json headRefOid`). Otherwise the fix is tested on an old
+`git rev-parse HEAD` with the PR's head (`ticket-workflow read pr <repo> <n>`). Otherwise the fix is tested on an old
 commit.
 
 **`-rf` (resume) and `-pl` without `-am` run against stale jars.** They take the modules before the named one from the

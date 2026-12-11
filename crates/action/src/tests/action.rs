@@ -204,7 +204,11 @@ fn a_call_parses_once_into_its_action_and_a_shape_no_action_takes_into_none() {
 
     assert_eq!(
         parsed(&["read", "prs"]),
-        Some(Action::Read(Some(Read::Prs(None))))
+        Some(Action::Read(Some(Read::Prs {
+            which: None,
+            state: None,
+            search: None
+        })))
     );
     assert_eq!(parsed(&["read", "cards"]), Some(Action::Read(None)));
     assert_eq!(parsed(&["read"]), Some(Action::Read(None)));

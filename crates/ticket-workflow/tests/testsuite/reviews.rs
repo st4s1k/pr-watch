@@ -7978,7 +7978,7 @@ mod short_passes {
         assert!(
             start
                 .out
-                .contains("gh run view 555 -R acme/orders --log-failed"),
+                .contains("pr-watch read run-log orders 555 <scratchpad>/555.log"),
             "{}",
             start.out
         );

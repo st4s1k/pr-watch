@@ -216,7 +216,7 @@ impl<'a> Action<'a> {
             Word::Read => Some(match rest {
                 ["refs", rest @ ..] => Action::ReadRefs(read::refs(rest)),
                 ["session", rest @ ..] => Action::Read(read::session(rest, args)),
-                _ => Action::Read(read::parse(rest)),
+                _ => Action::Read(read::parse(rest, args)),
             }),
             other => Self::session_words(other, rest, args),
         }

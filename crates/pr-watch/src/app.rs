@@ -267,7 +267,7 @@ impl ReviewApp {
             .run(&said, |repo, n| self.pass_head(repo, n))
             .unwrap_or_else(|| Err(usage("only review read forms run in pr-watch"))),
             None => Err(usage(
-                "usage: pr-watch read refs|pr|prs|log|code|job|save ...",
+                "usage: pr-watch read refs|repo|pr|prs|checks|runs|run-log|comments|log|code|job|save ...",
             )),
         }
     }

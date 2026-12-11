@@ -8,8 +8,8 @@ use prw_core::githost::remotepr::Talk;
 use prw_core::githost::{
     CheckRun, CommitAuthor, Compared, Detail, Edit, EndedPr, Facts, GitHost, HostComment,
     HostReview, Inline, Keyed, LineComment, MergeMethod, MergedReview, OpenPr, Posted, PrBatch,
-    PrState, ReviewEvent, SignInRefused, Standing, Summary, Thread, ThreadTalk, Unread,
-    VisibleRepo, Wrote,
+    PrState, ReviewEvent, RunFilter, RunJob, SignInRefused, Standing, Summary, Thread, ThreadTalk,
+    Unread, VisibleRepo, WorkflowRun, Wrote,
 };
 use prw_core::hosterror::says_gone;
 use prw_core::process::Failed;
@@ -54,6 +54,7 @@ use api::Api;
 use call::Call;
 use compareanswer::CompareAnswer;
 use endedpage::EndedPage;
+use linelist::LineList;
 use openlist::OpenList;
 use pr::GithubPr;
 use pranswer::PrAnswer;
@@ -471,6 +472,128 @@ impl GitHost for GhCli {
             first: 100,
         };
         Ok(OpenList::read(&self.listed(repo, &list)?))
+    }
+
+    fn search_prs(
+        &self,
+        repo: &Repo,
+        state: &str,
+        search: Option<String>,
+    ) -> Result<Vec<OpenPr>, Error> {
+        if let Some(q) = search.as_deref() {
+            let qualifier = match state {
+                "open" => " is:open",
+                "merged" => " is:merged",
+                _ => "",
+            };
+            let query = format!("repo:{} is:pr{qualifier} {q}", repo.repo);
+            let out = self.ask(&repo.host, prlist::SEARCH, &json!({"q": query}), LIMIT)?;
+            let nodes = PrList::found(&out).map_err(|why| Error::Json {
+                step: "the PR search is not read",
+                why,
+            })?;
+            return Ok(OpenList::read(&nodes));
+        }
+        let states = match state {
+            "merged" => "MERGED",
+            "all" => "OPEN, CLOSED, MERGED",
+            _ => "OPEN",
+        };
+        let list = PrList {
+            states,
+            head: None,
+            first: 100,
+        };
+        Ok(OpenList::read(&self.listed(repo, &list)?))
+    }
+
+    fn workflow_runs(&self, repo: &Repo, filter: &RunFilter) -> Result<Vec<WorkflowRun>, Error> {
+        let mut path = format!("repos/{}/actions/runs?per_page=50", repo.repo);
+        if let Some(branch) = &filter.branch {
+            path.push_str("&branch=");
+            path.push_str(&encode(branch, false));
+        }
+        if let Some(head) = &filter.head {
+            path.push_str("&head_sha=");
+            path.push_str(&encode(head, false));
+        }
+        let out = self.read(repo, &path)?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's workflow runs".into(),
+            why,
+        })?;
+        let needle = filter.workflow.as_deref().map(str::to_ascii_lowercase);
+        Ok(data["workflow_runs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|one| {
+                needle.as_ref().is_none_or(|wanted| {
+                    let name = one["name"].as_str().unwrap_or_default();
+                    let wf_path = one["path"].as_str().unwrap_or_default();
+                    name.to_ascii_lowercase().contains(wanted)
+                        || wf_path.to_ascii_lowercase().contains(wanted)
+                })
+            })
+            .filter_map(|one| {
+                let id = one["id"].as_u64()?.to_string();
+                Some(WorkflowRun {
+                    id,
+                    name: one["name"].as_str().unwrap_or_default().to_string(),
+                    status: one["status"].as_str().unwrap_or_default().to_string(),
+                    conclusion: one["conclusion"].as_str().unwrap_or_default().to_string(),
+                    attempt: one["run_attempt"].as_u64().unwrap_or(1) as u32,
+                    head_sha: one["head_sha"].as_str().unwrap_or_default().to_string(),
+                    base_sha: one["pull_requests"][0]["base"]["sha"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_string(),
+                    event: one["event"].as_str().unwrap_or_default().to_string(),
+                })
+            })
+            .collect())
+    }
+
+    fn run_jobs(&self, repo: &Repo, run: &str, attempt: Option<u32>) -> Result<Vec<RunJob>, Error> {
+        let path = match attempt {
+            Some(attempt) => format!(
+                "repos/{}/actions/runs/{run}/attempts/{attempt}/jobs?per_page=100",
+                repo.repo
+            ),
+            None => format!("repos/{}/actions/runs/{run}/jobs?per_page=100", repo.repo),
+        };
+        let out = self.read(repo, &path)?;
+        let data: Value = serde_json::from_str(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's run jobs".into(),
+            why,
+        })?;
+        Ok(data["jobs"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|one| {
+                let id = one["id"].as_u64()?.to_string();
+                Some(RunJob {
+                    id,
+                    name: one["name"].as_str().unwrap_or_default().to_string(),
+                    status: one["status"].as_str().unwrap_or_default().to_string(),
+                    conclusion: one["conclusion"].as_str().unwrap_or_default().to_string(),
+                    attempt: one["run_attempt"].as_u64().unwrap_or(1) as u32,
+                })
+            })
+            .collect())
+    }
+
+    fn repo_comments(&self, repo: &Repo, page: u32) -> Result<Vec<LineComment>, Error> {
+        let path = format!(
+            "repos/{}/pulls/comments?per_page=100&sort=created&direction=desc&page={page}",
+            repo.repo
+        );
+        let out = self.read(repo, &path)?;
+        LineList::read(&out).map_err(|why| Error::Garbled {
+            what: "GitHub's comments".into(),
+            why,
+        })
     }
 
     fn visible(&self, host: &str) -> Result<Vec<VisibleRepo>, Error> {

@@ -100,6 +100,9 @@ impl PrwCall<'_> {
         if word.name == Word::Read && form == "job" {
             return self.job();
         }
+        if word.name == Word::Read && form == "run-log" {
+            return self.run_log();
+        }
         if word.name == Word::Read && form == "save" {
             return self.save();
         }
@@ -163,6 +166,24 @@ impl PrwCall<'_> {
             }
             _ => Err(Error::WrongForm(format!(
                 "{bin} read job writes only into your session's scratchpad: {bin} read job <repo> <job-id> {}/<job-id>.log",
+                self.scratchpad()
+            ))),
+        }
+    }
+
+    fn run_log(&self) -> Result<(), Error> {
+        let call = self.call;
+        let bin = call.limits.kind.binary();
+        match self.args.get(4) {
+            Some(file)
+                if call
+                    .limits
+                    .is_own_scratchpad(file, &call.cwd, call.session.as_ref()) =>
+            {
+                Ok(())
+            }
+            _ => Err(Error::WrongForm(format!(
+                "{bin} read run-log writes only into your session's scratchpad: {bin} read run-log <repo> <run-id> {}/<run-id>.log",
                 self.scratchpad()
             ))),
         }

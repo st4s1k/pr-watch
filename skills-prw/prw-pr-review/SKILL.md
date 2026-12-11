@@ -10,9 +10,7 @@ metadata:
      both changed the same lines, yours stays and the release's goes next to it as <file>.new, named in the
      dashboard's Errors panel. For everyone: change this skill in the pr-watch repository. -->
 
-A review session's folder is not a git checkout: `gh pr view` needs `-R <owner/repo>` and `git show` / `git diff` fail
-there; read with `pr-watch read code`, `pr-watch read pr <repo> <pr> file <path>`, `pr-watch read pr <repo> <pr> grep <pattern>` and `pr-watch read pr <repo> <pr> diff <line>` (all three read the
-head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
+A review session's folder is not a git checkout: `git show` and `git diff` fail there; read with `pr-watch read code`, `pr-watch read pr <repo> <pr> file <path>`, `pr-watch read pr <repo> <pr> grep <pattern>` and `pr-watch read pr <repo> <pr> diff <line>` (all three read the head the pass reviews, even after a push); the prompt names the repo. A search pattern (an extended regex) goes in single quotes:
 `pr-watch read code <repo> 'a|b' [<path>]`. Works in whichever service repo you are standing in. On someone else's PR, PR Watch claims the PR and posts the lock before the session starts, and puts `head:` and `lock:` in your opening prompt (calling `start-pass` again is idempotent). A manual pass starts with `start-pass` (§5): it prints
 the head and the rest the pass needs. Before that (picking a PR, a question), resolve these values once, one
 command per Bash call, and write what each prints into the commands below where they say `$REPO`, `$ME` or
@@ -20,7 +18,7 @@ command per Bash call, and write what each prints into the commands below where 
 
 <!-- one plain command per Bash call -->
 ```bash
-gh repo view --json nameWithOwner -q .nameWithOwner
+pr-watch read repo
 pr-watch config me
 pr-watch config tickets_dir
 ```
@@ -98,9 +96,9 @@ gets posted at all.
 - One mutation run, for the single claim whose cost of being wrong is real. Not one per finding.
 - One skeptic at most, only for a claim you cannot settle by reading. Never three.
 - A run killed by the session limit is not resumed. What survived is what you have.
-- Re-check `gh pr view --json state` before every post and before every deep run. Make the check
-  **stop the post**, not just print. Run `gh pr view $PR --json state -q .state` as its own call, and post only when
-  it prints `OPEN`.
+- Re-check `pr-watch read pr <repo> <pr>` before every post and before every deep run. Make the check
+  **stop the post**, not just print. Run `pr-watch read pr <repo> <pr>` as its own call, and post only when
+  it prints `state: OPEN`.
   A loop that echoed the state and posted anyway put a triage note on a PR a minute after it
   merged.
 

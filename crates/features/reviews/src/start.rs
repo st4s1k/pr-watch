@@ -39,9 +39,9 @@ use crate::Error;
 pub const PRS: &str = "prs";
 pub const MINE: &str = "mine";
 
-pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show`, `git diff` and `gh pr view` without `-R <repo>` fail there. \
-Name the repo in each `gh` call (`-R {gh_repo}`), and read the change and the code with `pr-watch read code`; a file at the PR's head: `pr-watch read pr {repo} {number} file <path>`; a search there: `pr-watch read pr {repo} {number} grep <pattern>`. \
-Another watched repo's full name is the first line of `pr-watch read log <repo>` (`gh -R <that name>`): never guess it or search for it.";
+pub const NOT_A_CHECKOUT: &str = "Your folder is not a git repo: `git show` and `git diff` fail there. \
+Read the PR with `pr-watch read pr {repo} {number}`, the code with `pr-watch read code`; a file at the PR's head: `pr-watch read pr {repo} {number} file <path>`; a search there: `pr-watch read pr {repo} {number} grep <pattern>`. \
+Another watched repo's full name is printed by `pr-watch read repo <repo>` (and is the first line of `pr-watch read log <repo>`): never guess it or search for it.";
 
 const FAULT_KIND: &str = "pass start fault";
 const FAULT_WAIT: i64 = 600;

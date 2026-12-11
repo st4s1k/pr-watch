@@ -87,5 +87,5 @@ Never report a build as passing without reading the build's own success line out
 main's runs of the same job. Our code: fix it in this PR. Someone else's (a test already red on main, a test that
 flakes): still fix it, in its own small PR when it does not belong in this one, then rebase on it, and say in the
 description which. Never only re-run and wait. A test is flaky only when the same commit went red, then green.
-Only a check GitHub requires counts (`gh pr checks <n> --required`). Why: the user, on a PR that stayed red three
+Only a check GitHub requires counts (`ticket-workflow read checks <repo> <n> --required`). Why: the user, on a PR that stayed red three
 times while PR Watch said "Flaky, not this PR: re-run the job".

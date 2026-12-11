@@ -130,7 +130,7 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
    (`ticket-workflow config reference_repos` prints nothing): the PR's description says none were read.
 3. **The repo.** Check the repo PR Watch picked against the ticket's component, its text and the parent's other
    PRs. Look for those in each repo PR Watch watches: `ticket-workflow config repos` prints them (name,
-   host, owner/repo); search each with `gh pr list -R <host>/<owner/repo> --search "<parent key>" --state all`. The
+   host, owner/repo); search each with `ticket-workflow read prs <repo> --search "<parent key>" --state all`. The
    pick stands unless the ticket, its story (a "Repo / Module:" or "Repo / Service:" line) or the parent's PRs point to
    one other watched repo: then write what you found in `$WORK/notes.md`, run `ticket-workflow repo $KEY <repo>` yourself, and stop.
    Ask only when the repo cannot be inferred: no clue at all (Start took the first repo), or clues that point to two
@@ -142,7 +142,7 @@ Read `references/settle.md` when a rule settles a point or you ask someone a que
    a repo PR Watch does not watch goes in `Also needs:`, with `ticket-workflow ticket-needed $KEY --what "<the change>" --why
    "needs <repo>"`.
 4. **Survey the repo, at origin/main.** Similar code and its tests, the repo's style, its own rules (its CLAUDE.md,
-   README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
+   README, linters), its branch names and PR titles (`git log origin/main`, `ticket-workflow read prs <repo> --state merged`). Find what
    already exists, so nothing is built twice.
    Search the checkout with `grep` or `rg`; `git grep` is refused. Read origin/main with `git show origin/main:<path>`
    and `git ls-tree`. PR Watch fetches origin before your session starts or goes on; `git fetch` is refused.

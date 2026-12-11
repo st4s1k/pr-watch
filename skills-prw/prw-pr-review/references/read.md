@@ -5,7 +5,7 @@ Read before step 3 of SKILL.md.
 ## 3. Read the ticket, then the whole files
 
 Use the `jira-ticket` skill for the ticket and its parent. The ticket is the key the PR's branch, title or description names
-(`gh pr view`). Sub-task descriptions usually export
+(`pr-watch read pr <repo> <pr>`). Sub-task descriptions usually export
 empty; scope comes from the parent story's ACs. Never infer an AC from a PR title. If Jira is
 unreachable, say so in the record and mark verdicts unknown.
 

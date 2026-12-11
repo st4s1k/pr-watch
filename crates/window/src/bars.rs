@@ -238,6 +238,20 @@ impl Bars<'_> {
         Self::source_label(ui, &builds.label, &builds.hover);
     }
 
+    #[cfg(feature = "dev")]
+    fn usage_line(&mut self, ui: &mut Ui) {
+        if !self.app.frame.dev_tools_on() {
+            return;
+        }
+        let read_on = self.app.state.usage.answer.as_ref().is_none_or(|a| a.read);
+        let Some(line) = self.app.state.dev_panes.claude_usage_line(read_on) else {
+            return;
+        };
+        if line.draw(ui).is_some_and(|r| r.clicked()) {
+            self.app.focus_pane(Pane::Usage);
+        }
+    }
+
     fn source_label(ui: &mut Ui, label: &str, hover: &[String]) {
         let t = theme::tokens(ui.ctx());
         let response = ui.add(
@@ -1018,6 +1032,8 @@ impl Bars<'_> {
                             self.app.set_view(MainView::Reviews);
                             self.app.focus_pane(Pane::Queue);
                         }
+                        #[cfg(feature = "dev")]
+                        self.usage_line(ui);
                     });
                 });
             });

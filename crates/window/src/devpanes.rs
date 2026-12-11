@@ -102,6 +102,25 @@ impl DevPanes {
         })
     }
 
+    pub fn claude_usage_line(&self, read_on: bool) -> Option<crate::usageline::UsageLine> {
+        if !read_on {
+            return None;
+        }
+        let board = self.board.as_ref()?;
+        if board.read.is_null() {
+            return None;
+        }
+        let settings = prw_dev::read::settings(&board.read);
+        if settings.on.none()
+            || prw_dev::sources::Sources::in_use(&settings)
+                != prw_dev::reader::sources::Step::Subscription
+        {
+            return None;
+        }
+        let usage = prw_dev::read::usage(&board.read);
+        crate::usageline::UsageLine::from_usage(&usage)
+    }
+
     pub fn tray_choose(&mut self, ctx: &egui::Context, press: DevPress) {
         if let Some(board) = &mut self.board {
             board.tray_press(ctx, press);

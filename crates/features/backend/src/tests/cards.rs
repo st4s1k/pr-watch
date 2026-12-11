@@ -222,11 +222,34 @@ impl BackendParts for FakeParts {
     }
 }
 
+struct EnvGuard {
+    key: &'static str,
+    prev: Option<std::ffi::OsString>,
+}
+
+impl EnvGuard {
+    fn set(key: &'static str, value: &std::path::Path) -> Self {
+        let prev = std::env::var_os(key);
+        std::env::set_var(key, value);
+        Self { key, prev }
+    }
+}
+
+impl Drop for EnvGuard {
+    fn drop(&mut self) {
+        match &self.prev {
+            Some(v) => std::env::set_var(self.key, v),
+            None => std::env::remove_var(self.key),
+        }
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn live_panel_slice_includes_update_version() {
     let dir = std::env::temp_dir().join(format!("prw-live-panel-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(dir.join(".git")).unwrap();
+    let _release_dir = EnvGuard::set("PRW_RELEASE_DIR", &dir);
     let state_dir = StateDir::new(&dir);
     fs::write(state_dir.config(), "{}").unwrap();
     let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();

@@ -147,3 +147,24 @@ fn a_refused_delete_and_a_refused_edit_make_one_errors_record_not_one_per_check(
     );
     assert!(kept(&world, "checks").is_some());
 }
+
+#[test]
+fn a_404_on_the_fallback_edit_treats_the_comment_as_already_gone() {
+    let mut world = world("clear-edit-404", "conflict");
+    shown(&world, Picture::default());
+    let mut writes = MockGitHost::new();
+    deleted(&mut writes, || {
+        Wrote::Unsure(Why("gh did not answer in time".into()))
+    });
+    writes
+        .expect_edit_comment()
+        .withf(|_, id, _| id == "7001")
+        .times(1)
+        .returning(|_, _, _| Wrote::Refused(Why("Not Found (HTTP 404)".into())));
+    clear(&mut world, &writes);
+    assert_eq!(kept(&world, "conflict"), None);
+    assert!(prw_errors::Record::list(&world.conn, true)
+        .unwrap()
+        .is_empty());
+    clear(&mut world, &MockGitHost::new());
+}

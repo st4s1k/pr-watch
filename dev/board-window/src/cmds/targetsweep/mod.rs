@@ -34,7 +34,7 @@ const SKIP_SAID: &str = "state/builds-skip-said.at";
 pub const NET_FAILED: &str = "target-net.failed";
 pub const COMPACT_FAILED: &str = "builds-compact.failed";
 pub const COMPACT_STUCK: &str = "builds-compact.stuck";
-const GAIN: f64 = 0.10;
+const GAIN: f64 = 0.50;
 const NEAR_USED_GB: f64 = 10.0;
 const TARGETS: [&str; 4] = [
     "target",
@@ -331,15 +331,16 @@ impl TargetSweep {
             };
             return Self::skipped(w, tools, line);
         }
-        let mark = DevHome::of(tools).join("state/builds-compact.at");
+        let state = DevHome::of(tools).join("state");
+        let mark = state.join("builds-compact.at");
         let waste = w.builds_waste_gb();
+        let stuck = state.join(COMPACT_STUCK).is_file();
+        let over = waste >= WASTE_GB || (stuck && waste > NEAR_USED_GB);
         let tried = Self::within_the_hour(&mark, w.now());
-        if !wanted && (tried || waste < WASTE_GB) {
+        if !wanted && (tried || !over) {
             let line =
                 format!("builds disk: not compacted: tried under an hour ago, {waste:.0} GB waste");
-            return (waste >= WASTE_GB)
-                .then(|| Self::skipped(w, tools, line))
-                .flatten();
+            return over.then(|| Self::skipped(w, tools, line)).flatten();
         }
         if !wanted {
             let _ = fs::write(&want, "");
@@ -360,13 +361,13 @@ impl TargetSweep {
         }
         let _ = fs::write(&mark, "");
         let compacted = w.compact_builds();
-        let state = DevHome::of(tools).join("state");
         let result = match compacted {
             Ok(report) => {
                 let after = w.builds_image_gb();
+                let leftover = (after - w.builds_used_gb()).max(0.0);
                 let gave = report.given_back_gb();
                 let force = Self::forced(&report);
-                if gave >= waste * GAIN || after - w.builds_used_gb() <= NEAR_USED_GB {
+                if leftover <= NEAR_USED_GB || (leftover < WASTE_GB && gave >= waste * GAIN) {
                     Self::compacted_ok(&state);
                     let line = format!(
                         "builds disk: compacted, main disk {:.0} GB free, {gave:.0} of {waste:.0} GB waste given back{force}",

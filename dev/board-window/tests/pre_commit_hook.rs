@@ -110,3 +110,39 @@ fn the_pre_commit_hook_leaves_the_queue_branch_alone_but_refuses_the_same_word_o
     std::fs::remove_dir_all(&dir).unwrap();
     std::fs::remove_file(dir.with_extension("words")).unwrap();
 }
+
+#[test]
+fn the_pre_commit_hook_leaves_the_queue_branch_alone_when_a_queue_remote_also_exists() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("strings-queue-remote-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.with_extension("words"), WORDS).unwrap();
+    let hooks = dir.join("hooks");
+    std::fs::create_dir_all(&hooks).unwrap();
+    symlink(env!("CARGO_BIN_EXE_dev-git-hook"), hooks.join("pre-commit")).unwrap();
+    git(&dir, &["init", "-q", "-b", "queue"]);
+    git(&dir, &["config", "core.hooksPath", hooks.to_str().unwrap()]);
+    write(dir.join("old.md"), &format!("asked {NAME} once\n"));
+    git(&dir, &["add", "-A"]);
+    git(&dir, &["commit", "-q", "-m", "old", "--no-verify"]);
+    git(&dir, &["update-ref", "refs/remotes/queue/queue", "HEAD"]);
+    git(
+        &dir,
+        &[
+            "symbolic-ref",
+            "refs/remotes/queue/HEAD",
+            "refs/remotes/queue/queue",
+        ],
+    );
+    let abbrev = git(&dir, &["rev-parse", "--abbrev-ref", "HEAD"]);
+    assert_eq!(
+        String::from_utf8_lossy(&abbrev.stdout).trim(),
+        "heads/queue"
+    );
+    write(dir.join("new.md"), "clean\n");
+    git(&dir, &["add", "new.md"]);
+    assert!(git(&dir, &["commit", "-q", "-m", "more"]).status.success());
+    std::fs::remove_dir_all(&dir).unwrap();
+    std::fs::remove_file(dir.with_extension("words")).unwrap();
+}

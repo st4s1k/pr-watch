@@ -58,7 +58,7 @@ impl GitHooks {
     }
 
     pub fn pre_commit() -> i32 {
-        if git_out(&["rev-parse", "--abbrev-ref", "HEAD"]).as_deref() == Some("queue") {
+        if git_out(&["symbolic-ref", "-q", "HEAD"]).as_deref() == Some("refs/heads/queue") {
             return 0;
         }
         let Ok(root) = Command::new("git")

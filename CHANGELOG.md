@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Right sidebar can expand past 45% of the window
+
+- **Fixed** You can now widen the right sidebar past 45% of the window. It expands up to leaving room for the middle pane and any open left panel.
+
 ### Tickets waiting on others no longer restart their ended session
 
 - **Fixed** PR Watch no longer restarts a closed session while its ticket has an open question in Questions for others.

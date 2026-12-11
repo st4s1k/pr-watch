@@ -79,21 +79,25 @@ impl SlotPanels<'_, '_> {
     fn sides(&mut self, ui: &mut Ui, seen: &mut PanelSizes) {
         let sizes = self.frame.sizes;
         let width = ui.available_width();
-        let max = PanelSizes::side_limit(width);
-        if let Some(tool) = self.frame.open_in(Slot::LeftTop) {
+        let left_max = PanelSizes::side_limit(width);
+        let left_width = if let Some(tool) = self.frame.open_in(Slot::LeftTop) {
             let salt = "slot_left_top";
             let wanted = sizes.left_fit(width);
             let grip = PanelGrip::wide(ui, salt, wanted);
             grip.hold(ui);
-            let drawn = self.side(ui, Panel::left(salt), tool, wanted, max);
+            let drawn = self.side(ui, Panel::left(salt), tool, wanted, left_max);
             seen.left = grip.kept(sizes.left, drawn);
-        }
+            drawn
+        } else {
+            0.0
+        };
         if let Some(tool) = self.frame.open_in(Slot::RightTop) {
             let salt = "slot_right_top";
-            let wanted = sizes.right_fit(width);
+            let right_max = PanelSizes::right_limit(width, left_width);
+            let wanted = sizes.right_fit(width, left_width);
             let grip = PanelGrip::wide(ui, salt, wanted);
             grip.hold(ui);
-            let drawn = self.side(ui, Panel::right(salt), tool, wanted, max);
+            let drawn = self.side(ui, Panel::right(salt), tool, wanted, right_max);
             seen.right = grip.kept(sizes.right, drawn);
         }
     }

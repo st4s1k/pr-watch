@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Status counts exclude info guard refusals
+
+- **Fixed** The `Status` badge no longer counts `info`-severity records, such as background session guard refusals. They stay visible in the Errors tab under Info.
+
 ### Sidebar badges and status pills have more breathing room
 
 - **Fixed** Sidebar count badges now leave clear space before button labels and widen to fit two-digit counts.

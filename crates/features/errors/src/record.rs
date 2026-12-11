@@ -201,7 +201,7 @@ impl Record {
     pub fn summary(records: &[Record]) -> (usize, Option<&'static str>) {
         let ranks: Vec<usize> = records
             .iter()
-            .filter(|record| !record.resolved())
+            .filter(|record| !record.resolved() && record.severity != "info")
             .map(|record| {
                 SEVERITIES
                     .iter()

@@ -6,7 +6,7 @@ use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_ui::theme::Tone;
 use prw_window::app::App;
-use prw_window::errors::{ErrorsAnswer, Summary};
+use prw_window::errors::{ErrorsAnswer, Filter, Severity, Summary};
 use prw_window::mainview::MainView;
 use prw_window::pane::Pane;
 use prw_window::sessions::SessionsAnswer;
@@ -146,6 +146,35 @@ fn combined_problems_and_devboard_summary_sum_and_take_worst_tone() {
         count_and_tone(&problems(&info_only), Some((3, Tone::Amber))),
         (4, Tone::Amber)
     );
+}
+
+#[test]
+fn info_guard_refusals_do_not_inflate_status_but_stay_visible_in_errors() {
+    let answer = ErrorsAnswer::parse(
+        r#"{"summary": {"open": 0, "worst": null}, "errors": [
+            {"id": "g1", "source": "background sessions", "severity": "info",
+             "message": "no_gap refused", "resolved": false}
+        ]}"#,
+    )
+    .expect("valid errors answer");
+    let mut state = State::new();
+    state.errors.answer = Some(answer.clone());
+    assert_eq!(problems(&state), []);
+    assert_eq!(count_and_tone(&problems(&state), None), (0, Tone::Plain));
+    assert_eq!(StatusButton::button_label(0), "Status");
+
+    let (open_all, resolved_all) = Filter::default().shown(&answer.errors);
+    assert_eq!(open_all.len(), 1);
+    assert_eq!(open_all[0].id, "g1");
+    assert_eq!(resolved_all, Vec::<&_>::new());
+
+    let info_filter = Filter {
+        severity: Some(Severity::Info),
+        ..Filter::default()
+    };
+    let (open_info, _) = info_filter.shown(&answer.errors);
+    assert_eq!(open_info.len(), 1);
+    assert_eq!(open_info[0].id, "g1");
 }
 
 #[test]

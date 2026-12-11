@@ -31,9 +31,8 @@ pub struct CardBar;
 impl CardBar {
     pub fn show(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {
         let switches = Self::switches(ui, card, outs.pending);
-        let reviews = Self::auto_review(ui, card, outs.pending);
         let offers = Self::offers(ui, card, outs);
-        switches.or(reviews).or(offers)
+        switches.or(offers)
     }
 
     fn switches(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
@@ -48,15 +47,26 @@ impl CardBar {
         let push_enabled = fix_enabled && fix_on;
         let mut action = None;
         ui.vertical(|ui| {
-            ui.horizontal_wrapped(|ui| {
-                let fix_colour = if fix_enabled { t.muted } else { t.dim };
-                ui.add_enabled_ui(fix_enabled, |ui| {
+            egui::Grid::new(("cardbar_switches", &card.key))
+                .num_columns(2)
+                .spacing(egui::vec2(theme::BAR_GAP, theme::ROW_GAP))
+                .show(ui, |ui| {
+                    let fix_colour = if fix_enabled { t.text } else { t.dim };
                     let mut auto_fix = fix_on;
-                    let waits = pending.waits(&Control::AutoFix, &card.key);
-                    let fix_label = ui.label(RichText::new("Auto-fix").color(fix_colour));
-                    let fix_switch = widgets::pending(ui, waits, |ui| {
-                        widgets::switch(ui, &mut auto_fix, "Auto-fix").labelled_by(fix_label.id)
-                    });
+                    let fix_waits = pending.waits(&Control::AutoFix, &card.key);
+                    let fix_label = ui
+                        .add_enabled_ui(fix_enabled, |ui| {
+                            ui.label(RichText::new("Auto-fix").color(fix_colour))
+                        })
+                        .inner;
+                    let fix_switch = ui
+                        .add_enabled_ui(fix_enabled, |ui| {
+                            widgets::pending(ui, fix_waits, |ui| {
+                                widgets::switch(ui, &mut auto_fix, "Auto-fix")
+                                    .labelled_by(fix_label.id)
+                            })
+                        })
+                        .inner;
                     if let Some(claim) = claimed {
                         fix_label.on_disabled_hover_text(&claim.hover);
                         fix_switch.clone().on_disabled_hover_text(&claim.hover);
@@ -69,17 +79,24 @@ impl CardBar {
                             on: auto_fix,
                         });
                     }
-                });
+                    ui.end_row();
 
-                ui.add_space(theme::BAR_GAP);
-                let push_colour = if push_enabled { t.muted } else { t.dim };
-                ui.add_enabled_ui(push_enabled, |ui| {
+                    let push_colour = if push_enabled { t.text } else { t.dim };
                     let mut auto_push = shown(&Control::AutoPush, card.auto.auto_push);
-                    let waits = pending.waits(&Control::AutoPush, &card.key);
-                    let push_label = ui.label(RichText::new("Auto-push").color(push_colour));
-                    let push_switch = widgets::pending(ui, waits, |ui| {
-                        widgets::switch(ui, &mut auto_push, "Auto-push").labelled_by(push_label.id)
-                    });
+                    let push_waits = pending.waits(&Control::AutoPush, &card.key);
+                    let push_label = ui
+                        .add_enabled_ui(push_enabled, |ui| {
+                            ui.label(RichText::new("Auto-push").color(push_colour))
+                        })
+                        .inner;
+                    let push_switch = ui
+                        .add_enabled_ui(push_enabled, |ui| {
+                            widgets::pending(ui, push_waits, |ui| {
+                                widgets::switch(ui, &mut auto_push, "Auto-push")
+                                    .labelled_by(push_label.id)
+                            })
+                        })
+                        .inner;
                     if let Some(claim) = claimed {
                         push_label.on_disabled_hover_text(&claim.hover);
                         push_switch.clone().on_disabled_hover_text(&claim.hover);
@@ -92,36 +109,39 @@ impl CardBar {
                             on: auto_push,
                         });
                     }
+                    ui.end_row();
+
+                    if let Some(line) = card.auto_review.as_ref() {
+                        let pressed = AutoReviewRow {
+                            key: &card.key,
+                            repo: &card.repo,
+                            number: card.number,
+                            line,
+                            pending,
+                            list: Listed::MyPrs,
+                        }
+                        .show_in_grid(ui);
+                        if pressed.is_some() {
+                            action = pressed;
+                        }
+                    }
                 });
-                if card.stopped.is_some() {
-                    ui.add_space(theme::BAR_GAP);
-                    ui.label(
-                        RichText::new("Nothing starts by itself, with Auto-fix on too.")
-                            .color(t.muted),
-                    );
-                }
-            });
-            for control in [Control::AutoFix, Control::AutoPush] {
+            if card.stopped.is_some() {
+                ui.label(
+                    RichText::new("Nothing starts by itself, with Auto-fix on too.").color(t.muted),
+                );
+            }
+            for control in [
+                Control::AutoFix,
+                Control::AutoPush,
+                Control::PrAutoReview(Listed::MyPrs),
+            ] {
                 if let Some(why) = pending.reason(&control, &card.key) {
                     widgets::refused(ui, why);
                 }
             }
         });
         action
-    }
-
-    fn auto_review(ui: &mut Ui, card: &Card, pending: &Pending) -> Option<CardAction> {
-        let line = card.auto_review.as_ref()?;
-        ui.add_space(theme::ROW_GAP);
-        AutoReviewRow {
-            key: &card.key,
-            repo: &card.repo,
-            number: card.number,
-            line,
-            pending,
-            list: Listed::MyPrs,
-        }
-        .show(ui)
     }
 
     fn offers(ui: &mut Ui, card: &Card, outs: &mut Outs) -> Option<CardAction> {

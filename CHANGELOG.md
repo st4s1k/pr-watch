@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles
+
+- **Changed** In My PRs Detail, `Auto-fix`, `Auto-push`, and `Auto review` now sit in one vertical two-column grid. Their switches line up on the same track.
+- **Changed** The `From the repo rule` and `Set for this PR` note stays next to `Auto review`, wrapping below it in narrow panels.
+
 ### Old-note hide failures stop re-reporting from a cached PR picture
 
 - **Fixed** A failed hide of an old PR Watch note is now reported once per

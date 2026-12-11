@@ -91,7 +91,8 @@ impl<'a> Look<'a> {
     ) -> Look<'a> {
         let tree = procs::trees_in(&s.table, &s.panes, &[l.tmux]).remove(0);
         let (their_lock, their_cargo) = (
-            procs::holds_elsewhere(&s.table, &tree, &s.pid),
+            procs::holds_elsewhere(&s.table, &tree, &s.pid)
+                || procs::holds_elsewhere(&s.table, &tree, &s.train_pid),
             s.cargo
                 .iter()
                 .any(|pid| procs::holds_elsewhere(&s.table, &tree, pid)),

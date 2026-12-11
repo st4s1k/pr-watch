@@ -2283,6 +2283,8 @@ impl FakeShipTrain {
     }
 }
 
+impl prw_dev::ship::train::TrainLog for FakeShipTrain {}
+
 impl prw_dev::ship::train::TrainWorld for FakeShipTrain {
     fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {
         self.joined.borrow_mut().push(car.sha.clone());
@@ -2378,6 +2380,8 @@ struct RecordingShipTrain<'a> {
     roles: &'a shipkit::Roles,
     result: prw_dev::ship::train::TrainResult,
 }
+
+impl prw_dev::ship::train::TrainLog for RecordingShipTrain<'_> {}
 
 impl prw_dev::ship::train::TrainWorld for RecordingShipTrain<'_> {
     fn enqueue(&self, car: &prw_dev::ship::train::TrainCar) {

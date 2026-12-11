@@ -9,7 +9,7 @@ use super::process::Process;
 use super::push::Push;
 use super::release::ShipRelease;
 use super::short;
-use super::train::{StackedCar, TrainCar, TrainCheck, TrainResult, TrainWorld};
+use super::train::{StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld};
 use super::world::{Real, CLEAN_IGNORED};
 use super::MAIN;
 use crate::buildsdisk::BuildsDisk;
@@ -655,5 +655,11 @@ impl TrainWorld for TrainReal<'_> {
 
     fn stopped(&self) -> bool {
         StopAll::stops_now(&fs::read_to_string(self.state(STOPPED)).unwrap_or_default())
+    }
+}
+
+impl TrainLog for TrainReal<'_> {
+    fn say(&self, line: &str) {
+        self.real.say(line);
     }
 }

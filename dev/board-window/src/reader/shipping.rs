@@ -162,7 +162,7 @@ pub(crate) fn replayed_at(lines: &[String], commit: &str) -> Option<usize> {
 
 fn step_line<'a>(rest: &'a [String], sha: &str) -> Option<&'a String> {
     let step = Regex::new(&format!(
-        "  {} (?:runs|passes|fails|parses|waits)",
+        "  {} (?:runs|passes|fails|parses|waits|pushes)",
         regex::escape(sha)
     ))
     .ok()?;
@@ -177,6 +177,10 @@ fn step_of(rest: &[String], sha: &str) -> String {
         format!("disk full{}", rest.split(':').next().unwrap_or_default())
     } else if line.contains(" waits for the cargo lock") {
         "lock".into()
+    } else if line.contains(" waits for the merge train") {
+        "train".into()
+    } else if line.contains(" pushes to Linux CI") {
+        "linux ci".into()
     } else if line.contains(" runs cargo") {
         "cargo".into()
     } else if line.contains("runs its changed files' tests") {
@@ -223,7 +227,11 @@ fn check_of(rest: &[String], sha: &str, running: bool) -> StageState {
         } else {
             StageState::Done
         }
-    } else if running && has(format!(r"  {sha} runs ")) {
+    } else if running
+        && has(format!(
+            r"  {sha} (?:runs |pushes to Linux CI|waits for the merge train)"
+        ))
+    {
         StageState::Running
     } else {
         StageState::Waits

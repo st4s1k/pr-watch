@@ -40,9 +40,11 @@ static ROOM_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
         r"  \w+ session: (?:the Claude week is at 100 %: it waits for the reset|the Claude week is full: no session takes the subscription|the usage gate has no room: the session waits|the API credit ran out: it waits for a source)"
     )
 });
+static TRAIN_WAIT: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} waits for the merge train"));
 static CHECKED_ON: LazyLock<&'static Regex> = LazyLock::new(|| {
     lazy_regex::regex!(
-        r"  \w{7} parses|  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} (?:replayed over|rebased onto) main"
+        r"  \w{7} passes cargo|  \w{7} on windows, linux, macos: green|  \w{7} passes its changed files' tests|  \w{7} (?:replayed over|rebased onto) main"
     )
 });
 static PUSH_WAIT: LazyLock<&'static Regex> = LazyLock::new(|| {
@@ -326,6 +328,7 @@ pub struct Running {
     pub usual: f64,
     pub session: Option<&'static str>,
     pub waiting: Waiting,
+    pub train: bool,
     pub first: bool,
 }
 
@@ -359,6 +362,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
         usual: u.check,
         session: None,
         waiting: Waiting::default(),
+        train: false,
         first: true,
     });
     for l in lines {
@@ -372,6 +376,7 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
                 usual,
                 session,
                 waiting: Waiting::default(),
+                train: false,
                 first: false,
             })
         };
@@ -395,6 +400,10 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = now(Step::Check, u.cargo, None);
         } else if JOB_WAIT.is_match(l) || l.contains(crate::buildsdisk::COMPACT_WAIT) {
             r = r.map(|x| x.marked(|w| w.told = true));
+        } else if TRAIN_WAIT.is_match(l) {
+            if let Some(x) = r.as_mut() {
+                x.train = true;
+            }
         } else if hold_wait(l) {
             r = r.map(|x| x.marked(|w| w.queued = true));
         } else if turn(l) {
@@ -415,7 +424,7 @@ pub fn waits(r: &Running, held: bool, theirs: bool, cargo: bool) -> bool {
 }
 
 pub fn lock_waits(r: &Running, theirs: bool, cargo: bool) -> bool {
-    (theirs && r.step != Step::Check) || (r.waiting.queued && cargo) || r.waiting.told
+    (theirs && (r.step != Step::Check || r.train)) || (r.waiting.queued && cargo) || r.waiting.told
 }
 
 pub fn gave_up(log: &[String], name: &str) -> bool {

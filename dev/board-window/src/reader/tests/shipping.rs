@@ -134,3 +134,63 @@ fn later_green_suite_and_release_leaves_in_flight() {
     assert_eq!(ship.version, "v1.2.3");
     assert!(!ship.shipping());
 }
+
+#[test]
+fn step_of_and_step_words_name_train_wait_and_linux_ci() {
+    let (dir, first, _) = repo_with_two_commits();
+    let now = "2026-12-04T13:11:00"
+        .parse::<jiff::civil::DateTime>()
+        .unwrap()
+        .to_zoned(jiff::tz::TimeZone::system())
+        .unwrap()
+        .timestamp();
+    let run = ShipRun {
+        sha: first.clone(),
+        secs: 60,
+        pid: "1".to_string(),
+    };
+    let train_lines: Vec<String> = [
+        "2026-12-04 13:10  start: Repos and rules shows each rule group".to_string(),
+        format!("2026-12-04 13:10  {first} parses"),
+        format!("2026-12-04 13:10  {first} waits for the merge train"),
+    ]
+    .into();
+    let mut kept = Kept::default();
+    let ship = read(
+        &mut kept,
+        dir.path(),
+        &train_lines,
+        None,
+        Some(&run),
+        true,
+        now,
+    )
+    .expect("read train")
+    .expect("ship train");
+    assert_eq!(ship.check, StageState::Running);
+    assert_eq!(ship.step, "train");
+    let stage = stages::check(&ship, "13:10", "", false).expect("check stage train");
+    assert_eq!(stage.detail, "waits for the merge train · since 13:10");
+
+    let ci_lines: Vec<String> = [
+        "2026-12-04 13:10  start: Repos and rules shows each rule group".to_string(),
+        format!("2026-12-04 13:10  {first} parses"),
+        format!("2026-12-04 13:10  {first} pushes to Linux CI (ci/check/{first})"),
+    ]
+    .into();
+    let ship = read(
+        &mut kept,
+        dir.path(),
+        &ci_lines,
+        None,
+        Some(&run),
+        true,
+        now,
+    )
+    .expect("read ci")
+    .expect("ship ci");
+    assert_eq!(ship.check, StageState::Running);
+    assert_eq!(ship.step, "linux ci");
+    let stage = stages::check(&ship, "13:10", "", false).expect("check stage ci");
+    assert_eq!(stage.detail, "Linux CI runs · since 13:10");
+}

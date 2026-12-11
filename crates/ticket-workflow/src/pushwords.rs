@@ -149,8 +149,36 @@ impl PushWords<'_> {
         done.said
     }
 
-    pub fn pr_comment(&self, pr: Parsed<PrKey>, id: &str) -> Reply {
+    pub fn pr_comment(&self, pr: Parsed<PrKey>, id: Option<&str>) -> Reply {
         let pr = self.as_watched(pr?);
+        let Some(id) = id else {
+            let file = self.args.flag("--body-file").ok_or_else(|| {
+                usage("usage: ticket-workflow pr-comment <repo#number> --body-file <file>")
+            })?;
+            let body = std::fs::read_to_string(file)
+                .map_err(|why| refused(format!("--body-file cannot be read: {why}")))?;
+            if body.trim().is_empty() {
+                return Err(refused("--body-file is empty: a comment needs words"));
+            }
+            let mut conn = self.app.open()?;
+            let caller = Caller::of(&conn);
+            let ctx = self.app.ctx(&mut conn);
+            predit::SessionPr {
+                ctx: &ctx,
+                state_dir: self.app.state_dir(),
+            }
+            .check(&caller, &pr.to_string())?;
+            let repo = self.app.watched(pr.repo())?;
+            let comment_id = self
+                .app
+                .adapters()
+                .host_or()
+                .map_err(usage)?
+                .comment(&repo, pr.number(), &body)
+                .landed()
+                .map_err(|why| refused(why.to_string()))?;
+            return Ok(format!("{pr}: comment {comment_id} posted\n"));
+        };
         let file = self.args.flag("--body-file").ok_or_else(|| {
             usage("usage: ticket-workflow pr-comment <repo#number> <id> --body-file <file>")
         })?;
@@ -170,6 +198,91 @@ impl PushWords<'_> {
         }
         .edit(&body)?;
         done.show(&mut conn, self.app.state_dir(), &caller)
+    }
+
+    pub fn pr_create(&self, repo_name: &str) -> Reply {
+        let how = || {
+            usage(
+                "usage: ticket-workflow pr-create <repo> --head <h> --base <b> --title <t> --body-file <f> [--draft]",
+            )
+        };
+        let head = self.args.flag("--head").ok_or_else(how)?;
+        let base = self.args.flag("--base").ok_or_else(how)?;
+        let title = self.args.flag("--title").ok_or_else(how)?;
+        let body_file = self.args.flag("--body-file").ok_or_else(how)?;
+        let draft = self.args.has("--draft");
+        let repo = self.app.watched(repo_name)?;
+        let url = self
+            .app
+            .adapters()
+            .host_or()
+            .map_err(usage)?
+            .create_pr(
+                &repo,
+                head,
+                base,
+                title,
+                std::path::Path::new(body_file),
+                draft,
+            )
+            .landed()
+            .map_err(|why| refused(why.to_string()))?;
+        Ok(format!("{url}\n"))
+    }
+
+    pub fn pr_base(&self, pr: Parsed<PrKey>, base: &str) -> Reply {
+        let base = base.trim();
+        if base.is_empty() {
+            return Err(usage(
+                "usage: ticket-workflow pr-base <repo#number> <branch>",
+            ));
+        }
+        let conn = self.app.open()?;
+        if matches!(Caller::of(&conn), Caller::Session(_)) {
+            return Err(refused("a session PR Watch started does not run pr-base"));
+        }
+        let pr = self.as_watched(pr?);
+        let repo = self.app.watched(pr.repo())?;
+        self.app
+            .adapters()
+            .host_or()
+            .map_err(usage)?
+            .set_base(&repo, pr.number(), base)
+            .landed()
+            .map_err(|why| refused(why.to_string()))?;
+        Ok(format!("{pr}: base set to {base}\n"))
+    }
+
+    pub fn comment_edit(&self, repo_name: &str, id: &str) -> Reply {
+        let file = self.args.flag("--body-file").ok_or_else(|| {
+            usage("usage: ticket-workflow comment-edit <repo> <id> --body-file <file> [--inline]")
+        })?;
+        let body = std::fs::read_to_string(file)
+            .map_err(|why| refused(format!("--body-file cannot be read: {why}")))?;
+        if body.trim().is_empty() {
+            return Err(refused("--body-file is empty: a comment needs words"));
+        }
+        let repo = self.app.watched(repo_name)?;
+        let writes = self.app.adapters().host_or().map_err(usage)?;
+        let wrote = if self.args.has("--inline") {
+            writes.edit_inline(&repo, id, &body)
+        } else {
+            writes.edit_comment(&repo, id, &body)
+        };
+        wrote.landed().map_err(|why| refused(why.to_string()))?;
+        Ok(format!("{repo_name}: comment {id} edited\n"))
+    }
+
+    pub fn comment_delete(&self, repo_name: &str, id: &str) -> Reply {
+        let repo = self.app.watched(repo_name)?;
+        self.app
+            .adapters()
+            .host_or()
+            .map_err(usage)?
+            .delete_comment(&repo, id)
+            .landed()
+            .map_err(|why| refused(why.to_string()))?;
+        Ok(format!("{repo_name}: comment {id} deleted\n"))
     }
 
     fn as_watched(&self, pr: PrKey) -> PrKey {

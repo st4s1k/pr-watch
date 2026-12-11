@@ -28,7 +28,7 @@ the story names, in its first line, the worktree made for that PR. Below, `$REPO
    field, or open a new PR.
    **Your user's answer is steering.** Their answer comes in PR Watch's message. When it asks you to comment on a PR
    or on Jira, do exactly that, by the writing-std skill, and nothing more. A PR comment:
-   `gh pr comment <number> --body-file <file>`, the file in your session's scratchpad folder (your system prompt names
+   `ticket-workflow pr-comment $REPO#$PR --body-file <file>`, the file in your session's scratchpad folder (your system prompt names
    it; `/tmp` itself is refused). A Jira comment: PR Watch's guard refuses every Jira write. Write it to a file in
    your session's scratchpad folder (your system prompt names it; `/tmp` itself is refused)
    instead, and name that file in your reply, for your user to post. Without such an answer, post nothing but your
@@ -109,8 +109,8 @@ first, never `git -C`. The list:
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
 - `git add`, `git rm`, `git mv`, `git update-index --chmod=+x`, `git checkout HEAD -- <path>` and `git restore <path>` (each path in your folder). No `git commit` and no `git push`: PR Watch folds and pushes.
-- `ticket-workflow read pr`, `ticket-workflow read pr <repo> <pr> diff`, `ticket-workflow read checks` (`--watch` waits for them), `ticket-workflow read run-log`, and `gh pr comment $PR --body-file <file>`. Edits go through PR Watch: `ticket-workflow pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. PR Watch's commands read the threads and post the replies.
-- `ticket-workflow` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `change`, `fixes-staged`, `claim`, `unclaim`,
+- `ticket-workflow read pr`, `ticket-workflow read pr <repo> <pr> diff`, `ticket-workflow read checks` (`--watch` waits for them), `ticket-workflow read run-log`, and `ticket-workflow pr-comment $REPO#$PR --body-file <file>`. Edits go through PR Watch: `ticket-workflow pr-edit $REPO#$PR --body-file <file>` or `--title "<title>"`, never `--base`. PR Watch's commands read the threads and post the replies.
+- `ticket-workflow` with `ack`, `settled`, `your-call`, `open`, `reply`, `pr-edit`, `pr-comment`, `change`, `fixes-staged`, `claim`, `unclaim`,
   `post-replies`, `net-failed`, `now`, `wait`, `waiting`, `unwait`, `unask`, `ticket-needed`, `ticket-needed-done`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `ticket-workflow read` (`refs`, `pr`, `prs`, `checks`, `runs`, `run-log`, `job`, `comments`), `ticket-workflow libfile`, `ticket-workflow config`, `ticket-workflow jira fetch` and `ticket-workflow writing check`.
 - Edit and Write in PR Watch's worktrees and your session's scratchpad folder (your system prompt names it; `/tmp`
@@ -194,7 +194,7 @@ Read `references/parts.md` when you work with another PR Watch part.
   without the lease can drop a push made meanwhile. PR Watch does both steps right: stage and say `fixes staged`.
 - **A reply posted on GitHub before the push says "fixed" about code nobody can see yet.** Draft it with `--reply`;
   PR Watch posts it right after its push. `--reply` takes the text itself, never a file path (pass a file as `--reply "$(cat <file>)"`).
-- **Read `ticket-workflow waiting $REPO $PR` before you say a reply is stuck, and before you post one with `gh`.** It lists each
+- **Read `ticket-workflow waiting $REPO $PR` before you say a reply is stuck, and before you post one.** It lists each
   reply as written, due, posted (with its time) or unsure, and the staged push and the kept note. Why: on 2026-11-09 a
   session called a reply stuck twice, 12 and 40 minutes after it was posted, because nothing said "posted".
 - **A thread resolved with no reply hides why.** Keep open, with a reply, every thread you did not fix.

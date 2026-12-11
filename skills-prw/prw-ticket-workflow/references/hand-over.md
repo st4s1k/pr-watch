@@ -10,11 +10,10 @@
   comment with `ticket-workflow settled` (or `ticket-workflow reply` for a teammate's thread), then push the fixes, folded into the one commit with a lease, only
   after PR Watch's "push the fixes" message. Auto-push on is the user's yes, so don't ask. Right after that push run
   `ticket-workflow post-replies <repo> <pr>`, then resolve the fixed threads. A "not changed" reply waits for the
-  user's Post on the card in the PR Watch window, or for the user telling you to post that reply, then with `gh`
-  in its thread. A yes to the decision behind it (open the ticket) is not a yes to posting it. **An open "your call"
+  user's Post on the card in the PR Watch window, or for the user telling you to post that reply, then in its thread. A yes to the decision behind it (open the ticket) is not a yes to posting it. **An open "your call"
   holds PR Watch's push message for the whole PR**, so put a question for the user (a new Jira ticket, a scope call)
   to them first, and push only after PR Watch's message. A push PR Watch did not ask for only moves its review, and
-  `post-replies` then has nothing to post: post those replies with `gh` yourself. Rebase and retarget pushes are PR
+  `post-replies` then has nothing to post: post those replies with `ticket-workflow review reply` yourself. Rebase and retarget pushes are PR
   Watch's (§7). All of Jira stays this skill's. Why: the user: "the auto-fix, auto-rebase, auto-push, auto-merge from
   PR-watch become obsolete if you always ask me permission"; a "your call" on a ticket request once held the push
   message, and the drafted replies never went up.
@@ -62,7 +61,7 @@
   ```bash
   # With a shell of your own (a session PR Watch started opens its PR with `ticket-workflow pr-staged`)
   git push -u origin feature/<KEY>
-  gh pr create --base <parent branch or main> --head feature/<KEY> --title "[<KEY>] <Jira title>" --body-file <file>
+  ticket-workflow pr-create <repo> --base <parent branch or main> --head feature/<KEY> --title "[<KEY>] <Jira title>" --body-file <file>
   ```
   `--base` is the parent branch whenever this is stacked on an open PR, never `main`.
   **PR Watch asks the reviewers, not you.** Within about two minutes of the PR opening it asks the repo's reviewer
@@ -131,7 +130,7 @@
   when the person presses Send to my session. Answer a finding with `ticket-workflow settled <repo> <pr> <id> <outcome> "<why>"`.
   Before saying a PR's review is clear, read its open items (`ticket-workflow open <repo> <pr>`): a later pass may have
   filed a new finding after you replied "fixed".
-  Before saying a reply is stuck, or posting one with `gh`, read `ticket-workflow waiting <repo> <pr>`: it says which replies are
+  Before saying a reply is stuck, or posting one, read `ticket-workflow waiting <repo> <pr>`: it says which replies are
   written, due, posted (and when) or unsure, and what push or note is staged. Why: a reply posted at 15:08 was called
   stuck at 15:20 and 15:48 because no word said "posted".
 - **With a PR's Auto-push on, PR Watch pushes the staged fixes.** The user turned that switch on so the settled fixes
@@ -176,14 +175,14 @@
   What earns a place: what it adds in one line, the base branch if it is not `main`, anything that
   will go wrong if someone merges or deploys it in the wrong order, why CI is red if it is, and the
   test result in one line.
-- **Commentary goes in the description, measurements go in one comment.** `gh` runs from the user's
-  account, so commentary on a PR they authored reads as them leaving notes for themselves. What changed,
+- **Commentary goes in the description, measurements go in one comment.** Everything posts from your
+  account, so commentary on a PR you authored reads as leaving notes for yourself. What changed,
   why, what they must decide and follow-ups all belong in the body (`ticket-workflow pr-edit <repo#number> --body-file <file>`).
   Timings, CI job durations and per-class tables go in a single **"Measurements"** comment naming the
   commit they refer to — they are evidence for one commit, and keeping them out of the body stops the
   description churning on every re-measurement. Update that one comment rather than adding more.
   Move any other posted commentary into the description and delete it:
-  `gh api -X DELETE repos/<owner>/<repo>/issues/comments/<id>`.
+  `ticket-workflow comment-delete <repo> <id>`.
 - **Keep the description true after every push.** Re-read the body and fix anything it now states
   wrongly — a description that describes the previous commit is worse than a short one. Numbers
   measured before a later commit must be re-measured or removed, not left standing.
@@ -220,14 +219,14 @@ story as done; and when asked to "update Jira" or "check the comments".
 1. **Others' comments.** Read inline threads, reviews and PR comments:
    `ticket-workflow read comments <repo> <n>` and `ticket-workflow read pr <repo> <n>`. Every thread
    someone else opened ends with an answer from us: after the fix is pushed, reply in the thread
-   (`gh api repos/<owner>/<repo>/pulls/<n>/comments/<id>/replies -f body=…`) with what changed, or why not. A comment
+   (`ticket-workflow review reply <repo> <n> <thread-id> <file>`) with what changed, or why not. A comment
    an earlier change already settled gets a reply naming that change. Then **resolve the threads that are fixed**
    (GraphQL `resolveReviewThread`; thread ids from `reviewThreads`). **Keep open** every thread we disagree with
    (e.g. a name kept against the ask) or that waits on something (a follow-up ticket), so it stays visible; a
    waiting thread gets a reply saying what it waits on.
 2. **Our own replies and push notes.** Check each claim against the code at the head. "X covers it" names the test
    that does, and only if that test really fails without the line. Not answered yet: edit it in place
-   (`gh api -X PATCH repos/<owner>/<repo>/pulls/comments/<id> -f body=…`); answered: add a short reply that corrects it.
+   (`ticket-workflow comment-edit <repo> <id> --body-file <file> --inline`); answered: add a short reply that corrects it.
 3. **The description**, by the rules above: the Tests list with the CI result filled in, every numbered item true at
    the head, no "still open" or "merge X first" left after X merged. Every decision the change rests on is linked to
    its Slack thread as a named link ("[owner thread](…)"), only the threads relevant to that PR's change, and PRs of

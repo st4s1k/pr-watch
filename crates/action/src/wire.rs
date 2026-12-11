@@ -74,12 +74,13 @@ const VALUED: [&str; 65] = [
     "--why",
     "--workflow",
 ];
-const PLAIN: [&str; 37] = [
+const PLAIN: [&str; 39] = [
     "--app",
     "--catalog",
     "--ask",
     "--always",
     "--none",
+    "--draft",
     "--drop",
     "--description",
     "--no-code",
@@ -98,6 +99,7 @@ const PLAIN: [&str; 37] = [
     "--once",
     "--restarted",
     "--all",
+    "--inline",
     "--install",
     "--watched-only",
     "--follow",

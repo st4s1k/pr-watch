@@ -277,3 +277,31 @@ fn an_edit_is_sent_once_and_the_edited_note_kept() {
     assert_eq!(said.unwrap(), format!("{KEY} edited\n"));
     assert!(Edited(KEY).is_kept(&world.conn));
 }
+
+#[test]
+fn session_pr_allows_own_pr_and_refuses_other_or_unknown_session() {
+    let mut world = asked("comment-own", Kind::Fix, "main");
+    let state_dir = world.state_dir.clone();
+    let own = Caller::Session("asker".into());
+    {
+        let ctx = world.ctx(NOW);
+        let access = SessionPr {
+            ctx: &ctx,
+            state_dir: &state_dir,
+        };
+        assert!(access.check(&own, KEY).is_ok());
+        let err = access.check(&own, "orders#999").unwrap_err().line;
+        assert!(err.contains("orders#999 is not your PR"), "{err}");
+        let unknown = Caller::Session("unknown-id".into());
+        let err = access.check(&unknown, KEY).unwrap_err().line;
+        assert!(err.contains("is not your PR"), "{err}");
+        assert!(access.check(&Caller::You, "orders#999").is_ok());
+    }
+    let chat_caller = chat(&mut world);
+    let ctx = world.ctx(NOW);
+    let access = SessionPr {
+        ctx: &ctx,
+        state_dir: &state_dir,
+    };
+    assert!(access.check(&chat_caller, "orders#999").is_ok());
+}

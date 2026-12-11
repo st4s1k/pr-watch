@@ -847,7 +847,15 @@ impl GitHost for GhCli {
         }
     }
 
-    fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote {
+    fn create_pr(
+        &self,
+        repo: &Repo,
+        branch: &str,
+        base: &str,
+        title: &str,
+        body: &Path,
+        draft: bool,
+    ) -> Wrote {
         let text = match std::fs::read_to_string(body) {
             Ok(text) => text,
             Err(why) => {
@@ -863,7 +871,7 @@ impl GitHost for GhCli {
             "head": branch,
             "base": base,
             "body": text,
-            "draft": true,
+            "draft": draft,
         });
         match self.write_rest(repo, "POST", &path, Some(payload)) {
             Wrote::Done(out) => {

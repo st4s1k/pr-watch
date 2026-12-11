@@ -4884,3 +4884,57 @@ impl Repo {
         );
     }
 }
+
+mod skills_name_no_gh {
+    use regex::Regex;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn no_skill_or_review_prompt_calls_gh() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        collect(&root.join("skills-prw"), &mut files);
+        for prompt in [
+            "crates/features/reviews/src/start.rs",
+            "crates/features/reviews/src/checkspass.rs",
+            "crates/features/reviews/src/textpass.rs",
+        ] {
+            files.push(root.join(prompt));
+        }
+        let call =
+            Regex::new(r"(^|[\s`(])gh (api|pr|run|repo|issue|search|release|auth)\b|Bash\(gh")
+                .unwrap();
+        let mut hits = Vec::new();
+        for path in files {
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let shipped = if path.extension().is_some_and(|e| e == "rs") {
+                text.split("#[cfg(test)]").next().unwrap_or_default()
+            } else {
+                text.as_str()
+            };
+            for (at, line) in shipped.lines().enumerate() {
+                if call.is_match(line) {
+                    hits.push(format!("{}:{}: {}", path.display(), at + 1, line.trim()));
+                }
+            }
+        }
+        assert!(hits.is_empty(), "gh still named:\n{}", hits.join("\n"));
+    }
+}

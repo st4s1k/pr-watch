@@ -199,6 +199,10 @@ impl ReviewApp {
             | Action::ReplyDrop { .. }
             | Action::PrEdit(_)
             | Action::PrComment { .. }
+            | Action::PrCreate(_)
+            | Action::PrBase { .. }
+            | Action::CommentEdit { .. }
+            | Action::CommentDelete { .. }
             | Action::Button(_)
             | Action::TicketButton(_)
             | Action::Switch { .. }

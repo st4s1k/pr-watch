@@ -1460,3 +1460,318 @@ mod pr_read_errors {
         assert_eq!(Error::Panicked.to_string(), "a read panicked");
     }
 }
+
+mod github_writes {
+    use crate::common;
+    use serde_json::json;
+    use testkit::Sandbox;
+
+    fn orders_sandbox(answers: serde_json::Value) -> Sandbox {
+        let s = Sandbox::new(common::PRW);
+        s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
+        s.world(&json!({"answers": answers}).to_string());
+        s
+    }
+
+    #[test]
+    fn pr_comment_posts_conversation_comment() {
+        let s = orders_sandbox(json!([{
+            "call": "POST repos/acme/orders/issues/7/comments",
+            "body": {"id": 888}
+        }]));
+        let body = s.home().join("comment.md");
+        std::fs::write(&body, "Checked it.\n").unwrap();
+        let run = s.prw(&[
+            "pr-comment",
+            "orders#7",
+            "--body-file",
+            body.to_str().unwrap(),
+        ]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.out, "orders#7: comment 888 posted\n");
+        let seen = s.github_seen();
+        assert!(
+            seen.iter().any(
+                |c| c.starts_with("POST repos/acme/orders/issues/7/comments")
+                    && c.contains("Checked it.")
+            ),
+            "{seen:?}"
+        );
+    }
+
+    #[test]
+    fn pr_create_answers_the_url() {
+        let s = orders_sandbox(json!([{
+            "call": "POST repos/acme/orders/pulls",
+            "body": {"html_url": "https://github.com/acme/orders/pull/99"}
+        }]));
+        let body = s.home().join("pr.md");
+        std::fs::write(&body, "Summary.\n").unwrap();
+        let run = s.prw(&[
+            "pr-create",
+            "orders",
+            "--head",
+            "feature/ORD-1",
+            "--base",
+            "main",
+            "--title",
+            "[ORD-1] Add it",
+            "--body-file",
+            body.to_str().unwrap(),
+        ]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.out, "https://github.com/acme/orders/pull/99\n");
+        let draft = s.prw(&[
+            "pr-create",
+            "orders",
+            "--head",
+            "feature/ORD-1",
+            "--base",
+            "main",
+            "--title",
+            "[ORD-1] Add it",
+            "--body-file",
+            body.to_str().unwrap(),
+            "--draft",
+        ]);
+        assert_eq!(draft.code, 0, "{}", draft.err);
+        let payloads: Vec<serde_json::Value> = s
+            .github_seen()
+            .into_iter()
+            .filter_map(|call| {
+                call.strip_prefix("POST repos/acme/orders/pulls ")
+                    .map(str::to_string)
+            })
+            .map(|json_text| serde_json::from_str(&json_text).expect("create json"))
+            .collect();
+        assert_eq!(payloads.len(), 2, "{payloads:?}");
+        assert_eq!(payloads[0]["title"], "[ORD-1] Add it");
+        assert_eq!(payloads[0]["draft"], false);
+        assert_eq!(payloads[1]["draft"], true);
+    }
+
+    #[test]
+    fn comment_edit_patches_the_body() {
+        let s = orders_sandbox(json!([
+            {"call": "PATCH repos/acme/orders/issues/comments/33", "body": {"id": 33}},
+            {"call": "PATCH repos/acme/orders/pulls/comments/44", "body": {"id": 44}}
+        ]));
+        let body = s.home().join("edit.md");
+        std::fs::write(&body, "Updated text.\n").unwrap();
+
+        let conv = s.prw(&[
+            "comment-edit",
+            "orders",
+            "33",
+            "--body-file",
+            body.to_str().unwrap(),
+        ]);
+        assert_eq!(conv.code, 0, "{}", conv.err);
+        assert_eq!(conv.out, "orders: comment 33 edited\n");
+
+        let inline = s.prw(&[
+            "comment-edit",
+            "orders",
+            "44",
+            "--body-file",
+            body.to_str().unwrap(),
+            "--inline",
+        ]);
+        assert_eq!(inline.code, 0, "{}", inline.err);
+        assert_eq!(inline.out, "orders: comment 44 edited\n");
+
+        let seen = s.github_seen();
+        assert!(
+            seen.iter()
+                .any(|c| c.starts_with("PATCH repos/acme/orders/issues/comments/33")),
+            "{seen:?}"
+        );
+        assert!(
+            seen.iter()
+                .any(|c| c.starts_with("PATCH repos/acme/orders/pulls/comments/44")),
+            "{seen:?}"
+        );
+    }
+
+    #[test]
+    fn comment_delete_removes_comment() {
+        let s = orders_sandbox(json!([
+            {"call": "DELETE repos/acme/orders/issues/comments/55", "body": ""}
+        ]));
+        let run = s.prw(&["comment-delete", "orders", "55"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.out, "orders: comment 55 deleted\n");
+        assert!(
+            s.github_seen()
+                .iter()
+                .any(|c| c.starts_with("DELETE repos/acme/orders/issues/comments/55")),
+            "{:?}",
+            s.github_seen()
+        );
+    }
+
+    #[test]
+    fn fix_session_guard_allows_new_pr_comment_and_refuses_edit() {
+        let (s, folder) = common::guardworld::world();
+        let fix = common::guardworld::limits("fix", &folder, &[]);
+        let post = common::guardworld::bash(
+            &s,
+            &fix,
+            &folder,
+            "ticket-workflow pr-comment orders#7 --body-file /pad/c.md",
+        );
+        assert_eq!(post.code, 0, "{}", post.err);
+        let edit = common::guardworld::bash(
+            &s,
+            &fix,
+            &folder,
+            "ticket-workflow pr-comment orders#7 123 --body-file /pad/c.md",
+        );
+        assert!(common::guardworld::refused(&edit), "{}", edit.err);
+    }
+
+    #[test]
+    fn review_reply_works_outside_a_background_session() {
+        let s = orders_sandbox(&json!([{
+            "call": "POST graphql",
+            "has": ["addPullRequestReviewThreadReply"],
+            "body": {"data": {"addPullRequestReviewThreadReply": {"comment": {"id": "C1"}}}}
+        }]));
+        let file = s.home().join("reply.md");
+        std::fs::write(&file, "Fixed in HEAD.\n").unwrap();
+        let run = s.prw(&[
+            "review",
+            "reply",
+            "orders",
+            "7",
+            "PRRT_1",
+            file.to_str().unwrap(),
+        ]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.out, "PRRT_1: replied\n");
+        let seen = s.github_seen();
+        assert!(
+            seen.iter().any(|call| {
+                call.contains("addPullRequestReviewThreadReply") && call.contains("Fixed in HEAD.")
+            }),
+            "{seen:?}"
+        );
+    }
+
+    #[test]
+    fn pr_base_sets_base_from_a_user_shell_and_refuses_a_background_session() {
+        let s = orders_sandbox(&json!([
+            {"call": "PATCH repos/acme/orders/pulls/7", "body": {}}
+        ]));
+        let patches = || -> Vec<String> {
+            s.github_seen()
+                .into_iter()
+                .filter(|call| call.starts_with("PATCH "))
+                .collect()
+        };
+        let run = s.prw(&["pr-base", "orders#7", "main"]);
+        assert_eq!(run.code, 0, "{}", run.err);
+        assert_eq!(run.out, "orders#7: base set to main\n");
+        assert_eq!(
+            patches(),
+            [r#"PATCH repos/acme/orders/pulls/7 {"base":"main"}"#]
+        );
+
+        let bg = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", "fix-1")],
+            "",
+            &["pr-base", "orders#7", "main"],
+        );
+        assert_eq!(bg.code, 1, "{}", bg.err);
+        assert!(
+            bg.err
+                .contains("a session PR Watch started does not run pr-base"),
+            "{}",
+            bg.err
+        );
+
+        let blank = s.prw(&["pr-base", "orders#7", "  "]);
+        assert_ne!(blank.code, 0);
+        assert_eq!(
+            patches(),
+            [r#"PATCH repos/acme/orders/pulls/7 {"base":"main"}"#]
+        );
+    }
+
+    #[test]
+    fn pr_comment_refuses_empty_body_file() {
+        let s = orders_sandbox(&json!([]));
+        let body = s.home().join("empty.md");
+        std::fs::write(&body, "   \n\t\n").unwrap();
+        let run = s.prw(&[
+            "pr-comment",
+            "orders#7",
+            "--body-file",
+            body.to_str().unwrap(),
+        ]);
+        assert_eq!(run.code, 1, "{}", run.err);
+        assert!(run.err.contains("empty"), "{}", run.err);
+        assert!(
+            !s.github_seen().iter().any(|call| call.starts_with("POST ")),
+            "{:?}",
+            s.github_seen()
+        );
+    }
+
+    #[test]
+    fn pr_comment_refuses_a_fix_session_on_another_pr_and_allows_its_own() {
+        let s = orders_sandbox(&json!([{
+            "call": "POST repos/acme/orders/issues/7/comments",
+            "body": {"id": 889}
+        }]));
+        assert_eq!(s.prw(&["state", "list", "pr", "--json"]).code, 0);
+        let fix_id =
+            crate::common::session_id(prw_core::session::Kind::Fix, "ORD-5", "orders", "7");
+        let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
+        db.write(|tx| {
+            tx.exec(
+                "INSERT INTO sessions (id, kind, key, pr, job, host, claude, since, state)
+                 VALUES (?1, 'fix', 'ORD-5', 'orders#7', '', '', '', 1, 'running')",
+                [fix_id],
+            )
+        })
+        .unwrap();
+
+        let body = s.home().join("comment.md");
+        std::fs::write(&body, "Checked it.\n").unwrap();
+        let other = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", fix_id)],
+            "",
+            &[
+                "pr-comment",
+                "orders#99",
+                "--body-file",
+                body.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(other.code, 1, "{}", other.err);
+        assert!(
+            other.err.contains("orders#99 is not your PR"),
+            "{}",
+            other.err
+        );
+        assert!(
+            !s.github_seen().iter().any(|call| call.starts_with("POST ")),
+            "{:?}",
+            s.github_seen()
+        );
+
+        let own = s.prw_with(
+            &[("PR_WATCH_BACKGROUND", fix_id)],
+            "",
+            &[
+                "pr-comment",
+                "orders#7",
+                "--body-file",
+                body.to_str().unwrap(),
+            ],
+        );
+        assert_eq!(own.code, 0, "{}", own.err);
+        assert_eq!(own.out, "orders#7: comment 889 posted\n");
+    }
+}

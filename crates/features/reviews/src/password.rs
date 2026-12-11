@@ -103,8 +103,13 @@ impl<'a> PassWord<'a> {
             Pass::OnPr { repo, pr, step } => {
                 let repo: Repo = self.watched(repo)?;
                 let pr = PrKey::said(repo.name.as_str(), pr)?;
-                let id = in_session()?;
-                self.on_pr(ctx, &repo, &pr, step?, id, &close)
+                let step = step?;
+                let id = if matches!(step, PassMove::Reply { .. }) {
+                    ""
+                } else {
+                    in_session()?
+                };
+                self.on_pr(ctx, &repo, &pr, step, id, &close)
             }
         }
     }

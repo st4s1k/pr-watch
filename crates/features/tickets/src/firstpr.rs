@@ -148,7 +148,7 @@ impl FirstPr<'_> {
         let wrote = self
             .branches
             .ok_or(HostError::NoProgram)?
-            .create_pr(watched, branch, base, title, body);
+            .create_pr(watched, branch, base, title, body, true);
         let again = matches!(wrote, Wrote::Unsure(_) | Wrote::Unreached(_));
         wrote.landed().map_err(|why| {
             if again {

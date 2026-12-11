@@ -132,8 +132,13 @@ fn named(edit: &Edit, reviewers: &Reviewers) -> String {
     .join(", ")
 }
 
-impl Ask<'_, '_> {
-    fn owns(&self, session: &Record, key: &str) -> Result<bool, Failure> {
+pub struct SessionPr<'a, 'c> {
+    pub ctx: &'a Ctx<'c>,
+    pub state_dir: &'a StateDir,
+}
+
+impl SessionPr<'_, '_> {
+    pub fn owns(&self, session: &Record, key: &str) -> Result<bool, Failure> {
         if session.pr == key {
             return Ok(true);
         }
@@ -158,6 +163,30 @@ impl Ask<'_, '_> {
             return Ok(false);
         };
         Ok(picture.mine && tickets.iter().any(|own| own == ticket.as_str()))
+    }
+
+    pub fn check(&self, caller: &Caller, key: &str) -> Result<(), Failure> {
+        let Caller::Session(id) = caller else {
+            return Ok(());
+        };
+        let session = match id.parse() {
+            Ok(sid) => Record::get(self.ctx.conn, &sid).map_err(usage)?,
+            Err(_) => None,
+        };
+        match session {
+            Some(one) if self.owns(&one, key)? => Ok(()),
+            _ => Err(refused(format!("{key} is not your PR"))),
+        }
+    }
+}
+
+impl Ask<'_, '_> {
+    fn owns(&self, session: &Record, key: &str) -> Result<bool, Failure> {
+        SessionPr {
+            ctx: self.ctx,
+            state_dir: self.state_dir,
+        }
+        .owns(session, key)
     }
 
     fn asker(&self, key: &str) -> Result<Asker, Failure> {

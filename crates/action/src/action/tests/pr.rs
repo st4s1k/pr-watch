@@ -69,12 +69,44 @@ fn a_pr_word_parses_into_its_pr_and_its_own_fields() {
 }
 
 #[test]
-fn pr_comment_takes_a_pr_and_an_id() {
+fn pr_comment_takes_a_pr_and_optional_id() {
+    assert_eq!(
+        parsed(&["pr-comment", "orders#7"], &[]),
+        Action::PrComment {
+            pr: Ok(orders(7)),
+            id: None
+        }
+    );
     assert_eq!(
         parsed(&["pr-comment", "orders#7", "123"], &[]),
         Action::PrComment {
             pr: Ok(orders(7)),
-            id: "123"
+            id: Some("123")
+        }
+    );
+    assert_eq!(
+        parsed(&["pr-create", "orders"], &[]),
+        Action::PrCreate("orders")
+    );
+    assert_eq!(
+        parsed(&["pr-base", "orders#7", "main"], &[]),
+        Action::PrBase {
+            pr: Ok(orders(7)),
+            base: "main"
+        }
+    );
+    assert_eq!(
+        parsed(&["comment-edit", "orders", "99"], &["--inline"]),
+        Action::CommentEdit {
+            repo: "orders",
+            id: "99"
+        }
+    );
+    assert_eq!(
+        parsed(&["comment-delete", "orders", "99"], &[]),
+        Action::CommentDelete {
+            repo: "orders",
+            id: "99"
         }
     );
 }

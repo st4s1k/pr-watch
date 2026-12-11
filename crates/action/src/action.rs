@@ -112,6 +112,19 @@ pub enum Action<'a> {
     PrEdit(Parsed<PrKey>),
     PrComment {
         pr: Parsed<PrKey>,
+        id: Option<&'a str>,
+    },
+    PrCreate(&'a str),
+    PrBase {
+        pr: Parsed<PrKey>,
+        base: &'a str,
+    },
+    CommentEdit {
+        repo: &'a str,
+        id: &'a str,
+    },
+    CommentDelete {
+        repo: &'a str,
         id: &'a str,
     },
     Button(Parsed<Button<'a>>),
@@ -247,10 +260,24 @@ impl<'a> Action<'a> {
             }
             Word::Reply => reply(rest, args),
             Word::PrEdit => one(rest).map(|key| Action::PrEdit(key.parse().map_err(Failure::from))),
-            Word::PrComment => two(rest).map(|(key, id)| Action::PrComment {
+            Word::PrComment => match rest {
+                [key] => Some(Action::PrComment {
+                    pr: key.parse().map_err(Failure::from),
+                    id: None,
+                }),
+                [key, id] => Some(Action::PrComment {
+                    pr: key.parse().map_err(Failure::from),
+                    id: Some(id),
+                }),
+                _ => None,
+            },
+            Word::PrCreate => one(rest).map(Action::PrCreate),
+            Word::PrBase => two(rest).map(|(key, base)| Action::PrBase {
                 pr: key.parse().map_err(Failure::from),
-                id,
+                base,
             }),
+            Word::CommentEdit => two(rest).map(|(repo, id)| Action::CommentEdit { repo, id }),
+            Word::CommentDelete => two(rest).map(|(repo, id)| Action::CommentDelete { repo, id }),
             Word::Switch => match rest {
                 [key, name, value] => Some(Action::Switch { key, name, value }),
                 _ => None,
@@ -408,7 +435,10 @@ impl<'a> Action<'a> {
             | Word::CheckStaged => &["<repo> <pr>"],
             Word::Reply => &["<repo> <pr> <id> <text>", "<repo> <pr> <id> --drop"],
             Word::PrEdit => &["<repo>#<pr>"],
-            Word::PrComment => &["<repo>#<pr> <id>"],
+            Word::PrComment => &["<repo>#<pr> [<id>]"],
+            Word::PrCreate => &["<repo>"],
+            Word::PrBase => &["<repo>#<pr> <branch>"],
+            Word::CommentEdit | Word::CommentDelete => &["<repo> <id>"],
             Word::Switch => &["<key> <name> <value>"],
             Word::Switches => &["<repo> <number>"],
             Word::Config => &["<name>"],

@@ -1,7 +1,7 @@
 ---
 name: prw-pr-implement
 description: 'Implement one Jira ticket your user started in PR Watch: plan per criterion, wait for Build it, test first, smallest change, PR on your own branch. Only when PR Watch started this session for a ticket (Start on My tickets), or its message brings an answer, Build it or a finding. Not for a session your user opened.'
-allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
+allowed-tools: Bash(ticket-workflow *) Bash(git *) Read Edit Write Grep Glob
 metadata:
   skill-docs-version: "10"
 ---
@@ -73,7 +73,7 @@ folder.
    first. PR Watch adds the AI note to every GitHub comment it posts, so write none yourself.
 6. **Your user's answer is steering.** When their answer asks for a Jira comment or move, do exactly that,
    by the writing-std skill, and nothing more. Then go on with the rest of their answer. This session cannot post a PR
-   comment (the guard refuses `gh pr comment`), so tell your user if they ask. A Jira comment
+   comment (the guard refuses it), so tell your user if they ask. A Jira comment
    goes on `<target>`: the story's key for a subtask, else `$KEY`. Only developers read a subtask. For a subtask,
    its first words name the subtask ("<subtask key>: …"). Write it to `$WORK/jira-comment-<target>.md`, then
    `ticket-workflow jira comment <target> $WORK/jira-comment-<target>.md`. A Jira move:

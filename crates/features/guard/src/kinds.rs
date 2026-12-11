@@ -420,6 +420,11 @@ const FIX: Spec = Spec {
             &[""],
             "ask PR Watch to edit your PR: `<repo#number> --title <text>` or `--body-file <file>`, never `--base`",
         ),
+        word(
+            Word::PrComment,
+            &[""],
+            "post a comment on your PR: `<repo#number> --body-file <file>`",
+        ),
         CHANGE,
         word(
             Word::FixesStaged,

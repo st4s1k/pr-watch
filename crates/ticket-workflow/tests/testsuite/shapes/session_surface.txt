@@ -92,6 +92,7 @@ fix ticket-workflow net-failed
 fix ticket-workflow now
 fix ticket-workflow open
 fix ticket-workflow post-replies
+fix ticket-workflow pr-comment --body-file
 fix ticket-workflow pr-edit --base --body-file --title
 fix ticket-workflow question
 fix ticket-workflow read checks
@@ -227,6 +228,8 @@ prompts-and-skills ticket-workflow check-staged --note
 prompts-and-skills ticket-workflow checkout
 prompts-and-skills ticket-workflow claim
 prompts-and-skills ticket-workflow claim-ticket
+prompts-and-skills ticket-workflow comment-delete
+prompts-and-skills ticket-workflow comment-edit --body-file --inline
 prompts-and-skills ticket-workflow config
 prompts-and-skills ticket-workflow config me
 prompts-and-skills ticket-workflow config repos
@@ -274,6 +277,8 @@ prompts-and-skills ticket-workflow now --clear
 prompts-and-skills ticket-workflow now --on --waits
 prompts-and-skills ticket-workflow open
 prompts-and-skills ticket-workflow post-replies
+prompts-and-skills ticket-workflow pr-base
+prompts-and-skills ticket-workflow pr-comment
 prompts-and-skills ticket-workflow pr-comment --body-file
 prompts-and-skills ticket-workflow pr-edit
 prompts-and-skills ticket-workflow pr-edit --add-reviewer --base --body-file --remove-reviewer --title
@@ -362,6 +367,7 @@ prompts-and-skills ticket-workflow review hide
 prompts-and-skills ticket-workflow review limit
 prompts-and-skills ticket-workflow review post
 prompts-and-skills ticket-workflow review release
+prompts-and-skills ticket-workflow review reply
 prompts-and-skills ticket-workflow review searched
 prompts-and-skills ticket-workflow review self-end
 prompts-and-skills ticket-workflow review self-start

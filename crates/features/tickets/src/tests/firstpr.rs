@@ -164,13 +164,14 @@ fn opening_a_first_pr_commits_pushes_creates_detaches_and_moves_step_to_pr() {
     branches
         .expect_create_pr()
         .times(1)
-        .withf(|repo, branch, base, title, _| {
+        .withf(|repo, branch, base, title, _, draft| {
             repo.name.as_str() == "orders"
                 && branch == "PRJ-1"
                 && base == "main"
                 && title == "[PRJ-1] Add check"
+                && *draft
         })
-        .returning(|_, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/42".into()));
+        .returning(|_, _, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/42".into()));
 
     let said = env
         .open("Add check", Some(&git), Some(&branches), "PRJ-1-build")
@@ -310,7 +311,7 @@ fn retry_in_step_pr_reuses_an_already_open_pr_marks_its_draft_and_unsure_create_
     let mut branches2 = MockGitHost::new();
     branches2
         .expect_create_pr()
-        .returning(|_, _, _, _, _| Wrote::Unsure(Why("timeout".into())));
+        .returning(|_, _, _, _, _, _| Wrote::Unsure(Why("timeout".into())));
 
     let err = env2
         .open("Add check", Some(&git2), Some(&branches2), "")
@@ -364,8 +365,8 @@ fn missing_base_refuses_and_open_non_main_base_or_lost_pr_opens_the_pr() {
     branches2.expect_base_merged().returning(|_, _| Ok(false));
     branches2
         .expect_create_pr()
-        .withf(|_, branch, base, _, _| branch == "PRJ-1" && base == "PRJ-0")
-        .returning(|_, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/77".into()));
+        .withf(|_, branch, base, _, _, _| branch == "PRJ-1" && base == "PRJ-0")
+        .returning(|_, _, _, _, _, _| Wrote::Done("https://github.com/acme/orders/pull/77".into()));
 
     let said = stacked
         .open("Add check", Some(&git2), Some(&branches2), "")

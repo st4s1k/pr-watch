@@ -196,7 +196,15 @@ pub trait GitHost: Send + Sync {
     fn open_pr_on(&self, repo: &Repo, branch: &str) -> Result<Option<String>, HostError>;
     fn base_merged(&self, repo: &Repo, branch: &str) -> Result<bool, HostError>;
     fn delete_branch(&self, repo: &Repo, branch: &str) -> Wrote;
-    fn create_pr(&self, repo: &Repo, branch: &str, base: &str, title: &str, body: &Path) -> Wrote;
+    fn create_pr(
+        &self,
+        repo: &Repo,
+        branch: &str,
+        base: &str,
+        title: &str,
+        body: &Path,
+        draft: bool,
+    ) -> Wrote;
     fn merged_under(
         &self,
         repo: &Repo,

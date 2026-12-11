@@ -1,4 +1,4 @@
-use prw_action::action::{Action, Fix, Merge, Word};
+use prw_action::action::{Action, Fix, Merge, Parsed, Read, Word};
 use prw_action::wire::{self, Args};
 use prw_cli::adapters::Adapters;
 use prw_cli::after::MergeAfterWord;
@@ -56,6 +56,34 @@ impl ReviewApp {
         }
     }
 
+    fn settings<'a>(&'a self, args: &'a Args) -> SharedSettings<'a> {
+        SharedSettings {
+            state_dir: &self.state_dir,
+            adapters: &self.adapters,
+            args,
+        }
+    }
+
+    fn with_ctx<T>(
+        &self,
+        run: impl FnOnce(&mut Ctx<'_>) -> Result<T, Failure>,
+    ) -> Result<T, Failure> {
+        let mut conn = self.open()?;
+        let settings = Settings::of(&self.state_dir);
+        let mut ctx = Ctx::new(&mut conn, &self.registry, &self.state_dir, &settings);
+        run(&mut ctx)
+    }
+
+    fn refused_unknown(words: &[&str]) -> Failure {
+        usage(
+            Help {
+                list: &OwnWords::LIST,
+                words,
+            }
+            .unknown(),
+        )
+    }
+
     fn session() -> String {
         std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
     }
@@ -101,119 +129,33 @@ impl ReviewApp {
     }
 
     fn act(self, words: &[&str], args: &Args, action: Action) -> Reply {
-        let state_dir = &self.state_dir;
-        let adapters = &self.adapters;
-        let refused_unknown = || {
-            usage(
-                Help {
-                    list: &OwnWords::LIST,
-                    words,
-                }
-                .unknown(),
-            )
-        };
         match action {
             Action::Version => Ok(Self::version(args)),
-            Action::ReviewQueue(said) => {
-                let mut conn = self.open()?;
-                let settings = Settings::of(state_dir);
-                let mut ctx = Ctx::new(&mut conn, &self.registry, state_dir, &settings);
-                self.reviews(args).queue(&mut ctx, said)
-            }
-            Action::Review(said) => {
-                let mut conn = self.open()?;
-                let settings = Settings::of(state_dir);
-                let mut ctx = Ctx::new(&mut conn, &self.registry, state_dir, &settings);
-                self.reviews(args).pass(&mut ctx, said)
-            }
-            Action::Fix(said) => match said? {
-                Fix::Waiting(pr) => {
-                    let mut conn = self.open()?;
-                    let settings = Settings::of(state_dir);
-                    let ctx = Ctx::new(&mut conn, &self.registry, state_dir, &settings);
-                    let key = pr.to_string();
-                    WaitingWord::run(
-                        &ctx,
-                        state_dir,
-                        &key,
-                        ReviewPass::of(&key).end_waiting(&ctx),
-                    )
-                }
-                Fix::Open(_)
-                | Fix::Ack { .. }
-                | Fix::Settled { .. }
-                | Fix::YourCall { .. }
-                | Fix::Change { .. }
-                | Fix::Claim(_)
-                | Fix::Unclaim(_)
-                | Fix::NetFailed { .. }
-                | Fix::PostReplies(_)
-                | Fix::Threads(_)
-                | Fix::Resolve { .. }
-                | Fix::Now(_)
-                | Fix::Gone(_) => Err(refused_unknown()),
-            },
-            Action::Merge(said) => match said? {
-                Merge::After { pr, key } => {
-                    let mut conn = self.open()?;
-                    let settings = Settings::of(state_dir);
-                    let mut ctx = Ctx::new(&mut conn, &self.registry, state_dir, &settings);
-                    MergeAfterWord::run(&mut ctx, &pr, key)
-                }
-                Merge::Wait { .. } | Merge::Unwait(_) | Merge::CheckCall { .. } => {
-                    Err(refused_unknown())
-                }
-            },
+            Action::ReviewQueue(said) => self.with_ctx(|ctx| self.reviews(args).queue(ctx, said)),
+            Action::Review(said) => self.with_ctx(|ctx| self.reviews(args).pass(ctx, said)),
+            Action::Fix(said) => self.act_fix(words, said),
+            Action::Merge(said) => self.act_merge(words, said),
             Action::Report { text, number } => ReportWord {
-                state_dir,
-                adapters,
+                state_dir: &self.state_dir,
+                adapters: &self.adapters,
                 args,
             }
             .run(text, number),
-            Action::Config(key) => SharedSettings {
-                state_dir,
-                adapters,
-                args,
-            }
-            .config(key),
-            Action::AutoReviewHours(said) => SharedSettings {
-                state_dir,
-                adapters,
-                args,
-            }
-            .hours(said),
+            Action::Config(key) => self.settings(args).config(key),
+            Action::AutoReviewHours(said) => self.settings(args).hours(said),
             Action::WritingCheck(paths) => SharedSettings::writing(paths),
-            Action::GitCredential(verb) => Ok(SharedSettings {
-                state_dir,
-                adapters,
-                args,
-            }
-            .git_credential(verb)),
+            Action::GitCredential(verb) => Ok(self.settings(args).git_credential(verb)),
             Action::Jira(said) => JiraReads {
-                state_dir,
-                adapters,
+                state_dir: &self.state_dir,
+                adapters: &self.adapters,
                 args,
             }
             .run(said),
-            Action::ReadRefs(said) => SharedSettings {
-                state_dir,
-                adapters,
-                args,
-            }
-            .read_refs(said),
-            Action::Read(Some(said)) => (SharedRead {
-                state_dir,
-                adapters,
-                tool: prw_core::session::Tool::PrWatch,
-            })
-            .run(&said, |repo, n| self.pass_head(repo, n))
-            .unwrap_or_else(|| Err(usage("only review read forms run in pr-watch"))),
-            Action::Read(None) => Err(usage(
-                "usage: pr-watch read refs|pr|prs|log|code|job|save ...",
-            )),
+            Action::ReadRefs(said) => self.settings(args).read_refs(said),
+            Action::Read(said) => self.act_read(said),
             Action::Event { id, word } => EventWord {
-                state_dir,
-                adapters,
+                state_dir: &self.state_dir,
+                adapters: &self.adapters,
             }
             .run(id, word),
             Action::GuardWords(kind) => prw_guard::KindWords::kind_words(args, kind),
@@ -275,7 +217,58 @@ impl ReviewApp {
             | Action::WindowNotify(_)
             | Action::WindowIcon { .. }
             | Action::Watch(_)
-            | Action::Update(_) => Err(refused_unknown()),
+            | Action::Update(_) => Err(Self::refused_unknown(words)),
+        }
+    }
+
+    fn act_fix(&self, words: &[&str], said: Parsed<Fix>) -> Reply {
+        match said? {
+            Fix::Waiting(pr) => self.with_ctx(|ctx| {
+                let key = pr.to_string();
+                WaitingWord::run(
+                    ctx,
+                    &self.state_dir,
+                    &key,
+                    ReviewPass::of(&key).end_waiting(ctx),
+                )
+            }),
+            Fix::Open(_)
+            | Fix::Ack { .. }
+            | Fix::Settled { .. }
+            | Fix::YourCall { .. }
+            | Fix::Change { .. }
+            | Fix::Claim(_)
+            | Fix::Unclaim(_)
+            | Fix::NetFailed { .. }
+            | Fix::PostReplies(_)
+            | Fix::Threads(_)
+            | Fix::Resolve { .. }
+            | Fix::Now(_)
+            | Fix::Gone(_) => Err(Self::refused_unknown(words)),
+        }
+    }
+
+    fn act_merge(&self, words: &[&str], said: Parsed<Merge>) -> Reply {
+        match said? {
+            Merge::After { pr, key } => self.with_ctx(|ctx| MergeAfterWord::run(ctx, &pr, key)),
+            Merge::Wait { .. } | Merge::Unwait(_) | Merge::CheckCall { .. } => {
+                Err(Self::refused_unknown(words))
+            }
+        }
+    }
+
+    fn act_read(&self, said: Option<Read<'_>>) -> Reply {
+        match said {
+            Some(said) => (SharedRead {
+                state_dir: &self.state_dir,
+                adapters: &self.adapters,
+                tool: prw_core::session::Tool::PrWatch,
+            })
+            .run(&said, |repo, n| self.pass_head(repo, n))
+            .unwrap_or_else(|| Err(usage("only review read forms run in pr-watch"))),
+            None => Err(usage(
+                "usage: pr-watch read refs|pr|prs|log|code|job|save ...",
+            )),
         }
     }
 }

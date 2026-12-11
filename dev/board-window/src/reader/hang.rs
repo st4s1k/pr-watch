@@ -12,6 +12,7 @@ const TIMES: f64 = 3.0;
 const LEAST: f64 = 10.0;
 const AHEAD: i64 = 5 * 60;
 const SYSTEMS_MINUTES: f64 = 70.0;
+const LINUX_CI_MINUTES: f64 = 15.0;
 
 static NOT_A_LANE: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"^.{17}(watchdog|groom|docs sweep): "));
@@ -28,6 +29,8 @@ static TESTS_RUN: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs its changed files' tests"));
 static SYSTEMS: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs on the three systems"));
+static LINUX_CI: LazyLock<&'static Regex> =
+    LazyLock::new(|| lazy_regex::regex!(r"  \w{7} pushes to Linux CI"));
 static CARGO_RUN: LazyLock<&'static Regex> =
     LazyLock::new(|| lazy_regex::regex!(r"  \w{7} runs cargo"));
 static JOB_WAIT: LazyLock<&'static Regex> =
@@ -386,6 +389,8 @@ pub fn ship_stage(lines: &[String], start: Timestamp, u: &Usual) -> Option<Runni
             r = now(Step::Tests, u.tests, None);
         } else if SYSTEMS.is_match(l) {
             r = now(Step::Check, SYSTEMS_MINUTES, None);
+        } else if LINUX_CI.is_match(l) {
+            r = now(Step::Check, LINUX_CI_MINUTES, None);
         } else if CARGO_RUN.is_match(l) {
             r = now(Step::Check, u.cargo, None);
         } else if JOB_WAIT.is_match(l) || l.contains(crate::buildsdisk::COMPACT_WAIT) {

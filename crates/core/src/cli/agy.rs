@@ -257,15 +257,7 @@ impl CliProvider for Agy {
         }
     }
 
-    fn deliver_message(&self, conversation_id: Option<ConversationId>, text: &str) -> bool {
-        let has_ls = std::env::var_os("ANTIGRAVITY_LS_ADDRESS").is_some_and(|val| !val.is_empty());
-        if let Some(conv) = conversation_id.filter(|_| has_ls) {
-            if let Some(bin) = programs::find("agentapi") {
-                let mut command = Command::new(bin);
-                command.args(["send-message", conv.as_str(), text]);
-                return process::run(command, "agentapi", LIMIT).is_ok();
-            }
-        }
+    fn deliver_message(&self, _conversation_id: Option<ConversationId>, _text: &str) -> bool {
         false
     }
 

@@ -12,12 +12,21 @@ use prw_types::computer::Computer;
 use prw_types::conversationid::ConversationId;
 use prw_types::statedir::StateDir;
 
-pub const MARKS: [&str; 15] = [
+pub const MARKS: [&str; 24] = [
     "CLAUDECODE",
     "CLAUDE_PID",
     "CLAUDE_EFFORT",
     "AI_AGENT",
+    "ANTIGRAVITY_AGENT",
+    "ANTIGRAVITY_AGENTAPI_EXE",
+    "ANTIGRAVITY_APP_DATA_DIR",
     "ANTIGRAVITY_CONVERSATION_ID",
+    "ANTIGRAVITY_CSRF_TOKEN",
+    "ANTIGRAVITY_LS_ADDRESS",
+    "ANTIGRAVITY_LS_VERSION",
+    "ANTIGRAVITY_PROJECT_ID",
+    "ANTIGRAVITY_SOURCE_METADATA",
+    "ANTIGRAVITY_TRAJECTORY_ID",
     "CLAUDE_CODE_CHILD_SESSION",
     "CLAUDE_CODE_ENTRYPOINT",
     "CLAUDE_CODE_EXECPATH",
@@ -29,6 +38,12 @@ pub const MARKS: [&str; 15] = [
     "TMUX",
     "TMUX_PANE",
 ];
+
+pub fn clear_marks() {
+    for key in MARKS {
+        std::env::remove_var(key);
+    }
+}
 
 pub const QUIET: [(&str, &str); 7] = [
     ("DISABLE_TELEMETRY", "1"),

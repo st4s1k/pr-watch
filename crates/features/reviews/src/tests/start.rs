@@ -860,4 +860,46 @@ mod parts {
         });
         assert_eq!(due.len(), 3);
     }
+
+    #[test]
+    fn a_queue_step_checks_usage_holds_before_its_own_span_starts() {
+        let mut w = World::new("step-usage-outside-span");
+        std::env::set_var("CLAUDE_CONFIG_DIR", w.dir.join("claude"));
+        prw_core::config::Settings::put(
+            &w.state_dir(),
+            &["usage", "read"],
+            serde_json::json!(true),
+        )
+        .unwrap();
+        w.watched();
+        w.queued();
+        Entry {
+            at: NOW - 100,
+            ..Entry::default()
+        }
+        .put(&mut w.conn, KEY)
+        .unwrap();
+        switched(&w, false);
+        let mut link = MockProvider::new();
+        link.expect_plan().times(1).returning(|| {
+            assert_ne!(
+                tracing::Span::current()
+                    .metadata()
+                    .map(tracing::Metadata::name),
+                Some("queue.step"),
+            );
+            Err(PlanError::NoNetwork)
+        });
+        let notifier = MockNotifier::new();
+        let lines = w.ctx(|state_dir, sessions, programs, ctx| {
+            let (stepped, lines) = prw_core::spans::Spans::caught(state_dir, || {
+                Start::of(state_dir, sessions, programs, &link, &notifier).next(ctx)
+            });
+            stepped.unwrap();
+            lines
+        });
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0]["span"], "queue.step");
+        assert_eq!(lines[0]["ok"], true);
+    }
 }

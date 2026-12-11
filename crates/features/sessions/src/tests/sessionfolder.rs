@@ -266,3 +266,32 @@ fn a_failed_session_read_sweeps_no_folder() {
     assert!(state.session_agents(&sid).is_dir());
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_fix_sessions_agy_folder_copies_the_shared_rules_without_the_implement_skill() {
+    let (dir, state) = temp_state("fix-shared-rules");
+    plant_skills(&state, &["prw-pr-fix", "prw-pr-implement"]);
+    let refs = state.join("skills/prw-pr-implement/references");
+    fs::create_dir_all(&refs).unwrap();
+    fs::write(refs.join("rules.md"), "shared rules\n").unwrap();
+
+    let job = Job {
+        kind: Kind::Fix,
+        ..review_job()
+    };
+    let session = Record {
+        kind: Kind::Fix,
+        cli: Cli::Agy,
+        ..Record::new("orders-12-fix".parse().unwrap())
+    };
+    let options = Options::of(&job, &state, session.id.as_str(), &agy_pick());
+    let built =
+        SessionFolder::build(&state, &session, &options, Path::new("/bin/prw"), None).unwrap();
+
+    assert!(built
+        .root()
+        .join(".agents/skills/prw-pr-implement/references/rules.md")
+        .is_file());
+    assert!(!built.has("prw-pr-implement"));
+    let _ = fs::remove_dir_all(&dir);
+}

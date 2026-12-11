@@ -9,7 +9,7 @@ call" by `ticket-workflow your-call`; a finding becomes it after 3 rounds. "Not 
 why. `ticket-workflow settled` is your word; the review's own word is `review settle`, not yours. The prw-pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
 something, it should be rare, because most of the cases it asks can be robust good practice rules".
 
-- **The shared rules:** read `../prw-pr-implement/references/rules.md` (beside this skill's folder): the rules prw-pr-implement follows too.
+- **The shared rules:** read `../prw-pr-implement/references/rules.md` beside this skill's folder, or `$PRW_STATE_DIR/skills/prw-pr-implement/references/rules.md` in PR Watch's state folder (not `~/.claude/skills/`): the rules prw-pr-implement follows too.
 
 A ticket that must be opened (a change outside this PR's ticket, or in another repo) is never yours to draft, create or
 edit: run `ticket-workflow ticket-needed <KEY> --what "<one line>" --why "<one line>"` and go on with the fix. When the work an ask names goes into a PR of your own ticket, close the ask in the same

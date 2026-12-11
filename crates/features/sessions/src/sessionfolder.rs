@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use prw_core::cli::hooks::Hooks;
 use prw_core::cli::Cli;
 use prw_core::log;
+use prw_core::session::Kind;
 use prw_store::store::Db;
 use prw_types::paths;
 use prw_types::statedir::StateDir;
@@ -91,6 +92,18 @@ impl SessionFolder {
                     folder: target,
                     why,
                 })?;
+            }
+        }
+        if matches!(options.words, Kind::Fix) {
+            if let Some(source) = Self::skill_source(state_dir, "prw-pr-implement") {
+                let refs = source.join("references");
+                if refs.is_dir() {
+                    let target = skills_dir.join("prw-pr-implement").join("references");
+                    Self::copy_dir(&refs, &target).map_err(|why| Error::NotMade {
+                        folder: target,
+                        why,
+                    })?;
+                }
             }
         }
 

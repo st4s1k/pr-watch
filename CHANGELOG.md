@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Old-note hide failures stop re-reporting from a cached PR picture
+
+- **Fixed** A failed hide of an old PR Watch note is now reported once per
+  GitHub refresh. Before this fix, each review pass re-reported the same cached
+  failure even while offline.
+
 ### Updated docs and review skill for recent changes
 
 - **Changed** The docs and `prw-pr-review` now match the single-process app, GitHub token sign-in, draft ticket PRs, and `ticket-workflow` commands.

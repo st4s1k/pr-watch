@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Live panel slices include update status
+
+- **Fixed** The bottom-bar version button and What's new dialog now stay visible after live updates.
+  Live panel slices now include the update status, so they no longer clear `panel.version` or `panel.update`.
+
 ### Antigravity nudges no longer hit a foreign language server
 
 - **Fixed** Nudging a live Antigravity session now sends the message to its own host instead of an inherited `ANTIGRAVITY_LS_ADDRESS`.

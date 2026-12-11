@@ -78,10 +78,7 @@ fn a_line_says_when_it_happened_and_who_did_it_unless_its_words_name_them() {
     fix_clock();
     let now = clock::now();
     let mut item = recent_world().items[0].clone();
-    assert_eq!(
-        item.when(now),
-        "14:41 \u{b7} 5 min ago \u{b7} by Lena Kim"
-    );
+    assert_eq!(item.when(now), "14:41 \u{b7} 5 min ago \u{b7} by Lena Kim");
     item.author = Some(Doer {
         said: true,
         ..item.author.clone().unwrap()

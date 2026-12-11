@@ -238,3 +238,24 @@ fn dev_chat_send_points_use_program_at_bundle_bin_prw() {
 
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn dev_chat_prepare_for_copies_github_settings_from_app_state_dir() {
+    let (root, app_state, dev_home, checkout) = temp_world("github-sync");
+    let github = json!({
+        "hosts": {
+            "github.com": {
+                "login": "octocat"
+            }
+        }
+    });
+    Settings::put(&app_state, &["github"], github.clone()).unwrap();
+    let api = DevChatApi::with_paths(app_state, dev_home, checkout);
+    let mut conn = store::open(&api.dev_state_dir().db()).unwrap();
+
+    api.prepare_for(&mut conn, None, true, true);
+
+    assert_eq!(Settings::of(api.dev_state_dir()).setting("github"), github);
+
+    let _ = fs::remove_dir_all(&root);
+}

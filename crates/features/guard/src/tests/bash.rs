@@ -69,6 +69,31 @@ fn a_session_reads_line_ranges_with_sed_n_print_only() {
 }
 
 #[test]
+fn a_session_reads_multiple_sed_n_ranges_and_refuses_bad_clauses() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let run = |command: &str| bash(&s, &review, &folder, command);
+    for command in [
+        "sed -n '395,398p;1895,1898p;2603,2606p;6110,6112p' a.txt",
+        "sed -n '1,3p;5p;/foo/p;/bar/=' a.txt",
+    ] {
+        let out = run(command);
+        assert_eq!(out.code, 0, "{command}: {}", out.err);
+    }
+    for command in [
+        "sed -n '' a.txt",
+        "sed -n '1p;' a.txt",
+        "sed -n ';1p' a.txt",
+        "sed -n '1p;;2p' a.txt",
+        "sed -n '1p;1w out' a.txt",
+        "sed -n '/a/=;1w out' a.txt",
+        "sed -n '1p;1e' a.txt",
+    ] {
+        assert!(refused(&run(command)), "{command}");
+    }
+}
+
+#[test]
 fn a_session_may_print_its_folder_with_a_bare_pwd() {
     let (s, folder) = world();
     for kind in KINDS {

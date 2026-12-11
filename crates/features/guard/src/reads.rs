@@ -110,17 +110,18 @@ fn address(text: &str) -> Option<&str> {
     }
 }
 
-fn prints_only(script: &str) -> bool {
-    if script.contains(['\\', '\n', ';']) {
-        return false;
-    }
-    let Some(rest) = address(script) else {
-        return script == "p";
+fn prints_clause(clause: &str) -> bool {
+    let Some(rest) = address(clause) else {
+        return clause == "p";
     };
     match rest.strip_prefix(',') {
         Some(second) => address(second) == Some("p"),
         None => rest == "p" || rest == "=",
     }
+}
+
+fn prints_only(script: &str) -> bool {
+    !script.is_empty() && !script.contains(['\\', '\n']) && script.split(';').all(prints_clause)
 }
 
 pub const SED_ONLY: &str = "sed runs only as sed -n 'N,Mp' <file> (print lines) or sed -n '/text/=' <file> (line numbers) in your folders";

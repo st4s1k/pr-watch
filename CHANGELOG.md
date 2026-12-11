@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A push from the dev chat authenticates with GitHub and never waits on a prompt
+
+- **Fixed** Pushing from the dev chat now authenticates with GitHub instead of hanging on a terminal prompt.
+  The dev chat copies your `github` settings from the main app, so `git-credential` finds your configured hosts.
+- **Fixed** `prw-dev run hand-push` now runs `git` non-interactively and strips session `GIT_CONFIG_*` overrides.
+  It uses your normal git credentials and fails right away instead of blocking under `.ship.lock`.
+
 ### Sending `/exit` or `/clear` in the chat box stops or clears the chat
 
 - **Changed** Sending `/exit` in the chat box stops the chat's live session without starting a new one.

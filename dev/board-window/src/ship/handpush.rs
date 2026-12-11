@@ -8,7 +8,7 @@ use super::world::Real;
 use super::{short, MAIN};
 use crate::queue::Queue;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 pub trait Checkout {
     fn head(&self) -> String;
@@ -19,9 +19,21 @@ pub trait Checkout {
 pub struct Here(pub PathBuf);
 
 impl Here {
-    fn git(&self) -> Command {
+    pub fn git(&self) -> Command {
         let mut git = Command::new("git");
-        git.arg("-C").arg(&self.0);
+        git.arg("-C")
+            .arg(&self.0)
+            .stdin(Stdio::null())
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env_remove("GIT_CONFIG_COUNT")
+            .env_remove("PRW_STATE_DIR");
+        for (key, _) in std::env::vars_os() {
+            if let Some(name) = key.to_str() {
+                if name.starts_with("GIT_CONFIG_KEY_") || name.starts_with("GIT_CONFIG_VALUE_") {
+                    git.env_remove(name);
+                }
+            }
+        }
         git
     }
 

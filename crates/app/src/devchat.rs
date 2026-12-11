@@ -163,6 +163,10 @@ impl DevChatApi {
         agy_has_room: bool,
     ) -> (Cli, String, String) {
         let (active, model, effort) = self.pick_provider_with_room(claude_has_room, agy_has_room);
+        let github = Settings::of(&self.app_state_dir).setting("github");
+        if !github.is_null() {
+            let _ = Settings::put(&self.dev_state_dir, &["github"], github);
+        }
         let _ = Settings::put(
             &self.dev_state_dir,
             &["sessions", "cli"],

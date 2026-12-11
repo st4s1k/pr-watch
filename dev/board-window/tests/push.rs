@@ -8,7 +8,68 @@ use prw_dev::ship::push::Push;
 use prw_dev::ship::world::Real;
 use serde_json::{json, Value};
 use shipkit::{kit, Kit};
+use std::collections::HashMap;
+use std::ffi::OsString;
 use std::fs;
+use std::process::Stdio;
+
+#[test]
+fn here_git_disables_terminal_prompt_and_strips_session_git_config() {
+    std::env::set_var("GIT_CONFIG_COUNT", "2");
+    std::env::set_var("GIT_CONFIG_KEY_0", "credential.helper");
+    std::env::set_var("GIT_CONFIG_VALUE_0", "");
+    std::env::set_var("GIT_CONFIG_KEY_1", "credential.helper");
+    std::env::set_var("GIT_CONFIG_VALUE_1", "!'/bin/prw' git-credential");
+    std::env::set_var("PRW_STATE_DIR", "/tmp/devchat");
+
+    let here = Here(std::env::temp_dir());
+    let mut cmd = here.git();
+    let envs: HashMap<OsString, Option<OsString>> = cmd
+        .get_envs()
+        .map(|(k, v)| (k.to_os_string(), v.map(std::ffi::OsStr::to_os_string)))
+        .collect();
+
+    assert_eq!(
+        envs.get(&OsString::from("GIT_TERMINAL_PROMPT")),
+        Some(&Some(OsString::from("0")))
+    );
+    for key in [
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_KEY_0",
+        "GIT_CONFIG_VALUE_0",
+        "GIT_CONFIG_KEY_1",
+        "GIT_CONFIG_VALUE_1",
+        "PRW_STATE_DIR",
+    ] {
+        assert_eq!(
+            envs.get(&OsString::from(key)),
+            Some(&None),
+            "expected {key} to be removed"
+        );
+    }
+
+    let out = cmd
+        .args(["hash-object", "--stdin"])
+        .stdout(Stdio::piped())
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&out.stdout).trim(),
+        "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    );
+
+    for key in [
+        "GIT_CONFIG_COUNT",
+        "GIT_CONFIG_KEY_0",
+        "GIT_CONFIG_VALUE_0",
+        "GIT_CONFIG_KEY_1",
+        "GIT_CONFIG_VALUE_1",
+        "PRW_STATE_DIR",
+    ] {
+        std::env::remove_var(key);
+    }
+}
 
 fn pushed(lane: &str, change: impl FnOnce(&mut Kit)) -> Kit {
     let mut w = kit();

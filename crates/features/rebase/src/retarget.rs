@@ -63,7 +63,7 @@ impl Under {
         };
         if !login.confirmed() {
             return Err(refused(format!(
-                "{}: #{number} merged, but gh does not post as you: its base stays {}",
+                "{}: #{number} merged, but GitHub token does not post as you: its base stays {}",
                 picture.key, picture.base
             )));
         }

@@ -84,7 +84,6 @@ impl Sandbox {
         sandbox.github_token("github.com", Some(TOKEN));
         fs::write(sandbox.state().join("config.json"), "{}\n")
             .unwrap_or_else(|why| panic!("config.json: {why}"));
-        put(&sandbox.fake("fake-gh"), &sandbox.bin().join(exe("gh")));
         sandbox.install("fake-tty", "claude");
         sandbox.install("fake-agy", "agy");
         sandbox.world(r#"{"answers": []}"#);
@@ -136,7 +135,7 @@ impl Sandbox {
     pub fn answering(answers: &Value) -> Sandbox {
         let sandbox = Sandbox::new("");
         sandbox.world(&serde_json::json!({ "answers": answers }).to_string());
-        for (name, value) in sandbox.command(Path::new("gh")).get_envs() {
+        for (name, value) in sandbox.command(Path::new("git")).get_envs() {
             if let Some(value) = value {
                 env::set_var(name, value);
             }
@@ -247,10 +246,6 @@ impl Sandbox {
         self.root.join("gh-world.json")
     }
 
-    fn gh_log(&self) -> PathBuf {
-        self.root.join("gh-calls.log")
-    }
-
     pub fn world(&self, json: &str) {
         fs::write(self.world_file(), json).unwrap_or_else(|why| panic!("the world file: {why}"));
     }
@@ -283,29 +278,6 @@ impl Sandbox {
             .collect()
     }
 
-    pub fn gh_body_file(&self) -> Option<Vec<u8>> {
-        let mut path = self.gh_log().into_os_string();
-        path.push(".body");
-        fs::read(path).ok()
-    }
-
-    pub fn gh_calls(&self) -> Vec<Vec<String>> {
-        fs::read_to_string(self.gh_log())
-            .unwrap_or_default()
-            .lines()
-            .map(|line| {
-                serde_json::from_str(line).unwrap_or_else(|why| panic!("a call line: {why}"))
-            })
-            .collect()
-    }
-
-    pub fn gh_seen(&self) -> Vec<String> {
-        self.gh_calls()
-            .into_iter()
-            .map(|call| call.join(" "))
-            .collect()
-    }
-
     pub fn install(&self, fake: &str, name: &str) {
         put(&self.fake(fake), &self.bin().join(exe(name)));
     }
@@ -331,8 +303,6 @@ impl Sandbox {
             .env("HOME", self.home())
             .env("USERPROFILE", self.home())
             .env("PRW_STATE_DIR", self.state())
-            .env("FAKE_GH_WORLD", self.world_file())
-            .env("FAKE_GH_LOG", self.gh_log())
             .env("FAKE_INSTALLER_LOG", self.installer_log())
             .env("PRW_BIN", &self.prw)
             .env("PRW_UPDATE_TICK", "off")
@@ -387,12 +357,6 @@ impl Sandbox {
             out: String::from_utf8_lossy(&output.stdout).into_owned(),
             err: String::from_utf8_lossy(&output.stderr).into_owned(),
         }
-    }
-
-    pub fn gh(&self, args: &[&str]) -> Run {
-        let mut command = self.command(&self.bin().join(exe("gh")));
-        command.args(args);
-        Self::run(command)
     }
 
     pub fn claude(&self, script: &str) -> Run {

@@ -1,7 +1,6 @@
 mod bash;
 mod builds;
 mod error;
-mod ghcall;
 mod gitcall;
 mod keptoff;
 mod kinds;

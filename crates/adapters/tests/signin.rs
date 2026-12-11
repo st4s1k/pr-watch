@@ -1,4 +1,4 @@
-use prw_adapters::github::GhCli;
+use prw_adapters::github::GithubApi;
 use prw_core::githost::{GitHost, SignInRefused};
 use serde_json::{json, Value};
 
@@ -10,8 +10,8 @@ fn user(status: u16, scopes: Option<&str>, body: &Value) -> String {
     .to_string()
 }
 
-fn github() -> GhCli {
-    GhCli::find().expect("the fake gh")
+fn github() -> GithubApi {
+    GithubApi::new()
 }
 
 #[test]

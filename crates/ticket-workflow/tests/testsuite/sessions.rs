@@ -2252,9 +2252,7 @@ mod session_surface {
         match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
             ["jira", ..] => " PRJ-1",
             ["sessions", ..] => " 0123abcd list",
-            ["read", "job"] | ["read", "run-log"] => {
-                " orders 1 /tmp/claude-1/-p/s1/scratchpad/x.log"
-            }
+            ["read", "job" | "run-log"] => " orders 1 /tmp/claude-1/-p/s1/scratchpad/x.log",
             _ => "",
         }
     }

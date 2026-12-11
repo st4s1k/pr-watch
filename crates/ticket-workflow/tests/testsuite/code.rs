@@ -18,7 +18,6 @@ mod app_root {
         assert_eq!(report["calls"], 0);
         assert_eq!(report["prs"], json!([]));
         assert_eq!(report["failed"], json!([]));
-        assert_eq!(s.gh_calls(), Vec::<Vec<String>>::new());
         let db = prw_store::store::open(&s.state().join("pr-watch.db")).unwrap();
         let moves: i64 = db
             .rx()
@@ -1405,12 +1404,12 @@ mod fakes_build {
     #[test]
     fn a_sandboxs_fake_is_a_symlink_to_the_built_program() {
         let s = Sandbox::new(PRW);
-        let gh = s.bin().join("gh");
-        let kind = fs::symlink_metadata(&gh).expect("a fake gh").file_type();
-        assert!(kind.is_symlink(), "the fake gh is not a symlink");
-        assert_eq!(fs::read_link(&gh).expect("a link"), s.fake("fake-gh"));
-        s.world(r#"{"answers": [{"args": ["api", "user"], "stdout": "me\n"}]}"#);
-        assert_eq!(s.gh(&["api", "user"]).out, "me\n");
+        let claude = s.bin().join("claude");
+        let kind = fs::symlink_metadata(&claude)
+            .expect("a fake claude")
+            .file_type();
+        assert!(kind.is_symlink(), "the fake claude is not a symlink");
+        assert_eq!(fs::read_link(&claude).expect("a link"), s.fake("fake-tty"));
     }
 }
 
@@ -3687,7 +3686,7 @@ mod no_adapter_finds {
     use std::process::Command;
 
     const FINDS: [&str; 5] = [
-        "GhCli::find",
+        "GithubApi::new",
         "Github::find",
         "GitCli::find",
         "RestBoard::new",
@@ -3724,7 +3723,7 @@ mod no_adapter_finds {
 
     #[test]
     fn a_planted_adapter_find_is_found() {
-        assert_eq!(hits("let gh = GhCli::find()?;"), ["GhCli::find"]);
+        assert_eq!(hits("let gh = GithubApi::new();"), ["GithubApi::new"]);
         assert_eq!(hits("let gh = Github::find()?;"), ["Github::find"]);
         assert_eq!(hits("let git = GitCli::find()?;"), ["GitCli::find"]);
         assert_eq!(hits("let board = RestBoard::new(dir);"), ["RestBoard::new"]);
@@ -4936,5 +4935,59 @@ mod skills_name_no_gh {
             }
         }
         assert!(hits.is_empty(), "gh still named:\n{}", hits.join("\n"));
+    }
+}
+
+mod no_gh {
+    use regex::Regex;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                collect(&path, out);
+            } else {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn crates_src_has_no_gh() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        collect(&root.join("crates"), &mut files);
+        let word = Regex::new(r"\bgh\b").unwrap();
+        let mut hits = Vec::new();
+        for path in files {
+            let rel = path
+                .strip_prefix(&root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .into_owned();
+            if path.extension().is_none_or(|ext| ext != "rs")
+                || !rel.contains("/src/")
+                || rel.contains("/tests/")
+                || rel.starts_with("crates/testkit/")
+                || rel == "crates/features/switch/src/old_files/names.rs"
+            {
+                continue;
+            }
+            let Ok(text) = fs::read_to_string(&path) else {
+                continue;
+            };
+            let shipped = text.split("#[cfg(test)]").next().unwrap_or_default();
+            for (at, line) in shipped.lines().enumerate() {
+                if word.is_match(line) {
+                    hits.push(format!("{rel}:{}: {}", at + 1, line.trim()));
+                }
+            }
+        }
+        assert!(hits.is_empty(), "gh still in src:\n{}", hits.join("\n"));
     }
 }

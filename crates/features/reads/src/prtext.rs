@@ -395,7 +395,7 @@ impl PrText<'_> {
             .map_err(|e| usage(e.to_string()))?;
         std::fs::write(file, &log).map_err(|e| usage(format!("{file} was not written ({e})")))?;
         Ok(format!(
-            "gh -R {}\n{file}: {} lines\n",
+            "{}\n{file}: {} lines\n",
             self.repo.gh_arg(),
             log.lines().count()
         ))

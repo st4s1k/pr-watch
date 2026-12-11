@@ -15,7 +15,7 @@ impl RepoRoutes {
         let listed = parts
             .host_or()
             .map_err(str::to_string)
-            .and_then(|gh| Seen::kept(&host, gh).map_err(|why| why.to_string()));
+            .and_then(|host_api| Seen::kept(&host, host_api).map_err(|why| why.to_string()));
         match listed {
             Ok(list) => {
                 let raw = ConfigFile::of(state_dir).read_or_empty();

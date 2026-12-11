@@ -36,7 +36,7 @@ impl Cover {
         };
         let line = match kind {
             "offline" => format!("Can't reach {hosts} · VPN or network?"),
-            "auth" => format!("gh is not logged in for {hosts}"),
+            "auth" => format!("GitHub is not signed in for {hosts}"),
             "down" => format!("{hosts} is down"),
             "rate" => "GitHub's rate limit used up · goes on once it resets".to_string(),
             "repo" => "Repo not found or no access".to_string(),

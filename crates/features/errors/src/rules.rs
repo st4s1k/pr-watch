@@ -42,14 +42,7 @@ pub fn cause(message: &str) -> String {
     let said = message
         .split_once(" failed: ")
         .map_or(message, |(_, why)| why);
-    Message(without_gh_command(said)).key("", None)
-}
-
-fn without_gh_command(said: &str) -> &str {
-    said.strip_prefix("gh ")
-        .and_then(|rest| rest.split_once(": "))
-        .filter(|(command, _)| !command.contains(':'))
-        .map_or(said, |(_, failure)| failure)
+    Message(said).key("", None)
 }
 
 pub fn notice_text(

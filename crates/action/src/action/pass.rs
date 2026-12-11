@@ -13,6 +13,12 @@ pub enum Pass<'a> {
         repo: &'a str,
         thread: &'a str,
     },
+    Reply {
+        repo: &'a str,
+        pr: &'a str,
+        thread: &'a str,
+        file: &'a str,
+    },
     OnPr {
         repo: &'a str,
         pr: &'a str,
@@ -31,10 +37,6 @@ pub enum PassMove<'a> {
     Post(&'a str),
     Edit {
         comment: &'a str,
-        file: &'a str,
-    },
-    Reply {
-        thread: &'a str,
         file: &'a str,
     },
     Release,
@@ -88,6 +90,12 @@ pub(super) fn parse<'a>(rest: &'a [&'a str]) -> Parsed<Pass<'a>> {
             "{bin} review resolve wants a thread id from `{bin} review threads`, not a PR number: {bin} review resolve <repo> <thread-id>",
         ))),
         ["resolve", repo, thread] => Ok(Pass::Resolve { repo, thread }),
+        ["reply", repo, pr, thread, file] => Ok(Pass::Reply {
+            repo,
+            pr,
+            thread,
+            file,
+        }),
         [word, repo, pr, more @ ..] => Ok(Pass::OnPr {
             repo,
             pr,
@@ -107,7 +115,6 @@ fn step<'a>(word: &'a str, more: &'a [&'a str]) -> Parsed<PassMove<'a>> {
         ("hide", [review]) => PassMove::Hide(review),
         ("post", [file]) => PassMove::Post(file),
         ("edit", [comment, file]) => PassMove::Edit { comment, file },
-        ("reply", [thread, file]) => PassMove::Reply { thread, file },
         ("release", []) => PassMove::Release,
         ("end-pass", []) => PassMove::EndPass,
         ("settle", [finding, verdict, texts @ ..]) => PassMove::Settle {

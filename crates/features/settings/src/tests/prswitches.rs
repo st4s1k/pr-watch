@@ -112,7 +112,7 @@ fn with_no_gh_the_pr_is_not_read_and_says_so() {
     let refused = PrSwitches::of(&state_dir, &pr, Err(&missing)).read();
     assert!(matches!(
         refused,
-        Err(Error::Refused(why)) if why == "orders #167 not read: gh is not installed: PR Watch reads GitHub through it"
+        Err(Error::Refused(why)) if why == "orders #167 not read: GitHub is not configured"
     ));
 }
 

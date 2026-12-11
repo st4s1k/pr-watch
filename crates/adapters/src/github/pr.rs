@@ -9,7 +9,7 @@ use super::reviews::{ReviewAnswer, ALREADY, NODES};
 use super::state::StateAnswer;
 use super::threads::{ThreadAnswer, THREADS};
 use super::viewanswer::ViewAnswer;
-use super::{GhCli, LIMIT, REPLY};
+use super::{GithubApi, LIMIT, REPLY};
 use prw_core::githost::{
     CommitAuthor, Detail, Edit, Facts, GitHost, HostComment, HostReview, Inline, LineComment,
     MergeMethod, Note, Outdated, Posted, PrState, ReviewEvent, Standing, Summary, Thread, Why,
@@ -23,7 +23,7 @@ use prw_types::prkey::PrNumber;
 use prw_types::settings::Repo;
 
 pub(super) struct GithubPr<'a> {
-    pub(super) github: &'a GhCli,
+    pub(super) github: &'a GithubApi,
     pub(super) repo: &'a Repo,
     pub(super) number: PrNumber,
 }
@@ -39,7 +39,7 @@ impl GithubPr<'_> {
             .github
             .write_rest(self.repo, "POST", &path, Some(json!({"body": body})))
         {
-            Wrote::Done(out) => Wrote::Done(GhCli::json_id(&out)),
+            Wrote::Done(out) => Wrote::Done(GithubApi::json_id(&out)),
             other => other,
         }
     }
@@ -314,7 +314,7 @@ impl GithubPr<'_> {
             .github
             .write_rest(self.repo, "POST", &path, Some(payload))
         {
-            Wrote::Done(out) => Wrote::Done(GhCli::json_id(&out)),
+            Wrote::Done(out) => Wrote::Done(GithubApi::json_id(&out)),
             other => other,
         }
     }

@@ -1,6 +1,6 @@
 [package]
 name = "testkit"
-description = "The outside tests' kit: the sandbox and the fakes (gh, claude, Jira, git remotes)"
+description = "The outside tests' kit: the sandbox and the fakes (GitHub HTTP, claude, Jira, git remotes)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -20,11 +20,6 @@ serde_json.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 tokio.workspace = true
-
-[[bin]]
-name = "fake-gh"
-path = "src/bin/fake-gh.rs"
-test = false
 
 [[bin]]
 name = "fake-security"

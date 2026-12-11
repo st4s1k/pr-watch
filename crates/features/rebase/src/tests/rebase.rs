@@ -176,7 +176,9 @@ fn nothing_is_pushed_while_gh_is_logged_in_as_someone_else() {
         .returning(|_, _| "aaaa111".parse().ok());
     pushes_nothing(&mut mocks);
     let ran = ended(&mut world, &mocks, "rebase");
-    assert!(matches!(&ran, Ran::Waits(why) if why == "gh does not post as you: nothing is pushed"));
+    assert!(
+        matches!(&ran, Ran::Waits(why) if why == "GitHub token does not post as you: nothing is pushed")
+    );
     assert_eq!(world.state(KEY), Pr::BehindMain);
 }
 

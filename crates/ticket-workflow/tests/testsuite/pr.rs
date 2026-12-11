@@ -1102,7 +1102,6 @@ mod pr_state {
     }
 
     fn read_only(s: &Sandbox) {
-        assert!(s.gh_calls().is_empty(), "{:?}", s.gh_calls());
         for call in s.github_seen() {
             assert!(
                 call.starts_with("GET ")
@@ -1466,7 +1465,7 @@ mod github_writes {
     use serde_json::json;
     use testkit::Sandbox;
 
-    fn orders_sandbox(answers: serde_json::Value) -> Sandbox {
+    fn orders_sandbox(answers: &serde_json::Value) -> Sandbox {
         let s = Sandbox::new(common::PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
         s.world(&json!({"answers": answers}).to_string());
@@ -1475,7 +1474,7 @@ mod github_writes {
 
     #[test]
     fn pr_comment_posts_conversation_comment() {
-        let s = orders_sandbox(json!([{
+        let s = orders_sandbox(&json!([{
             "call": "POST repos/acme/orders/issues/7/comments",
             "body": {"id": 888}
         }]));
@@ -1501,7 +1500,7 @@ mod github_writes {
 
     #[test]
     fn pr_create_answers_the_url() {
-        let s = orders_sandbox(json!([{
+        let s = orders_sandbox(&json!([{
             "call": "POST repos/acme/orders/pulls",
             "body": {"html_url": "https://github.com/acme/orders/pull/99"}
         }]));
@@ -1552,7 +1551,7 @@ mod github_writes {
 
     #[test]
     fn comment_edit_patches_the_body() {
-        let s = orders_sandbox(json!([
+        let s = orders_sandbox(&json!([
             {"call": "PATCH repos/acme/orders/issues/comments/33", "body": {"id": 33}},
             {"call": "PATCH repos/acme/orders/pulls/comments/44", "body": {"id": 44}}
         ]));
@@ -1595,7 +1594,7 @@ mod github_writes {
 
     #[test]
     fn comment_delete_removes_comment() {
-        let s = orders_sandbox(json!([
+        let s = orders_sandbox(&json!([
             {"call": "DELETE repos/acme/orders/issues/comments/55", "body": ""}
         ]));
         let run = s.prw(&["comment-delete", "orders", "55"]);

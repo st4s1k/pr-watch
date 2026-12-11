@@ -13,8 +13,8 @@ Cargo.toml       the workspace; each crate's version pinned once
 crates/
   action/        prw-action: the words of a command, a button and a wire line (`Action`, `Word`, `Args`, A2UI); it names
                  only prw-types, so a new word rebuilds no core
-  adapters/      prw-adapters: the adapters behind the core's ports: `gh`, `git`, Jira REST, the programs, the session
-                 host, the notices and the model provider (`GhCli`, `GitCli`, `RestBoard`, `HostPrograms`,
+  adapters/      prw-adapters: the adapters behind the core's ports: GitHub HTTPS, git, Jira REST, the programs, the session
+                 host, the notices and the model provider (`GithubApi`, `GitCli`, `RestBoard`, `HostPrograms`,
                  `SessionHost`, `HostNotifier`, and `HostProvider`: one-shot turns, messages, the plan read); only `prw-cli`,
                  `prw-app`, `ticket-workflow` and `prw-host` name it
   app/           prw-app (`pr-watch-app`): the one-process Mac app holding the window (`prw-window`), `AppLock`, tray menu and background runtime (`prw-backend`); its tests (tests/all.rs) check second-start focus, slice updates and 20-process SQLite concurrency
@@ -29,7 +29,7 @@ crates/
   pr-watch/      the Reviews binary: review passes, review reads and shared review-session words, with zero Delivery crate dependencies; its integration tests (tests/all.rs) check binary word parity
   store/         prw-store: pr-watch.db, the door, and the rows kept in it; one write path, `Store::write`; it names
                  prw-types and prw-core
-  testkit/       the tests' kit: the sandbox and the fakes (gh, claude, agy, tmux, launchctl, Jira); depends on no prw crate
+  testkit/       the tests' kit: the sandbox and the fakes (GitHub HTTP server, claude, agy, tmux, launchctl, Jira); depends on no prw crate
   ticket-workflow/ the Delivery CLI binary: all Delivery commands, `App` (src/app.rs), and `AppClient` (`status`, `run`, `shutdown`, `quit` through `asks`); its tests (tests/testsuite) are one program
   types/         prw-types: the ids and plain values (`PrKey`, `RepoName`, `StateDir`, `Settings`, the clock, `Failure`); it
                  names no other prw crate and no network crate, so an edit in core rebuilds none of it

@@ -34,7 +34,7 @@ code: `crates/features/guard/`.
 prw-pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
-`git add`, `git rm`, `git mv` and `git update-index --chmod=+x` in its own folder; it stages its fixes with `ticket-workflow fixes-staged`, and PR Watch pushes. It holds gh's reads of the PR, and its description and push
+`git add`, `git rm`, `git mv` and `git update-index --chmod=+x` in its own folder; it stages its fixes with `ticket-workflow fixes-staged`, and PR Watch pushes. It holds PR Watch's reads of the PR, and its description and push
 note from a file. It holds `ticket-workflow` with prw-pr-fix's words only: `ack`, `settled`, `your-call`, `open`, `reply`,
 `claim`, `unclaim`, `post-replies`, `unask`, `report`, `now`, `ticket-needed`, `ticket-needed-done`, `wait`, `waiting`, `unwait`, `question`,
 `decided`, `change`, `fixes-staged`, `threads`, `resolve`, `net-failed`, `step`, `config`, `writing check`, the Jira reads and
@@ -108,7 +108,7 @@ in its own host process, so it survives a dashboard restart and you can open it 
   queue's head, or Settings → Reviews). While a queue has a free worker, its smallest PR starts, in the working
   hours, at once: the queue takes its turn once at the end of each check and after a button press, never between checks. A raise on the queue's head asks "Add another PR-review worker?" and says how many reviews would run at the same time; a lower one stops nothing that runs.
 - A review runs in `jobs/<id>` and reads code with `pr-watch read code`, at origin/main of `checkouts/.repos/<repo>`.
-  `pr-watch read code` and `pr-watch read log` start with the repo's full name, as `gh -R` takes it. `pr-watch read code <repo>
+  `pr-watch read code` and `pr-watch read log` take `<repo>` (the short name, `owner/repo`, or `<host>/owner/repo`). `pr-watch read code <repo>
   <pattern> <path>` searches under that path only. `pr-watch read job <repo>
   <job-id> <file>` saves a CI job's log into the review's own scratchpad and prints its line count. A repo
   with its own local folder takes one pass at a time there, as it is; its other PRs wait for it, other repos go on.
@@ -169,11 +169,8 @@ that PR, with the claim and release steps and the session's id.
 
 **What it may do without asking.** `permissions.allow` in the launch's `--settings`, a fixed list:
 
-- The skill; reading files (Read, Grep, Glob); `gh`; `git`.
-- Never a page in your browser. `gh browse`, and `--web` (`-w`, also bundled as in `-cw`) of gh's PR, run, repo and
-  issue reads, stay refused (`--disallowedTools`), also in a reopened session. `gh run list -w` runs: there it picks a
-  workflow. Any other way to ask gh for a page opens nothing: each review and pass runs with `GH_BROWSER=true`, a
-  command that does nothing.
+- The skill; reading files (Read, Grep, Glob); `pr-watch read ...`; `git`.
+- Never a page in your browser. Web search stays refused (`--disallowedTools`), also in a reopened session.
 - pr-watch's own words (`pr-watch review` (its steps, the lock's questions included), `pr-watch read refs`, `pr-watch libfile`: a file of a library the repo
   pins, in a package cache: Maven's or Gradle's jars, this checkout's `node_modules` or `.venv`, Go's, Cargo's or NuGet's
   cache; `--find <name>` lists the package folders whose name holds it, `--grep <text> [--include <glob>]` the files that hold it), `pr-watch report` (only that one of its commands: a PR Watch problem the review
@@ -281,8 +278,8 @@ makes theirs wait, and theirs never make yours wait.
   smallest first. One that runs is never stopped.
 - With every slot of yours busy, the card says its place: **Queued · 2nd · 2 workers, both busy**.
 
-- Its session gets a list of its own: the skill, reading files, `gh pr view`, `diff`, `checks` and `list`, `gh run
-  view` and `list`, git's reading commands (`git grep` is not one: its `-O` runs a command), `pr-watch review self-start` and
+- Its session gets a list of its own: the skill, reading files, `pr-watch read pr`, `prs`, `checks`, `runs`, `run-log`, `job`, `comments` and `repo`,
+  git's reading commands (`git grep` is not one: its `-O` runs a command), `pr-watch review self-start` and
   `self-end`, `pr-watch report` (only that command), and writing only in its `jobs/<session>/` folder. No claim, no lock, no comment, no approval:
   nothing reaches GitHub.
 - It writes its findings to `jobs/<session>/findings.json`; `self-end` reads them into
@@ -359,7 +356,7 @@ required)"*, and it gets no fold on GitHub.
   check, read in code: its attempts on this commit and the workflow's other runs there, its failed log's error lines
   and end, main's last runs of the same workflow and its artifacts. The session reads the failing test and the code it
   runs, and may run git's reading commands (`git log`, `git show`, `git diff`) in its folder, without `-C`; git's
-  options that write a file or run a command, and gh's `--web`, stay refused. These two are its only check words:
+  options that write a file or run a command stay refused. These two are its only check words:
   `checks-start` and `checks-end`.
 - It writes per check a verdict (the PR, slower since a commit, flaky or infra, and what to do) and what failed, why
   and a suggested fix. It never suggests moving a failing test out of the required job, and never suggests
@@ -441,7 +438,7 @@ adds two lines under its item: what it reads, and the reference repos at their c
   checked** (what it left out, one line each). A pass
   that wrote no questions shows no fold. The list of its actions is not on the PR: the card keeps it.
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
-  stays shown, and a stopped pass's lock, while `gh` posts as `me`.
+  stays shown, and a stopped pass's lock, while your token posts as `me`.
 
 **The same on the card.** The status loop writes each step's count and the rows of What it did into
 `<status>.steps.json` as they change, and `--final` the finished steps with every row and its kind (also with no

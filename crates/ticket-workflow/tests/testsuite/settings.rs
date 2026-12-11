@@ -114,7 +114,7 @@ fn settings_are_read_checked_saved_undone_and_switched() {
         refused["errors"]["repos.0"]
             .as_str()
             .unwrap()
-            .starts_with("not readable with gh"),
+            .starts_with("not readable on GitHub"),
         "{refused}"
     );
     assert_eq!(config_file(&s), before, "a refused save writes nothing");

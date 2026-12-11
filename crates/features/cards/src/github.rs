@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 const KINDS: [(&str, &[&str]); 4] = [
     (
         "auth",
-        &["401", "bad credentials", "not logged in", "gh auth"],
+        &["401", "bad credentials", "not logged in", "not signed in"],
     ),
     ("rate", &["rate limit"]),
     ("repo", &["404", "not found", "no access"]),

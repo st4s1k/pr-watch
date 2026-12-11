@@ -110,11 +110,9 @@ impl<'a> GitCall<'a> {
                 .limits
                 .ref_repo_line(&self.folder.to_string_lossy(), &call.cwd)
             {
-                let mut line = format!("git runs only in your own folder; {tail}");
-                if sub == "tag" && spec.gh.contains(&"api") {
-                    line.push_str("; for tags, use `gh api repos/<owner>/<repo>/tags`");
-                }
-                return Err(Error::NoGap(line));
+                return Err(Error::NoGap(format!(
+                    "git runs only in your own folder; {tail}"
+                )));
             }
         }
         if let Some(line) = KeptOff::line(&format!("git {sub}")) {

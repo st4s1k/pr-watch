@@ -85,7 +85,11 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         assert!(refused(&bash(&s, &fix, &folder, command)), "{command}");
     }
 
-    assert_eq!(bash(&s, &fix, &folder, "gh pr view 12").code, 0);
+    assert_eq!(
+        bash(&s, &fix, &folder, "ticket-workflow read pr orders 12").code,
+        0
+    );
+    assert!(refused(&bash(&s, &fix, &folder, "gh pr view 12")));
     assert!(refused(&bash(&s, &fix, &folder, "gh pr merge 12")));
     for kind in [
         "review", "fix", "conflict", "check", "plan", "build", "watch",
@@ -98,7 +102,7 @@ fn the_guard_keeps_a_session_inside_its_kind() {
         );
         assert!(refused(&edit), "{kind}");
         assert!(
-            edit.err.contains("ticket-workflow pr-edit"),
+            edit.err.contains("is not one of this session's commands"),
             "{kind}: {}",
             edit.err
         );
@@ -466,11 +470,6 @@ fn a_review_saves_a_job_log_only_into_its_own_scratchpad() {
         pad("s1")
     ));
     assert!(refused(&redirect), "{}", redirect.err);
-    assert!(
-        redirect.err.contains("pr-watch read job"),
-        "{}",
-        redirect.err
-    );
 }
 
 #[test]
@@ -547,7 +546,7 @@ fn a_review_may_search_the_tickets_folder_and_read_a_repo_it_watches() {
         "grep -rn x ~/t",
         "rg x ~/t/X",
         "find ~/t -name WORK.md",
-        "gh repo view owner/repo",
+        "pr-watch read repo owner/repo",
     ] {
         assert_eq!(run(command).code, 0, "{command}");
     }
@@ -1144,7 +1143,6 @@ fn a_read_refused_in_a_reference_repo_names_prw_read_refs_and_is_info() {
     );
     assert!(refused(&tag), "{}", tag.err);
     assert!(tag.err.contains("pr-watch read refs"), "{}", tag.err);
-    assert!(tag.err.contains("repos/<owner>/<repo>/tags"), "{}", tag.err);
     let hint = nothing_to_add(&s, &format!("git -C {} tag", ref_dir.display()));
     assert!(hint.contains("pr-watch read refs"), "{hint}");
 
@@ -1365,25 +1363,25 @@ mod leftovers_guard {
     }
 
     #[test]
-    fn a_gh_api_read_with_a_pipe_in_its_quoted_filter_is_one_command_and_a_dollar_in_double_quotes_is_told_apart(
+    fn a_read_with_a_pipe_in_its_quoted_pattern_is_one_command_and_a_dollar_in_double_quotes_is_told_apart(
     ) {
         let (s, folder) = world();
         let guard = limits("review", &folder, &[]);
         let run = |command: &str| bash(&s, &guard, &folder, command);
         for allowed in [
-            "gh api repos/o/r/pulls/1/comments --jq '.[] | .id'",
-            "gh api repos/o/r/pulls/1/comments --jq \".[] | .id\"",
+            "pr-watch read code orders 'a | b'",
+            "pr-watch read code orders \"a | b\"",
         ] {
             let told = run(allowed);
             assert_eq!(told.code, 0, "{allowed}: {}", told.err);
         }
-        let piped = run("gh api repos/o/r/pulls/1/comments | grep y");
+        let piped = run("pr-watch read code orders a | grep y");
         assert!(
             refused(&piped) && piped.err.contains("no pipe"),
             "{}",
             piped.err
         );
-        let dollar = run("gh api x --jq \".[] | select(.id == $n)\"");
+        let dollar = run("pr-watch read code orders \"select($n)\"");
         assert!(refused(&dollar), "{}", dollar.err);
         assert!(
             dollar.err.contains('$') && !dollar.err.contains("no pipe"),
@@ -1668,7 +1666,12 @@ mod agy {
         ))
         .is_some());
         assert!(denied(&agy_run(&s, &fix, &folder, "gh pr merge 12")).is_some());
-        assert!(allowed(&agy_run(&s, &fix, &folder, "gh pr view 12")));
+        assert!(allowed(&agy_run(
+            &s,
+            &fix,
+            &folder,
+            "ticket-workflow read pr orders 12"
+        )));
         for bad in ["cat a | grep b", "ls && ls", "ls; ls", "echo $(ls)"] {
             assert!(denied(&agy_run(&s, &fix, &folder, bad)).is_some(), "{bad}");
         }

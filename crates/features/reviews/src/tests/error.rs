@@ -15,7 +15,7 @@ fn the_reviews_errors_keep_their_words() {
     );
     assert_eq!(
         Error::from(prw_core::HostError::NoProgram).to_string(),
-        "gh is not installed: PR Watch reads GitHub through it"
+        "GitHub is not configured"
     );
     let jira = prw_core::jira::Fail::Refused("no login".into());
     assert_eq!(Error::Jira(jira).to_string(), "Refused(\"no login\")");

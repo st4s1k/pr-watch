@@ -99,7 +99,6 @@ const INFO: ProviderInfo = ProviderInfo {
     login_probe_args: &["models"],
     flags: FLAG_SESSION_FOLDER | FLAG_GUARD_READS_AGENTS,
     guard_denies: &[
-        "command(gh pr merge *)",
         "command(git merge *)",
         "command(git push --force *)",
         "command(git push -f *)",

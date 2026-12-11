@@ -39,7 +39,6 @@ impl KindWords {
             .flat_map(|word| word.commands(binary))
             .map(|command| format!("Bash({command}:*)"))
             .collect();
-        rules.extend(spec.gh.iter().map(|read| format!("Bash(gh {read}:*)")));
         rules.extend(reads::READS.iter().map(|read| format!("Bash({read}:*)")));
         rules.extend(reads::CHECKS.iter().map(|check| format!("Bash({check}:*)")));
         rules.extend(

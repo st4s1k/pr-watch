@@ -229,6 +229,7 @@ prompts-and-skills ticket-workflow checkout
 prompts-and-skills ticket-workflow claim
 prompts-and-skills ticket-workflow claim-ticket
 prompts-and-skills ticket-workflow comment-delete
+prompts-and-skills ticket-workflow comment-edit
 prompts-and-skills ticket-workflow comment-edit --body-file --inline
 prompts-and-skills ticket-workflow config
 prompts-and-skills ticket-workflow config me

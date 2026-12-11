@@ -6,8 +6,8 @@ The usual problems and their fix. Back to the [README](../../README.md).
 Press **Sign in…** on the row to open its Settings tab and start the sign-in there. The terminal command appears
 right below it if you prefer a shell.
 
-**"gh is logged in as X, not Y".**
-A repo in `config.json` sets `me` to another login. Update that repo's `me` or sign in to `gh` as that user.
+**"GitHub is signed in as X, not Y".**
+A repo in `config.json` sets `me` to another login. Update that repo's `me` or save a token for that account in Settings → GitHub.
 
 **The chip says "Shut down".**
 It says so after **Shut down**. Press **Power on**: it restarts. There is no launchd job.
@@ -21,7 +21,7 @@ GitHub, dismiss the lock there, or restart the review.
 button.
 
 **The banner says "Can't reach <host> from this Mac" or "GitHub error in <repo>", or a repo shows a red dot in the sidebar.**
-`gh` cannot read that repo: check the name, your access, and `gh auth status --hostname <host>`. The cards stay,
+GitHub cannot read that repo: check the name, your access, and your token in ⚙ Settings → GitHub. The cards stay,
 greyed, "as of" the last good check.
 
 **No notifications appear.**
@@ -31,9 +31,9 @@ Check the bell in the header (a slash: notifications are off), and allow notific
 
 - It shows only for a release newer than yours: new commits on `main` without a release tag are no update.
 - `prw update check` runs the same fetch and prints the error, and `newVersion`, the newest release it found.
-- The app reads the releases with `gh`: on an Enterprise host it must be signed in there (press **Sign in…** or **Sign in** in ⚙ Settings → GitHub).
+- The app reads releases over GitHub's API: on an Enterprise host it must be signed in there (save a token in ⚙ Settings → GitHub).
 - The watcher fetches without a login shell, so an SSH remote needs a key that works without a passphrase prompt
-  (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses `gh` as its credential helper.
+  (`ssh -o BatchMode=yes -T git@<host>`). An https remote uses PR Watch (`ticket-workflow git-credential`) as its credential helper.
 
 **The update was refused.**
 The dialog says why: local changes (`git status`) or local commits the new release does not have. Fix that, then

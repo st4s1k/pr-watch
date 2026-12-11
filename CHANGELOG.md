@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch no longer needs the GitHub CLI
+
+- **Changed** PR Watch now calls GitHub directly with a token you paste in Settings, so `gh` is no longer needed.
+  Install, Welcome and Health no longer check for `gh`.
+- **Changed** Sessions read and write GitHub through `pr-watch` and `ticket-workflow` instead of `gh`.
+  Your own git pushes and fetches in PR Watch use `ticket-workflow git-credential`, so your `~/.gitconfig` stays unchanged.
+
 ### Faster session-hold checks during Act on each PR
 
 - **Fixed** Check rounds no longer scan live sessions and run `git` once per open PR during Act on each PR. PR Watch

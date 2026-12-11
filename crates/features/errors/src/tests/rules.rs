@@ -42,12 +42,12 @@ fn an_error_is_announced_first_then_still_failing_then_not_once_acknowledged() {
 #[test]
 fn one_failure_met_by_two_repos_is_one_cause() {
     assert_eq!(
-        cause("orders watch failed: gh: HTTP 401: Bad credentials"),
-        cause("web watch failed: gh: HTTP 401: Bad credentials")
+        cause("orders watch failed: GitHub: HTTP 401: Bad credentials"),
+        cause("web watch failed: GitHub: HTTP 401: Bad credentials")
     );
     assert_eq!(
-        cause("web watch failed: gh pr list: HTTP 502"),
-        cause("orders: GitHub read failed: gh api repos/acme/orders: HTTP 502")
+        cause("web watch failed: GitHub: HTTP 502"),
+        cause("orders: GitHub read failed: GitHub: HTTP 502")
     );
     assert_ne!(
         cause("web watch failed: HTTP 401"),

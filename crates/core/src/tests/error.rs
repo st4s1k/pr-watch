@@ -9,11 +9,11 @@ use prw_types::SettingsError;
 
 #[test]
 fn errors_keep_their_words() {
+    assert_eq!(HostError::NoProgram.to_string(), "GitHub is not configured");
     assert_eq!(
-        HostError::NoProgram.to_string(),
-        "gh is not installed: PR Watch reads GitHub through it"
+        HostError::TimedOut.to_string(),
+        "GitHub did not answer in time"
     );
-    assert_eq!(HostError::TimedOut.to_string(), "gh did not answer in time");
     let json = serde_json::from_str::<serde_json::Value>("{").unwrap_err();
     let words = json.to_string();
     let garbled = HostError::Garbled {

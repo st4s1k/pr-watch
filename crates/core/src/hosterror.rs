@@ -2,9 +2,9 @@ use crate::process::Failed;
 
 #[derive(Debug, thiserror::Error)]
 pub enum HostError {
-    #[error("gh is not installed: PR Watch reads GitHub through it")]
+    #[error("GitHub is not configured")]
     NoProgram,
-    #[error("gh did not answer in time")]
+    #[error("GitHub did not answer in time")]
     TimedOut,
     #[error("{0}")]
     NoNode(String),

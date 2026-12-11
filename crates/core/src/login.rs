@@ -27,11 +27,13 @@ impl Wrong {
     pub fn line(&self, repo: &Repo) -> String {
         match self {
             Wrong::Other(login) => format!(
-                "{}: gh is logged in as {login}, not as {}: nothing is written there",
+                "{}: GitHub is signed in as {login}, not as {}: nothing is written there",
                 repo.name,
                 repo.me.as_ref().map_or("", GitLogin::as_str)
             ),
-            Wrong::Unknown(why) => format!("{}: gh did not say who it posts as: {why}", repo.name),
+            Wrong::Unknown(why) => {
+                format!("{}: GitHub did not say who it posts as: {why}", repo.name)
+            }
         }
     }
 }

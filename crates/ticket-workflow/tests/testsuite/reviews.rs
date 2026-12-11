@@ -148,7 +148,7 @@ mod cards {
             "API Error: Unable to connect to API (ConnectionRefused)",
         ]);
         std::thread::sleep(std::time::Duration::from_millis(500));
-        w.s.world(&json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1}, {"call": "", "drop": true}]}).to_string());
+        w.s.world(&json!({"answers": [{"call": "", "drop": true}]}).to_string());
         *w.now.borrow_mut() = T1_5.into();
         let _ = w.run(
             &[("PRW_ZONE_OFFSET_MINUTES", "0")],
@@ -564,7 +564,7 @@ mod passes {
     #[test]
     fn a_review_may_read_and_search_but_not_browse_or_run_a_command_through_find() {
         let s = Sandbox::new(common::PRW);
-        assert_eq!(bash(&s, "gh pr view 12").code, 0);
+        assert_eq!(bash(&s, "pr-watch read pr orders 12").code, 0);
         assert_eq!(bash(&s, "grep -rn total .").code, 0);
         assert_eq!(bash(&s, "find . -name a.txt").code, 0);
         for refused in [
@@ -624,14 +624,14 @@ mod passes {
     }
 
     #[test]
-    fn a_review_is_started_with_the_skill_and_the_gh_and_git_reads() {
+    fn a_review_is_started_with_the_skill_and_the_pr_watch_and_git_reads() {
         let w = World::new(CONFIG);
         github(&w);
         check(&w, T1);
         let rules = allowed(&w);
         for rule in [
             "Skill(prw-pr-review)",
-            "Bash(gh pr view:*)",
+            "Bash(pr-watch read pr:*)",
             "Bash(git diff:*)",
         ] {
             assert!(rules.contains(&rule.to_string()), "{rule}: {rules:?}");
@@ -6357,12 +6357,18 @@ mod reviews_words {
         );
         let file = note(&s, "Nothing outstanding.");
         s.prw_with(
-            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_GH_LIMIT_MS", "300")],
+            &[
+                ("PR_WATCH_BACKGROUND", "s1"),
+                ("PRW_GITHUB_LIMIT_MS", "300"),
+            ],
             "",
             &["review", "limit", "orders", "301", "checked nothing more"],
         );
         let end = s.prw_with(
-            &[("PR_WATCH_BACKGROUND", "s1"), ("PRW_GH_LIMIT_MS", "300")],
+            &[
+                ("PR_WATCH_BACKGROUND", "s1"),
+                ("PRW_GITHUB_LIMIT_MS", "300"),
+            ],
             "",
             &[
                 "review",

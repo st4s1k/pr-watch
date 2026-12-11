@@ -141,7 +141,7 @@ pub const ADDRESSES: &[(&str, &str)] = &[
     ("/api/ui", "the kept look: themes and sizes"),
     (
         "/api/repos/seen",
-        "the repos gh sees, and which are watched",
+        "the repos GitHub sees, and which are watched",
     ),
     ("/api/welcome", "what PR Watch still lacks, one row each"),
     (

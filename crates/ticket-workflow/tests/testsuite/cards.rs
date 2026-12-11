@@ -2359,11 +2359,10 @@ mod my_prs_band {
                 "{gh_state}: must not move out of Draft"
             );
             assert!(
-                !s.gh_calls()
+                !s.github_seen()
                     .iter()
-                    .any(|c| c.first().map(String::as_str) == Some("pr")
-                        && c.get(1).map(String::as_str) == Some("ready")),
-                "{gh_state}: must not run gh pr ready"
+                    .any(|c| c.contains("markPullRequestReadyForReview")),
+                "{gh_state}: must not mark PR ready"
             );
         }
     }

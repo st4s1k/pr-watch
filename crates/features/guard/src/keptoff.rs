@@ -7,7 +7,7 @@ pub(crate) struct KeptOff {
     line: &'static str,
 }
 
-const STEPS: [KeptOff; 14] = [
+const STEPS: [KeptOff; 12] = [
     KeptOff {
         step: "cd",
         line: "cd stays off. Put the full path in the command, or run git on a folder of your session with \
@@ -17,11 +17,6 @@ const STEPS: [KeptOff; 14] = [
         step: "git grep",
         line: "git grep stays off, because its -O option runs a command. Search with the Grep tool, or `grep` or `rg` on \
                the checkout; read main with `git show origin/main:<path>`",
-    },
-    KeptOff {
-        step: "gh pr edit",
-        line: "PR Watch edits a PR, you ask it: ticket-workflow pr-edit <repo#number> [--title <text>] [--body-file <file>] [--base \
-               <branch>]",
     },
     KeptOff {
         step: "git fetch",
@@ -53,14 +48,9 @@ const STEPS: [KeptOff; 14] = [
         line: "git hash-object stays off. Compare files with `git diff` or by reading both",
     },
     KeptOff {
-        step: "gh repo clone",
-        line: "gh repo clone stays off. Read another repo with `gh api repos/<owner>/<repo>/contents/<path>` or \
-               `gh search code <text> --repo <owner>/<repo>`",
-    },
-    KeptOff {
         step: "curl",
-        line: "curl stays off, because nobody watches what this session sends to other addresses. Read GitHub with \
-               `gh api`. For any other address, write in your notes what still needs checking",
+        line: "curl stays off, because nobody watches what this session sends to other addresses. Read GitHub with PR Watch's \
+               read words. For any other address, write in your notes what still needs checking",
     },
     KeptOff {
         step: "mkdir",

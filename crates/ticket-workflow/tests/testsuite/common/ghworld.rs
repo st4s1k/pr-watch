@@ -148,8 +148,8 @@ fn fill(node: &mut Value, whole: Value) {
     }
 }
 
-pub fn answer(args: &[&str], has: &[&str], stdout: &str) -> Value {
-    json!({"args": args, "has": has, "stdout": stdout})
+pub fn answer(_args: &[&str], has: &[&str], stdout: &str) -> Value {
+    json!({"call": "POST graphql", "has": has, "body": stdout})
 }
 
 pub fn api(call: &str, has: &[&str], body: &str) -> Value {

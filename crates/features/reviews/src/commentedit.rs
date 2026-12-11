@@ -74,7 +74,7 @@ impl CommentEdit<'_> {
             .map(|one| found(true, one.by, one.body))
             .ok_or_else(|| {
                 refused(format!(
-                    "no conversation comment or review body {} on {}: nothing written. This word edits no inline comment: edit one with gh on your user's word, with no Undo.",
+                    "no conversation comment or review body {} on {}: nothing written. This word edits no inline comment: edit one on GitHub on your user's word, with no Undo.",
                     self.id, self.pr
                 ))
             })
@@ -130,7 +130,7 @@ impl CommentEdit<'_> {
             && Footer::Short.add(&found.body) == found.body;
         if !ours {
             return Err(refused(format!(
-                "{} on {} is not PR Watch's comment: nothing written. Edit it with gh on your user's word, with no Undo.",
+                "{} on {} is not PR Watch's comment: nothing written. Edit it on GitHub on your user's word, with no Undo.",
                 self.id, self.pr
             )));
         }

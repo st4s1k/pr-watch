@@ -15,7 +15,7 @@ A small native Mac app: a window of its own, and the number of PRs waiting for y
 
 Welcome has one row for each thing that is missing, with what to do:
 
-- git, then the GitHub CLI `gh`, then the GitHub sign-in.
+- git, then the GitHub sign-in.
 - A provider: Claude Code or Antigravity, for automatic reviews and sessions.
 - A repo to watch.
 - The Jira login.
@@ -109,7 +109,6 @@ runs at a time, with no local server or port.
 | Dependency | Needed for | How to set it up |
 |---|---|---|
 | **macOS** | the app and notifications | — |
-| **GitHub CLI** `gh` | all GitHub calls | `brew install gh`, or <https://cli.github.com> |
 | **A GitHub token** for every host you watch | reading PRs, posting reviews, clones, pushes | Settings › GitHub: **Create a token ↗**, paste it, **Save** |
 | **Write access** to each watched repo | posting and dismissing change requests | ask a repo admin |
 | Jira API token *(optional)* | My tickets, Jira moves and worklogs, and the `jira-ticket` skill | `ticket-workflow jira login` |
@@ -118,7 +117,7 @@ runs at a time, with no local server or port.
 
 - The token needs the `repo`, `read:org` and `workflow` scopes. Settings › GitHub names a missing one when you save.
 - For its own clones, fetches and pushes, git signs in through PR Watch (`ticket-workflow git-credential`) with that token. Your `~/.gitconfig` stays unchanged.
-- `ticket-workflow install --check` tests all of this in one go: it lists git, `gh`, sign-in, config, Claude Code, Docker and
+- `ticket-workflow install --check` tests all of this in one go: it lists git, sign-in, config, Claude Code, Docker and
   skills as `OK`, `MISSING` or optional.
 - It prints the fix with each. Config values still copied from the example are reported as such; no fix
   points at a made-up host.

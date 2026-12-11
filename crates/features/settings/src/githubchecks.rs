@@ -129,7 +129,7 @@ impl<'a> GithubChecks<'a> {
                     asked.errors.insert(
                         format!("host:{host}"),
                         json!(format!(
-                            "gh is not logged in to {host}: gh auth login --hostname {host}"
+                            "GitHub is not signed in on {host}: paste a token in Settings › GitHub"
                         )),
                     );
                 }
@@ -141,7 +141,7 @@ impl<'a> GithubChecks<'a> {
                                     asked.errors.insert(
                                         format!("repos.{index}"),
                                         json!(format!(
-                                            "gh is logged in as {found}, not {expected}"
+                                            "GitHub is signed in as {found}, not {expected}"
                                         )),
                                     );
                                 }
@@ -163,7 +163,7 @@ impl<'a> GithubChecks<'a> {
                     asked
                         .errors
                         .entry(format!("repos.{index}"))
-                        .or_insert(json!(format!("not readable with gh: {}", unread.why)));
+                        .or_insert(json!(format!("not readable on GitHub: {}", unread.why)));
                 }
                 _ => {}
             }

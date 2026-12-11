@@ -28,10 +28,12 @@ fn a_word_of_a_pass_parses_into_its_pr_as_said_and_its_own_fields() {
     );
     assert_eq!(
         parse(&["reply", "orders", "7", "T_1", "r.md"]),
-        Ok(on_pr(Ok(PassMove::Reply {
+        Ok(Pass::Reply {
+            repo: "orders",
+            pr: "7",
             thread: "T_1",
             file: "r.md"
-        })))
+        })
     );
     assert_eq!(
         parse(&["claim", "orders", "7"]),

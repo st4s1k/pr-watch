@@ -164,7 +164,7 @@ impl Rebase<'_> {
         };
         if !login.confirmed() {
             return Ok(Ran::Waits(
-                "gh does not post as you: nothing is pushed".into(),
+                "GitHub token does not post as you: nothing is pushed".into(),
             ));
         }
         let command = Settings::of(state_dir).rebase_check(&repo.name);

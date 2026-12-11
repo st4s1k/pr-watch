@@ -33,25 +33,13 @@ impl Install<'_> {
         Ok(programs.install(tool)?)
     }
 
-    fn need(found: Option<std::path::PathBuf>, what: &str, fix: &str) -> Result<(), Error> {
-        found.map(|_| ()).ok_or_else(|| Error::Missing {
-            what: what.into(),
-            fix: fix.into(),
-        })
-    }
-
     pub fn run(
         &self,
         state_dir: &StateDir,
-        programs: &dyn Programs,
+        _programs: &dyn Programs,
         git: Option<&dyn Git>,
         account: Result<&dyn GitHost, &str>,
     ) -> Result<Vec<String>, Error> {
-        Install::need(
-            programs.find("gh"),
-            "GitHub CLI",
-            &programs.fix("gh").text(),
-        )?;
         let mut lines = Vec::new();
         if !self.dry {
             fs::create_dir_all(state_dir).map_err(|why| Error::NotMade {

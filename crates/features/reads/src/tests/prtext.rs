@@ -95,7 +95,7 @@ fn a_jobs_log_is_written_whole_with_its_line_count() {
     let kept = std::fs::read_to_string(&file);
     let _ = std::fs::remove_file(&file);
 
-    assert_eq!(said, Ok(format!("gh -R acme/orders\n{path}: 3 lines\n")));
+    assert_eq!(said, Ok(format!("acme/orders\n{path}: 3 lines\n")));
     assert_eq!(kept.expect("the file"), "one\n\x1b[31mtwo\x1b[0m\nthree\n");
     assert_eq!(text.job("67a", path).map_err(|why| why.code), Err(2));
 }

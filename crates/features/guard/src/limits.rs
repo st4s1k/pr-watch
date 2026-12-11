@@ -168,17 +168,19 @@ impl Limits {
     }
 
     fn watched_ways(&self, repo: &str) -> Vec<String> {
-        [
-            ("api", format!("`gh api repos/{repo}/contents/<path>`")),
-            (
-                "search code",
-                format!("`gh search code <text> --repo {repo}`"),
-            ),
+        let allows_code = self
+            .spec
+            .words
+            .iter()
+            .any(|word| word.name == Word::Read && word.forms.contains(&"code"));
+        if !allows_code {
+            return Vec::new();
+        }
+        let bin = self.kind.binary();
+        vec![
+            format!("`{bin} read code {repo} show <path>`"),
+            format!("`{bin} read code {repo} <pattern>`"),
         ]
-        .into_iter()
-        .filter(|(read, _)| self.spec.gh.contains(read))
-        .map(|(_, way)| way)
-        .collect()
     }
 
     pub(crate) fn outside_read(&self, path: &str, cwd: &Path) -> Error {

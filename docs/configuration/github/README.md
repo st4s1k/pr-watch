@@ -23,7 +23,7 @@ One row appears per host found in your watched repos (`github.com` when no repo 
 
 ### Check GitHub access
 
-A button with its answer beside it. It asks GitHub whether `gh` is signed in on each host and reads every repo.
+A button with its answer beside it. It checks whether your GitHub token signs in on each host and reads every repo.
 
 - While GitHub answers the button is locked and says "Checking…".
 - All well: "GitHub access is fine. 2 repos read."

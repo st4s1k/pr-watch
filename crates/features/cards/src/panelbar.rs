@@ -103,7 +103,7 @@ impl<'a> PanelBar<'a> {
                     at(&github["since"]).map_or(String::new(), |when| format!(" since {when}"));
                 format!("Can't reach {hosts} from this Mac{since} · check the VPN or the network")
             }
-            "auth" => format!("gh not logged in for {list_of}"),
+            "auth" => format!("GitHub is not signed in for {list_of}"),
             "down" => format!("GitHub down for {list_of}"),
             "rate" => format!(
                 "GitHub's rate limit used up for {list_of} · the checks go on once it resets"

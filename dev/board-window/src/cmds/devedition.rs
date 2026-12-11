@@ -1,6 +1,6 @@
 use crate::cmds::devhome::DevHome;
 use crate::Error;
-use prw_adapters::github::GhCli;
+use prw_adapters::github::GithubApi;
 use prw_core::releasefeed::ReleaseFeed;
 use prw_updates::{download_verified, Edition, Release};
 use std::fs;
@@ -334,7 +334,7 @@ impl DevEdition {
 
     pub fn run(tools: &Path, args: &[String]) -> Result<String, Error> {
         let mode = Mode::parse(args)?;
-        let gh = GhCli::find().map_err(|why| Error::Failed(why.to_string()))?;
+        let gh = GithubApi::new();
         Self::run_with(
             &gh,
             &RealDevEdition,

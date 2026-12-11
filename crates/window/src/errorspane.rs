@@ -102,9 +102,7 @@ impl ErrorsPane<'_> {
                     Spin::spinner(ui, theme::SPINNER_SMALL, t.muted);
                     ui.add_enabled_ui(false, |ui| widgets::link(ui, "Checking…", false));
                 } else if widgets::link(ui, "Check again", false)
-                    .on_hover_text(
-                        "Run the self-check now, and ask gh again who it is logged in as",
-                    )
+                    .on_hover_text("Run the self-check now, and check who is signed in to GitHub")
                     .clicked()
                 {
                     *ask = Some(ErrorsAsk::CheckAgain);

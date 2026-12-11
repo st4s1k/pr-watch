@@ -701,3 +701,61 @@ fn a_ticket_past_plan_ready_with_no_build_session_starts_a_build_never_its_plan_
         [Kind::Build]
     );
 }
+
+#[test]
+fn a_ticket_waiting_on_an_open_question_for_others_is_not_treated_as_ended() {
+    let data = default_rows();
+    let mut env = Env::new("open-question-others", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE, "ended", "");
+    Question::add(
+        &mut env.conn,
+        KEY,
+        &crate::question::NewQuestion {
+            role: "backend",
+            blocks: "build",
+            parts: &json!({"title": "Which endpoint?"}),
+            pr: None,
+            decision: None,
+            note: false,
+        },
+        T0,
+    )
+    .unwrap();
+
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+    assert!(ended.of(&env.conn, KEY).is_none());
+    assert!(ended.line(&env.conn, KEY).is_none());
+
+    let mut all = Question::all(&env.conn, KEY);
+    all[0]["decided"] = json!("Use v2");
+    Question::keep_all(&mut env.conn, KEY, &all).unwrap();
+    assert!(ended.of(&env.conn, KEY).is_some());
+}
+
+#[test]
+fn a_ticket_with_only_a_note_for_others_is_still_treated_as_ended() {
+    let data = default_rows();
+    let mut env = Env::new("note-for-others", true, &data);
+    env.plan_step(KEY, SESSION, CLAUDE, "ended", "");
+    Question::add(
+        &mut env.conn,
+        KEY,
+        &crate::question::NewQuestion {
+            role: "backend",
+            blocks: "",
+            parts: &json!({"title": "Heads up"}),
+            pr: None,
+            decision: None,
+            note: true,
+        },
+        T0,
+    )
+    .unwrap();
+
+    let ended = Ended {
+        state_dir: &env.dir,
+    };
+    assert!(ended.of(&env.conn, KEY).is_some());
+}

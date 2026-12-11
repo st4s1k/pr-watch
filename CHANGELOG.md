@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Tickets waiting on others no longer restart their ended session
+
+- **Fixed** PR Watch no longer restarts a closed session while its ticket has an open question in Questions for others.
+  It also stops reporting a second session end in that state.
+
 ### Stale short comments already gone on GitHub no longer warn
 
 - **Fixed** PR Watch stops warning and retrying when a stale short comment is already gone.

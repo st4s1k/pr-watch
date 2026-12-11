@@ -144,6 +144,12 @@ impl Question {
             .unwrap_or_default()
     }
 
+    pub fn open_for_others(conn: &Db, key: &str) -> bool {
+        Self::all(conn, key)
+            .iter()
+            .any(|one| one["note"] != true && one["answer"].is_null() && one["decided"].is_null())
+    }
+
     pub fn keep_all(conn: &mut Db, key: &str, all: &[Value]) -> Result<(), Error> {
         keep::Keep::on(conn)
             .note_put(QUESTIONS, key, &Value::Array(all.to_vec()).to_string())

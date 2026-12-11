@@ -1,7 +1,7 @@
 ---
 name: prw-pr-review
 description: 'Review one pull request: leave comments the author can act on, claim with a REQUEST_CHANGES, dismiss it at the end, approve when nothing is outstanding. Loaded by your own pr-review, or by PR Watch''s sessions directly.'
-allowed-tools: Bash(gh *) Bash(git *) Bash(pr-watch *) Read Write Edit Grep Glob
+allowed-tools: Bash(git *) Bash(pr-watch *) Read Write Edit Grep Glob
 metadata:
   skill-docs-version: "9"
 ---

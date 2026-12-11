@@ -5,7 +5,7 @@ Nothing else is written anywhere.
 | Part | You read | You write | How |
 |---|---|---|---|
 | The ticket, its story and the story's subtasks | their text, links, comments, attachments' names | only a comment or a move your user's answer asks for (rule 6), your status comment; PR Watch makes every move | the jira-ticket skill |
-| A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `ticket-workflow jira comment` and `ticket-workflow jira transition` (rule 6; the guard refuses `gh pr comment`) |
+| A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `ticket-workflow jira comment` and `ticket-workflow jira transition` (rule 6; the guard refuses PR comments) |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `ticket-workflow read refs` |
 | The library version pinned | its files in a package cache (Maven, Gradle, NuGet `~/.nuget/packages`, npm, Python, Go, Cargo) | — | `ticket-workflow libfile <path> [<entry>]`; to find it: `libfile <cache> --find <name>` (jar entries too) or `libfile <cache> --grep <text>`; a raw `find` or `grep` there is refused |
 | Where you are | — | the step you start | `ticket-workflow step $KEY read\|plan\|planned\|build\|test\|pr\|done` |

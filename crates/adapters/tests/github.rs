@@ -806,12 +806,15 @@ mod github_owner_repo {
         let body_file = s.root().join("body.md");
         std::fs::write(&body_file, "pr body").expect("body file");
         let github = GhCli::find().expect("the fake gh");
-        let wrote = github.create_pr(&repo(), "PRJ-1", "main", "PRJ-1: title", &body_file);
+        let wrote = github.create_pr(&repo(), "PRJ-1", "main", "PRJ-1: title", &body_file, true);
         assert_eq!(wrote, Wrote::Done("https://x/pull/9".into()));
+        let ready = github.create_pr(&repo(), "PRJ-1", "main", "PRJ-1: title", &body_file, false);
+        assert_eq!(ready, Wrote::Done("https://x/pull/9".into()));
         assert_eq!(
             s.github_seen(),
             [
-                r#"POST repos/acme/orders/pulls {"base":"main","body":"pr body","draft":true,"head":"PRJ-1","title":"PRJ-1: title"}"#
+                r#"POST repos/acme/orders/pulls {"base":"main","body":"pr body","draft":true,"head":"PRJ-1","title":"PRJ-1: title"}"#,
+                r#"POST repos/acme/orders/pulls {"base":"main","body":"pr body","draft":false,"head":"PRJ-1","title":"PRJ-1: title"}"#,
             ]
         );
     }

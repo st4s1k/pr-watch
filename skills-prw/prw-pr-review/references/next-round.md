@@ -33,7 +33,7 @@ belongs in `WORK.md`, which is where the round-by-round record lives.
   pr-watch review resolve <repo> <thread-id>
   ```
 - **A teammate's reply you must answer** → write the words to a file and reply in that thread; never post a
-  `COMMENT` review for it, and never call `gh api` yourself:
+  `COMMENT` review for it:
   ```bash
   pr-watch review reply <repo> <pr> <thread-id> <file>
   ```
@@ -50,7 +50,7 @@ wrong"). A version nobody saw is just fixed.
 **Every answered thread gets a decision, every round.** Why: "is resolving answered
 comments not a part of pr review skill?" — after a round that left three answered threads alone because
 the reviewer had written them by hand. **Threads from your own account (`pr-watch config me`) are ours**, whether this
-skill posted them or the reviewer typed them; the same `gh` account posts both. Go through each one:
+skill posted them or the reviewer typed them; the same GitHub account posts both. Go through each one:
 
 | The author's answer | Action |
 |---|---|

@@ -106,6 +106,9 @@ impl PrwCall<'_> {
         if word.name == Word::Read && form == "save" {
             return self.save();
         }
+        if word.name == Word::PrComment && self.call.limits.kind == prw_core::session::Kind::Fix {
+            return self.pr_comment();
+        }
         Ok(())
     }
 
@@ -187,6 +190,16 @@ impl PrwCall<'_> {
                 self.scratchpad()
             ))),
         }
+    }
+
+    fn pr_comment(&self) -> Result<(), Error> {
+        let bin = self.call.limits.kind.binary();
+        if Args::parse(self.args).is_ok_and(|parsed| parsed.words().len() > 2) {
+            return Err(Error::WrongForm(format!(
+                "{bin} pr-comment in a fix session only posts a new comment: {bin} pr-comment <repo#number> --body-file <file>"
+            )));
+        }
+        Ok(())
     }
 
     fn save(&self) -> Result<(), Error> {

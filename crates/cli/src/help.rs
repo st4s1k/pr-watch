@@ -4,7 +4,7 @@ use prw_types::failure::{usage, Failure, Reply};
 
 pub const KIND_VAR: &str = "PRW_SESSION_KIND";
 
-const UNLISTED: [(Word, &str); 5] = [
+const UNLISTED: [(Word, &str); 9] = [
     (
         Word::Press,
         "press a button of a card or of a ticket's row as your user; `ticket-workflow press` alone lists the buttons",
@@ -21,6 +21,22 @@ const UNLISTED: [(Word, &str); 5] = [
     (
         Word::TicketStart,
         "start the fix session of the ticket: `<KEY>`",
+    ),
+    (
+        Word::PrCreate,
+        "open a pull request on GitHub: `<repo> --head <h> --base <b> --title <t> --body-file <f> [--draft]`",
+    ),
+    (
+        Word::PrBase,
+        "set a pull request's base branch on GitHub: `<repo#number> <branch>`",
+    ),
+    (
+        Word::CommentEdit,
+        "edit a GitHub PR or inline comment: `<repo> <id> --body-file <f> [--inline]`",
+    ),
+    (
+        Word::CommentDelete,
+        "delete a GitHub PR comment: `<repo> <id>`",
     ),
 ];
 

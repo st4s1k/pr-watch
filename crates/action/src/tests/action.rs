@@ -39,8 +39,9 @@ fn call(word: Word) -> (&'static [&'static str], &'static [&'static str]) {
         Word::Guard => (&["words", "fix"], &[]),
         Word::Writing => (&["check", "notes.md"], &[]),
         Word::Report | Word::Host | Word::Attach | Word::Screen | Word::Config => (&["one"], &[]),
-        Word::PrEdit => (&["orders#7"], &[]),
-        Word::PrComment => (&["orders#7", "123"], &[]),
+        Word::PrEdit | Word::PrComment | Word::PrCreate => (&["orders#7"], &[]),
+        Word::PrBase => (&["orders#7", "main"], &[]),
+        Word::CommentEdit | Word::CommentDelete => (&["orders", "123"], &[]),
         Word::Send => (&["0a1b2c3d", "go on"], &[]),
         Word::Event => (&["0a1b2c3d", "stop"], &[]),
         Word::Checkout

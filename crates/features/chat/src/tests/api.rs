@@ -158,3 +158,66 @@ fn a_refused_undo_keeps_its_button_and_a_gone_one_loses_it() {
     drop(conn);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+#[test]
+fn send_slash_exit_stops_live_session_and_starts_none_when_idle() {
+    let mut w = World::new("slash-exit");
+    let id = w.chat.id.clone();
+
+    let ((status, answer), typing) = Api::new(
+        &w.state_dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW,
+    )
+    .send(&json!({"id": id, "text": " /exit "}));
+
+    assert_eq!(status, 200, "{answer}");
+    assert!(typing.is_none());
+    assert_eq!(Chat::messages(&w.conn, &id, 0), [] as [Value; 0]);
+    assert_eq!(Chat::get(&w.conn, &id).unwrap().session, "");
+
+    let record = w.live("chat", "waiting");
+    let ((status, answer), typing) = Api::new(
+        &w.state_dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW + 10,
+    )
+    .send(&json!({"id": id, "text": "/exit"}));
+
+    assert_eq!(status, 200, "{answer}");
+    assert!(typing.is_none());
+    assert_eq!(w.record(record.id.as_str()).state, "ended");
+    assert_eq!(Chat::get(&w.conn, &id).unwrap().state, "stopped");
+    let messages = Chat::messages(&w.conn, &id, 0);
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0]["kind"], "status");
+    assert_eq!(
+        messages[0]["text"],
+        "Its session stopped. Your next message starts it again."
+    );
+
+    let ((status, answer), typing) = Api::new(
+        &w.state_dir,
+        &MockSessions::new(),
+        &MockPrograms::new(),
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut w.conn,
+        NOW + 20,
+    )
+    .send(&json!({"id": id, "text": "/other"}));
+
+    assert_eq!(status, 200, "{answer}");
+    assert!(typing.is_some());
+    let messages = Chat::messages(&w.conn, &id, 0);
+    assert_eq!(messages.last().unwrap()["who"], "you");
+    assert_eq!(messages.last().unwrap()["text"], "/other");
+}

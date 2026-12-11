@@ -95,6 +95,12 @@ pub struct AddText {
     pub text: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlashCommand {
+    Exit,
+    Clear,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChatInput {
     pub text: String,
@@ -108,6 +114,17 @@ pub struct ChatInput {
 impl ChatInput {
     pub fn ready(&self, off: bool, busy: bool) -> bool {
         !off && !busy && (!self.text.trim().is_empty() || !self.rows.is_empty())
+    }
+
+    pub fn slash_command(&self) -> Option<SlashCommand> {
+        if !self.rows.is_empty() {
+            return None;
+        }
+        match self.text.trim() {
+            "/exit" => Some(SlashCommand::Exit),
+            "/clear" => Some(SlashCommand::Clear),
+            _ => None,
+        }
     }
 
     pub fn body(&self) -> Value {

@@ -220,6 +220,11 @@ impl<'a> ConflictPass<'a> {
             return Ok("conflict pass ended; nothing posted\n".into());
         }
         let Some(files) = keep::Keep::on(ctx.conn).note_get(FILES, &key)? else {
+            if ctx.picture(&key)?.main_diff.conflicts {
+                return Err(refused(
+                    "no conflicting files recorded: run conflict-start first, or pass --none",
+                ));
+            }
             return Ok("no conflict with main any more: nothing posted\n".into());
         };
         let file = Kind::file_of(post.state_dir, session, FILE);

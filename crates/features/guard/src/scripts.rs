@@ -4,18 +4,27 @@ struct Runner {
     program: &'static str,
     flags: &'static [&'static str],
     ends: &'static str,
+    exts: &'static [&'static str],
 }
 
-const RUNNERS: [Runner; 2] = [
+const RUNNERS: [Runner; 3] = [
     Runner {
         program: "bash",
         flags: &[],
         ends: ".sh",
+        exts: &[".sh"],
+    },
+    Runner {
+        program: "zsh",
+        flags: &[],
+        ends: ".zsh",
+        exts: &[".sh", ".zsh"],
     },
     Runner {
         program: "python3",
         flags: &["-I"],
         ends: ".py",
+        exts: &[".py"],
     },
 ];
 
@@ -24,8 +33,11 @@ impl Runner {
         let (program, rest) = words.split_first()?;
         let flags = rest.get(..self.flags.len())?;
         let script = rest.get(self.flags.len())?;
-        (program == self.program && flags == self.flags && !script.starts_with('-'))
-            .then_some(script.as_str())
+        (program == self.program
+            && flags == self.flags
+            && !script.starts_with('-')
+            && self.exts.iter().any(|ext| script.ends_with(ext)))
+        .then_some(script.as_str())
     }
 
     fn form(&self, script: &str) -> String {

@@ -10,7 +10,7 @@ use prw_core::table::Who;
 use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::Ctx;
 use prw_pr::request::PullRequest;
-use prw_sessions::owner::Owner;
+use prw_sessions::owner::{Looked, Owner};
 use prw_store::check::Round;
 use prw_store::checkouts::Refused;
 use prw_store::keep;
@@ -143,6 +143,7 @@ impl Act<'_> {
         keys.sort();
         let settings = Settings::of(state_dir);
         let working = settings.working_at(ctx.now);
+        let looked = Looked::default();
         for key in keys {
             let Some(mut pr) = PullRequest::read(ctx, &key)? else {
                 continue;
@@ -159,7 +160,7 @@ impl Act<'_> {
                     &picture.branch,
                     Some(rebases.git),
                 )
-                .held(ctx.conn, state_dir)
+                .held_in(&looked, ctx.conn, state_dir)
                 {
                     Refused::clear(ctx.conn, &key);
                     let told = Told {

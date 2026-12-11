@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster session-hold checks during Act on each PR
+
+- **Fixed** Check rounds no longer scan live sessions and run `git` once per open PR during Act on each PR. PR Watch
+  now reads live sessions and their git folders once per step and skips unchanged hold-note writes.
+
 ### Status counts exclude info guard refusals
 
 - **Fixed** The `Status` badge no longer counts `info`-severity records, such as background session guard refusals. They stay visible in the Errors tab under Info.

@@ -18,7 +18,7 @@ use prw_push::yourcall::YourCall;
 use prw_sessions::end::End;
 use prw_sessions::launch::{Launcher, Started};
 use prw_sessions::options::{Job, Pass};
-use prw_sessions::owner::Owner;
+use prw_sessions::owner::{Looked, Owner};
 use prw_sessions::record::Record;
 use prw_sessions::sender::Sender;
 use prw_store::check::Round;
@@ -125,6 +125,7 @@ impl Act<'_> {
         let fixing = Self::in_fixing(ctx)?;
         let _ = End::of(state_dir, fixes.sessions, fixes.programs, fixes.jira).reap(ctx.conn);
         Claim::clear_gone(ctx.conn, &PullRequest::open_keys(ctx)?)?;
+        let looked = Looked::default();
         for (key, kept) in fixing {
             let picture = ctx.picture(&key)?;
             let open = Open::read(ctx, &key, &picture)?.unsaid(ctx, &key);
@@ -138,7 +139,7 @@ impl Act<'_> {
                     &picture.branch,
                     Some(fixes.git),
                 )
-                .held(ctx.conn, state_dir)
+                .held_in(&looked, ctx.conn, state_dir)
                 .is_some();
                 Held::hold(ctx, &key, held, stay)?;
                 Self::nothing_to_fix(ctx, fixes, &key, &kept, &picture)?;
@@ -154,8 +155,8 @@ impl Act<'_> {
                 &picture.branch,
                 Some(fixes.git),
             );
-            let held = place.held(ctx.conn, state_dir);
-            let yours = place.holder(ctx.conn, state_dir);
+            let held = place.held_in(&looked, ctx.conn, state_dir);
+            let yours = place.holder_in(&looked, ctx.conn, state_dir);
             let stay = Wait::of(ctx.conn, &kept, &key)?.since;
             Held::hold(ctx, &key, held.is_some(), stay)?;
             if let Some(one) = &yours {

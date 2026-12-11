@@ -42,6 +42,21 @@ const TARGETS: [&str; 4] = [
     "rust/target",
     "dev/ticketboard/crates/ticketboard/target",
 ];
+const CLONE_TARGETS: [&str; 5] = [
+    "target",
+    "dev/board-window/target/debug",
+    "dev/board-window/target/tmp",
+    "rust/target",
+    "dev/ticketboard/crates/ticketboard/target",
+];
+
+struct Candidate {
+    newest: Option<SystemTime>,
+    folder: PathBuf,
+    target: PathBuf,
+    why: String,
+    in_clone: bool,
+}
 
 pub struct TargetSweep;
 
@@ -103,12 +118,20 @@ impl TargetSweep {
         found
     }
 
-    fn targets_in(folder: &Path) -> Vec<PathBuf> {
-        let all = TARGETS
+    fn targets_in_list(folder: &Path, list: &[&str]) -> Vec<PathBuf> {
+        let all = list
             .iter()
             .flat_map(|t| [folder.join(t), folder.join(format!("{t}{GONE}"))]);
         all.filter(|t| fs::symlink_metadata(t).is_ok_and(|m| m.is_dir()))
             .collect()
+    }
+
+    fn targets_in(folder: &Path) -> Vec<PathBuf> {
+        Self::targets_in_list(folder, &TARGETS)
+    }
+
+    fn clone_targets(clone: &Path) -> Vec<PathBuf> {
+        Self::targets_in_list(clone, &CLONE_TARGETS)
     }
 
     fn targets(tools: &Path, folder: &Path, disk: &Path) -> Vec<PathBuf> {
@@ -454,6 +477,48 @@ impl TargetSweep {
             .is_ok_and(|at| now.duration_since(at).map_or(true, |d| d.as_secs() < HOUR))
     }
 
+    fn clone_candidates(
+        w: &dyn World,
+        tools: &Path,
+        now: SystemTime,
+        free: f64,
+        seen: &mut Option<Busy>,
+    ) -> Vec<Candidate> {
+        let Some(clone) = tools.parent() else {
+            return vec![];
+        };
+        let targets = Self::clone_targets(clone);
+        if targets.is_empty() || seen.get_or_insert_with(|| Busy::of(w)).builds() {
+            return vec![];
+        }
+        let mut found = vec![];
+        for target in targets {
+            if seen.get_or_insert_with(|| Busy::of(w)).holds(&target) {
+                continue;
+            }
+            let newest = Disk::newest(&target);
+            let why = if free < LOW_GB {
+                format!("free disk {free:.0} GB")
+            } else {
+                let Some(idle) = newest
+                    .map(|n| now.duration_since(n).map_or(0, |d| d.as_secs()))
+                    .filter(|i| *i >= IDLE)
+                else {
+                    continue;
+                };
+                format!("idle {} h", idle / HOUR)
+            };
+            found.push(Candidate {
+                newest,
+                folder: clone.to_path_buf(),
+                target,
+                why,
+                in_clone: true,
+            });
+        }
+        found
+    }
+
     pub fn net_at(w: &dyn World, tools: &Path, places: &[PathBuf]) -> String {
         let now = w.now();
         let free = places.first().map_or(100.0, |p| w.free_gb(p));
@@ -485,7 +550,7 @@ impl TargetSweep {
                 .collect();
             (twin, targets, LOW_GB)
         }));
-        let mut candidates: Vec<(Option<SystemTime>, PathBuf, PathBuf, String)> = vec![];
+        let mut candidates: Vec<Candidate> = vec![];
         for (folder, targets, free) in each {
             if targets.is_empty() {
                 continue;
@@ -510,13 +575,26 @@ impl TargetSweep {
                     };
                     format!("idle {} h", idle / HOUR)
                 };
-                candidates.push((newest, folder.clone(), target, why));
+                candidates.push(Candidate {
+                    newest,
+                    folder: folder.clone(),
+                    target,
+                    why,
+                    in_clone: false,
+                });
             }
         }
-        candidates.sort_by_key(|(newest, ..)| *newest);
-        for (_, folder, target, why) in candidates {
-            if !Busy::state_holds(&state, &folder) && !Busy::in_use(w, &folder) {
-                said.extend(Self::delete(tools, &target, &why));
+        candidates.extend(Self::clone_candidates(w, tools, now, free, &mut seen));
+        candidates.sort_by_key(|c| c.newest);
+        for c in candidates {
+            let ok = if c.in_clone {
+                let busy = Busy::of(w);
+                !busy.builds() && !busy.holds(&c.target)
+            } else {
+                !Busy::state_holds(&state, &c.folder) && !Busy::in_use(w, &c.folder)
+            };
+            if ok {
+                said.extend(Self::delete(tools, &c.target, &c.why));
             }
         }
         said.join("\n")

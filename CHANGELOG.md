@@ -9,6 +9,11 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Open-source release on public GitHub
+- **Changed** Open-sourced PR Watch on public GitHub (`st4s1k/pr-watch`) so in-app updates work without signing in to github.com.
+
 ## 2026-12
 
 - [v1.415.0](changelog/v1.415.0.md) · 2026-12-11 · PR reviews moves Stages into Review Detail; Closing waiting ticket asks from any chat; PR Watch (Dev) corner tab app icon and Dev chat icon

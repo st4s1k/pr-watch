@@ -1,7 +1,6 @@
 # PR Watch
 
-**A Mac app that watches your team's pull requests, shows whose move it is, and lets Claude Code or Antigravity review and fix
-them.**
+**PR Watch is a desktop app for macOS, Linux, and Windows. It watches your team's pull requests, shows whose move it is, and lets Claude Code or Antigravity review and fix them.**
 
 ![PR Watch's window in the Spring Night theme: the My PRs cards on the left, the selected PR's details on the right](docs/using/dashboard-all.png)
 

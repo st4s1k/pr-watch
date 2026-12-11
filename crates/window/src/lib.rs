@@ -225,6 +225,8 @@ pub mod updatecheck;
 pub mod updateline;
 pub mod usage;
 pub mod usagechart;
+#[cfg(feature = "dev")]
+pub mod usageline;
 pub mod usagepane;
 pub mod waitform;
 pub mod wake;

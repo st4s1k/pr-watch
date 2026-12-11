@@ -104,6 +104,8 @@ mod uikit;
 mod updatecheck;
 mod updateline;
 mod usage;
+#[cfg(feature = "dev")]
+mod usageline;
 mod waitform;
 mod wake;
 mod welcome;

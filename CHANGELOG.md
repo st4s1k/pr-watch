@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Claude usage line in the bottom status bar
+
+- **Added** In the developer edition, the bottom status bar shows your Claude usage line (`fable`, `week`, and time left). It appears only when the Claude subscription is in use and the plan's usage read is on.
+- **Added** The time-left tail turns red when pace is tight, matching the Usage section's rule. Hovering shows the reset time, and pressing the line opens Usage.
+- **Added** When space is short, the line drops `fable` first and then the time-left tail, keeping failure words whole.
+
 ### Fixed Windows Clippy warnings in store and adapters
 
 - **Fixed** Nothing changes for you, only a Windows build check. `prw-store` and `prw-adapters` now pass Windows Clippy without warnings.

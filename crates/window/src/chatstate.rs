@@ -1,5 +1,5 @@
 use crate::chat::{Attached, ChatRecord, Fields, Message, Thread};
-use crate::chatinput::ChatInput;
+use crate::chatinput::{ChatInput, SlashCommand};
 use crate::chatlook::ChatLook;
 use crate::chatpane::ChatGo;
 use crate::chatsurface::{ChatSurface, Pressed};
@@ -416,6 +416,14 @@ impl ChatState {
     pub fn send(&mut self, prw: &dyn Prw) {
         let off = self.record().is_some_and(|chat| !chat.off().is_empty());
         if self.id.is_none() || !self.input.ready(off, self.is_sending()) {
+            return;
+        }
+        if let Some(command) = self.input.slash_command() {
+            self.input.clear();
+            match command {
+                SlashCommand::Exit => self.act(prw, "/api/chat/stop", &json!({})),
+                SlashCommand::Clear => self.clear(prw),
+            }
             return;
         }
         let body = self.input.body();

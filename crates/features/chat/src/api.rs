@@ -117,6 +117,12 @@ impl<'a> Api<'a> {
             &chat,
         )
         .with_card(self.card);
+        if text.trim() == "/exit" && offered.is_empty() && !again {
+            return match session.stop(self.conn, self.now) {
+                Ok(()) => (self.sent(chat, &[]), None),
+                Err(why) => (Self::answer(409, &why.to_string()), None),
+            };
+        }
         if text.trim().is_empty() && offered.is_empty() {
             return match session.ensure(self.conn, self.now) {
                 Ok(_) => (self.sent(chat, &[]), None),

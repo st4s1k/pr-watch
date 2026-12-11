@@ -182,3 +182,79 @@ fn settle_flag_clears_and_restarts_dev_chat() {
     }
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn slash_clear_in_dev_chat_keeps_dev_identity_and_starts_no_session() {
+    let open_reply = json!({
+        "ok": true,
+        "chat": {
+            "id": "dev123",
+            "title": "pr-watch-dev",
+            "args": {"name": "pr-watch-dev"},
+            "state": "stopped"
+        }
+    });
+    let clear_reply = json!({
+        "ok": true,
+        "chat": {
+            "id": "dev456",
+            "title": "pr-watch-dev",
+            "args": {"name": "pr-watch-dev"},
+            "state": "stopped"
+        }
+    });
+    let (base_prw, seen) = Watching::new();
+    let prw = base_prw
+        .tool_post_answers(
+            "/api/chat/open",
+            vec![Told {
+                ok: true,
+                body: open_reply,
+            }],
+        )
+        .tool_post_answers(
+            "/api/chat/clear",
+            vec![Told {
+                ok: true,
+                body: clear_reply,
+            }],
+        )
+        .tool_read_answers(
+            "/api/chat",
+            vec![
+                Told {
+                    ok: true,
+                    body: dev_thread("dev123", false),
+                },
+                Told {
+                    ok: true,
+                    body: dev_thread("dev456", false),
+                },
+            ],
+        );
+
+    let mut harness = window("devchat-slash-clear.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().menu_action(MenuAction::DevChat);
+    harness.run_steps(8);
+
+    harness.get_by_label("Message").click();
+    harness.run_steps(2);
+    harness.get_by_label("Message").type_text("/clear");
+    harness.run_steps(3);
+    harness.get_by_label("Send").click();
+    harness.run_steps(8);
+
+    assert_eq!(
+        posted(&seen, "/api/chat/clear"),
+        vec![json!({"id": "dev123"})]
+    );
+    assert_eq!(posted(&seen, "/api/chat/send"), [] as [Value; 0]);
+    let chat = harness.state().state.chats.current().unwrap();
+    assert_eq!(chat.id.as_deref(), Some("dev456"));
+    assert!(chat
+        .using
+        .as_ref()
+        .is_some_and(prw_window::chatstate::ChatUse::is_dev_chat));
+}

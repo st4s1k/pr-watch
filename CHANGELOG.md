@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sending `/exit` or `/clear` in the chat box stops or clears the chat
+
+- **Changed** Sending `/exit` in the chat box stops the chat's live session without starting a new one.
+  Sending `/clear` wipes the tab in place without starting a session.
+  Messages with attachments or extra words still go to the session as text.
+
 ### Live panel slices include update status
 
 - **Fixed** The bottom-bar version button and What's new dialog now stay visible after live updates.

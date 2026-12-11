@@ -860,3 +860,41 @@ fn a_long_chat_opens_at_its_last_message_and_follows_a_new_one() {
         "a new message is followed"
     );
 }
+
+#[test]
+fn slash_exit_and_clear_stop_or_clear_without_sending() {
+    let (prw, seen) = Watching::new();
+    let mut harness = chat_window("chat-slash-exit.json", prw);
+
+    say(&mut harness, " /exit ");
+    harness.get_by_label("Send").click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/chat/stop"),
+        vec![json!({"id": "ab12cd34"})]
+    );
+    assert_eq!(posted(&seen, "/api/chat/send"), [] as [Value; 0]);
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        ""
+    );
+
+    say(&mut harness, " /clear ");
+    harness.get_by_label("Send").click();
+    harness.run_steps(8);
+    assert_eq!(
+        posted(&seen, "/api/chat/clear"),
+        vec![json!({"id": "ab12cd34"})]
+    );
+    assert_eq!(posted(&seen, "/api/chat/send"), [] as [Value; 0]);
+    assert_eq!(
+        harness.state().state.chats.current().unwrap().input.text,
+        ""
+    );
+
+    say(&mut harness, "/other");
+    harness.get_by_label("Send").click();
+    harness.run_steps(8);
+    assert_eq!(posted(&seen, "/api/chat/send").len(), 1);
+    assert_eq!(posted(&seen, "/api/chat/send")[0]["text"], "/other");
+}

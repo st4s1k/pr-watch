@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Sidebar badges and status pills have more breathing room
+
+- **Fixed** Sidebar count badges now leave clear space before button labels and widen to fit two-digit counts.
+  Status pills also have extra vertical padding so their text no longer looks cramped.
+
 ### A push from the dev chat authenticates with GitHub and never waits on a prompt
 
 - **Fixed** Pushing from the dev chat now authenticates with GitHub instead of hanging on a terminal prompt.

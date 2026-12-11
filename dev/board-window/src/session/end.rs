@@ -13,6 +13,13 @@ pub struct Cutoff {
 
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
+pub struct ResumeSid {
+    pub sid: String,
+    pub agy: bool,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct End {
     pub result: String,
     pub answer: String,
@@ -23,6 +30,8 @@ pub struct End {
     pub limit_wait: LimitWait,
     pub model: String,
     pub stopped: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resume: Option<Box<ResumeSid>>,
 }
 
 impl End {

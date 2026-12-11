@@ -121,6 +121,7 @@ fn ended(result: &str, model: &str) -> End {
         limit_wait: none,
         model: model.into(),
         stopped: false,
+        ..End::default()
     }
 }
 

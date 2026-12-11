@@ -395,6 +395,7 @@ impl Sessions for Roles {
             limit_wait: next.wait,
             model: String::new(),
             stopped: false,
+            ..End::default()
         }
     }
     fn has(&self, name: &str) -> bool {

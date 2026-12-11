@@ -67,10 +67,21 @@ impl On<'_> {
         }
     }
 
-    fn test_note(lane: &str, tests: &str) -> String {
+    fn touches_tests(item: &str) -> bool {
+        let cleaned = item
+            .to_ascii_lowercase()
+            .replace("tests: none", "")
+            .replace("test: none", "")
+            .replace("no tests", "")
+            .replace("no test", "");
+        cleaned.contains("test")
+    }
+
+    fn test_note(lane: &str, tests: &str, item: &str) -> String {
         match (lane, tests) {
             ("testfix", _) => TESTS_NOTE.to_string(),
-            (_, "") => String::new(),
+            ("refactor", _) | (_, "") => String::new(),
+            _ if !Self::touches_tests(item) => String::new(),
             _ => format!("{TESTS_HEAD}{tests}"),
         }
     }
@@ -112,7 +123,7 @@ impl On<'_> {
             prompt.trim_end(),
             Self::lane_note(lane),
             Self::worker_note(dev),
-            Self::test_note(lane, tests)
+            Self::test_note(lane, tests, item)
         )
     }
 

@@ -14,6 +14,7 @@ pub mod handplan;
 pub mod kept;
 pub mod lanequeue;
 pub mod nap;
+pub mod pack;
 pub mod pass;
 pub mod passworld;
 pub mod pick;

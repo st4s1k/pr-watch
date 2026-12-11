@@ -1,5 +1,6 @@
 use super::gatewait::GateWait;
 use super::nap::Nap;
+use super::pack::PlanPack;
 use super::passworld::{LockGate, LoopEnd, PassWorld, Tries, BETWEEN};
 use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild, Plans};
@@ -218,7 +219,9 @@ impl Build for OneItem<'_> {
         if plan.is_empty() {
             task
         } else {
-            task + &PlanBuild::note(plan, "PARKED ")
+            let wt = self.w.wt();
+            let packed = PlanPack::pack(plan, &mut |rel| self.w.read(&format!("{wt}/{rel}")));
+            task + &PlanBuild::note(plan, "PARKED ") + &packed
         }
     }
 

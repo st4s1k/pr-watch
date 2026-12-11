@@ -13,6 +13,7 @@ fn the_second_round_steps_one_size_down_never_below_m() {
 #[derive(Default)]
 struct Fake {
     asked: Vec<(String, String)>,
+    calls: Vec<(String, String, Ask)>,
     reviews: usize,
 }
 
@@ -25,8 +26,9 @@ impl Plans for Fake {
     fn plan_file(&mut self) -> String {
         "plan.md".into()
     }
-    fn session(&mut self, _: &str, label: &str, size: &str, _: &Ask) -> End {
+    fn session(&mut self, task: &str, label: &str, size: &str, ask: &Ask) -> End {
         self.asked.push((label.into(), size.into()));
+        self.calls.push((label.into(), task.into(), ask.clone()));
         let result = if label == "review" {
             self.reviews += 1;
             if self.reviews == 1 {
@@ -62,7 +64,7 @@ impl Plans for Fake {
 
 impl Build for Fake {
     fn build_task(&mut self, _: &str) -> String {
-        String::new()
+        "BUILD PROMPT".into()
     }
     fn fresh(&mut self, _: bool) -> bool {
         true
@@ -131,4 +133,103 @@ fn an_m_part_reviews_both_rounds_at_m() {
 #[test]
 fn a_part_resumed_at_round_one_reviews_one_size_down_at_once() {
     assert_eq!(run("XL", 1)[..2], [pair("on", "L"), pair("review", "L")]);
+}
+
+#[test]
+fn fix_round_resumes_build_sid_with_review_note_only_and_falls_back_when_empty() {
+    let fit = PlanFit {
+        n: 1,
+        total: 1,
+        head: String::new(),
+        list: String::new(),
+    };
+    let mut with_sid = Fake::default();
+    let end = End {
+        result: "READY abc".into(),
+        resume: Some(Box::new(ResumeSid {
+            sid: "sid-42".into(),
+            agy: true,
+        })),
+        ..End::default()
+    };
+    PlanBuild::review_rounds(
+        &mut with_sid,
+        &fit,
+        ("plan", "L"),
+        end,
+        &mut Ask::default(),
+        0,
+    );
+    let (_, task, ask) = with_sid
+        .calls
+        .iter()
+        .find(|(label, _, _)| label == "build")
+        .expect("fix build call");
+    assert_eq!(
+        ask.resume,
+        Some(ResumeSid {
+            sid: "sid-42".into(),
+            agy: true,
+        })
+    );
+    assert!(!task.contains("BUILD PROMPT"), "{task}");
+    assert!(task.contains("RUNNER NOTE"), "{task}");
+    assert!(
+        ask.fallback_task.contains("BUILD PROMPT"),
+        "{}",
+        ask.fallback_task
+    );
+    assert!(
+        ask.fallback_task.contains("RUNNER NOTE"),
+        "{}",
+        ask.fallback_task
+    );
+
+    let mut no_sid = Fake::default();
+    let end = End {
+        result: "READY abc".into(),
+        ..End::default()
+    };
+    PlanBuild::review_rounds(
+        &mut no_sid,
+        &fit,
+        ("plan", "L"),
+        end,
+        &mut Ask::default(),
+        0,
+    );
+    let (_, task, ask) = no_sid
+        .calls
+        .iter()
+        .find(|(label, _, _)| label == "build")
+        .expect("fresh fix build call");
+    assert_eq!(ask.resume, None);
+    assert_eq!(ask.fallback_task, "");
+    assert!(task.contains("BUILD PROMPT"), "{task}");
+    assert!(task.contains("RUNNER NOTE"), "{task}");
+}
+
+#[test]
+fn planned_and_reviewed_skip_single_commit_m_and_keep_l_xl_and_multipart_m() {
+    for (size, multi_part, want) in [
+        ("S", false, false),
+        ("S", true, false),
+        ("M", false, false),
+        ("M", true, true),
+        ("L", false, true),
+        ("L", true, true),
+        ("XL", false, true),
+        ("XL", true, true),
+    ] {
+        assert_eq!(
+            PlanBuild::planned(size, multi_part),
+            want,
+            "planned({size}, {multi_part})"
+        );
+        assert_eq!(
+            Session::reviewed(size, multi_part),
+            want,
+            "reviewed({size}, {multi_part})"
+        );
+    }
 }

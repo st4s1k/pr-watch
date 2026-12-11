@@ -39,6 +39,7 @@ impl SessionCmd {
             no_source_wait: false,
             cloud: None,
             over: Some(&mut over),
+            ..Opts::default()
         };
         let ended = Session::new(&w, &w, &w, &w, &w).run(prompt, label, opts);
         match std::fs::write(end, serde_json::to_string(&ended).unwrap_or_default()) {
@@ -59,11 +60,22 @@ impl SessionCmd {
         dir: &Path,
         task: &str,
         label: &str,
-        opts: Opts,
+        mut opts: Opts,
         flags: Flags,
     ) -> End {
         let w = Real::at(tools, dir, flags);
-        let task = w.fill(task);
+        let task = Self::fill_tasks(task, &mut opts, |text| w.fill(text));
         Session::new(&w, &w, &w, &w, &w).run(&task, label, opts)
     }
+
+    fn fill_tasks(task: &str, opts: &mut Opts, mut fill: impl FnMut(&str) -> String) -> String {
+        if !opts.fallback_task.is_empty() {
+            opts.fallback_task = fill(&opts.fallback_task);
+        }
+        fill(task)
+    }
 }
+
+#[cfg(test)]
+#[path = "tests/cmd.rs"]
+mod tests;

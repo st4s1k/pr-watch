@@ -34,22 +34,34 @@ fn the_build_prompt_is_the_prompt_then_the_runner_note() {
     }
     .build_prompt("PROMPT\n\n", "", "An item.", "");
     assert_eq!(plain, "PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit base1, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> base1`. It holds the items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder's may be one item behind).\n\nYour item: An item.");
-    let both = built("/w/pr-watch-work/bugs", "bugs", "RULES");
+    let both = On {
+        base: "b",
+        dev: "/w/pr-watch-work/bugs",
+        lane: "bugs",
+    }
+    .build_prompt("P", "RULES", "Fix X.\nTest: unit test.", "");
     assert!(
         both.contains(
             "`git -C ../pr-watch-work/bugs checkout -B <branch> b`. You are the BUG runner: "
         ),
         "{both}"
     );
-    assert!(both.ends_with("one item behind).\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES\n\nYour item: X."), "{both}");
+    assert!(both.ends_with("one item behind).\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES\n\nYour item: Fix X.\nTest: unit test."), "{both}");
 }
 
 #[test]
 fn each_lane_has_its_words_on_tests() {
     for lane in ["", "bugs"] {
+        let prompt = On {
+            base: "b",
+            dev: DEV,
+            lane,
+        }
+        .build_prompt("P", "SECTION X", "Fix X.\nTest: add test.", "");
         assert!(
-            built(DEV, lane, "SECTION X")
-                .contains(&format!("{TESTS_HEAD}SECTION X\n\nYour item: X.")),
+            prompt.contains(&format!(
+                "{TESTS_HEAD}SECTION X\n\nYour item: Fix X.\nTest: add test."
+            )),
             "{lane}"
         );
     }
@@ -354,4 +366,50 @@ fn a_cloud_prompt_asks_all_lanes_for_the_full_check() {
     let other = On::cloud_prompt("OWN", "Fix X.", "", "b", "other");
     assert!(!other.contains("CHECKED"), "{other}");
     assert!(!other.contains(&dev_test), "{other}");
+}
+
+#[test]
+fn tests_head_is_omitted_for_refactor_and_items_without_tests() {
+    let refactor = On {
+        base: "b",
+        dev: DEV,
+        lane: "refactor",
+    }
+    .build_prompt("P", "RULES", "Refactor foo.\nTest: keep tests green.", "");
+    assert!(!refactor.contains(TESTS_HEAD), "{refactor}");
+
+    let no_test = On {
+        base: "b",
+        dev: DEV,
+        lane: "",
+    }
+    .build_prompt("P", "RULES", "Update README wording.", "");
+    assert!(!no_test.contains(TESTS_HEAD), "{no_test}");
+
+    let test_none = On {
+        base: "b",
+        dev: DEV,
+        lane: "bugs",
+    }
+    .build_prompt("P", "RULES", "Docs tweak.\nTest: none", "");
+    assert!(!test_none.contains(TESTS_HEAD), "{test_none}");
+
+    let no_tests_phrase = On {
+        base: "b",
+        dev: DEV,
+        lane: "",
+    }
+    .build_prompt("P", "RULES", "Docs tweak. No tests needed.", "");
+    assert!(!no_tests_phrase.contains(TESTS_HEAD), "{no_tests_phrase}");
+
+    let with_tests = On {
+        base: "b",
+        dev: DEV,
+        lane: "",
+    }
+    .build_prompt("P", "RULES", "Fix parser.\nTest: unit test for parser.", "");
+    assert!(
+        with_tests.contains(&format!("{TESTS_HEAD}RULES")),
+        "{with_tests}"
+    );
 }

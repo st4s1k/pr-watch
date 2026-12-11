@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Background sessions allow more safe forms and quiet expected refusals
+
+- **Fixed** Background sessions now allow semicolon-separated print ranges in `sed -n`.
+  Build and fix sessions can now run git-tracked `.sh` and `.zsh` scripts with `zsh`.
+  Fix sessions can now run `git restore` with `--source=origin/main` and `--`.
+  Refused `python3` or `dotnet` calls in review sessions and `update_steps` in Antigravity sessions now log as `info` in Errors.
+
 ### PR Watch no longer needs the GitHub CLI
 
 - **Changed** PR Watch now calls GitHub directly with a token you paste in Settings, so `gh` is no longer needed.

@@ -61,7 +61,8 @@ fn untracked(_: &Path) -> bool {
 }
 
 fn tracked_only(path: &Path) -> bool {
-    path.file_name().is_some_and(|name| name == "tracked.txt")
+    path.file_name()
+        .is_some_and(|name| name.to_str().is_some_and(|n| n.starts_with("tracked.")))
 }
 
 pub(crate) fn world() -> (World, String) {

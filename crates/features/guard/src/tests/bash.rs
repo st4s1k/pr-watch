@@ -1,4 +1,4 @@
-use crate::world::{bash, hook, limits, refused, world, KINDS};
+use crate::world::{bash, bash_tracking, hook, limits, refused, world, KINDS};
 use serde_json::json;
 
 #[test]
@@ -191,5 +191,44 @@ fn a_session_may_only_run_its_own_binary_and_never_prw_or_the_other_binary() {
             "{}",
             refused_call.err
         );
+    }
+}
+
+#[test]
+fn a_build_or_fix_session_runs_a_tracked_script_with_zsh() {
+    let (s, folder) = world();
+    for kind in ["build", "fix"] {
+        let lim = limits(kind, &folder, &[]);
+        for command in [
+            "zsh tracked.sh check arg".to_string(),
+            format!("zsh {folder}/tracked.sh"),
+            "zsh tracked.zsh".to_string(),
+        ] {
+            let out = bash_tracking(&s, &lim, &folder, &command);
+            assert_eq!(out.code, 0, "{kind} {command}: {}", out.err);
+        }
+        for command in [
+            "zsh untracked.sh",
+            "zsh -c 'echo hi'",
+            "zsh -x tracked.sh",
+            "zsh ../tracked.sh",
+            "zsh tracked.txt",
+            "zsh /etc/zshrc",
+        ] {
+            let out = bash_tracking(&s, &lim, &folder, command);
+            assert!(refused(&out), "{kind} {command}: {}", out.err);
+        }
+    }
+    let build = limits("build", &folder, &[]);
+    let by_sh = bash_tracking(&s, &build, &folder, "sub/tracked.sh");
+    assert!(refused(&by_sh), "{}", by_sh.err);
+    assert!(by_sh.err.contains("bash sub/tracked.sh"), "{}", by_sh.err);
+    let by_zsh = bash_tracking(&s, &build, &folder, "sub/tracked.zsh");
+    assert!(refused(&by_zsh), "{}", by_zsh.err);
+    assert!(by_zsh.err.contains("zsh sub/tracked.zsh"), "{}", by_zsh.err);
+    for kind in ["review", "plan", "conflict", "check"] {
+        let lim = limits(kind, &folder, &[]);
+        let out = bash_tracking(&s, &lim, &folder, "zsh tracked.sh");
+        assert!(refused(&out), "{kind}: {}", out.err);
     }
 }

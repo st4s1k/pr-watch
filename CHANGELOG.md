@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### README describes PR Watch as a desktop app for macOS, Linux, and Windows
+
+- **Changed** `README.md` now describes PR Watch as a desktop app for macOS, Linux, and Windows. The install section still matches the macOS DMG that releases ship today.
+
 ### Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles
 
 - **Changed** In My PRs Detail, `Auto-fix`, `Auto-push`, and `Auto review` now sit in one vertical two-column grid. Their switches line up on the same track.

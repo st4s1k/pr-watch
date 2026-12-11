@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Bundled app finds its skills
+
+- **Fixed** The bundled macOS app now finds its skills in `Contents/Resources/pr-watch/skills-prw` instead of showing `Not installed` in Settings.
+
 ### Relaunching after auto-update on macOS starts the new app
 
 - **Fixed** After an automatic update on macOS, PR Watch now starts the updated app reliably.

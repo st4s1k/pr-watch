@@ -27,6 +27,17 @@ impl Target<'_> {
         }
         start_app(bundle, window)
     }
+
+    #[cfg(target_os = "macos")]
+    pub fn app_command(&self, window: Window) -> Command {
+        let mut command = Command::new("open");
+        command
+            .arg("-n")
+            .arg("-g")
+            .arg(self.0)
+            .args(["--args", "--relaunched", window.word()]);
+        command
+    }
 }
 
 fn logged(line: &Value) -> Option<Result<(), OpenError>> {
@@ -51,10 +62,8 @@ fn logged(line: &Value) -> Option<Result<(), OpenError>> {
 
 #[cfg(target_os = "macos")]
 fn start_app(bundle: &Path, window: Window) -> Result<(), OpenError> {
-    let status = Command::new("open")
-        .arg("-g")
-        .arg(bundle)
-        .args(["--args", "--relaunched", window.word()])
+    let status = Target(bundle)
+        .app_command(window)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

@@ -69,6 +69,7 @@ struct Fake {
     builds_free: Option<f64>,
     starts_later: Option<PathBuf>,
     cwd_reads: std::cell::Cell<u32>,
+    shrink_by: Option<f64>,
 }
 
 impl World for Fake {
@@ -97,7 +98,9 @@ impl World for Fake {
             return Err(Error::Failed("hdiutil detach: busy".into()));
         }
         let before_gb = self.image.get();
-        if !self.stuck {
+        if let Some(by) = self.shrink_by {
+            self.image.set((before_gb - by).max(self.used));
+        } else if !self.stuck {
             self.image.set(self.used + 1.0);
         }
         Ok(CompactReport {
@@ -182,6 +185,7 @@ fn idle(hours: u64) -> Fake {
         builds_free: Some(50.0),
         starts_later: None,
         cwd_reads: std::cell::Cell::default(),
+        shrink_by: None,
     }
 }
 
@@ -1465,5 +1469,69 @@ fn the_net_keeps_main_checkout_caches_while_cargo_runs() {
         &[dir.join("work")],
     );
     assert!(clone.join("target").exists(), "cwd inside target keeps it");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn partial_compact_leaving_48_gb_waste_routes_to_no_gain_and_recreates() {
+    let dir = temp("partial-compact");
+    let tools = dir.join("clone/dev");
+    let state = tools.join("state");
+    let w = Fake {
+        used: 26.0,
+        shrink_by: Some(8.0),
+        ..wasting(&dir, 82.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.rebuilt.get(), 0);
+    assert!(!state.join(COMPACTED_MARK).exists());
+    assert_eq!(
+        fs::read_to_string(state.join("builds-compact.stuck")).unwrap_or_default(),
+        "1"
+    );
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("compact gave back 8 of 56 GB waste")),
+        "{:?}",
+        log(&tools)
+    );
+
+    let later = Fake {
+        now: w.now + Duration::from_secs(2 * HOUR),
+        used: 26.0,
+        shrink_by: Some(0.0),
+        ..wasting(&dir, 74.0, 200.0)
+    };
+    TargetSweep::net_at(&later, &tools, &[dir.join("work")]);
+    assert_eq!(later.rebuilt.get(), 1);
+    assert!(state.join(COMPACTED_MARK).exists());
+    assert!(!state.join("builds-compact.stuck").exists());
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("compacted by a fresh image")),
+        "{:?}",
+        log(&tools)
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn compact_leaving_waste_over_50_gb_routes_to_no_gain() {
+    let dir = temp("partial-over-50");
+    let tools = dir.join("clone/dev");
+    let state = tools.join("state");
+    let w = Fake {
+        used: 26.0,
+        shrink_by: Some(60.0),
+        ..wasting(&dir, 146.0, 200.0)
+    };
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert!(!state.join(COMPACTED_MARK).exists());
+    assert_eq!(
+        fs::read_to_string(state.join("builds-compact.stuck")).unwrap_or_default(),
+        "1"
+    );
     let _ = fs::remove_dir_all(&dir);
 }

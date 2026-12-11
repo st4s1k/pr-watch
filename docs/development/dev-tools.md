@@ -696,7 +696,8 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
   not wait. A ship that waits says so in queue.log and again when it goes on, so the watchdog counts none of it as
   stuck time. Once no process names the disk or works on it, and no cargo or rustc runs, net detaches the disk, compacts
   it and attaches it again, then clears the want. Without a want, net tries at most once an hour. Free disk does not gate it. The health line
-  counts from the last compact that worked (`state/builds-compacted.at`).
+  counts from the last compact that worked (`state/builds-compacted.at`). A compact counts as done only when leftover waste is 10 GB or less,
+  or under 50 GB with at least half reclaimed. Otherwise two runs recreate a fresh image.
 - A look over 50 GB of waste leaves a line in queue.log: the compact, the hold, or why there was none. A
   wait for a build says so once. A skip names the cause: the disk is not mounted (with the `HOME` it read) or a compact
   was tried under an hour ago. A skip line comes at

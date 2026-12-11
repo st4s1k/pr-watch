@@ -1,5 +1,6 @@
 use prw_core::cli::models::Models;
 use prw_core::cli::pick::Pick;
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::session::Kind as SessionKind;
@@ -14,10 +15,11 @@ use crate::intervals::Intervals;
 use crate::table::{Kind, Part, Setting, SETTINGS};
 
 const OWN_SCREEN: [&str; 3] = ["github", "jira", "usage"];
-const CLAUDE_ONLY_ROWS: [&str; 3] = [
+const CLAUDE_ONLY_ROWS: [&str; 4] = [
     "Show waiting PRs when you start Claude",
     "Ticket-workflow skill",
     "Permission rules",
+    "Start in my session",
 ];
 
 pub struct SectionView<'a> {
@@ -53,22 +55,23 @@ impl<'a> SectionView<'a> {
         let raw = ConfigFile::of(self.state_dir).read_or_empty();
         let defaults = Defaults::page();
         let settings = Settings::from(raw.clone());
-        let cli = Cli::picked(&settings);
+        let used = Providers::new(self.state_dir).used_clis();
         let find = find.trim();
         let mut sections: BTreeMap<&str, Vec<Value>> = BTreeMap::new();
         for setting in SETTINGS
             .iter()
-            .filter(|s| Self::shown(s, jira) && (find.is_empty() || s.matches(find)))
+            .filter(|s| Self::shown(s, jira, &used) && (find.is_empty() || s.matches(find)))
         {
-            let one = self.setting(setting, &raw, &defaults, statuses, &settings, cli);
+            let one = self.setting(setting, &raw, &defaults, statuses, &settings);
             sections.entry(setting.section).or_default().push(one);
         }
         json!({"sections": sections})
     }
 
-    fn shown(setting: &Setting, jira: bool) -> bool {
+    fn shown(setting: &Setting, jira: bool, used: &[Cli]) -> bool {
         !OWN_SCREEN.contains(&setting.section)
             && (jira || !setting.jira)
+            && (used.contains(&Cli::Claude) || !CLAUDE_ONLY_ROWS.contains(&setting.name))
             && setting.parts.iter().all(|part| part.kind.in_window())
     }
 
@@ -79,20 +82,14 @@ impl<'a> SectionView<'a> {
         defaults: &Value,
         statuses: &[String],
         settings: &Settings,
-        cli: Cli,
     ) -> Value {
         let parts: Vec<Value> = setting
             .parts
             .iter()
             .map(|part| self.part(part, raw, defaults, statuses, settings))
             .collect();
-        let help = if cli == Cli::Agy && CLAUDE_ONLY_ROWS.contains(&setting.name) {
-            format!("{} only. {}", Cli::Claude.name(), setting.help)
-        } else {
-            setting.help.to_string()
-        };
         json!({
-            "name": setting.name, "help": help, "advanced": setting.advanced, "group": setting.group,
+            "name": setting.name, "help": setting.help, "advanced": setting.advanced, "group": setting.group,
             "parts": parts,
         })
     }
@@ -116,14 +113,25 @@ impl<'a> SectionView<'a> {
         let live = part.gate.is_empty() || Self::value_of(part.gate, raw, defaults) == "true";
         if matches!(part.kind, Kind::Model | Kind::Effort) {
             let row = Self::model_row(part.key).unwrap_or("");
-            let row_cli = Pick::of(settings, SessionKind::of_model_row(row)).cli;
+            let row_cli =
+                Pick::for_state(self.state_dir, settings, SessionKind::of_model_row(row)).cli;
             let models = Models::of(row_cli, self.state_dir);
             let (model_val, effort_val) = settings.model_of(row_cli, row);
             let row_default = row_cli.provider().info().default_for(row);
-            let (raw_choices, picked, fallback) = if matches!(part.kind, Kind::Model) {
-                (models.model_choices(), model_val, row_default.model)
+            let model_choices = models.model_choices();
+            let active_model = if model_choices.iter().any(|(id, _)| id == &model_val) {
+                model_val.as_str()
             } else {
-                (models.effort_choices(), effort_val, row_default.effort)
+                row_default.model
+            };
+            let (raw_choices, picked, fallback) = if matches!(part.kind, Kind::Model) {
+                (model_choices, model_val, row_default.model)
+            } else {
+                (
+                    models.effort_choices_for(active_model),
+                    effort_val,
+                    row_default.effort,
+                )
             };
             let value = if raw_choices.iter().any(|(id, _)| id == &picked) {
                 picked

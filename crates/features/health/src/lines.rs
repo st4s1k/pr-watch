@@ -2,21 +2,22 @@ use prw_core::cli::providers::Providers;
 use prw_core::config::Settings;
 use prw_types::statedir::StateDir;
 
+use crate::local::Local;
 use crate::problem::Problem;
 
 pub struct Line {
     pub id: String,
     pub name: String,
-    pub fix: &'static str,
+    pub fix: String,
     pub warning: Option<String>,
 }
 
 impl Line {
-    fn new(id: &str, name: &str, fix: &'static str) -> Line {
+    fn new(id: &str, name: &str, fix: impl Into<String>) -> Line {
         Line {
             id: id.into(),
             name: name.into(),
-            fix,
+            fix: fix.into(),
             warning: None,
         }
     }
@@ -66,14 +67,15 @@ impl Line {
             "State folder",
             crate::health::fix_of("state"),
         ));
-        if Providers::new(state_dir).wanted()
-            && settings.setting("auto_review")["background"] != false
-        {
-            lines.push(Line::new(
-                "background",
-                "Background reviews",
-                crate::health::fix_of("background"),
-            ));
+        let net = Providers::new(state_dir);
+        if net.wanted() && settings.setting("auto_review")["background"] != false {
+            for cli in net.used_clis() {
+                lines.push(Line::new(
+                    Local::background_id(cli),
+                    &format!("Background reviews ({})", cli.name()),
+                    format!("Run {} in a terminal.", cli.sign_in_command_text()),
+                ));
+            }
         }
         let mut updates = Line::new("updates", "Updates", "Check for updates looks now.");
         updates.warning = update_warning(state_dir);

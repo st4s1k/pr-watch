@@ -112,7 +112,11 @@ pub struct ModelLine {
     pub facts: String,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(default)]
 pub struct ActivityAnswer {
     pub items: Vec<ActivityRow>,
@@ -122,6 +126,23 @@ pub struct ActivityAnswer {
     pub kinds: BTreeMap<String, usize>,
     pub repos: Vec<String>,
     pub models: Vec<ModelLine>,
+    #[serde(rename = "hasClaude", default = "default_true")]
+    pub has_claude: bool,
+}
+
+impl Default for ActivityAnswer {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            page: 0,
+            pages: 0,
+            total: 0,
+            kinds: BTreeMap::new(),
+            repos: Vec::new(),
+            models: Vec::new(),
+            has_claude: true,
+        }
+    }
 }
 
 impl ActivityAnswer {

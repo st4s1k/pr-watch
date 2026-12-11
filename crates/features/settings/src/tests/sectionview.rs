@@ -320,23 +320,6 @@ fn the_ai_provider_section_starts_with_the_pick_and_fallback_switch() {
 }
 
 #[test]
-fn with_antigravity_picked_three_rows_say_claude_code_only() {
-    let all = answer("agy-claude-only", &json!({"sessions": {"cli": "agy"}}));
-    for name in [
-        "Show waiting PRs when you start Claude",
-        "Ticket-workflow skill",
-        "Permission rules",
-    ] {
-        let row = setting(&all, "claude", name);
-        let help = row["help"].as_str().unwrap();
-        assert!(help.starts_with("Claude Code only. "), "{name}: {help}");
-    }
-    let skills = setting(&all, "claude", "Review skills");
-    let skills_help = skills["help"].as_str().unwrap();
-    assert!(!skills_help.starts_with("Claude Code only."));
-}
-
-#[test]
 fn provider_rules_load_from_saved_config_into_section_view() {
     let all = answer(
         "provider-rules-view",
@@ -439,4 +422,102 @@ fn saved_values_stay_per_provider_across_switches() {
     let parts = &setting(&back_on_claude, "reviews", "Full review of others' PRs")["parts"];
     assert_eq!(parts[0]["value"], json!("fable"));
     assert_eq!(parts[1]["value"], json!("xhigh"));
+}
+
+#[test]
+fn claude_only_rows_hide_when_claude_unused() {
+    let dir = std::env::temp_dir().join(format!("prw-sv-hide-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let empty_bin = dir.join("empty-bin");
+    fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let agy_only = answer("agy-only-rows", &json!({"sessions": {"cli": "agy"}}));
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_claude {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = fs::remove_dir_all(&dir);
+
+    for name in [
+        "Show waiting PRs when you start Claude",
+        "Ticket-workflow skill",
+        "Permission rules",
+    ] {
+        assert_eq!(setting(&agy_only, "claude", name), Value::Null, "{name}");
+    }
+    assert_eq!(
+        setting(&agy_only, "tickets", "Start in my session"),
+        Value::Null
+    );
+    assert_ne!(setting(&agy_only, "claude", "Review skills"), Value::Null);
+}
+
+#[test]
+fn effort_choices_filter_by_selected_model() {
+    let dir = std::env::temp_dir().join(format!("prw-sv-effort-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let empty_bin = dir.join("empty-bin");
+    fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let all = answer(
+        "effort-filter",
+        &json!({
+            "sessions": {"cli": "agy"},
+            "auto_review": {
+                "models": {
+                    "agy": {"full": {"model": "gemini-4-carbon", "effort": "medium"}}
+                }
+            }
+        }),
+    );
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_claude {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = fs::remove_dir_all(&dir);
+
+    let effort = &setting(&all, "reviews", "Full review of others' PRs")["parts"][1];
+    let ids: Vec<&str> = effort["choices"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|c| c[0].as_str())
+        .collect();
+    assert!(!ids.contains(&"xhigh"), "{ids:?}");
+    assert!(!ids.contains(&"max"), "{ids:?}");
+    assert!(ids.contains(&"medium"), "{ids:?}");
 }

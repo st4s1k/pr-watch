@@ -2,6 +2,8 @@ use std::collections::HashMap;
 
 use prw_activity::logs::Ask;
 use prw_activity::sheet::Sheet;
+use prw_core::cli::providers::Providers;
+use prw_core::cli::Cli;
 use prw_errors::{Record, Report};
 use prw_store::registry::Registry;
 use prw_store::store::Store;
@@ -152,17 +154,19 @@ impl Reports {
     pub fn activity(state_dir: &StateDir, ask: &HashMap<String, String>) -> (u16, Value) {
         let get = |name: &str| ask.get(name).map_or("", String::as_str);
         let now = clock::now();
+        let used = Providers::new(state_dir).used_clis();
         let mut sheet = Sheet {
             kind: get("kind"),
             repo: get("repo"),
             page: get("page"),
         }
         .answer(state_dir, now);
-        sheet["models"] = Self::models_of_week(state_dir, now);
+        sheet["models"] = Self::models_of_week(state_dir, now, &used);
+        sheet["hasClaude"] = json!(used.contains(&Cli::Claude));
         (200, sheet)
     }
 
-    fn models_of_week(state_dir: &StateDir, now: i64) -> Value {
+    fn models_of_week(state_dir: &StateDir, now: i64, allowed: &[Cli]) -> Value {
         let passes = Store::open_read(&state_dir.db())
             .ok()
             .and_then(|conn| prw_sessions::usage::SessionUsage::passes(&conn).ok())
@@ -170,7 +174,8 @@ impl Reports {
         json!(prw_usage::week::Group::lines(
             &passes,
             &prw_usage::units::all_logs(),
-            now
+            now,
+            allowed
         ))
     }
 

@@ -76,41 +76,50 @@ impl UsagePane<'_> {
             }
             return;
         };
-        ui.label(
-            RichText::new(
-                "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
-            )
-            .color(t.muted),
-        );
-        ui.add_space(theme::KIT_SECTION_GAP);
+        if answer.providers.claude {
+            ui.label(
+                RichText::new(
+                    "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
+                )
+                .color(t.muted),
+            );
+            ui.add_space(theme::KIT_SECTION_GAP);
+        }
         if !answer.ok {
             ui.label(RichText::new(&answer.message).color(t.red));
             return;
         }
-        let read = self.read_row(ui, answer, go);
-        ui.add_space(theme::KIT_SECTION_GAP);
+        let read = if answer.providers.claude {
+            let read = self.read_row(ui, answer, go);
+            ui.add_space(theme::KIT_SECTION_GAP);
+            read
+        } else {
+            false
+        };
         Self::numbers(ui, answer, read, go);
-        if let Some(chart) = &answer.chart {
+        if answer.providers.claude {
+            if let Some(chart) = &answer.chart {
+                ui.add_space(theme::KIT_SECTION_GAP);
+                self.chart(ui, chart, go);
+            }
             ui.add_space(theme::KIT_SECTION_GAP);
-            self.chart(ui, chart, go);
-        }
-        ui.add_space(theme::KIT_SECTION_GAP);
-        ui.add_enabled_ui(read, |ui| {
-            self.budget(ui, &answer.limits, go);
+            ui.add_enabled_ui(read, |ui| {
+                self.budget(ui, &answer.limits, go);
+                ui.add_space(theme::KIT_SECTION_GAP);
+                self.stops(ui, &answer.limits, go);
+            });
             ui.add_space(theme::KIT_SECTION_GAP);
-            self.stops(ui, &answer.limits, go);
-        });
-        ui.add_space(theme::KIT_SECTION_GAP);
-        let fold = Folds::advanced("usage");
-        let was = self.folds.open(&fold, false);
-        let mut open = was;
-        widgets::fold_header(ui, "Advanced", "", FoldNote::default(), None, &mut open);
-        if open != was {
-            self.folds.keep(&fold, open);
-        }
-        if open {
-            ui.add_space(theme::KIT_SECTION_GAP);
-            ui.add_enabled_ui(read, |ui| self.resume(ui, &answer.limits, go));
+            let fold = Folds::advanced("usage");
+            let was = self.folds.open(&fold, false);
+            let mut open = was;
+            widgets::fold_header(ui, "Advanced", "", FoldNote::default(), None, &mut open);
+            if open != was {
+                self.folds.keep(&fold, open);
+            }
+            if open {
+                ui.add_space(theme::KIT_SECTION_GAP);
+                ui.add_enabled_ui(read, |ui| self.resume(ui, &answer.limits, go));
+            }
         }
     }
 
@@ -163,35 +172,37 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
         Self::name(ui, "Your plan's usage");
-        if let Some(why) = &answer.failed {
-            ui.label(
-                RichText::new(why)
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.amber),
-            );
-        }
-        let lead = read && answer.read && answer.failed.is_none();
-        for (at, line) in answer.lines.iter().enumerate() {
-            if at == 0 && lead {
+        if answer.providers.claude {
+            if let Some(why) = &answer.failed {
                 ui.label(
-                    RichText::new(line)
+                    RichText::new(why)
                         .font(theme::semibold(theme::BODY))
-                        .color(t.text),
+                        .color(t.amber),
                 );
-            } else {
-                ui.label(RichText::new(line).color(t.muted));
+            }
+            let lead = read && answer.read && answer.failed.is_none();
+            for (at, line) in answer.lines.iter().enumerate() {
+                if at == 0 && lead {
+                    ui.label(
+                        RichText::new(line)
+                            .font(theme::semibold(theme::BODY))
+                            .color(t.text),
+                    );
+                } else {
+                    ui.label(RichText::new(line).color(t.muted));
+                }
+            }
+            if !answer.head.is_empty() {
+                ui.label(RichText::new(&answer.head).color(t.muted));
+            }
+            if !answer.waits.is_empty() {
+                ui.label(RichText::new(&answer.waits).color(t.amber));
             }
         }
-        if !answer.head.is_empty() {
-            ui.label(RichText::new(&answer.head).color(t.muted));
-        }
-        if !answer.waits.is_empty() {
-            ui.label(RichText::new(&answer.waits).color(t.amber));
-        }
-        if !answer.agy_line.is_empty() {
+        if answer.providers.agy && !answer.agy_line.is_empty() {
             ui.label(RichText::new(&answer.agy_line).color(t.muted));
         }
-        if !answer.agy_meters.is_empty() {
+        if answer.providers.agy && !answer.agy_meters.is_empty() {
             ui.add_space(theme::ROW_GAP);
             TableParts::inset(ui, |ui| {
                 TableParts::builder(ui, "agy meters")
@@ -258,7 +269,9 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         });
         ui.add_space(theme::ROW_GAP);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(&answer.spend).color(t.muted));
+            if !answer.spend.is_empty() {
+                ui.label(RichText::new(&answer.spend).color(t.muted));
+            }
             if widgets::link(ui, "Model per review ›", false).clicked() {
                 *go = Some(UsageGo::Models);
             }

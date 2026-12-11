@@ -295,7 +295,7 @@ impl ClaudeSection<'_> {
                     )
                 });
             } else if kind == "skill" && skills.is_empty() {
-                toolparts::muted(ui, "No skill installed in ~/.claude/skills");
+                toolparts::muted(ui, "No skill installed.");
             } else if kind == "skill" {
                 if let Some(picked) = toolparts::pick(ui, "Skill", &editor.value, skills) {
                     editor.value = picked;

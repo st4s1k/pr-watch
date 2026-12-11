@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Only show data and controls for the active AI provider
+
+- **Changed** Usage, Settings, Activity, Health, Sessions and Welcome now show only data and controls for your active AI provider.
+
 ### Bundled app finds its skills
 
 - **Fixed** The bundled macOS app now finds its skills in `Contents/Resources/pr-watch/skills-prw` instead of showing `Not installed` in Settings.

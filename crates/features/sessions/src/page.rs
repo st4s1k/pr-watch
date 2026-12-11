@@ -2,6 +2,8 @@ use crate::Error;
 use std::collections::{HashMap, HashSet};
 
 use prw_action::action::ButtonWord;
+use prw_core::cli::providers::Providers;
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::session::Kind;
 use prw_core::sessions::Sessions;
@@ -461,7 +463,9 @@ impl Page {
                 })
                 .map(Self::of_rogue),
         );
-        rows.extend(Listed::yours(&records).iter().map(Self::of_yours));
+        if Providers::new(state_dir).used_clis().contains(&Cli::Claude) {
+            rows.extend(Listed::yours(&records).iter().map(Self::of_yours));
+        }
         Self::order(&mut rows);
         let total = rows.len();
         let pages = total.div_ceil(PER_PAGE).max(1);

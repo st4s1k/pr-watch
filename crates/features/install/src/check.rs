@@ -138,17 +138,17 @@ impl<'a> Check<'a> {
                 host: None,
             }
         });
-        found.push(Item::tool(
-            self.programs,
-            "claude",
-            "Claude Code",
-            " (automatic reviews)",
-            false,
-        ));
-        if prw_core::cli::providers::Providers::new(self.state_dir)
-            .used_clis()
-            .contains(&prw_core::cli::Cli::Agy)
-        {
+        let used = prw_core::cli::providers::Providers::new(self.state_dir).used_clis();
+        if used.contains(&prw_core::cli::Cli::Claude) {
+            found.push(Item::tool(
+                self.programs,
+                "claude",
+                "Claude Code",
+                " (automatic reviews)",
+                false,
+            ));
+        }
+        if used.contains(&prw_core::cli::Cli::Agy) {
             found.push(Item::tool(
                 self.programs,
                 "agy",

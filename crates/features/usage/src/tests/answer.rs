@@ -97,3 +97,95 @@ fn the_share_line_shows_only_without_a_limit() {
         "{limited:?}"
     );
 }
+
+struct OneAgyGroup;
+
+impl AgyUsage for OneAgyGroup {
+    fn groups(&self, _state_dir: &StateDir) -> Vec<UsageGroup> {
+        vec![UsageGroup {
+            name: "Gemini Pro".into(),
+            description: String::new(),
+            buckets: vec![prw_core::cli::usagebucket::UsageBucket {
+                id: "b1".into(),
+                name: "5-hour".into(),
+                window: "5h".into(),
+                remaining_fraction: 0.75,
+                reset_time: "2026-12-12T00:00:00Z".into(),
+            }],
+        }]
+    }
+}
+
+#[test]
+fn agy_only_omits_claude_read_and_spend_and_claude_only_omits_agy_meters() {
+    let dir = std::env::temp_dir().join(format!("prw-answer-provider-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let empty_bin = dir.join("empty-bin");
+    std::fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
+    Providers::clear_cache();
+
+    let agy_dir = dir.join("agy-only");
+    std::fs::create_dir_all(&agy_dir).unwrap();
+    let agy_state = StateDir::new(&agy_dir);
+    Settings::put(&agy_state, &["sessions", "cli"], json!("agy")).unwrap();
+    Settings::put(&agy_state, &["usage", "read"], json!(true)).unwrap();
+    let mut agy_conn = store::open(&agy_state.db()).unwrap();
+    let mut agy_link = MockProvider::new();
+    agy_link.expect_plan().times(0);
+    let agy_tab = Answer::new(&mut agy_conn, &agy_state, &agy_link, &OneAgyGroup, NOW, &[])
+        .json()
+        .unwrap();
+
+    Providers::clear_cache();
+    let claude_dir = dir.join("claude-only");
+    std::fs::create_dir_all(&claude_dir).unwrap();
+    let claude_state = StateDir::new(&claude_dir);
+    Settings::put(&claude_state, &["sessions", "cli"], json!("claude")).unwrap();
+    Settings::put(&claude_state, &["usage", "read"], json!(false)).unwrap();
+    let mut claude_conn = store::open(&claude_state.db()).unwrap();
+    let mut claude_link = MockProvider::new();
+    claude_link.expect_plan().times(0);
+    let claude_tab = Answer::new(
+        &mut claude_conn,
+        &claude_state,
+        &claude_link,
+        &OneAgyGroup,
+        NOW,
+        &[],
+    )
+    .json()
+    .unwrap();
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_claude {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    Providers::clear_cache();
+    drop(agy_conn);
+    drop(claude_conn);
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert_eq!(agy_tab["hasClaude"], json!(false));
+    assert_eq!(agy_tab["hasAgy"], json!(true));
+    assert_eq!(agy_tab["read"], json!(false));
+    assert_eq!(agy_tab["spend"], json!(""));
+    assert_eq!(agy_tab["agyMeters"].as_array().unwrap().len(), 1);
+
+    assert_eq!(claude_tab["hasClaude"], json!(true));
+    assert_eq!(claude_tab["hasAgy"], json!(false));
+    assert_eq!(claude_tab["agyMeters"], json!([]));
+}

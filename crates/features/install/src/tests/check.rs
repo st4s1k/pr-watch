@@ -150,3 +150,52 @@ fn check_lists_antigravity_when_sessions_use_it() {
     assert_eq!(agy.state, State::Ok);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn items_for_gates_claude_and_agy_symmetrically_on_used_clis() {
+    let dir = std::env::temp_dir().join(format!("prw-install-sym-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let empty_bin = dir.join("empty-bin");
+    std::fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    std::env::set_var("CLAUDE_CONFIG_DIR", dir.join("claude"));
+    prw_core::cli::providers::Providers::clear_cache();
+
+    let agy_dir = dir.join("agy");
+    std::fs::create_dir_all(&agy_dir).unwrap();
+    let agy_state = StateDir::new(&agy_dir);
+    std::fs::write(agy_state.config(), r#"{"sessions": {"cli": "agy"}}"#).unwrap();
+    let programs = tools_found();
+    let agy_items = Check::new(&agy_state, &programs, None).items_for("github.com");
+
+    prw_core::cli::providers::Providers::clear_cache();
+    let claude_dir = dir.join("claude-state");
+    std::fs::create_dir_all(&claude_dir).unwrap();
+    let claude_state = StateDir::new(&claude_dir);
+    std::fs::write(claude_state.config(), r#"{"sessions": {"cli": "claude"}}"#).unwrap();
+    let claude_items = Check::new(&claude_state, &programs, None).items_for("github.com");
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_claude {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    let _ = std::fs::remove_dir_all(&dir);
+
+    assert!(agy_items.iter().any(|item| item.key == "agy"));
+    assert!(!agy_items.iter().any(|item| item.key == "claude"));
+    assert!(claude_items.iter().any(|item| item.key == "claude"));
+    assert!(!claude_items.iter().any(|item| item.key == "agy"));
+}

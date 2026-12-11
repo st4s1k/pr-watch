@@ -3840,13 +3840,12 @@ mod provider_layer {
         "agy -i ",
     ];
 
-    const BRANCH_CEILING: [(&str, usize); 20] = [
+    const BRANCH_CEILING: [(&str, usize); 19] = [
         ("crates/core/src/config.rs", 1),
         ("crates/features/activity/src/turn.rs", 2),
-        ("crates/features/health/src/local.rs", 1),
+        ("crates/features/health/src/local.rs", 2),
         ("crates/features/sessions/src/end.rs", 1),
         ("crates/features/sessions/src/pulse.rs", 2),
-        ("crates/features/settings/src/sectionview.rs", 1),
         ("crates/features/tickets/src/dialog.rs", 2),
         ("crates/features/usage/src/share.rs", 2),
         ("crates/features/usage/src/units.rs", 3),

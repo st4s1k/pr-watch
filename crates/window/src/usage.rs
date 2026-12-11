@@ -122,11 +122,35 @@ pub struct AgyMeter {
     pub reset_time: String,
 }
 
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct UsageProviders {
+    #[serde(rename = "hasClaude", default = "default_true")]
+    pub claude: bool,
+    #[serde(rename = "hasAgy", deserialize_with = "null_default")]
+    pub agy: bool,
+}
+
+impl Default for UsageProviders {
+    fn default() -> Self {
+        Self {
+            claude: true,
+            agy: false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct UsageAnswer {
     #[serde(deserialize_with = "null_default")]
     pub ok: bool,
+    #[serde(flatten)]
+    pub providers: UsageProviders,
     #[serde(deserialize_with = "null_default")]
     pub message: String,
     #[serde(deserialize_with = "null_default")]

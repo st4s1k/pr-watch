@@ -190,12 +190,15 @@ impl Local<'_> {
             .collect()
     }
 
+    pub(crate) fn background_id(cli: Cli) -> &'static str {
+        match cli {
+            Cli::Claude => "background",
+            Cli::Agy => "background:agy",
+        }
+    }
+
     pub(crate) fn background_problem(cli: Cli, why: &str) -> Problem {
-        let id = if cli == Cli::Claude {
-            "background"
-        } else {
-            "background:agy"
-        };
+        let id = Self::background_id(cli);
         let problem = Problem::new(id, format!("{} cannot be used: {why}", cli.name()));
         if Providers::is_logged_out(why) {
             problem

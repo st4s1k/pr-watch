@@ -158,8 +158,11 @@ impl<'a> Answer<'a> {
 
     pub fn json(self) -> Result<Value, Failure> {
         let (state_dir, now) = (self.state_dir, self.now);
+        let used = Providers::new(state_dir).used_clis();
+        let has_claude = used.contains(&Cli::Claude);
+        let has_agy = used.contains(&Cli::Agy);
         let limits = Limits::of(&Settings::of(state_dir).setting("usage"));
-        let agy_line = if self.agy_units > 0.0 {
+        let agy_line = if has_agy && self.agy_units > 0.0 {
             format!(
                 "Antigravity: {:.1} M units this week on this Mac",
                 self.agy_units / 1_000_000.0
@@ -167,29 +170,49 @@ impl<'a> Answer<'a> {
         } else {
             String::new()
         };
-        let agy_meters: Vec<Value> = self
-            .agy
-            .groups(state_dir)
-            .into_iter()
-            .flat_map(|group| {
-                let gname = group.name;
-                group.buckets.into_iter().map(move |bucket| {
-                    let remaining = bucket.remaining_percent();
-                    let used = bucket.used_percent();
-                    json!({
-                        "group": gname,
-                        "id": bucket.id,
-                        "name": bucket.name,
-                        "window": bucket.window,
-                        "remainingPercent": remaining,
-                        "usedPercent": used,
-                        "resetTime": bucket.reset_time,
+        let agy_meters: Vec<Value> = if has_agy {
+            self.agy
+                .groups(state_dir)
+                .into_iter()
+                .flat_map(|group| {
+                    let gname = group.name;
+                    group.buckets.into_iter().map(move |bucket| {
+                        let remaining = bucket.remaining_percent();
+                        let used = bucket.used_percent();
+                        json!({
+                            "group": gname,
+                            "id": bucket.id,
+                            "name": bucket.name,
+                            "window": bucket.window,
+                            "remainingPercent": remaining,
+                            "usedPercent": used,
+                            "resetTime": bucket.reset_time,
+                        })
                     })
                 })
-            })
-            .collect();
-        let mut base = json!({"ok": true, "read": true, "lines": [], "kinds": [], "failed": null, "spend": SPEND,
-        "limits": Self::view(&limits, None), "head": "", "waits": "", "agyLine": agy_line, "agyMeters": agy_meters, "chart": null});
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut base = json!({
+            "ok": true,
+            "hasClaude": has_claude,
+            "hasAgy": has_agy,
+            "read": has_claude,
+            "lines": [],
+            "kinds": [],
+            "failed": null,
+            "spend": if has_claude { SPEND } else { "" },
+            "limits": Self::view(&limits, None),
+            "head": "",
+            "waits": "",
+            "agyLine": agy_line,
+            "agyMeters": agy_meters,
+            "chart": null
+        });
+        if !has_claude {
+            return Ok(base);
+        }
         let week_rows = self.passes.by_kind(now - Span::Week.length());
         let rows: Vec<_> = week_rows.iter().map(|(_, row)| row.clone()).collect();
         match Current::now(self.conn, state_dir, self.link, now, &self.passes)? {

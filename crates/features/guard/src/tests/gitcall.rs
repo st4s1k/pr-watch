@@ -107,6 +107,10 @@ fn a_fix_session_takes_a_file_as_origin_main_has_it_and_a_build_session_does_not
     for command in [
         "git checkout origin/main -- a.sh",
         "git restore --source origin/main a.sh",
+        "git restore -- a.sh",
+        "git restore --source=origin/main a.sh",
+        "git restore --source=origin/main -- a.sh",
+        "git restore --source origin/main -- a.sh",
     ] {
         let out = run(command);
         assert_eq!(out.code, 0, "{command}: {}", out.err);
@@ -116,9 +120,15 @@ fn a_fix_session_takes_a_file_as_origin_main_has_it_and_a_build_session_does_not
         "git checkout origin/main --",
         "git checkout origin/main -- ../x.sh",
         "git checkout origin/main -- /etc/hosts",
+        "git restore --",
         "git restore --source origin/main",
         "git restore --source origin/main ../x.sh",
         "git restore --source main a.sh",
+        "git restore --source=origin/main",
+        "git restore --source=origin/main --",
+        "git restore --source=main -- a.sh",
+        "git restore --source=origin/main -- ../x.sh",
+        "git restore --source=origin/main -- /etc/hosts",
     ] {
         assert!(refused(&run(command)), "{command}");
     }
@@ -126,6 +136,8 @@ fn a_fix_session_takes_a_file_as_origin_main_has_it_and_a_build_session_does_not
     for command in [
         "git checkout origin/main -- a.sh",
         "git restore --source origin/main a.sh",
+        "git restore --source=origin/main -- a.sh",
+        "git restore --source=origin/main a.sh",
     ] {
         assert!(refused(&bash(&s, &build, &folder, command)), "{command}");
     }

@@ -58,7 +58,11 @@ pub enum TrainResult {
     Stopping,
 }
 
-pub trait TrainWorld {
+pub trait TrainLog {
+    fn say(&self, _line: &str) {}
+}
+
+pub trait TrainWorld: TrainLog {
     fn enqueue(&self, car: &TrainCar);
     fn dequeue_batch(&self, max: usize) -> Vec<TrainCar>;
     fn try_lead(&self) -> bool;
@@ -112,6 +116,7 @@ impl MergeTrain {
 
     pub fn join(w: &dyn TrainWorld, car: &TrainCar) -> TrainResult {
         w.enqueue(car);
+        let mut waited = false;
         loop {
             if let Some(result) = w.read_result(&car.id) {
                 return result;
@@ -129,6 +134,10 @@ impl MergeTrain {
                 }
                 w.sleep(POLL_SECS);
             } else {
+                if !waited {
+                    w.say(&format!("  {} waits for the merge train", short(&car.sha)));
+                    waited = true;
+                }
                 w.sleep(POLL_SECS);
             }
         }

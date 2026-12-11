@@ -188,3 +188,19 @@ fn pushes_to_linux_ci_is_check_and_not_stuck_at_25_min() {
     assert!(!hang::stuck(at("04:39"), r.since, None, r.usual, &[]));
     assert!(hang::stuck(at("05:00"), r.since, None, r.usual, &[]));
 }
+
+#[test]
+fn parses_stays_in_check_and_train_wait_uses_theirs_lock() {
+    let mut lines: Vec<String> = vec!["2026-11-04 04:14  216f2fa parses".into()];
+    let u = hang::usuals(&lines, &lines);
+    let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+    assert_eq!(r.step, Step::Check);
+    assert!(!r.train);
+    assert!(!hang::lock_waits(&r, true, false));
+    lines.push("2026-11-04 04:15  216f2fa waits for the merge train".into());
+    let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+    assert_eq!(r.step, Step::Check);
+    assert!(r.train);
+    assert!(hang::lock_waits(&r, true, false));
+    assert!(!hang::lock_waits(&r, false, false));
+}

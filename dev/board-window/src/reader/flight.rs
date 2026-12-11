@@ -290,6 +290,11 @@ pub fn read(
         .unwrap_or_default()
         .trim()
         .to_string();
+    let train_lock = kept
+        .read(&DevHome::of(with.tools).join("state/.train.lock/pid"))
+        .unwrap_or_default()
+        .trim()
+        .to_string();
     let home = std::env::var_os("HOME").map(|h| std::path::Path::new(&h).join(".cargo"));
     let cargo_lock = home
         .map(|home| Cargo::holders(&home, &mut |path| kept.read(path)))
@@ -325,7 +330,8 @@ pub fn read(
             .iter()
             .position(|k| *k == row.key)
             .map_or(&none, |i| &trees[i]);
-        let theirs = procs::holds_elsewhere(with.table, own, &lock);
+        let theirs = procs::holds_elsewhere(with.table, own, &lock)
+            || procs::holds_elsewhere(with.table, own, &train_lock);
         let cargo = cargo_lock
             .iter()
             .any(|pid| procs::holds_elsewhere(with.table, own, pid));

@@ -4,7 +4,7 @@ use prw_dev::ship::cargo::Checks;
 use prw_dev::ship::flight::Flight;
 use prw_dev::ship::lane::Lane;
 use prw_dev::ship::train::{
-    MergeTrain, StackedCar, TrainCar, TrainCheck, TrainResult, TrainWorld, COALESCE_SECS,
+    MergeTrain, StackedCar, TrainCar, TrainCheck, TrainLog, TrainResult, TrainWorld, COALESCE_SECS,
 };
 use prw_dev::ship::trainworld::TrainReal;
 use prw_dev::ship::world::Real as Ship;
@@ -43,6 +43,8 @@ struct FakeTrain {
     now: Cell<i64>,
     stopped: bool,
     slept: RefCell<Vec<u64>>,
+    said: RefCell<Vec<String>>,
+    sleep_results: RefCell<Vec<Option<(String, TrainResult)>>>,
     checked_tips: RefCell<Vec<Vec<String>>>,
     pushed: RefCell<Vec<Vec<String>>>,
     shipped: RefCell<Vec<(String, String)>>,
@@ -63,6 +65,8 @@ impl FakeTrain {
             now: Cell::new(now),
             stopped: false,
             slept: RefCell::new(vec![]),
+            said: RefCell::new(vec![]),
+            sleep_results: RefCell::new(vec![]),
             checked_tips: RefCell::new(vec![]),
             pushed: RefCell::new(vec![]),
             shipped: RefCell::new(vec![]),
@@ -152,12 +156,24 @@ impl TrainWorld for FakeTrain {
         self.slept.borrow_mut().push(seconds);
         self.now
             .set(self.now.get() + i64::try_from(seconds).unwrap_or(0));
+        let mut pending = self.sleep_results.borrow_mut();
+        if !pending.is_empty() {
+            if let Some((id, res)) = pending.remove(0) {
+                self.results.borrow_mut().insert(id, res);
+            }
+        }
     }
     fn now(&self) -> i64 {
         self.now.get()
     }
     fn stopped(&self) -> bool {
         self.stopped
+    }
+}
+
+impl TrainLog for FakeTrain {
+    fn say(&self, line: &str) {
+        self.said.borrow_mut().push(line.to_string());
     }
 }
 
@@ -593,4 +609,31 @@ fn real_train_stacks_dependent_cars_across_bisect_ejection_and_main_move() {
     }
     let count = queueworld::git(&w.origin, &["rev-list", "--count", &format!("{m1}..main")]);
     assert_eq!(count, "2");
+}
+
+#[test]
+fn join_logs_train_wait_once_when_lead_is_held() {
+    let w = FakeTrain::new(1_000);
+    w.lead_taken.set(true);
+    w.sleep_results.borrow_mut().extend([
+        None,
+        Some((
+            "c1".to_string(),
+            TrainResult::Shipped {
+                sha: "pushed999".to_string(),
+            },
+        )),
+    ]);
+    let res = MergeTrain::join(&w, &car("c1", "bugs", "bugs", "sha1234567", 1_000));
+    assert_eq!(
+        res,
+        TrainResult::Shipped {
+            sha: "pushed999".to_string()
+        }
+    );
+    assert_eq!(w.slept.borrow().len(), 2);
+    assert_eq!(
+        w.said.borrow().as_slice(),
+        ["  sha1234 waits for the merge train"]
+    );
 }

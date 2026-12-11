@@ -653,8 +653,8 @@ fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_ho
             ),
         ]);
         w.log.extend([
-            ago(59, "[bugs]   3cf1224 parses"),
-            ago(1, "  abc7777 parses"),
+            ago(59, "[bugs]   3cf1224 passes cargo"),
+            ago(1, "  abc7777 passes cargo"),
         ]);
         w
     };
@@ -683,6 +683,50 @@ fn a_ship_waits_for_the_ship_lock_while_its_holder_runs_and_is_stuck_when_the_ho
     assert!(watchkit::look_once(&mut gone));
     assert!(gone.prompts[0]
         .contains("The ship lock (state/.ship.lock) is held by 999 · a process that is gone"));
+}
+
+#[test]
+fn a_ship_waiting_on_the_merge_train_lock_is_not_stuck_while_its_holder_runs() {
+    let waiting = || {
+        let mut w = hung();
+        w.pane("pr-watch-queue", "700");
+        w.procs.extend([
+            proc(
+                "700",
+                "1",
+                600,
+                "/t/board-window/target/release/prw-dev run loop",
+            ),
+            proc(
+                "777",
+                "700",
+                60,
+                "/t/board-window/target/release/prw-dev run ship abc7777",
+            ),
+        ]);
+        w.log.extend([
+            ago(240, "[bugs]   3cf1224 parses"),
+            ago(240, "[bugs]   3cf1224 waits for the merge train"),
+            ago(1, "  abc7777 runs cargo"),
+        ]);
+        w
+    };
+    let mut w = waiting();
+    w.set(".train.lock/pid", "777\n");
+    w.alive(&["pr-watch-tests", "pr-watch-bugs", "pr-watch-queue"]);
+    assert!(
+        !watchkit::look_once(&mut w),
+        "another lane holds the merge train lock: not stuck"
+    );
+    let mut gone = Made {
+        results: [doc("READY - doctor · cleared stale train lock")].into(),
+        ..waiting()
+    };
+    gone.set(".train.lock/pid", "999\n");
+    assert!(
+        watchkit::look_once(&mut gone),
+        "merge train lock holder is dead: stuck"
+    );
 }
 
 #[test]

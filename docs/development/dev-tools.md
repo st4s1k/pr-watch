@@ -119,7 +119,7 @@ up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, o
   The feature, bug, tests and Refactor runners share the build loop (`build.rs`, one pass in `buildrun.rs`, its real world in `buildworld.rs`).
   It builds an item in the lane's build folder and ships it beside the next build (`shipbeside.rs` starts `prw-dev run ship` in a process of its own).
   The tools runner has its own loop (`tools.rs`). It builds each item in a fresh worktree, with its plan and build sessions.
-  `plan.rs` is the one place both loops pass through: it runs the plan, the build and, after a READY M, L or XL build, the review (`runner/prompt-review.md`, the Review row of By size), two rounds at most.
+  `plan.rs` is the one place both loops pass through. It runs the plan, the build, and the review (`runner/prompt-review.md`, two rounds at most) for L, XL, and multi-part M items. Single-commit M items skip both plan and review. Before a planned build starts, `pack.rs` slices the plan's `path:start-end` ranges into the build prompt. Each review fix round resumes the build session by its id with only the review note. When no id was kept, it starts a fresh session instead.
   Its landing is `board-window/src/toolsland/`. It does the runner's own check, a clash's short session, one fix session, the push, the park and the clone's take of main. The loop calls it in its own process, and `prw-dev run tools-land <land|park|settle>` runs it by hand.
   Each loop asks the usage gate in its own process (`prw-dev run gate-ask` asks it by hand).
   A session with a READY, FAILED, WAITING or PARKED line is never read as cut off, whatever its words say. A plan that was cut off gives the loop no result.

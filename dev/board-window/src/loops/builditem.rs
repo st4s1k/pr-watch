@@ -4,6 +4,7 @@ use super::build::git::Git;
 use super::build::queue::BuildQueue;
 use super::build::sessions::Sessions;
 use super::build::ship::BuildShip;
+use super::pack::PlanPack;
 use super::passworld::PassWorld;
 use super::pick::Pick;
 use super::plan::{Ask, Build, PlanBuild, Plans};
@@ -111,7 +112,9 @@ impl Build for OneItem<'_> {
             + &if plan.is_empty() {
                 String::new()
             } else {
-                PlanBuild::note(plan, "FAILED <your item's title> · ")
+                let packed =
+                    PlanPack::pack(plan, &mut |rel| self.git.read(&format!("{dev}/{rel}")));
+                PlanBuild::note(plan, "FAILED <your item's title> · ") + &packed
             }
     }
 
@@ -127,8 +130,12 @@ impl Build for OneItem<'_> {
         true
     }
 
-    fn reviewed(&self, size: &str) -> bool {
-        self.batch.len() < 2 && Session::reviewed(size)
+    fn planned(&self, size: &str, multi_part: bool) -> bool {
+        self.batch.len() > 1 || PlanBuild::planned(size, multi_part)
+    }
+
+    fn reviewed(&self, size: &str, multi_part: bool) -> bool {
+        self.batch.len() < 2 && Session::reviewed(size, multi_part)
     }
 
     fn review_file(&mut self) -> String {

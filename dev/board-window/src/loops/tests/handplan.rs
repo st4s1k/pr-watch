@@ -83,12 +83,18 @@ impl Drop for World {
 }
 
 #[test]
-fn an_m_item_starts_one_plan_session_and_no_build() {
-    let world = World::new("m");
-    let (fake, code, told) = world.answer("M", "", "");
+fn an_l_item_starts_one_plan_session_and_single_commit_m_skips_it() {
+    let world = World::new("l");
+    let (fake, code, told) = world.answer("L", "", "");
     assert_eq!(fake.labels, ["plan"]);
     let ready = format!("READY {}\nlane tools tools\n\nthe plan", world.plan_file());
     assert_eq!((code, told), (0, ready));
+
+    let single_m = World::new("m");
+    let (fake, code, told) = single_m.answer("M", "", "");
+    assert_eq!(fake.labels, Vec::<String>::new());
+    assert_eq!(code, 0);
+    assert!(told.starts_with("READY none"), "{told}");
 }
 
 #[test]
@@ -103,7 +109,7 @@ fn an_s_item_starts_no_session() {
 #[test]
 fn a_wrong_plan_plans_again_with_the_why() {
     let world = World::new("wrong");
-    let (fake, ..) = world.answer("M", "", "x");
+    let (fake, ..) = world.answer("L", "", "x");
     assert!(
         fake.tasks[0].contains("found your last plan wrong: x"),
         "{}",
@@ -151,7 +157,7 @@ fn a_failed_plan_lets_its_item_go() {
         fails: true,
         ..Fake::default()
     };
-    let (code, told) = world.ask(&mut fake, "M", "", "");
+    let (code, told) = world.ask(&mut fake, "L", "", "");
     assert_eq!(code, 1, "{told}");
     assert!(!held(&world));
 }

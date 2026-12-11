@@ -108,6 +108,7 @@ fn ended(result: &str, model: &str) -> End {
         limit_wait: none,
         model: model.into(),
         stopped: false,
+        ..End::default()
     }
 }
 
@@ -863,7 +864,7 @@ fn an_m_item_is_planned_first() {
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "M")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
         Built::Built
     );
     assert_eq!(
@@ -899,7 +900,7 @@ fn an_m_item_is_planned_first() {
     };
     assert_eq!(
         w.asks[..2],
-        [("M".to_string(), Ask::default()), ("M".to_string(), build)]
+        [("L".to_string(), Ask::default()), ("L".to_string(), build)]
     );
     assert_eq!(w.part, "");
 }
@@ -915,7 +916,7 @@ fn a_wrong_plan_gets_one_more_plan() {
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "M")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
         Built::Built
     );
     assert!(w.says("  the build found the plan wrong (no such file): one more plan"));
@@ -1095,7 +1096,7 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
         ended("READY 0 finds", "opus"),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "M")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
         Built::Built
     );
     assert_eq!(
@@ -1110,15 +1111,17 @@ fn an_m_tools_item_is_reviewed_before_it_lands() {
     );
     assert!(w.tasks[2].starts_with("REVIEWPROMPT\n\nRUNNER NOTE: review `git -C /c/pr-watch-work/tools log -p --reverse wthead0000..abc` (one commit, or one per part); edit and commit nothing; write the finds to /t/state/plans/tools-first-item-review.md."), "{}", w.tasks[2]);
     assert!(
-        w.says("review: M, opus high, 0 finds, 0 fixed")
+        w.says("review: L, fable high, 0 finds, 0 fixed")
             && w.flights.contains(&"build --note reviewing".to_string()),
         "{:?}",
         w.flights
     );
-    let mut small = kit();
-    small.sessions = vec![ready_end()];
-    ToolsLoop::build_item(&mut small, &self::small());
-    assert_eq!(small.sessions_ran(), ["session build"]);
+    for skipped in [self::small(), sized(ITEM, "M")] {
+        let mut one = kit();
+        one.sessions = vec![ready_end()];
+        ToolsLoop::build_item(&mut one, &skipped);
+        assert_eq!(one.sessions_ran(), ["session build"]);
+    }
 }
 
 #[test]
@@ -1150,7 +1153,7 @@ fn a_stopped_review_keeps_the_built_commit_and_lands_it() {
         End::stopped("/t/sessions/r.txt".into()),
     ];
     assert_eq!(
-        ToolsLoop::build_item(&mut w, &sized(ITEM, "M")),
+        ToolsLoop::build_item(&mut w, &sized(ITEM, "L")),
         Built::Built
     );
     assert_eq!(

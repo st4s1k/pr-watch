@@ -4,6 +4,7 @@ use super::pick::Pick;
 use super::planfit::PlanFit;
 use super::prompts::On;
 use crate::session::cloud::CloudTask;
+use crate::session::end::ResumeSid;
 use crate::session::{End, Session};
 use crate::ship::short;
 
@@ -12,6 +13,9 @@ pub struct Ask {
     pub plans: Vec<String>,
     pub before: Vec<String>,
     pub cloud: Option<CloudTask>,
+    pub resume: Option<ResumeSid>,
+    pub fallback_task: String,
+    pub multi_part: bool,
 }
 
 pub trait Plans {
@@ -38,8 +42,11 @@ pub trait Build: Plans {
         let _ = plan;
         None
     }
-    fn reviewed(&self, size: &str) -> bool {
-        Session::reviewed(size)
+    fn planned(&self, size: &str, multi_part: bool) -> bool {
+        PlanBuild::planned(size, multi_part)
+    }
+    fn reviewed(&self, size: &str, multi_part: bool) -> bool {
+        Session::reviewed(size, multi_part)
     }
 }
 
@@ -52,8 +59,8 @@ impl PlanBuild {
         )
     }
 
-    pub fn planned(size: &str) -> bool {
-        size != "S"
+    pub fn planned(size: &str, multi_part: bool) -> bool {
+        matches!(size, "L" | "XL") || (size == "M" && multi_part)
     }
 
     fn name_of(answer: &str) -> String {
@@ -185,11 +192,13 @@ impl PlanBuild {
         let file = b.plan_file();
         let plan = b.read(&file).trim().to_string();
         let size = b.size();
+        let multi_part = fit.total > 1;
+        ask.multi_part = multi_part;
         b.stage(stage);
         let task = b.build_task(&plan) + &Self::resume_note(kept);
         Self::keep(b, kept);
         let mut end = b.session(&task, "build", &size, ask);
-        if end.result.starts_with("READY") && b.reviewed(&size) {
+        if end.result.starts_with("READY") && b.reviewed(&size, multi_part) {
             end = Self::review_rounds(b, fit, (&plan, &size), end, ask, kept.round);
         }
         Self::settle(b, end)
@@ -198,7 +207,11 @@ impl PlanBuild {
     pub fn run(b: &mut dyn Build) -> Option<End> {
         let size = b.size();
         let fit = Self::fit_of(b);
-        let mut ask = Ask::default();
+        let multi_part = fit.total > 1;
+        let mut ask = Ask {
+            multi_part,
+            ..Ask::default()
+        };
         let mut wrong = String::new();
         let mut first = true;
         if let Some(kept) = Self::kept(b, &fit) {
@@ -212,7 +225,7 @@ impl PlanBuild {
                 return None;
             }
             let mut plan = String::new();
-            if Self::planned(&size) {
+            if b.planned(&size, multi_part) {
                 plan = match Self::plan(b, &fit, &wrong, &mut ask) {
                     Ok(plan) => plan,
                     Err(end) => return Some(end),
@@ -237,7 +250,7 @@ impl PlanBuild {
                 (wrong, first) = (why, false);
                 continue;
             }
-            if end.result.starts_with("READY") && b.reviewed(&size) {
+            if end.result.starts_with("READY") && b.reviewed(&size, multi_part) {
                 let plan = if why.is_empty() { plan.as_str() } else { "" };
                 end = Self::review_rounds(b, &fit, (plan, &size), end, &mut ask, 0);
                 end = Self::settle(b, end);
@@ -334,10 +347,31 @@ impl PlanBuild {
                 return end;
             }
             b.stage("fixing the review's finds");
-            let task = b.build_task(plan) + &Self::review_note(&text, &sha, n);
+            let note = Self::review_note(&text, &sha, n);
+            let full = b.build_task(plan) + &note;
+            let (task, fix_ask) = match end.resume.as_deref() {
+                Some(resume) if !resume.sid.is_empty() => (
+                    note.trim_start().to_string(),
+                    Ask {
+                        cloud: None,
+                        resume: Some(resume.clone()),
+                        fallback_task: full,
+                        ..ask.clone()
+                    },
+                ),
+                _ => (
+                    full,
+                    Ask {
+                        cloud: None,
+                        resume: None,
+                        fallback_task: String::new(),
+                        ..ask.clone()
+                    },
+                ),
+            };
             (kept.round, kept.finds, kept.text) = (k + 1, n, text);
             Self::keep(b, &kept);
-            let fix = b.session(&task, "build", part_size, ask);
+            let fix = b.session(&task, "build", part_size, &fix_ask);
             let fixed = EndWords(&fix.result)
                 .fixed()
                 .map_or("fixed not said".to_string(), |m| format!("{m} fixed"));

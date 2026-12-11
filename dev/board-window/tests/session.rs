@@ -135,6 +135,7 @@ fn a_session_says_its_result_its_cost_and_what_it_ran_on() {
         limit_wait: LimitWait::none(),
         model: "opus".into(),
         stopped: false,
+        ..End::default()
     };
     assert_eq!(end, ended);
     let written: Value = serde_json::to_value(&end).unwrap();
@@ -835,15 +836,15 @@ fn a_retry_runs_on_opus_high_and_a_job_on_its_own_key() {
         "build",
         Opts {
             retry: true,
-            size: "M".into(),
+            size: "L".into(),
             ..Opts::default()
         },
     );
     assert_eq!(
         w.asked,
         [
-            ("retry".to_string(), "M".to_string()),
-            ("review".to_string(), "M".to_string())
+            ("retry".to_string(), "L".to_string()),
+            ("review".to_string(), "L".to_string())
         ]
     );
     assert_eq!(
@@ -3566,4 +3567,97 @@ fn an_order_runner_waits_when_the_subscription_goes_off_during_the_walk() {
         "{:?}",
         w.said
     );
+}
+
+#[test]
+fn session_returns_sid_and_resumes_with_note_only_or_falls_back_on_cli_switch() {
+    use prw_dev::session::end::ResumeSid;
+    let mut first = world(&[Run {
+        sid: "sid-build-1",
+        ..answered(READY)
+    }]);
+    let end = run(&mut first, "Build it.", "build");
+    assert_eq!(
+        end.resume.as_deref(),
+        Some(&ResumeSid {
+            sid: "sid-build-1".into(),
+            agy: false,
+        })
+    );
+
+    let mut resumed = world(&[answered(READY)]);
+    run_session(
+        &mut resumed,
+        "RUNNER NOTE: fix 1 thing",
+        "build",
+        Opts {
+            resume: end.resume.as_deref().cloned(),
+            fallback_task: "FULL BUILD PROMPT + NOTE".into(),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(after(&resumed.calls[0], "--resume"), Some("sid-build-1"));
+    assert_eq!(resumed.calls[0].args[1], "RUNNER NOTE: fix 1 thing");
+
+    let mut switched = world(&[answered(READY)]);
+    run_session(
+        &mut switched,
+        "RUNNER NOTE: fix 1 thing",
+        "build",
+        Opts {
+            resume: Some(ResumeSid {
+                sid: "sid-agy-1".into(),
+                agy: true,
+            }),
+            fallback_task: "FULL BUILD PROMPT + NOTE".into(),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(after(&switched.calls[0], "--resume"), None);
+    assert!(
+        switched.calls[0].args[1].contains("FULL BUILD PROMPT + NOTE"),
+        "{}",
+        switched.calls[0].args[1]
+    );
+}
+
+#[test]
+fn cli_switch_clears_previous_resume_sid() {
+    let mut agy_to_claude = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![GEMINI_SUB, Step::Subscription]),
+        agy: true,
+        ..world(&[
+            Run {
+                sid: "sid-agy-1",
+                err: QUOTA,
+                ..Run::default()
+            },
+            answered(READY),
+        ])
+    };
+    let end = run(&mut agy_to_claude, "Build it.", "build");
+    assert_eq!(bins(&agy_to_claude), ["agy", "claude"]);
+    assert_eq!(end.resume, None);
+
+    let mut claude_to_agy = Fake {
+        pick: Some(Source::Order),
+        api_ready: true,
+        agy: true,
+        ..world(&[
+            Run {
+                answer: "Credit balance is too low\n",
+                sid: "sid-claude-1\n",
+                ..Run::default()
+            },
+            Run {
+                answer: READY,
+                tokens: 3,
+                ..Run::default()
+            },
+        ])
+    };
+    let end = run(&mut claude_to_agy, "Build it.", "build");
+    assert_eq!(bins(&claude_to_agy), ["api", "agy"]);
+    assert_eq!(end.resume, None);
 }

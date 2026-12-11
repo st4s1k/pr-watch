@@ -2,6 +2,7 @@ use super::handholds::HandHolds;
 use super::lanequeue::LaneQueue;
 use super::pick::Pick;
 use super::plan::{Ask, PlanBuild, Plans};
+use super::planfit::PlanFit;
 use super::prompts::On;
 use super::starts::LaneStart;
 use crate::cmds::devhome::DevHome;
@@ -154,10 +155,14 @@ impl HandItem<'_> {
 
     fn planned(&mut self, wrong: &str) -> (i32, String) {
         let lane = format!("lane {} {}", self.ship.lane.folder, self.ship.lane.env);
-        if !PlanBuild::planned(&self.pick.size) {
+        let multi_part = PlanFit::of(&self.pick).total > 1;
+        if !PlanBuild::planned(&self.pick.size, multi_part) {
             return (
                 0,
-                format!("READY none · an S item builds without a plan\n{lane}"),
+                format!(
+                    "READY none · an {} item builds without a plan\n{lane}",
+                    self.pick.size
+                ),
             );
         }
         match PlanBuild::plan_once(self, wrong) {

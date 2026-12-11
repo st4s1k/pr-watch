@@ -29,6 +29,7 @@ fn end(result: &str) -> End {
         limit_wait: LimitWait::none(),
         model: "opus".into(),
         stopped: false,
+        ..End::default()
     }
 }
 

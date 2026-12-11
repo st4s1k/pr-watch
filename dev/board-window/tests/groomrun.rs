@@ -123,6 +123,7 @@ impl GroomWorld for Fake {
             },
             model: "sonnet".into(),
             stopped: false,
+            ..End::default()
         }
     }
     fn say(&mut self, line: &str) {

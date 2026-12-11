@@ -90,6 +90,9 @@ impl LaneStart<'_> {
             cloud: ask.cloud.clone(),
             ends: ship.lane.folder.clone(),
             item: item.to_string(),
+            resume: ask.resume.clone(),
+            fallback_task: ask.fallback_task.clone(),
+            multi_part: ask.multi_part,
             ..Opts::default()
         };
         SessionCmd::start(&ship.q.tools, dir, task, label, opts)

@@ -49,6 +49,7 @@ fn ended(result: &str) -> End {
         },
         model: String::new(),
         stopped: false,
+        ..End::default()
     }
 }
 

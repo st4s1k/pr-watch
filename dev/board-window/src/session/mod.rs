@@ -170,7 +170,7 @@ impl<'a> Session<'a> {
                 }
             )
         };
-        let review = (label == "build" && Self::reviewed(&opts.size))
+        let review = (label == "build" && Self::reviewed(&opts.size, opts.multi_part))
             .then(|| self.config.settings("review", &opts.size));
         let listed = self.sessions.agy_catalog();
         let base_set = s.clone();
@@ -180,9 +180,14 @@ impl<'a> Session<'a> {
         } else {
             format!("{}\n{}\n", opts.plans.join(" "), opts.before.join(" "))
         };
+        let base_task = if opts.fallback_task.is_empty() {
+            task
+        } else {
+            opts.fallback_task.as_str()
+        };
         let mut parts = vec![
             self.config.charter().trim().to_string(),
-            task.to_string(),
+            base_task.to_string(),
             SCREEN_RULE.to_string(),
         ];
         if s.flows == "on" && label == "build" {
@@ -207,9 +212,11 @@ impl<'a> Session<'a> {
             stage,
             (!lane.is_empty() || !opts.item.is_empty()).then_some(folder),
         );
-        let mut prompt = base.clone();
-        let mut sid = String::new();
-        let mut sid_agy = false;
+        let (mut prompt, mut sid, mut sid_agy) = match opts.resume.as_ref() {
+            Some(r) if !r.sid.is_empty() => (task.to_string(), r.sid.clone(), r.agy),
+            _ => (base.clone(), String::new(), false),
+        };
+        let mut last_sid: Option<end::ResumeSid> = None;
         let mut sids: Vec<String> = vec![];
         let mut answer = String::new();
         let mut result;
@@ -391,6 +398,7 @@ impl<'a> Session<'a> {
             };
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear();
+                last_sid = None;
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
             }
             answer = self.config.answer_file(label);
@@ -478,6 +486,12 @@ impl<'a> Session<'a> {
             let signed_in = Agy::on_key(&step) && self.sessions.agy_signed_in(&answer, step);
             let sid_text = self.state.read(&format!("{answer}.sid"));
             let own = sid_text.split('\n').next().unwrap_or("").to_string();
+            if !own.is_empty() && !in_cloud {
+                last_sid = Some(end::ResumeSid {
+                    sid: own.clone(),
+                    agy: on_agy,
+                });
+            }
             if !own.is_empty() && !on_agy && !sids.contains(&own) {
                 sids.push(own.clone());
             }
@@ -604,6 +618,7 @@ impl<'a> Session<'a> {
                 if self.no_source_yet(&steps, walk, self.sources.masters(), &quota) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
+                    last_sid = None;
                     sid_agy = false;
                     cuts = 0;
                     at = steps.len();
@@ -621,6 +636,7 @@ impl<'a> Session<'a> {
             ));
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
+            last_sid = None;
             sid_agy = false;
             cuts = 0;
         }
@@ -694,6 +710,11 @@ impl<'a> Session<'a> {
             answer,
             model,
             stopped: false,
+            resume: if in_cloud {
+                None
+            } else {
+                last_sid.map(Box::new)
+            },
         }
     }
 
@@ -1056,7 +1077,7 @@ impl<'a> Session<'a> {
         }
     }
 
-    pub fn reviewed(size: &str) -> bool {
-        matches!(size, "M" | "L" | "XL")
+    pub fn reviewed(size: &str, multi_part: bool) -> bool {
+        matches!(size, "L" | "XL") || (size == "M" && multi_part)
     }
 }

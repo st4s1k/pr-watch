@@ -132,6 +132,7 @@ fn ended(result: &str, model: &str) -> End {
         limit_wait: none,
         model: model.into(),
         stopped: false,
+        ..End::default()
     }
 }
 
@@ -740,7 +741,11 @@ fn an_item_is_built_on_main_and_shipped_beside_the_next_pass() {
         ]
     );
     assert!(w.tasks[0].starts_with("PROMPT\n\nRUNNER NOTE, overrides step 1's base: build on commit main0, not origin/main: `git -C ../pr-watch-work/dev checkout -B <branch> main0`."), "{}", w.tasks[0]);
-    assert!(w.tasks[0].ends_with("\n\nTESTS, BUILDING.md's Rules for building, word for word:\nRULES@main0\n\nYour item: First.\n\n**First.** *(S · bug)* x"), "{}", w.tasks[0]);
+    assert!(
+        w.tasks[0].ends_with("one item behind).\n\nYour item: First.\n\n**First.** *(S · bug)* x"),
+        "{}",
+        w.tasks[0]
+    );
 }
 
 #[test]
@@ -1087,7 +1092,7 @@ fn what_the_build_folder_has_uncommitted_is_kept_before_each_build() {
         ],
     );
     replan.raw_work = Some(vec![Pick {
-        size: "M".into(),
+        size: "L".into(),
         ..pick("First.", "Do it.")
     }]);
     replan.plan = "Do it.".into();
@@ -1330,8 +1335,8 @@ fn a_retry_alone_item_and_a_refactor_item_park_when_the_build_does_not_finish() 
 }
 
 #[test]
-fn a_refactor_m_and_l_item_get_a_plan_session_and_an_s_item_does_not() {
-    for (size, plans) in [("M", 1), ("L", 1), ("S", 0)] {
+fn a_refactor_l_item_gets_a_plan_session_and_s_and_single_commit_m_do_not() {
+    for (size, plans) in [("M", 0), ("L", 1), ("S", 0)] {
         let mut w = kit(
             "refactor",
             &[],
@@ -1597,8 +1602,23 @@ fn medium() -> Pick {
     }
 }
 
+fn large() -> Pick {
+    Pick {
+        size: "L".into(),
+        ..pick("Item.", "x")
+    }
+}
+
+fn medium_parts() -> Pick {
+    Pick {
+        text: "**Item.** *(M · bug)* Built in 2 parts: 1 a; 2 b.".into(),
+        size: "M".into(),
+        ..pick("Item.", "")
+    }
+}
+
 #[test]
-fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
+fn an_l_build_is_reviewed_once_and_single_commit_m_and_s_are_not() {
     let mut w = kit(
         "",
         &[],
@@ -1608,24 +1628,26 @@ fn an_m_build_is_reviewed_once_and_an_s_build_is_not() {
             ended("READY 0 finds", "opus"),
         ],
     );
-    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 3);
+    (w.raw_work, w.stop_after) = (Some(vec![large()]), 3);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
         w.starting("session"),
         ["session plan", "session build", "session review"]
     );
     assert!(
-        w.says("review: M, opus high, 0 finds, 0 fixed"),
+        w.says("review: L, fable high, 0 finds, 0 fixed"),
         "{:?}",
         w.said
     );
     assert!(w.tasks[2].contains("RUNNER NOTE: review `git -C ../pr-watch-work/dev log -p --reverse main0..sha1` (one commit, or one per part); edit and commit nothing; write the finds to /t/state/plans/x-item-review.md."), "{}", w.tasks[2]);
     assert!(w.has("ship sha1"), "{:?}", w.steps);
-    let mut small = kit("", &[], vec![ready("sha1", "Item.")]);
-    (small.raw_work, small.stop_after) = (Some(vec![pick("Item.", "x")]), 1);
-    run(&mut small);
-    assert_eq!(small.count("session"), 1);
-    assert_eq!(small.said_like(&["review"]), Vec::<&str>::new());
+    for skipped in [pick("Item.", "x"), medium()] {
+        let mut one = kit("", &[], vec![ready("sha1", "Item.")]);
+        (one.raw_work, one.stop_after) = (Some(vec![skipped]), 1);
+        run(&mut one);
+        assert_eq!(one.count("session"), 1);
+        assert_eq!(one.said_like(&["review"]), Vec::<&str>::new());
+    }
 }
 
 #[test]
@@ -1639,7 +1661,7 @@ fn review_finds_get_a_fix_and_a_second_review_and_no_third() {
         ended("READY sha3 Item. · fixed 1 of 1", "opus"),
     ];
     let mut w = kit("", &[], sessions);
-    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 6);
+    (w.raw_work, w.stop_after) = (Some(vec![medium_parts()]), 6);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     assert_eq!(
         w.starting("session"),
@@ -1680,7 +1702,7 @@ fn a_review_with_no_answer_lets_the_build_go_on() {
             ended("", "opus"),
         ],
     );
-    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 3);
+    (w.raw_work, w.stop_after) = (Some(vec![medium_parts()]), 3);
     run(&mut w);
     assert!(
         w.says("review: M, opus high, no answer (cut off)") && w.has("ship sha1"),
@@ -1702,7 +1724,7 @@ fn a_fix_that_does_not_finish_goes_to_the_lane_as_it_is_and_a_big_review_says_it
             ended("FAILED Item. · no way", "opus"),
         ],
     );
-    (w.raw_work, w.stop_after) = (Some(vec![medium()]), 4);
+    (w.raw_work, w.stop_after) = (Some(vec![medium_parts()]), 4);
     run(&mut w);
     assert_eq!(w.count("session"), 4);
     assert!(
@@ -2889,7 +2911,7 @@ fn fix_cut_off(then: Vec<End>) -> Kit {
     ];
     sessions.extend(then);
     let mut w = kit("", &[], sessions);
-    w.raw_work = Some(vec![medium()]);
+    w.raw_work = Some(vec![large()]);
     w
 }
 
@@ -3015,7 +3037,7 @@ fn a_runner_that_died_in_a_review_goes_on_from_the_built_commit() {
             &[],
             vec![ready("sha2", "Item."), ended("READY 0 finds", "opus")],
         );
-        w.raw_work = Some(vec![medium()]);
+        w.raw_work = Some(vec![large()]);
         w.files
             .insert(KEPT.into(), format!("part 1 round {round} finds 0 sha1\n"));
         w.stop_after = 2;
@@ -3046,7 +3068,7 @@ fn only_the_build_session_of_a_cloud_lane_gets_a_cloud_task_with_the_next_branch
         ended("READY 0 finds", "opus"),
     ];
     let mut w = kit("testfix", &[], sessions);
-    (w.raw_work, w.stop_after, w.cloud.on, w.tries) = (Some(vec![medium()]), 3, true, 1);
+    (w.raw_work, w.stop_after, w.cloud.on, w.tries) = (Some(vec![large()]), 3, true, 1);
     assert_eq!(run(&mut w), LoopEnd::Stopped);
     let tasks: Vec<_> = w.asks.iter().map(|(_, ask)| ask.cloud.as_ref()).collect();
     assert!(tasks[0].is_none() && tasks[2].is_none(), "{tasks:?}");
@@ -3101,7 +3123,7 @@ fn a_plan_that_ends_with_no_plan_and_no_cut_goes_on_without_one() {
     let plan = ended("done, no plan", "opus");
     let mut w = kit("", &[], vec![plan]);
     w.raw_work = Some(vec![Pick {
-        size: "M".into(),
+        size: "L".into(),
         ..pick("A.", "x")
     }]);
     w.stop_after = 1;
@@ -3155,7 +3177,7 @@ fn cloud_plan_kit(plan: &str) -> Kit {
         ended("READY 0 finds", "opus"),
     ];
     let mut w = kit("testfix", &[], sessions);
-    (w.raw_work, w.stop_after, w.cloud.on) = (Some(vec![medium()]), 3, true);
+    (w.raw_work, w.stop_after, w.cloud.on) = (Some(vec![large()]), 3, true);
     w.plan = plan.into();
     w.here = vec!["4d3f7fd1b".into()];
     w.cloud.off_origin = true;

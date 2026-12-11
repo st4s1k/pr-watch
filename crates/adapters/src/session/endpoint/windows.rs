@@ -1,6 +1,5 @@
 use prw_types::statedir::StateDir;
 use std::ffi::c_void;
-use std::fs::{File as Stream, OpenOptions};
 use std::io;
 use std::path::PathBuf;
 use std::ptr::null_mut;
@@ -30,13 +29,6 @@ impl<'a> Connector<'a> {
             .map(|c| if c.is_alphanumeric() { c } else { '-' })
             .collect();
         format!(r"\\.\pipe\pr-watch-{place}")
-    }
-
-    pub fn connect(&self, id: &str) -> io::Result<Stream> {
-        OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(self.pipe_name(id))
     }
 
     pub fn connect_async(&self, id: &str) -> std::future::Ready<io::Result<Box<dyn Duplex>>> {
@@ -82,7 +74,7 @@ fn server(name: &str, first: bool) -> io::Result<NamedPipeServer> {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(
             sddl.as_ptr(),
             SDDL_REVISION_1,
-            &mut descriptor,
+            &raw mut descriptor,
             null_mut(),
         )
     };

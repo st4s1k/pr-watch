@@ -14,6 +14,7 @@ use prw_types::statedir::StateDir;
 use crate::short::{Kind, Left, COMMENT, KINDS};
 
 const OUT_OF_DATE: &str = "<!-- pr-watch:out-of-date -->";
+const HIDE_REFUSED_SEEN: &str = "hide-refused-seen";
 
 struct Stale<'a> {
     kind: &'a Kind,
@@ -89,7 +90,7 @@ impl<'a> Clear<'a> {
             else {
                 continue;
             };
-            Self::report_hide_refused(state_dir, &repo, &picture);
+            Self::report_hide_refused(ctx, state_dir, &repo, &picture)?;
             if picture.mine {
                 continue;
             }
@@ -100,11 +101,21 @@ impl<'a> Clear<'a> {
         Ok(())
     }
 
-    fn report_hide_refused(state_dir: &StateDir, repo: &Repo, picture: &Picture) {
+    fn report_hide_refused(
+        ctx: &Ctx,
+        state_dir: &StateDir,
+        repo: &Repo,
+        picture: &Picture,
+    ) -> Result<(), Failure> {
         let Some(why) = picture.hide_refused.first() else {
-            return;
+            return Ok(());
         };
         let pr = &picture.key;
+        let keep = keep::Keep::on(ctx.conn);
+        let at = keep.picture_at(PR, pr)?.unwrap_or(0).to_string();
+        if keep.note_get(HIDE_REFUSED_SEEN, pr)?.as_deref() == Some(at.as_str()) {
+            return Ok(());
+        }
         let mut error = Report::new(
             "old notes",
             "warning",
@@ -114,6 +125,7 @@ impl<'a> Clear<'a> {
         error.repo = Some(repo.name.to_string());
         error.pr = i64::try_from(PrKey::parts_of(pr).1.get()).ok();
         error.send(state_dir);
+        keep.note_put(HIDE_REFUSED_SEEN, pr, &at)
     }
 
     fn clear(

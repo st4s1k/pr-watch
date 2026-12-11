@@ -168,3 +168,35 @@ fn a_404_on_the_fallback_edit_treats_the_comment_as_already_gone() {
         .is_empty());
     clear(&mut world, &MockGitHost::new());
 }
+
+#[test]
+fn a_cached_hide_refused_reports_once_until_the_picture_is_refreshed() {
+    let mut world = world("clear-hide-refused", "conflict");
+    shown(
+        &world,
+        Picture {
+            mine: true,
+            hide_refused: vec!["TLS handshake timeout".into()],
+            ..Picture::default()
+        },
+    );
+    clear(&mut world, &MockGitHost::new());
+    clear(&mut world, &MockGitHost::new());
+    let records = prw_errors::Record::list(&world.conn, true).unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].count, 1);
+
+    world
+        .conn
+        .write(|tx| {
+            tx.exec(
+                "UPDATE pictures SET at = at + 1 WHERE tbl = 'pr' AND key = ?1",
+                [KEY],
+            )
+        })
+        .unwrap();
+    clear(&mut world, &MockGitHost::new());
+    let records = prw_errors::Record::list(&world.conn, true).unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].count, 2);
+}

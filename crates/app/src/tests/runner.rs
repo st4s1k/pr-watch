@@ -60,6 +60,12 @@ fn the_apps_own_program_still_runs_a_word_it_is_given_and_other_bins_stay_unchan
     ));
     let notify = raw(&["window", "notify", "{}"]);
     assert_eq!(Runner::as_the_app(program, notify.clone()), notify);
+    let credential = raw(&["git-credential", "get"]);
+    assert_eq!(Runner::as_the_app(program, credential.clone()), credential);
+    let app_bin = Some(std::ffi::OsStr::new(
+        "/Users/me/target/release/pr-watch-app",
+    ));
+    assert_eq!(Runner::as_the_app(app_bin, credential.clone()), credential);
     let cli = Some(std::ffi::OsStr::new("/usr/local/bin/ticket-workflow"));
     assert_eq!(Runner::as_the_app(cli, raw(&[])), raw(&[]));
     assert_eq!(Runner::as_the_app(cli, raw(&["window"])), raw(&["window"]));

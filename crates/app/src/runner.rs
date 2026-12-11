@@ -8,6 +8,7 @@ use prw_action::wire::{finish, Args};
 use prw_backend::AppRuntime;
 use prw_cli::adapters::Adapters;
 use prw_cli::front::Front;
+use prw_cli::settings::SharedSettings;
 use prw_core::here::Here;
 use prw_core::log::{self, Logs};
 use prw_core::spans::Spans;
@@ -83,6 +84,16 @@ impl Runner {
             Some(Action::Window { relaunched, .. }) => {
                 let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
                 Self::open(&state_dir, relaunched)
+            }
+            Some(Action::GitCredential(verb)) => {
+                let state_dir = StateDir::find(args.flag("--state-dir")).map_err(usage)?;
+                let adapters = Adapters::new(&state_dir);
+                Ok(SharedSettings {
+                    state_dir: &state_dir,
+                    adapters: &adapters,
+                    args: &args,
+                }
+                .git_credential(verb))
             }
             _ => Err(usage(
                 "usage: pr-watch-app [window [--app] [--relaunched shown|hidden] | window notify <json> | window icon <path> [--size <n>]]",

@@ -329,3 +329,27 @@ fn the_usage_read_answers_while_the_writer_is_busy() {
     assert!(answer.is_ok(), "the usage read waited for the writer");
     tokio.block_on(runtime.shutdown());
 }
+
+#[test]
+fn pr_watch_app_handles_git_credential_get_store_and_erase() {
+    let s = Sandbox::new(APP);
+    s.github_token("ghe.example.com", Some("ghe-secret"));
+    let get = s.prw_with(
+        &[],
+        "protocol=https\nhost=ghe.example.com\n\n",
+        &["git-credential", "get"],
+    );
+    assert_eq!(get.code, 0, "stderr: {}", get.err);
+    assert_eq!(get.out, "username=x-access-token\npassword=ghe-secret\n");
+
+    for args in [
+        &["git-credential", "get"][..],
+        &["git-credential", "store"],
+        &["git-credential", "erase"],
+    ] {
+        let run = s.prw_with(&[], "protocol=https\nhost=unknown.example.com\n\n", args);
+        assert_eq!(run.code, 0, "args={args:?} stderr={}", run.err);
+        assert_eq!(run.out, "");
+        assert!(!run.err.contains("usage: pr-watch-app"), "{}", run.err);
+    }
+}

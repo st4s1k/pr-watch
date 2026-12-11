@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Conflict passes handle force-pushes and missing conflict files
+
+- **Fixed** `conflict-start` now falls back to the fetched PR branch tip when a force-push removes the saved commit.
+  `conflict-end` without `--none` now refuses when `conflict-start` recorded no files and the PR still conflicts.
+
 ### Background sessions allow more safe forms and quiet expected refusals
 
 - **Fixed** Background sessions now allow semicolon-separated print ranges in `sed -n`.

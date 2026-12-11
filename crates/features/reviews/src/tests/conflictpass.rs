@@ -6,6 +6,7 @@ use prw_pr::picture::Picture;
 use std::path::Path;
 
 use super::*;
+use crate::closes::Close;
 use crate::sessionworld::{World, KEY};
 
 fn orders() -> Repo {
@@ -49,6 +50,16 @@ fn start_on(w: &mut World, git: &MockGit, branches: &MockGitHost) -> Result<Stri
     let pr: PrKey = KEY.parse().unwrap();
     w.ctx(|state_dir, _, _, ctx| {
         ConflictPass::of(state_dir, git, branches).start(ctx, &orders(), &pr, "s1")
+    })
+}
+
+fn end(w: &mut World, none: bool) -> Result<String, Failure> {
+    let pr: PrKey = KEY.parse().unwrap();
+    let writes = MockGitHost::new();
+    w.ctx(|state_dir, sessions, programs, ctx| {
+        let close = Close::of(state_dir, sessions, programs);
+        let post = ShortPost::of(state_dir, None, Some(&writes), &close);
+        ConflictPass::end(ctx, &post, &orders(), &pr, "s1", none)
     })
 }
 
@@ -330,4 +341,36 @@ fn a_missing_head_with_no_fetched_branch_refuses() {
         "{}",
         failed.line
     );
+}
+
+#[test]
+fn conflict_end_without_recorded_files_refuses_while_pr_conflicts() {
+    let mut w = World::new("conflict-end-refuses");
+    in_conflict(&w, true);
+    let failed = end(&mut w, false).unwrap_err();
+    assert!(failed.line.contains("conflict-start"), "{}", failed.line);
+    assert!(failed.line.contains("--none"), "{}", failed.line);
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get(PASS_SHORT, KEY)
+            .unwrap()
+            .as_deref(),
+        Some("conflict\ta301")
+    );
+}
+
+#[test]
+fn conflict_end_without_recorded_files_stops_when_pr_no_longer_conflicts() {
+    let mut w = World::new("conflict-end-resolved");
+    in_conflict(&w, false);
+    let out = end(&mut w, false).unwrap();
+    assert_eq!(out, "no conflict with main any more: nothing posted\n");
+}
+
+#[test]
+fn conflict_end_with_none_stops_even_while_pr_conflicts() {
+    let mut w = World::new("conflict-end-none");
+    in_conflict(&w, true);
+    let out = end(&mut w, true).unwrap();
+    assert_eq!(out, "conflict pass ended; nothing posted\n");
 }

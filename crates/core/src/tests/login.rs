@@ -28,14 +28,14 @@ fn wrong_check_rejects_empty_gh_login_when_repo_me_is_empty() {
         .times(1)
         .returning(|_| {
             Err(Unread {
-                why: "gh is not logged in".into(),
+                why: "GitHub is not signed in".into(),
                 reach: Reach::Offline,
             })
         });
 
     assert_eq!(
         Wrong::check(&account, &repo),
-        Err(Wrong::Unknown("gh is not logged in".into()))
+        Err(Wrong::Unknown("GitHub is not signed in".into()))
     );
 }
 

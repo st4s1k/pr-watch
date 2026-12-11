@@ -82,7 +82,7 @@ fn a_refused_connection_is_offline() {
 
 #[test]
 fn a_slow_answer_times_out() {
-    std::env::set_var("PRW_GH_LIMIT_MS", "50");
+    std::env::set_var("PRW_GITHUB_LIMIT_MS", "50");
     let (_s, result) = asked(&json!([{"call": "POST graphql", "sleep_ms": 400, "body": {}}]));
 
     assert!(matches!(result, Err(Failed::TimedOut)));

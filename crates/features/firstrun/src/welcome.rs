@@ -107,14 +107,14 @@ impl Missing {
 
     pub fn answer(&self) -> Value {
         let mut rows = Vec::new();
-        for (key, say) in [
-            ("git", "PR Watch uses git to read your code."),
-            ("gh", "PR Watch uses the GitHub CLI to talk to GitHub."),
-        ] {
-            if let Some(item) = self.lacks(key) {
-                let link = item.fix.as_ref().map_or("", |fix| fix.link);
-                rows.push(Self::tool(key, say, link, ""));
-            }
+        if let Some(item) = self.lacks("git") {
+            let link = item.fix.as_ref().map_or("", |fix| fix.link);
+            rows.push(Self::tool(
+                "git",
+                "PR Watch uses git to read your code.",
+                link,
+                "",
+            ));
         }
         let signin = "Paste a token so PR Watch can read your PRs.";
         let missing_logins: Vec<&Item> = self
@@ -122,39 +122,30 @@ impl Missing {
             .iter()
             .filter(|item| item.key == "login" && item.state == State::Missing)
             .collect();
-        if !missing_logins.is_empty() {
-            if !self.github_gone {
-                for item in &missing_logins {
-                    let host = item.host.as_deref().unwrap_or("github.com");
-                    let key = if missing_logins.len() == 1 {
-                        "login".to_string()
-                    } else {
-                        format!("login:{host}")
-                    };
-                    let title = if missing_logins.len() == 1 && host == "github.com" {
-                        "GitHub: not signed in".to_string()
-                    } else {
-                        format!("GitHub: not signed in on {host}")
-                    };
-                    rows.push(json!({
-                        "key": key,
-                        "title": title,
-                        "say": signin,
-                        "button": "",
-                        "link": "",
-                        "after": "",
-                        "token": host,
-                        "tokenPage": self.token_pages.get(host).cloned().unwrap_or_default(),
-                    }));
-                }
+        if !missing_logins.is_empty() && !self.github_gone {
+            for item in &missing_logins {
+                let host = item.host.as_deref().unwrap_or("github.com");
+                let key = if missing_logins.len() == 1 {
+                    "login".to_string()
+                } else {
+                    format!("login:{host}")
+                };
+                let title = if missing_logins.len() == 1 && host == "github.com" {
+                    "GitHub: not signed in".to_string()
+                } else {
+                    format!("GitHub: not signed in on {host}")
+                };
+                rows.push(json!({
+                    "key": key,
+                    "title": title,
+                    "say": signin,
+                    "button": "",
+                    "link": "",
+                    "after": "",
+                    "token": host,
+                    "tokenPage": self.token_pages.get(host).cloned().unwrap_or_default(),
+                }));
             }
-        } else if self.lacks("gh").is_some() {
-            rows.push(Self::tool(
-                "login",
-                signin,
-                "",
-                "After the GitHub CLI is installed.",
-            ));
         }
         match self.provider {
             ProviderPrompt::Pick => {

@@ -174,7 +174,6 @@ pub fn version(program: &Path) -> String {
 fn link(tool: &str) -> &'static str {
     match tool {
         "git" => "https://git-scm.com/downloads",
-        "gh" => "https://cli.github.com",
         "claude" => "https://docs.claude.com/en/docs/claude-code/setup",
         "agy" => "https://antigravity.google/docs/cli",
         _ => "https://www.docker.com/get-started",
@@ -186,11 +185,9 @@ fn package(installer: &str, tool: &str) -> Option<Vec<&'static str>> {
         ("brew", "claude") => vec!["--cask", "claude-code"],
         ("brew", "docker") => vec!["--cask", "docker"],
         ("winget", "git") => vec!["--id", "Git.Git", "-e"],
-        ("winget", "gh") => vec!["--id", "GitHub.cli", "-e"],
         ("winget", "claude") => vec!["--id", "Anthropic.ClaudeCode", "-e"],
         ("winget", "docker") => vec!["--id", "Docker.DockerDesktop", "-e"],
         ("brew" | "apt-get" | "dnf" | "pacman", "git") => vec!["git"],
-        ("brew" | "apt-get" | "dnf" | "pacman", "gh") => vec!["gh"],
         _ => return None,
     };
     Some(found)

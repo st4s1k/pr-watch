@@ -5,7 +5,6 @@ use reqwest::header::HeaderMap;
 use serde_json::{json, Value};
 
 use super::call::Call;
-use crate::gh::Gh;
 use crate::keychain::Keychain;
 use prw_core::process::{self, Failed};
 
@@ -174,7 +173,7 @@ impl Api {
                 call.header(name, *value)
             });
         let limit = Self::limit(&call);
-        let what = format!("{} {}", call.method, Gh::endpoint(&call.path));
+        let what = format!("{} {}", call.method, endpoint(&call.path));
         let span = tracing::info_span!(
             target: "spans",
             "github.call",
@@ -244,7 +243,7 @@ impl Api {
 
     pub fn fetch(&self, host: &str, token: Option<&str>, call: &Call) -> Result<Answer, Failed> {
         let limit = Self::limit(call);
-        let what = format!("{} {}", call.method, Gh::endpoint(&call.path));
+        let what = format!("{} {}", call.method, endpoint(&call.path));
         let span = tracing::info_span!(target: "spans", "github.call", what = what.as_str(), ok = tracing::field::Empty)
             .entered();
         let result = self.send(host, token, call, limit);
@@ -253,7 +252,7 @@ impl Api {
     }
 
     fn limit(call: &Call) -> Duration {
-        std::env::var("PRW_GH_LIMIT_MS")
+        std::env::var("PRW_GITHUB_LIMIT_MS")
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map_or(call.limit, Duration::from_millis)
@@ -373,6 +372,24 @@ fn split_link_params(after_close: &str) -> (&str, &str) {
         }
     }
     (after_close, "")
+}
+
+fn endpoint(path: &str) -> &str {
+    let path = path.split('?').next().unwrap_or_default().trim_matches('/');
+    let parts: Vec<&str> = path.split('/').collect();
+    let first = parts.first().copied().unwrap_or_default();
+    let owned = match first {
+        "repos" => 2,
+        "orgs" | "users" => 1,
+        _ => 0,
+    };
+    parts
+        .iter()
+        .skip(1 + owned)
+        .rev()
+        .find(|part| !part.bytes().all(|byte| byte.is_ascii_digit()))
+        .copied()
+        .unwrap_or(first)
 }
 
 #[cfg(test)]

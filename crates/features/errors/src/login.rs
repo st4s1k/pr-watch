@@ -23,7 +23,10 @@ impl Login<'_> {
         if matches!(wrong, Wrong::Other(_)) {
             let mut error = Report::new("login", "error", &line);
             error.repo = Some(repo.name.to_string());
-            error.fix_hint = Some("Nothing was written. Log gh in as your account.".into());
+            error.fix_hint = Some(
+                "Nothing was written. Sign in to GitHub as your account in Settings › GitHub."
+                    .into(),
+            );
             error.send(state_dir);
         }
         false

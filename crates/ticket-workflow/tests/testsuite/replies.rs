@@ -2217,7 +2217,7 @@ mod waiting_reply_ends {
         assert_eq!(s.prw(&["check", "--once"]).code, 0);
         assert_eq!(rows(&s, "t-2"), 0);
         assert_eq!(count(&s, "SELECT count(*) FROM staged"), 0);
-        assert!(posts(&s).is_empty(), "{:?}", s.gh_calls());
+        assert!(posts(&s).is_empty(), "{:?}", s.github_seen());
     }
 
     #[test]

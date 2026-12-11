@@ -19,9 +19,7 @@ cargo test --doc                       # doctests (nextest runs none)
 - **`prw` as a program**: the tests of `prw` (`crates/prw/tests/testsuite/`) are one test program. Each test starts
   `prw` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
   only the fakes.
-- **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-gh` answers from a world the
-  test sets and logs every call (a write is logged, never sent), `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`,
-  `fake-installer`, `fake-docker`; `FakeJira` is an HTTP server inside the test.
+- **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`, `fake-installer`, `fake-docker`, `fake-git` and `fake-security`; `FakeGithub` and `FakeJira` are HTTP servers inside the test.
 - **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`code.rs` block `nothing_real`).
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `gh`.
 - **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
@@ -32,7 +30,7 @@ cargo test --doc                       # doctests (nextest runs none)
 
 The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architecture.md) is the map.
 
-- **`crates/adapters`** touches the outside world (files, git, `gh`, Claude, the state folder), and the database is in
+- **`crates/adapters`** touches the outside world (files, git, GitHub's API, Claude, the state folder), and the database is in
   `crates/store`; each feature is a crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
   calls; `crates/host` is the session host.
 - **The window** is drawn by `crates/window` (`prw window`) on the shared toolkit `crates/ui`: the theme, the parts, the

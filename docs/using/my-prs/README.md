@@ -85,7 +85,7 @@ The chat opens as a tab of the Chat panel. A second press on the same thing sele
 - Ask the chat to change a PR's title, description, base branch or reviewers, and it does so at once. A base or reviewer
   change shows in the thread with **Undo**, and Activity says *"you via chat"*. A title or description has no Undo.
 - The chat can edit a comment or review body that PR Watch wrote, with **Undo**. It writes nothing to anyone else's
-  comment, and it edits no inline comment. Ask it to use `gh` for those, with no Undo.
+  comment, and it edits no inline comment. Ask it to use `ticket-workflow comment-edit` or edit on GitHub for those, with no Undo.
   After two edits, take back the later one first. **Undo** writes nothing when the comment changed since that edit.
 - `prw switch <repo#n> auto_fix|auto_push on|off` on a PR with a card of yours is the same as the card's switch. It
   refuses what the card refuses. With no card yet it only keeps the switch.
@@ -341,7 +341,7 @@ never before.
   **Go first** moves one ahead of your others (with every My PRs worker busy it asks how, as on others' PRs). **Stop**
   ends one that runs. A private review you paused from the Review queue says *Paused · goes on next*, with **Go
   first** and **Stop**.
-- Its session may only read GitHub (`gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`) and
+- Its session may only read GitHub (`pr-watch read pr`, `prs`, `checks`, `runs` and `repo`) and
   writes only its findings, and its steps into a status file on this Mac. No lock, no comment, no approval, no
   status on GitHub. Its card shows the steps as a reviewing card of others' PRs does: Lock, Comments and Verdict
   are skipped (*"a private review: no lock on GitHub"*), the others live with their action counts; when it ends,
@@ -573,8 +573,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   and answers are refused. A new finding or comment later starts one again.
 - **Every open item has an owner.** Under each open finding and failing check, who is on it and since when:
   *"Sent to API-12 at 14:52"*, *"API-12 is on it · 3 min"*, *"API-12 is idle · 12 min"*, *"Waits for a session"*. A failing check of your PR,
-  once its short pass read it, is a red required check: PR Watch runs it again once per head (`gh run rerun <run>
-  --failed`): *"PR Watch ran it again at 14:50 · running"*. Still red after that, it gets its own session, named
+  once its short pass read it, is a red required check: PR Watch runs it again once per head over GitHub's API: *"PR Watch ran it again at 14:50 · running"*. Still red after that, it gets its own session, named
   `API-12-api-199-check` (Check pass on), which fixes it, stages the fix and says so; PR Watch pushes it. That line then
   reads *"API-12-api-199-check is on it"*. Nothing is told to a session that is already working. If the session cannot
   fix it (the runner, a secret, another repo), the card says *"needs your call"* with its reason.
@@ -655,7 +654,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   staged fixes and posted once, after a push that lands. With Private review on, the review reads fixes of its own
   findings before the push (the card is *In review* meanwhile). A fix that is no commit (files outside the repo, or
   only the description, which PR Watch edits when your session says `prw pr-edit <repo#number> --body-file <file>`; no
-  session runs `gh pr edit`, the guard refuses it): nothing is staged, PR Watch posts the replies your session wrote and pushes nothing, and the
+  session edits a PR outside that command, the guard refuses it): nothing is staged, PR Watch posts the replies your session wrote and pushes nothing, and the
   findings fixed that way are done. A fix that is already in the pushed head (the review agreed on the finding, and the
   fix came with a rebase or your own push) is settled the same way, `prw settled <id> fixed` with nothing staged in a
   clean worktree at that head: the review reads the head again. With nothing staged, a reply that speaks of a change is refused until its change is
@@ -765,7 +764,7 @@ ever rebases your own PRs. Turning it on asks first. Turning it off does not.
   by **Rebase now** on its own card. A PR whose base someone else rebased is left alone.
 - When your PR that another one of yours is built on merges, the one above moves onto main. GitHub Enterprise
   deletes the merged branch but leaves the PR above it on that branch, so it gets no CI. Auto-rebase first sets the
-  PR's base to main (`gh pr edit <n> --base main`). Then it moves only the PR's own commits onto main, with the same
+  PR's base to main over GitHub's API. Then it moves only the PR's own commits onto main, with the same
   skips and one comment: *"#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."* A PR already on
   main only gets the new base. A PR on someone else's open PR is left alone. A PR stacked on a PR that merged gets main as its
   base, even if the merged PR's branch lives on.
@@ -856,7 +855,7 @@ A status Jira could not read says *"status unknown"*, and the line stays. To hol
 by itself at a check, inside the working hours, once it is ready: its base is the repo's main branch, it is
 approved (GitHub's review decision), every check is green, GitHub says it merges cleanly, it is not a draft, and
 nothing is open on its card (no open finding, teammate's comment or call, no private review running or queued).
-PR Watch runs `gh pr merge` with the method set in Settings → **My PRs** (**Squash** by default, or **Merge commit**
+PR Watch merges the PR over GitHub's API with the method set in Settings → **My PRs** (**Squash** by default, or **Merge commit**
 or **Rebase**; the repo must allow it) and the head it read, so a push made since is never merged unread. It never
 uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
 

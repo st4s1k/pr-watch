@@ -18,7 +18,11 @@ use crate::problem::Problem;
 use crate::truth::Truth;
 
 const RULES: [(&str, &str, &str); 15] = [
-    ("gh", "GitHub CLI", "Install gh from cli.github.com."),
+    (
+        "github",
+        "GitHub",
+        "Check your GitHub token in Settings › GitHub.",
+    ),
     (
         "config",
         "Config",
@@ -32,7 +36,7 @@ const RULES: [(&str, &str, &str); 15] = [
     (
         "repo",
         "Repos",
-        "Check the repo's name and that your gh login can read it.",
+        "Check the repo's name and that your GitHub token can read it.",
     ),
     (
         "background",
@@ -179,7 +183,7 @@ impl Health {
         let (mut problems, local) = std::thread::scope(|scope| {
             let remote = scope.spawn(move || match account {
                 Ok(account) => Remote { state_dir, account }.problems(),
-                Err(why) => vec![Problem::new("gh", why.to_string())],
+                Err(why) => vec![Problem::new("github", why.to_string())],
             });
             let mut local: Vec<Problem> = here.folder().into_iter().collect();
             local.extend(here.last_check());

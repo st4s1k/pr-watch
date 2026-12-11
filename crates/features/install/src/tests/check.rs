@@ -19,7 +19,7 @@ fn found_tool_reports_ok_with_version_and_path() {
         .returning(|_| "git version 2.45.0".to_string());
     programs.expect_fix().returning(|_| Fix {
         command: None,
-        link: "https://cli.github.com",
+        link: "https://git-scm.com/downloads",
     });
     let state_dir = StateDir::new(std::env::temp_dir().join("prw-install-check-test-missing"));
     let items = Check::new(&state_dir, &programs, None).needed_for("github.com");
@@ -117,7 +117,7 @@ fn a_signed_in_account_is_ok_and_no_account_is_signed_out() {
 }
 
 #[test]
-fn the_report_names_a_signed_out_account_with_no_gh_fix() {
+fn the_report_names_a_signed_out_account_with_install_fix() {
     let programs = tools_found();
     let mut account = MockGitHost::new();
     account.expect_signed_in().returning(|_| false);
@@ -127,7 +127,6 @@ fn the_report_names_a_signed_out_account_with_no_gh_fix() {
 
     assert!(missing);
     assert!(report.contains("Not signed in to github.com\n"), "{report}");
-    assert!(!report.contains("gh auth login"), "{report}");
     assert!(
         report.contains("fix: ticket-workflow install\n"),
         "{report}"

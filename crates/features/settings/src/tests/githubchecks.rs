@@ -68,12 +68,12 @@ fn a_save_is_refused_when_gh_is_not_logged_in() {
     let mut account = MockGitHost::new();
     account
         .expect_login()
-        .returning(|_| Err(unread("gh: Bad credentials (HTTP 401)", Reach::Answered)));
+        .returning(|_| Err(unread("Bad credentials (HTTP 401)", Reach::Answered)));
     account.expect_unreadable().returning(|_, _| None);
     let (errors, notes) = checked(&account, &orders(&[]));
     assert_eq!(
         errors,
-        json!({"host:github.com": "gh is not logged in to github.com: gh auth login --hostname github.com"})
+        json!({"host:github.com": "GitHub is not signed in on github.com: paste a token in Settings › GitHub"})
     );
     assert_eq!(notes, json!({}));
 }
@@ -91,7 +91,7 @@ fn a_login_as_someone_else_names_both() {
     );
     assert_eq!(
         errors,
-        json!({"repos.0": "gh is logged in as octo, not me"})
+        json!({"repos.0": "GitHub is signed in as octo, not me"})
     );
     let (resolved, _) = checked(&account, &orders(&[]));
     assert_eq!(resolved, json!({}));
@@ -116,12 +116,12 @@ fn a_repo_that_answers_no_refuses_while_another_gets_no_answer() {
             eq("github.com"),
             eq("acme/ghost".parse::<RepoSlug>().unwrap()),
         )
-        .returning(|_, _| Some(unread("gh: Not Found (HTTP 404)", Reach::Answered)));
+        .returning(|_, _| Some(unread("Not Found (HTTP 404)", Reach::Answered)));
     let ghost = json!({"repo": "acme/ghost", "name": "ghost"});
     let (errors, notes) = checked(&account, &orders(&[ghost]));
     assert_eq!(
         errors,
-        json!({"repos.1": "not readable with gh: gh: Not Found (HTTP 404)"})
+        json!({"repos.1": "not readable on GitHub: Not Found (HTTP 404)"})
     );
     assert_eq!(notes["repos.0"], UNCHECKED);
 }
@@ -142,19 +142,19 @@ fn a_repo_on_another_host_asks_that_hosts_login_under_its_own_field() {
     let (errors, _) = checked(&account, &orders(&[other]));
     assert_eq!(
         errors,
-        json!({"repos.1": "gh is logged in as me, not me.acme"})
+        json!({"repos.1": "GitHub is signed in as me, not me.acme"})
     );
 }
 
 #[test]
-fn with_no_gh_each_login_is_not_logged_in_and_each_repo_names_why() {
-    let missing = unread("gh is not installed", Reach::Turned);
+fn with_no_github_host_each_login_is_signed_out_and_each_repo_names_why() {
+    let missing = unread("GitHub is not configured", Reach::Turned);
     let asked = GithubChecks::of(Err(&missing)).checks(&orders(&[]));
     assert_eq!(
         Value::Object(asked.errors),
         json!({
-            "host:github.com": "gh is not logged in to github.com: gh auth login --hostname github.com",
-            "repos.0": "not readable with gh: gh is not installed",
+            "host:github.com": "GitHub is not signed in on github.com: paste a token in Settings › GitHub",
+            "repos.0": "not readable on GitHub: GitHub is not configured",
         })
     );
 }

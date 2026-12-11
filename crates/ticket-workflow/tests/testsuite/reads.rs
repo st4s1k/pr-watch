@@ -21,7 +21,7 @@ mod read_pr_head {
         let on_pr =
             w.s.prw(&["read", "pr", "orders", "190", "grep", "the thing"]);
         assert_eq!(on_pr.code, 0, "{}", on_pr.err);
-        assert_eq!(on_pr.out, "gh -R acme/orders\nb.txt:1:the thing\n");
+        assert_eq!(on_pr.out, "acme/orders\nb.txt:1:the thing\n");
         let on_main = w.s.prw(&["read", "code", "orders", "the thing"]);
         assert_eq!(on_main.code, 0, "{}", on_main.err);
         assert!(on_main.out.ends_with("no match\n"), "{}", on_main.out);
@@ -29,35 +29,6 @@ mod read_pr_head {
             w.s.prw(&["read", "pr", "orders", "190", "grep", "-x"]).code,
             2
         );
-    }
-}
-
-mod read_repo_name {
-    use crate::common;
-
-    use common::guardworld::{bash, limits, refused, world};
-
-    #[test]
-    fn a_refused_gh_read_names_the_word_that_prints_a_repos_full_name_to_the_kinds_that_hold_it() {
-        let (s, folder) = world();
-        let said = |kind: &str| {
-            bash(
-                &s,
-                &limits(kind, &folder, &[]),
-                &folder,
-                "gh search repos x",
-            )
-        };
-        let review = said("review");
-        assert!(refused(&review), "{}", review.err);
-        assert!(
-            review.err.contains("`pr-watch read log <repo>`"),
-            "{}",
-            review.err
-        );
-        let fix = said("fix");
-        assert!(refused(&fix), "{}", fix.err);
-        assert!(!fix.err.contains("read log"), "{}", fix.err);
     }
 }
 
@@ -209,11 +180,11 @@ mod guard_plain_reads {
         let (s, folder) = world();
         let plan = limits("plan", &folder, &[]);
 
-        let found = bash(&s, &plan, &folder, "gh search code x --owner o --json path");
+        let found = bash(&s, &plan, &folder, "ticket-workflow read code o/r x");
         assert_eq!(found.code, 0, "{}", found.err);
         for command in [
-            "gh search code x --web",
-            "gh search code x -w",
+            "ticket-workflow read checks o/r 1",
+            "gh search code x --owner o",
             "gh search repos x",
         ] {
             let run = bash(&s, &plan, &folder, command);
@@ -226,7 +197,7 @@ mod guard_plain_reads {
         let (s, folder) = world();
         let review = limits("review", &folder, &[]);
 
-        let found = bash(&s, &review, &folder, "gh search prs --repo o/r x");
+        let found = bash(&s, &review, &folder, "pr-watch read prs --search x");
         assert_eq!(found.code, 0, "{}", found.err);
         for command in [
             "gh search prs x --web",
@@ -239,11 +210,11 @@ mod guard_plain_reads {
     }
 
     #[test]
-    fn a_review_session_may_run_gh_search_code() {
+    fn a_review_session_may_read_code() {
         let (s, folder) = world();
         let review = limits("review", &folder, &[]);
 
-        let found = bash(&s, &review, &folder, "gh search code x --repo o/r");
+        let found = bash(&s, &review, &folder, "pr-watch read code o/r x");
         assert_eq!(found.code, 0, "{}", found.err);
         for command in [
             "gh search code x --web",
@@ -256,40 +227,13 @@ mod guard_plain_reads {
     }
 
     #[test]
-    fn a_review_session_may_read_releases_and_not_change_one() {
-        let (s, folder) = world();
-        let review = limits("review", &folder, &[]);
-
-        for command in [
-            "gh release list -R github.example.com/acme/orders --limit 6",
-            "gh release view v1 -R o/r",
-        ] {
-            let found = bash(&s, &review, &folder, command);
-            assert_eq!(found.code, 0, "{command}: {}", found.err);
-        }
-        for command in [
-            "gh release view v1 --web",
-            "gh release view v1 -w",
-            "gh release create v2",
-            "gh release edit v1",
-            "gh release delete v1",
-            "gh release delete-asset v1 a",
-            "gh release upload v1 a",
-            "gh release download v1",
-        ] {
-            let run = bash(&s, &review, &folder, command);
-            assert!(refused(&run), "{command}: {} {}", run.code, run.err);
-        }
-    }
-
-    #[test]
     fn a_build_session_may_search_prs_and_not_open_their_page() {
         let (s, folder) = world();
         let build = limits("build", &folder, &[]);
 
         for command in [
-            "gh search prs API-1 --owner o --json number,repository",
-            "gh search prs --repo o/r x",
+            "ticket-workflow read prs --search API-1",
+            "ticket-workflow read prs orders --state all",
         ] {
             let found = bash(&s, &build, &folder, command);
             assert_eq!(found.code, 0, "{command}: {}", found.err);
@@ -310,8 +254,8 @@ mod guard_plain_reads {
         let plan = limits("plan", &folder, &[]);
 
         for command in [
-            "gh search prs API-1 --owner o --json repository,number,title,state",
-            "gh search prs --repo o/r x",
+            "ticket-workflow read prs --search API-1",
+            "ticket-workflow read prs orders --state merged",
         ] {
             let found = bash(&s, &plan, &folder, command);
             assert_eq!(found.code, 0, "{command}: {}", found.err);
@@ -327,11 +271,11 @@ mod guard_plain_reads {
     }
 
     #[test]
-    fn a_build_session_may_run_gh_search_code() {
+    fn a_build_session_may_read_code() {
         let (s, folder) = world();
         let build = limits("build", &folder, &[]);
 
-        let found = bash(&s, &build, &folder, "gh search code x --repo o/r");
+        let found = bash(&s, &build, &folder, "ticket-workflow read code o/r x");
         assert_eq!(found.code, 0, "{}", found.err);
         for command in [
             "gh search code x --web",
@@ -434,7 +378,7 @@ mod github_reads {
     use serde_json::json;
     use testkit::Sandbox;
 
-    fn orders_sandbox(answers: serde_json::Value) -> Sandbox {
+    fn orders_sandbox(answers: &serde_json::Value) -> Sandbox {
         let s = Sandbox::new(PRW);
         s.config(r#"{"me": "me", "repos": [{"repo": "acme/orders", "name": "orders"}]}"#);
         s.world(&json!({"answers": answers}).to_string());
@@ -443,7 +387,7 @@ mod github_reads {
 
     #[test]
     fn read_repo_checks_runs_run_log_comments_and_prs_work_through_fake_github() {
-        let s = orders_sandbox(json!([
+        let s = orders_sandbox(&json!([
             {
                 "call": "POST graphql",
                 "has": ["isRequired(pullRequestNumber: 7)"],

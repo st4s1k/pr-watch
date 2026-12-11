@@ -1,5 +1,4 @@
 use crate::builds::{self, BuildCall};
-use crate::ghcall::GhCall;
 use crate::gitcall::GitCall;
 use crate::keptoff::KeptOff;
 use crate::pass::Pass;
@@ -31,10 +30,8 @@ impl BashCall<'_> {
             _ => String::new(),
         };
         format!(
-            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, `gh` reads \
-             ({}), grep, rg, find, ls, cat, pwd, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize or kustomize build (one flag: --load-restrictor LoadRestrictionsNone), rm of a file git tracks in a plan session, javap{}.",
+            "{program} is not one of this session's commands.{instead} Use `{}` with the words of your list, {git}, grep, rg, find, ls, cat, pwd, pgrep -fl, ps -o <fields> -p <pid>, bash -n, sed -n, kubectl kustomize or kustomize build (one flag: --load-restrictor LoadRestrictionsNone), rm of a file git tracks in a plan session, javap{}.",
             self.call.limits.kind.binary(),
-            spec.gh.join(", "),
             if spec.builds {
                 " and the repo's own build and test commands"
             } else {
@@ -96,7 +93,6 @@ impl BashCall<'_> {
         };
         match name {
             "git" => GitCall::of(call, args).check(),
-            "gh" => GhCall { args, limits }.check().map(|()| Pass::Plain),
             "pgrep" => reading("pgrep", args).pgrep().map(|()| Pass::Plain),
             "ps" => reading("ps", args).ps().map(|()| Pass::Plain),
             "sed" => {

@@ -169,7 +169,10 @@ impl<'a> Checks<'a> {
             (_, Err(why)) => (false, format!("{}: {check} not re-run: {why}", pr.shown())),
             (None, Ok(_)) => (
                 false,
-                format!("{}: {check} not re-run: gh not found", pr.shown()),
+                format!(
+                    "{}: {check} not re-run: GitHub is not available",
+                    pr.shown()
+                ),
             ),
         }
     }
@@ -252,7 +255,9 @@ impl<'a> Checks<'a> {
         let pr_key = key.parse::<PrKey>()?;
         let (repo, number) = (pr_key.repo(), pr_key.number());
         let git = parts.git.ok_or_else(|| usage("git is not installed"))?;
-        let branches = parts.branches.ok_or_else(|| usage("gh is not installed"))?;
+        let branches = parts
+            .branches
+            .ok_or_else(|| usage("GitHub is not configured"))?;
         let folder = Checkout::of(ctx.state_dir, git, branches).run(ctx, &pr_key)?;
         let (number, text) = (number.to_string(), Self::brief(&pr_key));
         let job = Job {

@@ -116,27 +116,9 @@ fn world_entries(world: &PathBuf) -> Vec<Value> {
         .and_then(|text| serde_json::from_str::<Value>(&text).ok())
         .and_then(|world| world["answers"].as_array().cloned())
         .unwrap_or_default()
-        .iter()
-        .filter_map(served)
+        .into_iter()
+        .filter(|entry| entry["call"].is_string())
         .collect()
-}
-
-fn served(entry: &Value) -> Option<Value> {
-    if entry["call"].is_string() {
-        return Some(entry.clone());
-    }
-    let args: Vec<&str> = entry["args"]
-        .as_array()?
-        .iter()
-        .filter_map(Value::as_str)
-        .collect();
-    (args == ["api", "graphql"] && entry["code"].is_null()).then(|| {
-        serde_json::json!({
-            "call": "POST graphql",
-            "has": entry["has"],
-            "body": entry["stdout"],
-        })
-    })
 }
 
 fn flatten(prefix: &str, value: &Value, out: &mut Vec<String>) {

@@ -71,7 +71,7 @@ fn auth_says_gh_is_not_logged_in() {
         "watcher": {"checking": false, "interval": 0},
     });
     let cover = Cover::of(&answer, now()).expect("auth cover");
-    assert_eq!(cover["line"], "gh is not logged in for github.example");
+    assert_eq!(cover["line"], "GitHub is not signed in for github.example");
     assert_eq!(cover["sub"], "press Check now · no cards read yet");
     assert_eq!(cover["retry"], true);
     assert_eq!(cover["spin"], false);

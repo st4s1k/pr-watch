@@ -100,16 +100,21 @@ impl<'a> PassWord<'a> {
             Pass::Resolve { repo, thread } => self
                 .words(&close)?
                 .resolve_own(&self.watched(repo)?, thread),
+            Pass::Reply {
+                repo,
+                pr,
+                thread,
+                file,
+            } => {
+                let repo = self.watched(repo)?;
+                let pr = PrKey::said(repo.name.as_str(), pr)?;
+                self.words(&close)?.reply(&repo, &pr, thread, file)
+            }
             Pass::OnPr { repo, pr, step } => {
                 let repo: Repo = self.watched(repo)?;
                 let pr = PrKey::said(repo.name.as_str(), pr)?;
-                let step = step?;
-                let id = if matches!(step, PassMove::Reply { .. }) {
-                    ""
-                } else {
-                    in_session()?
-                };
-                self.on_pr(ctx, &repo, &pr, step, id, &close)
+                let id = in_session()?;
+                self.on_pr(ctx, &repo, &pr, step?, id, &close)
             }
         }
     }
@@ -156,7 +161,6 @@ impl<'a> PassWord<'a> {
             PassMove::Edit { comment, file } => {
                 self.words(close)?.edit(ctx, repo, pr, id, comment, file)
             }
-            PassMove::Reply { thread, file } => self.words(close)?.reply(repo, pr, thread, file),
             PassMove::Release => self.words(close)?.release(ctx, repo, pr, id),
             PassMove::EndPass => self.end_pass(ctx, repo, pr, id, close),
             PassMove::Settle {

@@ -77,15 +77,15 @@ const LINE: &str = "query($thread: ID!) { node(id: $thread) { __typename ... on 
     comments(last: 50) { nodes { createdAt body author { login } } } } } }";
 const MINIMIZE: &str = "mutation($id: ID!) { minimizeComment(input: {subjectId: $id, classifier: OUTDATED}) { minimizedComment { isMinimized } } }";
 
-pub struct GhCli {
+pub struct GithubApi {
     api: Api,
 }
 
-impl GhCli {
-    pub fn find() -> Result<GhCli, Error> {
-        Ok(GhCli {
-            api: Api::new().map_err(Error::from_failed)?,
-        })
+impl GithubApi {
+    pub fn new() -> GithubApi {
+        GithubApi {
+            api: Api::new().unwrap_or_else(|why| panic!("GitHub client: {why:?}")),
+        }
     }
 
     fn pr<'a>(&'a self, repo: &'a Repo, number: PrNumber) -> GithubPr<'a> {
@@ -230,7 +230,13 @@ impl GhCli {
     }
 }
 
-impl GitHost for GhCli {
+impl Default for GithubApi {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl GitHost for GithubApi {
     fn commits(&self, repo: &Repo, number: PrNumber) -> Result<Vec<CommitAuthor>, Error> {
         self.pr(repo, number).commits()
     }
@@ -542,7 +548,8 @@ impl GitHost for GhCli {
                     name: one["name"].as_str().unwrap_or_default().to_string(),
                     status: one["status"].as_str().unwrap_or_default().to_string(),
                     conclusion: one["conclusion"].as_str().unwrap_or_default().to_string(),
-                    attempt: one["run_attempt"].as_u64().unwrap_or(1) as u32,
+                    attempt: u32::try_from(one["run_attempt"].as_u64().unwrap_or(1))
+                        .unwrap_or(u32::MAX),
                     head_sha: one["head_sha"].as_str().unwrap_or_default().to_string(),
                     base_sha: one["pull_requests"][0]["base"]["sha"]
                         .as_str()
@@ -578,7 +585,8 @@ impl GitHost for GhCli {
                     name: one["name"].as_str().unwrap_or_default().to_string(),
                     status: one["status"].as_str().unwrap_or_default().to_string(),
                     conclusion: one["conclusion"].as_str().unwrap_or_default().to_string(),
-                    attempt: one["run_attempt"].as_u64().unwrap_or(1) as u32,
+                    attempt: u32::try_from(one["run_attempt"].as_u64().unwrap_or(1))
+                        .unwrap_or(u32::MAX),
                 })
             })
             .collect())
@@ -1079,7 +1087,7 @@ impl GitHost for GhCli {
     }
 }
 
-impl ReleaseFeed for GhCli {
+impl ReleaseFeed for GithubApi {
     fn list(&self, host: &str, repo: &RepoSlug) -> Result<String, Error> {
         self.read_on(host, &ReleaseList::path(repo))
     }

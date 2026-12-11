@@ -115,7 +115,7 @@ fn github_that_cannot_be_reached_is_amber_and_a_login_that_is_gone_is_red() {
     let mut auth = quiet();
     auth["github"] = json!({"kind": "auth", "every": false, "repos": ["api", "web"], "detail": ""});
     let banner = &bar(&auth)["banner"];
-    assert_eq!(banner["text"], "gh not logged in for api, web");
+    assert_eq!(banner["text"], "GitHub is not signed in for api, web");
     assert_eq!(banner["tone"], "red");
 }
 

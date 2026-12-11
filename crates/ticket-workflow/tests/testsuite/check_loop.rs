@@ -226,7 +226,7 @@ fn manual_and_check_now() {
 
     quiet_for(1.0);
     assert_eq!(checks(&s), 0);
-    assert!(s.gh_calls().is_empty(), "{:?}", s.gh_calls());
+    assert!(s.github_seen().is_empty(), "{:?}", s.github_seen());
     let status = act(&server, "status")["status"]["watcher"].clone();
     assert_eq!(status["mode"], "manual");
     assert_eq!(status["power"], "on");
@@ -286,7 +286,7 @@ fn github_unreachable() {
     let s = Sandbox::new(PRW);
     s.config(&config(r#", "check_interval": 60"#));
     s.world(
-        &json!({"answers": [{"args": [], "stderr": "error connecting to api.github.com", "code": 1},
+        &json!({"answers": [
             {"call": "GET ", "drop": true},
             {"call": "POST ", "drop": true}]})
         .to_string(),
@@ -299,16 +299,10 @@ fn github_unreachable() {
             .count()
     };
     assert!(wait(|| paused(&s) == 1));
-    let gh_before = s.gh_calls().len();
     let seen_before = s.github_seen().len();
     quiet_for(1.5);
     assert_eq!(paused(&s), 1, "one line, not one per try");
     assert_eq!(checks(&s), 0);
-    assert_eq!(
-        s.gh_calls().len(),
-        gh_before,
-        "while paused no gh calls run"
-    );
     for call in s.github_seen().into_iter().skip(seen_before) {
         assert_eq!(
             call, "GET rate_limit",

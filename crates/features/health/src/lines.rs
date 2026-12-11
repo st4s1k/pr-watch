@@ -33,7 +33,7 @@ impl Line {
             "Config",
             crate::health::fix_of("config"),
         )];
-        if !problems.iter().any(|p| p.rule() == "gh") {
+        if !problems.iter().any(|p| p.rule() == "github") {
             let repos = settings.watched();
             let mut hosts: Vec<&str> = repos
                 .iter()

@@ -107,14 +107,9 @@ impl<'a> Check<'a> {
     }
 
     fn needed_for_hosts(&self, hosts: &[String]) -> Vec<Item> {
-        let mut found = vec![
-            Item::tool(self.programs, "git", "git", "", true),
-            Item::tool(self.programs, "gh", "GitHub CLI", " (gh)", true),
-        ];
-        if found[1].state == State::Ok {
-            for host in hosts {
-                found.push(Item::signed_in(self.account, host));
-            }
+        let mut found = vec![Item::tool(self.programs, "git", "git", "", true)];
+        for host in hosts {
+            found.push(Item::signed_in(self.account, host));
         }
         found
     }

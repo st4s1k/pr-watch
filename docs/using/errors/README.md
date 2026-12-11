@@ -27,7 +27,7 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
   report a PR Watch problem this way, with no question to anyone. A private review's report also reaches its story's
   session as one message, and no session above it.
 
-What goes there: a check that failed, GitHub down, `gh` logged in as someone else; an update, an update check or a
+What goes there: a check that failed, GitHub down, your token signed in as someone else; an update, an update check or a
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not
 start, was stopped at its time limit, or whose session died; a step a background session was refused, named by its
 pass (a review, a conflict pass or a failing-check pass); Claude Code not installed; a problem a session or you
@@ -47,7 +47,7 @@ An Error or a Critical one is also a macOS notification:
 - Once it has worked again for 10 minutes: **web watch works again**, or **Fixed: …**.
 - A warning or an info shows only here.
 - A critical error always notifies, also with **Notifications** off and in Manual. **Shut down** stops them all.
-- Errors with one cause at once (`gh` logged out fails every repo) are one notification.
+- Errors with one cause at once (a refused token fails every repo) are one notification.
 
 ## Health
 
@@ -57,7 +57,7 @@ the heading says what came of it: **Checked 15:12 · nothing changed**, or **1 c
 for a few seconds (a part changed when its colour did, or it came or went), or **Check failed** in red, the lines kept.
 
 - **Each repo**: it reads, or it is red.
-- **gh on each host**: logged in as you, or red; **cannot reach github.com** while the network is out.
+- **GitHub login on each host**: signed in as you, or red; **cannot reach github.com** while the network is out.
 - **Background reviews**, while on: whether one can start, and which one runs.
 - **State folder**: can it be written, also on a full disk.
 - **Config**: `config.json` checked as ⚙ Settings checks it.
@@ -70,7 +70,7 @@ The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu
 **Errors**, a button at the bottom of the left bar of `prw window`, opens the **Errors** panel. It reads `prw serve` (`/api/errors` and `/api/health`) as the panel opens, and again every 10 seconds.
 
 - The button's badge shows how many errors are open. Its colour is that of the worst one. It is red for an error or critical, and amber for a warning.
-- **Health** stands on top, one line for each part. **Check again** runs it now and asks `gh` again. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. `prw` says which parts changed. A failed check says why and keeps the lines.
+- **Health** stands on top, one line for each part. **Check again** runs it now and checks GitHub again. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. `prw` says which parts changed. A failed check says why and keeps the lines.
 - **Severity** and **Source** filter the list. **Acknowledge all** reads **Acknowledge shown** under a filter, and never takes the rows the filter hides.
 - Each open error shows how bad it is, where it is from, how often and when, its fix and its link. **Copy details**, **Acknowledge** and **Details** are on its row.
 - Acknowledged errors, and errors that work again, fold under **Resolved (N)**.

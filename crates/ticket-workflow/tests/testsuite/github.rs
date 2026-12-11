@@ -6,7 +6,7 @@ mod clone_protocol {
     use serde_json::json;
     use testkit::Sandbox;
 
-    fn origin_after_checkout(host: &str) -> (String, Vec<Vec<String>>) {
+    fn origin_after_checkout(host: &str) -> (String, Vec<String>) {
         let s = Sandbox::new(PRW);
         let config =
             json!({"me": "me", "repos": [{"repo": "acme/orders", "name": "orders", "host": host}]});
@@ -19,7 +19,7 @@ mod clone_protocol {
         assert_eq!(git(&s, &folder, &["rev-parse", "HEAD"]), remote.head);
         let clone = s.state().join("checkouts").join(".repos").join("orders");
         let origin = git(&s, &clone, &["config", "remote.origin.url"]);
-        (origin, s.gh_calls())
+        (origin, s.github_seen())
     }
 
     #[test]

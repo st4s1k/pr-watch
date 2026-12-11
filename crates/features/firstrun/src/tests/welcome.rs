@@ -32,11 +32,7 @@ fn item(key: &'static str, state: State, link: &'static str) -> Item {
 }
 
 fn ready() -> Vec<Item> {
-    vec![
-        item("git", State::Ok, ""),
-        item("gh", State::Ok, ""),
-        item("login", State::Ok, ""),
-    ]
+    vec![item("git", State::Ok, ""), item("login", State::Ok, "")]
 }
 
 fn missing(items: Vec<Item>, watched: usize, jira_wants_login: bool) -> Missing {
@@ -69,26 +65,6 @@ fn keys(missing: &Missing) -> Vec<String> {
 }
 
 #[test]
-fn a_world_with_no_github_cli_gives_its_row_and_a_waiting_sign_in() {
-    let items = vec![
-        item("git", State::Ok, ""),
-        item("gh", State::Missing, "https://cli.github.com"),
-    ];
-    let found = missing(items, 1, false);
-    let rows = rows(&found);
-    assert_eq!(keys(&found), ["gh", "login"]);
-    assert_eq!(rows[0]["title"], json!("GitHub CLI is not installed"));
-    assert_eq!(rows[0]["button"], json!("Install GitHub CLI"));
-    assert_eq!(rows[0]["link"], json!("https://cli.github.com"));
-    assert_eq!(rows[0]["after"], json!(""));
-    assert_eq!(rows[1]["button"], json!(""), "the sign-in waits: no button");
-    assert_eq!(
-        rows[1]["after"],
-        json!("After the GitHub CLI is installed.")
-    );
-}
-
-#[test]
 fn a_world_with_nothing_missing_gives_no_rows() {
     assert_eq!(rows(&missing(ready(), 2, false)), Vec::<Value>::new());
 }
@@ -115,7 +91,6 @@ fn a_jira_site_with_no_login_gives_the_jira_row() {
 fn a_computer_not_signed_in_gives_the_token_row_with_its_link() {
     let items = vec![
         item("git", State::Ok, ""),
-        item("gh", State::Ok, ""),
         item("login", State::Missing, ""),
     ];
     let found = missing(items, 1, false);
@@ -134,7 +109,6 @@ fn a_computer_not_signed_in_gives_the_token_row_with_its_link() {
 fn a_sign_in_that_failed_for_lack_of_a_network_gives_no_sign_in_row() {
     let items = vec![
         item("git", State::Ok, ""),
-        item("gh", State::Ok, ""),
         item("login", State::Missing, ""),
     ];
     let offline = Missing {
@@ -149,14 +123,14 @@ fn a_sign_in_that_failed_for_lack_of_a_network_gives_no_sign_in_row() {
 }
 
 #[test]
-fn the_rows_come_in_the_order_git_gh_sign_in_repo_jira() {
+fn the_rows_come_in_the_order_git_sign_in_repo_jira() {
     let items = vec![
         item("git", State::Missing, "https://git-scm.com"),
-        item("gh", State::Missing, "https://cli.github.com"),
+        item("login", State::Missing, ""),
     ];
     assert_eq!(
         keys(&missing(items, 0, true)),
-        ["git", "gh", "login", "repo", "jira"]
+        ["git", "login", "repo", "jira"]
     );
 }
 
@@ -188,7 +162,7 @@ fn needed_tools_found() -> MockPrograms {
     let mut programs = MockPrograms::new();
     programs
         .expect_find()
-        .withf(|name| name == "git" || name == "gh")
+        .withf(|name| name == "git")
         .returning(|name| Some(PathBuf::from(name)));
     programs.expect_version().returning(|_| "1.0".to_string());
     programs

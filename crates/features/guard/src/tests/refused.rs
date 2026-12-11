@@ -39,16 +39,17 @@ fn a_prw_read_form_it_does_not_take_is_info_with_nothing_to_add() {
 }
 
 #[test]
-fn a_refused_gh_pr_edit_is_info_with_nothing_to_add() {
+fn a_typed_gh_command_is_not_one_of_this_sessions_commands() {
     let (s, folder) = world();
     let fix = limits("fix", &folder, &[]);
 
-    let edit = bash(&s, &fix, &folder, "gh pr edit 196 --body-file body.md");
+    let edit = bash(&s, &fix, &folder, "gh pr view 12");
     assert!(refused(&edit), "{}", edit.err);
-    assert!(edit.err.contains("ticket-workflow pr-edit"), "{}", edit.err);
-    let hint = nothing_to_add(&s, "gh pr edit");
-    assert!(hint.contains("ticket-workflow pr-edit"), "{hint}");
-    assert_eq!(refusal_records(&s), 1);
+    assert!(
+        edit.err.contains("is not one of this session's commands"),
+        "{}",
+        edit.err
+    );
 }
 
 #[test]
@@ -108,7 +109,7 @@ fn a_step_refused_for_its_shell_form_is_info_and_a_step_no_list_has_a_warning() 
 }
 
 #[test]
-fn a_refused_curl_is_info_and_names_gh_api() {
+fn a_refused_curl_is_info_and_names_pr_watch_read_words() {
     let (s, folder) = world();
     for kind in ["plan", "review"] {
         let curl = bash(
@@ -118,10 +119,10 @@ fn a_refused_curl_is_info_and_names_gh_api() {
             "curl -s -m 15 https://example.com/api/v1/query",
         );
         assert!(refused(&curl), "{kind}: {}", curl.err);
-        assert!(curl.err.contains("gh api"), "{kind}: {}", curl.err);
+        assert!(curl.err.contains("read words"), "{kind}: {}", curl.err);
     }
     let hint = nothing_to_add(&s, "curl -s");
-    assert!(hint.contains("gh api"), "{hint}");
+    assert!(hint.contains("read words"), "{hint}");
     assert_eq!(refusal_records(&s), 2);
 }
 
@@ -449,7 +450,7 @@ fn a_search_of_every_ticket_note_is_info_and_names_the_own_ticket_folder() {
 }
 
 #[test]
-fn a_read_of_a_watched_repos_clone_names_gh_api_and_is_info() {
+fn a_read_of_a_watched_repos_clone_names_read_code_and_is_info() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);
 
@@ -460,9 +461,14 @@ fn a_read_of_a_watched_repos_clone_names_gh_api_and_is_info() {
         "ls /x/Workspace/team-repo-auth/.github/workflows",
     );
     assert!(refused(&ls), "{}", ls.err);
-    let api = "gh api repos/acme/team-repo-auth/contents/<path>";
-    assert!(ls.err.contains(api), "{}", ls.err);
-    assert!(ls.err.contains("gh search code"), "{}", ls.err);
+    let show = "ticket-workflow read code acme/team-repo-auth show <path>";
+    assert!(ls.err.contains(show), "{}", ls.err);
+    assert!(
+        ls.err
+            .contains("ticket-workflow read code acme/team-repo-auth <pattern>"),
+        "{}",
+        ls.err
+    );
     let hint = nothing_to_add(&s, "team-repo-auth");
     assert!(hint.contains("kept off on purpose"), "{hint}");
     assert!(!hint.contains("has a prw command"), "{hint}");
@@ -482,7 +488,7 @@ fn a_refused_cd_is_info_and_names_the_full_path_and_git_c() {
 }
 
 #[test]
-fn a_refused_file_shellcheck_hash_object_or_repo_clone_is_info_and_names_what_to_use() {
+fn a_refused_file_shellcheck_or_hash_object_is_info_and_names_what_to_use() {
     let (s, folder) = world();
     for (kind, command, step, instead) in [
         ("plan", "file a.txt", "file a.txt", "file stays off"),
@@ -498,19 +504,13 @@ fn a_refused_file_shellcheck_hash_object_or_repo_clone_is_info_and_names_what_to
             "git hash-object",
             "git hash-object stays off",
         ),
-        (
-            "build",
-            "gh repo clone o/r x",
-            "gh repo clone",
-            "gh repo clone stays off",
-        ),
     ] {
         let run = bash(&s, &limits(kind, &folder, &[]), &folder, command);
         assert!(refused(&run), "{command}: {}", run.err);
         assert!(run.err.contains(instead), "{command}: {}", run.err);
         nothing_to_add(&s, step);
     }
-    assert_eq!(refusal_records(&s), 4);
+    assert_eq!(refusal_records(&s), 3);
 }
 
 #[test]

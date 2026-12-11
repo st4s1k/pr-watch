@@ -311,7 +311,7 @@ login item and Quit.
 - **Settings › Shortcuts** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
   default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
-- The **Welcome** window opens at start while PR Watch lacks git, the GitHub CLI, GitHub's sign-in, a watched
+- The **Welcome** window opens at start while PR Watch lacks git, GitHub's sign-in, a watched
   repo or a Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
 - **Status** in the top bar counts open errors, stuck sessions, and Jira not answering, and a click opens them. **Load** beside it shows the Mac's load and cores, and opens the load panel.

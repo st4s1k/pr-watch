@@ -141,7 +141,7 @@ fn gh_that_does_not_post_as_you_posts_nothing() {
         let refused = replace(&mut world, "conflict", account.as_ref(), &writes).unwrap_err();
         assert_eq!(
             refused.line,
-            "not posted: gh does not post as you on this host"
+            "not posted: GitHub token does not post as you on this host"
         );
     }
 }

@@ -30,7 +30,7 @@ impl Refusal {
 
     pub fn hint(&self) -> &'static str {
         match self.step {
-            "download" => "Nothing was changed. Check the network and the gh login, then press Update again; an automatic update tries again in 30 min.",
+            "download" => "Nothing was changed. Check the network and your GitHub token, then press Update again; an automatic update tries again in 30 min.",
             "check" => "Nothing was changed. The release's build may still be replacing its files: press Update again later; an automatic update tries again in 30 min. If it stays, say so on the release page.",
             "copy" => "Nothing was changed. Check the free disk space and that you can change the folder of the app, then press Update again.",
             _ => "Nothing was changed: this app is as it was. Check that you can change the app's folder, then press Update again.",

@@ -140,7 +140,7 @@ impl<'a> RepoPick<'a> {
     fn holds(branches: &dyn GitHost, repo: &Repo, name: &str) -> Result<bool, Error> {
         branches
             .code_holds(repo, name)
-            .map_err(|_| Error::Refused(format!("gh search code failed in {}", repo.name)))
+            .map_err(|_| Error::Refused(format!("GitHub code search failed in {}", repo.name)))
     }
 
     pub fn by_code(branches: Option<&dyn GitHost>, watched: &[Repo], text: &str) -> Option<String> {

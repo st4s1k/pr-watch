@@ -1,14 +1,8 @@
 use prw_install::check::{Check, Item, State};
 use serde_json::{json, Value};
 
-const WORDS: [(&str, &str, &str, &str); 6] = [
+const WORDS: [(&str, &str, &str, &str); 5] = [
     ("git", "git is not installed", "Install git", ""),
-    (
-        "gh",
-        "GitHub CLI is not installed",
-        "Install GitHub CLI",
-        "",
-    ),
     ("login", "GitHub: not signed in", "Sign in to GitHub", ""),
     (
         "claude",
@@ -29,7 +23,7 @@ const WORDS: [(&str, &str, &str, &str); 6] = [
         "Optional: some reviews run extra checks in it.",
     ),
 ];
-const NEEDED: [&str; 3] = ["git", "gh", "login"];
+const NEEDED: [&str; 2] = ["git", "login"];
 
 pub(crate) fn words(key: &str) -> (&'static str, &'static str, &'static str) {
     WORDS
@@ -62,15 +56,6 @@ impl Before {
             .iter()
             .filter(|item| NEEDED.contains(&item.key) && item.state == State::Missing)
             .collect();
-        let waiting = Item {
-            key: "login",
-            state: State::Missing,
-            text: String::new(),
-            fix: None,
-            host: None,
-        };
-        let waits = blockers.iter().any(|item| item.key == "gh")
-            && !blockers.iter().any(|item| item.key == "login");
         let optional: Vec<&Item> = items
             .iter()
             .filter(|item| {
@@ -81,13 +66,12 @@ impl Before {
             .iter()
             .filter(|item| {
                 item.state == State::Ok
-                    && ["git", "gh", "login", "docker", "claude", "agy"].contains(&item.key)
+                    && ["git", "login", "docker", "claude", "agy"].contains(&item.key)
             })
             .collect();
         let names: Vec<&str> = ready
             .iter()
             .map(|item| match item.key {
-                "gh" => "GitHub CLI",
                 "login" => "GitHub sign-in",
                 "docker" => "Docker",
                 "claude" => "Claude Code",
@@ -104,7 +88,6 @@ impl Before {
             "blocked": !blockers.is_empty(), "stop": stop,
             "host": host,
             "rows": blockers.iter().map(|item| Self::row(item, ""))
-                .chain(waits.then(|| Self::row(&waiting, "After the GitHub CLI is installed.")))
                 .chain(optional.iter().map(|item| Self::row(item, "")))
                 .collect::<Vec<_>>(),
             "ready_title": format!("Ready: {}", names.join(", ")),

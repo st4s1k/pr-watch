@@ -56,8 +56,8 @@ fn node(number: u32, author: &str, title: &str, extra: &Value) -> Value {
     crate::common::ghworld::whole_node(node)
 }
 
-fn answer(args: &[&str], has: &[&str], stdout: &str) -> Value {
-    json!({"args": args, "has": has, "stdout": stdout})
+fn answer(_args: &[&str], has: &[&str], stdout: &str) -> Value {
+    json!({"call": "POST graphql", "has": has, "body": stdout})
 }
 
 fn world(s: &Sandbox) {
@@ -231,11 +231,11 @@ fn prw_serve_gives_the_cards() {
     );
     assert_eq!(auth["prs"][0]["url"], "https://github.com/acme/auth/pull/9");
 
-    let calls = s.gh_calls().len();
+    let calls = s.github_seen().len();
     let summary = get("/api/summary").json();
     reads(&summary, "summary");
     assert_eq!(summary["yourTurn"], 0);
-    assert_eq!(s.gh_calls().len(), calls, "the cards never call GitHub");
+    assert_eq!(s.github_seen().len(), calls, "the cards never call GitHub");
 
     let map = get("/api/map?repo=orders&number=167").json();
     reads(&map, "map");
@@ -656,19 +656,6 @@ mod ground_and_door {
             "7 days is kept"
         );
 
-        sandbox.world(r#"{"answers": [{"args": ["pr", "list"], "stdout": "[]\n"}]}"#);
-        let gh = sandbox.gh(&["pr", "list", "--json", "number"]);
-        assert_eq!((gh.code, gh.out.as_str()), (0, "[]\n"));
-        assert_eq!(sandbox.gh(&["issue", "list"]).code, 1);
-        assert_eq!(
-            sandbox.gh_calls(),
-            [
-                ["pr", "list", "--json", "number"]
-                    .map(String::from)
-                    .to_vec(),
-                vec!["issue".to_string(), "list".to_string()]
-            ]
-        );
         let played = sandbox.claude("prw version\nhook version --json -- {}\n");
         assert_eq!(played.code, 0);
         assert_eq!(
@@ -1103,7 +1090,6 @@ mod status_reviews {
         check(&w, T1);
         w.s.world(
             &json!({"answers": [
-                {"args": [], "stderr": "error connecting to api.github.com", "code": 1},
                 {"call": "", "drop": true}
             ]})
             .to_string(),

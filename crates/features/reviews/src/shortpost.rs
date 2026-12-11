@@ -58,7 +58,7 @@ impl<'a> ShortPost<'a> {
     ) -> Result<String, Failure> {
         let Some(writes) = self.posts_as_you(repo) else {
             return Err(refused(
-                "not posted: gh does not post as you on this host".to_string(),
+                "not posted: GitHub token does not post as you on this host".to_string(),
             ));
         };
         let key = pr.to_string();

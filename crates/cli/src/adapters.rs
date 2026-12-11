@@ -1,7 +1,7 @@
 use std::sync::{Arc, OnceLock};
 
 use prw_adapters::gitcli::GitCli;
-use prw_adapters::github::GhCli;
+use prw_adapters::github::GithubApi;
 use prw_adapters::jira::RestBoard;
 use prw_adapters::notify::HostNotifier;
 use prw_adapters::programs::HostPrograms;
@@ -17,18 +17,15 @@ use prw_core::releasefeed::ReleaseFeed;
 use prw_core::sessions::Sessions;
 use prw_core::systemclock::SystemClock;
 use prw_core::ticketboard::TicketBoard;
-use prw_core::{GitError, HostError};
+use prw_core::GitError;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
-type GhFinder = Box<dyn Fn() -> Result<GhCli, HostError> + Send + Sync>;
 type GitFinder = Box<dyn Fn() -> Result<GitCli, GitError> + Send + Sync>;
 
 pub struct Adapters {
     state_dir: StateDir,
-    github: OnceLock<Arc<GhCli>>,
-    find_gh: GhFinder,
-    github_why: String,
+    github: Arc<GithubApi>,
     git: OnceLock<GitCli>,
     find_git: GitFinder,
     git_why: String,
@@ -42,19 +39,17 @@ pub struct Adapters {
 
 impl Adapters {
     pub fn new(state_dir: &StateDir) -> Adapters {
-        Self::with_finders(state_dir, Box::new(GhCli::find), Box::new(GitCli::find))
+        Self::with_finders(state_dir, Box::new(GitCli::find))
     }
 
     pub fn init_notices() {
         prw_errors::Report::notices_through(Arc::new(HostNotifier));
     }
 
-    fn with_finders(state_dir: &StateDir, find_gh: GhFinder, find_git: GitFinder) -> Adapters {
+    fn with_finders(state_dir: &StateDir, find_git: GitFinder) -> Adapters {
         Adapters {
             state_dir: state_dir.clone(),
-            github: OnceLock::new(),
-            find_gh,
-            github_why: HostError::NoProgram.to_string(),
+            github: Arc::new(GithubApi::new()),
             git: OnceLock::new(),
             find_git,
             git_why: GitError::NoGit.to_string(),
@@ -64,16 +59,6 @@ impl Adapters {
             notifier: Arc::new(HostNotifier),
             clock: Arc::new(SystemClock),
             board: RestBoard::new(state_dir),
-        }
-    }
-
-    fn github(&self) -> Result<&Arc<GhCli>, &str> {
-        if let Some(gh) = self.github.get() {
-            return Ok(gh);
-        }
-        match (self.find_gh)() {
-            Ok(gh) => Ok(self.github.get_or_init(|| Arc::new(gh))),
-            Err(_) => Err(&self.github_why),
         }
     }
 
@@ -100,15 +85,15 @@ impl Adapters {
     }
 
     pub fn host(&self) -> Option<&dyn GitHost> {
-        self.github().ok().map(|gh| &**gh as &dyn GitHost)
+        Some(&*self.github as &dyn GitHost)
     }
 
     pub fn host_or(&self) -> Result<&dyn GitHost, &str> {
-        self.github().map(|gh| &**gh as &dyn GitHost)
+        Ok(&*self.github as &dyn GitHost)
     }
 
     pub fn feed(&self) -> Option<&dyn ReleaseFeed> {
-        self.github().ok().map(|gh| &**gh as &dyn ReleaseFeed)
+        Some(&*self.github as &dyn ReleaseFeed)
     }
 
     pub fn sessions(&self) -> &dyn Sessions {
@@ -140,9 +125,7 @@ impl Adapters {
     }
 
     pub fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
-        self.github()
-            .ok()
-            .map(|gh| Arc::clone(gh) as Arc<dyn GitHost>)
+        Some(Arc::clone(&self.github) as Arc<dyn GitHost>)
     }
 
     pub fn git_tracks(folder: &std::path::Path, name: &str) -> bool {

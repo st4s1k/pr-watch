@@ -96,7 +96,7 @@ fn with_no_gh_the_press_says_its_line_and_keeps_the_offer() {
     assert_eq!(code, 502);
     assert_eq!(
         said["message"],
-        "GitHub did not take the approval: gh is not installed: PR Watch reads GitHub through it"
+        "GitHub did not take the approval: GitHub is not configured"
     );
     assert_eq!(
         Claim::offered(&w.conn, KEY).unwrap().as_deref(),

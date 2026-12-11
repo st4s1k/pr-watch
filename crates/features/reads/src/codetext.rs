@@ -67,10 +67,7 @@ impl CodeText<'_> {
         self.git
             .save(&clone, &rev, path, Path::new(file))
             .map_err(|why| usage(said(why)))?;
-        Ok(format!(
-            "gh -R {}\n{file}: saved {path}\n",
-            self.repo.gh_arg()
-        ))
+        Ok(format!("{}\n{file}: saved {path}\n", self.repo.gh_arg()))
     }
 
     pub(crate) fn log(&self, path: Option<&str>) -> Result<String, Failure> {
@@ -78,7 +75,7 @@ impl CodeText<'_> {
         let clone = self.main_clone()?;
         self.git
             .log(&clone, "origin/main", COMMITS, path)
-            .map(|out| format!("gh -R {}\n{out}\n", self.repo.gh_arg()))
+            .map(|out| format!("{}\n{out}\n", self.repo.gh_arg()))
             .map_err(|why| usage(said(why)))
     }
 
@@ -179,7 +176,7 @@ impl CodeText<'_> {
         if shown.is_empty() {
             shown.push_str("no match\n");
         }
-        Ok(format!("gh -R {}\n{shown}", self.repo.gh_arg()))
+        Ok(format!("{}\n{shown}", self.repo.gh_arg()))
     }
 }
 

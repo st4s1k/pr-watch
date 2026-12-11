@@ -27,7 +27,7 @@ fn the_tickets_errors_keep_their_words() {
     );
     assert_eq!(
         said(Error::from(prw_core::HostError::NoProgram)),
-        "gh is not installed: PR Watch reads GitHub through it"
+        "GitHub is not configured"
     );
     assert_eq!(
         said(Error::from(prw_types::failure::refused("kept"))),
@@ -47,7 +47,7 @@ fn the_tickets_errors_keep_their_words() {
         said(Error::from(FirstPrError::TryAgain(
             prw_core::HostError::NoProgram
         ))),
-        "gh is not installed: PR Watch reads GitHub through it: say the word again"
+        "GitHub is not configured: say the word again"
     );
     assert_eq!(
         said(Error::from(

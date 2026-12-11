@@ -82,11 +82,11 @@ fn the_log_and_a_search_start_with_the_repos_full_name() {
 
     assert_eq!(
         world.read(|code| code.log(None)),
-        Ok("gh -R acme/ledger\nabc 2026-01-01 me one\n".into())
+        Ok("acme/ledger\nabc 2026-01-01 me one\n".into())
     );
     assert_eq!(
         world.read(|code| code.code("no-such-text|one", None)),
-        Ok("gh -R acme/ledger\na.txt:1:one\n".into())
+        Ok("acme/ledger\na.txt:1:one\n".into())
     );
 }
 
@@ -101,7 +101,7 @@ fn a_code_search_under_a_path_passes_the_path_to_git() {
 
     assert_eq!(
         world.read(|code| code.code("one", Some("src"))),
-        Ok("gh -R acme/ledger\nsrc/a.rs:1:one\n".into())
+        Ok("acme/ledger\nsrc/a.rs:1:one\n".into())
     );
 }
 
@@ -115,7 +115,7 @@ fn on_an_enterprise_host_the_full_name_starts_with_the_host() {
         .returning(|_, _, _, _| Ok("abc 2026-01-01 me one".into()));
 
     let log = world.read(|code| code.log(None)).expect("the log");
-    assert!(log.starts_with("gh -R ghe.test/acme/ledger\n"), "{log}");
+    assert!(log.starts_with("ghe.test/acme/ledger\n"), "{log}");
 }
 
 #[test]
@@ -128,7 +128,7 @@ fn a_search_that_finds_nothing_says_no_match() {
 
     assert_eq!(
         world.read(|code| code.pr_grep("190", "nothing", None)),
-        Ok("gh -R acme/ledger\nno match\n".into())
+        Ok("acme/ledger\nno match\n".into())
     );
 }
 
@@ -175,7 +175,7 @@ fn a_pass_searches_at_its_locked_head_after_the_pr_moves() {
 
     assert_eq!(
         world.read(|code| code.pr_grep("190", "x", Some("aaaa111"))),
-        Ok("gh -R acme/ledger\nb.txt:3:x\n".into())
+        Ok("acme/ledger\nb.txt:3:x\n".into())
     );
 }
 
@@ -249,7 +249,7 @@ fn a_prs_picture_is_saved_from_the_prs_head_into_the_named_file() {
 
     assert_eq!(
         world.read(|code| code.save("190", "docs/a.png", "/pad/a.png", None)),
-        Ok("gh -R acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
+        Ok("acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
     );
 }
 
@@ -287,6 +287,6 @@ fn a_pass_saves_a_picture_from_its_locked_head() {
 
     assert_eq!(
         world.read(|code| code.save("190", "docs/a.png", "/pad/a.png", Some("aaaa111"))),
-        Ok("gh -R acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
+        Ok("acme/ledger\n/pad/a.png: saved docs/a.png\n".into())
     );
 }

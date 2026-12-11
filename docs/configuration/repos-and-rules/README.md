@@ -9,7 +9,7 @@ Open Settings with the gear in the top bar and pick **Repos & rules**.
 
 ### Repos
 
-The repos whose PRs you review. Add one by searching yours or typing `owner/name`; PR Watch checks that `gh` can read
+The repos whose PRs you review. Add one by searching yours or typing `owner/name`; PR Watch checks that your token can read
 it. A search that finds nothing says so. Type `owner/name` in full and press **Add**. Each row has:
 
 - **Auto review**: Claude reviews its PRs by itself. Off: that repo only notifies, also with automatic review on,

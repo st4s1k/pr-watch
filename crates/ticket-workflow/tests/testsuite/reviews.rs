@@ -3748,7 +3748,7 @@ mod reviews_private {
                 run.err
             );
         }
-        let said = refused(&session(&w, &["review", "status", "orders", "171"]));
+        let said = refused(&session(&w, &["review", "status", "other-repo", "171"]));
         assert!(said.contains("is not a repo prw watches"), "{said}");
     }
 

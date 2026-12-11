@@ -783,6 +783,6 @@ fn take_with_check_now_skips_every_spacing_but_keeps_other_rules() {
     assert_eq!(w.take_as(2, true), vec!["c"]);
     assert_eq!(w.take_as(3, true), Vec::<String>::new());
     w.records.push(record("d", json!({})));
-    w.health = Some(json!({"green": false, "at": "2026-10-06T20:03:00Z"}));
+    w.health = Some(json!({"green": false, "at": "2026-10-06T21:03:00"}));
     assert_eq!(w.take_as(3, true), Vec::<String>::new());
 }

@@ -32,3 +32,44 @@ fn the_day_chart_grows_with_the_day() {
         top.get()
     );
 }
+
+#[test]
+fn day_view_and_week_chart_follow_the_charts_timezone() {
+    use egui_kittest::kittest::Queryable;
+    use jiff::tz::TimeZone;
+    use serde_json::json;
+
+    let tokyo = TimeZone::get("Asia/Tokyo").expect("tokyo");
+    let u = Usage {
+        series: Ok(Some(crate::reader::series::WeekSeries {
+            start: "2026-10-25T22:00:00+00:00".into(),
+            points: vec![[0.0, 0.0], [10.0, 12.0]],
+            builds: vec![[0.0, 0.0], [10.0, 4.0]],
+            prwatch: vec![[0.0, 0.0], [10.0, 2.0]],
+            ..Default::default()
+        })),
+        ..Usage::default()
+    };
+    let chart = crate::chart::Chart::of(&json!({}), &u, &tokyo);
+    let u = Usage { chart, ..u };
+    let mut b = Board::new(json!({ "usage": u }));
+    b.picks.insert("chart".into(), "Day".into());
+    let day = b.read["usage"]["chart"]["days"][0].clone();
+    assert_eq!(
+        crate::weekchart::WeekChart::day_name(&u, &day),
+        "Mon 26 Oct"
+    );
+
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(egui::vec2(900.0, 600.0))
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| {
+            let usage = crate::read::usage(&b.read);
+            DayView::day(ui, &mut b, &usage);
+        });
+    h.run_ok();
+    assert!(
+        h.query_by_label("Mon 26 Oct, 07:00 to 07:00").is_some(),
+        "DayView did not use chart timezone"
+    );
+}

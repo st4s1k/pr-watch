@@ -39,7 +39,7 @@ impl Chart {
             .as_ref()
             .and_then(|_| week_path_with(u, None).and_then(|z| z.out));
         let zig = path.map_or(Value::Null, |z| json!(z.path));
-        json!({ "room": room, "steps": steps, "days": days, "out": out,
+        json!({ "zone": tz.iana_name(), "room": room, "steps": steps, "days": days, "out": out,
             "out_base": out_base, "zig": zig, "week_line": week_line_path(u, tz),
             "week_room": week_room(u, tz).map(|(y, words)| json!({ "y": y, "words": words })),
             "limits": Limits::limits(u, &room, lift.as_ref(), tz) })

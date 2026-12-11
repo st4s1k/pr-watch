@@ -372,6 +372,28 @@ fn on_agy_a_refused_search_web_call_logs_as_info() {
 }
 
 #[test]
+fn on_agy_a_refused_update_steps_call_logs_as_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+    let call = json!({
+        "cwd": folder,
+        "conversationId": "conv-1",
+        "toolCall": {"name": "update_steps", "args": {"steps": []}}
+    });
+
+    let step = agy_hook(&s, &review, &call);
+    assert!(refused(&step), "{}", step.err);
+    assert!(
+        step.err
+            .contains("PR Watch's sessions do not use update_steps"),
+        "{}",
+        step.err
+    );
+    let hint = nothing_to_add(&s, "update_steps");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}
+
+#[test]
 fn a_refused_python3_script_run_is_info_and_names_the_allowed_forms() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);

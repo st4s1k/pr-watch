@@ -895,7 +895,7 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
 The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/my-prs`) at start, after **Check now**, and every 10 seconds.
 
 - The header shows the count, the state summary, and *"private reviews"*, with a **Refresh My PRs** button at the right.
-- Each PR is one row with its mark, title, `#N ↗`, repo, line count, draft tag, age, state word, and *"needs your call"* badge. Point at a row to read its fact.
+- Each PR is one row with its mark, title, `<repo> #N ↗`, line count, draft tag, age, state word, and *"needs your call"* badge. Under 560 px, the state and number link move to line 2. Point at a row to read its fact.
 - Click a row to open its card in the **Detail** pane.
 - A story and every ticket fold at a title line; *"No ticket"* PRs stay flat. It shows the PR count and who acts first, such as *"You: 2 findings"*, with *"You:"* in amber when a PR needs you. A PR with a finding that holds it back needs you. One whose findings are all already there does not, and its line says so. A long title is cut with "…" to keep these and the ticket link readable. A story lists its own PRs, then a line for each subtask, such as *"API-8 ↗ · Settle its bets"*, with its PRs under it.
 - The window keeps what is open, so a fold stays as you left it, also after a restart. A ticket with one PR has a story head, like any other ticket.

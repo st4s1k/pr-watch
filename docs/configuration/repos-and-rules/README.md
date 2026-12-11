@@ -21,7 +21,7 @@ it. A search that finds nothing says so. Type `owner/name` in full and press **A
   - **Local folder**: only if you want its background reviews to run in your own clone. Nothing is written in it.
     Empty: a copy pr-watch keeps in its state folder.
   - **Auto-rebase check**: a command Auto-rebase runs in the rebased branch before it pushes (`make test`); if it
-    fails, nothing is pushed. Empty: none. Set only on the Mac, never from the phone.
+    fails, nothing is pushed. Empty: none.
   - **Environments**: one a line, `name | GitOps repo | file | pattern`, where the merged PRs of that repo are deployed.
     The pattern is a regular expression with exactly one capture: the deployed tag or commit in that file. PR Watch
     reads each file on GitHub at every check, while a merged PR of yours of that repo is on the page, and compares
@@ -60,7 +60,7 @@ Key `reference_repos`, default `[]`.
 ### Team presets
 
 A team's repos with their switches, and optionally its hours, check interval, Jira team, groups and rules: a quick
-start for someone new on a team. It comes right after Repos. **Team presets** lists the presets you added, each with
+start for someone new on a team. It comes right after Reference repos. **Team presets** lists the presets you added, each with
 **Use**, **Edit**, **Duplicate** and **Delete**, plus **New preset** and **New from your config**. PR Watch ships no
 preset. **Use** saves at once. **Undo last save** puts it back.
 

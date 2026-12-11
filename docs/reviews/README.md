@@ -402,8 +402,8 @@ A session you open follows no monitor: trouble shows in Errors and Health.
   note or the record. What it should have warned about is raised as itself when it is a real merge risk: a thread on
   the code line that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize
   override stops working on deploy"). Your own PRs: their private review still reads it against the code.
-- **A merge order holds nothing.** When a PR must merge only after another ticket is deployed, the review writes
-  one line in the triage note, "Merge after ABC-12.", and runs `pr-watch merge-after <repo> <pr> ABC-12`. The card shows
+- **A merge order holds nothing.** When a PR must merge only after another ticket is deployed or another PR merges, the review writes
+  one line in the triage note, "Merge after ABC-12.", and runs `pr-watch merge-after <repo> <pr> <KEY|repo#N>`. It accepts a Jira key or a PR key (`repo#N`). The card shows
   it in amber with the ticket's Jira status. It is no finding and no ask: the merge question decides the verdict.
 - **An ask on the title holds nothing.** On others' PRs it is said in the triage note (its first line "One ask on
   the title.") and the review record, never held with a change request: with nothing else open the pass approves
@@ -517,7 +517,8 @@ rules on its repo and its author, set in ⚙ Settings → Repos & rules:
   away, and the PR gets its own review.
 - **Approve again**: a review whose findings stand never puts back your approval its lock dropped. `end-pass
   --verdict request` writes that commit in the PR's mark (`dropped`), and the card says so and offers Approve again
-  at that commit. A later pass at the same commit with no verdict, or with findings again, keeps it.
+  at that commit. A later pass at the same commit with no verdict, or with findings again, keeps it. A clean re-review
+  on the same commit restores the dropped approval automatically.
 - **Already there**: a finding whose defect is on main without the PR (`"existing": true`) is tagged so on the card and
   starts its comment with "Already there: ". It holds no approval and no Ready to merge; `end-pass --verdict request` is
   refused when every open finding of yours is one. A defect the PR makes reachable or worse is not one, even on a line

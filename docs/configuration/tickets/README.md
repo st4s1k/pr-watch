@@ -74,12 +74,12 @@ Watch's (a PR you opened by hand) is moved as before, from its merged PR.
 PR Watch also logs the time worked on each subtask, by itself: a session's work, minus every stretch of over 15
 minutes with no turn, goes on its subtask when the session ends and before the move to Pending, which Jira refuses
 for a subtask with no time. A fix session splits its time over the tickets of the PRs it pushed. A story gets none.
-`prw jira worklog <KEY> <time>` logs time by hand, for a correction.
+`ticket-workflow jira worklog <KEY> <time>` logs time by hand, for a correction.
 
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`, `hand`; how `auto` or `ask`). A ticket whose plan has a You step not ticked takes the
 `hand` row (default Pending) at its merge in place of `merge` or `story`, then shows as your own task. Once the
 ticket is at that status, `actions.log` says `<KEY>: left in Pending, a part by hand is left: <what>`. A plan with no
-Agent step, or a session that hands a ticket back with `prw yield`, makes the same move. Once you press **Done** on
+Agent step, or a session that hands a ticket back with `ticket-workflow yield`, makes the same move. Once you press **Done** on
 its steps, the ticket takes its `merge` row (a subtask) or its `story` row (a lone ticket) in place of `hand`.
 
 A ticket whose plan says `By hand:` first goes to **Local work**, after Finishing. PR Watch starts a Local work session

@@ -11,22 +11,22 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
  GitHub (one or more hosts)
         │  GitHub's API with your token, check_interval seconds after the last check (Manual: on Check now)
         ▼
- watcher  (`prw serve`: checks by itself, no LaunchAgent)
+ watcher  (in-process in the app: checks by itself, no LaunchAgent)
    ├── notifications ─────────── macOS (a click opens the PR)
    ├── logs/<name>.log · pr-watch.db ─ state folder (errors, health and main's CI in pr-watch.db)
    ├── background reviews ─────── Claude Code or Antigravity in prw's own host (no tmux), one per queue by default, up to 8 at once (automatic review on)
    └── update check ──────────── this repo's releases (git fetch; the app: GitHub's release list), every 6 h;
                                  a quick look at the release list every 5 min
         ▲
- window     (the app's own native window; `prw serve` answers only /api on 127.0.0.1, token-protected;
+ window     (the app's own native window; reads the watcher in-process with no local HTTP server;
              the menu bar shows what needs you)
 ```
 
-- **The watcher** is `prw serve`. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
-  to GitHub's API with your token for reads and writes. For fetches, pushes and clones, git signs in through PR Watch (`prw git-credential`), leaving your `~/.gitconfig` unchanged. A plain REST read (a PR's reviews, the
+- **The watcher** runs in-process inside the desktop app. It checks by itself; there is no LaunchAgent (the old one is removed). It talks
+  to GitHub's API with your token for reads and writes. For fetches, pushes and clones, git signs in through PR Watch (`ticket-workflow git-credential`), leaving your `~/.gitconfig` unchanged. A plain REST read (a PR's reviews, the
   repo, main's head) asks with the ETag of its last answer: unchanged, GitHub answers a tiny 304, not counted against
   your API limit, and the kept answer is used. GraphQL reads have no ETag and go in full.
-- **The window** is native. It reads `prw serve`, which answers only `/api` on 127.0.0.1, protected by a token.
+- **The window** is native. One desktop app process runs the window and watcher in-process with no local HTTP server.
 - **The app** is a small native Mac app: the window, with the menu-bar icon and its panel.
 
 ## Where things live

@@ -30,20 +30,19 @@ cargo test --doc                       # doctests (nextest runs none)
 
 The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architecture.md) is the map.
 
-- **`crates/adapters`** touches the outside world (files, git, GitHub's API, Claude, the state folder), and the database is in
+- **`crates/adapters`** touches the outside world (files, git, GitHub's HTTPS API with your token and no `gh`, Claude, the state folder), and the database is in
   `crates/store`; each feature is a crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
   calls; `crates/host` is the session host.
-- **The window** is drawn by `crates/window` (`prw window`) on the shared toolkit `crates/ui`: the theme, the parts, the
-  tables and the UI kit pane that shows every part in each state. It reads state through `prw serve`'s `/api/...`
-  addresses and draws no page; there is no web page and no web UI kit any more.
+- **The window** is drawn by `crates/window` on the shared toolkit `crates/ui`: the theme, the parts, the
+  tables and the UI kit pane that shows every part in each state. The single app process (`pr-watch-app`) reads `prw-backend` in-process with no `prw serve` and draws no page; there is no web page and no web UI kit any more.
 - **The window's profile** ([window-profile.md](window-profile.md)) says how long each screen takes to draw a frame and where
   the time goes. A dev build (`--features dev`) opens puffin's frames with F12. A test holds each screen to its limit.
 
 ## Building the app
 
-`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. The app's program is `prw`
-itself, the egui window, started with no word as `prw window --app`; it is built with cargo, with the session host: no cargo
-stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `prw`, the session host,
+`bin/build-app.sh` builds the app and the DMG into `dist/` and prints the SHA-256. The app's program is `pr-watch-app`,
+the egui window and in-process backend; it is built with cargo, with the session host: no cargo
+stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `pr-watch-app`, `pr-watch`, `ticket-workflow`, the session host,
 `skills-prw/` and a few data files; no script and no Python and no web page.
 
 Each release gets its DMG twice over:

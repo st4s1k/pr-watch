@@ -52,7 +52,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | PR | Behind main | app | 25 min |
 | PR | Conflicts with main | conflict session | 200 min |
 | PR | Check failing | check session | 1 h |
-| PR | Draft | you | waits: you mark it ready |
+| PR | Draft | you (your own draft) or PR Watch (a ticket's draft) | waits: you mark your draft ready; PR Watch reviews a ticket's draft privately and marks it ready once nothing is left |
 | PR | Not reviewed | you · you moved it here · never reminds | none |
 | PR | Reworking | build session | 1 h |
 | PR | Chat | you and build session | 12 h |
@@ -92,5 +92,5 @@ A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. 
 - When two parts disagree about who owns the next step of a PR, you get one error in Errors, with the source `state machine`. It clears when the parts agree.
 - A line reads `<time> [refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
 - The tables are `pr`, `item`, `step`, `question`, `pass` and `session`; each logs its moves the same way.
-- Every state that is not an end says its limit, and a table that leaves one out fails its own check. A limit is minutes, with what happens then (a move the app sends, a park or a Late line). A reminder, after the hours of Settings › Tickets › Remind after; or a wait, with its reason (Draft: you mark it ready; Not reviewed: you moved it here). A limit that reads the key again names the move it ends in, and the table fails its check when the app cannot send it. Health lists a wait for you (Your call, Staged, Merge refused) once it passes 24 awake hours. The session states Starting and Idle have minutes: Idle 30 min (`limits`, in minutes). `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
+- Every state that is not an end says its limit, and a table that leaves one out fails its own check. A limit is minutes, with what happens then (a move the app sends, a park or a Late line). A reminder, after the hours of Settings › Tickets › Remind after; or a wait, with its reason (Draft: you mark your own draft ready; Not reviewed: you moved it here). A limit that reads the key again names the move it ends in, and the table fails its check when the app cannot send it. Health lists a wait for you (Your call, Staged, Merge refused) once it passes 24 awake hours. The session states Starting and Idle have minutes: Idle 30 min (`limits`, in minutes). `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
 - `prw tables --json` prints every table with its limits and next steps, and the log's path.

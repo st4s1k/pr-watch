@@ -3,8 +3,7 @@
 The usual problems and their fix. Back to the [README](../../README.md).
 
 **Welcome or Health says you are not signed in.**
-Press **Sign in…** on the row to open its Settings tab and start the sign-in there. The terminal command appears
-right below it if you prefer a shell.
+Open Settings → GitHub (or press the row's button), paste a token in the **Token** field and press **Save**. For Jira, open Settings → Jira or run `ticket-workflow jira login`.
 
 **"GitHub is signed in as X, not Y".**
 A repo in `config.json` sets `me` to another login. Update that repo's `me` or save a token for that account in Settings → GitHub.

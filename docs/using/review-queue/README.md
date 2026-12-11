@@ -75,7 +75,7 @@ counts as its busy worker, and the queued row says which session it waits for.
 
 ## In the new window
 
-**Review queue** on the right bar of `prw window`, or **View › Show Review queue**, opens the **Review queue** panel. It is open on **PR reviews** at first. It reads `prw serve` (`/api/queue`) as it comes on screen, with each My PRs read, and on **Refresh Review queue**, the round arrow. A read that failed says why in amber and keeps the last rows.
+**Review queue** on the right bar, or **View › Show Review queue**, opens the **Review queue** panel. It is open on **PR reviews** at first. One app process reads Review queue in-process as it comes on screen, with each My PRs read, and on **Refresh Review queue**, the round arrow. A read that failed says why in amber and keeps the last rows.
 
 - **PR reviews** stands first, then **My PRs**. Each has a line with its workers ("2 workers · 1 busy"). The hover says what a worker is. Under it come the reviews that run, then the PRs that wait, in the order they start. A queue with no row says "Nothing queued".
 - A row has its mark in one column. That is the place, a spinner while the review runs, or two amber bars while a Pause holds it. Beside it stand the PR, why it waits, and the grey "Next:" lines of its later jobs.

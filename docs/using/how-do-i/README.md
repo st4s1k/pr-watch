@@ -43,7 +43,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   its plan is ready, on its card there. [More](../README.md#what-you-see-first)
 - **Get the findings into your session**: turn on **Auto-fix** in Settings › **Automation**, then the card's **Auto-fix**.
   [More](../my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)
-- **Ask the review about its findings**: your session runs `prw reply <repo> <pr> <id> "<text>"`, and
+- **Ask the review about its findings**: your session runs `ticket-workflow reply <repo> <pr> <id> "<text>"`, and
   the answer comes back to it. [More](../my-prs/README.md#your-session-and-the-review-a-thread-under-each-finding)
 - **Hold the reviews of your own PRs**: turn off **Private review** in Settings › **Automation**. **Review now** still runs one.
   [More](../my-prs/README.md#the-private-review)
@@ -75,5 +75,5 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
   **Activity** is its own button there. [More](../logs/README.md)
 - **See every session it started, and any rogue one**: open **Sessions**, a button at the bottom of the left bar. A rogue one is red, with
   **End it**. [More](../activity/README.md#sessions)
-- **Report a PR Watch problem from any session**: run `prw report "<what went wrong>"`. It adds one
+- **Report a PR Watch problem from any session**: run `ticket-workflow report "<what went wrong>"` (or `pr-watch report "<what went wrong>"` in review sessions). It adds one
   Error, announced once. [More](../errors/README.md)

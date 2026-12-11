@@ -44,7 +44,7 @@ On puts them in `~/.claude/skills` as your copy. Your edits stay, and an update 
 takes them out of `~/.claude/skills` and keeps your copy with its edits.
 
 PR Watch's own sessions load them too, so keep this on while it reviews, fixes or builds for you
-([Reviews](../reviews/README.md)). In a terminal: `prw install --skills`.
+([Reviews](../reviews/README.md)). In a terminal: `ticket-workflow install --skills`.
 
 ### Show waiting PRs when you start Claude
 

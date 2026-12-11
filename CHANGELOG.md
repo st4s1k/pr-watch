@@ -17,23 +17,9 @@ no line, or a file whose first heading differs from its line.
 - **Changed** PR Watch reads missing ticket sprints from Jira once, in batches of 100, and keeps them.
 - **Changed** A PR with no ticket or sprint lands in the sprint that covers its merge day.
 
-### Faster ticket reads without stalling database writes
-
-- **Fixed** Opening or refreshing My tickets no longer blocks other database writes while waiting on Jira.
-  Jira requests now run before taking the database writer, so check rounds do not stall behind them.
-
-### Claude usage line in the bottom status bar
-
-- **Added** In the developer edition, the bottom status bar shows your Claude usage line (`fable`, `week`, and time left). It appears only when the Claude subscription is in use and the plan's usage read is on.
-- **Added** The time-left tail turns red when pace is tight, matching the Usage section's rule. Hovering shows the reset time, and pressing the line opens Usage.
-- **Added** When space is short, the line drops `fable` first and then the time-left tail, keeping failure words whole.
-
-### Fixed Windows Clippy warnings in store and adapters
-
-- **Fixed** Nothing changes for you, only a Windows build check. `prw-store` and `prw-adapters` now pass Windows Clippy without warnings.
-
 ## 2026-12
 
+- [v1.418.0](changelog/v1.418.0.md) · 2026-12-12 · Faster ticket reads without stalling database writes; Claude usage line in the bottom status bar; Fixed Windows Clippy warnings in store and adapters
 - [v1.417.0](changelog/v1.417.0.md) · 2026-12-11 · Only show data and controls for the active AI provider; Bundled app finds its skills; Relaunching after auto-update on macOS starts the new app; Right sidebar can expand past 45% of the window; Tickets waiting on others no longer restart their ended session; Stale short comments already gone on GitHub no longer warn; A queue step no longer counts usage and login checks; Fix sessions read the shared rules and review sessions read prw-tests; Removed unused dependencies from `prw-app`; Conflict passes handle force-pushes and missing conflict files; Background sessions allow more safe forms and quiet expected refusals
 - [v1.416.0](changelog/v1.416.0.md) · 2026-12-11 · PR Watch no longer needs the GitHub CLI; Faster session-hold checks during Act on each PR; Status counts exclude info guard refusals; Sidebar badges and status pills have more breathing room; A push from the dev chat authenticates with GitHub and never waits on a prompt; Sending `/exit` or `/clear` in the chat box stops or clears the chat; Live panel slices include update status; Antigravity nudges no longer hit a foreign language server; Git credential calls work from `pr-watch` and `pr-watch-app`
 - [v1.415.1](changelog/v1.415.1.md) · 2026-12-11 · Open-source release on public GitHub

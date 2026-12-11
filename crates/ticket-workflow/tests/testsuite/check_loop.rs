@@ -853,8 +853,13 @@ mod refs {
         let s = Sandbox::new(PRW);
         let remote = common::gitworld::remote(&s);
         s.config(&refs_config(&remote.teammate));
+        let repo = std::fs::canonicalize(&remote.teammate).unwrap();
         let trace = s.home().join("git-trace.log");
-        let script = format!("#!/bin/sh\necho \"start $1\" >> {t}\nsleep 0.2\n/usr/bin/git \"$@\"\ncode=$?\necho \"end $1\" >> {t}\nexit $code\n", t = trace.display());
+        let script = format!(
+            "#!/bin/sh\nif [ \"$(pwd -P)\" = \"{repo}\" ]; then\n  cmd=\"\"\n  skip=0\n  for arg in \"$@\"; do\n    if [ \"$skip\" = 1 ]; then skip=0; continue; fi\n    if [ \"$arg\" = \"-c\" ] || [ \"$arg\" = \"-C\" ]; then skip=1; continue; fi\n    cmd=\"$arg\"\n    break\n  done\n  echo \"start $cmd\" >> \"{t}\"\n  sleep 0.2\n  /usr/bin/git \"$@\"\n  code=$?\n  echo \"end $cmd\" >> \"{t}\"\n  exit $code\nfi\nexec /usr/bin/git \"$@\"\n",
+            repo = repo.display(),
+            t = trace.display()
+        );
         let wrapper = s.bin().join("git");
         std::fs::write(&wrapper, script).unwrap();
         std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();

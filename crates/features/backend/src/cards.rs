@@ -310,11 +310,14 @@ impl CardRoutes {
         runtime: Option<&AppRuntime>,
     ) -> Result<(Db, Value), Read> {
         let conn = prw_store::store::Store::open_read(&state_dir.db())?;
-        let mut answer = match runtime {
-            Some(rt) => Self::state_on(rt, &conn)?,
-            None => Self::read_state_parts(state_dir, &conn, registry, parts, None, None, &|_| {})?,
+        let answer = if let Some(rt) = runtime {
+            Self::state_on(rt, &conn)?
+        } else {
+            let mut answer =
+                Self::read_state_parts(state_dir, &conn, registry, parts, None, None, &|_| {})?;
+            Self::attach_update(state_dir, parts, &mut answer);
+            answer
         };
-        Self::attach_update(state_dir, parts, &mut answer);
         Ok((conn, answer))
     }
 
@@ -335,7 +338,7 @@ impl CardRoutes {
                 prw_store::keep::Keep::on(w).serve_put("providers_seen", &owned)
             });
         };
-        Self::read_state_parts(
+        let mut answer = Self::read_state_parts(
             &runtime.state_dir,
             conn,
             &runtime.registry,
@@ -343,7 +346,9 @@ impl CardRoutes {
             Some(&runtime.watcher),
             Some(&runtime.last),
             &save_seen,
-        )
+        )?;
+        Self::attach_update(&runtime.state_dir, &*runtime.parts, &mut answer);
+        Ok(answer)
     }
 
     fn attach_update(state_dir: &StateDir, parts: &dyn BackendParts, answer: &mut Value) {

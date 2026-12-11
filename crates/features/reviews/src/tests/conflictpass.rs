@@ -63,6 +63,7 @@ fn reads_the_merge(git: &mut MockGit, files: &[&str]) {
 
 fn merges_with_main(git: &mut MockGit, files: &[&str]) {
     let files: Vec<String> = files.iter().map(|name| (*name).to_string()).collect();
+    git.expect_has_commit().returning(|_, _| true);
     git.expect_merge_base()
         .with(
             mockall::predicate::always(),
@@ -224,6 +225,7 @@ fn a_stacked_pr_names_its_parent_branch_as_the_base_it_compared() {
     branches.expect_base_merged().returning(|_, _| Ok(false));
     let mut git = MockGit::new();
     git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_has_commit().returning(|_, _| true);
     let parent = "refs/remotes/origin/feature/API-6189";
     git.expect_merge_base()
         .with(
@@ -252,5 +254,80 @@ fn a_stacked_pr_names_its_parent_branch_as_the_base_it_compared() {
     assert!(
         out.contains("(git diff b0b0b0b..feature/API-6189)"),
         "{out}"
+    );
+}
+
+#[test]
+fn a_force_pushed_head_falls_back_to_the_fetched_branch_tip() {
+    let mut w = World::new("conflict-force-pushed");
+    in_conflict(&w, true);
+    let mut git = MockGit::new();
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_has_commit().returning(|_, _| false);
+    git.expect_resolve()
+        .with(
+            mockall::predicate::always(),
+            eq("refs/remotes/origin/feature"),
+        )
+        .returning(|_, _| "f404ffffffffffff".parse().ok());
+    git.expect_resolve()
+        .with(mockall::predicate::always(), eq("refs/remotes/origin/main"))
+        .returning(|_, _| "a0a0a0a0a0a0a0a0".parse().ok());
+    git.expect_merge_base()
+        .with(
+            mockall::predicate::always(),
+            eq("refs/remotes/origin/main"),
+            eq("f404ffffffffffff"),
+        )
+        .returning(|_, _, _| Ok("b0b0b0b0b0b0b0".parse().unwrap()));
+    git.expect_merge_tree()
+        .with(
+            mockall::predicate::always(),
+            eq("refs/remotes/origin/main"),
+            eq("f404ffffffffffff"),
+        )
+        .returning(|_, _, _| Ok(("t1".into(), vec!["a.txt".to_string()])));
+    git.expect_path_diff()
+        .withf(|_, _, new: &str, _| new == "f404ffffffffffff")
+        .returning(|_, _, _, _| Ok("+rebased line\n".into()));
+    git.expect_path_diff()
+        .withf(|_, _, new: &str, _| new == "refs/remotes/origin/main")
+        .returning(|_, _, _, _| Ok("+main's line\n".into()));
+    git.expect_show().returning(|_, _, _| {
+        Ok("<<<<<<< main\nmain's line\n=======\nrebased line\n>>>>>>> pr\n".into())
+    });
+    let out = start(&mut w, &git).unwrap();
+    assert!(
+        out.starts_with("PR 301 of acme/orders: head f404ffffffff, main a0a0a0a0a0a0,"),
+        "{out}"
+    );
+    assert!(out.contains("(git diff b0b0b0b..f404fff)"), "{out}");
+    assert_eq!(
+        keep::Keep::on(&w.conn)
+            .note_get("conflict-files", KEY)
+            .unwrap()
+            .as_deref(),
+        Some("a.txt")
+    );
+}
+
+#[test]
+fn a_missing_head_with_no_fetched_branch_refuses() {
+    let mut w = World::new("conflict-missing-branch");
+    in_conflict(&w, true);
+    let mut git = MockGit::new();
+    git.expect_fetch().returning(|_, _| Ok(()));
+    git.expect_has_commit().returning(|_, _| false);
+    git.expect_resolve()
+        .with(
+            mockall::predicate::always(),
+            eq("refs/remotes/origin/feature"),
+        )
+        .returning(|_, _| None);
+    let failed = start(&mut w, &git).unwrap_err();
+    assert!(
+        failed.line.contains("refs/remotes/origin/feature"),
+        "{}",
+        failed.line
     );
 }

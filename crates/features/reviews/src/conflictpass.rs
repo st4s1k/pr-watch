@@ -97,6 +97,24 @@ impl<'a> ConflictPass<'a> {
         })
     }
 
+    fn head(
+        &self,
+        clone: &std::path::Path,
+        picture: &Picture,
+    ) -> Result<prw_types::CommitSha, Failure> {
+        if let Some(sha) = picture
+            .head
+            .as_ref()
+            .filter(|sha| self.git.has_commit(clone, sha))
+        {
+            return Ok(sha.clone());
+        }
+        let remote = format!("refs/remotes/origin/{}", picture.branch);
+        self.git
+            .resolve(clone, &remote)
+            .ok_or_else(|| refused(format!("cannot resolve {remote}")))
+    }
+
     pub fn start(
         &self,
         ctx: &mut Ctx,
@@ -121,7 +139,8 @@ impl<'a> ConflictPass<'a> {
             .clone_fetch(repo, &[&onto, &picture.branch])
             .map_err(refused)?;
         let main = format!("refs/remotes/origin/{onto}");
-        let head = picture.head_str();
+        let head_sha = self.head(&clone, &picture)?;
+        let head = head_sha.as_str();
         let base = git
             .merge_base(&clone, &main, head)
             .map_err(|why| refused(said(why)))?;
@@ -161,7 +180,7 @@ impl<'a> ConflictPass<'a> {
             let hunk = Self::hunks(&merged);
             let _ = writeln!(out, "=== {name}\n--- the PR's change (git diff {}..{})\n{}\n--- {onto}'s change since the PR's base (git diff {}..{onto})\n{}\n--- the merge's conflict hunks (line numbers of the merged file)\n{}\n",
             base.short(),
-            &head[..head.len().min(7)],
+            head_sha.short(),
             Self::or_none(Self::cut(&theirs)),
             base.short(),
             Self::or_none(Self::cut(&ours)),

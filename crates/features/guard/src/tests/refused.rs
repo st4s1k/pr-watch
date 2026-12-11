@@ -405,6 +405,22 @@ fn a_refused_python3_script_run_is_info_and_names_the_allowed_forms() {
 }
 
 #[test]
+fn a_refused_python3_in_a_review_session_logs_as_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    for (command, needle) in [
+        ("python3 -c 'print(\"ok\")'", "python3 -c"),
+        ("python3 -m pytest", "python3 -m pytest"),
+    ] {
+        let run = bash(&s, &review, &folder, command);
+        assert!(refused(&run), "{command}: {}", run.err);
+        let hint = nothing_to_add(&s, needle);
+        assert!(hint.contains("kept off on purpose"), "{command}: {hint}");
+    }
+}
+
+#[test]
 fn a_refused_docker_ps_in_a_build_session_is_info_with_the_same_line() {
     let (s, folder) = world();
     let build = limits("build", &folder, &[]);

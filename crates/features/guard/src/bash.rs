@@ -108,11 +108,12 @@ impl BashCall<'_> {
                 reading("sed", files).check().map(|()| Pass::Plain)
             }
             "docker" if limits.spec.builds => build.docker().map(|()| Pass::Plain),
-            "python3"
-                if (limits.spec.builds || limits.kind == Kind::Plan)
-                    && !builds::starts_build(name, args) =>
-            {
-                build.cloudbeaver().map(|()| Pass::Plain)
+            "python3" if !(limits.spec.builds && builds::starts_build(name, args)) => {
+                if limits.spec.builds || limits.kind == Kind::Plan {
+                    build.cloudbeaver().map(|()| Pass::Plain)
+                } else {
+                    Err(Error::KeptOff(self.not_yours(name)))
+                }
             }
             "rm" if limits.spec.builds => build.rm().map(|()| Pass::Plain),
             "rm" if limits.kind == Kind::Plan => build.plan_rm().map(|()| Pass::Plain),

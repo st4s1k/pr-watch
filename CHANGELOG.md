@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Antigravity nudges no longer hit a foreign language server
+
+- **Fixed** Nudging a live Antigravity session now sends the message to its own host instead of an inherited `ANTIGRAVITY_LS_ADDRESS`.
+- **Fixed** Starting the app from an Antigravity shell now clears inherited `ANTIGRAVITY_*` environment variables.
+
 ### Git credential calls work from `pr-watch` and `pr-watch-app`
 
 - **Fixed** Git fetch, trial merges, and review reads now get tokens from `pr-watch-app` and `pr-watch`. Previously both programs rejected `git-credential` calls with an error.

@@ -143,6 +143,7 @@ impl Runner {
     }
 
     fn open(state_dir: &StateDir, relaunched: Option<window::Window>) -> Reply {
+        prw_core::session::env::clear_marks();
         Store::set_process_role(Role::App);
         let Some(lock) = AppLock::acquire(state_dir, relaunched.is_some())? else {
             if relaunched != Some(window::Window::Hidden) {

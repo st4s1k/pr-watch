@@ -40,7 +40,10 @@ impl Ended<'_> {
     pub fn of(&self, conn: &Db, key: &str) -> Option<Record> {
         let ticket = Ticket::of(conn, key);
         ticket.step().filter(|step| SESSION_STEPS.contains(step))?;
-        if !ticket.sessions(conn).is_empty() || Question::asked(conn, key).is_some() {
+        if !ticket.sessions(conn).is_empty()
+            || Question::asked(conn, key).is_some()
+            || Question::open_for_others(conn, key)
+        {
             return None;
         }
         ticket

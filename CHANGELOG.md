@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Relaunching after auto-update on macOS starts the new app
+
+- **Fixed** After an automatic update on macOS, PR Watch now starts the updated app reliably.
+  The relaunch command passes `-n` to `open` so macOS starts a new instance while the old one exits.
+
 ### Right sidebar can expand past 45% of the window
 
 - **Fixed** You can now widen the right sidebar past 45% of the window. It expands up to leaving room for the middle pane and any open left panel.

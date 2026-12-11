@@ -9,6 +9,12 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Git credential calls work from `pr-watch` and `pr-watch-app`
+
+- **Fixed** Git fetch, trial merges, and review reads now get tokens from `pr-watch-app` and `pr-watch`. Previously both programs rejected `git-credential` calls with an error.
+
 ## 2026-12
 
 - [v1.415.1](changelog/v1.415.1.md) · 2026-12-11 · Open-source release on public GitHub

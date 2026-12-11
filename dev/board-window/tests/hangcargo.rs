@@ -171,3 +171,20 @@ fn a_fix_session_stays_open_across_skipped_source_and_fallback_notices_until_its
         assert_eq!(r.usual, u.check, "{notice}");
     }
 }
+
+#[test]
+fn pushes_to_linux_ci_is_check_and_not_stuck_at_25_min() {
+    let lines: Vec<String> = [
+        "2026-11-04 04:14  216f2fa parses",
+        "2026-11-04 04:14  216f2fa pushes to Linux CI (ci/check/216f2fa)",
+    ]
+    .iter()
+    .map(std::string::ToString::to_string)
+    .collect();
+    let u = hang::usuals(&lines, &lines);
+    let r = hang::ship_stage(&lines, at("04:10"), &u).unwrap();
+    assert_eq!(r.step, Step::Check);
+    assert_eq!(r.usual, 15.0);
+    assert!(!hang::stuck(at("04:39"), r.since, None, r.usual, &[]));
+    assert!(hang::stuck(at("05:00"), r.since, None, r.usual, &[]));
+}

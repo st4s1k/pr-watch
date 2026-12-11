@@ -163,8 +163,10 @@ impl PrHold {
                 let work = prw_tickets::ticket::Ticket::of(ctx.conn, ticket.as_str());
                 if work.takes(ctx.reg, prw_tickets::event::StepEvent::Stop, Who::You) {
                     let _ = work.move_as(
-                        (ctx.conn, ctx.reg),
-                        (prw_tickets::event::StepEvent::Stop, Who::You),
+                        ctx.conn,
+                        ctx.reg,
+                        prw_tickets::event::StepEvent::Stop,
+                        Who::You,
                         None,
                         ctx.now,
                     );

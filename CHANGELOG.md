@@ -9,6 +9,12 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Clear the shape guard's strays in tickets
+
+- **Changed** Nothing changes for you, only internal code. The tickets crate now clears all four shape guard strays in `code_shape.json` (0 left).
+
 ## 2026-12
 
 - [v1.415.1](changelog/v1.415.1.md) · 2026-12-11 · Open-source release on public GitHub

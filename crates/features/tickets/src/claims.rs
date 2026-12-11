@@ -202,7 +202,7 @@ impl Claims<'_> {
                 None => format!("you claimed {key}"),
             };
             if let Ok(Moved::Moved { .. }) =
-                ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
+                ticket.advance(conn, reg, StepEvent::Claimed, &why, BY, now)
             {
                 for session in ticket.sessions(conn) {
                     let _ = prw_sessions::end::End::of(state_dir, sessions, programs, self.jira)
@@ -421,7 +421,7 @@ impl GiveBack<'_> {
                         format!("you gave {key} back")
                     };
                     if let Ok(Moved::Moved { .. }) =
-                        ticket.advance((conn, reg), (StepEvent::PrOpened, &why), by, now)
+                        ticket.advance(conn, reg, StepEvent::PrOpened, &why, by, now)
                     {
                         kept_prs.push(format!("#{}", pr.number));
                     }
@@ -432,7 +432,7 @@ impl GiveBack<'_> {
             }
             let why = format!("you let {key} go");
             if let Ok(Moved::Moved { .. }) =
-                ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), by, now)
+                ticket.advance(conn, reg, StepEvent::BackOnIt, &why, by, now)
             {
                 let _ = TicketRun {
                     state_dir,

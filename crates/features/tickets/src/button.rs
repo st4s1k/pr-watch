@@ -18,6 +18,16 @@ pub struct Button<'a> {
     pub key: &'a str,
 }
 
+pub struct Offer<'a> {
+    pub state_dir: &'a StateDir,
+    pub row: &'a Value,
+    pub step: Option<&'a str>,
+    pub prs: &'a [Pr],
+    pub head: bool,
+    pub nested: bool,
+    pub by_itself: bool,
+}
+
 impl Button<'_> {
     pub(crate) fn labeled(label: &str) -> Value {
         json!({"label": label, "act": "start", "primary": false})
@@ -61,18 +71,17 @@ impl Button<'_> {
         json!({"label": "Claim", "act": "unclaim", "primary": false, "title": hover})
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn of(
-        &self,
-        state_dir: &StateDir,
-        row: &Value,
-        step: Option<&str>,
-        prs: &[Pr],
-        head: bool,
-        nested: bool,
-        by_itself: bool,
-    ) -> Value {
+    pub fn of(&self, offer: &Offer<'_>) -> Value {
         let Self { conn, key } = *self;
+        let Offer {
+            state_dir,
+            row,
+            step,
+            prs,
+            head,
+            nested,
+            by_itself,
+        } = *offer;
         if row["mine"] != true || read::done(row) {
             return Value::Null;
         }

@@ -126,7 +126,7 @@ fn set_step(conn: &mut Db, reg: &Registry, key: &str, events: &[StepEvent]) {
             Who::Session("t")
         };
         Ticket::of(conn, key)
-            .advance((conn, reg), (*event, "test"), who, NOW)
+            .advance(conn, reg, *event, "test", who, NOW)
             .unwrap();
     }
 }

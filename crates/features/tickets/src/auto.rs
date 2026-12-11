@@ -217,8 +217,10 @@ impl Auto<'_> {
             let built = Steps::builds(run.state_dir, conn, key)
                 .and_then(|()| {
                     ticket.advance(
-                        (conn, reg),
-                        (StepEvent::BuildIt, "Build by itself"),
+                        conn,
+                        reg,
+                        StepEvent::BuildIt,
+                        "Build by itself",
                         Who::App,
                         now,
                     )

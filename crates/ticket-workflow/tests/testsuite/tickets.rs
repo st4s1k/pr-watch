@@ -5335,12 +5335,7 @@ mod ticket_type {
         assert_eq!((fresh.id(), fresh.version()), ("", 0));
         assert_eq!(fresh.step_word(), None);
 
-        let moved = fresh.advance(
-            (&mut conn, &reg),
-            (StepEvent::Read, "started"),
-            Who::You,
-            100,
-        );
+        let moved = fresh.advance(&mut conn, &reg, StepEvent::Read, "started", Who::You, 100);
         assert!(moved.is_ok(), "{moved:?}");
         let ticket = Ticket::of(&conn, "ABC-1");
         assert!(ticket.has_step());
@@ -5366,12 +5361,7 @@ mod ticket_type {
         let mut reg = Registry::default();
         prw_tickets::register(&mut reg);
         Ticket::of(&conn, "ABC-1")
-            .advance(
-                (&mut conn, &reg),
-                (StepEvent::Read, "started"),
-                Who::You,
-                100,
-            )
+            .advance(&mut conn, &reg, StepEvent::Read, "started", Who::You, 100)
             .unwrap();
 
         let ticket = Ticket::of(&conn, "ABC-1");
@@ -5387,7 +5377,7 @@ mod ticket_type {
             Err(prw_tickets::Error::Stale)
         ));
 
-        let pressed = ticket.press((&mut conn, &reg), StepEvent::Plan, &json!(7), 101);
+        let pressed = ticket.press(&mut conn, &reg, StepEvent::Plan, &json!(7), 101);
         assert!(matches!(pressed, Err(prw_tickets::Error::Stale)));
         assert_eq!(Ticket::of(&conn, "ABC-1").id(), "read", "nothing moved");
     }

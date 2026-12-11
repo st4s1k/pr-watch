@@ -174,15 +174,15 @@ mod own_task {
                 conn,
                 key: "ABC-101",
             }
-            .of(
-                &StateDir::new("/nowhere"),
-                &row,
-                Some("not_yours"),
-                &[],
-                false,
-                false,
-                false,
-            )
+            .of(&crate::button::Offer {
+                state_dir: &StateDir::new("/nowhere"),
+                row: &row,
+                step: Some("not_yours"),
+                prs: &[],
+                head: false,
+                nested: false,
+                by_itself: false,
+            })
         };
         assert_eq!(button(&own), serde_json::Value::Null);
         let plain = kept_as(Holder::Terminal);

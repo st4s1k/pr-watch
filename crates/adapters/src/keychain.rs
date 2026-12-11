@@ -1,10 +1,12 @@
 #[cfg(target_os = "macos")]
 use std::fmt::Write;
+#[cfg(target_os = "macos")]
 use std::time::Duration;
 
 use prw_core::process::Failed;
 
 const SERVICE: &str = "pr-watch-github";
+#[cfg(target_os = "macos")]
 const LIMIT: Duration = Duration::from_secs(15);
 
 pub struct Keychain;

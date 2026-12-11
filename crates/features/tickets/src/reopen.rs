@@ -79,7 +79,7 @@ impl Reopen<'_> {
         if !Self::delivered(conn, &ticket) {
             return Err(Error::Refused(Self::not_done(&ticket, key)));
         }
-        ticket.advance((conn, reg), (StepEvent::Reopened, why), who, now)?;
+        ticket.advance(conn, reg, StepEvent::Reopened, why, who, now)?;
         self.restart(conn)
     }
 

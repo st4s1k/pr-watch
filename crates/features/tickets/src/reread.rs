@@ -67,7 +67,7 @@ impl Reread<'_> {
             let mut looking = false;
             if let Some(event) = found.to {
                 let why = format!("read again at its limit: {}", found.words);
-                match ticket.advance((conn, reg), (event, &why), Who::Check, now) {
+                match ticket.advance(conn, reg, event, &why, Who::Check, now) {
                     Ok(Moved::Moved { to, .. }) => {
                         let _ = write!(line, ", moved to {to}");
                     }

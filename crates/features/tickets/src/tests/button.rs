@@ -8,15 +8,15 @@ fn button(step: &str, by_itself: bool) -> Value {
         conn: &conn,
         key: "ABC-1",
     }
-    .of(
-        &StateDir::new("/nowhere"),
-        &row,
-        Some(step),
-        &[],
-        false,
-        false,
+    .of(&Offer {
+        state_dir: &StateDir::new("/nowhere"),
+        row: &row,
+        step: Some(step),
+        prs: &[],
+        head: false,
+        nested: false,
         by_itself,
-    )
+    })
 }
 
 #[test]
@@ -55,15 +55,15 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         conn: &conn,
         key: "ABC-1",
     }
-    .of(
-        &StateDir::new("/nowhere"),
-        &row,
-        Some("not_yours"),
-        &[],
-        false,
-        false,
-        false,
-    );
+    .of(&Offer {
+        state_dir: &StateDir::new("/nowhere"),
+        row: &row,
+        step: Some("not_yours"),
+        prs: &[],
+        head: false,
+        nested: false,
+        by_itself: false,
+    });
     assert_eq!(offered["label"], "Claim");
     assert_eq!(offered["act"], "unclaim");
 
@@ -79,14 +79,14 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         conn: &conn,
         key: "ABC-1",
     }
-    .of(
-        &StateDir::new("/nowhere"),
-        &row,
-        Some("not_yours"),
-        &[],
-        false,
-        false,
-        false,
-    );
+    .of(&Offer {
+        state_dir: &StateDir::new("/nowhere"),
+        row: &row,
+        step: Some("not_yours"),
+        prs: &[],
+        head: false,
+        nested: false,
+        by_itself: false,
+    });
     assert_eq!(own, Value::Null);
 }

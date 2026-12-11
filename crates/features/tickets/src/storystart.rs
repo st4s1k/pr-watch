@@ -155,7 +155,7 @@ impl StoryStart<'_> {
             )));
         }
         Steps::builds(self.state_dir, conn, key)?;
-        ticket.press((conn, reg), event::StepEvent::BuildIt, version, now)?;
+        ticket.press(conn, reg, event::StepEvent::BuildIt, version, now)?;
         self.runner().build_session(conn, key)
     }
 

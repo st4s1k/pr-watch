@@ -145,7 +145,7 @@ impl TicketRun<'_> {
             }
         }
         let work = Work::prepare(state_dir, conn, self.git, self.branches, self.reads, row)?;
-        ticket.move_as((conn, reg), (StepEvent::Read, who), pinned, now)?;
+        ticket.move_as(conn, reg, StepEvent::Read, who, pinned, now)?;
         work.keep(conn, key)?;
         Left::keep_sprint(conn, row);
         let launcher = self.launcher();
@@ -281,7 +281,7 @@ impl TicketRun<'_> {
     ) -> Result<String, Error> {
         let ticket = Ticket::of(conn, key);
         let pinned = ticket.pinned(version)?;
-        ticket.move_as((conn, reg), (StepEvent::Stop, Who::You), pinned, now)?;
+        ticket.move_as(conn, reg, StepEvent::Stop, Who::You, pinned, now)?;
         let ended: Vec<String> = ticket
             .sessions(conn)
             .iter()
@@ -374,8 +374,10 @@ impl TicketRun<'_> {
                 return Err(Error::Refused(line));
             }
             Ticket::of(ctx.conn, t.as_str()).move_as(
-                (ctx.conn, ctx.reg),
-                (StepEvent::ChangeAsked, Who::You),
+                ctx.conn,
+                ctx.reg,
+                StepEvent::ChangeAsked,
+                Who::You,
                 None,
                 ctx.now,
             )?;
@@ -403,8 +405,10 @@ impl TicketRun<'_> {
         };
         if let (true, true, Some(t)) = (was_stopped, outcome.is_err(), ticket.as_ref()) {
             let _ = Ticket::of(ctx.conn, t.as_str()).move_as(
-                (ctx.conn, ctx.reg),
-                (StepEvent::Stop, Who::You),
+                ctx.conn,
+                ctx.reg,
+                StepEvent::Stop,
+                Who::You,
                 None,
                 ctx.now,
             );
@@ -426,7 +430,7 @@ impl TicketRun<'_> {
         if let Some(line) = ticket.on_it(self.state_dir, conn, self.branches)? {
             return Err(Error::Refused(line));
         }
-        ticket.move_as((conn, reg), (StepEvent::Resume, Who::You), pinned, now)?;
+        ticket.move_as(conn, reg, StepEvent::Resume, Who::You, pinned, now)?;
         let resumed = match &session {
             Some(session) => self
                 .go_on(conn, &ticket, session, session.go_on_words())
@@ -434,8 +438,7 @@ impl TicketRun<'_> {
             None => self.fresh_plan(conn, key),
         };
         if resumed.is_err() {
-            let _ =
-                Ticket::of(conn, key).move_as((conn, reg), (StepEvent::Stop, Who::You), None, now);
+            let _ = Ticket::of(conn, key).move_as(conn, reg, StepEvent::Stop, Who::You, None, now);
         } else {
             let mut ctx = Self::pr_ctx(self.state_dir, reg, conn, now);
             if let Some(prs) = Pr::by_ticket(ctx.conn).get(key) {

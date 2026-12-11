@@ -20,10 +20,13 @@ pub struct Group<'a> {
 }
 
 impl<'a> Group<'a> {
-    pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64) -> Vec<Value> {
+    pub fn lines(passes: &'a [Pass], logs: &[PathBuf], now: i64, allowed: &[Cli]) -> Vec<Value> {
         let since = now - DAYS * 86_400;
         let mut groups: Vec<Group> = Vec::new();
-        for pass in passes.iter().filter(|pass| pass.began >= since) {
+        for pass in passes
+            .iter()
+            .filter(|pass| pass.began >= since && allowed.contains(&pass.cli))
+        {
             let (model, used) = match pass.cli {
                 Cli::Claude => {
                     let log = units::log_in(logs, &pass.claude);

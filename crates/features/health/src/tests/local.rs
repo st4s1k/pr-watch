@@ -122,3 +122,60 @@ fn agy_telemetry_is_red_unless_settings_json_turns_it_off() {
 
     let _ = fs::remove_dir_all(&folder);
 }
+
+#[test]
+fn health_checks_list_one_background_row_per_used_cli() {
+    let folder = std::env::temp_dir().join(format!("prw-health-bg-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let empty_bin = folder.join("empty-bin");
+    fs::create_dir_all(&empty_bin).unwrap();
+    let state_path = folder.join("state");
+    fs::create_dir_all(&state_path).unwrap();
+    let state_dir = StateDir::new(state_path);
+    fs::write(state_dir.config(), r#"{"sessions": {"cli": "agy"}}"#).unwrap();
+
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    let prev_claude = std::env::var_os("CLAUDE_CONFIG_DIR");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    std::env::set_var("CLAUDE_CONFIG_DIR", folder.join("claude"));
+    Providers::clear_cache();
+
+    let mut sessions = prw_core::sessions::MockSessions::new();
+    sessions.expect_list().returning(Vec::new);
+    let json = crate::health::Health::check(
+        &state_dir,
+        &prw_store::registry::Registry::default(),
+        Err("skip"),
+        &sessions,
+        |_| None,
+    )
+    .json();
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    match prev_claude {
+        Some(v) => std::env::set_var("CLAUDE_CONFIG_DIR", v),
+        None => std::env::remove_var("CLAUDE_CONFIG_DIR"),
+    }
+    Providers::clear_cache();
+    let _ = fs::remove_dir_all(&folder);
+
+    let bg: Vec<&serde_json::Value> = json["checks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["id"].as_str().unwrap_or("").starts_with("background"))
+        .collect();
+    assert_eq!(bg.len(), 1, "{bg:?}");
+    assert_eq!(bg[0]["id"], "background:agy");
+    assert_eq!(bg[0]["name"], "Background reviews (Antigravity)");
+    assert_eq!(bg[0]["level"], "red");
+}

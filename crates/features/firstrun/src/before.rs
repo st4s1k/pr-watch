@@ -8,7 +8,7 @@ const WORDS: [(&str, &str, &str, &str); 5] = [
         "claude",
         "Claude Code is not installed",
         "Install Claude Code",
-        "Optional: without it PR Watch watches and notifies, and Claude does not review.",
+        "Optional: needed when Sessions run on is Claude Code.",
     ),
     (
         "agy",
@@ -92,7 +92,7 @@ impl Before {
                 .collect::<Vec<_>>(),
             "ready_title": format!("Ready: {}", names.join(", ")),
             "ready": ready.iter().map(|item| item.text.clone()).collect::<Vec<_>>(),
-            "claude": ready.iter().any(|item| item.key == "claude"),
+            "provider": ready.iter().any(|item| item.key == "claude" || item.key == "agy"),
         })
     }
 }

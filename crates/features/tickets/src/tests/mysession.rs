@@ -191,3 +191,39 @@ fn a_failed_open_leaves_no_taken_note() {
     drop(conn);
     let _ = std::fs::remove_dir_all(path);
 }
+
+#[test]
+fn menu_is_empty_when_claude_unused() {
+    let (path, dir, conn, _reg) = world("no-claude");
+    let empty_bin = path.join("empty-bin");
+    std::fs::create_dir_all(&empty_bin).unwrap();
+    let prev_path = std::env::var_os("PATH");
+    let prev_places = std::env::var_os("PRW_PLACES");
+    std::env::set_var("PATH", &empty_bin);
+    std::env::set_var("PRW_PLACES", &empty_bin);
+    prw_core::cli::providers::Providers::clear_cache();
+
+    std::fs::write(
+        dir.config(),
+        json!({"sessions": {"cli": "agy"}}).to_string(),
+    )
+    .unwrap();
+    let row = json!({"key": "PRJ-1", "title": "Orders task", "category": "new"});
+    let menu = MySession::menu(&dir, &conn, &row, false);
+    let usable = Instructions { state_dir: &dir }.mine_usable();
+
+    match prev_path {
+        Some(v) => std::env::set_var("PATH", v),
+        None => std::env::remove_var("PATH"),
+    }
+    match prev_places {
+        Some(v) => std::env::set_var("PRW_PLACES", v),
+        None => std::env::remove_var("PRW_PLACES"),
+    }
+    prw_core::cli::providers::Providers::clear_cache();
+    drop(conn);
+    let _ = std::fs::remove_dir_all(path);
+
+    assert_eq!(menu, json!([]));
+    assert!(usable.is_err());
+}

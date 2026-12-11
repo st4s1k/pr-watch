@@ -3,6 +3,7 @@ use prw_core::config::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::log::{self, Logs};
 use prw_types::computer::Computer;
@@ -427,6 +428,14 @@ impl Instructions<'_> {
     }
 
     pub fn mine_usable(&self) -> Result<String, InstructionsError> {
+        if !Providers::new(self.state_dir)
+            .used_clis()
+            .contains(&Cli::Claude)
+        {
+            return Err(InstructionsError::Refused(
+                "Start in my session requires Claude Code.".into(),
+            ));
+        }
         let skill = self.mine_picked();
         if skill.is_empty() {
             return Err(InstructionsError::Refused(PICK_FIRST.into()));

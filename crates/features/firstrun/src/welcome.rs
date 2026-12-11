@@ -182,7 +182,6 @@ impl Missing {
                         "button": "Open Settings › AI provider",
                         "link": "",
                         "after": "",
-                        "command": Cli::Claude.sign_in_command_text(),
                     }));
                 }
             }

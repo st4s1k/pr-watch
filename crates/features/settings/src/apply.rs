@@ -210,8 +210,9 @@ impl<'a> Apply<'a> {
                 .and_then(|rest| rest.rsplit_once('.'))
             {
                 let settings = Settings::from(merged.clone());
-                let row_cli = Pick::of(&settings, SessionKind::of_model_row(row)).cli;
-                let kept = match self.typed_model(part.kind, row_cli, value) {
+                let row_cli =
+                    Pick::for_state(self.state_dir, &settings, SessionKind::of_model_row(row)).cli;
+                let kept = match self.typed_model(part.kind, row_cli, row, &settings, value) {
                     Ok(kept) => kept,
                     Err(rule) => return json!({"ok": false, "errors": {key: rule}}),
                 };
@@ -241,6 +242,8 @@ impl<'a> Apply<'a> {
         &self,
         kind: Kind,
         cli: prw_core::cli::Cli,
+        row: &str,
+        settings: &Settings,
         value: &Value,
     ) -> Result<Value, Cow<'static, str>> {
         let text = match value {
@@ -253,14 +256,24 @@ impl<'a> Apply<'a> {
             return Ok(Value::Null);
         }
         let models = Models::of(cli, self.state_dir);
-        if matches!(kind, Kind::Model) && !models.model_choices().iter().any(|(id, _)| id == &text)
-        {
+        let model_choices = models.model_choices();
+        if matches!(kind, Kind::Model) && !model_choices.iter().any(|(id, _)| id == &text) {
             return Err("a model from the list".into());
         }
-        if matches!(kind, Kind::Effort)
-            && !models.effort_choices().iter().any(|(id, _)| id == &text)
-        {
-            return Err("an effort from the list".into());
+        if matches!(kind, Kind::Effort) {
+            let (model_val, _) = settings.model_of(cli, row);
+            let active_model = if model_choices.iter().any(|(id, _)| id == &model_val) {
+                model_val.as_str()
+            } else {
+                cli.provider().info().default_for(row).model
+            };
+            if !models
+                .effort_choices_for(active_model)
+                .iter()
+                .any(|(id, _)| id == &text)
+            {
+                return Err("an effort from the list".into());
+            }
         }
         Ok(json!(text))
     }

@@ -1,6 +1,8 @@
 use crate::read::Read;
 use crate::Error;
 use prw_core::cli::provider::Provider;
+use prw_core::cli::providers::Providers;
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
@@ -49,6 +51,9 @@ impl MySession<'_> {
     }
 
     pub fn menu(state_dir: &StateDir, conn: &Db, row: &Value, nested: bool) -> Value {
+        if !Providers::new(state_dir).used_clis().contains(&Cli::Claude) {
+            return json!([]);
+        }
         let key = row["key"].as_str().unwrap_or("");
         if nested || read::done(row) {
             return json!([]);

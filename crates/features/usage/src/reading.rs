@@ -1,5 +1,7 @@
 use chrono::DateTime;
 use prw_core::cli::provider::Provider;
+use prw_core::cli::providers::Providers;
+use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::plan::{self, Plan};
 use prw_core::PlanError;
@@ -53,6 +55,7 @@ fn moment(text: &str) -> Option<i64> {
 impl Reading {
     pub fn on(state_dir: &StateDir) -> bool {
         Settings::of(state_dir).setting("usage")["read"] == json!(true)
+            && Providers::new(state_dir).used_clis().contains(&Cli::Claude)
     }
 
     pub fn used(&self, span: Span) -> Option<f64> {

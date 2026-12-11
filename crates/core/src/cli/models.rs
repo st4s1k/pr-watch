@@ -357,6 +357,17 @@ impl Models {
             .collect()
     }
 
+    pub fn effort_choices_for(&self, model: &str) -> Vec<(String, String)> {
+        let Some(found) = self.models.iter().find(|one| one.id == model) else {
+            return self.effort_choices();
+        };
+        EFFORT_WORDS
+            .iter()
+            .filter(|(word, _, _)| found.efforts.iter().any(|effort| effort == word))
+            .map(|(word, label, _)| ((*word).into(), (*label).into()))
+            .collect()
+    }
+
     fn all_efforts(&self) -> Vec<&str> {
         let mut out = Vec::new();
         for model in &self.models {

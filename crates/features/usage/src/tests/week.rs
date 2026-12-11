@@ -20,7 +20,7 @@ fn a_week_counts_the_passes_begun_in_it_by_kind_with_no_log_not_kept() {
         pass("review", now - 8 * 86_400),
         pass("review", now - 60),
     ];
-    let lines = Group::lines(&passes, &[], now);
+    let lines = Group::lines(&passes, &[], now, &[Cli::Claude]);
     let kinds: Vec<(&str, u64)> = lines
         .iter()
         .map(|line| {
@@ -50,7 +50,7 @@ fn a_week_line_carries_its_facts_without_the_nulls() {
         "2 passes · 40 % of the use"
     );
     let now = 30 * 86_400;
-    let lines = Group::lines(&[pass("review", now - 60)], &[], now);
+    let lines = Group::lines(&[pass("review", now - 60)], &[], now, &[Cli::Claude]);
     assert_eq!(lines[0]["facts"], "1 pass");
     assert_eq!(lines[0]["cli"], "claude");
 }
@@ -63,8 +63,21 @@ fn antigravity_passes_group_separately_from_claude_passes() {
         cli: Cli::Agy,
         ..pass("review", now - 60)
     };
-    let lines = Group::lines(&[agy, claude], &[], now);
+    let lines = Group::lines(&[agy, claude], &[], now, &[Cli::Claude, Cli::Agy]);
     assert_eq!(lines.len(), 2);
     assert_eq!(lines[0]["cli"], "claude");
     assert_eq!(lines[1]["cli"], "agy");
+}
+
+#[test]
+fn group_lines_filters_to_allowed_clis() {
+    let now = 30 * 86_400;
+    let claude = pass("review", now - 60);
+    let agy = Pass {
+        cli: Cli::Agy,
+        ..pass("review", now - 60)
+    };
+    let lines = Group::lines(&[agy, claude], &[], now, &[Cli::Agy]);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0]["cli"], "agy");
 }

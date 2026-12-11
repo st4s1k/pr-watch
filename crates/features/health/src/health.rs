@@ -41,7 +41,7 @@ const RULES: [(&str, &str, &str); 15] = [
     (
         "background",
         "Background reviews",
-        "Run claude auth login in a terminal.",
+        "Sign in to your AI provider in a terminal.",
     ),
     (
         "telemetry",
@@ -135,10 +135,10 @@ impl Health {
                     None => ("green", "ok"),
                 };
                 shown.push(
-                    json!({"id": one.id, "level": level, "name": one.name, "text": text, "fix": if level == "green" { "" } else { one.fix }}),
+                    json!({"id": one.id, "level": level, "name": one.name, "text": text, "fix": if level == "green" { "" } else { one.fix.as_str() }}),
                 );
             }
-            shown.extend(found.iter().map(|p| red(p, &one.name, one.fix)));
+            shown.extend(found.iter().map(|p| red(p, &one.name, &one.fix)));
         }
         for (rule, name, fix) in RULES {
             let listed = |p: &&Problem| self.listed.iter().any(|one| one.id == p.id);

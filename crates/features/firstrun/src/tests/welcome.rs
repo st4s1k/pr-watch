@@ -142,6 +142,19 @@ fn an_optional_tool_is_never_a_row() {
     assert_eq!(keys(&missing(items, 1, false)), Vec::<String>::new());
 }
 
+#[test]
+fn provider_none_multi_provider_row_has_no_command() {
+    let found = Missing {
+        provider: crate::providerprompt::ProviderPrompt::None,
+        provider_targets: vec![prw_core::cli::Cli::Claude, prw_core::cli::Cli::Agy],
+        ..missing(ready(), 1, false)
+    };
+    let rows = rows(&found);
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0]["key"], json!("provider-none"));
+    assert!(rows[0].get("command").is_none(), "{rows:?}");
+}
+
 fn saved(name: &str, config: &str, jira_login: bool) -> StateDir {
     let folder = std::env::temp_dir().join(format!("prw-welcome-{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&folder);

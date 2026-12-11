@@ -889,8 +889,13 @@ fn no_release_build_has_puffin() {
     );
     assert_eq!(
         package("prw-app")["features"]["dev"],
-        serde_json::json!(["prw-window/dev", "prw-updates/dev", "dep:prw-dev"]),
-        "prw-app forwards its dev feature to the window, updates and prw-dev"
+        serde_json::json!(["prw-window/dev", "prw-backend/dev", "dep:prw-dev"]),
+        "prw-app forwards its dev feature to the window, backend and prw-dev"
+    );
+    assert_eq!(
+        package("prw-backend")["features"]["dev"],
+        serde_json::json!(["prw-updates/dev"]),
+        "prw-backend forwards its dev feature to updates"
     );
 
     let release = cargo_says(

@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed unused dependencies from `prw-app`
+
+- **Changed** Nothing changes for you. Removed four unused dependencies from `prw-app` (`arc-swap`, `prw-install`,
+  `prw-reads`, and `prw-updates`), forwarding the `dev` feature through `prw-backend`.
+
 ### Conflict passes handle force-pushes and missing conflict files
 
 - **Fixed** `conflict-start` now falls back to the fetched PR branch tip when a force-push removes the saved commit.

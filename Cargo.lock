@@ -4817,7 +4817,6 @@ dependencies = [
 name = "prw-app"
 version = "0.1.0"
 dependencies = [
- "arc-swap",
  "prw-action",
  "prw-adapters",
  "prw-backend",
@@ -4826,15 +4825,12 @@ dependencies = [
  "prw-core",
  "prw-dev",
  "prw-errors",
- "prw-install",
  "prw-pr",
- "prw-reads",
  "prw-reviews",
  "prw-sessions",
  "prw-store",
  "prw-switch",
  "prw-types",
- "prw-updates",
  "prw-window",
  "rusqlite",
  "serde_json",

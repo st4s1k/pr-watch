@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated the My PRs docs for in-process reads
+
+- **Changed** Nothing changes for you, only the docs. `docs/using/my-prs/README.md` no longer mentions `prw serve` or `/api/my-prs` for the **My PRs** pane.
+
 ### Ticket state machine proof tests
 
 - **Added** Nothing changes for you, only tests. A loop now checks every ticket step and event pair through `Ticket::advance` against the state machine rules.

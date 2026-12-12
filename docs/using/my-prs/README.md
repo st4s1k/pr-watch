@@ -892,7 +892,7 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
 
 ## In the new window
 
-The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/my-prs`) at start, after **Check now**, and every 10 seconds.
+The **My PRs** pane in `prw window` reads your open PRs in-process at start, after **Check now**, and every 10 seconds.
 
 - The header shows the count, the state summary, and *"private reviews"*, with a **Refresh My PRs** button at the right.
 - Each PR is one row with its mark, title, `<repo> #N ↗`, line count, draft tag, age, state word, and *"needs your call"* badge. Under 560 px, the state and number link move to line 2. Point at a row to read its fact.

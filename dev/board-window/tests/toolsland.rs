@@ -1333,6 +1333,38 @@ fn window_quick_steps_all_run_and_slow_steps_wait() {
 }
 
 #[test]
+fn window_tests_run_devpanes_when_board_ui_or_window_changes() {
+    use prw_dev::cmds::check::window::WindowTests;
+
+    assert!(WindowTests::runs_devpanes(&[
+        "dev/board-window/src/sources.rs".into()
+    ]));
+    assert!(WindowTests::runs_devpanes(&[
+        "crates/ui/src/theme.rs".into()
+    ]));
+    assert!(WindowTests::runs_devpanes(&[
+        "crates/window/src/app.rs".into()
+    ]));
+    assert!(!WindowTests::runs_devpanes(&[
+        "dev/specs/devboard.md".into(),
+        "dev/board-window/tests/toolsland.rs".into(),
+    ]));
+    assert_eq!(
+        WindowTests::devpanes_args(),
+        [
+            "-p",
+            "prw-window",
+            "--features",
+            "dev",
+            "--test",
+            "all",
+            "-E",
+            "test(/^devpanes::/)",
+        ]
+    );
+}
+
+#[test]
 fn train_land_closes_joins_before_train_and_holds_lock_for_goes_live() {
     let at = |steps: &[String], step: &str| {
         steps

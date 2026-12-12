@@ -92,10 +92,6 @@ impl ChatUse {
         self.args["name"].as_str() == Some(prw_dev::devchat::TITLE)
     }
 
-    pub fn is_card(&self) -> bool {
-        self.args["key"].is_string() || self.args["pr"].is_string()
-    }
-
     pub fn is_clean(&self) -> bool {
         self.args.as_object().is_none_or(serde_json::Map::is_empty)
     }
@@ -506,8 +502,12 @@ impl ChatState {
     }
 
     pub fn widget(&mut self, prw: &dyn Prw, n: i64, id: &str) -> Option<String> {
-        let shown = self.surfaces.get_mut(&n)?;
-        match shown.press(id)? {
+        let is_chips = self
+            .thread
+            .as_ref()
+            .is_some_and(|thread| thread.messages.iter().any(|m| m.n == n && m.is_chips()));
+        let pressed = self.surfaces.get_mut(&n)?.press(id)?;
+        match pressed {
             Pressed::Open(url) => Some(url),
             Pressed::Event {
                 name,
@@ -515,7 +515,19 @@ impl ChatState {
                 label,
                 context,
             } => {
-                shown.sending = Some(id.to_owned());
+                if is_chips {
+                    if name == "say" {
+                        if let Some(text) =
+                            context["text"].as_str().filter(|t| !t.trim().is_empty())
+                        {
+                            self.say(prw, text);
+                        }
+                    }
+                    return None;
+                }
+                if let Some(shown) = self.surfaces.get_mut(&n) {
+                    shown.sending = Some(id.to_owned());
+                }
                 let body = json!({"n": n, "label": label, "key": id,
                     "action": {"name": name, "sourceComponentId": source, "context": context}});
                 self.post(prw, "/api/chat/widget", Doing::Widget(n), &body);
@@ -567,7 +579,7 @@ impl ChatState {
             .as_ref()?
             .messages
             .iter()
-            .find(|message| message.n > seen && !message.is_yours())
+            .find(|message| message.n > seen && !message.is_yours() && !message.is_chips())
             .map(|message| message.n)
     }
 

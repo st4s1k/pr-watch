@@ -125,7 +125,7 @@ impl Node {
         }
     }
 
-    pub(crate) fn words(&self) -> String {
+    pub fn words(&self) -> String {
         match self {
             Node::Text { words, .. } => words.clone(),
             Node::Row { children, .. }

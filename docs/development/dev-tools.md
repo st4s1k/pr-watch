@@ -81,10 +81,17 @@ under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (
 unused dependencies, the slowest tests, clippy pedantic lints, biggest files, the spans over budget at p95). The spans come from `ticket-workflow logs spans --json`: the day the daily rotation kept, read once, never the archive. Each item has its gain as a number; no number, no item (specs/watchdog.md). Once a week a model session also reads the three worst crates and writes at most 3 items.
 
 The finder's tools pass came from the maintainer's words of 2026-12-08: "an attempt at automated self-improvement".
-At the daily rotation the health loop reads the day's trace just before it moves (`board-window/src/cmds/tracefind.rs`).
-It queues at most 3 tools items, each a bug with its number. It looks at the slowest steps and the costliest kinds.
-It also looks at a step that fails twice or more for one item, and a hook that refuses five times or more.
-A title already queued is not added again. A paused Refactor finder adds nothing.
+At the daily rotation the health loop reads the day's trace before it moves (`board-window/src/cmds/tracefind.rs`).
+It subtracts child span durations so each step reports self-time.
+Overhead waits over 30 minutes a day open a waiting topic and queue a dig, except `wait:gate`.
+Slow steps and token spikes over their p95 budgets also open a waiting topic and queue a dig.
+Steps that fail twice or more for one item queue tools items.
+Hooks that refuse five times or more also queue tools items.
+At most 3 items or digs open each day.
+Deduplication skips items already in `tools/`, `parked/tools/`, `later/tools/`, or `done/tools/` from the last 7 days.
+It also skips keys named by a `Trace:` line in an open topic.
+`state/trace-seen.json` holds each key for 7 days unless the number worsens by more than 25%.
+A paused Refactor finder adds nothing.
 
 The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-29: "all your picks", then "yes to all five
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. After each release

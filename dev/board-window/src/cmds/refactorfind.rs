@@ -115,12 +115,16 @@ pub(super) fn ask(m: &Measure) -> (&'static str, String, String) {
         Kind::Step => (
             "step",
             format!("Make the {what} step faster"),
-            format!("{n} min a day"),
+            if what.starts_with("wait:") {
+                format!("{n} min a day")
+            } else {
+                format!("{n} min at p95")
+            },
         ),
         Kind::Tokens => (
             "tokens",
             format!("Cut the tokens of {what}"),
-            format!("{n} k tokens a day"),
+            format!("{n} k tokens at p95"),
         ),
         Kind::Fails => (
             "fails",

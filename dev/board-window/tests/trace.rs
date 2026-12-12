@@ -112,3 +112,22 @@ fn tokens_give_count_millions_and_dollars_by_kind() {
         ]
     );
 }
+
+#[test]
+fn nested_spans_compute_non_overlapping_self_time() {
+    let raw = [
+        r#"2026-12-09T10:00:00Z {"name":"ship","ms":6000000,"id":"1.1","lane":"bugs","result":"shipped"}"#,
+        r#"2026-12-09T10:00:01Z {"name":"cargo","ms":4800000,"id":"1.2","parent":"1.1","lane":"bugs","result":"pass"}"#,
+        r#"2026-12-09T10:00:02Z {"name":"wait","ms":3000000,"id":"1.3","parent":"1.2","for":"lock","lane":"bugs"}"#,
+    ]
+    .join("\n");
+    let lines: Vec<Line> = raw.lines().filter_map(Line::parse).collect();
+    assert_eq!(
+        views(&lines).sums(),
+        [
+            "bugs · wait:lock · 1 · 50.0 min · 0 failed",
+            "bugs · cargo · 1 · 30.0 min · 0 failed",
+            "bugs · ship · 1 · 20.0 min · 0 failed",
+        ]
+    );
+}

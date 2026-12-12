@@ -290,3 +290,121 @@ fn dev_chat_plain_read_follows_the_week_filling_between_sends() {
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn dev_chat_open_and_clear_ask_chips_with_first_words() {
+    use prw_core::cli::provider::Provider;
+    use prw_core::plan::Plan;
+    use prw_core::process::Failed;
+    use prw_core::turn::Turn;
+    use prw_core::{PlanError, TurnError};
+    use std::path::Path;
+    use std::sync::{Arc, Mutex};
+    use std::time::Duration;
+
+    struct DockCall {
+        model: String,
+        prompt: String,
+    }
+
+    struct FakeDockProvider {
+        reply: String,
+        calls: Arc<Mutex<Vec<DockCall>>>,
+    }
+
+    impl Provider for FakeDockProvider {
+        fn message(&self, _: &Path, _: &str, _: &str) -> Result<String, Failed> {
+            Ok(String::new())
+        }
+
+        fn turn<'a>(&self, turn: &'a Turn<'a>) -> Result<String, TurnError> {
+            self.calls.lock().unwrap().push(DockCall {
+                model: turn.flags.model.clone(),
+                prompt: turn.prompt.to_string(),
+            });
+            Ok(self.reply.clone())
+        }
+
+        fn plan(&self) -> Result<Plan, PlanError> {
+            Err(PlanError::NotLoggedIn)
+        }
+    }
+
+    let reply = json!({
+        "version": "1.0",
+        "createSurface": {
+            "surfaceId": "chips",
+            "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+            "components": [
+                {"id": "root", "component": "Row", "children": ["b1", "b2", "b3"]},
+                {"id": "t1", "component": "Text", "text": "Lanes status"},
+                {"id": "b1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Which lanes are running?"}}}},
+                {"id": "t2", "component": "Text", "text": "Open topics"},
+                {"id": "b2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "What topics wait for me?"}}}},
+                {"id": "t3", "component": "Text", "text": "Usage"},
+                {"id": "b3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "How much usage is left?"}}}}
+            ]
+        }
+    })
+    .to_string();
+
+    let (root, app_state, dev_home, checkout) = temp_world("dock-chips");
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let provider: Arc<dyn Provider> = Arc::new(FakeDockProvider {
+        reply,
+        calls: Arc::clone(&calls),
+    });
+    let api = DevChatApi::with_paths(app_state, dev_home.clone(), checkout.clone())
+        .with_provider(provider);
+
+    let opened = api
+        .handle_post("/api/chat/open", &json!({"args": {"name": "pr-watch-dev"}}))
+        .expect("dev chat open handled");
+    assert!(opened.ok, "{:?}", opened.body);
+    let first_id = opened.body["chat"]["id"].as_str().unwrap().to_string();
+
+    let mut found = None;
+    for _ in 0..500 {
+        let conn = store::open(&api.dev_state_dir().db()).unwrap();
+        let msgs = Chat::messages(&conn, &first_id, 0);
+        if !msgs.is_empty() {
+            found = Some(msgs);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let msgs = found.expect("dock open chips missing");
+    assert_eq!(msgs[0]["fields"]["surfaceId"], "chips");
+
+    let cleared = api
+        .handle_post("/api/chat/clear", &json!({"id": first_id}))
+        .expect("dev chat clear handled");
+    assert!(cleared.ok, "{:?}", cleared.body);
+    let second_id = cleared.body["chat"]["id"].as_str().unwrap().to_string();
+    assert_ne!(second_id, first_id);
+
+    let mut found = None;
+    for _ in 0..500 {
+        let conn = store::open(&api.dev_state_dir().db()).unwrap();
+        let msgs = Chat::messages(&conn, &second_id, 0);
+        if !msgs.is_empty() {
+            found = Some(msgs);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let msgs = found.expect("dock clear chips missing");
+    assert_eq!(msgs[0]["fields"]["surfaceId"], "chips");
+
+    let recorded = calls.lock().unwrap();
+    assert_eq!(recorded.len(), 2);
+    let expected_first = format!(
+        "pr-watch-dev = devboard dock chat, in {}.",
+        checkout.display()
+    );
+    for call in recorded.iter() {
+        assert_eq!(call.model, "haiku");
+        assert!(call.prompt.contains(&expected_first), "{}", call.prompt);
+    }
+    let _ = fs::remove_dir_all(&root);
+}

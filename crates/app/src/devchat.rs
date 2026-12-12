@@ -7,6 +7,7 @@ use prw_chat::undo::Undo;
 use prw_chat::view::View;
 use prw_cli::adapters::Adapters;
 use prw_core::cli::pick::Pick;
+use prw_core::cli::provider::Provider;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
 use prw_core::here::Here;
@@ -26,6 +27,7 @@ use prw_window::prw_dev::cmds::tools_folder;
 use prw_window::prw_dev::devchat::{DevChat, TITLE};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 pub struct DevChatApi {
     app_state_dir: StateDir,
@@ -33,6 +35,7 @@ pub struct DevChatApi {
     dev_state_dir: StateDir,
     checkout: PathBuf,
     program: Option<PathBuf>,
+    chips: Option<Arc<dyn Provider>>,
 }
 
 impl DevChatApi {
@@ -40,11 +43,9 @@ impl DevChatApi {
         let tools = tools_folder()?;
         let dev_home = DevHome::of(&tools);
         let checkout = DevChat::checkout(&tools);
-        Some(Self::with_paths(
-            app_state_dir.clone(),
-            dev_home.to_path_buf(),
-            checkout,
-        ))
+        let mut api = Self::with_paths(app_state_dir.clone(), dev_home.to_path_buf(), checkout);
+        api.chips = Some(Arc::new(HostProvider));
+        Some(api)
     }
 
     pub fn with_paths(app_state_dir: StateDir, dev_home: PathBuf, checkout: PathBuf) -> Self {
@@ -55,6 +56,7 @@ impl DevChatApi {
             dev_state_dir,
             checkout,
             program: None,
+            chips: None,
         }
     }
 
@@ -62,6 +64,13 @@ impl DevChatApi {
     #[must_use]
     pub fn with_program(mut self, program: PathBuf) -> Self {
         self.program = Some(program);
+        self
+    }
+
+    #[cfg(test)]
+    #[must_use]
+    pub fn with_provider(mut self, provider: Arc<dyn Provider>) -> Self {
+        self.chips = Some(provider);
         self
     }
 
@@ -230,6 +239,9 @@ impl DevChatApi {
             clock::now(),
         )
         .with_card(&first);
+        if let Some(provider) = &self.chips {
+            api = api.with_chips(Arc::clone(provider), Arc::new(HostNotifier));
+        }
         match path {
             "/api/chat/open" => api.open(&self.normalized_open_body(body), ""),
             "/api/chat/send" => api.send_and_type(body),

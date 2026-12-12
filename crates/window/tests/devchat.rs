@@ -258,3 +258,123 @@ fn slash_clear_in_dev_chat_keeps_dev_identity_and_starts_no_session() {
         .as_ref()
         .is_some_and(prw_window::chatstate::ChatUse::is_dev_chat));
 }
+
+#[test]
+fn dev_chat_draws_session_chips_sends_question_and_clears_empty() {
+    let mut chips_body = dev_thread("dev123", false);
+    chips_body["messages"] = json!([{
+        "n": 1,
+        "at": "2026-12-04T15:54:00Z",
+        "who": "session",
+        "kind": "surface",
+        "run": false,
+        "settled": false,
+        "buttons": [],
+        "text": "Widget chips",
+        "fields": {
+            "surfaceId": "chips",
+            "messages": [{
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "chips",
+                    "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                    "components": [
+                        {"id": "root", "component": "Row", "children": ["c1", "c2", "c3"]},
+                        {"id": "t1", "component": "Text", "text": "Lanes status"},
+                        {"id": "c1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Which lanes are running or paused?"}}}},
+                        {"id": "t2", "component": "Text", "text": "Open topics"},
+                        {"id": "c2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "What topics wait for me?"}}}},
+                        {"id": "t3", "component": "Text", "text": "Usage"},
+                        {"id": "c3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "How much usage is left?"}}}}
+                    ]
+                }
+            }],
+            "acted": [],
+            "closed": false
+        }
+    }]);
+    let mut cleared_body = dev_thread("dev456", false);
+    cleared_body["messages"] = json!([]);
+
+    let open_reply = json!({
+        "ok": true,
+        "chat": {
+            "id": "dev123",
+            "title": "pr-watch-dev",
+            "args": {"name": "pr-watch-dev"},
+            "state": "stopped"
+        }
+    });
+    let clear_reply = json!({
+        "ok": true,
+        "chat": {
+            "id": "dev456",
+            "title": "pr-watch-dev",
+            "args": {"name": "pr-watch-dev"},
+            "state": "stopped"
+        }
+    });
+    let reads = vec![
+        Told {
+            ok: true,
+            body: chips_body,
+        },
+        Told {
+            ok: true,
+            body: cleared_body,
+        },
+    ];
+
+    let (base_prw, seen) = Watching::new();
+    let prw = base_prw
+        .tool_post_answers(
+            "/api/chat/open",
+            vec![Told {
+                ok: true,
+                body: open_reply,
+            }],
+        )
+        .tool_post_answers(
+            "/api/chat/clear",
+            vec![Told {
+                ok: true,
+                body: clear_reply,
+            }],
+        )
+        .tool_read_answers("/api/chat", reads);
+
+    let mut harness = window("devchat-chips.json", prw);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().menu_action(MenuAction::DevChat);
+    harness.run_steps(10);
+
+    for label in ["Lanes status", "Open topics", "Usage"] {
+        assert!(harness.query_by_label(label).is_some(), "{label}");
+    }
+    for fixed in [
+        "Stand-up",
+        "What waits on whom",
+        "Overnight",
+        "Sprint end",
+        "Jira vs reality",
+    ] {
+        assert!(harness.query_by_label(fixed).is_none(), "{fixed}");
+    }
+
+    harness.get_by_label("Lanes status").click();
+    harness.run_steps(6);
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        vec![json!({"id": "dev123", "text": "Which lanes are running or paused?"})]
+    );
+
+    harness.get_by_label("Clear").click();
+    harness.run_steps(10);
+    for label in ["Lanes status", "Open topics", "Usage"] {
+        assert!(
+            harness.query_by_label(label).is_none(),
+            "{label} after Clear"
+        );
+    }
+}

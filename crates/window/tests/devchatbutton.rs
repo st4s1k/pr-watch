@@ -88,15 +88,21 @@ mod developer {
     }
 
     #[test]
-    fn the_button_stands_above_the_other_tools_and_hides_with_dev_tools() {
+    fn the_button_stands_below_app_tools_and_above_dev_tools_and_hides_with_dev_tools() {
         let (prw, _) = Watching::new();
         let mut harness = window("devchatbutton-place.json", prw);
+        let chat = harness
+            .query_all_by_label("Chat")
+            .find(|node| node.accesskit_node().toggled().is_some())
+            .expect("the Chat button")
+            .rect();
         let dev = button(&harness).rect();
         let usage = harness
             .query_all_by_label_contains("Build usage")
             .find(|node| node.accesskit_node().toggled().is_some())
             .expect("the Build usage button")
             .rect();
+        assert!(chat.bottom() <= dev.top(), "{chat:?} {dev:?}");
         assert!(dev.bottom() <= usage.top(), "{dev:?} {usage:?}");
         assert_eq!(dev.size(), usage.size());
         harness.state_mut().frame.set_dev_tools(false);

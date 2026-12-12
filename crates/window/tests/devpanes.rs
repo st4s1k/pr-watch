@@ -579,7 +579,7 @@ fn dev_restart_quits_without_stopping_watcher() {
 }
 
 #[test]
-fn dev_tools_default_to_right_top_before_standard_tools_and_omit_lanes() {
+fn dev_tools_default_to_right_top_after_standard_tools_and_omit_lanes() {
     use prw_window::slot::Slot;
 
     for tool in DEV_TOOLS {
@@ -589,9 +589,9 @@ fn dev_tools_default_to_right_top_before_standard_tools_and_omit_lanes() {
     assert!(Tool::ALL.iter().all(|t| t.pane() != Pane::Lanes));
 
     let frame = FrameLayout::default();
-    let expected_right_top: Vec<Tool> = DEV_TOOLS
+    let expected_right_top: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
         .into_iter()
-        .chain([Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat])
+        .chain(DEV_TOOLS)
         .collect();
     assert_eq!(frame.right_top.tools, expected_right_top);
     assert_eq!(frame.right_bottom.tools, Vec::new());
@@ -604,20 +604,20 @@ fn dev_main_views_include_lanes_and_ui_kit_only_when_dev_tools_on() {
     assert_eq!(
         MainView::shown(true, true),
         &[
-            MainView::Lanes,
-            MainView::UiKit,
             MainView::Reviews,
             MainView::MyPrs,
             MainView::MyTickets,
+            MainView::Lanes,
+            MainView::UiKit,
         ]
     );
     assert_eq!(
         MainView::shown(false, true),
         &[
-            MainView::Lanes,
-            MainView::UiKit,
             MainView::Reviews,
             MainView::MyPrs,
+            MainView::Lanes,
+            MainView::UiKit,
         ]
     );
     assert_eq!(
@@ -631,7 +631,7 @@ fn dev_main_views_include_lanes_and_ui_kit_only_when_dev_tools_on() {
 }
 
 #[test]
-fn dev_layout_migration_moves_right_bottom_dev_tools_to_front_of_right_top_and_drops_lanes() {
+fn dev_layout_migration_moves_right_bottom_dev_tools_after_app_tools_and_drops_lanes() {
     use prw_window::slot::Slot;
 
     let file = common::watching::fresh("dev-migrate.json");
@@ -653,9 +653,9 @@ fn dev_layout_migration_moves_right_bottom_dev_tools_to_front_of_right_top_and_d
 
     let (prw, _) = Watching::new();
     let app = App::new(file, Box::new(prw));
-    let expected: Vec<Tool> = DEV_TOOLS
+    let expected: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
         .into_iter()
-        .chain([Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat])
+        .chain(DEV_TOOLS)
         .collect();
     assert_eq!(app.frame.right_top.tools, expected);
     assert_eq!(app.frame.right_bottom.tools, Vec::new());
@@ -669,6 +669,37 @@ fn dev_layout_migration_moves_right_bottom_dev_tools_to_front_of_right_top_and_d
     assert!(app.frame.dev_tools);
     assert!(app.frame.left_labels);
     assert!(app.frame.right_labels);
+}
+
+#[test]
+fn dev_layout_v2_migrates_to_v3_with_app_tools_before_dev_tools() {
+    let file = common::watching::fresh("dev-migrate-v2-v3.json");
+    let v2 = json!({
+        "version": 2,
+        "view": "MyPrs",
+        "left_top": {"tools": [], "open": null},
+        "right_top": {
+            "tools": [
+                "BuildUsage", "Runners", "BuildSettings", "Jobs", "Sources",
+                "BuildNotifications", "BuildErrors", "BuildSessions", "Released",
+                "Topics",
+                "Repos", "Detail", "ReviewQueue", "Chat"
+            ],
+            "open": "Detail"
+        },
+        "left_bottom": {"tools": ["Sessions", "Logs", "Activity", "Errors", "Recent"], "open": null},
+        "right_bottom": {"tools": [], "open": null}
+    });
+    std::fs::write(&file, v2.to_string()).unwrap();
+
+    let (prw, _) = Watching::new();
+    let app = App::new(file, Box::new(prw));
+    let expected: Vec<Tool> = [Tool::Repos, Tool::Detail, Tool::ReviewQueue, Tool::Chat]
+        .into_iter()
+        .chain(DEV_TOOLS)
+        .collect();
+    assert_eq!(app.frame.right_top.tools, expected);
+    assert_eq!(app.frame.version, FrameLayout::VERSION);
 }
 
 #[test]
@@ -749,22 +780,22 @@ fn dev_chrome_shows_lanes_uikit_separators_strip_and_switch_toggles_them() {
         .query_all_by_label("UI kit")
         .find(|n| n.accesskit_node().toggled().is_some())
         .expect("UI kit button in left stripe");
-    let reviews_btn = harness
-        .query_all_by_label("PR reviews")
+    let my_prs_btn = harness
+        .query_all_by_label("My PRs")
         .find(|n| n.accesskit_node().toggled().is_some())
-        .expect("PR reviews button in left stripe");
+        .expect("My PRs button in left stripe");
+    assert!(my_prs_btn.rect().bottom() <= lanes_btn.rect().top());
     assert!(lanes_btn.rect().bottom() <= uikit_btn.rect().top());
-    assert!(uikit_btn.rect().bottom() <= reviews_btn.rect().top());
 
-    let digs_btn = harness
-        .query_all_by_label("Digs")
+    let chat_btn = harness
+        .query_all_by_label("Chat")
         .find(|n| n.accesskit_node().toggled().is_some())
-        .expect("Digs button in right stripe");
-    let repos_btn = harness
-        .query_all_by_label("Repos")
+        .expect("Chat button in right stripe");
+    let dev_chat_btn = harness
+        .query_all_by_label("Dev chat")
         .find(|n| n.accesskit_node().toggled().is_some())
-        .expect("Repos button in right stripe");
-    assert!(digs_btn.rect().bottom() <= repos_btn.rect().top());
+        .expect("Dev chat button in right stripe");
+    assert!(chat_btn.rect().bottom() <= dev_chat_btn.rect().top());
 
     let has_line_between = |top: f32, bottom: f32, left: f32, right: f32| {
         harness
@@ -784,21 +815,21 @@ fn dev_chrome_shows_lanes_uikit_separators_strip_and_switch_toggles_them() {
     };
     assert!(
         has_line_between(
-            uikit_btn.rect().bottom() - 1.0,
-            reviews_btn.rect().top() + 1.0,
+            my_prs_btn.rect().bottom() - 1.0,
+            lanes_btn.rect().top() + 1.0,
             0.0,
-            uikit_btn.rect().right() + 20.0
+            lanes_btn.rect().right() + 20.0
         ),
-        "left stripe separator between UI kit and PR reviews"
+        "left stripe separator between My PRs and Lanes"
     );
     assert!(
         has_line_between(
-            digs_btn.rect().bottom() - 1.0,
-            repos_btn.rect().top() + 1.0,
-            digs_btn.rect().left() - 20.0,
+            chat_btn.rect().bottom() - 1.0,
+            dev_chat_btn.rect().top() + 1.0,
+            dev_chat_btn.rect().left() - 20.0,
             1400.0
         ),
-        "right stripe separator between Digs and Repos"
+        "right stripe separator between Chat and Dev chat"
     );
 
     let sw = harness.get_by_role_and_label(Role::CheckBox, "Dev tools");
@@ -868,30 +899,30 @@ fn dev_drag_while_dev_tools_off_reorders_visible_tabs_without_interleaving_dev_t
     frame.set_dev_tools(false);
 
     frame.move_tool(Tool::Repos, Slot::RightTop, 1);
-    let expected_1: Vec<Tool> = DEV_TOOLS
+    let expected_1: Vec<Tool> = [Tool::Detail, Tool::Repos, Tool::ReviewQueue, Tool::Chat]
         .into_iter()
-        .chain([Tool::Detail, Tool::Repos, Tool::ReviewQueue, Tool::Chat])
+        .chain(DEV_TOOLS)
         .collect();
     assert_eq!(frame.right_top.tools, expected_1);
 
     frame.move_tool(Tool::Chat, Slot::RightTop, 0);
-    let expected_2: Vec<Tool> = DEV_TOOLS
+    let expected_2: Vec<Tool> = [Tool::Chat, Tool::Detail, Tool::Repos, Tool::ReviewQueue]
         .into_iter()
-        .chain([Tool::Chat, Tool::Detail, Tool::Repos, Tool::ReviewQueue])
+        .chain(DEV_TOOLS)
         .collect();
     assert_eq!(frame.right_top.tools, expected_2);
 
     frame.move_tool(Tool::Sessions, Slot::RightTop, 4);
-    let expected_3: Vec<Tool> = DEV_TOOLS
-        .into_iter()
-        .chain([
-            Tool::Chat,
-            Tool::Detail,
-            Tool::Repos,
-            Tool::ReviewQueue,
-            Tool::Sessions,
-        ])
-        .collect();
+    let expected_3: Vec<Tool> = [
+        Tool::Chat,
+        Tool::Detail,
+        Tool::Repos,
+        Tool::ReviewQueue,
+        Tool::Sessions,
+    ]
+    .into_iter()
+    .chain(DEV_TOOLS)
+    .collect();
     assert_eq!(frame.right_top.tools, expected_3);
 
     let mut harness = open_with_board("dev-drag-off.json");
@@ -926,15 +957,15 @@ fn dev_drag_while_dev_tools_off_reorders_visible_tabs_without_interleaving_dev_t
 
     harness.state_mut().frame.set_dev_tools(true);
     harness.run_steps(4);
-    let digs_rect = harness
-        .query_all_by_label("Digs")
+    let last_app_rect = harness
+        .query_all_by_label("Chat")
         .find(|n| n.accesskit_node().toggled().is_some())
-        .expect("Digs button in right stripe")
+        .expect("Chat button in right stripe")
         .rect();
-    let first_std_rect = harness
-        .query_all_by_label("Detail")
+    let dev_chat_rect = harness
+        .query_all_by_label("Dev chat")
         .find(|n| n.accesskit_node().toggled().is_some())
-        .expect("Detail button in right stripe")
+        .expect("Dev chat button in right stripe")
         .rect();
     let sep_count = harness
         .output()
@@ -943,9 +974,9 @@ fn dev_drag_while_dev_tools_off_reorders_visible_tabs_without_interleaving_dev_t
         .filter(|clipped| match &clipped.shape {
             Shape::LineSegment { points, .. } => {
                 (points[0].y - points[1].y).abs() < 1.0
-                    && points[0].y >= digs_rect.top()
-                    && points[0].y <= first_std_rect.bottom()
-                    && points[0].x >= digs_rect.left() - 20.0
+                    && points[0].y >= last_app_rect.top()
+                    && points[0].y <= dev_chat_rect.bottom()
+                    && points[0].x >= last_app_rect.left() - 20.0
                     && points[1].x <= 1400.0
             }
             _ => false,
@@ -961,7 +992,12 @@ fn dev_cmd_2_switches_middle_view_to_ui_kit_instead_of_standalone_window() {
     use prw_window::mainview::MainView;
 
     let mut harness = open_with_board("dev-cmd-2-uikit.json");
-    harness.state_mut().act(Act::Tab(2));
+    let views = MainView::shown(harness.state().state.jira_signed_in, true);
+    let lanes_tab =
+        u8::try_from(views.iter().position(|v| *v == MainView::Lanes).unwrap() + 1).unwrap();
+    let uikit_tab =
+        u8::try_from(views.iter().position(|v| *v == MainView::UiKit).unwrap() + 1).unwrap();
+    harness.state_mut().act(Act::Tab(uikit_tab));
     harness.run_steps(4);
     assert_eq!(harness.state().frame.middle_pane(), Pane::UiKit);
     assert_eq!(harness.state().frame.view, MainView::UiKit);
@@ -970,7 +1006,7 @@ fn dev_cmd_2_switches_middle_view_to_ui_kit_instead_of_standalone_window() {
         .query_by_role_and_label(Role::Button, "Plain button")
         .is_some());
 
-    harness.state_mut().act(Act::Tab(1));
+    harness.state_mut().act(Act::Tab(lanes_tab));
     harness.run_steps(4);
     assert_eq!(harness.state().frame.middle_pane(), Pane::Lanes);
     assert_eq!(harness.state().frame.windows, Vec::new());

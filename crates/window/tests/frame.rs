@@ -482,7 +482,7 @@ fn keys_show_the_nth_pane_and_the_next_one() {
     #[cfg(not(feature = "dev"))]
     let (eighth, next) = (Pane::Logs, Pane::Activity);
     #[cfg(feature = "dev")]
-    let (eighth, next) = (Pane::Jobs, Pane::Sources);
+    let (eighth, next) = (Pane::Chat, Pane::BuildUsage);
     assert!(!shown(harness.state(), eighth));
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num8);

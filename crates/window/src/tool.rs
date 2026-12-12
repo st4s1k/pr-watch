@@ -80,28 +80,7 @@ impl Tool {
     pub const DEFAULT_ORDER: [Tool; 9] = Self::ALL;
 
     #[cfg(feature = "dev")]
-    pub const DEFAULT_ORDER: [Tool; 20] = [
-        Tool::BuildUsage,
-        Tool::Runners,
-        Tool::BuildSettings,
-        Tool::Jobs,
-        Tool::Sources,
-        Tool::BuildNotifications,
-        Tool::BuildErrors,
-        Tool::BuildSessions,
-        Tool::Released,
-        Tool::Topics,
-        Tool::Digs,
-        Tool::Repos,
-        Tool::Detail,
-        Tool::ReviewQueue,
-        Tool::Chat,
-        Tool::Sessions,
-        Tool::Logs,
-        Tool::Activity,
-        Tool::Errors,
-        Tool::Recent,
-    ];
+    pub const DEFAULT_ORDER: [Tool; 20] = Self::ALL;
 
     pub fn is_dev(self) -> bool {
         match self {

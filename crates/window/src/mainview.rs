@@ -19,18 +19,18 @@ impl MainView {
     pub const WITHOUT_JIRA: [MainView; 2] = [MainView::Reviews, MainView::MyPrs];
     #[cfg(feature = "dev")]
     pub const WITH_DEV: [MainView; 5] = [
-        MainView::Lanes,
-        MainView::UiKit,
         MainView::Reviews,
         MainView::MyPrs,
         MainView::MyTickets,
+        MainView::Lanes,
+        MainView::UiKit,
     ];
     #[cfg(feature = "dev")]
     pub const WITH_DEV_WITHOUT_JIRA: [MainView; 4] = [
-        MainView::Lanes,
-        MainView::UiKit,
         MainView::Reviews,
         MainView::MyPrs,
+        MainView::Lanes,
+        MainView::UiKit,
     ];
 
     pub fn shown(jira_signed_in: bool, dev_tools: bool) -> &'static [MainView] {

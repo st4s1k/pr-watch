@@ -161,6 +161,7 @@ const NON_VISUAL_HELPERS: &[&str] = &[
     "stripebutton.rs::badge_rect",
     "stripebutton.rs::label_left",
     "surface.rs::offers_act",
+    "surface.rs::words",
     "widgets.rs::badge_width",
     "widgets.rs::status_width",
     "weekchart.rs::percent",

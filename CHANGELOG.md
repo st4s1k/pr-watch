@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Empty chat chips come from its own session
+
+- **Changed** An empty chat no longer shows fixed questions. Its session picks 3 to 5 chips from where you opened the chat.
+- **Changed** Clicking a chip sends its full question as a normal chat message. Your first message closes the chips.
+
 ## 2026-12
 
 - [v1.422.0](changelog/v1.422.0.md) · 2026-12-12 · Updated the My PRs docs for in-process reads; Ticket state machine proof tests; Windows Clippy passes on prw-types tests

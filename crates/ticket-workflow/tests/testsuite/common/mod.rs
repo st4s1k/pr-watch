@@ -146,15 +146,16 @@ impl World {
 
     pub fn launches(&self, tag: &str, count: usize) -> Vec<Value> {
         let file = self.log(&format!("{tag}-args"));
-        let lines = |file: &PathBuf| {
-            std::fs::read_to_string(file).map_or(0, |text| text.matches('\n').count())
+        let read = || {
+            std::fs::read_to_string(&file)
+                .unwrap_or_default()
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .filter(|run| run["args"][0] != "-p")
+                .collect::<Vec<_>>()
         };
-        assert!(wait(|| lines(&file) >= count), "{tag}: not {count} starts");
-        let text = std::fs::read_to_string(file).unwrap();
-        text.lines()
-            .take(count)
-            .map(|line| serde_json::from_str(line).unwrap())
-            .collect()
+        assert!(wait(|| read().len() >= count), "{tag}: not {count} starts");
+        read().into_iter().take(count).collect()
     }
 
     pub fn sheet(&self) -> Vec<Value> {

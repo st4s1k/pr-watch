@@ -9,23 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Updated the My PRs docs for in-process reads
-
-- **Changed** Nothing changes for you, only the docs. `docs/using/my-prs/README.md` no longer mentions `prw serve` or `/api/my-prs` for the **My PRs** pane.
-
-### Ticket state machine proof tests
-
-- **Added** Nothing changes for you, only tests. A loop now checks every ticket step and event pair through `Ticket::advance` against the state machine rules.
-- **Added** A property test with `proptest` and `proptest-state-machine` checks random event sequences and mocked Jira answers against all four rules. Named cases cover an empty `owed` list with a `By hand:` part and `Done · nobody`.
-
-### Windows Clippy passes on prw-types tests
-
-- **Fixed** Nothing changes for you, only a test. `crates/types/src/tests/computer.rs` now gates its `use super::*;` import for macOS and Linux so Windows Clippy passes.
-
 ## 2026-12
 
+- [v1.422.0](changelog/v1.422.0.md) · 2026-12-12 · Updated the My PRs docs for in-process reads; Ticket state machine proof tests; Windows Clippy passes on prw-types tests
 - [v1.421.0](changelog/v1.421.0.md) · 2026-12-12 · Dev tool buttons sit below app buttons on both icon rails; Docs sweep for status bar and card switches
 - [v1.420.0](changelog/v1.420.0.md) · 2026-12-12 · Ticket waits on a teammate's Jira subtask; README describes PR Watch as a desktop app for macOS, Linux, and Windows; Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles
 - [v1.419.0](changelog/v1.419.0.md) · 2026-12-12 · Old-note hide failures stop re-reporting from a cached PR picture; Updated docs and review skill for recent changes; The bottom bar and chat pickers name the CLI a session would start on; History puts PRs left in No sprint into their sprint

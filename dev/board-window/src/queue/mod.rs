@@ -24,7 +24,7 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::files;
 use crate::control::stopworld::RealEnds;
 use crate::control::worker::LaneWorker;
-use crate::reader::building::open_start;
+use crate::reader::building::{held_item, open_start};
 use crate::reader::handorder::HandOrder;
 use crate::reader::items::{dots_off, is_version, lanes, same_title, Done, Item, Priority, Why};
 use crate::reader::lanes::{split, stamp_at, start_item};
@@ -334,6 +334,7 @@ impl Queue {
         let item = Item {
             queued: got.item.queued.or(old.queued),
             valuable: got.item.valuable.or(old.valuable),
+            later_by: got.item.later_by.or(old.later_by),
             parked: got.item.parked.or(old.parked),
             cut: got.item.cut.or(old.cut),
             done: got.item.done.or(old.done),
@@ -468,6 +469,7 @@ impl Queue {
             group: None,
             steps: parts.iter().flat_map(|p| p.steps.clone()).collect(),
             valuable: None,
+            later_by: None,
             parked: None,
             cut: None,
             done: None,
@@ -593,7 +595,7 @@ impl Queue {
             .unwrap_or_else(|| name.to_string())
     }
 
-    pub fn is_building(&self, lane: &str, title: &str) -> bool {
+    fn any_lane_log(&self, lane: &str, check: impl Fn(&[String]) -> bool) -> bool {
         let Ok(log) = fs::read_to_string(DevHome::of(&self.tools).join("state/queue.log")) else {
             return false;
         };
@@ -610,10 +612,19 @@ impl Queue {
             .filter(|(key, _)| {
                 *key == state || LaneWorker::of_key(key).is_some_and(|b| b.row.1 == state)
             })
-            .any(|(_, lines)| {
-                open_start(lines)
-                    .is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title))
-            })
+            .any(|(_, lines)| check(lines))
+    }
+
+    pub fn is_building(&self, lane: &str, title: &str) -> bool {
+        self.any_lane_log(lane, |lines| {
+            open_start(lines).is_some_and(|at| no_dots(&start_item(&lines[at])) == no_dots(title))
+        })
+    }
+
+    pub fn is_held(&self, lane: &str, title: &str) -> bool {
+        self.any_lane_log(lane, |lines| {
+            held_item(lines).is_some_and(|(item, _, _)| no_dots(&item) == no_dots(title))
+        })
     }
 
     fn pair_at(&self, state: &str, lane: &str, name: &str) -> Result<String, Error> {
@@ -810,6 +821,7 @@ impl Queue {
             "later",
             |i| Item {
                 valuable: Some(why.to_string()),
+                later_by: Some("maintainer".to_string()),
                 ..Queue::unmarked(i)
             },
             why,
@@ -824,6 +836,7 @@ impl Queue {
             "queued",
             |i| Item {
                 queued: Some(Queue::now()),
+                later_by: None,
                 ..i
             },
             "queued again",
@@ -982,6 +995,8 @@ impl Queue {
                 }
             }
             let (lane, id, title) = (item.lane.clone(), item.id.clone(), item.title.clone());
+            let maintainer_later =
+                state == "later" && item.later_by.as_deref() == Some("maintainer");
             if self
                 .pairs
                 .write(
@@ -994,6 +1009,7 @@ impl Queue {
                 .is_err()
                 || !needs.is_empty()
                 || state == "queued"
+                || maintainer_later
             {
                 continue;
             }

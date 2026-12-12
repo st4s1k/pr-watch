@@ -224,6 +224,14 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
         if matches!(to, "queued" | "later") && hit.state == to {
             return Err(Error::Refused(format!("{} is {to} already", hit.title)));
         }
+        if (matches!(to, "later" | "parked") || to_lane.is_some())
+            && q.is_held(hit.lane, &hit.title)
+        {
+            return Err(Error::Refused(format!(
+                "'{}' is held by a build session, skipped",
+                hit.title
+            )));
+        }
         match (to, hit.state) {
             ("later", _) => q.later(hit.lane, &hit.name, why),
             ("queued", "later") => q.queue_it(hit.lane, &hit.name),

@@ -106,6 +106,8 @@ pub struct Item {
     pub steps: Vec<Step>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub valuable: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub later_by: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parked: Option<Why>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -359,6 +359,27 @@ fn move_goes_to_queued_or_later() {
 }
 
 #[test]
+fn move_skips_a_held_item_until_the_build_ends() {
+    let w = ready("groom-move-held");
+    states(&w);
+    run(&w, &["begin", "all"]);
+    let log_path = w.q.tools.join("state/queue.log");
+    fs::write(&log_path, "2026-12-09 10:00 [tools] start: Now one.\n").unwrap();
+    let skipped = run(&w, &["move", "tools", "Now", "later", "maintainer later"]);
+    assert_eq!(skipped.0, 1);
+    assert_eq!(files(&w.q, "tools"), vec!["now.json"]);
+    assert_eq!(files(&w.q, "later/tools"), vec!["lat.json"]);
+    assert!(log(&w.q).contains("Now one."), "{}", log(&w.q));
+    let mut text = fs::read_to_string(&log_path).unwrap();
+    writeln!(text, "2026-12-09 10:20 [tools] pushed abc1234").unwrap();
+    fs::write(&log_path, text).unwrap();
+    let moved = run(&w, &["move", "tools", "Now", "later", "maintainer later"]);
+    assert_eq!(moved.0, 0, "{}", moved.2);
+    assert_eq!(files(&w.q, "tools"), Vec::<String>::new());
+    assert_eq!(files(&w.q, "later/tools"), vec!["lat.json", "now.json"]);
+}
+
+#[test]
 fn move_reaches_every_place_with_its_why() {
     let w = ready("groom-move-all");
     states(&w);

@@ -634,7 +634,10 @@ impl Board {
                 self.log_high.insert(key, h);
             }
         }
-        if let Some(chart) = s.get_string(CHART).filter(|c| c == "Week" || c == "Day") {
+        if let Some(chart) = s
+            .get_string(CHART)
+            .filter(|c| matches!(c.as_str(), "Week" | "Day" | "5h"))
+        {
             self.picks.insert("chart".into(), chart);
         }
         self.day = s.get_string(DAY).and_then(|d| d.parse().ok());

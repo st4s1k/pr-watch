@@ -1,6 +1,7 @@
 use crate::area::Area;
 use crate::controls::Controls;
 use crate::dayscale::DayScale;
+use crate::fivehour::{DayClip, FiveHour};
 use crate::limitmarks::LimitMarks;
 use crate::limits::Limits;
 use crate::read::{list, num, point, points};
@@ -10,10 +11,10 @@ use crate::week::WeekAxis;
 use crate::weekchart::WeekChart;
 use crate::whole::Whole;
 use crate::Board;
-use eframe::egui::{self, Align, Color32, Layout, RichText, Ui};
+use eframe::egui::{self, Align, Align2, Color32, Layout, RichText, Ui};
 use egui_plot::{
-    AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoints,
-    Points, VLine,
+    AxisHints, Bar, BarChart, GridMark, HLine, Line, LineStyle, MarkerShape, Plot, PlotPoint,
+    PlotPoints, Points, Text, VLine,
 };
 use jiff::Timestamp;
 use num_traits::ToPrimitive;
@@ -68,7 +69,11 @@ impl DayView {
             return;
         };
         let d = &days[i];
-        Self::nav(ui, b, u, &days, i);
+        let five = FiveHour::of(u, &WeekChart::zone(u));
+        let clip = five
+            .as_ref()
+            .and_then(|fh| fh.day_clip(Self::start(d), num(d, "from"), num(d, "to")));
+        Self::nav(ui, b, u, &days, i, five.is_some());
         ui.horizontal_wrapped(|ui| {
             let mut marks: Vec<Swatch> = who(tok)
                 .iter()
@@ -78,6 +83,9 @@ impl DayView {
                 Swatch::line("Calendar", tok.faint),
                 Swatch::dashed("The week allows", tok.muted),
             ]);
+            if clip.is_some() {
+                marks.push(Swatch::band("Active 5h", tok.violet));
+            }
             if Self::has_week_from_now(d) {
                 marks.push(Swatch::dotted(
                     "Week from now",
@@ -93,7 +101,7 @@ impl DayView {
             }
             legend(ui, &marks);
         });
-        Self::chart(ui, u, d);
+        Self::chart_with(ui, u, d, five.as_ref().zip(clip));
         if let Some(words) = Self::calendar_under(u, d) {
             ui.label(RichText::new(words).color(tok.faint));
         }
@@ -101,6 +109,9 @@ impl DayView {
             ui.add_space(4.0);
             Self::pace(ui, u, d);
             Self::room(ui, u, d);
+        }
+        if let Some(fh) = five.as_ref().filter(|_| clip.is_some()) {
+            fh.day_summary(ui);
         }
         ui.add_space(6.0);
         Self::table(ui, d);
@@ -123,11 +134,13 @@ impl DayView {
         Some(format!("The calendar is under this day's start {until}."))
     }
 
-    fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize) {
+    fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize, has_5h: bool) {
         let t = theme::tokens(ui.ctx());
-        ui.horizontal(|ui| {
-            UsageCard::chart_pick(ui, b);
+        ui.horizontal_wrapped(|ui| {
+            UsageCard::chart_pick(ui, b, has_5h);
             UsageCard::mode_pick(ui, b, u);
+        });
+        ui.horizontal(|ui| {
             let short = |d: &Value| {
                 WeekChart::day_name(u, d)
                     .chars()
@@ -303,7 +316,16 @@ impl DayView {
             });
     }
 
+    #[cfg(test)]
     fn chart(ui: &mut Ui, u: &Usage, d: &Value) {
+        let five = FiveHour::of(u, &WeekChart::zone(u));
+        let clip = five
+            .as_ref()
+            .and_then(|fh| fh.day_clip(Self::start(d), num(d, "from"), num(d, "to")));
+        Self::chart_with(ui, u, d, five.as_ref().zip(clip));
+    }
+
+    fn chart_with(ui: &mut Ui, u: &Usage, d: &Value, active_5h: Option<(&FiveHour, DayClip)>) {
         let t = theme::tokens(ui.ctx());
         let (from, to) = (num(d, "from"), num(d, "to"));
         let high = num(d, "high").max(1.0);
@@ -373,6 +395,15 @@ impl DayView {
                         .unwrap_or_default()
                 })])
             .show(ui, |p| {
+                if let Some((_, clip)) = active_5h {
+                    Area::between(
+                        p,
+                        &[[clip.x0, foot], [clip.x1, foot]],
+                        &[[clip.x0, high * 1.04], [clip.x1, high * 1.04]],
+                        t.violet,
+                        0.12,
+                    );
+                }
                 let line =
                     |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
                 for (key, colour) in [
@@ -459,6 +490,31 @@ impl DayView {
                     if today {
                         Self::room_bar(p, t, d, now, week);
                     }
+                }
+                if let Some((fh, clip)) = active_5h {
+                    let border = |x: f64| {
+                        VLine::new("", x)
+                            .color(t.violet.gamma_multiply(0.75))
+                            .width(1.0)
+                            .style(LineStyle::Dashed { length: 4.0 })
+                    };
+                    if clip.left_in {
+                        p.vline(border(clip.x0));
+                    }
+                    if clip.right_in {
+                        p.vline(border(clip.x1));
+                    }
+                    p.text(
+                        Text::new(
+                            "",
+                            PlotPoint::new(clip.x0.midpoint(clip.x1), high * 1.01),
+                            RichText::new(format!("Active 5h \u{b7} {:.0} %", fh.used.round()))
+                                .font(semibold(SMALL))
+                                .color(t.violet),
+                        )
+                        .anchor(Align2::CENTER_TOP)
+                        .allow_hover(false),
+                    );
                 }
                 let at = p.response().hover_pos().map(|pos| p.plot_from_screen(pos));
                 if let Some(at) = at.filter(|at| (from..=to).contains(&at.x)) {

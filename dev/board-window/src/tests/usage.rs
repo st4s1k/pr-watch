@@ -882,10 +882,11 @@ fn pool_card_shows_week_day_toggle_and_renders_day_view() {
         .with_context_setup(crate::fonts::Fonts::install)
         .build_ui(move |ui| UsageCard::body(ui, &mut board));
     week.run_ok();
-    assert!(week.query_by_label("chart").is_some());
-    week.get_by_label("chart").click();
-    week.run();
+    assert!(week.query_by_label("Week").is_some());
     assert!(week.query_by_label("Day").is_some());
+    week.get_by_label("Day").click();
+    week.run();
+    assert!(week.query_by_label("Back to the week").is_some());
 
     let mut day_board = Board::new(read);
     day_board.picks.insert("chart".into(), "Day".into());

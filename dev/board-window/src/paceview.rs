@@ -210,6 +210,7 @@ impl PaceView {
             window_resets: five
                 .and_then(refill)
                 .map_or(String::new(), |r| said(r, "%H:%M", tz)),
+            window_reset_at: five.and_then(refill).map(|r| r * 1000),
             week: used,
             week_resets: said(end, "%a %d %H:%M", tz),
             week_used: Some(used),

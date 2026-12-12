@@ -4,8 +4,8 @@ use common::{board, card, drawn_from, picture, settle, texts_and_dots, WIDE};
 use num_traits::ToPrimitive;
 use prw_dev::whole::Whole;
 
-use eframe::egui::{self, accesskit::Role, PointerButton};
-use egui_kittest::kittest::{By, NodeT, Queryable};
+use eframe::egui::{self, PointerButton};
+use egui_kittest::kittest::{NodeT, Queryable};
 use egui_kittest::Harness;
 use prw_dev::reader::gateheld::GatePause;
 use prw_dev::Board;
@@ -23,16 +23,6 @@ fn days() -> Vec<(i64, f64, f64)> {
             )
         })
         .collect()
-}
-
-fn pick(h: &mut Harness<'static, Board>, dropdown: &str, option: &str) {
-    h.get_by_label(dropdown).click();
-    settle(h);
-    h.get_all(By::new().label(option))
-        .find(|n| n.accesskit_node().role() != Role::ComboBox)
-        .expect("the option")
-        .click();
-    settle(h);
 }
 
 fn shows(h: &Harness<'static, Board>, words: &str) -> bool {
@@ -76,7 +66,8 @@ fn builds_go_on_time_is_said_in_the_callout_and_the_usage_card() {
 #[test]
 fn day_opens_the_day_that_holds_now_and_steps_to_the_one_before() {
     let mut h = board(WIDE);
-    pick(&mut h, "chart", "Day");
+    h.get_by_label("Day").click();
+    settle(&mut h);
     assert!(
         shows(&h, "Sat 31 Oct, 07:00 to 07:00"),
         "the Day view does not open on the day that holds now (Sat 16:08 is in Saturday's day)"
@@ -421,7 +412,7 @@ fn a_course_that_is_not_read_is_not_0_in_the_sessions_line() {
 #[test]
 fn the_day_chart_follows_the_pointer_only_while_it_is_inside() {
     let mut h = board(WIDE);
-    pick(&mut h, "chart", "Day");
+    h.get_by_label("Day").click();
     settle(&mut h);
     let chart = card(&h, "DAY CHART").frame;
     let x = chart.lerp_inside(egui::vec2(0.5, 0.5)).x;

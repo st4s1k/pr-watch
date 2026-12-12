@@ -9,26 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Ticket waits on a teammate's Jira subtask
-
-- **Added** A story with an open Jira subtask assigned to someone else now shows who it waits on, the subtask and its status.
-  Hovering shows the subtask link.
-- **Changed** While that subtask is open, the ticket no longer reads as Done or as your task. When the subtask closes, the
-  ticket moves on by itself.
-
-### README describes PR Watch as a desktop app for macOS, Linux, and Windows
-
-- **Changed** `README.md` now describes PR Watch as a desktop app for macOS, Linux, and Windows. The install section still matches the macOS DMG that releases ship today.
-
-### Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles
-
-- **Changed** In My PRs Detail, `Auto-fix`, `Auto-push`, and `Auto review` now sit in one vertical two-column grid. Their switches line up on the same track.
-- **Changed** The `From the repo rule` and `Set for this PR` note stays next to `Auto review`, wrapping below it in narrow panels.
-
 ## 2026-12
 
+- [v1.420.0](changelog/v1.420.0.md) · 2026-12-12 · Ticket waits on a teammate's Jira subtask; README describes PR Watch as a desktop app for macOS, Linux, and Windows; Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles
 - [v1.419.0](changelog/v1.419.0.md) · 2026-12-12 · Old-note hide failures stop re-reporting from a cached PR picture; Updated docs and review skill for recent changes; The bottom bar and chat pickers name the CLI a session would start on; History puts PRs left in No sprint into their sprint
 - [v1.418.0](changelog/v1.418.0.md) · 2026-12-12 · Faster ticket reads without stalling database writes; Claude usage line in the bottom status bar; Fixed Windows Clippy warnings in store and adapters
 - [v1.417.0](changelog/v1.417.0.md) · 2026-12-11 · Only show data and controls for the active AI provider; Bundled app finds its skills; Relaunching after auto-update on macOS starts the new app; Right sidebar can expand past 45% of the window; Tickets waiting on others no longer restart their ended session; Stale short comments already gone on GitHub no longer warn; A queue step no longer counts usage and login checks; Fix sessions read the shared rules and review sessions read prw-tests; Removed unused dependencies from `prw-app`; Conflict passes handle force-pushes and missing conflict files; Background sessions allow more safe forms and quiet expected refusals

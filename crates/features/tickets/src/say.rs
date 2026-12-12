@@ -15,6 +15,7 @@ use crate::question::Question;
 use crate::rules::moves::lowered;
 use crate::step::Step;
 use crate::steps::Steps;
+use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 
 const YOU: &str = "You:";
@@ -123,6 +124,13 @@ impl OwnerLine<'_> {
             (lowered(&task), true)
         } else if let Some(why) = Self::own_task_of(conn, key, step) {
             (format!("your own task · {why}."), true)
+        } else if let Some(wait) = TeammateWait::of(conn, key) {
+            return json!({
+                "say": wait.text(),
+                "owner": NOT_YOU,
+                "tone": "",
+                "href": wait.url,
+            });
         } else if let Some(part) = LocalWork::failed_at(state_dir, key, step) {
             (
                 format!("local work failed: {part}. Fix it, then close {key} in Jira."),

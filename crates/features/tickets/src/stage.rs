@@ -15,6 +15,7 @@ use crate::question::Question;
 use crate::remind::Remind;
 use crate::step;
 use crate::steps::Steps;
+use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 use crate::work::Work;
 
@@ -63,6 +64,7 @@ impl Stage<'_> {
         let steps_left = owned
             .then(|| Steps::left_line(state_dir, conn, key))
             .flatten();
+        let teammate = TeammateWait::of(conn, key);
         let text = if let Some(left) = steps_left {
             format!("Yours · {left}")
         } else if owned && Steps::pressed(conn, key) {
@@ -71,6 +73,8 @@ impl Stage<'_> {
             task
         } else if let Some(why) = own {
             format!("Your own task · {why}")
+        } else if let Some(wait) = &teammate {
+            wait.text()
         } else if let Some(part) = LocalWork::failed_at(state_dir, key, Some(&state)) {
             format!("Local work · failed: {part}")
         } else if let Some(row) = claimed {
@@ -90,6 +94,9 @@ impl Stage<'_> {
         "needed": Asks::needed(conn, key), "repo": Work::of(conn, key).map(|work| work.repo)});
         if yours {
             line["yours"] = json!(true);
+        }
+        if let Some(wait) = teammate.filter(|wait| !owned && !wait.url.is_empty()) {
+            line["href"] = json!(wait.url);
         }
         Some(line)
     }

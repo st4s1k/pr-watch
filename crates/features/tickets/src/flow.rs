@@ -24,6 +24,7 @@ use crate::rules::flow::{At, Facts, TicketFlags, WorkFlags};
 use crate::shell::Shell;
 use crate::step::{Step, DELIVERED_FACTS};
 use crate::steps::Steps;
+use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 use crate::ticketrun::TicketRun;
 
@@ -98,11 +99,15 @@ impl Flow<'_> {
             let Some(ticket) = steps.get(key) else {
                 continue;
             };
+            let teammate = TeammateWait::in_rows(rows, key);
+            let blocker = needs
+                .blocker(rows, &steps, key)
+                .or_else(|| teammate.as_ref().map(|wait| wait.key.as_str()));
             let mut facts = Facts {
                 mine: row["mine"] == true,
                 done: read::done(row),
                 prs: prs.get(key).map_or(&[], Vec::as_slice),
-                blocker: needs.blocker(rows, &steps, key),
+                blocker,
                 claimed: Claims::held(conn, key).is_some(),
                 on_it: None,
                 reopened: Self::reopened(row),

@@ -42,7 +42,7 @@ impl Facts<'_> {
             return self
                 .reopened
                 .as_deref()
-                .filter(|_| self.mine)
+                .filter(|_| self.mine && self.blocker.is_none())
                 .map(|why| (StepEvent::Reopened, why.to_string()));
         }
         let ended = !self.prs.is_empty() && self.prs.iter().all(|pr| !pr.open());
@@ -86,13 +86,22 @@ impl Facts<'_> {
                 ));
             }
         }
-        if !self.mine && self.flags.strayed && Step::WORKING.contains(&step) {
+        if !self.mine
+            && self.flags.strayed
+            && Step::WORKING.contains(&step)
+            && self.blocker.is_none()
+        {
             return Some((
                 StepEvent::Reassigned,
                 "it is not yours in Jira any more".into(),
             ));
         }
-        if step == Step::NotYours && self.mine && !self.claimed && self.on_it.is_none() {
+        if step == Step::NotYours
+            && self.mine
+            && !self.claimed
+            && self.on_it.is_none()
+            && self.blocker.is_none()
+        {
             return Some((StepEvent::BackOnIt, "it is yours in Jira again".into()));
         }
         if step == Step::Waits && self.blocker.is_none() && !self.claimed {

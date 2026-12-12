@@ -343,6 +343,14 @@ pub struct SessionChip {
 #[serde(default)]
 pub struct TicketCard {
     #[serde(deserialize_with = "null_default")]
+    pub say: String,
+    #[serde(deserialize_with = "null_default")]
+    pub owner: String,
+    #[serde(deserialize_with = "null_default")]
+    pub tone: String,
+    #[serde(deserialize_with = "null_default")]
+    pub href: String,
+    #[serde(deserialize_with = "null_default")]
     pub criteria: Vec<PlanCriterion>,
     #[serde(deserialize_with = "null_default")]
     pub empty: String,
@@ -376,6 +384,8 @@ pub struct OwnerLine {
     pub label: String,
     #[serde(deserialize_with = "null_default")]
     pub text: String,
+    #[serde(deserialize_with = "null_default")]
+    pub href: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -387,6 +397,8 @@ pub struct Note {
     pub reminded: String,
     #[serde(deserialize_with = "null_default")]
     pub yours: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub href: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -521,6 +533,7 @@ impl TicketRow {
                 tone: "you".into(),
                 label: "You:".into(),
                 text: line.text.clone(),
+                href: String::new(),
             })),
             _ => self.now.as_ref().map(Cow::Borrowed),
         }

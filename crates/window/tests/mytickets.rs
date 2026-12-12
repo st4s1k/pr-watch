@@ -1836,3 +1836,62 @@ fn a_ticket_picked_out_of_view_is_scrolled_in() {
     harness.run_steps(8);
     harness.get_by_label("Ticket row 50");
 }
+
+#[test]
+fn a_ticket_waiting_on_a_teammate_subtask_shows_wait_text_and_link() {
+    let body = r#"{
+        "login": true,
+        "count": 1,
+        "groups": [{
+            "id": "open",
+            "title": "Open",
+            "open": true,
+            "rows": [{
+                "key": "PRJ-10",
+                "title": "Main story",
+                "url": "https://jira.example/browse/PRJ-10",
+                "status": "In Progress",
+                "tone": "prog",
+                "now": {
+                    "kind": "waits",
+                    "tone": "",
+                    "label": "",
+                    "text": "Waits on Alex Doe: PRJ-12, Open",
+                    "href": "https://jira.example/browse/PRJ-12"
+                },
+                "stage": {
+                    "text": "",
+                    "reminded": "",
+                    "yours": false,
+                    "href": "https://jira.example/browse/PRJ-12"
+                },
+                "work": {"parts": [{"name": "Plan", "state": "done"}]},
+                "card": {
+                    "say": "Waits on Alex Doe: PRJ-12, Open",
+                    "owner": "Nothing for you now:",
+                    "tone": "",
+                    "href": "https://jira.example/browse/PRJ-12",
+                    "criteria": []
+                }
+            }]
+        }]
+    }"#;
+    let parsed = Tickets::parse(body).expect("valid teammate wait tickets");
+    let row = parsed.row("PRJ-10").expect("row PRJ-10");
+    let now = row.now.as_ref().expect("now owner line");
+    assert_eq!(now.text, "Waits on Alex Doe: PRJ-12, Open");
+    assert_eq!(now.href, "https://jira.example/browse/PRJ-12");
+    let card = row.card.as_ref().expect("card");
+    assert_eq!(card.say, "Waits on Alex Doe: PRJ-12, Open");
+    assert_eq!(card.href, "https://jira.example/browse/PRJ-12");
+
+    let (mut harness, _, _) = window_with("teammate-wait", vec![Ok(parsed)]);
+    harness.run_steps(4);
+    harness
+        .state_mut()
+        .state
+        .folds
+        .keep(&Folds::ticket("PRJ-10"), true);
+    harness.run_steps(4);
+    harness.get_by_label("Waits on Alex Doe: PRJ-12, Open");
+}

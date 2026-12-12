@@ -7,6 +7,7 @@ use prw_types::TicketKey;
 use serde_json::Value;
 
 use crate::read;
+use crate::teammate::TeammateWait;
 use crate::testing::Testing;
 
 const SPRINT: &str = "ticket-sprint";
@@ -44,7 +45,8 @@ impl Left<'_> {
                 .as_ref()
                 .is_some_and(|me_id| one.account_id.as_ref() == Some(me_id))
         });
-        let why = if !mine && !tested {
+        let waiting = TeammateWait::of(conn, ticket_key.as_str()).is_some();
+        let why = if !mine && !tested && !waiting {
             "it is not yours in Jira any more".to_string()
         } else if ticket.status.category == "done" {
             "it is Done in Jira".to_string()

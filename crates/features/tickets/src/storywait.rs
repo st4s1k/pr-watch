@@ -10,9 +10,11 @@ use serde_json::Value;
 use crate::points::Points;
 use crate::read;
 use crate::step::Step;
+use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 
 pub(crate) enum Wait {
+    Teammate(TeammateWait),
     Finishing(String),
     Running {
         sha: String,
@@ -42,7 +44,11 @@ impl Wait {
         key: &str,
         now: i64,
     ) -> Option<Wait> {
-        let mut tickets: Vec<String> = read::all(read)
+        let rows = read::all(read);
+        if let Some(wait) = TeammateWait::in_rows(&rows, key) {
+            return Some(Wait::Teammate(wait));
+        }
+        let mut tickets: Vec<String> = rows
             .into_iter()
             .filter(|row| prw_store::claimed::story_in(row) == Some(key))
             .filter_map(|row| row["key"].as_str().map(String::from))
@@ -115,6 +121,7 @@ impl Wait {
 
     pub(crate) fn said(&self, now: i64) -> (String, String) {
         match self {
+            Wait::Teammate(wait) => (wait.text(), wait.url.clone()),
             Wait::Finishing(key) => (format!("Waits for {key} to finish."), String::new()),
             Wait::Running {
                 sha,

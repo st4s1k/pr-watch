@@ -1,15 +1,16 @@
 use crate::chat::{Message, Thread};
 use crate::chatbox::{BoxGo, ChatBox};
-use crate::chatchips::Chips;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
-use crate::chatstate::{ChatState, ChatUse};
+use crate::chatstate::ChatState;
 use crate::draftrow::DraftRow;
 use crate::longlist::LongList;
 use crate::picturedialog::PictureDialog;
+use crate::rowactions::RowAction;
 use eframe::egui::{Align, Frame, IdSalt, Label, Layout, Panel, RichText, Ui};
 use prw_types::clock;
 use prw_ui::icons::Icon;
+use prw_ui::surface::Node;
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -151,7 +152,6 @@ impl ChatTabView<'_> {
                 });
             return;
         };
-        let card = self.state.using.as_ref().is_some_and(ChatUse::is_card);
         let divider = self.state.divider();
         let down = std::mem::take(&mut self.state.scroll.down);
         let shown = LongList::area()
@@ -164,9 +164,7 @@ impl ChatTabView<'_> {
                     .inner_margin(theme::PANE_TEXT_PAD)
                     .show(ui, |ui| {
                         self.messages(ui, &thread, divider, go);
-                        if let Some(said) = Chips::show(ui, &thread, card) {
-                            *go = Some(ChatGo::Say(said));
-                        }
+                        self.chips(ui, &thread, go);
                         self.tail(ui, &thread, go);
                         ui.add_space(theme::SMALL_GAP);
                         if down {
@@ -191,7 +189,8 @@ impl ChatTabView<'_> {
             .messages
             .iter()
             .filter(|message| {
-                message.kind != "draft" || (ready && !Thread::is_empty_draft(message))
+                !message.is_chips()
+                    && (message.kind != "draft" || (ready && !Thread::is_empty_draft(message)))
             })
             .collect();
         let last = thread.messages.last().map(|last| last.n);
@@ -212,6 +211,53 @@ impl ChatTabView<'_> {
             };
             let _ = view.show(ui);
         }
+    }
+
+    fn chips(&self, ui: &mut Ui, thread: &Thread, go: &mut Option<ChatGo>) {
+        if thread
+            .messages
+            .iter()
+            .any(|message| !message.is_chips() && (message.is_yours() || message.is_the_sessions()))
+        {
+            return;
+        }
+        let Some(message) = thread
+            .messages
+            .iter()
+            .rfind(|message| message.is_chips() && !message.fields.closed)
+        else {
+            return;
+        };
+        let Some(shown) = self.state.surfaces.get(&message.n) else {
+            return;
+        };
+        let node = shown.node();
+        let Node::Row { children, .. } = &node else {
+            return;
+        };
+        let buttons: Vec<(&String, String)> = children
+            .iter()
+            .filter_map(|child| {
+                if let Node::Button { id, face, .. } = child {
+                    let label = face.words();
+                    (!label.is_empty()).then_some((id, label))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        if buttons.is_empty() {
+            return;
+        }
+        ui.add_space(theme::SMALL_GAP);
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::SMALL_GAP;
+            for (id, label) in buttons {
+                if RowAction::chip(ui, &label).clicked() {
+                    *go = Some(ChatGo::Widget(message.n, id.clone()));
+                }
+            }
+        });
     }
 
     fn message(

@@ -215,42 +215,89 @@ fn a_closed_row_with_an_unread_chat_marks_its_chat_icon_and_opening_the_row_clea
     );
 }
 
-const CHIPS: [(&str, &str); 5] = [
-    (
-        "Stand-up",
-        "Stand-up: what did I do yesterday, what is today, what is next, and what should I ask for?",
-    ),
-    (
-        "What waits on whom",
-        "What waits on whom? List each open PR and ticket and who holds it.",
-    ),
-    (
-        "Overnight",
-        "What did PR Watch do while I was away, and what failed or got stuck?",
-    ),
-    (
-        "Sprint end",
-        "What is open in the sprint, and what is at risk today?",
-    ),
-    (
-        "Jira vs reality",
-        "Which tickets have a Jira status that does not match their PR?",
-    ),
+const CHIP_ITEMS: [(&str, &str); 3] = [
+    ("Check blockers", "What blocks this right now?"),
+    ("Open PRs", "Which open PRs wait on me?"),
+    ("Next step", "What should I do next?"),
 ];
 
-fn quiet(name: &str, using: ChatUse) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+fn chips_surface(n: i64, closed: bool) -> Value {
+    let mut components = Vec::new();
+    let mut children = Vec::new();
+    for (idx, (label, question)) in CHIP_ITEMS.iter().enumerate() {
+        let b = format!("b{}", idx + 1);
+        let t = format!("t{}", idx + 1);
+        children.push(json!(b));
+        components.push(json!({"id": t, "component": "Text", "text": label}));
+        components.push(json!({
+            "id": b,
+            "component": "Button",
+            "child": t,
+            "action": {"event": {"name": "say", "context": {"text": question}}}
+        }));
+    }
+    components.insert(
+        0,
+        json!({"id": "root", "component": "Row", "children": children}),
+    );
+    json!({
+        "n": n,
+        "at": "2026-12-04T15:54:00Z",
+        "who": "session",
+        "kind": "surface",
+        "run": false,
+        "settled": false,
+        "buttons": [],
+        "text": "Widget chips",
+        "fields": {
+            "surfaceId": "chips",
+            "messages": [{
+                "version": "1.0",
+                "createSurface": {
+                    "surfaceId": "chips",
+                    "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                    "components": components
+                }
+            }],
+            "acted": [],
+            "closed": closed
+        }
+    })
+}
+
+fn thread_with(
+    name: &str,
+    using: ChatUse,
+    messages: Vec<Value>,
+) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
+    thread_sequence(name, using, messages, false)
+}
+
+fn thread_sequence(
+    name: &str,
+    using: ChatUse,
+    messages: Vec<Value>,
+    clears_empty: bool,
+) -> (Harness<'static, App>, Arc<Mutex<Seen>>) {
     let cleared = Told {
         ok: true,
         body: json!({"ok": true, "chat": {"id": "ef56ab78", "state": "stopped"}}),
     };
-    let mut body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
-    body["messages"] = json!([]);
-    let reads = (0..300)
-        .map(|_| Told {
+    let mut first_body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+    first_body["messages"] = Value::Array(messages);
+    let mut reads = vec![Told {
+        ok: true,
+        body: first_body,
+    }];
+    if clears_empty {
+        let mut empty_body: Value = serde_json::from_str(CHAT_WORLD).unwrap();
+        empty_body["chat"]["id"] = json!("ef56ab78");
+        empty_body["messages"] = json!([]);
+        reads.push(Told {
             ok: true,
-            body: body.clone(),
-        })
-        .collect();
+            body: empty_body,
+        });
+    }
     let (prw, seen) = Watching::new();
     let prw = prw
         .tool_read_answers("/api/chat", reads)
@@ -275,26 +322,36 @@ fn sent(seen: &Arc<Mutex<Seen>>) -> Vec<String> {
 
 #[test]
 fn each_chip_sends_its_question() {
-    let (mut harness, seen) = quiet("chat-chips.json", ChatUse::clean());
-    for (n, (chip, question)) in CHIPS.iter().enumerate() {
+    let (mut harness, seen) = thread_with(
+        "chat-chips.json",
+        ChatUse::clean(),
+        vec![chips_surface(1, false)],
+    );
+    for (n, (chip, question)) in CHIP_ITEMS.iter().enumerate() {
         harness.get_by_label(chip).click();
         harness.run_steps(6);
         assert_eq!(sent(&seen).len(), n + 1, "{chip}");
         assert_eq!(sent(&seen).last().map(String::as_str), Some(*question));
+        assert_ne!(sent(&seen).last().map(String::as_str), Some(*chip));
     }
-    let (mut harness, seen) = quiet("chat-chips-card.json", ChatUse::ticket("PRJ-7"));
     assert!(
-        harness.query_by_label("Stand-up").is_none(),
-        "a card's chat has one chip"
+        !seen
+            .lock()
+            .unwrap()
+            .tool_posts
+            .iter()
+            .any(|(path, _)| path == "/api/chat/widget"),
+        "chips press sends a chat message, not a widget action"
     );
-    harness.get_by_label("Why is it stuck?").click();
-    harness.run_steps(6);
-    assert_eq!(sent(&seen), ["Why is it stuck?"]);
 }
 
 #[test]
 fn a_chip_press_keeps_what_you_typed_in_the_box() {
-    let (mut harness, seen) = quiet("chat-chips-keep.json", ChatUse::ticket("PRJ-7"));
+    let (mut harness, seen) = thread_with(
+        "chat-chips-keep.json",
+        ChatUse::ticket("PRJ-7"),
+        vec![chips_surface(1, false)],
+    );
     harness
         .state_mut()
         .state
@@ -303,9 +360,9 @@ fn a_chip_press_keeps_what_you_typed_in_the_box() {
         .unwrap()
         .input
         .text = "> a quoted row".into();
-    harness.get_by_label("Why is it stuck?").click();
+    harness.get_by_label(CHIP_ITEMS[0].0).click();
     harness.run_steps(6);
-    assert_eq!(sent(&seen), ["Why is it stuck?"]);
+    assert_eq!(sent(&seen), [CHIP_ITEMS[0].1]);
     assert_eq!(
         harness.state().state.chats.current().unwrap().input.text,
         "> a quoted row"
@@ -328,12 +385,70 @@ fn ask_run_twice_opens_two_clean_tabs() {
 }
 
 #[test]
-fn a_tab_after_clear_shows_the_five_chips() {
-    let (mut harness, _) = quiet("chat-chips-clear.json", ChatUse::ticket("PRJ-7"));
-    assert!(harness.query_by_label("Stand-up").is_none());
+fn a_tab_after_clear_shows_no_chip_until_its_session_sends_some() {
+    let (mut harness, _) = thread_sequence(
+        "chat-chips-clear.json",
+        ChatUse::ticket("PRJ-7"),
+        vec![chips_surface(1, false)],
+        true,
+    );
+    assert!(harness.query_by_label(CHIP_ITEMS[0].0).is_some());
     harness.get_by_label("Clear").click();
     harness.run_steps(10);
-    for (chip, _) in CHIPS {
-        assert!(harness.query_by_label(chip).is_some(), "{chip} after Clear");
+    for (chip, _) in CHIP_ITEMS {
+        assert!(harness.query_by_label(chip).is_none(), "{chip} after Clear");
+    }
+    for old in ["Stand-up", "Why is it stuck?"] {
+        assert!(harness.query_by_label(old).is_none(), "{old} after Clear");
+    }
+}
+
+#[test]
+fn empty_without_surface_shows_no_chip() {
+    let (harness, _) = thread_with("chat-chips-empty.json", ChatUse::clean(), vec![]);
+    for (chip, _) in CHIP_ITEMS {
+        assert!(harness.query_by_label(chip).is_none());
+    }
+    for old in [
+        "Stand-up",
+        "What waits on whom",
+        "Overnight",
+        "Sprint end",
+        "Jira vs reality",
+        "Why is it stuck?",
+    ] {
+        assert!(harness.query_by_label(old).is_none(), "{old}");
+    }
+}
+
+#[test]
+fn talked_or_closed_chips_surface_shows_no_chip() {
+    let talked = json!({
+        "n": 2,
+        "at": "2026-12-04T15:55:00Z",
+        "who": "you",
+        "kind": "say",
+        "run": false,
+        "settled": false,
+        "buttons": [],
+        "text": "Hello",
+        "fields": {}
+    });
+    let (harness, _) = thread_with(
+        "chat-chips-talked.json",
+        ChatUse::clean(),
+        vec![chips_surface(1, false), talked],
+    );
+    for (chip, _) in CHIP_ITEMS {
+        assert!(harness.query_by_label(chip).is_none(), "talked: {chip}");
+    }
+
+    let (harness, _) = thread_with(
+        "chat-chips-closed.json",
+        ChatUse::clean(),
+        vec![chips_surface(1, true)],
+    );
+    for (chip, _) in CHIP_ITEMS {
+        assert!(harness.query_by_label(chip).is_none(), "closed: {chip}");
     }
 }

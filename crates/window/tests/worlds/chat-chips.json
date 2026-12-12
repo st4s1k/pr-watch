@@ -1,0 +1,107 @@
+{
+  "ok": true,
+  "chat": {
+    "id": "ab12cd34",
+    "spec": "Chat",
+    "state": "stopped",
+    "hold": "",
+    "view": "",
+    "buttons": {},
+    "settles": [],
+    "borrowed": false
+  },
+  "messages": [
+    {
+      "n": 1,
+      "at": "2026-12-04T15:54:00Z",
+      "who": "session",
+      "kind": "surface",
+      "run": false,
+      "settled": false,
+      "buttons": [],
+      "text": "Widget chips",
+      "fields": {
+        "surfaceId": "chips",
+        "messages": [
+          {
+            "version": "1.0",
+            "createSurface": {
+              "surfaceId": "chips",
+              "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+              "components": [
+                {
+                  "id": "root",
+                  "component": "Row",
+                  "children": ["c1", "c2", "c3"]
+                },
+                {
+                  "id": "t1",
+                  "component": "Text",
+                  "text": "Check blockers"
+                },
+                {
+                  "id": "c1",
+                  "component": "Button",
+                  "child": "t1",
+                  "action": {
+                    "event": {
+                      "name": "say",
+                      "context": {
+                        "text": "What blocks this right now?"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "t2",
+                  "component": "Text",
+                  "text": "Open PRs"
+                },
+                {
+                  "id": "c2",
+                  "component": "Button",
+                  "child": "t2",
+                  "action": {
+                    "event": {
+                      "name": "say",
+                      "context": {
+                        "text": "Which open PRs wait on me?"
+                      }
+                    }
+                  }
+                },
+                {
+                  "id": "t3",
+                  "component": "Text",
+                  "text": "Next step"
+                },
+                {
+                  "id": "c3",
+                  "component": "Button",
+                  "child": "t3",
+                  "action": {
+                    "event": {
+                      "name": "say",
+                      "context": {
+                        "text": "What should I do next?"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "acted": [],
+        "closed": false
+      }
+    }
+  ],
+  "live": null,
+  "busy": false,
+  "now": "",
+  "nowSince": "",
+  "noAnswer": false,
+  "seen": 0,
+  "working": ""
+}

@@ -186,6 +186,10 @@ impl Message {
         self.who == "session"
     }
 
+    pub fn is_chips(&self) -> bool {
+        self.kind == "surface" && self.fields.surface_id == "chips"
+    }
+
     pub fn can_undo(&self) -> bool {
         self.fields
             .undo

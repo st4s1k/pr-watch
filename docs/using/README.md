@@ -110,9 +110,8 @@ step, and PR Watch starts no rebase, conflict, fix or check session on the ticke
 subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-034-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has a red **Claim** button unless `prw yield` made the claim. **Claim** asks first, naming the session, its state, and its open PRs. When you confirm, PR Watch ends that session's hold at once. If a session runs, it gets one message, keeps running, and sees `"is taken"` on PR commands. With an open PR, PR Watch looks after it again; with none, PR Watch plans the ticket again. A teammate's PR or a branch on origin still refuses. On **My PRs**, a PR on a claimed ticket shows `"claimed by <session>"` on its row. Opening that card shows who holds it above the bar. Its switches and **Review now** stay grey, its fold hides acts, and red **Claim** sits at the right. Private reviews on new pushes still run and tell that session. A claim on a PR alone keeps the normal card.
 
 **Ask**, an action of the search, opens a clean chat with its box ready. **Chat** in the side bar opens the chat pane,
-where **New chat** or **+** opens one too. A
-clean chat with nothing said yet, also a tab after **Clear**, shows five questions that send themselves: **Stand-up**,
-**What waits on whom**, **Overnight**, **Sprint end** and **Jira vs reality**. Typing anything else works too.
+where **New chat** or **+** opens one too. An empty chat, or a tab after **Clear**, offers a few questions that
+its session picks from where you opened it. Click a chip to send its question, or type anything else.
 
 The message box has a model and effort picker left of **Send**, such as *"Opus · medium"*. A new chat takes both from
 ⚙ Settings → Reviews → **Model per kind of session**. A pick restarts that chat's session in the same conversation.

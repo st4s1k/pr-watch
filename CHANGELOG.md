@@ -9,15 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Empty chat chips come from its own session
-
-- **Changed** An empty chat no longer shows fixed questions. Its session picks 3 to 5 chips from where you opened the chat.
-- **Changed** Clicking a chip sends its full question as a normal chat message. Your first message closes the chips.
-
 ## 2026-12
 
+- [v1.423.0](changelog/v1.423.0.md) · 2026-12-12 · Empty chat chips come from its own session
 - [v1.422.0](changelog/v1.422.0.md) · 2026-12-12 · Updated the My PRs docs for in-process reads; Ticket state machine proof tests; Windows Clippy passes on prw-types tests
 - [v1.421.0](changelog/v1.421.0.md) · 2026-12-12 · Dev tool buttons sit below app buttons on both icon rails; Docs sweep for status bar and card switches
 - [v1.420.0](changelog/v1.420.0.md) · 2026-12-12 · Ticket waits on a teammate's Jira subtask; README describes PR Watch as a desktop app for macOS, Linux, and Windows; Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles

@@ -26,4 +26,6 @@ thiserror.workspace = true
 
 [dev-dependencies]
 mockall.workspace = true
+proptest.workspace = true
+proptest-state-machine.workspace = true
 prw-core = { workspace = true, features = ["mocks"] }

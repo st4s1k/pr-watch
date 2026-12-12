@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticket state machine proof tests
+
+- **Added** Nothing changes for you, only tests. A loop now checks every ticket step and event pair through `Ticket::advance` against the state machine rules.
+- **Added** A property test with `proptest` and `proptest-state-machine` checks random event sequences and mocked Jira answers against all four rules. Named cases cover an empty `owed` list with a `By hand:` part and `Done · nobody`.
+
 ### Windows Clippy passes on prw-types tests
 
 - **Fixed** Nothing changes for you, only a test. `crates/types/src/tests/computer.rs` now gates its `use super::*;` import for macOS and Linux so Windows Clippy passes.

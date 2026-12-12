@@ -35,3 +35,10 @@ these two rules; the dev chat added this line.
 Then (2026-11-22, topic test-isolation): the general rule is "Each type is tested alone: its parts come in through
 traits, and its test mocks them". It sits in the prw-tests skill and BUILDING.md's Tests section. Only an adapter's own
 test uses the fakes.
+Then (2026-12-03): the ticket state machine gets a proof set in Rust, in `crates/features/tickets/src/tests/proof.rs`. A
+loop checks every step and event pair through `Ticket::advance`. A property test with `proptest` and
+`proptest-state-machine` checks random sequences of events and mocked Jira answers against the four rules. Why: two
+merged tickets with a `By hand:` part read "Done · nobody", and one missed its left-by-hand note. The maintainer picked
+`[state-proof-1]` on 2026-12-03, saying "ok" and "still lean is the hype now, and formal verification seems like the
+next step in testing an app is robust". Later, a Lean proof of a small stable core of the machine may follow once the
+machine stops changing.

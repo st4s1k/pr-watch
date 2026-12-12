@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Dev tool buttons sit below app buttons on both icon rails
+
+- **Changed** App buttons now sit at the top of both icon rails, with dev tool buttons below a separator when dev tools are on.
+- **Changed** Saved v2 layouts migrate to v3 automatically so app tools stay above dev tools on the right rail.
+
 ### Docs sweep for status bar and card switches
 
 - **Changed** Nothing changes in the app. Updated `docs/using/README.md`, `docs/using/my-prs/README.md`, and

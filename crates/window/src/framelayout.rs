@@ -69,7 +69,7 @@ impl Default for FrameLayout {
 }
 
 impl FrameLayout {
-    pub const VERSION: u32 = 2;
+    pub const VERSION: u32 = 3;
 
     fn default_true() -> bool {
         true
@@ -198,13 +198,22 @@ impl FrameLayout {
             }
         }
         let state = self.slot_mut(to);
+        let fallback = if dev_tools {
+            state.tools.len()
+        } else {
+            state
+                .tools
+                .iter()
+                .rposition(|other| !other.is_dev())
+                .map_or(0, |last| last + 1)
+        };
         let raw_at = state
             .tools
             .iter()
             .enumerate()
             .filter(|(_, other)| dev_tools || !other.is_dev())
             .nth(at)
-            .map_or(state.tools.len(), |(index, _)| index);
+            .map_or(fallback, |(index, _)| index);
         state.tools.insert(raw_at, tool);
         if was_open {
             state.open = Some(tool);
@@ -287,7 +296,7 @@ impl FrameLayout {
 
     pub fn normalize(&mut self) {
         #[cfg(feature = "dev")]
-        if self.version < Self::VERSION {
+        if self.version < 2 {
             let mut moved = Vec::new();
             let mut kept = Vec::new();
             for tool in self.right_bottom.tools.drain(..) {
@@ -298,16 +307,20 @@ impl FrameLayout {
                 }
             }
             self.right_bottom.tools = kept;
-            if !moved.is_empty() {
-                moved.append(&mut self.right_top.tools);
-                self.right_top.tools = moved;
-            }
+            self.right_top.tools.extend(moved);
             if self.right_bottom.open.is_some_and(Tool::is_dev) {
                 let open = self.right_bottom.open.take();
                 if self.right_top.open.is_none() {
                     self.right_top.open = open;
                 }
             }
+        }
+        #[cfg(feature = "dev")]
+        if self.version < 3 {
+            let (dev, app): (Vec<Tool>, Vec<Tool>) =
+                self.right_top.tools.drain(..).partition(|t| t.is_dev());
+            self.right_top.tools = app;
+            self.right_top.tools.extend(dev);
         }
         let mut seen = HashSet::new();
         for slot in Slot::ALL {
@@ -322,12 +335,12 @@ impl FrameLayout {
         for tool in Tool::DEFAULT_ORDER {
             if !seen.contains(&tool) {
                 let default = tool.default_slot();
-                if tool.is_dev() && default == Slot::RightTop {
+                if !tool.is_dev() && default == Slot::RightTop {
                     let at = self
                         .right_top
                         .tools
                         .iter()
-                        .position(|other| !other.is_dev())
+                        .position(|other| other.is_dev())
                         .unwrap_or(self.right_top.tools.len());
                     self.right_top.tools.insert(at, tool);
                 } else {

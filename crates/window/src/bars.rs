@@ -701,21 +701,33 @@ impl Bars<'_> {
         button_width: f32,
     ) {
         crate::profile_fn!();
-        #[cfg(feature = "dev")]
-        if top == Slot::RightTop && self.app.frame.dev_tools_on() {
-            self.dev_chat_button(ui, labels, button_width);
-        }
         let top_tools = self.resting_tools(top);
-        let mut prev_dev = false;
+        #[cfg(feature = "dev")]
+        let mut dev_started = false;
         for (at, &tool) in top_tools.iter().enumerate() {
-            if top == Slot::RightTop && prev_dev && !tool.is_dev() {
-                ui.separator();
+            #[cfg(feature = "dev")]
+            if top == Slot::RightTop
+                && self.app.frame.dev_tools_on()
+                && !dev_started
+                && tool.is_dev()
+            {
+                if at > 0 {
+                    ui.separator();
+                }
+                self.dev_chat_button(ui, labels, button_width);
+                dev_started = true;
             }
-            prev_dev = tool.is_dev();
             self.app.tool_drag.gap(ui, top, at, false);
             self.tool_button(ui, top, tool, labels, button_width);
         }
         self.app.tool_drag.gap(ui, top, top_tools.len(), false);
+        #[cfg(feature = "dev")]
+        if top == Slot::RightTop && self.app.frame.dev_tools_on() && !dev_started {
+            if !top_tools.is_empty() {
+                ui.separator();
+            }
+            self.dev_chat_button(ui, labels, button_width);
+        }
         let bottom_tools = self.resting_tools(bottom);
         ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
             self.app.tool_drag.gap(ui, bottom, bottom_tools.len(), true);
@@ -776,11 +788,11 @@ impl Bars<'_> {
                 }
                 ui.add_space(theme::SMALL_GAP);
                 for view in views {
-                    self.view_button(ui, *view, labels, button_width);
                     #[cfg(feature = "dev")]
-                    if dev_tools && *view == MainView::UiKit {
+                    if dev_tools && *view == MainView::Lanes {
                         ui.separator();
                     }
+                    self.view_button(ui, *view, labels, button_width);
                 }
                 if !left_top.is_empty() {
                     ui.separator();

@@ -1,6 +1,7 @@
 use crate::cards::split;
 use crate::cmds::usage::gate::GateRun;
 use crate::controls::Controls;
+use crate::fivehour::FiveHour;
 use crate::gatewords::GateWords;
 use crate::paceview::PaceView;
 use crate::read::{next_build, quota as quota_of, usage as usage_of};
@@ -14,10 +15,13 @@ use crate::run::cmd;
 use crate::sources::Sources;
 use crate::weekchart::WeekChart;
 use crate::Board;
-use eframe::egui::{RichText, Ui};
+use eframe::egui::{
+    self, accesskit::Role, Align2, CursorIcon, RichText, Sense, Stroke, Ui, WidgetInfo,
+};
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use prw_ui::theme::{self, Palette, Tone};
+use prw_ui::parts::text_width;
+use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY};
 pub use prw_ui::usage::{legend, swatch, Mark, Swatch};
 use prw_ui::usage::{Figure, FigurePill};
 
@@ -91,18 +95,35 @@ impl UsageCard {
         let pool = u.pool;
         Self::figures(ui, &u);
         split(ui);
-        let day = b.picks.get("chart").is_some_and(|p| p == "Day");
+        let five = FiveHour::of(&u, &WeekChart::zone(&u));
+        let has_5h = five.is_some();
+        if !has_5h && b.picks.get("chart").is_some_and(|p| p == "5h") {
+            b.picks.insert("chart".into(), "Week".into());
+        }
+        let view = b
+            .picks
+            .get("chart")
+            .cloned()
+            .unwrap_or_else(|| "Week".into());
         let blank = pool.is_some() && u.series().is_none();
         if let Err(why) = &u.series {
             ui.label(RichText::new(why).color(tok.red));
         }
         if u.series.is_err() || blank {
             ui.horizontal_wrapped(|ui| Self::mode_pick(ui, b, &u));
-        } else if day {
+        } else if view == "5h" {
+            if let Some(fh) = &five {
+                ui.horizontal_wrapped(|ui| {
+                    Self::chart_pick(ui, b, true);
+                    Self::mode_pick(ui, b, &u);
+                });
+                fh.show(ui);
+            }
+        } else if view == "Day" {
             crate::dayview::DayView::day(ui, b, &u);
         } else {
             ui.horizontal_wrapped(|ui| {
-                Self::chart_pick(ui, b);
+                Self::chart_pick(ui, b, has_5h);
                 Self::mode_pick(ui, b, &u);
                 legend(ui, &WeekChart::legend(&u, tok));
             });
@@ -306,10 +327,69 @@ impl UsageCard {
         });
     }
 
-    pub fn chart_pick(ui: &mut Ui, b: &mut Board) {
-        Controls::pick(ui, b, "chart", "Week", &["Week", "Day"], None, |_| vec![]);
-        if b.picks.get("chart").is_some_and(|p| p == "Week") {
-            b.day = None;
+    pub fn chart_pick(ui: &mut Ui, b: &mut Board, has_5h: bool) {
+        let t = theme::tokens(ui.ctx());
+        let options: &[&str] = if has_5h {
+            &["Week", "Day", "5h"]
+        } else {
+            &["Week", "Day"]
+        };
+        let active = b
+            .picks
+            .get("chart")
+            .map(String::as_str)
+            .filter(|p| options.contains(p))
+            .unwrap_or("Week")
+            .to_string();
+        let selected_fill = if theme::is_dark(t) { t.raised } else { t.panel };
+        let high = theme::CONTROL_HIGH;
+        let inset = f32::from(theme::TIGHT_MARGIN);
+        let pad = theme::PAD;
+        let mut picked = None;
+        egui::Frame::new()
+            .fill(t.well)
+            .stroke(Stroke::new(theme::KIT_STROKE, t.edge))
+            .corner_radius(theme::corner())
+            .inner_margin(egui::Margin::symmetric(
+                theme::TIGHT_MARGIN,
+                theme::NO_MARGIN,
+            ))
+            .show(ui, |ui| {
+                ui.spacing_mut().item_spacing.x = theme::NO_GAP;
+                for &opt in options {
+                    let on = active == opt;
+                    let font = if on { semibold(BODY) } else { regular(BODY) };
+                    let w = text_width(ui.ctx(), opt, font.clone()) + pad * 2.0;
+                    let (rect, res) = ui.allocate_exact_size(egui::vec2(w, high), Sense::click());
+                    res.widget_info(|| {
+                        WidgetInfo::selected(Role::Button, ui.is_enabled(), on, opt)
+                    });
+                    let paint = rect.shrink2(egui::vec2(theme::NO_GAP, inset));
+                    if on {
+                        ui.painter().rect(
+                            paint,
+                            theme::corner(),
+                            selected_fill,
+                            Stroke::new(theme::KIT_STROKE, t.edge),
+                            egui::StrokeKind::Inside,
+                        );
+                    } else if res.hovered() {
+                        ui.painter().rect_filled(paint, theme::corner(), t.hover);
+                    }
+                    let ink = if on { t.text } else { t.muted };
+                    ui.painter()
+                        .text(rect.center(), Align2::CENTER_CENTER, opt, font, ink);
+                    if res.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                        picked = Some(opt);
+                    }
+                }
+            });
+        if let Some(opt) = picked {
+            b.press(format!("chart: {opt}"), vec![]);
+            b.picks.insert("chart".into(), opt.to_string());
+            if opt == "Week" {
+                b.day = None;
+            }
         }
         ui.add_space(4.0);
     }

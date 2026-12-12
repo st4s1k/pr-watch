@@ -2,8 +2,8 @@ use crate::common;
 use common::{card, settle, WIDE};
 use common::{pixels, saved};
 
-use eframe::egui::{self, accesskit::Role, Rect};
-use egui_kittest::kittest::{By, NodeT, Queryable};
+use eframe::egui::{self, Rect};
+use egui_kittest::kittest::Queryable;
 use egui_kittest::Harness;
 use prw_dev::Board;
 
@@ -67,12 +67,7 @@ fn the_week_chart_keeps_its_area_when_scrolled_partly_out_of_view() {
 #[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
 fn the_day_chart_keeps_its_bands_when_scrolled_partly_out_of_view() {
     let mut h = board();
-    h.get_by_label("chart").click();
-    settle(&mut h);
-    h.get_all(By::new().label("Day"))
-        .find(|n| n.accesskit_node().role() != Role::ComboBox)
-        .expect("the option")
-        .click();
+    h.get_by_label("Day").click();
     settle(&mut h);
     whole_when_scrolled(h, "DAY CHART", 56.0);
 }

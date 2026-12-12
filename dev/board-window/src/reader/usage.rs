@@ -224,6 +224,14 @@ pub fn read_at(kept: &mut Kept, tools: &Path, now: &Zoned, gate_file: &Path) -> 
     let cal = kept
         .json(&DevHome::of(tools).join("usage/usage-calibration.json"))
         .unwrap_or(Value::Null);
+    let mut line = line;
+    if let Ok(ref mut l) = line {
+        if !l.no_window && l.window.is_some() && l.window_reset_at.is_none() {
+            l.window_reset_at = moment(&cal["window_reset"])
+                .map(|s| s * 1000)
+                .filter(|&r| r > now.timestamp().as_millisecond());
+        }
+    }
     let pace = pace_line(&cal, now);
     let series = series::read(kept, tools).map_err(|why| why.to_string());
     let pools = pools(kept, &DevHome::of(tools).join("state/gate-pools.json"), now);

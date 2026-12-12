@@ -54,6 +54,7 @@ mod donebutton;
 mod errors;
 mod errorsloop;
 mod errorwatch;
+mod fivehour;
 mod flight;
 mod flightcmd;
 mod flightfiles;

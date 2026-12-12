@@ -16,6 +16,8 @@ use std::fmt::Write as _;
 pub struct Figures {
     pub window: Option<f64>,
     pub window_resets: String,
+    #[serde(default)]
+    pub window_reset_at: Option<i64>,
     pub week: f64,
     pub week_resets: String,
     pub week_used: Option<f64>,
@@ -118,6 +120,7 @@ impl Figures {
                 (Some(_), None) => "none open".to_string(),
                 _ => String::new(),
             },
+            window_reset_at: r.window_reset,
             week: Figures::whole(r.week),
             week_resets: w.said(r.week_reset, "%a %d %H:%M"),
             week_used: (r.source == Source::Live && (r.used - r.week).abs() >= f64::EPSILON)

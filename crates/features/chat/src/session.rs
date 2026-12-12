@@ -681,7 +681,7 @@ impl<'a> ChatSession<'a> {
         let said: Vec<&Value> = messages
             .iter()
             .filter(|message| {
-                !["status", "changed", "switched", "edited"]
+                !["status", "changed", "switched", "edited", "compacted"]
                     .contains(&message["kind"].as_str().unwrap_or(""))
             })
             .collect();

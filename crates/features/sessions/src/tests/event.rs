@@ -790,3 +790,72 @@ fn tool_hook_without_args_sets_doing_line_and_clears_asking() {
             .is_none());
     }
 }
+
+#[test]
+fn session_start_with_compact_source_adds_line_to_chat() {
+    let dir = Dir::new("compact-chat");
+    let state_dir = StateDir::new(&dir.0);
+    let sid = "orders-1-chat".parse().unwrap();
+    let chat_id = {
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        let rec = Record {
+            kind: Kind::Chat,
+            cli: Cli::Claude,
+            ..Record::new(sid)
+        };
+        Record::claim(&mut conn, &rec, false).unwrap();
+        let chat =
+            prw_store::chat::Chat::open_record(&mut conn, &json!({"pr": "orders#1"}), 100).unwrap();
+        prw_store::chat::Chat::set(&mut conn, &chat.id, Some("orders-1-chat"), "started", "")
+            .unwrap();
+        chat.id
+    };
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let event = Event::of(&state_dir, &sessions, &programs, None, "orders-1-chat");
+    event
+        .apply("start", &json!({"source": "compact"}).to_string())
+        .unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    let messages = prw_store::chat::Chat::messages(&conn, &chat_id, 0);
+    assert_eq!(messages.len(), 1);
+    assert_eq!(messages[0]["who"], "app");
+    assert_eq!(messages[0]["kind"], "compacted");
+    assert_eq!(messages[0]["text"], "Conversation compacted");
+    assert_ne!(messages[0]["at"].as_str().unwrap_or(""), "");
+}
+
+#[test]
+fn session_start_with_other_source_or_other_session_adds_nothing() {
+    let dir = Dir::new("compact-other");
+    let state_dir = StateDir::new(&dir.0);
+    let chat_id = {
+        let mut conn = store::open(&state_dir.db()).unwrap();
+        for (name, kind) in [
+            ("orders-2-chat", Kind::Chat),
+            ("orders-2-review", Kind::Review),
+        ] {
+            let rec = Record {
+                kind,
+                cli: Cli::Claude,
+                ..Record::new(name.parse().unwrap())
+            };
+            Record::claim(&mut conn, &rec, false).unwrap();
+        }
+        let chat =
+            prw_store::chat::Chat::open_record(&mut conn, &json!({"pr": "orders#2"}), 100).unwrap();
+        prw_store::chat::Chat::set(&mut conn, &chat.id, Some("orders-2-chat"), "started", "")
+            .unwrap();
+        chat.id
+    };
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let chat_event = Event::of(&state_dir, &sessions, &programs, None, "orders-2-chat");
+    chat_event
+        .apply("start", &json!({"source": "startup"}).to_string())
+        .unwrap();
+    let review_event = Event::of(&state_dir, &sessions, &programs, None, "orders-2-review");
+    review_event
+        .apply("start", &json!({"source": "compact"}).to_string())
+        .unwrap();
+    let conn = store::open(&state_dir.db()).unwrap();
+    assert_eq!(prw_store::chat::Chat::messages(&conn, &chat_id, 0).len(), 0);
+}

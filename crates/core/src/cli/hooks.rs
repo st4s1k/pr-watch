@@ -9,6 +9,7 @@ impl Hooks {
         let event = |word: &str| json!([{"type": "command", "command": format!("\"{}\" event {id} {word}", prw.display())}]);
         let story = |word: &str| format!("\"{}\" event {id} {word}", prw.display());
         let mut hooks = json!({
+            "SessionStart": [{"hooks": event("start")}],
             "UserPromptSubmit": [{"hooks": [{"type": "command", "command": story("prompt")}]}],
             "Stop": [{"hooks": event("stop")}],
             "Notification": [

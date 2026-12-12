@@ -212,6 +212,19 @@ impl<'a> Event<'a> {
             ..Change::default()
         };
         Record::change(conn, &session.id, &started, at)?;
+        if payload.source.as_deref() == Some("compact") {
+            if let Some(chat) = prw_store::chat::Chat::for_session(conn, session.id.as_str()) {
+                let _ = prw_store::chat::Chat::add(
+                    conn,
+                    &chat.id,
+                    "app",
+                    "compacted",
+                    "Conversation compacted",
+                    &json!({}),
+                    at,
+                );
+            }
+        }
         let story = StoryLine::of(self.state_dir).block(session);
         Ok(session
             .cli

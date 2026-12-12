@@ -345,6 +345,7 @@ impl CliProvider for Claude {
             stop_active: payload["stop_hook_active"] == true
                 || payload["continuationActive"] == true,
             stop_incomplete: false,
+            source: payload["source"].as_str().map(String::from),
         }
     }
 

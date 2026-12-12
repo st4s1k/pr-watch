@@ -296,6 +296,7 @@ impl CliProvider for Agy {
             stop_active: payload["stop_hook_active"] == true
                 || payload["continuationActive"] == true,
             stop_incomplete: payload["fullyIdle"] == false,
+            source: None,
         }
     }
 

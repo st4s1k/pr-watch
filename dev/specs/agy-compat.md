@@ -204,6 +204,7 @@ A fact is not run unless the last column says tested.
 | `agentapi`: When `ANTIGRAVITY_LS_ADDRESS` is set and `agentapi` is on `PATH`, `Agy::send_message` runs `agentapi send-message <conversationId> <text>`, falling back to the session host otherwise. | messaging | tested by the build, 2026-12-05 |
 | C10: `agy usage --json` returns `{"command":{"data":{"groups":[{"name","description","buckets":[{"id","name","window","remaining_fraction","reset_time"}]}]}}}`. Usage reads these groups into Antigravity meter rows. | usage | tested by the build, 2026-12-05 |
 | C15: Whether a running agy session breaks on `agy update` was not tested (no agy update arrived during the build). No update restart was built for agy. | update | not tested, 2026-12-05 |
+| Compaction: agy's `SessionStart` hook fires only on a new conversation and carries no `source` field or compaction event, so PR Watch does not add a compaction line for agy sessions. | hooks | docs, 2026-12-12 |
 
 ## 3. The blast radius
 

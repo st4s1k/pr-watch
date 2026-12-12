@@ -9,6 +9,13 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### PR Watch's chat shows a line when its session compacts
+
+- **Added** A chat now shows a thin line with "Conversation compacted · HH:MM" when its Claude Code session compacts.
+  The messages above the line stay in the thread.
+
 ## 2026-12
 
 - [v1.423.0](changelog/v1.423.0.md) · 2026-12-12 · Empty chat chips come from its own session

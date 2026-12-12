@@ -142,12 +142,13 @@ pub enum Form {
     Status,
     Changed,
     Working,
+    Compacted,
     Card,
     Surface,
 }
 
 impl Form {
-    const ALL: [(&'static str, Form); 9] = [
+    const ALL: [(&'static str, Form); 10] = [
         ("say", Form::Says),
         ("action", Form::Says),
         ("surface", Form::Surface),
@@ -157,6 +158,7 @@ impl Form {
         ("switched", Form::Changed),
         ("edited", Form::Changed),
         ("working", Form::Working),
+        ("compacted", Form::Compacted),
     ];
 }
 

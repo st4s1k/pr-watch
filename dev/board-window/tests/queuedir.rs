@@ -270,6 +270,47 @@ fn shipped_frees_the_waiting_items() {
 }
 
 #[test]
+fn shipped_keeps_a_maintainer_later_item_in_later() {
+    let w = ready("shipped-keeps-later");
+    put(&w.q, "queued", "tools", "a", "A.", json!({}), false);
+    put(
+        &w.q,
+        "queued",
+        "tools",
+        "b",
+        "B.",
+        json!({"needs": ["a"]}),
+        false,
+    );
+    w.q.later("tools", "b", "app name and split later").unwrap();
+    assert!(w.q.branch.save("added by hand"));
+    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(w.q.pairs.root.join("later/tools/b.json").exists());
+    assert!(!w.q.pairs.root.join("tools/b.json").exists());
+    assert_eq!(needs(&w.q, "later/tools/b.json"), Vec::<String>::new());
+}
+
+#[test]
+fn shipped_queues_a_needs_only_later_item() {
+    let w = ready("shipped-queues-later");
+    put(&w.q, "queued", "tools", "a", "A.", json!({}), false);
+    put(
+        &w.q,
+        "later",
+        "tools",
+        "b",
+        "B.",
+        json!({"needs": ["a"], "valuable": "waits for A"}),
+        false,
+    );
+    assert!(w.q.branch.save("added by hand"));
+    assert!(call(&w.q, &["done", "tools", "a", "abc1234"]).is_ok());
+    assert!(w.q.pairs.root.join("tools/b.json").exists());
+    assert!(!w.q.pairs.root.join("later/tools/b.json").exists());
+    assert_eq!(needs(&w.q, "tools/b.json"), Vec::<String>::new());
+}
+
+#[test]
 fn a_done_file_keeps_its_priority() {
     let w = waiting_world("priority-done");
     put(

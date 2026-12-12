@@ -65,6 +65,29 @@ impl WindowTests {
         })
     }
 
+    pub fn devpanes_touched(path: &str) -> bool {
+        path.starts_with("dev/board-window/src/")
+            || path.starts_with("crates/ui/")
+            || path.starts_with("crates/window/")
+    }
+
+    pub fn runs_devpanes(changed: &[String]) -> bool {
+        changed.iter().any(|path| Self::devpanes_touched(path))
+    }
+
+    pub fn devpanes_args() -> &'static [&'static str] {
+        &[
+            "-p",
+            "prw-window",
+            "--features",
+            "dev",
+            "--test",
+            "all",
+            "-E",
+            "test(/^devpanes::/)",
+        ]
+    }
+
     pub fn run(tools: &Path, tmp: Option<&Path>) -> (bool, String) {
         let cargo = Program::cargo_of_env();
         let manifest = tools.join("board-window/Cargo.toml");
@@ -112,6 +135,10 @@ impl WindowTests {
         ];
         let mut slow: Vec<Step> = vec![
             Box::new(|| Self::nextest(tools, tmp)),
+            Box::new(|| {
+                let mut devpanes = guard(Self::devpanes_args());
+                Self::when_devpanes_changed(tools, || Check::command(&mut devpanes, None))
+            }),
             Box::new(|| TicketboardTests::run(tools, tmp)),
         ];
         Self::quick_then_slow(&mut quick, &mut slow)
@@ -148,6 +175,14 @@ impl WindowTests {
 
     fn when_shape_changed(tools: &Path, run: impl FnOnce() -> (bool, String)) -> (bool, String) {
         if Self::shape_changed(tools) {
+            run()
+        } else {
+            (true, String::new())
+        }
+    }
+
+    fn when_devpanes_changed(tools: &Path, run: impl FnOnce() -> (bool, String)) -> (bool, String) {
+        if Self::runs_devpanes(&Check::changed_files(tools)) {
             run()
         } else {
             (true, String::new())

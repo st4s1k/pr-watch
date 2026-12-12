@@ -8,18 +8,21 @@ use crate::cmds::devhome::DevHome;
 use crate::cmds::systemsrun::{self, Step, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
+use crate::github::Github;
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-const GH_WAIT_SECS: u64 = 60;
+const HOST: &str = "github.com";
+const API_WAIT_SECS: u64 = 60;
 const LOG_WAIT_SECS: u64 = 120;
 pub const MAX_CHECKED_REFS: usize = 32;
 
 pub struct RealCi<'a> {
     real: &'a Real,
     log: PathBuf,
+    github: Github,
 }
 
 impl<'a> RealCi<'a> {
@@ -27,7 +30,11 @@ impl<'a> RealCi<'a> {
         let log = DevHome::of(&real.q.tools)
             .join("sessions")
             .join(format!("ci-{}.log", short(sha)));
-        Self { real, log }
+        Self {
+            real,
+            log,
+            github: Github::new(),
+        }
     }
 
     pub fn has_github_origin(real: &Real) -> bool {
@@ -52,30 +59,18 @@ impl<'a> RealCi<'a> {
         }
     }
 
-    fn gh(&self, seconds: u64, args: &[&str]) -> Option<String> {
-        let call: Vec<String> = ["/usr/bin/env", "GH_HOST=github.com", "gh"]
-            .iter()
-            .chain(args)
-            .map(std::string::ToString::to_string)
-            .collect();
-        crate::slow::ran(
-            &call,
-            &self.real.q.branch.repo,
-            Duration::from_secs(seconds),
-        )
-        .ok()
-    }
-
     fn failed_details(&self, job: &Value) -> (Vec<String>, String) {
-        let id = &job["databaseId"];
+        let id = job["id"]
+            .as_u64()
+            .map(|n| n.to_string())
+            .or_else(|| job["id"].as_str().map(String::from))
+            .unwrap_or_default();
         let text = self
-            .gh(
-                LOG_WAIT_SECS,
-                &[
-                    "api",
-                    &format!("repos/{COPY}/actions/jobs/{id}/logs"),
-                    "--allow-escape-sequences",
-                ],
+            .github
+            .get(
+                HOST,
+                &format!("repos/{COPY}/actions/jobs/{id}/logs"),
+                Duration::from_secs(LOG_WAIT_SECS),
             )
             .unwrap_or_default();
         let _ = self.log.parent().map(fs::create_dir_all);
@@ -113,53 +108,51 @@ impl CiWorld for RealCi<'_> {
 
     fn push_ref(&self, sha: &str, branch: &str) -> bool {
         let target = format!("{sha}:refs/heads/{branch}");
-        self.real
-            .quiet(&["push", "-q", "origin", &target, "--force"])
+        let cred = Github::git_credential_args(&self.real.q.tools);
+        let mut args: Vec<&str> = cred.iter().map(String::as_str).collect();
+        args.extend_from_slice(&["push", "-q", "origin", &target, "--force"]);
+        self.real.quiet(&args)
     }
 
     fn delete_ref(&self, branch: &str) {
-        self.real
-            .quiet(&["push", "-q", "origin", "--delete", branch]);
+        let cred = Github::git_credential_args(&self.real.q.tools);
+        let mut args: Vec<&str> = cred.iter().map(String::as_str).collect();
+        args.extend_from_slice(&["push", "-q", "origin", "--delete", branch]);
+        self.real.quiet(&args);
     }
 
     fn list_runs(&self, sha: &str) -> Option<Vec<String>> {
         let full = self.real.out(&["rev-parse", sha]);
         let commit = if full.is_empty() { sha } else { full.as_str() };
-        let printed = self.gh(
-            GH_WAIT_SECS,
-            &[
-                "run",
-                "list",
-                "--repo",
-                COPY,
-                "--workflow",
-                WORKFLOW,
-                "--commit",
-                commit,
-                "--json",
-                "databaseId",
-                "--limit",
-                "20",
-            ],
-        )?;
+        let printed = self
+            .github
+            .get(
+                HOST,
+                &format!(
+                    "repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={commit}&per_page=20"
+                ),
+                Duration::from_secs(API_WAIT_SECS),
+            )
+            .ok()?;
         let json: Value = serde_json::from_str(&printed).ok()?;
-        let runs = json
+        let runs = json["workflow_runs"]
             .as_array()?
             .iter()
             .filter_map(|r| {
-                r["databaseId"]
+                r["id"]
                     .as_u64()
                     .map(|id| id.to_string())
-                    .or_else(|| r["databaseId"].as_str().map(String::from))
+                    .or_else(|| r["id"].as_str().map(String::from))
             })
             .collect();
         Some(runs)
     }
 
     fn run_status(&self, run_id: &str) -> CiRunStatus {
-        let Some(printed) = self.gh(
-            GH_WAIT_SECS,
-            &["run", "view", run_id, "--repo", COPY, "--json", "jobs"],
+        let Ok(printed) = self.github.get(
+            HOST,
+            &format!("repos/{COPY}/actions/runs/{run_id}/jobs?per_page=100"),
+            Duration::from_secs(API_WAIT_SECS),
         ) else {
             return CiRunStatus::Running;
         };

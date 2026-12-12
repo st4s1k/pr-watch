@@ -42,8 +42,8 @@ fn the_two_past_cases_go_back() {
 #[test]
 fn a_live_read_in_the_turn_passes() {
     for cmd in [
-        "gh pr view 195 --repo x/orders",
-        "gh pr checks 195",
+        "ticket-workflow pr view 195 --repo x/orders",
+        "ticket-workflow pr checks 195",
         "git -C ~/.pr-watch/checkouts/orders status",
         "prw status",
         "sqlite3 ~/.pr-watch/pr-watch.db 'select 1'",
@@ -57,7 +57,7 @@ fn a_live_read_in_the_turn_passes() {
 fn a_read_of_an_earlier_turn_does_not_count_and_no_press_passes() {
     let old = [
         user(),
-        ran("gh pr view 195"),
+        ran("ticket-workflow pr view 195"),
         user(),
         said("Press Set aside on orders #195."),
     ]
@@ -117,7 +117,7 @@ fn agy_transcript_blocks_when_no_live_state_and_passes_when_read() {
     let user_in =
         json!({"type": "USER_INPUT", "source": "USER_EXPLICIT", "content": "go"}).to_string();
     let ran_plain = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "cat plan.md"}}]}).to_string();
-    let ran_live = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "gh pr view 195"}}]}).to_string();
+    let ran_live = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "tool_calls": [{"name": "run_command", "args": {"CommandLine": "ticket-workflow pr view 195"}}]}).to_string();
     let reply = json!({"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "Press Set aside on orders #195."}).to_string();
 
     let blocked = [user_in.clone(), ran_plain, reply.clone()].join("\n");

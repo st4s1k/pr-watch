@@ -19,7 +19,7 @@ A build in progress lives in the worktree `../pr-watch-work/dev` on a branch nam
 3. On a Mac with no Rust, rustup first: `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path`.
    Then `~/.cargo/bin/cargo run --release --manifest-path dev/board-window/Cargo.toml --bin prw-dev -- run setup`
    (the first build takes a few minutes; later it is `prw-dev run setup`): the work folders, the runner's state from `dev/defaults/`, its LaunchAgent, the dev board, the dev
-   session's hooks and memory notes (`dev/memory/`), then `gh`, Claude Code and Antigravity logins; setup passes when one installed CLI is logged in. It names the one
+   session's hooks and memory notes (`dev/memory/`), then GitHub, Claude Code and Antigravity logins; setup passes when one installed CLI is logged in. It names the one
    command for each thing still missing. Run it again at any time: it changes only what is missing. If it says macOS
    checks each new program, add your terminal under System Settings › Privacy & Security › Developer Tools.
    Setup also links each file of `dev/agents/` into `.claude/agents/` and writes `.agents/agents/` with agy frontmatter, so the dev chat has its build, dig, item and mockup agents on both CLIs. Both folders go into `.git/info/exclude`, as the skills' does, so they never show as untracked.
@@ -74,7 +74,7 @@ login):
   pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, `Shipping` and
   `ToolsLand` push ready commits to `ci/check/<sha7>`. GitHub runs `Cargo::cloud_steps()` on `ubuntu-latest`. When it
   passes, git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots
-  across all lanes. When `gh` or Actions is unavailable, checks fall back to this Mac.
+  across all lanes. When GitHub or Actions is unavailable, checks fall back to this Mac.
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (long and complex functions, the shape guard's strays,

@@ -1,6 +1,8 @@
 use super::systemsday::{SYSTEMS, WAIT_MINUTES};
+use crate::github::Github;
 use crate::queue::Queue;
 use lazy_regex::regex;
+use reqwest::Method;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::fs;
@@ -9,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const COPY: &str = "st4s1k/pr-watch";
+const HOST: &str = "github.com";
 const WAIT: u64 = WAIT_MINUTES * 60;
 const FIND: u64 = 120;
 const EVERY: u64 = 30;
@@ -60,14 +63,18 @@ pub fn first_error(steps: &[Step], log: &str) -> String {
 }
 
 pub trait RunWorld {
-    fn gh(&mut self, seconds: u64, args: &[&str]) -> String;
+    fn get(&mut self, seconds: u64, path: &str) -> String;
+    fn post(&mut self, seconds: u64, path: &str) -> String;
     fn pause(&mut self, seconds: u64);
     fn now(&mut self) -> u64;
     fn log(&mut self, text: &str);
 }
 
 fn jobs_of(w: &mut dyn RunWorld, id: &str) -> Vec<Value> {
-    let printed = w.gh(60, &["run", "view", id, "--repo", COPY, "--json", "jobs"]);
+    let printed = w.get(
+        60,
+        &format!("repos/{COPY}/actions/runs/{id}/jobs?per_page=100"),
+    );
     let json: Value = serde_json::from_str(&printed).unwrap_or_default();
     json["jobs"].as_array().cloned().unwrap_or_default()
 }
@@ -82,13 +89,9 @@ fn silent() -> BTreeMap<String, String> {
 fn save_failed(w: &mut dyn RunWorld, job: &Value, say: &mut dyn FnMut(&str, &str)) {
     let name = job["name"].as_str().unwrap_or("");
     w.log(&format!("== {name} ==\n"));
-    let text = w.gh(
+    let text = w.get(
         120,
-        &[
-            "api",
-            &format!("repos/{COPY}/actions/jobs/{}/logs", job["databaseId"]),
-            "--allow-escape-sequences",
-        ],
+        &format!("repos/{COPY}/actions/jobs/{}/logs", job["id"]),
     );
     if text.is_empty() {
         return say(name, &format!("no log for {name}"));
@@ -155,32 +158,29 @@ pub fn after_run(
     answer: BTreeMap<String, String>,
 ) -> BTreeMap<String, String> {
     if answer.values().any(String::is_empty) {
-        w.gh(60, &["run", "cancel", id, "--repo", COPY]);
+        w.post(60, &format!("repos/{COPY}/actions/runs/{id}/cancel"));
     }
     answer
 }
 
 fn runs_of(w: &mut dyn RunWorld, sha: &str) -> Vec<String> {
-    let printed = w.gh(
+    let printed = w.get(
         60,
-        &[
-            "run",
-            "list",
-            "--repo",
-            COPY,
-            "--workflow",
-            "rust.yml",
-            "--commit",
-            sha,
-            "--json",
-            "databaseId",
-            "--limit",
-            "20",
-        ],
+        &format!("repos/{COPY}/actions/workflows/rust.yml/runs?head_sha={sha}&per_page=20"),
     );
     let json: Value = serde_json::from_str(&printed).unwrap_or_default();
-    json.as_array()
-        .map(|runs| runs.iter().map(|r| r["databaseId"].to_string()).collect())
+    json["workflow_runs"]
+        .as_array()
+        .map(|runs| {
+            runs.iter()
+                .filter_map(|r| {
+                    r["id"]
+                        .as_u64()
+                        .map(|id| id.to_string())
+                        .or_else(|| r["id"].as_str().map(String::from))
+                })
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -195,23 +195,30 @@ fn find_run(w: &mut dyn RunWorld, sha: &str, old: &[String]) -> Option<String> {
 }
 
 struct Real {
-    repo: PathBuf,
+    github: Github,
     log: PathBuf,
 }
 
 impl RunWorld for Real {
-    fn gh(&mut self, seconds: u64, args: &[&str]) -> String {
-        let call: Vec<String> = ["/usr/bin/env", "GH_HOST=github.com", "gh"]
-            .iter()
-            .chain(args)
-            .map(std::string::ToString::to_string)
-            .collect();
-        let ran = crate::slow::ran(&call, &self.repo, Duration::from_secs(seconds));
+    fn get(&mut self, seconds: u64, path: &str) -> String {
+        let ran = self.github.get(HOST, path, Duration::from_secs(seconds));
         let back = match &ran {
             Ok(printed) => printed.clone(),
-            Err(why) => format!("{}\n", why.to_string().replacen("env:", "gh:", 1)),
+            Err(why) => format!("{why}\n"),
         };
-        self.log(&format!("$ gh {}\n{back}", args.join(" ")));
+        self.log(&format!("$ GET {path}\n{back}"));
+        ran.unwrap_or_default()
+    }
+
+    fn post(&mut self, seconds: u64, path: &str) -> String {
+        let ran = self
+            .github
+            .write(HOST, Method::POST, path, None, Duration::from_secs(seconds));
+        let back = match &ran {
+            Ok(printed) => printed.clone(),
+            Err(why) => format!("{why}\n"),
+        };
+        self.log(&format!("$ POST {path}\n{back}"));
         ran.unwrap_or_default()
     }
 
@@ -245,13 +252,18 @@ pub fn run_systems(
     let _ = log.parent().map(fs::create_dir_all);
     let _ = fs::write(log, "");
     let mut w = Real {
-        repo: q.branch.repo.clone(),
+        github: Github::new(),
         log: log.to_path_buf(),
     };
     let url = format!("https://github.com/{COPY}.git");
     let branch = format!("ci/{}", crate::ship::short(sha));
+    let cred = Github::git_credential_args(&q.tools);
     let git = |w: &mut Real, args: &[&str], shown: &str| {
-        let ran = q.branch.run(&q.branch.repo, args, "");
+        let mut full: Vec<&str> = cred.iter().map(String::as_str).collect();
+        full.extend_from_slice(args);
+        let ran = q
+            .branch
+            .run_env(&q.branch.repo, &full, "", &[("GIT_TERMINAL_PROMPT", "0")]);
         w.log(&format!(
             "$ git push {url} {shown}\n{}{}",
             ran.stdout, ran.stderr

@@ -150,15 +150,14 @@ impl Machine {
             &Setup::git(&s.repo, &["remote", "get-url", "origin"]).unwrap_or_default(),
         );
         if host.is_empty() {
-            s.say("gh: no origin to log in to");
-        } else if Which::on_path("gh").is_none() {
-            s.say("gh: not installed");
-            s.need("brew install gh");
-        } else if Setup::quiet(Command::new("gh").args(["auth", "status", "--hostname", &host])) {
-            s.say(format!("gh: logged in to {host}"));
+            s.say("GitHub: no origin to sign in to");
+        } else if crate::github::Github::new().signed_in(&host) {
+            s.say(format!("GitHub: signed in to {host}"));
         } else {
-            s.say(format!("gh: not logged in to {host}"));
-            s.need(format!("gh auth login --hostname {host}"));
+            s.say(format!("GitHub: not signed in to {host}"));
+            s.need(format!(
+                "add a GitHub token for {host} in PR Watch (Settings › GitHub)"
+            ));
         }
         let state_dir = DevHome::of(&s.t).join("state");
         let state = if state_dir.is_dir() {

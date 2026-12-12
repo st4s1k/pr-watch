@@ -137,20 +137,7 @@ fn github(repo: &Path) -> bool {
         Duration::from_secs(5),
     )
     .unwrap_or_default();
-    let who = slow::ran(
-        &call(&[
-            "gh",
-            "api",
-            "user",
-            "--hostname",
-            &host_of(url.trim()),
-            "--jq",
-            ".login",
-        ]),
-        repo,
-        Duration::from_secs(20),
-    );
-    who.is_ok_and(|w| !w.trim().is_empty())
+    crate::github::Github::new().signed_in(&host_of(url.trim()))
 }
 
 fn claude_servers() -> bool {

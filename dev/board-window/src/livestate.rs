@@ -69,11 +69,12 @@ fn ticket_at(c: &[char], i: usize) -> Option<String> {
 
 fn reads_live_state(cmd: &str) -> bool {
     cmd.contains(".pr-watch/checkouts/")
-        || cmd.contains("gh pr view")
-        || cmd.contains("gh pr checks")
-        || cmd
-            .split([';', '&', '|', '\n'])
-            .any(|p| p.trim_start().starts_with("prw ") || p.trim_start().starts_with("prw-dev "))
+        || cmd.split([';', '&', '|', '\n']).any(|p| {
+            let trimmed = p.trim_start();
+            trimmed.starts_with("prw ")
+                || trimmed.starts_with("prw-dev ")
+                || trimmed.starts_with("ticket-workflow ")
+        })
         || (cmd.contains("sqlite3") && cmd.contains(".pr-watch/pr-watch.db"))
 }
 

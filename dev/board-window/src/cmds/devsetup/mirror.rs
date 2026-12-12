@@ -1,11 +1,16 @@
 use super::Setup;
+use crate::github::Github;
 use lazy_regex::regex;
+use reqwest::Method;
+use serde_json::{json, Value};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::path::Path;
+use std::time::Duration;
 
 const TO_HOST: &str = "github.com";
 const SECOND: &str = "https://github.com/";
+const API_TIMEOUT: Duration = Duration::from_mins(1);
+const ASSET_TIMEOUT: Duration = Duration::from_mins(15);
 
 pub struct Mirror;
 
@@ -53,87 +58,89 @@ impl Mirror {
         rest.strip_suffix(".git").map(String::from).unwrap_or(rest)
     }
 
-    fn copy(v: &str, from: (&str, &str), to: &str, newest: &str, dir: &Path) -> bool {
-        let _ = fs::remove_dir_all(dir);
-        let _ = fs::create_dir_all(dir);
-        let (from_host, from_repo) = from;
-        let notes = dir.join("notes");
-        let body = Command::new("gh")
-            .env("GH_HOST", from_host)
-            .args([
-                "release", "view", v, "-R", from_repo, "--json", "body", "-q", ".body",
-            ])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output();
-        let Ok(out) = body else { return false };
-        if !out.status.success() || fs::write(&notes, out.stdout).is_err() {
-            return false;
-        }
-        let pre = Setup::gh(
-            from_host,
-            &[
-                "release",
-                "view",
-                v,
-                "-R",
-                from_repo,
-                "--json",
-                "isPrerelease",
-                "-q",
-                ".isPrerelease",
-            ],
+    fn list_tags(gh: &Github, host: &str, repo: &str, exclude_drafts: bool) -> Option<Vec<String>> {
+        let path = format!("repos/{repo}/releases?per_page=100");
+        let items = gh.get_pages(host, &path, API_TIMEOUT).ok()?;
+        Some(
+            items
+                .into_iter()
+                .filter(|item| !exclude_drafts || item["draft"].as_bool() != Some(true))
+                .filter_map(|item| item["tag_name"].as_str().map(String::from))
+                .filter(|tag| !tag.is_empty())
+                .collect(),
         )
-        .as_deref()
-            == Some("true");
-        let _ = Command::new("gh")
-            .env("GH_HOST", from_host)
-            .args(["release", "download", v, "-R", from_repo, "-D"])
-            .arg(dir)
-            .args(["-p", "*"])
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-        let notes_arg = notes.to_string_lossy().into_owned();
-        let mut args: Vec<String> = [
-            "release",
-            "create",
-            v,
-            "-R",
-            to,
-            "--title",
-            v,
-            "--notes-file",
-            &notes_arg,
-            "--verify-tag",
-        ]
-        .map(String::from)
-        .to_vec();
-        if pre {
-            args.push("--prerelease".into());
-        }
-        args.push(if v == newest {
-            "--latest".into()
-        } else {
-            "--latest=false".into()
+    }
+
+    fn copy(gh: &Github, v: &str, from: (&str, &str), to: &str, newest: &str) -> bool {
+        let (from_host, from_repo) = from;
+        let Ok(raw) = gh.get(
+            from_host,
+            &format!("repos/{from_repo}/releases/tags/{v}"),
+            API_TIMEOUT,
+        ) else {
+            return false;
+        };
+        let Ok(release) = serde_json::from_str::<Value>(&raw) else {
+            return false;
+        };
+        let body = release["body"].as_str().unwrap_or("");
+        let pre = release["prerelease"].as_bool().unwrap_or(false);
+        let payload = json!({
+            "tag_name": v,
+            "name": v,
+            "body": body,
+            "prerelease": pre,
+            "make_latest": if v == newest { "true" } else { "false" },
         });
-        let mut files: Vec<PathBuf> = fs::read_dir(dir)
-            .map(|d| {
-                d.flatten()
-                    .map(|e| e.path())
-                    .filter(|p| p.is_file() && *p != notes)
-                    .collect()
-            })
+        let Ok(created_raw) = gh.write(
+            TO_HOST,
+            Method::POST,
+            &format!("repos/{to}/releases"),
+            Some(&payload),
+            API_TIMEOUT,
+        ) else {
+            return false;
+        };
+        let Ok(created) = serde_json::from_str::<Value>(&created_raw) else {
+            return false;
+        };
+        let Some(upload_url) = created["upload_url"].as_str() else {
+            return false;
+        };
+        let mut assets: Vec<&Value> = release["assets"]
+            .as_array()
+            .map(|list| list.iter().collect())
             .unwrap_or_default();
-        files.sort();
-        Command::new("gh")
-            .env("GH_HOST", TO_HOST)
-            .args(&args)
-            .args(&files)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .status()
-            .is_ok_and(|s| s.success())
+        assets.sort_by_key(|a| a["name"].as_str().unwrap_or(""));
+        for asset in assets {
+            let Some(name) = asset["name"].as_str().filter(|n| !n.is_empty()) else {
+                continue;
+            };
+            let Some(url) = asset["url"].as_str().filter(|u| !u.is_empty()) else {
+                return false;
+            };
+            let content_type = asset["content_type"]
+                .as_str()
+                .unwrap_or("application/octet-stream");
+            let Ok(bytes) = gh.get_bytes(from_host, url, "application/octet-stream", ASSET_TIMEOUT)
+            else {
+                return false;
+            };
+            if gh
+                .upload_asset(
+                    TO_HOST,
+                    upload_url,
+                    name,
+                    content_type,
+                    bytes,
+                    ASSET_TIMEOUT,
+                )
+                .is_err()
+            {
+                return false;
+            }
+        }
+        true
     }
 
     fn second_address(repo: &Path) -> Option<String> {
@@ -160,14 +167,24 @@ impl Mirror {
         };
         let (from_host, from_repo) = (Self::host_of(&from), Self::repo_of(&from));
         let to_repo = Self::repo_of(&to);
-        if Setup::git(&repo, &["fetch", "-q", "origin", "--tags", "--prune"]).is_none() {
+        if Setup::git_signed(
+            tools,
+            &repo,
+            &["fetch", "-q", "origin", "--tags", "--prune"],
+        )
+        .is_none()
+        {
             say("personal copy: the fetch from origin failed");
             return 1;
         }
-        if Setup::git(&repo, &["push", "-q", &to, "--tags"]).is_none() {
+        if Setup::git_signed(tools, &repo, &["push", "-q", &to, "--tags"]).is_none() {
             say("personal copy: tags not pushed");
         }
-        let Some(there) = Self::lines(Setup::git(&repo, &["ls-remote", "--heads", &to])) else {
+        let Some(there) = Self::lines(Setup::git_signed(
+            tools,
+            &repo,
+            &["ls-remote", "--heads", &to],
+        )) else {
             say("personal copy: the branches there could not be read");
             return 1;
         };
@@ -195,44 +212,16 @@ impl Mirror {
             }
             let spec = format!("refs/remotes/origin/{branch}:refs/heads/{branch}");
             say(
-                &if Setup::git(&repo, &["push", "-q", &to, &spec]).is_some() {
+                &if Setup::git_signed(tools, &repo, &["push", "-q", &to, &spec]).is_some() {
                     format!("personal copy: branch {branch} pushed")
                 } else {
                     format!("personal copy: branch {branch} not pushed")
                 },
             );
         }
-        let have = Self::lines(Setup::gh(
-            TO_HOST,
-            &[
-                "release",
-                "list",
-                "-R",
-                &to_repo,
-                "-L",
-                "5000",
-                "--json",
-                "tagName",
-                "-q",
-                ".[].tagName",
-            ],
-        ));
-        let all = Self::lines(Setup::gh(
-            &from_host,
-            &[
-                "release",
-                "list",
-                "-R",
-                &from_repo,
-                "-L",
-                "5000",
-                "--exclude-drafts",
-                "--json",
-                "tagName",
-                "-q",
-                ".[].tagName",
-            ],
-        ));
+        let gh = Github::new();
+        let have = Self::list_tags(&gh, TO_HOST, &to_repo, false);
+        let all = Self::list_tags(&gh, &from_host, &from_repo, true);
         let (Some(have), Some(all)) = (have, all) else {
             say("personal copy: the releases could not be listed");
             return 1;
@@ -242,20 +231,21 @@ impl Mirror {
             say("personal copy: releases in sync");
             return 0;
         }
-        let Some(newest) = Setup::gh(
-            &from_host,
-            &[
-                "release", "view", "-R", &from_repo, "--json", "tagName", "-q", ".tagName",
-            ],
-        ) else {
+        let newest = gh
+            .get(
+                &from_host,
+                &format!("repos/{from_repo}/releases/latest"),
+                API_TIMEOUT,
+            )
+            .ok()
+            .and_then(|out| serde_json::from_str::<Value>(&out).ok())
+            .and_then(|body| body["tag_name"].as_str().map(String::from));
+        let Some(newest) = newest else {
             say("personal copy: the newest release could not be read");
             return 1;
         };
-        let scratch = Scratch(
-            std::env::temp_dir().join(format!("prw-release-mirror-{}", std::process::id())),
-        );
         for v in &lacking {
-            if !Self::copy(v, (&from_host, &from_repo), &to_repo, &newest, &scratch.0) {
+            if !Self::copy(&gh, v, (&from_host, &from_repo), &to_repo, &newest) {
                 say(&format!("personal copy: {v} not copied"));
                 return 1;
             }
@@ -286,14 +276,6 @@ impl Mirror {
         } else {
             s.say("the config could not be set: run git config prwatch.afterRelease, see docs/development/dev-tools.md");
         }
-    }
-}
-
-struct Scratch(PathBuf);
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
     }
 }
 

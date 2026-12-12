@@ -27,17 +27,21 @@ fn fake(looks: Vec<Value>, api: &str) -> Fake {
 }
 
 impl RunWorld for Fake {
-    fn gh(&mut self, _seconds: u64, args: &[&str]) -> String {
-        self.calls.push(args.join(" "));
-        match (args[0], args[1]) {
-            ("run", "view") => {
-                let jobs = &self.looks[self.look.min(self.looks.len() - 1)];
-                self.look += 1;
-                json!({ "jobs": jobs }).to_string()
-            }
-            ("api", _) => self.api.clone(),
-            _ => String::new(),
+    fn get(&mut self, _seconds: u64, path: &str) -> String {
+        self.calls.push(format!("GET {path}"));
+        if path.contains("/jobs?per_page=") {
+            let jobs = &self.looks[self.look.min(self.looks.len() - 1)];
+            self.look += 1;
+            json!({ "jobs": jobs }).to_string()
+        } else if path.ends_with("/logs") {
+            self.api.clone()
+        } else {
+            String::new()
         }
+    }
+    fn post(&mut self, _seconds: u64, path: &str) -> String {
+        self.calls.push(format!("POST {path}"));
+        String::new()
     }
     fn pause(&mut self, seconds: u64) {
         self.clock += seconds;
@@ -56,7 +60,7 @@ fn job(name: &str, status: &str, conclusion: &str, id: u64, failed_step: &str) -
     } else {
         json!([{ "name": failed_step, "conclusion": "failure" }])
     };
-    json!({ "name": name, "status": status, "conclusion": conclusion, "databaseId": id, "steps": steps })
+    json!({ "name": name, "status": status, "conclusion": conclusion, "id": id, "steps": steps })
 }
 
 fn done(linux: &str) -> Value {
@@ -104,11 +108,8 @@ fn a_failed_job_s_log_is_saved_when_it_ends_and_the_cancel_comes_last() {
         ),
         ("", "failure", "failure")
     );
-    assert_eq!(
-        w.calls[2],
-        "api repos/st4s1k/pr-watch/actions/jobs/7/logs --allow-escape-sequences"
-    );
-    assert_eq!(w.calls.iter().filter(|c| c.starts_with("api")).count(), 2);
+    assert_eq!(w.calls[2], "GET repos/st4s1k/pr-watch/actions/jobs/7/logs");
+    assert_eq!(w.calls.iter().filter(|c| c.ends_with("/logs")).count(), 2);
     assert_eq!(
         said,
         [
@@ -118,7 +119,7 @@ fn a_failed_job_s_log_is_saved_when_it_ends_and_the_cancel_comes_last() {
     );
     assert_eq!(
         w.calls.last().unwrap(),
-        "run cancel 41 --repo st4s1k/pr-watch"
+        "POST repos/st4s1k/pr-watch/actions/runs/41/cancel"
     );
     assert!(
         w.log.find("== linux ==").unwrap() < w.log.find("== macos ==").unwrap(),
@@ -142,7 +143,7 @@ fn a_failed_job_s_log_is_saved_when_it_ends_and_the_cancel_comes_last() {
     );
     assert_eq!(
         green.calls,
-        ["run view 41 --repo st4s1k/pr-watch --json jobs"]
+        ["GET repos/st4s1k/pr-watch/actions/runs/41/jobs?per_page=100"]
     );
 }
 

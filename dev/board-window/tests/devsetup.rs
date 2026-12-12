@@ -376,6 +376,33 @@ fn state_excludes_the_unmoved_folders_until_they_move() {
     );
 }
 
+fn mock_github_user(top: &Path, count: usize) -> (String, PathBuf, std::thread::JoinHandle<()>) {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::os::unix::fs::PermissionsExt;
+
+    let security = top.join("bin/security");
+    write(&security, "#!/bin/sh\necho 'tok-dev'\n");
+    fs::set_permissions(&security, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let handle = std::thread::spawn(move || {
+        for _ in 0..count {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 2048];
+            let _ = stream.read(&mut buf);
+            let body = r#"{"login":"dev"}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            let _ = stream.write_all(resp.as_bytes());
+        }
+    });
+    (format!("http://{addr}"), security, handle)
+}
+
 #[test]
 fn check_part_passes_on_antigravity_only_mac() {
     use std::os::unix::fs::PermissionsExt;
@@ -385,11 +412,9 @@ fn check_part_passes_on_antigravity_only_mac() {
     write(&words, "zorblax\n");
     let bin = top.join("bin");
     let agy = bin.join("agy");
-    let gh = bin.join("gh");
     write(&agy, "#!/bin/sh\necho 'gemini-2.5-pro'\n");
-    write(&gh, "#!/bin/sh\nexit 0\n");
     fs::set_permissions(&agy, fs::Permissions::from_mode(0o755)).unwrap();
-    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    let (api_url, security, server) = mock_github_user(&top, 1);
     for args in [
         &["init", "-q"][..],
         &["remote", "add", "origin", "https://github.com/o/r"][..],
@@ -404,9 +429,22 @@ fn check_part_passes_on_antigravity_only_mac() {
         assert!(cmd.status().unwrap().success(), "{args:?}");
     }
     let path = format!("{}:/usr/bin:/bin", bin.display());
-    let out = setup(&top, &repo, "check", &[("PATH", &path), ("PRW_PLACES", "")]);
+    let sec = security.to_string_lossy().into_owned();
+    let out = setup(
+        &top,
+        &repo,
+        "check",
+        &[
+            ("PATH", &path),
+            ("PRW_PLACES", ""),
+            ("PRW_GITHUB_API", &api_url),
+            ("PRW_SECURITY_COMMAND", &sec),
+        ],
+    );
+    server.join().unwrap();
     let text = said(&out);
     assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("GitHub: signed in to github.com"), "{text}");
     assert!(text.contains("Claude Code: not installed"), "{text}");
     assert!(text.contains("Antigravity: logged in"), "{text}");
     assert!(
@@ -426,13 +464,12 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
     let bin = top.join("bin");
     let agy = bin.join("agy");
     let claude = bin.join("claude");
-    let gh = bin.join("gh");
     write(&agy, "#!/bin/sh\necho 'gemini-2.5-pro'\n");
     write(&claude, "#!/bin/sh\necho '{\"loggedIn\":false}'\n");
-    write(&gh, "#!/bin/sh\nexit 0\n");
-    for exe in [&agy, &claude, &gh] {
+    for exe in [&agy, &claude] {
         fs::set_permissions(exe, fs::Permissions::from_mode(0o755)).unwrap();
     }
+    let (api_url, security, server) = mock_github_user(&top, 2);
     for args in [
         &["init", "-q"][..],
         &["remote", "add", "origin", "https://github.com/o/r"][..],
@@ -447,7 +484,18 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
         assert!(cmd.status().unwrap().success(), "{args:?}");
     }
     let path = format!("{}:/usr/bin:/bin", bin.display());
-    let out = setup(&top, &repo, "check", &[("PATH", &path), ("PRW_PLACES", "")]);
+    let sec = security.to_string_lossy().into_owned();
+    let out = setup(
+        &top,
+        &repo,
+        "check",
+        &[
+            ("PATH", &path),
+            ("PRW_PLACES", ""),
+            ("PRW_GITHUB_API", &api_url),
+            ("PRW_SECURITY_COMMAND", &sec),
+        ],
+    );
     let text = said(&out);
     assert_eq!(out.status.code(), Some(0), "{text}");
     assert!(
@@ -463,7 +511,18 @@ fn check_part_passes_when_both_clis_installed_and_only_one_logged_in() {
 
     write(&agy, "#!/bin/sh\nexit 0\n");
     fs::set_permissions(&agy, fs::Permissions::from_mode(0o755)).unwrap();
-    let out = setup(&top, &repo, "check", &[("PATH", &path), ("PRW_PLACES", "")]);
+    let out = setup(
+        &top,
+        &repo,
+        "check",
+        &[
+            ("PATH", &path),
+            ("PRW_PLACES", ""),
+            ("PRW_GITHUB_API", &api_url),
+            ("PRW_SECURITY_COMMAND", &sec),
+        ],
+    );
+    server.join().unwrap();
     let text = said(&out);
     assert_eq!(out.status.code(), Some(1), "{text}");
     assert!(

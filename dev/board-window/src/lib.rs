@@ -38,6 +38,7 @@ mod gate;
 mod gatebox;
 pub mod gatewords;
 pub mod githooks;
+pub mod github;
 pub mod guard;
 pub mod header;
 pub mod held;

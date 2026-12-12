@@ -474,7 +474,7 @@ pr-watch tells your PR's ticket's Claude session its findings, and carries what 
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
 - **Auto-fix** (Settings › Automation; on by default; `auto_fix.on`), sends nothing
-  itself: on, each card gets its own **Auto-fix** switch, at the left of its bar, with **Auto-push** beside it, also
+  itself: on, each card gets its own **Auto-fix** switch, stacked vertically with **Auto-push** and **Auto review** in a 2-column grid with aligned switches, also
   with nothing open. A new PR of yours starts with both off, so you read its findings and decide. The PR of a ticket you
   started **Fully automatic** (My tickets, Start) starts with both on, the moment PR Watch first sees it: it is fixed
   and pushed with nobody pressing anything. A PR you turn off stays off (kept in the state folder, `autofix.json`).
@@ -634,7 +634,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   you adds the amber *"needs your call"* under it; a settled finding waits for nobody's answer. A finding fixed is
   Done once the review sees the fix at a pushed head. A mark you set in the box is final: the review cannot change
   it, and your session is told.
-- **Auto-push.** A switch beside a card's Auto-fix, on unless you turn it off. Once every finding is settled, and
+- **Auto-push.** A switch under a card's Auto-fix in the vertical switch grid, on unless you turn it off. Once every finding is settled, and
   every teammate's open comment (your session said it fixed, read by the review since, or not changed), and your
   session said its fixes are staged (`fixes-staged`) and the review read them, PR Watch pushes them: folded into the
   PR's one commit in its own clone and force-pushed with a lease on the head the review read, not added as a second
@@ -900,7 +900,7 @@ The **My PRs** pane in `prw window` reads your open PRs from `prw serve` (`/api/
 - A story and every ticket fold at a title line; *"No ticket"* PRs stay flat. It shows the PR count and who acts first, such as *"You: 2 findings"*, with *"You:"* in amber when a PR needs you. A PR with a finding that holds it back needs you. One whose findings are all already there does not, and its line says so. A long title is cut with "…" to keep these and the ticket link readable. A story lists its own PRs, then a line for each subtask, such as *"API-8 ↗ · Settle its bets"*, with its PRs under it.
 - The window keeps what is open, so a fold stays as you left it, also after a restart. A ticket with one PR has a story head, like any other ticket.
 - A started ticket with no PR yet has no card here and shows on **My tickets**. While Jira is signed out, the PRs are one plain list.
-- The card bar shows the **Auto-fix** and **Auto-push** switches. **Auto-push** stays grey and disabled while **Auto-fix** is off.
+- **Auto-fix**, **Auto-push**, and **Auto review** are stacked vertically in a 2-column grid with aligned switches. **Auto-push** stays grey and disabled while **Auto-fix** is off.
 - **Push** and **Mark it ready on GitHub** are blue words in the owner cell of the **Not ready** row that asks for them, "Fixes not pushed" and "It is a draft". `prw` decides when a row has one, and the window sends the press back.
 - After a press the next read shows what `prw` says. The row loses its blue word, and the **Push** step reads "pushed" with the head.
 - A call row has **Start a fix session** in its owner cell. While a session holds the PR, the cell says "<name> holds it" instead.

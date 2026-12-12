@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Docs sweep for status bar and card switches
+
+- **Changed** Nothing changes in the app. Updated `docs/using/README.md`, `docs/using/my-prs/README.md`, and
+  `docs/configuration/automation/README.md` to match the status bar labels and the vertical switch grid from v1.418.0.
+
 ### Ticket waits on a teammate's Jira subtask
 
 - **Added** A story with an open Jira subtask assigned to someone else now shows who it waits on, the subtask and its status.

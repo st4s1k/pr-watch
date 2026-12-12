@@ -10,7 +10,8 @@ use crate::rowactions::{RowAction, Show};
 use crate::sessions::Watch;
 use crate::ticketasks::TicketAsks;
 use crate::tickets::{TicketRow, Work, WorkPart};
-use eframe::egui::{Color32, RichText, Ui};
+use eframe::egui::{Color32, RichText, Sense, Ui};
+use prw_ui::controls;
 use prw_ui::stepbar::{step_bar, Seg};
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets;
@@ -94,6 +95,7 @@ impl TicketCardView<'_> {
                     };
                     questions.show(ui, card, folds, asks)
                 });
+                self.wait_line(ui);
                 if let Some(work) = &self.row.work {
                     Self::steps(ui, work);
                 }
@@ -105,6 +107,35 @@ impl TicketCardView<'_> {
         });
         ui.add_space(theme::ROW_GAP);
         pressed
+    }
+
+    fn wait_line(&self, ui: &mut Ui) {
+        let Some(card) = self
+            .row
+            .card
+            .as_ref()
+            .filter(|card| !card.say.is_empty() && !card.href.is_empty())
+        else {
+            return;
+        };
+        let t = theme::tokens(ui.ctx());
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = theme::STATUS_DOT_GAP;
+            controls::dot(ui, t.muted, true);
+            let response = ui.add(
+                eframe::egui::Label::new(
+                    RichText::new(&card.say)
+                        .font(theme::regular(theme::SUB_TEXT))
+                        .color(t.muted),
+                )
+                .sense(Sense::click()),
+            );
+            let response = widgets::tooltip(response, &card.href);
+            if response.clicked() {
+                ui.ctx()
+                    .open_url(eframe::egui::OpenUrl::new_tab(&card.href));
+            }
+        });
     }
 
     fn steps(ui: &mut Ui, work: &Work) {

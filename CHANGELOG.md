@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Ticket waits on a teammate's Jira subtask
+
+- **Added** A story with an open Jira subtask assigned to someone else now shows who it waits on, the subtask and its status.
+  Hovering shows the subtask link.
+- **Changed** While that subtask is open, the ticket no longer reads as Done or as your task. When the subtask closes, the
+  ticket moves on by itself.
+
 ### README describes PR Watch as a desktop app for macOS, Linux, and Windows
 
 - **Changed** `README.md` now describes PR Watch as a desktop app for macOS, Linux, and Windows. The install section still matches the macOS DMG that releases ship today.

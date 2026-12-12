@@ -61,8 +61,12 @@ impl<'a> Family<'a> {
             return base;
         }
         let asked = self.asking(conn);
+        let waiting = base
+            .as_ref()
+            .and_then(|one| one["href"].as_str())
+            .is_some_and(|href| !href.is_empty());
         let state = base.as_ref().and_then(|one| one["state"].as_str());
-        let stand = stand.filter(|_| shows_prs(state.unwrap_or("")));
+        let stand = stand.filter(|_| !waiting && shows_prs(state.unwrap_or("")));
         if asked.is_empty() && stand.is_none() {
             return base;
         }

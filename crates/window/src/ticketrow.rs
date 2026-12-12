@@ -269,6 +269,7 @@ impl RowView<'_> {
         let stage = row.stage.as_ref().filter(|stage| !stage.text.is_empty());
         let asks_you = owner.as_ref().is_some_and(|now| now.tone == YOU);
         let joined = stage.filter(|stage| stage.yours && asks_you);
+        let owner_text = owner.as_ref().map(|now| now.text.clone());
         if let Some(now) = owner {
             let mut under = Under::owner(&now, t);
             if let Some(stage) = joined {
@@ -289,7 +290,16 @@ impl RowView<'_> {
         if !row.later.is_empty() {
             lines.push(Under::later(&row.later, t));
         }
-        if let Some(line) = row.jira.as_ref().filter(|line| line.failed || line.waits) {
+        let dup_wait = |line: &JiraLine| {
+            line.waits
+                && (owner_text.as_deref() == Some(line.text.as_str())
+                    || stage.is_some_and(|stage| stage.text == line.text))
+        };
+        if let Some(line) = row
+            .jira
+            .as_ref()
+            .filter(|line| (line.failed || line.waits) && !dup_wait(line))
+        {
             lines.push(Under::jira(line, t));
         }
         lines
@@ -309,6 +319,7 @@ struct Under<'a> {
     dot: Option<Color32>,
     words: LayoutJob,
     link: Option<&'a str>,
+    hover_link: Option<String>,
     blocked: Option<&'a BlockedLine>,
     wraps: bool,
 }
@@ -331,6 +342,7 @@ impl<'a> Under<'a> {
         Under {
             dot: Some(tone.unwrap_or(t.muted)),
             link: None,
+            hover_link: (!now.href.is_empty()).then(|| now.href.clone()),
             blocked: None,
             wraps: now.tone == YOU,
             words,
@@ -349,6 +361,7 @@ impl<'a> Under<'a> {
             dot: None,
             words,
             link: None,
+            hover_link: (!stage.href.is_empty()).then(|| stage.href.clone()),
             blocked: None,
             wraps: false,
         }
@@ -364,6 +377,7 @@ impl<'a> Under<'a> {
         Under {
             dot: Some(t.amber),
             link: None,
+            hover_link: None,
             blocked: None,
             wraps: false,
             words,
@@ -381,6 +395,7 @@ impl<'a> Under<'a> {
             dot: None,
             words: job,
             link: None,
+            hover_link: None,
             blocked: None,
             wraps: false,
         }
@@ -391,6 +406,7 @@ impl<'a> Under<'a> {
             dot: None,
             words: LayoutJob::default(),
             link: None,
+            hover_link: None,
             blocked: Some(line),
             wraps: false,
         }
@@ -432,11 +448,24 @@ impl<'a> Under<'a> {
         let galley = self.galley(ui, room);
         let rows = galley.rows.len().max(1).to_f32().unwrap_or(1.0);
         let unset = theme::tokens(ui.ctx()).text;
-        ui.painter().galley(
-            Pos2::new(x, cy - galley.size().y / rows / 2.0),
-            galley,
-            unset,
-        );
+        let size = galley.size();
+        ui.painter()
+            .galley(Pos2::new(x, cy - size.y / rows / 2.0), galley, unset);
+        if let Some(url) = self.hover_link {
+            let hit = Rect::from_min_size(
+                Pos2::new(x, cy - theme::SUB_ROW / 2.0),
+                egui::vec2(size.x.min(room.max(0.0)), theme::SUB_ROW * rows),
+            );
+            let response = ui.interact(
+                hit,
+                ui.make_persistent_id(("ticket-wait-link", key, url.as_str())),
+                Sense::click(),
+            );
+            let response = widgets::tooltip(response, &url);
+            if response.clicked() {
+                ui.ctx().open_url(egui::OpenUrl::new_tab(url));
+            }
+        }
     }
 
     fn line_ui(ui: &mut Ui, spot: Rect, kind: &str, key: &str) -> Ui {

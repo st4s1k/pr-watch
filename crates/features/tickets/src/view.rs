@@ -24,6 +24,7 @@ use crate::read::Read;
 use crate::stage::Stage;
 use crate::steps::Steps;
 use crate::storystart::StoryStart;
+use crate::teammate::TeammateWait;
 use crate::ticket::Ticket;
 use crate::triage::Triage;
 use crate::who::OnTicket;
@@ -105,6 +106,7 @@ struct Kept<'a> {
     sorted: Option<&'a str>,
     family: Family<'a>,
     stand: Option<String>,
+    teammate: Option<TeammateWait>,
 }
 
 pub(crate) struct PrRows<'a> {
@@ -185,7 +187,9 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         prs: kept.prs,
     }
     .of(kept.conn);
-    let now = if theirs {
+    let now = if let Some(wait) = kept.teammate.as_ref().filter(|_| theirs) {
+        json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
+    } else if theirs {
         let whose = row["assignee"]
             .as_str()
             .filter(|name| !name.is_empty())
@@ -200,6 +204,8 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
         Stage::pr_line(kept.conn, kept.prs, stage_state.as_deref())
             .or_else(|| on_my_prs(kept.prs))
             .unwrap_or(Value::Null)
+    } else if let Some(wait) = kept.teammate.as_ref().filter(|_| stage_state.is_none()) {
+        json!({"kind": "waits", "tone": "", "label": "", "text": wait.text(), "href": wait.url})
     } else if !read::done(row)
         && stage_state.is_none()
         && kept.prs.is_empty()
@@ -293,6 +299,13 @@ fn said_once(drawn: &mut Value, done: bool, alone: bool) {
     };
     if plain && repeats {
         drawn["stage"]["text"] = json!("");
+    } else if let (Some(now_text), Some(stage_text)) = (
+        drawn["now"]["text"].as_str().filter(|t| !t.is_empty()),
+        drawn["stage"]["text"].as_str(),
+    ) {
+        if now_text == stage_text {
+            drawn["stage"]["text"] = json!("");
+        }
     }
 }
 
@@ -833,6 +846,7 @@ impl Tab {
                     sorted: sorted.get(&key).map(String::as_str),
                     family,
                     stand: family.pr_line(conn, &prs),
+                    teammate: TeammateWait::in_rows(&all, &key),
                 };
                 let said = Moves::line(conn, &key, steps.get(&key).and_then(Ticket::step));
                 (key.clone(), line(row, said.as_ref(), &kept))
@@ -985,6 +999,7 @@ impl Tab {
                     sorted: sorted.get(&key).map(String::as_str),
                     family,
                     stand: family.pr_line(conn, &prs),
+                    teammate: TeammateWait::in_rows(&subset_rows, &key),
                 };
                 let said = Moves::line(conn, &key, all_steps.get(&key).and_then(Ticket::step));
                 let drawn = line(row, said.as_ref(), &kept);

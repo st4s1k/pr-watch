@@ -87,6 +87,7 @@ mod storymap;
 mod storystart;
 mod storywait;
 mod strays;
+mod teammate;
 mod testing;
 pub mod ticket;
 mod ticketrun;

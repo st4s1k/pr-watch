@@ -64,7 +64,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 
 With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you. The same holds while your own session holds the ticket: the card says "Fixing · <your session>", with no limit and no alarm, until the fix session takes the PR after 10 minutes of silence; its 70 minutes count from the take. Each new Fixing stay tells your session again what is open. A session at a prompt is not told until it is free, and its 10 minutes start from the telling. Under a claim on the ticket or the PR (`prw claim`) your running session is told the open items too, and reminded once after 10 minutes, and the fix session never takes the PR. A claim by `prw claim` lasts in every stage. In Fixing, Behind main, Conflicts with main and Check failing, the PR is held and its card names who holds it. A held PR Behind main is not read again at its limit and never goes to Your call. Your running session is told once in each Behind main stay: rebase and push. Not while it waits at a prompt.
 
-A ticket goes to Not yours when two Jira reads in a row show it is not yours. An open PR of yours with the ticket's key moves it to PR open from Planning, Plan ready, Building, Testing or Not yours.
+A ticket goes to Not yours when two Jira reads in a row show it is not yours. An open PR of yours with the ticket's key moves it to PR open from Planning, Plan ready, Building, Testing or Not yours. A story with an open subtask assigned to a teammate waits on that person and shows the subtask and its status. It moves on when the subtask closes.
 
 ## Sessions
 

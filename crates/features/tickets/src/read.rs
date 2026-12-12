@@ -138,11 +138,22 @@ impl Read {
                 one
             })
             .collect();
-        let parents: Vec<TicketKey> = mine
-            .iter()
-            .filter(|one| one["category"] != DONE && one["subtask"] == false)
-            .filter_map(|one| one["key"].as_str()?.parse().ok())
-            .collect();
+        let mut parents: Vec<TicketKey> = Vec::new();
+        for one in &mine {
+            if one["category"] == DONE {
+                continue;
+            }
+            let key = if one["subtask"] == false {
+                one["key"].as_str()
+            } else {
+                prw_store::claimed::story_in(one)
+            };
+            if let Some(parsed) = key.and_then(|key| key.parse::<TicketKey>().ok()) {
+                if !parents.contains(&parsed) {
+                    parents.push(parsed);
+                }
+            }
+        }
         let mut family = Vec::new();
         if !parents.is_empty() {
             for ticket in board.subtasks_of(&parents)? {

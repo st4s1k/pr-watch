@@ -288,7 +288,7 @@ impl Backend {
             "/api/settings/jira/login" => {
                 Some(|rt, req| AccountRoutes::jira_login(&*rt.parts, req))
             }
-            "/api/chat/open" => Some(|rt, req| ChatRoutes::open(rt, req)),
+            "/api/chat/open" => Some(ChatRoutes::open),
             "/api/chat/send" => Some(ChatRoutes::send),
             "/api/chat/stop" => Some(ChatRoutes::stop),
             "/api/chat/model" => Some(|rt, req| ChatRoutes::model(rt, req)),

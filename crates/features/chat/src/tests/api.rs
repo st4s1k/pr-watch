@@ -221,3 +221,259 @@ fn send_slash_exit_stops_live_session_and_starts_none_when_idle() {
     assert_eq!(messages.last().unwrap()["who"], "you");
     assert_eq!(messages.last().unwrap()["text"], "/other");
 }
+
+#[test]
+fn open_returns_before_chips_turn_and_clear_asks_again() {
+    use prw_core::cli::provider::Provider;
+    use prw_core::plan::Plan;
+    use prw_core::process::Failed;
+    use prw_core::turn::Turn;
+    use prw_core::{PlanError, TurnError};
+    use std::path::Path;
+    use std::sync::{mpsc, Arc, Mutex};
+    use std::time::Duration;
+
+    struct BlockingProvider {
+        reply: String,
+        entered: mpsc::Sender<()>,
+        gate: Mutex<mpsc::Receiver<()>>,
+    }
+
+    impl Provider for BlockingProvider {
+        fn message(&self, _: &Path, _: &str, _: &str) -> Result<String, Failed> {
+            Ok(String::new())
+        }
+
+        fn turn<'a>(&self, _: &'a Turn<'a>) -> Result<String, TurnError> {
+            let _ = self.entered.send(());
+            let _ = self
+                .gate
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5));
+            Ok(self.reply.clone())
+        }
+
+        fn plan(&self) -> Result<Plan, PlanError> {
+            Err(PlanError::NotLoggedIn)
+        }
+    }
+
+    let reply = json!({
+        "version": "1.0",
+        "createSurface": {
+            "surfaceId": "chips",
+            "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+            "components": [
+                {"id": "root", "component": "Row", "children": ["b1", "b2", "b3"]},
+                {"id": "t1", "component": "Text", "text": "One"},
+                {"id": "b1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Q1?"}}}},
+                {"id": "t2", "component": "Text", "text": "Two"},
+                {"id": "b2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "Q2?"}}}},
+                {"id": "t3", "component": "Text", "text": "Three"},
+                {"id": "b3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "Q3?"}}}}
+            ]
+        }
+    })
+    .to_string();
+
+    let w = World::new("api-chips-async");
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (gate_tx, gate_rx) = mpsc::channel();
+    let provider: Arc<dyn Provider> = Arc::new(BlockingProvider {
+        reply,
+        entered: entered_tx,
+        gate: Mutex::new(gate_rx),
+    });
+    let notifier: Arc<dyn prw_core::notifier::Notifier> = Arc::new(MockNotifier::new());
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    let mut conn = store::open(&w.state_dir.db()).unwrap();
+    let (status, opened) = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        NOW,
+    )
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
+    .open(&json!({"args": {}}), "");
+    assert_eq!(status, 200);
+    let first_id = opened["chat"]["id"].as_str().unwrap().to_string();
+    assert_eq!(Chat::messages(&conn, &first_id, 0), [] as [Value; 0]);
+    drop(conn);
+
+    entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    gate_tx.send(()).unwrap();
+
+    let mut found = None;
+    for _ in 0..500 {
+        let msgs = Chat::messages(&w.conn, &first_id, 0);
+        if !msgs.is_empty() {
+            found = Some(msgs);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let msgs = found.expect("chips did not arrive after open");
+    assert_eq!(msgs[0]["fields"]["surfaceId"], "chips");
+
+    let mut conn = store::open(&w.state_dir.db()).unwrap();
+    let (status, cleared) = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        NOW + 10,
+    )
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
+    .clear(&json!({"id": first_id}));
+    assert_eq!(status, 200);
+    let second_id = cleared["chat"]["id"].as_str().unwrap().to_string();
+    assert_ne!(second_id, first_id);
+    drop(conn);
+
+    entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    gate_tx.send(()).unwrap();
+
+    let mut found = None;
+    for _ in 0..500 {
+        let msgs = Chat::messages(&w.conn, &second_id, 0);
+        if !msgs.is_empty() {
+            found = Some(msgs);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let msgs = found.expect("chips did not arrive after clear");
+    assert_eq!(msgs[0]["fields"]["surfaceId"], "chips");
+}
+
+#[test]
+fn two_quick_opens_claim_once_and_start_one_turn() {
+    use prw_core::cli::provider::Provider;
+    use prw_core::plan::Plan;
+    use prw_core::process::Failed;
+    use prw_core::turn::Turn;
+    use prw_core::{PlanError, TurnError};
+    use std::path::Path;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{mpsc, Arc, Mutex};
+    use std::time::Duration;
+
+    struct CountingBlockingProvider {
+        reply: String,
+        calls: AtomicUsize,
+        entered: mpsc::Sender<()>,
+        gate: Mutex<mpsc::Receiver<()>>,
+    }
+
+    impl Provider for CountingBlockingProvider {
+        fn message(&self, _: &Path, _: &str, _: &str) -> Result<String, Failed> {
+            Ok(String::new())
+        }
+
+        fn turn<'a>(&self, _: &'a Turn<'a>) -> Result<String, TurnError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let _ = self.entered.send(());
+            let _ = self
+                .gate
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(5));
+            Ok(self.reply.clone())
+        }
+
+        fn plan(&self) -> Result<Plan, PlanError> {
+            Err(PlanError::NotLoggedIn)
+        }
+    }
+
+    let reply = json!({
+        "version": "1.0",
+        "createSurface": {
+            "surfaceId": "chips",
+            "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+            "components": [
+                {"id": "root", "component": "Row", "children": ["b1", "b2", "b3"]},
+                {"id": "t1", "component": "Text", "text": "One"},
+                {"id": "b1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Q1?"}}}},
+                {"id": "t2", "component": "Text", "text": "Two"},
+                {"id": "b2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "Q2?"}}}},
+                {"id": "t3", "component": "Text", "text": "Three"},
+                {"id": "b3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "Q3?"}}}}
+            ]
+        }
+    })
+    .to_string();
+
+    let w = World::new("api-chips-two-opens");
+    let (entered_tx, entered_rx) = mpsc::channel();
+    let (gate_tx, gate_rx) = mpsc::channel();
+    let counter = Arc::new(CountingBlockingProvider {
+        reply,
+        calls: AtomicUsize::new(0),
+        entered: entered_tx,
+        gate: Mutex::new(gate_rx),
+    });
+    let provider: Arc<dyn Provider> = Arc::clone(&counter) as Arc<dyn Provider>;
+    let notifier: Arc<dyn prw_core::notifier::Notifier> = Arc::new(MockNotifier::new());
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+
+    let mut conn = store::open(&w.state_dir.db()).unwrap();
+    let (s1, o1) = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        NOW,
+    )
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
+    .open(&json!({"args": {"key": "PRJ-7"}}), "");
+    assert_eq!(s1, 200);
+    let chat_id = o1["chat"]["id"].as_str().unwrap().to_string();
+    assert_eq!(
+        prw_store::keep::Keep::on(&conn)
+            .note_get("chat-chips-asked", &chat_id)
+            .unwrap()
+            .as_deref(),
+        Some("1")
+    );
+
+    let (s2, o2) = Api::new(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &MockProvider::new(),
+        &MockNotifier::new(),
+        &mut conn,
+        NOW + 1,
+    )
+    .with_chips(Arc::clone(&provider), Arc::clone(&notifier))
+    .open(&json!({"args": {"key": "PRJ-7"}}), "");
+    assert_eq!(s2, 200);
+    assert_eq!(o2["chat"]["id"], chat_id);
+    drop(conn);
+
+    entered_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    gate_tx.send(()).unwrap();
+
+    let mut found = None;
+    for _ in 0..500 {
+        let msgs = Chat::messages(&w.conn, &chat_id, 0);
+        if !msgs.is_empty() {
+            found = Some(msgs);
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(found.is_some());
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(counter.calls.load(Ordering::SeqCst), 1);
+}

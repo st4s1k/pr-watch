@@ -443,6 +443,7 @@ impl<'a> ChatSession<'a> {
         now: i64,
     ) -> Result<(Vec<Value>, Typing), Error> {
         let (state_dir, chat) = (self.state_dir, self.chat);
+        crate::chips::Chips::close(conn, &chat.id);
         let since = Ask::replies_since_you(conn, &chat.id);
         let n = Chat::add(
             conn,

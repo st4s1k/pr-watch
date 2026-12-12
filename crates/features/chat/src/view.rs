@@ -9,6 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::ask::Ask;
+use crate::chips::Chips;
 use crate::session::ChatSession;
 use crate::spec::Spec;
 use crate::thread::Thread;
@@ -74,10 +75,9 @@ impl<'a> View<'a> {
                 return (Self::said(message), true);
             }
         }
-        let shown = messages
-            .iter()
-            .rev()
-            .find(|one| !QUIET.contains(&one["kind"].as_str().unwrap_or("")));
+        let shown = messages.iter().rev().find(|one| {
+            !QUIET.contains(&one["kind"].as_str().unwrap_or("")) && !Chips::is_surface(one)
+        });
         (shown.map_or_else(String::new, Self::said), false)
     }
 
@@ -85,6 +85,7 @@ impl<'a> View<'a> {
         messages.iter().any(|one| {
             one["who"] == "session"
                 && !QUIET.contains(&one["kind"].as_str().unwrap_or(""))
+                && !Chips::is_surface(one)
                 && one["n"].as_i64().unwrap_or(0) > seen
         })
     }

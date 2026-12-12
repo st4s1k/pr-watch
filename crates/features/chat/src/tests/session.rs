@@ -1083,3 +1083,63 @@ fn a_chat_attached_to_a_review_session_on_another_cli_uses_that_cli() {
 
     assert_eq!(cli, Cli::Agy);
 }
+
+#[test]
+fn store_closes_open_chips_surface_and_handles_none() {
+    let mut w = World::new("store-closes-chips");
+    let chat = w.chat.clone();
+    let (sessions, programs) = (MockSessions::new(), MockPrograms::new());
+    let (claude, notifier) = (MockProvider::new(), MockNotifier::new());
+    let session = ChatSession::of(
+        &w.state_dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        &chat,
+    );
+
+    session
+        .store(&mut w.conn, "No chips yet", &nothing(), NOW)
+        .unwrap();
+    assert_eq!(w.thread().len(), 1);
+    assert_eq!(w.thread()[0]["text"], "No chips yet");
+
+    let mut w2 = World::new("store-closes-open-chips");
+    let line = json!({
+        "version": "1.0",
+        "createSurface": {
+            "surfaceId": "chips",
+            "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+            "components": [
+                {"id": "root", "component": "Row", "children": ["b1", "b2", "b3"]},
+                {"id": "t1", "component": "Text", "text": "One"},
+                {"id": "b1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Q1?"}}}},
+                {"id": "t2", "component": "Text", "text": "Two"},
+                {"id": "b2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "Q2?"}}}},
+                {"id": "t3", "component": "Text", "text": "Three"},
+                {"id": "b3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "Q3?"}}}}
+            ]
+        }
+    })
+    .to_string();
+    crate::widget::Widget::new(&mut w2.conn, &w2.chat, NOW)
+        .keep(&[&line])
+        .unwrap();
+    assert_ne!(w2.thread()[0]["fields"]["closed"], json!(true));
+
+    let chat2 = w2.chat.clone();
+    let s2 = ChatSession::of(
+        &w2.state_dir,
+        &sessions,
+        &programs,
+        &claude,
+        &notifier,
+        &chat2,
+    );
+    s2.store(&mut w2.conn, "First message", &nothing(), NOW + 10)
+        .unwrap();
+    let thread = w2.thread();
+    assert_eq!(thread[0]["fields"]["closed"], json!(true));
+    assert_eq!(thread[1]["text"], "First message");
+}

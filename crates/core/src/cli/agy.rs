@@ -113,6 +113,10 @@ const INFO: ProviderInfo = ProviderInfo {
         model: "gemini-4-neon",
         effort: "medium",
     },
+    smallest: ModelDefault {
+        model: "gemini-4-hydrogen",
+        effort: "low",
+    },
     log_source_suffix: "-agy",
     attribution_prefixes: &["co-authored-by:"],
     attribution_contains: &["generated with antigravity"],

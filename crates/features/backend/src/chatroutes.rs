@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use prw_chat::api::Api;
+use prw_chat::chips::Chips;
 use prw_chat::session::{ChatSession, PreparedTyping, Typing};
 use prw_chat::view::View;
 use prw_core::log;
@@ -51,32 +52,87 @@ impl ChatRoutes {
         (code, body)
     }
 
-    pub fn open(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
+    pub fn open(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
         let state_dir = runtime.state_dir.clone();
         let parts = Arc::clone(&runtime.parts);
         let registry: Arc<Registry> = Arc::clone(&runtime.registry);
         let body = request.clone();
-        runtime
-            .write_blocking(move |conn| {
-                let now = clock::now();
-                let opened = Self::api(&state_dir, &*parts, conn, now).open(&body, "");
-                let chat = opened.1["chat"]["id"]
-                    .as_str()
-                    .and_then(|id| Chat::get(conn, id));
-                if let Some((id, key)) = chat
-                    .as_ref()
-                    .and_then(|chat| Some((&chat.id, chat.ticket()?)))
-                {
-                    CommentSeen {
-                        reg: &registry,
-                        key,
-                        now,
-                    }
-                    .into_chat(conn, id);
+        let opened = runtime.write_blocking(move |conn| {
+            let now = clock::now();
+            let opened = Self::api(&state_dir, &*parts, conn, now).open(&body, "");
+            let chat = opened.1["chat"]["id"]
+                .as_str()
+                .and_then(|id| Chat::get(conn, id));
+            if let Some((id, key)) = chat
+                .as_ref()
+                .and_then(|chat| Some((&chat.id, chat.ticket()?)))
+            {
+                CommentSeen {
+                    reg: &registry,
+                    key,
+                    now,
                 }
-                opened
-            })
-            .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
+                .into_chat(conn, id);
+            }
+            let need_chips = chat
+                .as_ref()
+                .filter(|chat| Chips::claim(conn, chat))
+                .map(|chat| chat.id.clone());
+            (opened, need_chips)
+        });
+        match opened {
+            Ok((answer, need_chips)) => {
+                if let Some(id) = need_chips {
+                    Self::ask_chips(runtime, id, true);
+                }
+                answer
+            }
+            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+        }
+    }
+
+    fn ask_chips(runtime: &Arc<AppRuntime>, id: String, with_card: bool) {
+        let rt = Arc::clone(runtime);
+        runtime.tokio.spawn_blocking(move || {
+            if rt.cancel.is_cancelled() {
+                return;
+            }
+            let card = if with_card {
+                Self::card_text(&rt, &id)
+            } else {
+                String::new()
+            };
+            if rt.cancel.is_cancelled() {
+                return;
+            }
+            let prep_rt = Arc::clone(&rt);
+            let prep_id = id.clone();
+            let prepared = rt.write_blocking(move |conn| {
+                let chat = Chat::get(conn, &prep_id)?;
+                Chips::prepare_claimed(
+                    &prep_rt.state_dir,
+                    conn,
+                    &chat,
+                    &card,
+                    clock::now(),
+                    prep_rt.parts.claude(),
+                    prep_rt.parts.notifier(),
+                )
+            });
+            let Ok(Some(prepared)) = prepared else {
+                return;
+            };
+            if rt.cancel.is_cancelled() {
+                return;
+            }
+            let Some(lines) = prepared.ask(rt.parts.claude()) else {
+                return;
+            };
+            if rt.cancel.is_cancelled() {
+                return;
+            }
+            let _ = rt.write_blocking(move |conn| Chips::keep(conn, &id, &lines, clock::now()));
+        });
     }
 
     fn card_text(runtime: &AppRuntime, id: &str) -> String {
@@ -310,13 +366,25 @@ impl ChatRoutes {
     pub fn clear(runtime: &Arc<AppRuntime>, request: &Value) -> (u16, Value) {
         let rt = Arc::clone(runtime);
         let body = request.clone();
-        runtime
-            .write_blocking(move |conn| {
-                let answer = Self::api(&rt.state_dir, &*rt.parts, conn, clock::now()).clear(&body);
-                Self::finish(&rt, conn, &body);
+        let cleared = runtime.write_blocking(move |conn| {
+            let answer = Self::api(&rt.state_dir, &*rt.parts, conn, clock::now()).clear(&body);
+            Self::finish(&rt, conn, &body);
+            let need_chips = answer.1["chat"]["id"]
+                .as_str()
+                .and_then(|id| Chat::get(conn, id))
+                .filter(|chat| Chips::claim(conn, chat))
+                .map(|chat| chat.id);
+            (answer, need_chips)
+        });
+        match cleared {
+            Ok((answer, need_chips)) => {
+                if let Some(id) = need_chips {
+                    Self::ask_chips(runtime, id, false);
+                }
                 answer
-            })
-            .unwrap_or_else(|why| (500, json!({"ok": false, "message": why.to_string()})))
+            }
+            Err(why) => (500, json!({"ok": false, "message": why.to_string()})),
+        }
     }
 
     pub fn undo(runtime: &AppRuntime, request: &Value) -> (u16, Value) {

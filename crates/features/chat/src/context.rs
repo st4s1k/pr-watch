@@ -7,6 +7,7 @@ use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::attach::Offered;
+use crate::chips::Chips;
 use crate::view::QUIET;
 
 const SO_FAR: &str = "\nThe chat so far (you may have been started again; your user may have written while you were away):\n";
@@ -48,10 +49,12 @@ impl<'a> Context<'a> {
         Self { state_dir, chat }
     }
 
-    fn so_far(messages: &[Value]) -> String {
+    pub(crate) fn so_far(messages: &[Value]) -> String {
         let said: Vec<&Value> = messages
             .iter()
-            .filter(|one| !QUIET.contains(&one["kind"].as_str().unwrap_or("")))
+            .filter(|one| {
+                !QUIET.contains(&one["kind"].as_str().unwrap_or("")) && !Chips::is_surface(one)
+            })
             .collect();
         let recent = &said[said.len().saturating_sub(RECENT)..];
         let lines: Vec<String> = recent

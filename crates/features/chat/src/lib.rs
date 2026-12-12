@@ -5,6 +5,7 @@ pub mod attach;
 pub mod card;
 pub mod card_words;
 pub mod check;
+pub mod chips;
 mod context;
 mod error;
 pub mod members;

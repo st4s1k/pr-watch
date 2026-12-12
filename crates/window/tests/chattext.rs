@@ -829,3 +829,34 @@ fn the_preview_and_the_ticket_body_show_the_same_text_and_links() {
         assert_eq!(links, prw_core::jira::adf::links(&doc), "{body}");
     }
 }
+
+#[test]
+fn compacted_message_draws_line_with_time() {
+    let message = Message {
+        n: 1,
+        who: "app".into(),
+        kind: "compacted".into(),
+        text: "Conversation compacted".into(),
+        time: "01:46".into(),
+        ..Message::default()
+    };
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(480.0, 120.0))
+        .with_context_setup(|ctx| {
+            crate::common::setup(ctx);
+            theme::install(ctx, &SPRING_NIGHT);
+        })
+        .build_ui(move |ui| {
+            let view = MessageView {
+                message: &message,
+                last: true,
+                run: false,
+                widget: None,
+            };
+            view.show(ui);
+        });
+    harness.run();
+    assert!(harness
+        .query_by_label("Conversation compacted · 01:46")
+        .is_some());
+}

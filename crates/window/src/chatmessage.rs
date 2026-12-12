@@ -95,6 +95,7 @@ impl MessageView<'_> {
         match self.message.form() {
             Form::Status => self.status(ui),
             Form::Changed => self.changed(ui),
+            Form::Compacted => self.compacted(ui),
             Form::Working => None,
             Form::Surface => widget.and_then(|shown| self.surface(ui, shown)),
             Form::Says | Form::Asks | Form::Card => self.bubble(ui),
@@ -182,13 +183,26 @@ impl MessageView<'_> {
         go
     }
 
+    fn compacted(&self, ui: &mut Ui) -> Option<MessageGo> {
+        let t = theme::tokens(ui.ctx());
+        let words = if self.message.time.is_empty() {
+            self.message.text.clone()
+        } else {
+            format!("{} · {}", self.message.text, self.message.time)
+        };
+        divider(ui, &words, t.edge, t.muted);
+        None
+    }
+
     fn paint(&self, t: &Palette) -> (Color32, Stroke) {
         let edge = |colour: Color32| Stroke::new(theme::KIT_STROKE, colour);
         match self.message.form() {
             Form::Asks => (t.raised, edge(t.amber)),
             Form::Card | Form::Surface => (t.bg, edge(t.edge)),
             Form::Says if self.message.is_yours() => (t.blue_wash, edge(t.blue_edge)),
-            Form::Says | Form::Status | Form::Changed | Form::Working => (t.raised, Stroke::NONE),
+            Form::Says | Form::Status | Form::Changed | Form::Compacted | Form::Working => {
+                (t.raised, Stroke::NONE)
+            }
         }
     }
 
@@ -379,31 +393,32 @@ impl MessageView<'_> {
     }
 }
 
+fn divider(ui: &mut Ui, text: &str, line: Color32, ink: Color32) {
+    let t = theme::tokens(ui.ctx());
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), Sense::hover());
+    response
+        .widget_info(|| eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Label, true, text));
+    ui.painter()
+        .hline(rect.x_range(), rect.center().y, Stroke::new(1.0, line));
+    let galley = ui
+        .painter()
+        .layout_no_wrap(text.into(), theme::semibold(theme::SMALL), ink);
+    let label = eframe::egui::Rect::from_center_size(
+        rect.center(),
+        galley.size() + Vec2::new(theme::WIDE_GAP, 0.0),
+    );
+    ui.painter().rect_filled(label, 0.0, t.bg);
+    ui.painter()
+        .galley(label.center() - galley.size() / 2.0, galley, ink);
+}
+
 pub struct NewDivider;
 
 impl NewDivider {
     pub fn show(ui: &mut Ui) {
         let t = theme::tokens(ui.ctx());
         ui.add_space(theme::SMALL_GAP);
-        let (rect, response) =
-            ui.allocate_exact_size(Vec2::new(ui.available_width(), theme::ROW), Sense::hover());
-        response.widget_info(|| {
-            eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Label, true, "New")
-        });
-        ui.painter().hline(
-            rect.x_range(),
-            rect.center().y,
-            Stroke::new(1.0, t.blue_edge),
-        );
-        let galley =
-            ui.painter()
-                .layout_no_wrap("New".into(), theme::semibold(theme::SMALL), t.blue);
-        let label = eframe::egui::Rect::from_center_size(
-            rect.center(),
-            galley.size() + Vec2::new(theme::WIDE_GAP, 0.0),
-        );
-        ui.painter().rect_filled(label, 0.0, t.bg);
-        ui.painter()
-            .galley(label.center() - galley.size() / 2.0, galley, t.blue);
+        divider(ui, "New", t.blue_edge, t.blue);
     }
 }

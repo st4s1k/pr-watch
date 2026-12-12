@@ -14,4 +14,5 @@ pub struct HookPayload {
     pub last_assistant_message: Option<String>,
     pub stop_active: bool,
     pub stop_incomplete: bool,
+    pub source: Option<String>,
 }

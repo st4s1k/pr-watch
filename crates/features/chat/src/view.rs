@@ -17,7 +17,7 @@ use crate::thread::Thread;
 const LONGEST: usize = 120;
 const ASKS: [&str; 3] = ["ask", "plan", "ticket-needed"];
 const ENDS: [&str; 2] = ["status", "pr-ready"];
-pub(crate) const QUIET: [&str; 2] = ["status", "working"];
+pub(crate) const QUIET: [&str; 3] = ["status", "working", "compacted"];
 
 pub struct View<'a> {
     state_dir: &'a StateDir,

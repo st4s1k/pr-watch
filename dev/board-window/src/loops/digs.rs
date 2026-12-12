@@ -177,6 +177,10 @@ impl Real {
         DevHome::of(&self.tools).join(format!("topics/{topic}.md"))
     }
 
+    fn file_has_dig(path: &Path) -> bool {
+        fs::read_to_string(path).is_ok_and(|text| text.lines().any(|l| l.trim_end() == "## Dig"))
+    }
+
     fn prompt(&self, d: &Dig) -> String {
         let agent = fs::read_to_string(self.tools.join("agents/dig.md")).unwrap_or_default();
         let body = agent
@@ -213,17 +217,21 @@ impl DigWorld for Real {
     }
 
     fn has_dig(&mut self, topic: &str) -> bool {
-        fs::read_to_string(self.topic_file(topic))
-            .is_ok_and(|text| text.lines().any(|l| l.trim_end() == "## Dig"))
+        Self::file_has_dig(&self.topic_file(topic))
     }
 
     fn run(&mut self, d: &Dig) -> End {
+        let topic_file = self.topic_file(&d.topic);
+        let mut done = || Self::file_has_dig(&topic_file);
         SessionCmd::start_as(
             &self.tools,
             &self.q.branch.repo,
             &self.prompt(d),
             "dig",
-            Opts::default(),
+            Opts {
+                done: Some(&mut done),
+                ..Opts::default()
+            },
             flags(),
         )
     }

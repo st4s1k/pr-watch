@@ -3358,10 +3358,14 @@ fn stage_sessions_start_with_only_their_tools() {
         ("review", WAIT_TOOLS),
         ("fix", WAIT_TOOLS),
         ("groom", WAIT_TOOLS),
+        ("retry", WAIT_TOOLS),
         ("plan", BASE_TOOLS),
         ("queue-add", BASE_TOOLS),
         ("triage", BASE_TOOLS),
         ("rebase", BASE_TOOLS),
+        ("dig", BASE_TOOLS),
+        ("docsfull", BASE_TOOLS),
+        ("docsweep", BASE_TOOLS),
     ];
     for (label, tools) in table {
         let call = args_of(label);
@@ -3376,13 +3380,32 @@ fn stage_sessions_start_with_only_their_tools() {
 
 #[test]
 fn other_labels_start_as_before() {
-    for label in [
-        "testfix", "docsweep", "docsfull", "doctor", "finder", "mockup", "weekly",
-    ] {
+    for label in ["testfix", "doctor", "finder", "mockup", "weekly"] {
         let call = args_of(label);
         assert_eq!(after(&call, "--tools"), None, "{label}");
         assert!(!call.args.iter().any(|a| a == "--disable-slash-commands"));
     }
+}
+
+#[test]
+fn agy_dig_session_does_not_retry_when_done_is_true() {
+    let mut w = Fake {
+        pick: Some(Source::Order),
+        order: Some(vec![CLAUDE_SUB, GEMINI_SUB, Step::Subscription]),
+        agy: true,
+        ..world(&[answered("wrote ## Dig\n"), answered("READY dig\n")])
+    };
+    let mut done = || true;
+    let end = run_session(
+        &mut w,
+        "Dig it.",
+        "dig",
+        Opts {
+            done: Some(&mut done),
+            ..Opts::default()
+        },
+    );
+    assert_eq!((end.result.as_str(), bins(&w)), ("READY dig", vec!["agy"]));
 }
 
 #[test]

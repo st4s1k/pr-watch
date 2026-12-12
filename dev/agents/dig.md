@@ -21,3 +21,4 @@ You dig into one pr-watch topic. Working folder = repo. Brief names topic's file
 - Layout: Facts (paths, times), Cause, Queued items, Options, Pick (names owning DECISIONS entry), Questions for the maintainer.
 - Each option: pros + cons, 1 concrete example each. Pick argued + defended: why it beats each other option, what it costs. Maintainer decides from this text alone (maintainer, 2026-11-13 03:22: "well argumented and defended, with pros and cons covered, and given that info I can make a decision").
 - End w/ receipt in shorthand, 1 line each: topic file's path, the pick, each question's tag, what's left open.
+- End with `READY dig` as the final line.

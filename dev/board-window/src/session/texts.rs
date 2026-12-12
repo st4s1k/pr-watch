@@ -22,8 +22,10 @@ pub const WAIT_TOOLS: &str = "Bash,Read,Edit,Write,Agent,ToolSearch,Monitor,Task
 
 pub fn tools_of(label: &str) -> Option<&'static str> {
     match label {
-        "build" | "review" | "fix" | "groom" => Some(WAIT_TOOLS),
-        "plan" | "queue-add" | "triage" | "rebase" => Some(BASE_TOOLS),
+        "build" | "review" | "fix" | "groom" | "retry" => Some(WAIT_TOOLS),
+        "plan" | "queue-add" | "triage" | "rebase" | "dig" | "docsfull" | "docsweep" => {
+            Some(BASE_TOOLS)
+        }
         _ => None,
     }
 }

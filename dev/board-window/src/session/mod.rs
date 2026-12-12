@@ -206,6 +206,11 @@ impl<'a> Session<'a> {
             Some(over) => over,
             None => &mut never,
         };
+        let mut never_done = || false;
+        let done: &mut dyn FnMut() -> bool = match opts.done.take() {
+            Some(done) => done,
+            None => &mut never_done,
+        };
         let (lane, pauses, held) = (self.config.lane(), self.config.pauses(), self.config.held());
         let folder = crate::read::folder(crate::ship::lane::Lane::state_of(&lane));
         SessionSpan::stage(
@@ -500,6 +505,9 @@ impl<'a> Session<'a> {
                 self.state.read(&format!("{answer}.err")),
             );
             result = self.sure_of(&Self::result_of(&text), label);
+            if result.is_empty() && done() {
+                result = format!("READY {label}");
+            }
             if !result.is_empty() {
                 if on_agy {
                     self.sources.agy_ok(&step);

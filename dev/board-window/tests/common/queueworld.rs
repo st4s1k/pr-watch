@@ -14,6 +14,7 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
 
 pub fn git_env(dir: &Path, args: &[&str], env: &[(&str, &str)]) -> String {
     let out = Command::new("git")
+        .env("GIT_EDITOR", "true")
         .arg("-C")
         .arg(dir)
         .args(args)

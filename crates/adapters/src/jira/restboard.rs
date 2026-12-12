@@ -7,6 +7,7 @@ use reqwest::blocking::Client;
 use serde_json::{json, Value};
 
 use super::{credentials_file, save, saved, Jira, Login};
+use prw_core::jira::confluence::{parse_page_json, ConfluencePage};
 use prw_core::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
@@ -919,6 +920,13 @@ impl TicketBoard for RestBoard {
 
     fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail> {
         self.jira()?.log_request(key, &work.body())
+    }
+
+    fn confluence_page(&self, page_id: &str) -> Result<ConfluencePage, Fail> {
+        let value = self.jira()?.get(&format!(
+            "/wiki/api/v2/pages/{page_id}?body-format=atlas_doc_format"
+        ))?;
+        parse_page_json(&value)
     }
 }
 

@@ -510,7 +510,7 @@ fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
         tasks.push(format!("{label}: {task}"));
         fs::write(fix.join("a.txt"), "both\n").unwrap();
         queueworld::git(&fix, &["add", "a.txt"]);
-        queueworld::git(&fix, &["-c", "core.editor=true", "rebase", "--continue"]);
+        queueworld::git_env(&fix, &["rebase", "--continue"], &[("GIT_EDITOR", "true")]);
         end(&format!(
             "READY {} rebase",
             queueworld::git(&fix, &["rev-parse", "HEAD"])
@@ -569,6 +569,8 @@ fn a_clash_is_settled_in_the_fix_folder_and_checked_out() {
 
 #[test]
 fn a_picture_clash_goes_with_no_session() {
+    let prior = std::env::var_os("GIT_EDITOR");
+    std::env::set_var("GIT_EDITOR", "false");
     let files = [
         (
             "docs/p.png",
@@ -618,6 +620,10 @@ fn a_picture_clash_goes_with_no_session() {
         "{}",
         queueworld::log(&w.q)
     );
+    match prior {
+        Some(value) => std::env::set_var("GIT_EDITOR", value),
+        None => std::env::remove_var("GIT_EDITOR"),
+    }
 }
 
 #[test]

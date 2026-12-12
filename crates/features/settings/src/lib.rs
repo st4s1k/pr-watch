@@ -24,6 +24,7 @@ pub mod presetform;
 pub mod presets;
 pub mod prswitches;
 pub mod refcommits;
+pub mod refconfluence;
 mod refdocs;
 pub mod refs;
 pub mod refsread;

@@ -105,7 +105,9 @@ impl SettingsPress {
     }
 
     pub fn refs_fetch(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
-        let result = RefCommits::of(state_dir, parts.git()).fetch_now();
+        let result = RefCommits::of(state_dir, parts.git())
+            .with_board(Some(parts.board()))
+            .fetch_now();
         Self::ok_or(result, 500)
     }
 

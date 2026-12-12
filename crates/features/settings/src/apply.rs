@@ -5,12 +5,13 @@ use prw_core::config::Settings;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
 use prw_core::session::Kind as SessionKind;
+use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 
 use serde_json::{json, Map, Value};
 use std::borrow::Cow;
 
-use crate::check::{asked, validate};
+use crate::check::{asked_with_board, validate_with_board};
 use crate::file::ConfigFile;
 use crate::table::{Kind, Part};
 use crate::usagekeys::UsageKey;
@@ -42,11 +43,21 @@ pub const READ_STARTS_WITH: [(&str, i64); 3] =
 
 pub struct Apply<'a> {
     state_dir: &'a StateDir,
+    board: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> Apply<'a> {
     pub fn of(state_dir: &'a StateDir) -> Self {
-        Self { state_dir }
+        Self {
+            state_dir,
+            board: None,
+        }
+    }
+
+    #[must_use]
+    pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
+        self.board = board;
+        self
     }
 
     fn file(&self) -> ConfigFile<'a> {
@@ -100,9 +111,9 @@ impl<'a> Apply<'a> {
             None => raw.clone(),
         };
         let (found, mut clean) = if let Some(account) = account {
-            asked(raw, git, account)
+            asked_with_board(raw, git, account, self.board)
         } else {
-            let (errors, clean) = validate(raw, git, None);
+            let (errors, clean) = validate_with_board(raw, git, None, self.board);
             (
                 crate::github::Asked {
                     errors,

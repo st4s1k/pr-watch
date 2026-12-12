@@ -19,7 +19,9 @@ impl ToolRoutes {
     pub fn repos(state_dir: &StateDir, parts: &dyn BackendParts) -> (u16, Value) {
         (
             200,
-            ReposTool::of(state_dir, parts.git(), parts.host_or()).answer(),
+            ReposTool::of(state_dir, parts.git(), parts.host_or())
+                .with_board(Some(parts.board()))
+                .answer(),
         )
     }
 
@@ -28,7 +30,9 @@ impl ToolRoutes {
         parts: &dyn BackendParts,
         request: &Value,
     ) -> (u16, Value) {
-        ReposTool::of(state_dir, parts.git(), parts.host_or()).press(request)
+        ReposTool::of(state_dir, parts.git(), parts.host_or())
+            .with_board(Some(parts.board()))
+            .press(request)
     }
 
     fn claude_view(state_dir: &StateDir) -> Value {

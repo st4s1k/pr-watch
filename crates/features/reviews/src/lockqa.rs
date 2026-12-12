@@ -219,6 +219,7 @@ pub struct Source {
     pub name: String,
     pub kind: Kind,
     pub sha: String,
+    pub date: Option<String>,
     pub error: Option<String>,
     pub web: Option<String>,
 }
@@ -235,6 +236,7 @@ impl Source {
                 name: text(record, "name"),
                 kind: Kind::of(record),
                 sha: text(record, "sha"),
+                date: record["date"].as_str().map(str::to_string),
                 error: record["error"].as_str().map(str::to_string),
                 web: record["web"].as_str().map(str::to_string),
             })

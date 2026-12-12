@@ -9,6 +9,16 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Confluence pages as reference sources
+
+- **Added** Reference repos in Settings now accept a Confluence page link (`/wiki/...`) on your Jira site.
+  Pages are read with your saved Jira login.
+- **Added** Reviews list each Confluence page under step 2 as "page version N of <date>", linked to the page.
+  `prw read refs ls`, `show`, `grep` and `diff` read the fetched page text, and a newer version marks a review out of date.
+- **Changed** A page the saved token cannot read is refused at save with a message pointing to Settings › Jira.
+
 ## 2026-12
 
 - [v1.425.0](changelog/v1.425.0.md) · 2026-12-12 · Ticket details put the description and each comment in its own box

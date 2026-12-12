@@ -1,4 +1,5 @@
 use prw_core::git::Git;
+use prw_core::jira::confluence;
 use prw_types::statedir::StateDir;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,10 +21,16 @@ pub(crate) const STATE: &str = "refs.json";
 pub enum Kind {
     Git,
     Docs,
+    Confluence,
 }
 
 impl Kind {
     pub fn at(path: &str, git: Option<&dyn Git>) -> Result<Kind, Error> {
+        if confluence::is_url(path) {
+            return confluence::parse_address(path)
+                .map(|_| Kind::Confluence)
+                .map_err(|why| Error::Refused(why.to_string()));
+        }
         if !Path::new(path).is_dir() {
             return Err("folder not found".into());
         }
@@ -43,6 +50,8 @@ impl Kind {
     pub fn of(record: &Value) -> Kind {
         if record["kind"] == Kind::Docs.word() {
             Kind::Docs
+        } else if record["kind"] == Kind::Confluence.word() {
+            Kind::Confluence
         } else {
             Kind::Git
         }
@@ -52,12 +61,13 @@ impl Kind {
         match self {
             Kind::Git => "git",
             Kind::Docs => "docs",
+            Kind::Confluence => "confluence",
         }
     }
 
     pub fn read_at(self, folder: &str, tip: &str, path: &str) -> String {
         match self {
-            Kind::Git => tip.to_string(),
+            Kind::Git | Kind::Confluence => tip.to_string(),
             Kind::Docs => RefDocs::of(folder).file_hash(path),
         }
     }
@@ -84,13 +94,23 @@ impl<'a> RefRepos<'a> {
             .ok()
             .flatten()
             .unwrap_or_default();
-        let (mut paths, mut real): (Vec<String>, Vec<PathBuf>) = (Vec::new(), Vec::new());
+        let known = self.saved();
+        let (mut paths, mut real, mut urls): (Vec<String>, Vec<PathBuf>, Vec<String>) =
+            (Vec::new(), Vec::new(), Vec::new());
         for path in raw["reference_repos"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(Value::as_str)
         {
+            if confluence::is_url(path) {
+                let clean = path.trim().trim_end_matches('/').to_string();
+                if !urls.contains(&clean) {
+                    urls.push(clean.clone());
+                    paths.push(clean);
+                }
+                continue;
+            }
             let folder = ConfigFile::expand(path);
             let canon = fs::canonicalize(&folder).unwrap_or_else(|_| folder.clone());
             if !real.contains(&canon) {
@@ -98,6 +118,10 @@ impl<'a> RefRepos<'a> {
                 paths.push(folder.to_string_lossy().trim_end_matches('/').to_string());
             }
         }
+        let local_paths: Vec<&String> = paths
+            .iter()
+            .filter(|path| !confluence::is_url(path))
+            .collect();
         let last = |folder: &str, size: usize| {
             folder
                 .rsplit('/')
@@ -111,10 +135,20 @@ impl<'a> RefRepos<'a> {
         paths
             .iter()
             .map(|path| {
+                if confluence::is_url(path) {
+                    let saved_title = known
+                        .get(path)
+                        .and_then(|record| record["title"].as_str())
+                        .map(str::trim)
+                        .filter(|title| !title.is_empty())
+                        .map(String::from);
+                    let name = saved_title.unwrap_or_else(|| confluence::fallback_name(path));
+                    return (path.clone(), name);
+                }
                 let depth = path.matches('/').count().max(1);
                 let name = (1..=depth).map(|size| last(path, size)).find(|name| {
-                    !paths.iter().any(|other| {
-                        other != path && last(other, name.matches('/').count() + 1) == *name
+                    !local_paths.iter().any(|other| {
+                        *other != path && last(other, name.matches('/').count() + 1) == *name
                     })
                 });
                 (path.clone(), name.unwrap_or_else(|| path.clone()))
@@ -151,10 +185,14 @@ impl<'a> RefRepos<'a> {
 
     pub fn find(&self, key: &str) -> Result<(String, String), Error> {
         let repos = self.folders();
-        let typed = ConfigFile::expand(key)
-            .to_string_lossy()
-            .trim_end_matches('/')
-            .to_string();
+        let typed = if confluence::is_url(key) {
+            key.trim().trim_end_matches('/').to_string()
+        } else {
+            ConfigFile::expand(key)
+                .to_string_lossy()
+                .trim_end_matches('/')
+                .to_string()
+        };
         repos
             .iter()
             .find(|(path, name)| key == name || typed == *path)
@@ -195,9 +233,16 @@ impl<'a> RefRepos<'a> {
         );
         error.detail = record["path"].as_str().map(String::from);
         error.repo = Some(name.to_string());
-        error.fix_hint = Some(format!(
-            "{meanwhile} Check the folder and its access to origin, then ⚙ Settings → Reference repos → Fetch now."
-        ));
+        let hint = if Kind::of(record) == Kind::Confluence {
+            format!(
+                "{meanwhile} Check your Jira login and the page address, then ⚙ Settings → Reference repos → Fetch now."
+            )
+        } else {
+            format!(
+                "{meanwhile} Check the folder and its access to origin, then ⚙ Settings → Reference repos → Fetch now."
+            )
+        };
+        error.fix_hint = Some(hint);
         error.recovers = true;
         error.send(self.state_dir);
     }

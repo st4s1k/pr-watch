@@ -56,6 +56,7 @@ fn repos() -> Vec<Source> {
             name: "architecture".into(),
             kind: Kind::Git,
             sha: "a1b2c3d0000000".into(),
+            date: None,
             error: None,
             web: Some("https://github.com/o/r".into()),
         },
@@ -63,6 +64,7 @@ fn repos() -> Vec<Source> {
             name: "platform library".into(),
             kind: Kind::Git,
             sha: String::new(),
+            date: None,
             error: Some("no access to origin".into()),
             web: None,
         },
@@ -70,8 +72,17 @@ fn repos() -> Vec<Source> {
             name: "team-notes".into(),
             kind: Kind::Docs,
             sha: "3fa91c2000000000".into(),
+            date: None,
             error: None,
             web: None,
+        },
+        Source {
+            name: "Architecture decisions".into(),
+            kind: Kind::Confluence,
+            sha: "12".into(),
+            date: Some("2026-11-03".into()),
+            error: None,
+            web: Some("https://acme.atlassian.net/wiki/spaces/ENG/pages/123456".into()),
         },
     ]
 }

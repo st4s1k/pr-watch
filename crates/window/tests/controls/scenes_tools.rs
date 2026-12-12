@@ -58,12 +58,15 @@ impl ToolScenes {
                 .after(&[REPOS])
                 .shows("Add reference"),
             Scene::of(
-                "Settings › Add a reference: folder",
+                "Settings › Add a reference: folder or Confluence page",
                 Pane::Settings,
                 Worlds::prs,
             )
             .after(&[REPOS])
-            .typing("Add a reference: folder", "~/work/contracts")
+            .typing(
+                "Add a reference: folder or Confluence page",
+                "~/work/contracts",
+            )
             .pressing(Target::last("Add"))
             .sends("POST /api/settings/repos refs.add"),
             Scene::of("Settings › How it works", Pane::Settings, Worlds::prs)

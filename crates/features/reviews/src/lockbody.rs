@@ -350,6 +350,21 @@ impl LockBody {
                 },
             ),
             Kind::Docs => ("", format!("{} {sha}", Kind::Docs.word())),
+            Kind::Confluence => {
+                let version = match &repo.date {
+                    Some(date) if !date.is_empty() => {
+                        format!("page version {} of {date}", repo.sha)
+                    }
+                    _ => format!("page version {}", repo.sha),
+                };
+                (
+                    "",
+                    match &repo.web {
+                        Some(web) if !repo.sha.is_empty() => format!("[{version}]({web})"),
+                        _ => version,
+                    },
+                )
+            }
         };
         match &repo.error {
             Some(error) if sha.is_empty() => format!("{name} not fetched ({})", Plan::plain(error)),

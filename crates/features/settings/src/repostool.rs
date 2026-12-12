@@ -2,6 +2,8 @@ use prw_core::config::Settings;
 use prw_core::environment::Environment;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::jira::confluence;
+use prw_core::ticketboard::TicketBoard;
 use prw_types::clock;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Map, Value};
@@ -23,6 +25,7 @@ pub struct ReposTool<'a> {
     state_dir: &'a StateDir,
     git: Option<&'a dyn Git>,
     account: Result<&'a dyn GitHost, &'a str>,
+    board: Option<&'a dyn TicketBoard>,
 }
 
 fn text(value: &Value) -> String {
@@ -43,7 +46,14 @@ impl<'a> ReposTool<'a> {
             state_dir,
             git,
             account,
+            board: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
+        self.board = board;
+        self
     }
 
     fn raw(&self) -> Value {
@@ -247,7 +257,7 @@ impl<'a> ReposTool<'a> {
     }
 
     fn save(&self, form: &Value, github: bool, rekey: &dyn Fn(&str) -> Option<String>) -> Done {
-        let apply = Apply::of(self.state_dir);
+        let apply = Apply::of(self.state_dir).with_board(self.board);
         let done = if github {
             apply.apply(form, false, Some(BY), self.git, self.account)
         } else {
@@ -466,8 +476,12 @@ impl<'a> ReposTool<'a> {
     fn refs_drop(&self, raw: &Value, request: &Value) -> Done {
         let folder = string(request, "folder");
         let place = |path: &str| {
-            let full = ConfigFile::expand(path).to_string_lossy().into_owned();
-            full.trim_end_matches('/').to_string()
+            if confluence::is_url(path) {
+                path.trim().trim_end_matches('/').to_string()
+            } else {
+                let full = ConfigFile::expand(path).to_string_lossy().into_owned();
+                full.trim_end_matches('/').to_string()
+            }
         };
         let dropped = place(&folder);
         self.saved(raw, |form| {
@@ -479,7 +493,9 @@ impl<'a> ReposTool<'a> {
     }
 
     fn refs_fetch(&self) -> (u16, Value) {
-        let done = RefCommits::of(self.state_dir, self.git).fetch_now();
+        let done = RefCommits::of(self.state_dir, self.git)
+            .with_board(self.board)
+            .fetch_now();
         let message = text(&done["message"]);
         let ok = done["ok"] == json!(true);
         (

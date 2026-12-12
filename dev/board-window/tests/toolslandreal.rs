@@ -10,7 +10,7 @@ use prw_dev::toolsland::taken::Taken;
 use prw_dev::toolsland::versionclash::VersionClash;
 use prw_dev::toolsland::world::Real;
 use prw_dev::toolsland::ToolsLand;
-use queueworld::{git, json_of, log, on_origin, put, queue_of, ready, second, World};
+use queueworld::{git, git_env, json_of, log, on_origin, put, queue_of, ready, second, World};
 use serde_json::{json, Value};
 use std::cell::RefCell;
 use std::fmt::Write as _;
@@ -61,7 +61,7 @@ fn settling_session(_tools: &Path, clone: &Path, _task: &str, _label: &str, _opt
     let dir = &clone.parent().unwrap().join("work/tools/dev");
     write(&dir.join("app.ts"), "both\n");
     git(dir, &["add", "app.ts"]);
-    git(dir, &["-c", "core.editor=true", "rebase", "--continue"]);
+    git_env(dir, &["rebase", "--continue"], &[("GIT_EDITOR", "true")]);
     ended(&format!(
         "READY {} rebase",
         git(dir, &["rev-parse", "HEAD"])

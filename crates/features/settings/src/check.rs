@@ -1,11 +1,14 @@
 use prw_core::environment::Environment;
 use prw_core::git::Git;
 use prw_core::githost::GitHost;
+use prw_core::jira::confluence;
+use prw_core::ticketboard::TicketBoard;
 use serde_json::{json, Map, Value};
 
 use crate::defaults::Defaults;
 use crate::fields::{broken, field, whole};
 use crate::file::ConfigFile;
+use crate::refconfluence::RefConfluence;
 use crate::refs::Kind;
 use crate::rows::{self, Rows};
 use crate::workinghours::WorkingHours;
@@ -298,20 +301,42 @@ fn creatable(path: &str) -> bool {
     at.is_dir() && std::fs::metadata(&at).is_ok_and(|meta| !meta.permissions().readonly())
 }
 
-fn reference_problem(refs: &[String], git: Option<&dyn Git>) -> Option<String> {
+fn reference_problem(
+    refs: &[String],
+    git: Option<&dyn Git>,
+    jira_site: &str,
+    board: Option<&dyn TicketBoard>,
+) -> Option<String> {
     let unreadable: Vec<String> = refs
         .iter()
         .filter_map(|path| {
-            let why = Kind::at(&ConfigFile::expand(path).to_string_lossy(), git).err()?;
+            let why = if confluence::is_url(path) {
+                if let Some(board) = board {
+                    RefConfluence::fetch(path, jira_site, Some(board)).err()?
+                } else {
+                    RefConfluence::check_address(path, jira_site).err()?
+                }
+            } else {
+                Kind::at(&ConfigFile::expand(path).to_string_lossy(), git).err()?
+            };
             Some(format!("{path}: {why}"))
         })
         .collect();
     if !unreadable.is_empty() {
         return Some(unreadable.join("; "));
     }
-    let real: Vec<_> = refs
+    let real: Vec<String> = refs
         .iter()
-        .map(|path| std::fs::canonicalize(ConfigFile::expand(path)).unwrap_or_default())
+        .map(|path| {
+            if confluence::is_url(path) {
+                path.trim().trim_end_matches('/').to_string()
+            } else {
+                std::fs::canonicalize(ConfigFile::expand(path))
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+            }
+        })
         .collect();
     let twice: Vec<&str> = refs
         .iter()
@@ -327,12 +352,21 @@ pub fn validate(
     git: Option<&dyn Git>,
     account: Option<Result<&dyn GitHost, &str>>,
 ) -> (Errors, Value) {
+    validate_with_board(raw, git, account, None)
+}
+
+pub fn validate_with_board(
+    raw: &Value,
+    git: Option<&dyn Git>,
+    account: Option<Result<&dyn GitHost, &str>>,
+    board: Option<&dyn TicketBoard>,
+) -> (Errors, Value) {
     match account {
         Some(account) => {
-            let (asked, clean) = asked(raw, git, account);
+            let (asked, clean) = asked_with_board(raw, git, account, board);
             (asked.errors, clean)
         }
-        None => shape(raw, git),
+        None => shape(raw, git, board),
     }
 }
 
@@ -341,7 +375,16 @@ pub fn asked(
     git: Option<&dyn Git>,
     account: Result<&dyn GitHost, &str>,
 ) -> (github::Asked, Value) {
-    let (errors, clean) = shape(raw, git);
+    asked_with_board(raw, git, account, None)
+}
+
+pub fn asked_with_board(
+    raw: &Value,
+    git: Option<&dyn Git>,
+    account: Result<&dyn GitHost, &str>,
+    board: Option<&dyn TicketBoard>,
+) -> (github::Asked, Value) {
+    let (errors, clean) = shape(raw, git, board);
     let asked = if errors.is_empty() {
         github::checks(account, &clean)
     } else {
@@ -353,7 +396,7 @@ pub fn asked(
     (asked, clean)
 }
 
-fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
+fn shape(raw: &Value, git: Option<&dyn Git>, board: Option<&dyn TicketBoard>) -> (Errors, Value) {
     let raw = ConfigFile::moved(raw);
     let clean = raw
         .as_object()
@@ -402,7 +445,7 @@ fn shape(raw: &Value, git: Option<&dyn Git>) -> (Errors, Value) {
         form.clean.remove("default_reviewer_group");
     }
     let refs = form.list("reference_repos");
-    if let Some(text) = reference_problem(&refs, git) {
+    if let Some(text) = reference_problem(&refs, git, &site, board) {
         form.errors.insert("reference_repos".into(), json!(text));
     }
     form.clean.insert("reference_repos".into(), json!(refs));

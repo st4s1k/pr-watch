@@ -644,3 +644,42 @@ fn rest_board_batches_sprints_in_hundreds_with_active_and_closed_sprints() {
     let asked_fields = first_body["fields"].as_array().unwrap();
     assert!(asked_fields.iter().any(|f| f == "customfield_10020"));
 }
+
+#[test]
+fn rest_board_reads_a_confluence_page_with_its_version_date_and_adf_text() {
+    let adf = json!({
+        "type": "doc",
+        "version": 1,
+        "content": [
+            {"type": "paragraph", "content": [{"type": "text", "text": "Use v2 events."}]}
+        ]
+    });
+    let page = json!({
+        "id": "551122",
+        "title": "Event guidelines",
+        "version": {"number": 12, "createdAt": "2026-11-03T09:15:00.000Z"},
+        "body": {"atlas_doc_format": {"representation": "atlas_doc_format", "value": adf.to_string()}}
+    });
+    let fake = FakeJira::start(&[(
+        "GET /wiki/api/v2/pages/551122?body-format=atlas_doc_format",
+        &page.to_string(),
+    )]);
+    let got = board(&fake).confluence_page("551122").expect("page");
+    assert_eq!(got.id, "551122");
+    assert_eq!(got.title, "Event guidelines");
+    assert_eq!(got.version, 12);
+    assert_eq!(got.updated, "2026-11-03");
+    assert_eq!(got.text, "Use v2 events.\n");
+}
+
+#[test]
+fn rest_board_confluence_page_401_and_403_return_refused() {
+    for status in [401, 403] {
+        let fake = FakeJira::start(&[(
+            "GET /wiki/api/v2/pages/551122?body-format=atlas_doc_format",
+            &format!("{status} {{\"message\":\"denied\"}}"),
+        )]);
+        let err = board(&fake).confluence_page("551122").unwrap_err();
+        assert!(matches!(err, prw_core::jira::Fail::Refused(_)), "{err:?}");
+    }
+}

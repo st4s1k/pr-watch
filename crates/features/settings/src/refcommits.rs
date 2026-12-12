@@ -1,7 +1,9 @@
 use std::fs;
 use std::path::Path;
 
+use prw_core::config::Settings;
 use prw_core::git::Git;
+use prw_core::ticketboard::TicketBoard;
 use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
@@ -14,6 +16,7 @@ pub struct RefCommits<'a> {
     state_dir: &'a StateDir,
     repos: RefRepos<'a>,
     git: Option<&'a dyn Git>,
+    board: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> RefCommits<'a> {
@@ -22,7 +25,30 @@ impl<'a> RefCommits<'a> {
             state_dir,
             repos: RefRepos::of(state_dir),
             git,
+            board: None,
         }
+    }
+
+    #[must_use]
+    pub fn with_board(mut self, board: Option<&'a dyn TicketBoard>) -> Self {
+        self.board = board;
+        self
+    }
+
+    fn jira_site(&self) -> String {
+        let configured = Settings::of(self.state_dir)
+            .setting("jira_site")
+            .as_str()
+            .unwrap_or("")
+            .trim()
+            .trim_end_matches('/')
+            .to_string();
+        if !configured.is_empty() {
+            return configured;
+        }
+        self.board
+            .map(|board| board.site().trim().trim_end_matches('/').to_string())
+            .unwrap_or_default()
     }
 
     pub fn sync(&self) -> Vec<Value> {
@@ -33,10 +59,13 @@ impl<'a> RefCommits<'a> {
         }
         let _alone = self.repos.one_at_a_time();
         let mut known = self.repos.saved();
+        let jira_site = self.jira_site();
         let records: Vec<Value> = repos
             .iter()
             .map(|(path, name)| {
-                RefSync::of(path, self.git).sync_one(name, known.get(path).unwrap_or(&Value::Null))
+                RefSync::of(path, self.git)
+                    .with_confluence(self.state_dir, jira_site.clone(), self.board)
+                    .sync_one(name, known.get(path).unwrap_or(&Value::Null))
             })
             .collect();
         for record in &records {
@@ -93,6 +122,18 @@ impl<'a> RefCommits<'a> {
         if kind == Kind::Docs {
             return Ok((record, String::new()));
         }
+        if kind == Kind::Confluence {
+            let version = record["sha"]
+                .as_str()
+                .filter(|sha| !sha.is_empty())
+                .ok_or_else(|| {
+                    Error::Refused(format!(
+                        "{name}: nothing fetched here yet; run ticket-workflow read refs sync"
+                    ))
+                })?
+                .to_string();
+            return Ok((record, version));
+        }
         let dir = Path::new(path);
         if let Some(sha) = record["sha"].as_str().filter(|sha| {
             self.git
@@ -123,6 +164,14 @@ impl<'a> RefCommits<'a> {
                 .filter(|one| RefDocs::of(&folder).file_hash(one) != since)
                 .cloned()
                 .collect();
+        }
+        if Kind::of(&record) == Kind::Confluence {
+            let current = record["sha"].as_str().unwrap_or("");
+            return if !current.is_empty() && current != since {
+                paths.to_vec()
+            } else {
+                Vec::new()
+            };
         }
         let Some(commit) = record["sha"]
             .as_str()

@@ -114,7 +114,7 @@ impl Act {
                 }
             })
             .and_then(|()| TicketPrint::of(parts.board).watch(ctx))
-            .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git))
+            .and_then(|()| RefsChange::watch(ctx, state_dir, parts.git, parts.board))
             .and_then(|()| TextPass::watch(ctx))
             .and_then(|()| Clear::of(parts.writes).run(ctx, state_dir))
             .and_then(|()| Kind::look(ctx, state_dir))

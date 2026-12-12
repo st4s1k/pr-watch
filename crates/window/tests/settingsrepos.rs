@@ -510,6 +510,12 @@ fn three_references() -> Told {
     view["refs"]["rows"] = json!([
         row("acme-architecture", "9c0f2ac"),
         row("acme-platform", "93fdfc9"),
+        {
+            "name": "Architecture decisions",
+            "path": "https://acme.atlassian.net/wiki/spaces/ENG/pages/123456",
+            "line": "fetched 26 min ago · page version 12 of 2026-11-03",
+            "bad": false
+        },
         row("acme-ops", "3f91c2d"),
     ]);
     Told {
@@ -539,7 +545,7 @@ fn a_typed_folder_and_add_sends_refs_add_and_fetch_now_fetches() {
     type_in(
         &mut harness,
         Role::TextInput,
-        "Add a reference: folder",
+        "Add a reference: folder or Confluence page",
         "~/work/contracts",
     );
     press_nth(&mut harness, "Add", 1);
@@ -551,6 +557,27 @@ fn a_typed_folder_and_add_sends_refs_add_and_fetch_now_fetches() {
             json!({"do": "refs.fetch"})
         ]
     );
+}
+
+#[test]
+fn a_confluence_page_row_shows_its_version_and_a_typed_address_sends_refs_add() {
+    let (prw, seen) = Watching::new();
+    let prw = prw.tool_read_answers(ADDRESS, vec![three_references()]);
+    let mut harness = repos_window("refs-confluence.json", prw);
+    assert!(has(&harness, "Architecture decisions"));
+    assert!(has(
+        &harness,
+        "fetched 26 min ago · page version 12 of 2026-11-03"
+    ));
+    let url = "https://acme.atlassian.net/wiki/spaces/ENG/pages/999000";
+    type_in(
+        &mut harness,
+        Role::TextInput,
+        "Add a reference: folder or Confluence page",
+        url,
+    );
+    press_nth(&mut harness, "Add", 1);
+    assert_eq!(posts(&seen), [json!({"do": "refs.add", "folder": url})]);
 }
 
 fn picture(harness: &mut Harness<'static, App>, file: &str) {

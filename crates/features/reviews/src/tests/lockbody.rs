@@ -243,6 +243,7 @@ fn no_lock_body_holds_a_macro_github_refuses() {
         name: "architecture".into(),
         kind: Kind::Git,
         sha: "a1b2c3d4e5f6".into(),
+        date: None,
         error: None,
         web: None,
     }];
@@ -306,6 +307,7 @@ fn source(name: &str, sha: &str, error: Option<&str>) -> Source {
         name: name.into(),
         kind: Kind::Git,
         sha: sha.into(),
+        date: None,
         error: error.map(str::to_string),
         web: None,
     }
@@ -414,6 +416,27 @@ fn a_failed_fetch_is_one_list_line_with_its_words() {
     assert!(said.contains("\n   - architecture not fetched (no access to origin), reads [a1b2c3d](https://github.com/o/r/commit/a1b2c3d"), "{said}");
     assert!(
         said.contains("\n   - platform library not fetched (x)\n   - tools not fetched\n"),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_confluence_page_says_its_version_and_date_with_the_page_link() {
+    let page = Source {
+        name: "Architecture decisions".into(),
+        kind: Kind::Confluence,
+        sha: "12".into(),
+        date: Some("2026-11-03".into()),
+        error: None,
+        web: Some("https://acme.atlassian.net/wiki/spaces/ENG/pages/123456".into()),
+    };
+    let mut states = all("next");
+    states[1] = ("done", None);
+    let said = LockBody::how(&states, &[page], true);
+    assert!(
+        said.contains(
+            "\n   - Architecture decisions [page version 12 of 2026-11-03](https://acme.atlassian.net/wiki/spaces/ENG/pages/123456)"
+        ),
         "{said}"
     );
 }

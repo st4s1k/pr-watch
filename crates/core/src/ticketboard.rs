@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use crate::jira::confluence::ConfluencePage;
 use crate::jira::metadata::{
     BoardLogin, FieldSpec, HistoryEntry, IssueTypeSpec, LinkTypeSpec, StatusSpec, Transition,
 };
@@ -165,6 +166,10 @@ pub trait TicketBoard: Send + Sync {
     fn log_work(&self, key: &TicketKey, work: &WorklogEntry) -> Result<Wrote, Fail> {
         let _ = (key, work);
         Err(Fail::Unsupported(Capability::LogWork))
+    }
+    fn confluence_page(&self, page_id: &str) -> Result<ConfluencePage, Fail> {
+        let _ = page_id;
+        Err(Fail::Unsupported(Capability::Confluence))
     }
 }
 

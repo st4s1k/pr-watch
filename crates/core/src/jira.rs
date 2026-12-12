@@ -3,6 +3,7 @@ use std::fmt;
 use crate::ticketboard::capability::Capability;
 
 pub mod adf;
+pub mod confluence;
 pub mod metadata;
 pub mod ticket;
 mod worklog;

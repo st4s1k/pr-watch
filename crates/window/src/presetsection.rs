@@ -251,7 +251,7 @@ impl PresetsSection<'_> {
         if ui
             .add_enabled_ui(!fetching, |ui| widgets::link(ui, words, false))
             .inner
-            .on_hover_text("git fetch each one now; nothing else changes there")
+            .on_hover_text("Fetch each repo and Confluence page now; nothing else changes")
             .clicked()
         {
             asks.push(ToolAsk::Repos {
@@ -296,8 +296,8 @@ impl PresetsSection<'_> {
         let line = AddLine {
             key: "refs",
             button: "Add reference…",
-            hint: "~/work/decisions",
-            name: "Add a reference: folder",
+            hint: "~/work/decisions or https://.../wiki/...",
+            name: "Add a reference: folder or Confluence page",
             width: theme::KIT_PREVIEW_MIN,
         };
         match toolparts::add_line(ui, &mut self.state.drafts, &line) {

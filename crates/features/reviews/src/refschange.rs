@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use prw_core::git::Git;
+use prw_core::ticketboard::TicketBoard;
 use prw_pr::engine::{Ctx, PrivateHead};
 use prw_settings::refcommits::RefCommits;
 use prw_settings::refs::{Kind, Reads, RefRepos};
@@ -85,7 +86,8 @@ impl RefsChange {
                     .collect();
                 if !files.is_empty() {
                     found.push(format!(
-                        "pr-watch read refs diff {name} {commit} -- {}",
+                        "pr-watch read refs diff {} {commit} -- {}",
+                        Self::quote(name),
                         files.join(" ")
                     ));
                 }
@@ -214,6 +216,7 @@ impl RefsChange {
         ctx: &mut Ctx,
         state_dir: &StateDir,
         git: Option<&dyn Git>,
+        board: Option<&dyn TicketBoard>,
     ) -> Result<(), Failure> {
         if RefRepos::of(state_dir).folders().is_empty() {
             return Ok(());
@@ -237,6 +240,7 @@ impl RefsChange {
             return Ok(());
         }
         let tips: BTreeMap<String, String> = RefCommits::of(state_dir, git)
+            .with_board(board)
             .sync()
             .into_iter()
             .filter_map(|r| {
@@ -280,3 +284,7 @@ impl RefsChange {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "tests/refschange.rs"]
+mod tests;

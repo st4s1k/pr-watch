@@ -1,10 +1,13 @@
 use std::path::Path;
 
 use prw_core::git::{said, Git};
+use prw_core::ticketboard::TicketBoard;
 use prw_core::GitError;
 use prw_types::clock;
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
+use crate::refconfluence::RefConfluence;
 use crate::refdocs::RefDocs;
 use crate::refs::{Kind, RefRepos};
 use crate::refsread::RefRead;
@@ -13,11 +16,32 @@ use crate::Error;
 pub(crate) struct RefSync<'a> {
     path: &'a str,
     git: Option<&'a dyn Git>,
+    state_dir: Option<&'a StateDir>,
+    jira_site: String,
+    board: Option<&'a dyn TicketBoard>,
 }
 
 impl<'a> RefSync<'a> {
     pub(crate) fn of(path: &'a str, git: Option<&'a dyn Git>) -> Self {
-        Self { path, git }
+        Self {
+            path,
+            git,
+            state_dir: None,
+            jira_site: String::new(),
+            board: None,
+        }
+    }
+
+    pub(crate) fn with_confluence(
+        mut self,
+        state_dir: &'a StateDir,
+        jira_site: String,
+        board: Option<&'a dyn TicketBoard>,
+    ) -> Self {
+        self.state_dir = Some(state_dir);
+        self.jira_site = jira_site;
+        self.board = board;
+        self
     }
 
     fn git(&self) -> Result<&'a dyn Git, Error> {
@@ -104,6 +128,30 @@ impl<'a> RefSync<'a> {
                 Ok(sha) => recorded(&mut record, &sha, None, None, &now),
                 Err(why) => failed(&mut record, &why.to_string(), &now),
             },
+            Kind::Confluence => match RefConfluence::fetch(path, &self.jira_site, self.board) {
+                Ok(page) => {
+                    let saved = self.state_dir.map_or(Ok(()), |dir| {
+                        RefConfluence::of(dir).save_text(&page.id, &page.text)
+                    });
+                    match saved {
+                        Ok(()) => {
+                            record["name"] = json!(page.title);
+                            record["title"] = json!(page.title);
+                            record["date"] = json!(page.updated);
+                            record["pageId"] = json!(page.id);
+                            recorded(
+                                &mut record,
+                                &page.version.to_string(),
+                                None,
+                                Some(path),
+                                &now,
+                            );
+                        }
+                        Err(why) => failed(&mut record, &why.to_string(), &now),
+                    }
+                }
+                Err(why) => failed(&mut record, &why.to_string(), &now),
+            },
             Kind::Git => match self.fetched() {
                 Ok((sha, branch, web)) => {
                     recorded(&mut record, &sha, Some(&branch), web.as_deref(), &now);
@@ -149,6 +197,10 @@ pub fn label(record: &Value) -> Option<String> {
     Some(match Kind::of(record) {
         Kind::Git => format!("{} at {short}", record["branch"].as_str().unwrap_or("")),
         Kind::Docs => format!("{} {short}", Kind::Docs.word()),
+        Kind::Confluence => match record["date"].as_str().filter(|date| !date.is_empty()) {
+            Some(date) => format!("page version {sha} of {date}"),
+            None => format!("page version {sha}"),
+        },
     })
 }
 

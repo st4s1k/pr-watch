@@ -46,7 +46,16 @@ impl Clash<'_> {
 
     fn pictures(q: &Queue, dir: &Path) -> bool {
         let git = |args: &[&str]| q.branch.run(dir, args, "").ok();
-        let go_on = || git(&["-c", "core.editor=true", "rebase", "--continue"]);
+        let go_on = || {
+            q.branch
+                .run_env(
+                    dir,
+                    &["rebase", "--continue"],
+                    "",
+                    &[("GIT_EDITOR", "true")],
+                )
+                .ok()
+        };
         if !Self::going(q, dir) {
             return false;
         }

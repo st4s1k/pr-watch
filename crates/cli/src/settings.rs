@@ -33,6 +33,7 @@ impl SharedSettings<'_> {
 
     pub fn read_refs(&self, said: Parsed<Refs>) -> Reply {
         RefRead::of(self.state_dir, self.adapters.git())
+            .with_board(Some(self.adapters.board()))
             .run(self.args.json(), &said?)
             .map_err(|(code, line)| Failure { code, line })
     }

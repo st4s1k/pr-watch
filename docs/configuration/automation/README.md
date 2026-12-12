@@ -79,7 +79,7 @@ Key `auto_fix.on`, default `true`.
 
 ### Auto-push
 
-Each of your PRs gets its own **Auto-push** switch, next to its **Auto-fix** and off for a new PR unless its ticket was started **Fully automatic** (My tickets → Start): PR Watch pushes the fixes once your session said they are staged and the review has read them. It is greyed while the PR's Auto-fix is off. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it.
+Each of your PRs gets its own **Auto-push** switch, under **Auto-fix** in the vertical switch grid and off for a new PR unless its ticket was started **Fully automatic** (My tickets → Start): PR Watch pushes the fixes once your session said they are staged and the review has read them. It is greyed while the PR's Auto-fix is off. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it.
 
 Key `auto_push.on`, default `true`.
 

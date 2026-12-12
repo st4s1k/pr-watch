@@ -139,3 +139,7 @@ pub use ticket::STALE;
 pub use ticketrun::TicketRun;
 pub use view::Tab;
 pub use words::Words;
+
+#[cfg(test)]
+#[path = "tests/proof.rs"]
+mod proof;

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc bf48845409819bdd7b41e1379093a3b4df09f0a33a229adc68e1bbbea0646765 # shrinks to (initial_state, transitions, seen_counter) = (Model { start_step: MovingJira, step: MovingJira, jira_status: ToDo, by_hand: true, pr_state: None }, [Jira(StatusRead(ToDo)), SetPr(Merged), Jira(StatusRead(ToDo))], None)
+cc b2dabbf03d028392d00c203e7932553c26d5ece5833bb0ff38351335760c3f81 # shrinks to (initial_state, transitions, seen_counter) = (Model { start_step: MovingJira, step: MovingJira, jira_status: ToDo, by_hand: true, pr_state: Merged }, [Jira(StatusRead(ToDo))], None)

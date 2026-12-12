@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Windows Clippy passes on prw-types tests
+
+- **Fixed** Nothing changes for you, only a test. `crates/types/src/tests/computer.rs` now gates its `use super::*;` import for macOS and Linux so Windows Clippy passes.
+
 ### Dev tool buttons sit below app buttons on both icon rails
 
 - **Changed** App buttons now sit at the top of both icon rails, with dev tool buttons below a separator when dev tools are on.

@@ -29,6 +29,7 @@ pub struct ProviderInfo {
     pub session_skill_prefix: Option<&'static str>,
     pub defaults: &'static [(&'static str, ModelDefault)],
     pub fallback_default: ModelDefault,
+    pub smallest: ModelDefault,
     pub log_source_suffix: &'static str,
     pub attribution_prefixes: &'static [&'static str],
     pub attribution_contains: &'static [&'static str],

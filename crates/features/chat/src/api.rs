@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use prw_core::cli::models::Models;
 use prw_core::cli::provider::Provider;
 use prw_core::notifier::Notifier;
@@ -9,6 +11,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::attach::Offered;
+use crate::chips::Chips;
 use crate::origin::Origin;
 use crate::session::{ChatSession, Typing};
 use crate::spec::Spec;
@@ -24,6 +27,7 @@ pub struct Api<'a> {
     conn: &'a mut Db,
     now: i64,
     card: &'a str,
+    chips: Option<(Arc<dyn Provider>, Arc<dyn Notifier>)>,
 }
 
 impl<'a> Api<'a> {
@@ -45,12 +49,38 @@ impl<'a> Api<'a> {
             conn,
             now,
             card: "",
+            chips: None,
         }
     }
 
     #[must_use]
     pub fn with_card(self, card: &'a str) -> Self {
         Self { card, ..self }
+    }
+
+    #[must_use]
+    pub fn with_chips(self, provider: Arc<dyn Provider>, notifier: Arc<dyn Notifier>) -> Self {
+        Self {
+            chips: Some((provider, notifier)),
+            ..self
+        }
+    }
+
+    fn ask_chips(&mut self, chat: &Chat, card: &str) {
+        if let Some((provider, notifier)) = &self.chips {
+            let provider = Arc::clone(provider);
+            let notifier = Arc::clone(notifier);
+            if Chips::claim(self.conn, chat) {
+                Chips::spawn(
+                    self.state_dir.clone(),
+                    chat.id.clone(),
+                    card.to_string(),
+                    self.now,
+                    provider,
+                    notifier,
+                );
+            }
+        }
     }
 
     fn answer(status: u16, message: &str) -> (u16, Value) {
@@ -94,6 +124,9 @@ impl<'a> Api<'a> {
             }
         }
         let chat = Chat::get(self.conn, &chat.id).unwrap_or(chat);
+        if extra.is_empty() {
+            self.ask_chips(&chat, self.card);
+        }
         (200, json!({"ok": true, "chat": Spec::public(&chat)}))
     }
 
@@ -323,7 +356,10 @@ impl<'a> Api<'a> {
             return Self::answer(409, &why.to_string());
         }
         match Chat::open_record(self.conn, &json!({}), self.now) {
-            Ok(clean) => (200, json!({"ok": true, "chat": Spec::public(&clean)})),
+            Ok(clean) => {
+                self.ask_chips(&clean, "");
+                (200, json!({"ok": true, "chat": Spec::public(&clean)}))
+            }
             Err(why) => Self::answer(500, &why.to_string()),
         }
     }

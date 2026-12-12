@@ -131,6 +131,10 @@ const INFO: ProviderInfo = ProviderInfo {
         model: "sonnet",
         effort: "medium",
     },
+    smallest: ModelDefault {
+        model: "haiku",
+        effort: "low",
+    },
     log_source_suffix: "",
     attribution_prefixes: &["co-authored-by:", "claude-session:"],
     attribution_contains: &["generated with claude code", "generated with [claude code"],

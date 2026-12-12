@@ -9,34 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Old-note hide failures stop re-reporting from a cached PR picture
-
-- **Fixed** A failed hide of an old PR Watch note is now reported once per
-  GitHub refresh. Before this fix, each review pass re-reported the same cached
-  failure even while offline.
-
-### Updated docs and review skill for recent changes
-
-- **Changed** The docs and `prw-pr-review` now match the single-process app, GitHub token sign-in, draft ticket PRs, and `ticket-workflow` commands.
-- **Changed** `prw-pr-review` now notes that `pr-watch merge-after` accepts a PR key such as `repo#321` as well as a Jira key.
-
-### The bottom bar and chat pickers name the CLI a session would start on
-
-- **Changed** The bottom bar now reads `Sessions: Claude Code`, or `Sessions: Antigravity` when Claude Code is at its
-  limit and the fallback is on. Its hover names the model and effort of that start.
-- **Changed** A new chat, or a chat whose session ended, lists the models of the CLI it would start on. The dev chat
-  picker also follows the week filling up between messages.
-
-### History puts PRs left in No sprint into their sprint
-
-- **Changed** Merged and closed PRs that sat in No sprint now show in their sprint fold in History.
-- **Changed** PR Watch reads missing ticket sprints from Jira once, in batches of 100, and keeps them.
-- **Changed** A PR with no ticket or sprint lands in the sprint that covers its merge day.
-
 ## 2026-12
 
+- [v1.419.0](changelog/v1.419.0.md) · 2026-12-12 · Old-note hide failures stop re-reporting from a cached PR picture; Updated docs and review skill for recent changes; The bottom bar and chat pickers name the CLI a session would start on; History puts PRs left in No sprint into their sprint
 - [v1.418.0](changelog/v1.418.0.md) · 2026-12-12 · Faster ticket reads without stalling database writes; Claude usage line in the bottom status bar; Fixed Windows Clippy warnings in store and adapters
 - [v1.417.0](changelog/v1.417.0.md) · 2026-12-11 · Only show data and controls for the active AI provider; Bundled app finds its skills; Relaunching after auto-update on macOS starts the new app; Right sidebar can expand past 45% of the window; Tickets waiting on others no longer restart their ended session; Stale short comments already gone on GitHub no longer warn; A queue step no longer counts usage and login checks; Fix sessions read the shared rules and review sessions read prw-tests; Removed unused dependencies from `prw-app`; Conflict passes handle force-pushes and missing conflict files; Background sessions allow more safe forms and quiet expected refusals
 - [v1.416.0](changelog/v1.416.0.md) · 2026-12-11 · PR Watch no longer needs the GitHub CLI; Faster session-hold checks during Act on each PR; Status counts exclude info guard refusals; Sidebar badges and status pills have more breathing room; A push from the dev chat authenticates with GitHub and never waits on a prompt; Sending `/exit` or `/clear` in the chat box stops or clears the chat; Live panel slices include update status; Antigravity nudges no longer hit a foreign language server; Git credential calls work from `pr-watch` and `pr-watch-app`

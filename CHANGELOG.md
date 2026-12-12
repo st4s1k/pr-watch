@@ -9,15 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### PR Watch's chat shows a line when its session compacts
-
-- **Added** A chat now shows a thin line with "Conversation compacted · HH:MM" when its Claude Code session compacts.
-  The messages above the line stay in the thread.
-
 ## 2026-12
 
+- [v1.424.0](changelog/v1.424.0.md) · 2026-12-12 · PR Watch's chat shows a line when its session compacts
 - [v1.423.0](changelog/v1.423.0.md) · 2026-12-12 · Empty chat chips come from its own session
 - [v1.422.0](changelog/v1.422.0.md) · 2026-12-12 · Updated the My PRs docs for in-process reads; Ticket state machine proof tests; Windows Clippy passes on prw-types tests
 - [v1.421.0](changelog/v1.421.0.md) · 2026-12-12 · Dev tool buttons sit below app buttons on both icon rails; Docs sweep for status bar and card switches

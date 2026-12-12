@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A slow window frame now says where its time went
+- **Fixed** Nothing changes for you, only the log. A `window.frame` line in `spans.log` now gives the time
+  of the logic and of the drawing apart, as `logic_ms` and `ui_ms`.
+- **Added** A frame over 0.1 s also names its slowest step, as `step` and `step_ms`. The slow frames are not
+  fixed yet: these names show what to fix next.
+
 ### The tickets code passes its outside parts as one bundle
 
 - **Changed** Nothing changes for you, only the code inside. The ticket types now share one `TicketRun`

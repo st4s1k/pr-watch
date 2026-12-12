@@ -45,7 +45,11 @@ fn a_screen_over_its_limit_is_named_with_its_count() {
 #[test]
 fn a_fast_frame_writes_nothing_and_allocates_nothing() {
     let allocated = Counting::during(|| {
-        prw_window::frames::Frames::after(std::time::Duration::from_millis(15));
+        prw_window::frames::Frames::after(
+            std::time::Duration::from_millis(15),
+            std::time::Duration::ZERO,
+            None,
+        );
     });
     assert_eq!(allocated, 0, "a fast frame allocates nothing");
 }

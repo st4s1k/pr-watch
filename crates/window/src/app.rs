@@ -203,7 +203,7 @@ impl App {
         #[cfg(feature = "dev")]
         self.profiler.new_frame();
         crate::profile_fn!();
-        let quit_knocked = self.presence.frame(ui.ctx());
+        let quit_knocked = self.timed("presence", |app| app.presence.frame(ui.ctx()));
         if let Some(refusal) = &self.refusal {
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
@@ -212,7 +212,7 @@ impl App {
             }
             return;
         }
-        self.poll_shell(ui.ctx());
+        self.timed("poll_shell", |app| app.poll_shell(ui.ctx()));
         #[cfg(feature = "dev")]
         {
             self.state.dev_panes.tick(ui.ctx());
@@ -228,32 +228,34 @@ impl App {
             self.menu_chose(Choice::Quit, ui.ctx(), now);
         }
         if self.presence.is_hidden() {
-            self.close_windows();
+            self.timed("close_windows", Self::close_windows);
             let now = ui.ctx().input(|i| i.time);
-            self.poll_panel(ui.ctx(), now);
+            self.timed("poll_panel", |app| app.poll_panel(ui.ctx(), now));
             self.schedule_panel(ui.ctx(), now);
             return;
         }
-        self.state.settings.appearance.apply(ui.ctx());
+        self.timed("appearance", |app| {
+            app.state.settings.appearance.apply(ui.ctx());
+        });
         let now = ui.ctx().input(|i| i.time);
-        self.poll_changes();
-        self.poll_check();
-        self.poll_actions();
-        self.poll_read(ui.ctx());
-        self.poll_tickets(now);
-        self.poll_errors(now);
-        self.poll_activity();
-        self.poll_logs(now);
-        self.poll_sessions(now);
-        self.poll_reviews(now);
-        self.poll_queue();
-        self.poll_usage();
-        self.poll_merged();
-        self.state.history.poll(&*self.prw);
-        self.poll_recent();
-        self.poll_chat(now);
-        self.state.update.poll(&*self.prw);
-        self.poll_panel(ui.ctx(), now);
+        self.timed("poll_changes", Self::poll_changes);
+        self.timed("poll_check", Self::poll_check);
+        self.timed("poll_actions", Self::poll_actions);
+        self.timed("poll_read", |app| app.poll_read(ui.ctx()));
+        self.timed("poll_tickets", |app| app.poll_tickets(now));
+        self.timed("poll_errors", |app| app.poll_errors(now));
+        self.timed("poll_activity", Self::poll_activity);
+        self.timed("poll_logs", |app| app.poll_logs(now));
+        self.timed("poll_sessions", |app| app.poll_sessions(now));
+        self.timed("poll_reviews", |app| app.poll_reviews(now));
+        self.timed("poll_queue", Self::poll_queue);
+        self.timed("poll_usage", Self::poll_usage);
+        self.timed("poll_merged", Self::poll_merged);
+        self.timed("poll_history", |app| app.state.history.poll(&*app.prw));
+        self.timed("poll_recent", Self::poll_recent);
+        self.timed("poll_chat", |app| app.poll_chat(now));
+        self.timed("poll_update", |app| app.state.update.poll(&*app.prw));
+        self.timed("poll_panel", |app| app.poll_panel(ui.ctx(), now));
         match self.state.welcome.poll() {
             Shown::Open => self.focus_pane(Pane::Welcome),
             Shown::Close => self.close_pane(Pane::Welcome),
@@ -272,6 +274,7 @@ impl App {
         if std::mem::take(&mut self.state.settings.repos_changed) {
             self.read_my_prs_fresh();
         }
+        self.timing.step("poll_settings");
         let doubled = Keys::double_shift(ui.ctx(), &mut self.double_shift);
         if !self.state.settings.keys.is_recording() && self.state.search.is_none() {
             #[cfg(feature = "dev")]
@@ -287,6 +290,7 @@ impl App {
             ChatBox::copied(ui.ctx(), &mut chat.input, &*self.desk);
         }
         self.state.chats.forget(ui.ctx());
+        self.timing.step("keys");
         self.tool_drag.begin_frame();
         let mut bars = Bars { app: self };
         bars.top(ui);
@@ -294,14 +298,21 @@ impl App {
         bars.status(ui);
         bars.left_icons(ui);
         bars.right_icons(ui);
-        self.drop_tool(ui);
+        self.timing.step("bars");
+        self.timed("drop_tool", |app| app.drop_tool(ui));
         self.frame_ui(ui);
-        self.schedule_repaint(ui.ctx());
+        self.timed("schedule_repaint", |app| app.schedule_repaint(ui.ctx()));
         if !ui.input(|i| i.pointer.any_down()) {
-            self.keep_layout();
+            self.timed("keep_layout", Self::keep_layout);
         }
         #[cfg(feature = "dev")]
         self.profiler.show(ui.ctx());
+    }
+
+    fn timed<T>(&mut self, step: &'static str, work: impl FnOnce(&mut Self) -> T) -> T {
+        let done = work(self);
+        self.timing.step(step);
+        done
     }
 
     fn drop_tool(&mut self, ui: &Ui) {
@@ -1444,17 +1455,19 @@ impl App {
 
     pub fn frame_ui(&mut self, ui: &mut Ui) {
         crate::profile_fn!();
-        let mut asked = self.draw_frame(ui);
+        let mut asked = self.timed("draw_frame", |app| app.draw_frame(ui));
         let action = asked.action.take();
         let card_action = asked.card_action.take();
-        self.record_draw_lag(ui.ctx());
-        self.answer_panes(asked, ui.ctx());
-        self.follow_wants();
-        let answered = self.show_dialogs(ui.ctx());
-        self.show_add_repo(ui.ctx());
-        self.show_search(ui.ctx());
-        self.list_action(action);
-        self.send_one_card_action(card_action, answered);
+        self.timed("record_draw_lag", |app| app.record_draw_lag(ui.ctx()));
+        self.timed("answer_panes", |app| app.answer_panes(asked, ui.ctx()));
+        self.timed("follow_wants", Self::follow_wants);
+        let answered = self.timed("show_dialogs", |app| app.show_dialogs(ui.ctx()));
+        self.timed("show_add_repo", |app| app.show_add_repo(ui.ctx()));
+        self.timed("show_search", |app| app.show_search(ui.ctx()));
+        self.timed("list_action", |app| app.list_action(action));
+        self.timed("card_action", |app| {
+            app.send_one_card_action(card_action, answered);
+        });
     }
 
     fn send_one_card_action(&mut self, asked: Option<CardAction>, answered: Option<CardAction>) {
@@ -1696,11 +1709,11 @@ impl App {
     }
 
     pub fn run_logic(&mut self, ctx: &Context) {
-        self.sync_app_menu(ctx);
-        self.run_menu_actions(ctx);
-        self.poll_swap(ctx);
-        self.presence.keep_running(ctx);
-        self.look_away_from_reviews(ctx);
+        self.timed("sync_app_menu", |app| app.sync_app_menu(ctx));
+        self.timed("run_menu_actions", |app| app.run_menu_actions(ctx));
+        self.timed("poll_swap", |app| app.poll_swap(ctx));
+        self.timed("keep_running", |app| app.presence.keep_running(ctx));
+        self.timed("look_away", |app| app.look_away_from_reviews(ctx));
     }
 
     fn list_action(&mut self, action: Option<ListAction>) {

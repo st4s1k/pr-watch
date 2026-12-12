@@ -1,40 +1,85 @@
 use std::time::{Duration, Instant};
 
+use prw_core::budget::Budget;
 use prw_types::clock;
 
 const SLOW: Duration = Duration::from_millis(16);
 
+const SPAN: &str = "window.frame";
+
+#[derive(Clone, Copy)]
+pub struct Step {
+    pub name: &'static str,
+    pub took: Duration,
+}
+
 #[derive(Default)]
 pub struct Frames {
     began: Option<Instant>,
-    spent: Duration,
+    lapped: Option<Instant>,
+    logic: Duration,
+    slowest: Option<Step>,
 }
 
 impl Frames {
     pub fn begin(&mut self) {
-        self.spent = Duration::ZERO;
+        *self = Self::default();
         self.resume();
     }
 
     pub fn resume(&mut self) {
-        self.began = Some(clock::begin());
+        let now = clock::begin();
+        self.began = Some(now);
+        self.lapped = Some(now);
+    }
+
+    pub fn step(&mut self, name: &'static str) {
+        let Some(lapped) = self.lapped.replace(clock::begin()) else {
+            return;
+        };
+        let took = lapped.elapsed();
+        if self.slowest.is_none_or(|slowest| took > slowest.took) {
+            self.slowest = Some(Step { name, took });
+        }
     }
 
     pub fn pause(&mut self) {
-        if let Some(began) = self.began.take() {
-            self.spent += began.elapsed();
-        }
+        self.logic = self.stop();
     }
 
     pub fn end(&mut self) {
-        self.pause();
-        Self::after(std::mem::take(&mut self.spent));
+        let ui = self.stop();
+        let frame = std::mem::take(self);
+        Self::after(frame.logic, ui, frame.slowest);
     }
 
-    pub fn after(took: Duration) {
-        if took >= SLOW {
-            let ms = (took.as_secs_f64() * 10_000.0).round() / 10.0;
-            tracing::info!(target: "spans", span = "window.frame", ms);
+    pub fn after(logic: Duration, ui: Duration, slowest: Option<Step>) {
+        let took = logic + ui;
+        if took < SLOW {
+            return;
         }
+        let ms = Self::ms(took);
+        let over = Budget::ms_of(SPAN).is_some_and(|budget| ms > budget);
+        let named = slowest.filter(|_| over);
+        tracing::info!(
+            target: "spans",
+            span = SPAN,
+            ms,
+            logic_ms = Self::ms(logic),
+            ui_ms = Self::ms(ui),
+            step = named.map(|step| step.name),
+            step_ms = named.map(|step| Self::ms(step.took)),
+        );
+    }
+
+    fn stop(&mut self) -> Duration {
+        self.lapped = None;
+        self.began
+            .take()
+            .map_or(Duration::ZERO, |began| began.elapsed())
+    }
+
+    fn ms(took: Duration) -> f64 {
+        (took.as_secs_f64() * 10_000.0).round() / 10.0
     }
 }

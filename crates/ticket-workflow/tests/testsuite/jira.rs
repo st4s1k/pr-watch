@@ -581,7 +581,7 @@ mod jira_words {
     }
 
     #[test]
-    fn each_word_with_no_login_says_to_run_prw_jira_login() {
+    fn each_word_with_no_login_says_to_paste_a_token_in_settings() {
         let jira = FakeJira::start(&[]);
         let s = Sandbox::new(PRW);
         s.config(&json!({"jira_site": jira.url, "tickets_dir": "/tmp/none"}).to_string());
@@ -596,7 +596,7 @@ mod jira_words {
             let run = s.prw(&words);
             assert_eq!(run.code, 1, "{words:?}: {}", run.err);
             assert!(
-                run.err.contains("ticket-workflow jira login"),
+                run.err.contains("paste a token in Settings › Jira"),
                 "{words:?}: {}",
                 run.err
             );

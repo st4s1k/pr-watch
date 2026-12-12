@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### My tickets' Jira step sends you to Settings for the Jira token
+
+- **Fixed** With no Jira login saved, My tickets' Jira step now says to paste a token in Settings › Jira.
+  It no longer tells you to run `ticket-workflow jira login`.
+- **Fixed** Other Jira messages about a missing or refused login also name Settings › Jira.
+- **Fixed** The step shows "not set up" for a missing Jira site, however the message is worded.
+
 ### Top-bar interval pill shows after-hours mode and working-hours menu
 
 - **Changed** The top-bar interval pill now shows after-hours mode and working hours. Outside working hours, it shows a moon icon with `After hours` and the after-hours interval. Inside working hours, it shows the interval and the active hour range.

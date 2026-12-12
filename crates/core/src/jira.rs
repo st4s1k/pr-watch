@@ -12,6 +12,7 @@ pub use worklog::{WorklogEntry, Wrote};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Fail {
+    NoSite(String),
     NoLogin(String),
     Refused(String),
     Failed { status: Option<u16>, line: String },
@@ -21,9 +22,10 @@ pub enum Fail {
 impl fmt::Display for Fail {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Fail::NoLogin(line) | Fail::Refused(line) | Fail::Failed { line, .. } => {
-                out.write_str(line)
-            }
+            Fail::NoSite(line)
+            | Fail::NoLogin(line)
+            | Fail::Refused(line)
+            | Fail::Failed { line, .. } => out.write_str(line),
             Fail::Unsupported(what) => write!(out, "The ticket board cannot {what}."),
         }
     }
@@ -45,7 +47,7 @@ impl Fail {
         match self {
             Fail::Refused(_) => Some(401),
             Fail::Failed { status, .. } => *status,
-            Fail::NoLogin(_) | Fail::Unsupported(_) => None,
+            Fail::NoSite(_) | Fail::NoLogin(_) | Fail::Unsupported(_) => None,
         }
     }
 }

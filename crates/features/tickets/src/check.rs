@@ -85,12 +85,9 @@ impl Check<'_> {
         let began = clock::begin();
         match board.check_login() {
             Ok(()) => {}
-            Err(Fail::NoLogin(why)) => {
-                return JiraStep::skipped(if why.starts_with("no Jira site") {
-                    "not set up"
-                } else {
-                    "no Jira login: run `ticket-workflow jira login`"
-                })
+            Err(Fail::NoSite(_)) => return JiraStep::skipped("not set up"),
+            Err(Fail::NoLogin(_)) => {
+                return JiraStep::skipped("no Jira login: paste a token in Settings › Jira")
             }
             Err(fail) => return self.failed_read(conn, &fail, began),
         }

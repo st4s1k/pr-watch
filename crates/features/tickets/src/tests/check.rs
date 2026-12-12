@@ -495,3 +495,47 @@ fn fetch_now_reads_jira_without_holding_a_db_writer_and_apply_fetched_saves_both
 
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+fn skipped_step(name: &str, fail: Fail) -> JiraStep {
+    let path = std::env::temp_dir().join(format!("prw-check-skip-{}-{name}", std::process::id()));
+    let state_dir = StateDir::new(&path);
+    let mut conn = prw_store::store::open(&state_dir.join("pr-watch.db")).unwrap();
+    let mut board = MockTicketBoard::new();
+    board.expect_check_login().return_once(move || Err(fail));
+    let sessions = MockSessions::new();
+    let programs = MockPrograms::new();
+    let claude = MockProvider::new();
+    let notifier = MockNotifier::new();
+    let step = Check {
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+        now: 1_000_000,
+    }
+    .run(&Registry::default(), &mut conn, &board);
+    let _ = std::fs::remove_dir_all(&path);
+    step
+}
+
+#[test]
+fn a_missing_login_names_settings_and_no_command() {
+    let step = skipped_step("login", Fail::NoLogin("any words".into()));
+    assert_eq!(
+        step.summary,
+        "no Jira login: paste a token in Settings › Jira"
+    );
+}
+
+#[test]
+fn a_missing_site_is_not_set_up_whatever_its_words_say() {
+    let step = skipped_step("site", Fail::NoSite("any words".into()));
+    assert_eq!(step.summary, "not set up");
+}

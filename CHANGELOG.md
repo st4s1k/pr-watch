@@ -9,20 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Dev tool buttons sit below app buttons on both icon rails
-
-- **Changed** App buttons now sit at the top of both icon rails, with dev tool buttons below a separator when dev tools are on.
-- **Changed** Saved v2 layouts migrate to v3 automatically so app tools stay above dev tools on the right rail.
-
-### Docs sweep for status bar and card switches
-
-- **Changed** Nothing changes in the app. Updated `docs/using/README.md`, `docs/using/my-prs/README.md`, and
-  `docs/configuration/automation/README.md` to match the status bar labels and the vertical switch grid from v1.418.0.
-
 ## 2026-12
 
+- [v1.421.0](changelog/v1.421.0.md) · 2026-12-12 · Dev tool buttons sit below app buttons on both icon rails; Docs sweep for status bar and card switches
 - [v1.420.0](changelog/v1.420.0.md) · 2026-12-12 · Ticket waits on a teammate's Jira subtask; README describes PR Watch as a desktop app for macOS, Linux, and Windows; Aligned the `Auto-fix`, `Auto-push`, and `Auto review` toggles
 - [v1.419.0](changelog/v1.419.0.md) · 2026-12-12 · Old-note hide failures stop re-reporting from a cached PR picture; Updated docs and review skill for recent changes; The bottom bar and chat pickers name the CLI a session would start on; History puts PRs left in No sprint into their sprint
 - [v1.418.0](changelog/v1.418.0.md) · 2026-12-12 · Faster ticket reads without stalling database writes; Claude usage line in the bottom status bar; Fixed Windows Clippy warnings in store and adapters

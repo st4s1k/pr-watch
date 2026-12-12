@@ -230,13 +230,15 @@ fn moved(q: &Queue, list: &str, start: &str, to: &str, why: &str) -> Told {
             ("queued", _) => q.unpark(hit.lane, &hit.name, why),
             ("parked", _) => q.park(hit.lane, &hit.name, why),
             ("done", _) => {
-                let mark = why.split_whitespace().next().unwrap_or("");
-                if !is_sha(mark) {
+                let Some(mark) = why
+                    .split(|c: char| !c.is_ascii_alphanumeric())
+                    .find(|t| is_sha(t))
+                else {
                     return Err(Error::Refused(format!(
-                        "done needs a commit sha first, not {}",
+                        "done needs a commit sha, not {}",
                         Checks::py_repr(why)
                     )));
-                }
+                };
                 q.done(hit.lane, &hit.name, mark)
             }
             _ => q.move_lane(hit.lane, &hit.name, to_lane.unwrap_or(to), hit.state, why),

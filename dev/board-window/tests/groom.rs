@@ -396,6 +396,27 @@ fn move_reaches_every_place_with_its_why() {
         log(&w.q)
     );
 
+    let note =
+        "built and shipped as f33a7c7 by the doctor; the commit's title differs from the item's";
+    assert_eq!(run(&w, &["move", "tools", "Later", "done", note]).0, 0);
+    assert_eq!(
+        json_of(&w.q, "done/tools/lat.json")["done"]["sha"],
+        json!("f33a7c7")
+    );
+    assert_eq!(
+        state(&w, "groom.json")["changed"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()["why"],
+        json!(note)
+    );
+    assert!(
+        log(&w.q).contains("tools: Later one.: later → done (done f33a7c7) by the groom"),
+        "{}",
+        log(&w.q)
+    );
+
     put(
         &w.q,
         "queued",

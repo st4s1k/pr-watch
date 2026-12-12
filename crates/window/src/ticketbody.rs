@@ -1,13 +1,25 @@
 use crate::expand::{Comment, Comments, ExpandView};
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
-use eframe::egui::{self, Label, RichText, TextWrapMode, Ui};
+use eframe::egui::{
+    self, pos2, vec2, CornerRadius, Frame, Label, Margin, Rect, RichText, Sense, Stroke, TextStyle,
+    TextWrapMode, Ui,
+};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, selectable};
 
-const INDENT: f32 = 18.0;
+const BOX_RADIUS: u8 = 6;
+const BOX_PAD_X: i8 = 10;
+const HEAD_PAD_Y: i8 = 5;
+const BODY_PAD_Y: i8 = 8;
+const MARKDOWN_HEAD: f32 = 14.0;
+const REPLY_INDENT: i8 = 22;
+const REPLY_STEM_X: f32 = 11.0;
+const REPLY_JOIN_Y: f32 = 14.0;
+const REPLY_CORNER: f32 = 5.0;
+const REPLY_ARC_STEPS: u8 = 8;
 
 pub struct TicketBody<'a> {
     pub row: &'a TicketRow,
@@ -51,29 +63,87 @@ impl TicketBody<'_> {
             Self::facts(ui, t, side);
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
-                Self::heading(ui, t, "Description");
+                ui.add_space(theme::SMALL_GAP);
                 let (markdown, cache) = view.description(&side.doc);
-                Self::markdown(ui, "description", cache, markdown);
+                Self::boxed(
+                    ui,
+                    t,
+                    |ui| {
+                        ui.label(
+                            RichText::new("Description")
+                                .font(theme::semibold(theme::TITLE))
+                                .color(t.text),
+                        );
+                    },
+                    |ui| Self::markdown(ui, "description", cache, markdown),
+                );
             }
         }
         Self::comments(ui, t, view);
     }
 
     fn markdown(ui: &mut Ui, salt: &str, cache: &mut CommonMarkCache, markdown: &str) {
-        ui.push_id(salt, |ui| {
-            ui.spacing_mut().interact_size.y = ui.text_style_height(&egui::TextStyle::Body);
-            CommonMarkViewer::new().show(ui, cache, markdown);
+        ui.scope(|ui| {
+            ui.style_mut()
+                .text_styles
+                .insert(TextStyle::Heading, theme::semibold(MARKDOWN_HEAD));
+            ui.spacing_mut().interact_size.y = ui.text_style_height(&TextStyle::Body);
+            ui.push_id(salt, |ui| {
+                CommonMarkViewer::new().show(ui, cache, markdown);
+            });
         });
     }
 
+    fn boxed(
+        ui: &mut Ui,
+        t: &Palette,
+        head: impl FnOnce(&mut Ui),
+        body: impl FnOnce(&mut Ui),
+    ) -> Rect {
+        let gap = ui.spacing().item_spacing.y;
+        let out = Frame::new()
+            .fill(t.panel)
+            .stroke(Stroke::new(1.0, t.hair))
+            .corner_radius(BOX_RADIUS)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = theme::NO_GAP;
+                Frame::new()
+                    .fill(t.head)
+                    .corner_radius(CornerRadius {
+                        nw: BOX_RADIUS,
+                        ne: BOX_RADIUS,
+                        sw: 0,
+                        se: 0,
+                    })
+                    .inner_margin(Margin::symmetric(BOX_PAD_X, HEAD_PAD_Y))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = gap;
+                        ui.horizontal(head);
+                    });
+                let (line, _) =
+                    ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+                ui.painter().rect_filled(line, 0.0, t.hair);
+                Frame::new()
+                    .inner_margin(Margin::symmetric(BOX_PAD_X, BODY_PAD_Y))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.spacing_mut().item_spacing.y = gap;
+                        body(ui);
+                    });
+            });
+        out.response.rect
+    }
+
     fn heading(ui: &mut Ui, t: &Palette, words: &str) {
-        ui.add_space(theme::WIDE_GAP);
+        ui.add_space(theme::KIT_SECTION_GAP);
         ui.label(
             RichText::new(words)
-                .font(theme::semibold(theme::BODY))
+                .font(theme::semibold(theme::TITLE))
                 .color(t.text),
         );
-        ui.add_space(theme::TIGHT_GAP);
+        ui.add_space(theme::SMALL_GAP);
     }
 
     fn facts(ui: &mut Ui, t: &Palette, side: &Side) {
@@ -168,30 +238,61 @@ impl TicketBody<'_> {
             ui.label(RichText::new("No comments yet.").color(t.muted));
         }
         for (first, replies) in threads {
-            Self::comment(ui, t, first, cache);
+            let parent = Self::comment(ui, t, first, cache);
+            ui.add_space(theme::SECTION_GAP);
+            let mut stem_top = parent.bottom();
             for reply in replies {
-                ui.horizontal(|ui| {
-                    ui.add_space(INDENT);
-                    ui.vertical(|ui| Self::comment(ui, t, reply, cache));
-                });
+                let rect = Frame::new()
+                    .inner_margin(Margin {
+                        left: REPLY_INDENT,
+                        ..Default::default()
+                    })
+                    .show(ui, |ui| Self::comment(ui, t, reply, cache))
+                    .inner;
+                Self::reply_line(ui, t, parent.left(), stem_top, rect);
+                stem_top = rect.top() + REPLY_JOIN_Y - REPLY_CORNER;
+                ui.add_space(theme::SECTION_GAP);
             }
         }
     }
 
-    fn comment(ui: &mut Ui, t: &Palette, one: &Comment, cache: &mut CommonMarkCache) {
-        ui.add_space(theme::ROW_GAP);
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(one.who.as_str())
-                    .font(theme::semibold(theme::BODY))
-                    .color(t.text),
+    fn comment(ui: &mut Ui, t: &Palette, one: &Comment, cache: &mut CommonMarkCache) -> Rect {
+        Self::boxed(
+            ui,
+            t,
+            |ui| {
+                ui.label(
+                    RichText::new(one.who.as_str())
+                        .font(theme::semibold(theme::BODY))
+                        .color(t.text),
+                );
+                if one.url.is_empty() {
+                    ui.label(RichText::new(one.when()).color(t.muted));
+                } else {
+                    controls::web_link(ui, &one.when(), &one.url);
+                }
+            },
+            |ui| Self::markdown(ui, &one.id, cache, &one.markdown),
+        )
+    }
+
+    fn reply_line(ui: &Ui, t: &Palette, parent_left: f32, stem_top: f32, reply: Rect) {
+        let x = parent_left + REPLY_STEM_X;
+        let y = reply.top() + REPLY_JOIN_Y;
+        let stroke = Stroke::new(1.0, t.faint);
+        let painter = ui.painter();
+        painter.line_segment([pos2(x, stem_top), pos2(x, y - REPLY_CORNER)], stroke);
+        let center = pos2(x + REPLY_CORNER, y - REPLY_CORNER);
+        let mut last = pos2(x, y - REPLY_CORNER);
+        for step in 1..=REPLY_ARC_STEPS {
+            let angle = std::f32::consts::FRAC_PI_2 * f32::from(step) / f32::from(REPLY_ARC_STEPS);
+            let next = pos2(
+                center.x - REPLY_CORNER * angle.cos(),
+                center.y + REPLY_CORNER * angle.sin(),
             );
-            if one.url.is_empty() {
-                ui.label(RichText::new(one.when()).color(t.muted));
-            } else {
-                controls::web_link(ui, &one.when(), &one.url);
-            }
-        });
-        Self::markdown(ui, &one.id, cache, &one.markdown);
+            painter.line_segment([last, next], stroke);
+            last = next;
+        }
+        painter.line_segment([pos2(x + REPLY_CORNER, y), pos2(reply.left(), y)], stroke);
     }
 }

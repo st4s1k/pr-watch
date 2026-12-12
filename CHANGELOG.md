@@ -9,6 +9,14 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Ticket details put the description and each comment in its own box
+
+- **Changed** The ticket details view puts the description and each comment in a box with a head row and a rule.
+- **Changed** A reply sits in an indented box with a thin line to its parent comment.
+- **Changed** Section heads are 15 px semibold. Headings inside comments stay at 14 px so they never look larger than a section head.
+
 ## 2026-12
 
 - [v1.424.0](changelog/v1.424.0.md) · 2026-12-12 · PR Watch's chat shows a line when its session compacts

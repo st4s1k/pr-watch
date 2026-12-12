@@ -8,10 +8,12 @@ use prw_ui::theme::{self, Palette};
 use prw_ui::themes::SPRING;
 use prw_window::adfmark::AdfMark;
 use prw_window::app::App;
+use prw_window::expand::{Comment, Comments, ExpandView};
 use prw_window::myprs::MyPrs;
 use prw_window::pane::Pane;
+use prw_window::ticketbody::TicketBody;
 use prw_window::ticketdetail::NONE_PICKED;
-use prw_window::tickets::StepState;
+use prw_window::tickets::{Side, StepState, TicketRow};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -681,5 +683,204 @@ fn detail_wraps_steps_parent_and_description_inside_the_pane() {
             got.right() <= rect.right(),
             "{name} ran past the pane right edge: {got:?} vs {rect:?}"
         );
+    }
+}
+
+fn push_rects(shape: &egui::epaint::Shape, found: &mut Vec<(Rect, egui::Color32, egui::Stroke)>) {
+    match shape {
+        egui::epaint::Shape::Rect(rect) => found.push((rect.rect, rect.fill, rect.stroke)),
+        egui::epaint::Shape::Vec(shapes) => {
+            for inner in shapes {
+                push_rects(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn painted_boxes(shapes: &[egui::epaint::ClippedShape], palette: &Palette) -> Vec<Rect> {
+    let mut rects = Vec::new();
+    for clipped in shapes {
+        push_rects(&clipped.shape, &mut rects);
+    }
+    rects
+        .into_iter()
+        .filter(|(_, fill, stroke)| {
+            *fill == palette.panel && stroke.color == palette.hair && stroke.width > 0.0
+        })
+        .map(|(rect, _, _)| rect)
+        .collect()
+}
+
+fn body_harness(
+    palette: &'static Palette,
+    description: Value,
+    comments: Vec<Comment>,
+) -> Harness<'static, (TicketRow, ExpandView)> {
+    let row = TicketRow {
+        key: "API-404".into(),
+        title: "Retry export without duplicates".into(),
+        url: "https://jira.example/browse/API-404".into(),
+        status: "In Progress".into(),
+        tone: "prog".into(),
+        side: Some(Side {
+            doc: description,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let fake = Fixed::new(MyPrs::default(), STAGES_TICKETS_WORLD, REVIEWS_WORLD);
+    let mut view = ExpandView::open(&fake, "API-404".into());
+    view.comments = Some(Ok(Comments {
+        ok: Some(true),
+        message: String::new(),
+        rows: comments,
+    }));
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(520.0, 900.0))
+        .with_context_setup(crate::common::setup)
+        .with_render_cursor(false)
+        .build_ui_state(
+            |ui, (row, view): &mut (TicketRow, ExpandView)| {
+                let t = theme::tokens(ui.ctx());
+                ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
+                egui::Frame::new()
+                    .inner_margin(egui::Margin::symmetric(
+                        theme::DETAIL_PAD_X,
+                        theme::DETAIL_PAD_Y,
+                    ))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        TicketBody { row, view }.show(ui);
+                    });
+            },
+            (row, view),
+        );
+    theme::install(&harness.ctx, palette);
+    harness.run_steps(4);
+    harness
+}
+
+fn sample_comment(
+    id: &str,
+    parent: Option<&str>,
+    who: &str,
+    full: &str,
+    markdown: &str,
+) -> Comment {
+    Comment {
+        key: "API-404".into(),
+        id: id.into(),
+        who: who.into(),
+        full: full.into(),
+        url: format!("https://jira.example/browse/API-404?focusedCommentId={id}"),
+        parent: parent.map(str::to_string),
+        body: Value::Null,
+        markdown: markdown.into(),
+    }
+}
+
+#[test]
+fn comment_heading_draws_no_larger_than_section_head() {
+    let harness = body_harness(
+        &theme::SPRING_NIGHT,
+        doc(&json!([text("Export retries create duplicate rows.")])),
+        vec![sample_comment(
+            "1",
+            None,
+            "Alex Kim",
+            "2026-12-01T10:02:00.000+0000",
+            "## Findings\n\nThe client resends the batch after 2 s.",
+        )],
+    );
+    let mut texts = Vec::new();
+    for clipped in &harness.output().shapes {
+        push_texts(&clipped.shape, &mut texts);
+    }
+    let height_of = |label: &str| {
+        texts
+            .iter()
+            .find(|shape| shape.galley.text() == label)
+            .unwrap_or_else(|| panic!("missing painted text {label:?}"))
+            .galley
+            .size()
+            .y
+    };
+    let section = height_of("Comments \u{b7} 1");
+    let description_head = height_of("Description");
+    let comment_head = height_of("Findings");
+    let body = height_of("The client resends the batch after 2 s.");
+    assert!(
+        comment_head <= section,
+        "comment heading ({comment_head}) must not be larger than section head ({section})"
+    );
+    assert!(
+        comment_head <= description_head,
+        "comment heading ({comment_head}) must not be larger than Description head ({description_head})"
+    );
+    assert!(
+        section > body,
+        "section head ({section}) must be larger than body text ({body})"
+    );
+}
+
+#[test]
+fn ticket_body_boxes_each_part_and_draws_dark_and_light_pictures() {
+    let description = doc(&json!([
+        text("The Acme export writes the same row twice when a retry fires after a slow reply."),
+        {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Steps to reproduce"}]},
+        {"type": "codeBlock", "content": [{"type": "text", "text": "curl https://sandbox.example.test/api/export/start"}]}
+    ]));
+    let comments = vec![
+        sample_comment(
+            "1",
+            None,
+            "Lena Park",
+            "2026-12-01T09:14:00.000+0000",
+            "I can reproduce it in the sandbox. Two rows, same id, 40 ms apart.",
+        ),
+        sample_comment(
+            "2",
+            Some("1"),
+            "Sam Rowe",
+            "2026-12-01T10:40:00.000+0000",
+            "Agreed. I will add a batch number and test it with a cut connection.",
+        ),
+        sample_comment(
+            "3",
+            None,
+            "Mara Quist",
+            "2026-12-02T08:31:00.000+0000",
+            "> Rows with the same batch number count once.\n\nThat is the rule the report needs.",
+        ),
+    ];
+    for (name, palette) in [
+        ("ticket-body-dark.png", &theme::SPRING_NIGHT),
+        ("ticket-body-light.png", &SPRING),
+    ] {
+        let mut harness = body_harness(palette, description.clone(), comments.clone());
+        let boxes = painted_boxes(&harness.output().shapes, palette);
+        assert_eq!(
+            boxes.len(),
+            4,
+            "{name}: expected 4 boxes (description + 2 comments + 1 reply), got {boxes:?}"
+        );
+        let comments_head = harness.get_by_label("Comments \u{b7} 3").rect();
+        assert!(
+            boxes.iter().all(|rect| !rect.contains_rect(comments_head)),
+            "{name}: Comments head must sit outside the boxes"
+        );
+        let parent_box = boxes[1];
+        let reply_box = boxes[2];
+        assert!(
+            reply_box.left() > parent_box.left() + 10.0,
+            "{name}: reply box ({reply_box:?}) must be indented under parent ({parent_box:?})"
+        );
+        if let Some(folder) = std::env::var_os("PRW_PICTURES") {
+            let image = harness.render().expect("draw the ticket body");
+            let folder = Path::new(&folder);
+            std::fs::create_dir_all(folder).unwrap();
+            image.save(folder.join(name)).unwrap();
+        }
     }
 }

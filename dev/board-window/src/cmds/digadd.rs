@@ -36,7 +36,7 @@ impl DigAdd {
         }
     }
 
-    fn add(tools: &Path, topic: &str, brief: &str) -> Result<(), Error> {
+    pub(crate) fn add(tools: &Path, topic: &str, brief: &str) -> Result<(), Error> {
         let topic_file = DevHome::of(tools).join(format!("topics/{topic}.md"));
         if !topic_file.is_file() {
             return Err(Error::Failed(format!(

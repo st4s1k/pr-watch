@@ -106,7 +106,7 @@ impl Folders {
         if !Self::noindex(s) {
             return;
         }
-        if Setup::git(&s.repo, &["fetch", "-q", "origin"]).is_none() {
+        if Setup::git_signed(&s.t, &s.repo, &["fetch", "-q", "origin"]).is_none() {
             s.say("no fetch from origin (offline?): the folders start at the origin/main this clone has");
         }
         for name in FOLDERS {

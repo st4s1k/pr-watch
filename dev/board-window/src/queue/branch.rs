@@ -1,6 +1,7 @@
 use super::ran::Ran;
 use super::BRANCH;
 use crate::cmds::files;
+use crate::github::Github;
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -71,6 +72,29 @@ impl Branch {
         self.run_env(folder, args, input, &[])
     }
 
+    fn is_network(args: &[&str]) -> bool {
+        let mut i = 0;
+        while i < args.len() {
+            match args[i] {
+                "-c" | "-C" => i += 2,
+                a if a.starts_with('-') => i += 1,
+                cmd => {
+                    return matches!(cmd, "fetch" | "push" | "pull" | "ls-remote" | "clone");
+                }
+            }
+        }
+        false
+    }
+
+    pub fn git_args(&self, args: &[&str]) -> Vec<String> {
+        let mut out = Vec::new();
+        if Self::is_network(args) && !args.iter().any(|a| a.starts_with("credential.helper=")) {
+            out.extend(Github::git_credential_args(&self.tools));
+        }
+        out.extend(args.iter().map(|s| (*s).to_string()));
+        out
+    }
+
     pub(crate) fn run_env(
         &self,
         folder: &Path,
@@ -78,10 +102,12 @@ impl Branch {
         input: &str,
         env: &[(&str, &str)],
     ) -> Ran {
+        let full = self.git_args(args);
         let child = Command::new(&self.bin)
             .arg("-C")
             .arg(folder)
-            .args(args)
+            .args(&full)
+            .env("GIT_TERMINAL_PROMPT", "0")
             .envs(env.iter().copied())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

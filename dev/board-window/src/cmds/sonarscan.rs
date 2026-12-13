@@ -177,6 +177,10 @@ fn make_copy(repo: &Path, copy: &Path, flags: &Flags) -> Result<(), Error> {
     }
     let fetched = Command::new("git")
         .current_dir(repo)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .args(crate::github::Github::git_credential_args(
+            &repo.join("dev"),
+        ))
         .args(["fetch", "-q", "origin", "main"])
         .status()
         .at("git")?;

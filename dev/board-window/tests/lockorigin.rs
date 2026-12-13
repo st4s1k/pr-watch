@@ -247,3 +247,29 @@ fn uses_the_queue_remote_when_configured_and_leaves_origin_untouched() {
     assert_eq!(git(&queue_bare, &["rev-parse", "-q", "--verify", REF]), "");
     assert_eq!(lab.sha(), "");
 }
+
+#[test]
+fn network_git_commands_pass_credential_helper_args() {
+    let lab = Lab::new("credential-args");
+    for args in [
+        &["ls-remote", "origin", REF][..],
+        &["fetch", "-q", "origin", "queue"][..],
+        &["push", "-q", "origin", "HEAD:queue"][..],
+        &["pull", "-q", "--rebase", "origin", "queue"][..],
+    ] {
+        let full = lab.a.q.branch.git_args(args);
+        assert!(
+            full.iter().any(|a| a.starts_with("credential.helper=!")),
+            "expected credential.helper in {full:?}"
+        );
+        assert!(
+            full.iter().any(|a| a == "credential.helper="),
+            "expected credential.helper reset in {full:?}"
+        );
+    }
+    let local = lab.a.q.branch.git_args(&["status", "--porcelain"]);
+    assert!(
+        !local.iter().any(|a| a.starts_with("credential.helper")),
+        "local command should not include credential.helper: {local:?}"
+    );
+}

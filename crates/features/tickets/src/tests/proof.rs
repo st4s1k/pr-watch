@@ -283,7 +283,7 @@ impl ProofWorld {
             .unwrap_or_else(|| panic!("no path from start to {target:?}"));
         for &(event, who) in path {
             Ticket::of(&self.conn, key)
-                .advance((&mut self.conn, &self.reg), (event, "proof"), who, NOW)
+                .advance(&mut self.conn, &self.reg, event, "proof", who, NOW)
                 .unwrap_or_else(|err| {
                     panic!("path to {target:?} failed on {event:?} by {who:?}: {err}")
                 });
@@ -649,8 +649,10 @@ fn every_step_and_event_pair_keeps_the_state_machine_rules() {
                     let who = sender.who();
                     let expected = table.row(Some(from.def().id), event.as_str(), who);
                     let result = Ticket::of(&world.conn, KEY).advance(
-                        (&mut world.conn, &world.reg),
-                        (event, "proof"),
+                        &mut world.conn,
+                        &world.reg,
+                        event,
+                        "proof",
                         who,
                         NOW + 60,
                     );
@@ -908,8 +910,10 @@ impl StateMachineTest for TicketSystem {
         match transition {
             Action::StepMove { event, sender } => {
                 let _ = Ticket::of(&state.world.conn, KEY).advance(
-                    (&mut state.world.conn, &state.world.reg),
-                    (event, "prop"),
+                    &mut state.world.conn,
+                    &state.world.reg,
+                    event,
+                    "prop",
                     sender.who(),
                     state.now,
                 );

@@ -136,7 +136,7 @@ impl Words<'_> {
         }
         let why = format!("its session reports {word}");
         ticket
-            .advance((conn, reg), (*event, &why), self.by(), now)
+            .advance(conn, reg, *event, &why, self.by(), now)
             .map_err(|why| match at.as_deref() {
                 Some(from) if !why.to_string().contains("is in ") => Error::Refused(format!(
                     "{key} is in {from}: {word} is not a step from there ({why})"

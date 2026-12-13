@@ -104,7 +104,7 @@ impl FinishLate<'_> {
             } else {
                 continue;
             };
-            match ticket.advance((conn, reg), (StepEvent::Late, why), LATE_BY, now) {
+            match ticket.advance(conn, reg, StepEvent::Late, why, LATE_BY, now) {
                 Ok(Moved::Moved { from, to, .. }) => {
                     let line = format!("{}: {from} → {to}: {why}", one.key);
                     log::action(&line);

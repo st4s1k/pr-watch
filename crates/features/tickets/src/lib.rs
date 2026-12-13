@@ -101,7 +101,7 @@ pub use workerror::WorkError;
 pub use answer::Answer;
 pub use asks::Asks;
 pub use autofix::AutoFix;
-pub use button::Button;
+pub use button::{Button, ButtonFlags};
 pub use card::Card;
 pub use check::{Check, Fetched, Kept};
 pub use claimask::ClaimAsk;

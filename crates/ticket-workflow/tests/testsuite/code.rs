@@ -3016,9 +3016,10 @@ mod table_senders {
 
     fn named(files: &[(String, String)]) -> Vec<(&'static str, String, String)> {
         let by_function = [
-            (".advance((conn, reg), (", "step"),
-            (".move_as((conn, reg), (", "step"),
-            (".press((conn, reg), ", "step"),
+            (".advance(conn, reg, ", "step"),
+            (".move_as(conn, reg, ", "step"),
+            (".move_as(ctx.conn, ctx.reg, ", "step"),
+            (".press(conn, reg, ", "step"),
             ("self.machine.advance(", "step"),
         ];
         let typed = typed();

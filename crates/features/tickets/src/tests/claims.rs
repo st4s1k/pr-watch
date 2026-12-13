@@ -180,9 +180,7 @@ mod own_task {
                 &row,
                 Some("not_yours"),
                 &[],
-                false,
-                false,
-                false,
+                crate::button::ButtonFlags::default(),
             )
         };
         assert_eq!(button(&own), serde_json::Value::Null);

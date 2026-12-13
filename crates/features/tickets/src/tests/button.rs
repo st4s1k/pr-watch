@@ -13,9 +13,10 @@ fn button(step: &str, by_itself: bool) -> Value {
         &row,
         Some(step),
         &[],
-        false,
-        false,
-        by_itself,
+        ButtonFlags {
+            by_itself,
+            ..ButtonFlags::default()
+        },
     )
 }
 
@@ -60,9 +61,7 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         &row,
         Some("not_yours"),
         &[],
-        false,
-        false,
-        false,
+        ButtonFlags::default(),
     );
     assert_eq!(offered["label"], "Claim");
     assert_eq!(offered["act"], "unclaim");
@@ -84,9 +83,7 @@ fn a_claimed_ticket_offers_red_claim_and_an_own_task_has_no_button() {
         &row,
         Some("not_yours"),
         &[],
-        false,
-        false,
-        false,
+        ButtonFlags::default(),
     );
     assert_eq!(own, Value::Null);
 }

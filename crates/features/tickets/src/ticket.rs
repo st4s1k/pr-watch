@@ -202,8 +202,10 @@ impl Ticket {
 
     pub fn advance(
         &self,
-        (conn, reg): (&mut Db, &Registry),
-        (event, why): (StepEvent, &str),
+        conn: &mut Db,
+        reg: &Registry,
+        event: StepEvent,
+        why: &str,
         who: Who,
         now: i64,
     ) -> Result<Moved, Error> {
@@ -223,23 +225,25 @@ impl Ticket {
 
     pub fn press(
         &self,
-        at: (&mut Db, &Registry),
+        conn: &mut Db,
+        reg: &Registry,
         event: StepEvent,
         version: &Value,
         now: i64,
     ) -> Result<(), Error> {
         let pinned = self.pinned(version)?;
-        self.move_as(at, (event, Who::You), pinned, now)
+        self.move_as(conn, reg, event, Who::You, pinned, now)
     }
 
     pub fn move_as(
         &self,
-        at: (&mut Db, &Registry),
-        (event, who): (StepEvent, Who),
+        conn: &mut Db,
+        reg: &Registry,
+        event: StepEvent,
+        who: Who,
         version: Option<i64>,
         now: i64,
     ) -> Result<(), Error> {
-        let (conn, reg) = at;
         let why = if who == Who::You {
             "pressed on My tickets"
         } else {

@@ -300,8 +300,10 @@ fn a_ticket_moved_by_another_writer_is_not_moved_from_an_old_read() {
     call("written").send(&mut conn, &reg, 101).unwrap();
 
     let moved = ticket.advance(
-        (&mut conn, &reg),
-        (StepEvent::Written, "late"),
+        &mut conn,
+        &reg,
+        StepEvent::Written,
+        "late",
         Who::Session("PRJ-1-plan"),
         102,
     );

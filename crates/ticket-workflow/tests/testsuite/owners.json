@@ -200,7 +200,6 @@
     "prw-tickets -> prw-sessions",
     "prw-tickets -> prw-store",
     "prw-tickets -> prw-types",
-    "prw-tickets -> prw-usage",
     "prw-updates -> prw-core",
     "prw-updates -> prw-errors",
     "prw-updates -> prw-install",

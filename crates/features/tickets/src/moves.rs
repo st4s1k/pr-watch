@@ -329,7 +329,7 @@ impl Moves<'_> {
         why: &str,
         now: i64,
     ) -> Option<String> {
-        let moved = Ticket::of(conn, key).advance((conn, reg), (event, why), Who::Check, now);
+        let moved = Ticket::of(conn, key).advance(conn, reg, event, why, Who::Check, now);
         let Ok(prw_store::door::Moved::Moved { from, to, .. }) = moved else {
             return None;
         };
@@ -509,8 +509,10 @@ impl Moves<'_> {
             );
             if moving && self.owes_one(conn, key) {
                 let moved = Ticket::of(conn, key).advance(
-                    (conn, reg),
-                    (StepEvent::NotNow, "you said not now"),
+                    conn,
+                    reg,
+                    StepEvent::NotNow,
+                    "you said not now",
                     Who::You,
                     clock::now(),
                 );

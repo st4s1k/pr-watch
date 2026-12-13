@@ -9,7 +9,7 @@ use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::auto::{queued, Auto};
-use crate::button::Button;
+use crate::button::{Button, ButtonFlags};
 use crate::card::Card;
 use crate::ended::Ended;
 use crate::family::{self, Family};
@@ -228,7 +228,7 @@ fn line(row: &Value, said: Option<&Value>, kept: &Kept) -> Value {
     let mut drawn = json!({
         "key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
         "tone": tone(row), "points": points(&row["points"]), "priority": shown, "ptone": ptone, "now": now,
-        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.prs, kept.head, kept.nested && row["subtask"] == true, kept.by_itself), "card": card, "menu": MySession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
+        "button": Button { conn: kept.conn, key }.of(kept.state_dir, row, stage_state.as_deref(), kept.prs, ButtonFlags { head: kept.head, nested: kept.nested && row["subtask"] == true, by_itself: kept.by_itself }), "card": card, "menu": MySession::menu(kept.state_dir, kept.conn, row, kept.nested), "jira": said.cloned().unwrap_or(Value::Null), "side": side(row, kept.me, &Others { key: row["parent"]["key"].as_str().unwrap_or(key) }.shown(kept.conn)),
     });
     let waits_for = kept
         .blocker

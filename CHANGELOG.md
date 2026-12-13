@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleaned up the tickets feature
+
+- **Changed** Nothing changes for you. This refactor removes two unused dependencies from `prw-tickets`, splits `TicketWords::run` into smaller functions, and clears four shape strays in `tickets`.
+
 ### Scope hint under the GitHub token link
 
 - **Added** Settings › GitHub and Welcome now show a muted hint under **Create a token**. It tells you that the link

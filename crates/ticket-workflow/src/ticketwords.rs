@@ -139,7 +139,6 @@ impl TicketWords<'_> {
     }
 
     fn repo_move(
-        &self,
         conn: &mut store::Db,
         run: &TicketRun<'_>,
         key: &str,
@@ -248,7 +247,7 @@ impl TicketWords<'_> {
                 args.flag("--link").unwrap_or(""),
                 now,
             ),
-            Ticket::Repo { key, name } => self.repo_move(&mut conn, &run, key, name),
+            Ticket::Repo { key, name } => Self::repo_move(&mut conn, &run, key, name),
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
                 &mut conn,
                 args.flag("--what").unwrap_or(""),

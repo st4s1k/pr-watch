@@ -13,6 +13,13 @@ use crate::reopen::Reopen;
 use crate::ticket::Ticket;
 use crate::who::OnTicket;
 
+#[derive(Clone, Copy, Default)]
+pub struct ButtonFlags {
+    pub head: bool,
+    pub nested: bool,
+    pub by_itself: bool,
+}
+
 pub struct Button<'a> {
     pub conn: &'a Db,
     pub key: &'a str,
@@ -61,16 +68,13 @@ impl Button<'_> {
         json!({"label": "Claim", "act": "unclaim", "primary": false, "title": hover})
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn of(
         &self,
         state_dir: &StateDir,
         row: &Value,
         step: Option<&str>,
         prs: &[Pr],
-        head: bool,
-        nested: bool,
-        by_itself: bool,
+        flags: ButtonFlags,
     ) -> Value {
         let Self { conn, key } = *self;
         if row["mine"] != true || read::done(row) {
@@ -86,17 +90,19 @@ impl Button<'_> {
                 Value::Null
             };
         }
-        if head {
+        if flags.head {
             return Value::Null;
         }
         let startable = row["category"] == read::TODO || row["category"] == read::PROGRESS;
         match step {
             Some("plan") if (Reopen { state_dir, key }).waits(conn) => Self::labeled("Start"),
             Some(_) if self.stopped(state_dir) => Self::labeled("Resume"),
-            Some("plan_ready") if !by_itself => {
+            Some("plan_ready") if !flags.by_itself => {
                 json!({"label": "Build it", "act": "build", "primary": true})
             }
-            None if startable && !nested && self.nobody(!prs.is_empty()) => Self::labeled("Start"),
+            None if startable && !flags.nested && self.nobody(!prs.is_empty()) => {
+                Self::labeled("Start")
+            }
             _ => Value::Null,
         }
     }

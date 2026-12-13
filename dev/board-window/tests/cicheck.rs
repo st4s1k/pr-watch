@@ -339,3 +339,28 @@ fn real_ci_run_status_treats_skipped_gated_job_as_green() {
     server.join().unwrap();
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn ci_check_records_ci_child_span_under_ship() {
+    let w = FakeCi::new(Some("tree123"));
+    *w.runs.borrow_mut() = vec![Some(vec![]), Some(vec!["20".into()])];
+    *w.statuses.borrow_mut() = vec![CiRunStatus::Green];
+    let (out, lines) = crate::common::traced("ci-span", || {
+        let ship = tracing::info_span!(target: "prw_test", "ship", item = "Ci item");
+        ship.in_scope(|| CiCheck::run(&w, "abcdef1234567"))
+    });
+    assert_eq!(
+        out,
+        CiOutcome::Green {
+            tree: "tree123".into()
+        }
+    );
+    let [ci, ship] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!((ci.name.as_str(), ship.name.as_str()), ("ci", "ship"));
+    assert_eq!(ci.parent.as_ref(), Some(&ship.id));
+    assert_eq!(ci.fields["sha"], "abcdef1");
+    assert_eq!(ci.fields["result"], "green");
+    assert_eq!(ci.fields["item"], "Ci item");
+}

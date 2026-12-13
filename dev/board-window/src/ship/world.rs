@@ -1287,6 +1287,7 @@ impl ShipWorld for Real {
         title: &str,
         seen: Option<&str>,
     ) -> SessionEnd {
+        let _wait = tracing::info_span!("wait", "for" = "fix", sha = short(sha), retry).entered();
         let dir = Process::temp_dir("pr-watch-fix");
         let (end, over) = (dir.join("end.json"), dir.join("over"));
         let mut part = self.own_part(&["session", "fix"]);

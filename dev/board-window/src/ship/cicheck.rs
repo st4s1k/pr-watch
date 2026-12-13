@@ -42,6 +42,18 @@ impl CiCheck {
     }
 
     pub fn run(w: &dyn CiWorld, sha: &str) -> CiOutcome {
+        let span = tracing::info_span!("ci", sha = short(sha), result = tracing::field::Empty,);
+        let outcome = span.in_scope(|| Self::run_checked(w, sha));
+        let result = match &outcome {
+            CiOutcome::Green { .. } => "green",
+            CiOutcome::Red { .. } => "red",
+            CiOutcome::Unavailable(_) => "unavailable",
+        };
+        span.record("result", result);
+        outcome
+    }
+
+    fn run_checked(w: &dyn CiWorld, sha: &str) -> CiOutcome {
         let Some(tree) = w.tree_of(sha).filter(|t| !t.is_empty()) else {
             return CiOutcome::Unavailable("commit tree not found".to_string());
         };

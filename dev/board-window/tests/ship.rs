@@ -2060,6 +2060,31 @@ fn a_ship_writes_its_span_with_its_result() {
     );
 }
 
+#[test]
+fn fix_session_records_wait_fix_child_span_under_ship() {
+    let dir = temp("wait-fix-span");
+    let fake_prw_dev = dir.join("board-window/target/release/prw-dev");
+    fs::create_dir_all(fake_prw_dev.parent().unwrap()).unwrap();
+    program(
+        &fake_prw_dev,
+        "#!/bin/sh\nprintf '{\"ok\":true}' > \"$5\"\n",
+    );
+    let world = Real::at(&dir, "app");
+    let (_, lines) = traced("wait-fix-span", || {
+        let ship = tracing::info_span!(target: "prw_test", "ship", item = TITLE);
+        ship.in_scope(|| world.fix_session("fix it", true, SHA, TITLE, None))
+    });
+    let [wait, ship] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!((wait.name.as_str(), ship.name.as_str()), ("wait", "ship"));
+    assert_eq!(wait.parent.as_ref(), Some(&ship.id));
+    assert_eq!(wait.fields["for"], "fix");
+    assert_eq!(wait.fields["sha"], "abc1234");
+    assert_eq!(wait.fields["retry"], true);
+    assert_eq!(wait.fields["item"], TITLE);
+}
+
 fn cloud_built(file: &str) -> Kit {
     let mut w = changed(&[(file, "fn main() {}\n")]);
     w.cloud_checked = vec![SHA.into()];

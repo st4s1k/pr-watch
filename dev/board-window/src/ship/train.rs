@@ -117,6 +117,7 @@ impl MergeTrain {
     pub fn join(w: &dyn TrainWorld, car: &TrainCar) -> TrainResult {
         w.enqueue(car);
         let mut waited = false;
+        let mut waiting: Option<tracing::span::EnteredSpan> = None;
         loop {
             if let Some(result) = w.read_result(&car.id) {
                 return result;
@@ -125,6 +126,7 @@ impl MergeTrain {
                 return TrainResult::Stopping;
             }
             if w.try_lead() {
+                drop(waiting.take());
                 let _guard = LeadGuard(w);
                 if let Some(result) = Self::lead_until(w, car) {
                     return result;
@@ -137,6 +139,10 @@ impl MergeTrain {
                 if !waited {
                     w.say(&format!("  {} waits for the merge train", short(&car.sha)));
                     waited = true;
+                }
+                if waiting.is_none() {
+                    waiting =
+                        Some(tracing::info_span!("wait", "for" = "train", what = "lead").entered());
                 }
                 w.sleep(POLL_SECS);
             }
@@ -166,15 +172,22 @@ impl MergeTrain {
                 batch.push(car.clone());
             }
             let coalesce = w.coalesce_secs();
+            let mut coalescing: Option<tracing::span::EnteredSpan> = None;
             while batch.len() < MAX_CARS && !w.stopped() {
                 let first_at = batch.first().map_or(car.queued_at, |c| c.queued_at);
                 let elapsed = u64::try_from(w.now().saturating_sub(first_at)).unwrap_or(0);
                 if elapsed >= coalesce {
                     break;
                 }
+                if coalescing.is_none() {
+                    coalescing = Some(
+                        tracing::info_span!("wait", "for" = "train", what = "coalesce").entered(),
+                    );
+                }
                 w.sleep(POLL_SECS.min(coalesce - elapsed));
                 batch.extend(w.dequeue_batch(MAX_CARS - batch.len()));
             }
+            drop(coalescing);
             Self::process_batch(w, batch);
         }
     }

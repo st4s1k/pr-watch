@@ -637,3 +637,58 @@ fn join_logs_train_wait_once_when_lead_is_held() {
         ["  sha1234 waits for the merge train"]
     );
 }
+
+#[test]
+fn merge_train_records_wait_train_child_spans_under_ship() {
+    let follower = FakeTrain::new(1_000);
+    follower.lead_taken.set(true);
+    follower.sleep_results.borrow_mut().extend([
+        None,
+        Some((
+            "c1".to_string(),
+            TrainResult::Shipped {
+                sha: "pushed999".to_string(),
+            },
+        )),
+    ]);
+    let (res, lines) = crate::common::traced("train-lead-span", || {
+        let ship = tracing::info_span!(target: "prw_test", "ship", item = "Train item");
+        ship.in_scope(|| {
+            MergeTrain::join(&follower, &car("c1", "bugs", "bugs", "sha1234567", 1_000))
+        })
+    });
+    assert_eq!(
+        res,
+        TrainResult::Shipped {
+            sha: "pushed999".to_string()
+        }
+    );
+    let [wait, ship] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!((wait.name.as_str(), ship.name.as_str()), ("wait", "ship"));
+    assert_eq!(wait.parent.as_ref(), Some(&ship.id));
+    assert_eq!(wait.fields["for"], "train");
+    assert_eq!(wait.fields["what"], "lead");
+    assert_eq!(wait.fields["item"], "Train item");
+
+    let leader = FakeTrain::new(1_000);
+    let (res, lines) = crate::common::traced("train-coalesce-span", || {
+        let ship = tracing::info_span!(target: "prw_test", "ship", item = "Coalesce item");
+        ship.in_scope(|| MergeTrain::join(&leader, &car("c2", "bugs", "bugs", "sha7654321", 1_000)))
+    });
+    assert_eq!(
+        res,
+        TrainResult::Shipped {
+            sha: "pushed999".to_string()
+        }
+    );
+    let [wait, ship] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!((wait.name.as_str(), ship.name.as_str()), ("wait", "ship"));
+    assert_eq!(wait.parent.as_ref(), Some(&ship.id));
+    assert_eq!(wait.fields["for"], "train");
+    assert_eq!(wait.fields["what"], "coalesce");
+    assert_eq!(wait.fields["item"], "Coalesce item");
+}

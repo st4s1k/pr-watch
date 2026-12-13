@@ -1,9 +1,16 @@
+use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::ship::cargo::Cargo;
 use prw_dev::ship::cicheck::{
-    CiCheck, CiOutcome, CiRunStatus, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS,
+    CiCheck, CiOutcome, CiRunStatus, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS, TRAIN_BRANCH,
 };
+use prw_dev::ship::ciworld::RealCi;
+use prw_dev::ship::world::Real;
 use std::cell::{Cell, RefCell};
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
+use std::thread;
 
 struct FakeCi {
     tree: Option<String>,
@@ -13,7 +20,6 @@ struct FakeCi {
     stopped: bool,
     now: Cell<u64>,
     pushed: RefCell<Vec<(String, String)>>,
-    deleted: RefCell<Vec<String>>,
     recorded: RefCell<Vec<(String, String)>>,
     said: RefCell<Vec<String>>,
     slept: RefCell<Vec<u64>>,
@@ -29,7 +35,6 @@ impl FakeCi {
             stopped: false,
             now: Cell::new(1_000),
             pushed: RefCell::new(vec![]),
-            deleted: RefCell::new(vec![]),
             recorded: RefCell::new(vec![]),
             said: RefCell::new(vec![]),
             slept: RefCell::new(vec![]),
@@ -46,9 +51,6 @@ impl CiWorld for FakeCi {
             .borrow_mut()
             .push((sha.to_string(), branch.to_string()));
         self.push_ok
-    }
-    fn delete_ref(&self, branch: &str) {
-        self.deleted.borrow_mut().push(branch.to_string());
     }
     fn list_runs(&self, _sha: &str) -> Option<Vec<String>> {
         let mut runs = self.runs.borrow_mut();
@@ -88,7 +90,7 @@ impl CiWorld for FakeCi {
 }
 
 #[test]
-fn ci_check_pushes_polls_records_checked_and_deletes_ref() {
+fn ci_check_pushes_to_train_branch_polls_records_checked_and_keeps_ref() {
     let w = FakeCi::new(Some("tree123"));
     *w.runs.borrow_mut() = vec![
         Some(vec!["10".into()]),
@@ -105,9 +107,9 @@ fn ci_check_pushes_polls_records_checked_and_deletes_ref() {
     );
     assert_eq!(
         w.pushed.borrow().as_slice(),
-        [("abcdef1234567".into(), "ci/check/abcdef1".into())]
+        [("abcdef1234567".into(), TRAIN_BRANCH.into())]
     );
-    assert_eq!(w.deleted.borrow().as_slice(), ["ci/check/abcdef1"]);
+    assert_eq!(TRAIN_BRANCH, "ci/check/train");
     assert_eq!(
         w.recorded.borrow().as_slice(),
         [("abcdef1234567".into(), "tree123".into())]
@@ -130,7 +132,10 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
             log: "/t/ci.log".into(),
         }
     );
-    assert_eq!(red.deleted.borrow().as_slice(), ["ci/check/1122334"]);
+    assert_eq!(
+        red.pushed.borrow().as_slice(),
+        [("1122334455".into(), TRAIN_BRANCH.into())]
+    );
     assert!(red.recorded.borrow().is_empty());
 
     let push_fail = FakeCi {
@@ -142,7 +147,6 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
         CiCheck::run(&push_fail, "aaabbbccc"),
         CiOutcome::Unavailable(_)
     ));
-    assert!(push_fail.deleted.borrow().is_empty());
 
     let timeout = FakeCi::new(Some("tree2"));
     *timeout.runs.borrow_mut() = vec![Some(vec![])];
@@ -151,7 +155,6 @@ fn ci_check_surfaces_red_failures_and_falls_back_on_unavailable() {
         CiOutcome::Unavailable(_)
     ));
     assert!(timeout.now.get() >= 1_000 + FIND_SECS);
-    assert_eq!(timeout.deleted.borrow().as_slice(), ["ci/check/deadbee"]);
 }
 
 #[test]
@@ -208,4 +211,131 @@ fn workflows_use_public_github_runners_and_parallel_board_job() {
         linux.contains("\n  board:\n"),
         "linux-check.yml must run board checks in a separate parallel job"
     );
+    assert!(
+        linux.contains("branches: [\"ci/check/**\"]") && !linux.contains("- main"),
+        "linux-check.yml must trigger only on ci/check/**"
+    );
+    assert!(
+        linux.contains(
+            "key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}"
+        ),
+        "linux-check.yml must use rolling cargo cache key"
+    );
+    assert!(
+        linux.contains(
+            "${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-"
+        ),
+        "linux-check.yml must restore from rolling cargo cache prefix"
+    );
+    assert!(
+        linux.contains(
+            "key: ${{ runner.os }}-board-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'dev/board-window/Cargo.toml') }}-${{ github.run_id }}"
+        ),
+        "linux-check.yml must use rolling board cache key"
+    );
+    assert!(
+        linux.contains("git diff --name-only origin/main...HEAD"),
+        "linux-check.yml must gate jobs by changed files against origin/main"
+    );
+}
+
+#[test]
+fn real_ci_run_status_fails_fast_and_cancels_running_sibling_job() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let base = format!("http://{addr}");
+    let seen = Arc::new(Mutex::new(Vec::<String>::new()));
+    let seen_srv = Arc::clone(&seen);
+    let jobs_path = format!("GET /repos/{COPY}/actions/runs/42/jobs?per_page=100 ");
+    let logs_path = format!("GET /repos/{COPY}/actions/jobs/9001/logs ");
+    let cancel_path = format!("POST /repos/{COPY}/actions/runs/42/cancel ");
+    let cancel_srv = cancel_path.clone();
+
+    let server = thread::spawn(move || {
+        for _ in 0..3 {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap();
+            let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+            let first = req.lines().next().unwrap_or("").to_string();
+            seen_srv.lock().unwrap().push(first.clone());
+            let response = if first.starts_with(&jobs_path) {
+                let body = r#"{"jobs":[{"id":9001,"status":"completed","conclusion":"failure","steps":[]},{"id":9002,"status":"in_progress","conclusion":null,"steps":[]}]}"#;
+                format!(
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                )
+            } else if first.starts_with(&logs_path) {
+                let body = "FAIL [ 0.01s] prw::a b::c\n";
+                format!(
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                )
+            } else if first.starts_with(&cancel_srv) {
+                "HTTP/1.1 202 Accepted\r\nConnection: close\r\nContent-Length: 2\r\n\r\n{}"
+                    .to_string()
+            } else {
+                panic!("unexpected request: {first}");
+            };
+            stream.write_all(response.as_bytes()).unwrap();
+        }
+    });
+
+    let tmp = std::env::temp_dir().join(format!("prw-ci-failfast-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join("dev")).unwrap();
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    std::env::set_var("PR_WATCH_DEV_HOME", tmp.join("home"));
+
+    let world = Real::at(&tmp.join("dev"), "");
+    let status = RealCi::from(&world, "abcdef1234567").run_status("42");
+
+    match status {
+        CiRunStatus::Red { bad, .. } => assert_eq!(bad, vec!["prw::a b::c".to_string()]),
+        other => panic!("expected Red, got {other:?}"),
+    }
+    server.join().unwrap();
+    let reqs = seen.lock().unwrap().clone();
+    assert!(
+        reqs.iter().any(|r| r.starts_with(&cancel_path)),
+        "expected cancel request, got {reqs:?}"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
+#[test]
+fn real_ci_run_status_treats_skipped_gated_job_as_green() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let base = format!("http://{addr}");
+    let jobs_path = format!("GET /repos/{COPY}/actions/runs/77/jobs?per_page=100 ");
+
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        let mut buf = [0u8; 4096];
+        let n = stream.read(&mut buf).unwrap();
+        let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+        let first = req.lines().next().unwrap_or("");
+        assert!(first.starts_with(&jobs_path), "unexpected request: {first}");
+        let body = r#"{"jobs":[{"id":1,"status":"completed","conclusion":"success"},{"id":2,"status":"completed","conclusion":"success"},{"id":3,"status":"completed","conclusion":"skipped"}]}"#;
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+            body.len()
+        );
+        stream.write_all(response.as_bytes()).unwrap();
+    });
+
+    let tmp = std::env::temp_dir().join(format!("prw-ci-skipped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    std::fs::create_dir_all(tmp.join("dev")).unwrap();
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    std::env::set_var("PR_WATCH_DEV_HOME", tmp.join("home"));
+
+    let world = Real::at(&tmp.join("dev"), "");
+    let status = RealCi::from(&world, "abcdef1234567").run_status("77");
+    assert_eq!(status, CiRunStatus::Green);
+    server.join().unwrap();
+    let _ = std::fs::remove_dir_all(&tmp);
 }

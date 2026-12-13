@@ -71,10 +71,12 @@ login):
   refuses a session's own `docker run`. This check takes no Mac cargo slot (`board-window/src/cmds/linuxtest.rs`).
 
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
-  pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, `Shipping` and
-  `ToolsLand` push ready commits to `ci/check/<sha7>`. GitHub runs `Cargo::cloud_steps()` on `ubuntu-latest`. When it
-  passes, git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots
-  across all lanes. When GitHub or Actions is unavailable, checks fall back to this Mac.
+  pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, the merge train,
+  `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. They keep that branch so every run shares a warm
+  rolling cargo cache. `linux-check.yml` gates the `linux` and `board` jobs by files changed against `origin/main`.
+  When any job fails, `RealCi` returns red at once and cancels the remaining workflow run. When all required jobs pass,
+  git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots. When GitHub
+  or Actions is unavailable, checks fall back to this Mac.
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (long and complex functions, the shape guard's strays,

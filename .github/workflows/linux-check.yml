@@ -11,8 +11,54 @@ env:
   CARGO_BUILD_JOBS: "4"
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      linux: ${{ steps.filter.outputs.linux }}
+      board: ${{ steps.filter.outputs.board }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        run: |
+          git fetch --no-tags origin main || true
+          FILES=$(git diff --name-only origin/main...HEAD 2>/dev/null || true)
+          if [ -z "$FILES" ]; then
+            echo "linux=true" >> "$GITHUB_OUTPUT"
+            echo "board=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          LINUX=false
+          BOARD=false
+          while IFS= read -r f; do
+            case "$f" in
+              dev/board-window/*)
+                BOARD=true
+                ;;
+              crates/ui/*|crates/core/*|crates/types/*|crates/store/*|crates/adapters/*|crates/features/chat/*|crates/features/sessions/*|crates/features/errors/*|crates/features/updates/*|Cargo.toml|Cargo.lock|.github/workflows/linux-check.yml)
+                LINUX=true
+                BOARD=true
+                ;;
+              crates/*|rust/*)
+                LINUX=true
+                ;;
+            esac
+          done <<< "$FILES"
+          if [ "$LINUX" = "false" ] && [ "$BOARD" = "false" ]; then
+            LINUX=true
+            BOARD=true
+          fi
+          echo "linux=$LINUX" >> "$GITHUB_OUTPUT"
+          echo "board=$BOARD" >> "$GITHUB_OUTPUT"
+
   linux:
     name: linux
+    needs: changes
+    if: needs.changes.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -47,8 +93,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
+            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
             ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - name: Format
@@ -74,6 +121,8 @@ jobs:
 
   board:
     name: board
+    needs: changes
+    if: needs.changes.outputs.board == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -108,8 +157,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             dev/board-window/target
-          key: ${{ runner.os }}-board-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'dev/board-window/Cargo.toml') }}
+          key: ${{ runner.os }}-board-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'dev/board-window/Cargo.toml') }}-${{ github.run_id }}
           restore-keys: |
+            ${{ runner.os }}-board-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock', 'dev/board-window/Cargo.toml') }}-
             ${{ runner.os }}-board-cargo-${{ env.RUST_VERSION }}-
 
       - name: Board format

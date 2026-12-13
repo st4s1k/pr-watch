@@ -9,6 +9,7 @@ use crate::cmds::systemsrun::{self, Step, COPY};
 use crate::control::start::STOPPED;
 use crate::control::stop::StopAll;
 use crate::github::Github;
+use reqwest::Method;
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
@@ -98,6 +99,16 @@ impl<'a> RealCi<'a> {
         }
         (bad, self.log.display().to_string())
     }
+
+    fn cancel_run(&self, run_id: &str) {
+        let _ = self.github.write(
+            HOST,
+            Method::POST,
+            &format!("repos/{COPY}/actions/runs/{run_id}/cancel"),
+            None,
+            Duration::from_secs(API_WAIT_SECS),
+        );
+    }
 }
 
 impl CiWorld for RealCi<'_> {
@@ -112,13 +123,6 @@ impl CiWorld for RealCi<'_> {
         let mut args: Vec<&str> = cred.iter().map(String::as_str).collect();
         args.extend_from_slice(&["push", "-q", "origin", &target, "--force"]);
         self.real.quiet(&args)
-    }
-
-    fn delete_ref(&self, branch: &str) {
-        let cred = Github::git_credential_args(&self.real.q.tools);
-        let mut args: Vec<&str> = cred.iter().map(String::as_str).collect();
-        args.extend_from_slice(&["push", "-q", "origin", "--delete", branch]);
-        self.real.quiet(&args);
     }
 
     fn list_runs(&self, sha: &str) -> Option<Vec<String>> {
@@ -162,14 +166,27 @@ impl CiWorld for RealCi<'_> {
         let Some(jobs) = json["jobs"].as_array() else {
             return CiRunStatus::Running;
         };
-        if jobs.is_empty() || jobs.iter().any(|j| j["status"] != "completed") {
+        if jobs.is_empty() {
             return CiRunStatus::Running;
         }
-        if let Some(failed) = jobs.iter().find(|j| j["conclusion"] == "failure") {
+        if let Some(failed) = jobs
+            .iter()
+            .find(|j| j["status"] == "completed" && j["conclusion"] == "failure")
+        {
             let (bad, log) = self.failed_details(failed);
+            if jobs.iter().any(|j| j["status"] != "completed") {
+                self.cancel_run(run_id);
+            }
             return CiRunStatus::Red { bad, log };
         }
-        if jobs.iter().all(|j| j["conclusion"] == "success") {
+        if jobs.iter().any(|j| j["status"] != "completed") {
+            return CiRunStatus::Running;
+        }
+        if jobs.iter().any(|j| j["conclusion"] == "success")
+            && jobs
+                .iter()
+                .all(|j| matches!(j["conclusion"].as_str(), Some("success" | "skipped")))
+        {
             CiRunStatus::Green
         } else {
             CiRunStatus::Other("linux-check did not succeed".to_string())

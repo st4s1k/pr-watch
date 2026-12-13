@@ -1,6 +1,7 @@
 use super::short;
 
 pub const WORKFLOW: &str = "linux-check.yml";
+pub const TRAIN_BRANCH: &str = "ci/check/train";
 pub const FIND_SECS: u64 = 120;
 pub const WAIT_SECS: u64 = 35 * 60;
 pub const POLL_SECS: u64 = 15;
@@ -24,7 +25,6 @@ pub enum CiRunStatus {
 pub trait CiWorld {
     fn tree_of(&self, sha: &str) -> Option<String>;
     fn push_ref(&self, sha: &str, branch: &str) -> bool;
-    fn delete_ref(&self, branch: &str);
     fn list_runs(&self, sha: &str) -> Option<Vec<String>>;
     fn run_status(&self, run_id: &str) -> CiRunStatus;
     fn record_checked(&self, sha: &str, tree: &str) -> bool;
@@ -37,10 +37,6 @@ pub trait CiWorld {
 pub struct CiCheck;
 
 impl CiCheck {
-    pub fn branch_of(sha: &str) -> String {
-        format!("ci/check/{}", short(sha))
-    }
-
     pub fn checked_ref_of(sha: &str) -> String {
         format!("refs/ci-checked/{}", short(sha))
     }
@@ -52,14 +48,14 @@ impl CiCheck {
         let Some(old) = w.list_runs(sha) else {
             return CiOutcome::Unavailable("github actions unreachable".to_string());
         };
-        let branch = Self::branch_of(sha);
-        w.say(&format!("  {} pushes to Linux CI ({branch})", short(sha)));
-        if !w.push_ref(sha, &branch) {
-            return CiOutcome::Unavailable(format!("could not push {branch}"));
+        w.say(&format!(
+            "  {} pushes to Linux CI ({TRAIN_BRANCH})",
+            short(sha)
+        ));
+        if !w.push_ref(sha, TRAIN_BRANCH) {
+            return CiOutcome::Unavailable(format!("could not push {TRAIN_BRANCH}"));
         }
-        let outcome = Self::watch(w, sha, &tree, &old);
-        w.delete_ref(&branch);
-        outcome
+        Self::watch(w, sha, &tree, &old)
     }
 
     fn watch(w: &dyn CiWorld, sha: &str, tree: &str, old: &[String]) -> CiOutcome {

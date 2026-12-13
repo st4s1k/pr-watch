@@ -348,13 +348,17 @@ fn set_setting_by_size_changes_only_the_table_of_its_source() {
         cell("gemini-3.8-flash", "medium")
     );
     let claude = json!({"S": cell("sonnet", "medium"), "M": cell("opus", "medium"), "L": cell("opus", "high"), "XL": cell("fable", "high")});
-    for word in [
-        "subscription",
-        "api",
-        "antigravity-claude-subscription",
-        "antigravity-claude-api",
-    ] {
+    for word in ["subscription", "api"] {
         assert_eq!(file["bySize"][word]["plan"], claude, "{word}");
+    }
+    let agy_claude = json!({
+        "S": cell("claude-sonnet-5-5", "medium"),
+        "M": cell("claude-opus-5-5", "medium"),
+        "L": cell("claude-opus-5-5", "high"),
+        "XL": cell("claude-opus-5-5", "high")
+    });
+    for word in ["antigravity-claude-subscription", "antigravity-claude-api"] {
+        assert_eq!(file["bySize"][word]["plan"], agy_claude, "{word}");
     }
     assert_eq!(
         file["bySize"]["antigravity-gemini-api"]["plan"],

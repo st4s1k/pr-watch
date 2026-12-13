@@ -123,8 +123,8 @@ pub const BY_SIZE_REVIEW: [SizeRow; 3] = [
 const LANE_DEFAULTS: [(&str, [&str; 4]); 5] = [
     ("app", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
     ("bugs", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
-    ("tests", ["sonnet", "medium", "sonnet", BY_SIZE]),
-    ("tools", [BY_SIZE, BY_SIZE, "sonnet", BY_SIZE]),
+    ("tests", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
+    ("tools", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
     ("refactor", [BY_SIZE, BY_SIZE, BY_SIZE, BY_SIZE]),
 ];
 const FILE: &str = "state/sessions.json";
@@ -213,6 +213,21 @@ pub struct SourceCell {
 
 pub type SourceCells = Vec<SourceCell>;
 
+pub fn agy_claude_model(alias: &str) -> &str {
+    match alias {
+        "sonnet" => "claude-sonnet-5-5",
+        "opus" | "fable" => "claude-opus-5-5",
+        other => other,
+    }
+}
+
+pub fn agy_claude_effort(effort: &str) -> &str {
+    match effort {
+        "default" | "max" => "high",
+        other => other,
+    }
+}
+
 pub fn source_defaults(word: &str, stage: &str) -> SourceCells {
     let own = |rows: &SizeDefaults| -> SourceCells {
         rows.iter()
@@ -224,6 +239,14 @@ pub fn source_defaults(word: &str, stage: &str) -> SourceCells {
             .collect()
     };
     match Step::parse(word) {
+        Some(Step::Agy(Pool::Claude, _)) => by_size_defaults(stage)
+            .iter()
+            .map(|row| SourceCell {
+                size: row.size,
+                model: agy_claude_model(row.model).to_string(),
+                effort: agy_claude_effort(row.effort).to_string(),
+            })
+            .collect(),
         Some(Step::Agy(Pool::Gemini, Way::Subscription)) => own(match stage {
             "plan" => &GEMINI_SUBSCRIPTION_PLAN,
             "build" => &GEMINI_SUBSCRIPTION_BUILD,
@@ -919,6 +942,11 @@ pub(crate) fn job(all: &Map<String, Value>, key: &str) -> JobSet {
             let word = step.word();
             let (def_m, def_e) = if is_gemini(word) {
                 sizes.cell(word, stage_name, "M")
+            } else if matches!(step, Step::Agy(Pool::Claude, _)) {
+                (
+                    agy_claude_model(claude_model).to_string(),
+                    agy_claude_effort(claude_effort).to_string(),
+                )
             } else {
                 (claude_model.to_string(), claude_effort.to_string())
             };
@@ -1215,7 +1243,7 @@ impl Settings {
             has_fallback,
             model,
             effort,
-            cloud: matches!(lane.runs_on, Ok(RunsWhere::Cloud)),
+            cloud: step == Step::Subscription && matches!(lane.runs_on, Ok(RunsWhere::Cloud)),
         })
     }
 

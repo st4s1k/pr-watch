@@ -364,7 +364,7 @@ fn the_gemini_api_table_is_the_claude_table_through_the_equal_levels() {
             ("XL", "gemini-4-neon", "medium"),
         ])
     );
-    for step in [Step::Subscription, Step::Api, CLAUDE_SUB, CLAUDE_API] {
+    for step in [Step::Subscription, Step::Api] {
         assert_eq!(
             sorted(cells(&s, step.word(), "build")),
             rows(&[
@@ -372,6 +372,19 @@ fn the_gemini_api_table_is_the_claude_table_through_the_equal_levels() {
                 ("M", "sonnet", "medium"),
                 ("L", "sonnet", "high"),
                 ("XL", "opus", "high"),
+            ]),
+            "{}",
+            step.word()
+        );
+    }
+    for step in [CLAUDE_SUB, CLAUDE_API] {
+        assert_eq!(
+            sorted(cells(&s, step.word(), "build")),
+            rows(&[
+                ("S", "claude-sonnet-5-5", "low"),
+                ("M", "claude-sonnet-5-5", "medium"),
+                ("L", "claude-sonnet-5-5", "high"),
+                ("XL", "claude-opus-5-5", "high"),
             ]),
             "{}",
             step.word()
@@ -793,13 +806,16 @@ fn an_old_by_size_without_models_takes_the_default_models() {
 fn runners_without_a_file_take_their_defaults() {
     let t = Tools::new("set-lane-defaults");
     let s = read_in(&t);
-    let tests = &s.lanes["testfix"].plan;
-    assert_eq!(
-        (tests.model.as_deref(), tests.effort.as_deref()),
-        (Ok("sonnet"), Ok("medium"))
-    );
-    assert_eq!(s.lanes["tools"].build.model.as_deref(), Ok("sonnet"));
-    assert_eq!(s.lanes[""].plan.model.as_deref(), Ok("by-size"));
+    for key in ["", "bugs", "testfix", "tools", "refactor"] {
+        let lane = &s.lanes[key];
+        for stage in [&lane.plan, &lane.build] {
+            assert_eq!(
+                (stage.model.as_deref(), stage.effort.as_deref()),
+                (Ok("by-size"), Ok("by-size")),
+                "{key}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -867,4 +883,70 @@ fn held_pools_are_read_while_they_last() {
         .to_string(),
     );
     assert_eq!(read_in(&t).held.pools, vec![CLAUDE_SUB]);
+}
+
+#[test]
+fn tests_and_tools_default_to_by_size() {
+    let s = Settings::default();
+    for key in ["testfix", "tools"] {
+        let lane = &s.lanes[key];
+        assert_eq!(lane.plan.model.as_deref(), Ok("by-size"));
+        assert_eq!(lane.plan.effort.as_deref(), Ok("by-size"));
+        assert_eq!(lane.build.model.as_deref(), Ok("by-size"));
+        assert_eq!(lane.build.effort.as_deref(), Ok("by-size"));
+    }
+}
+
+#[test]
+fn agy_claude_by_size_and_job_defaults_use_catalog_ids() {
+    let s = Settings::default();
+    assert_eq!(
+        s.by_size.cell(CLAUDE_SUB.word(), "plan", "XL"),
+        ("claude-opus-5-5".into(), "high".into())
+    );
+    assert_eq!(
+        s.by_size.cell(CLAUDE_SUB.word(), "review", "M"),
+        ("claude-opus-5-5".into(), "medium".into())
+    );
+    assert_eq!(
+        s.jobs["groom"].cell(CLAUDE_SUB.word()),
+        ("claude-opus-5-5".into(), "high".into())
+    );
+    assert_eq!(
+        s.jobs["queue-add"].cell(CLAUDE_SUB.word()),
+        ("claude-sonnet-5-5".into(), "low".into())
+    );
+}
+
+#[test]
+fn set_setting_refuses_claude_only_on_antigravity_and_unlisted_agy_effort() {
+    use prw_dev::cmds::setsetting::SetSetting;
+    let t = Tools::new("set-refuse-agy");
+    put(
+        &t,
+        &json!({
+            "tools": {"source": "antigravity"},
+            "bugs": {"source": "api"}
+        }),
+    );
+    let args = |list: &[&str]| {
+        list.iter()
+            .map(std::string::ToString::to_string)
+            .collect::<Vec<_>>()
+    };
+    assert!(SetSetting::run(t.path(), &args(&["tools", "workflows", "true"]), false).is_err());
+    assert!(SetSetting::run(t.path(), &args(&["tools", "runs_on", "cloud"]), false).is_err());
+    assert!(SetSetting::run(t.path(), &args(&["bugs", "runs_on", "cloud"]), false).is_err());
+    assert!(SetSetting::run(
+        t.path(),
+        &args(&["by-size", GEMINI_SUB.word(), "build", "XL", "effort", "max"]),
+        false
+    )
+    .is_err());
+    assert!(SetSetting::run(
+        t.path(),
+        &args(&["groom", CLAUDE_SUB.word(), "effort", "max"]),
+        false
+    )
+    .is_err());
 }

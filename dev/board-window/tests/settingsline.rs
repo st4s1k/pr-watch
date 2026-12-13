@@ -672,7 +672,7 @@ fn a_table_word_picks_the_table_of_its_source() {
     );
     assert_eq!(
         line(&["--table", CLAUDE_API.word()]),
-        "sonnet medium off",
+        "claude-sonnet-5-5 medium off",
         "a source with no saved cell takes its defaults"
     );
     assert_eq!(line(&["--table", "banana"]), "sonnet medium off");

@@ -1,8 +1,11 @@
 use crate::controls::{sized, widest_face, Controls};
 use crate::read::settings as settings_of;
-use crate::reader::settings::{job, JobSet, Settings, Stage, JOBS, JOB_EFFORTS, JOB_SETTINGS};
-use crate::reader::sources::Step;
+use crate::reader::settings::{
+    job, JobSet, Settings, Source, Stage, JOBS, JOB_EFFORTS, JOB_SETTINGS,
+};
+use crate::reader::sources::{Pool, Step, Way};
 use crate::run::cmd;
+use crate::session::chain::Chain;
 use crate::settings::{
     effort, head_name, model, model_key, picked_source, red_pick, row_name, source_models,
     source_pick, text_width,
@@ -76,21 +79,22 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                     .body(|mut body| {
                         for (key, name_of, _) in JOB_SETTINGS {
                             let has_source = JOBS.iter().any(|(k, ..)| *k == key);
-                            body.row(CONTROL_HIGH, |mut row| {
-                                row.col(|ui| {
+                            let row = row_step(&set, key, step);
+                            body.row(CONTROL_HIGH, |mut row_ui| {
+                                row_ui.col(|ui| {
                                     ui.label(row_name(ui, name_of));
                                 });
-                                row.col(|ui| {
+                                row_ui.col(|ui| {
                                     sized(ui, faces[0], |ui| {
-                                        job_pick(ui, b, &set, step, key, "model");
+                                        job_pick(ui, b, &set, row, key, "model");
                                     });
                                 });
-                                row.col(|ui| {
+                                row_ui.col(|ui| {
                                     sized(ui, faces[1], |ui| {
-                                        job_pick(ui, b, &set, step, key, "effort");
+                                        job_pick(ui, b, &set, row, key, "effort");
                                     });
                                 });
-                                row.col(|ui| {
+                                row_ui.col(|ui| {
                                     if has_source {
                                         sized(ui, faces[2], |ui| Sources::pick(ui, b, &set, key));
                                     } else {
@@ -100,7 +104,7 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
                                         );
                                     }
                                 });
-                                row.col(|ui| match key {
+                                row_ui.col(|ui| match key {
                                     "docsweep" => {
                                         drop(ui.label(
                                             RichText::new("after each release").color(t.faint),
@@ -139,6 +143,28 @@ fn job_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, JobSet> {
         || std::borrow::Cow::Owned(job(&serde_json::Map::new(), key)),
         std::borrow::Cow::Borrowed,
     )
+}
+
+pub fn row_step(s: &Settings, key: &str, picked: Step) -> Step {
+    match job_of(s, key).source {
+        Ok(Source::Subscription) => Step::Subscription,
+        Ok(Source::Api) => Step::Api,
+        Ok(Source::Antigravity) => {
+            if matches!(picked, Step::Agy(..)) {
+                picked
+            } else {
+                let first = s
+                    .first_step(key, Chain::stage(key), "M", jiff::Timestamp::now())
+                    .0;
+                if matches!(first, Step::Agy(..)) {
+                    first
+                } else {
+                    Step::Agy(Pool::Claude, Way::Subscription)
+                }
+            }
+        }
+        Ok(Source::Order) | Err(_) => picked,
+    }
 }
 
 fn cell_of(s: &Settings, key: &str, step: Step) -> Stage {
@@ -207,7 +233,11 @@ pub fn effort_face(s: &Settings, key: &str, step: Step) -> Face {
         .ok()
         .filter(|_| matches!(step, Step::Agy(..)));
     let Some(efforts) = model.and_then(|m| s.agy.efforts_of(m)) else {
-        let options = JOB_EFFORTS.map(String::from).to_vec();
+        let options = if matches!(step, Step::Agy(..)) {
+            ["low", "medium", "high"].map(String::from).to_vec()
+        } else {
+            JOB_EFFORTS.map(String::from).to_vec()
+        };
         return match &cell.effort {
             Ok(e) => Face::Pick {
                 shown: effort(e),

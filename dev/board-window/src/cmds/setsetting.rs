@@ -38,6 +38,13 @@ by-size <api|antigravity-claude-subscription|antigravity-gemini-subscription|sub
 
 pub struct SetSetting;
 
+fn agy_effort_allowed(cat: &agy::AgyCatalog, model: &str, effort: &str) -> bool {
+    match cat.efforts_of(model) {
+        Some(list) => list.iter().any(|e| e == effort),
+        None => ["low", "medium", "high", "xhigh"].contains(&effort),
+    }
+}
+
 impl SetSetting {
     fn wrong() -> Error {
         Error::Usage(USAGE.to_string())
@@ -215,18 +222,27 @@ impl SetSetting {
         {
             return Err(Self::wrong());
         }
-        if part == "model" && matches!(step, Step::Agy(..)) {
+        if matches!(step, Step::Agy(..)) {
             let state = DevHome::of(tools).join("state");
             let cat = agy::cached(
                 std::fs::read_to_string(state.join(agy::FILE))
                     .ok()
                     .as_deref(),
             );
-            if !Chain::offers(&step, value, &cat) {
+            if part == "model" && !Chain::offers(&step, value, &cat) {
                 return Err(Error::Refused(format!(
                     "by size {word} {stage} {size} model \"{value}\": {} does not list this model",
                     step.label()
                 )));
+            }
+            if part == "effort" {
+                let all = object(&state.join("sessions.json"));
+                let model = by_size(&all).cell(word, stage, size).0;
+                if !agy_effort_allowed(&cat, &model, value) {
+                    return Err(Error::Refused(format!(
+                        "by size {word} {stage} {size} effort \"{value}\": {model} does not take this effort"
+                    )));
+                }
             }
         }
         Self::edit(tools, |all| {
@@ -271,6 +287,30 @@ impl SetSetting {
                 .and_then(|v| v.parse::<u32>().ok())
                 .filter(|n| *n >= 1)
                 .ok_or_else(Self::wrong)?;
+        }
+        let current_src = {
+            let file = DevHome::of(tools).join("state/sessions.json");
+            let all = object(&file);
+            let got = all
+                .get(id)
+                .or_else(|| all.get(key))
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            lane(&got, id).source
+        };
+        if part == "workflows" && value == Some("true") && current_src == Ok(Source::Antigravity) {
+            return Err(Error::Refused(format!(
+                "{runner} workflows: Antigravity does not use workflows"
+            )));
+        }
+        if part == "runs_on"
+            && value == Some("cloud")
+            && matches!(current_src, Ok(Source::Antigravity | Source::Api))
+        {
+            return Err(Error::Refused(format!(
+                "{runner} runs_on \"cloud\": only Claude subscription runs in the cloud"
+            )));
         }
         Self::edit(tools, |all| {
             let got = all
@@ -386,6 +426,20 @@ impl SetSetting {
                 return Err(Error::Refused(format!(
                     "{key} {word} model \"{value}\": {} does not list this model",
                     step.label()
+                )));
+            }
+        } else if part == "effort" && matches!(step, Step::Agy(..)) {
+            let state = DevHome::of(tools).join("state");
+            let cat = agy::cached(
+                std::fs::read_to_string(state.join(agy::FILE))
+                    .ok()
+                    .as_deref(),
+            );
+            let all = object(&state.join("sessions.json"));
+            let (model, _) = job(&all, key).cell(word);
+            if !agy_effort_allowed(&cat, &model, value) {
+                return Err(Error::Refused(format!(
+                    "{key} {word} effort \"{value}\": {model} does not take this effort"
                 )));
             }
         }

@@ -1004,7 +1004,10 @@ fn a_build_goes_neon_then_claude_code() {
     };
     run(&mut neon_answers, "Do it.", "build");
     assert_eq!((bins(&neon_answers), neon_answers.oks), (vec!["agy"], 1));
-    assert_eq!(neon_answers.said.last().unwrap(), "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · high · workflows off");
+    assert_eq!(
+        neon_answers.said.last().unwrap(),
+        "  build session: READY abc1234 build · Antigravity 5 tokens · gemini-4-neon · high"
+    );
     assert_eq!(
         file(&neon_answers, &format!("{ANSWER}.source")),
         r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high","out_till":0}"#
@@ -1021,7 +1024,10 @@ fn a_build_goes_neon_then_claude_code() {
         }])
     };
     run(&mut agy, "Do the task.", "build");
-    assert_eq!(agy.said, ["  build session: READY abc1234 build · Antigravity 8.6k tokens · gemini-4-neon · high · workflows off"]);
+    assert_eq!(
+        agy.said,
+        ["  build session: READY abc1234 build · Antigravity 8.6k tokens · gemini-4-neon · high"]
+    );
     let mut plan = Fake {
         agy: true,
         ..world(&[answered("READY x\n")])
@@ -1093,7 +1099,7 @@ fn a_build_goes_neon_then_claude_code() {
             w.said
                 .last()
                 .unwrap()
-                .ends_with(&format!("gemini-3.8-flash · {effort} · workflows off")),
+                .ends_with(&format!("gemini-3.8-flash · {effort}")),
             "{:?}",
             w.said
         );
@@ -2346,11 +2352,7 @@ fn a_gemini_cell_and_the_listed_agy_efforts_reach_agy() {
         r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"low","out_till":0}"#
     );
     assert!(
-        sonnet
-            .said
-            .last()
-            .unwrap()
-            .ends_with("gemini-4-neon · low · workflows off"),
+        sonnet.said.last().unwrap().ends_with("gemini-4-neon · low"),
         "{:?}",
         sonnet.said
     );
@@ -2368,10 +2370,7 @@ fn a_gemini_cell_and_the_listed_agy_efforts_reach_agy() {
     run(&mut opus, "Do it.", "build");
     assert_eq!(agy_ran(&opus.calls[0]), "gemini-4-neon high");
     assert!(
-        opus.said
-            .last()
-            .unwrap()
-            .ends_with("gemini-4-neon · high · workflows off"),
+        opus.said.last().unwrap().ends_with("gemini-4-neon · high"),
         "{:?}",
         opus.said
     );
@@ -2392,7 +2391,7 @@ fn a_gemini_cell_and_the_listed_agy_efforts_reach_agy() {
             .said
             .last()
             .unwrap()
-            .ends_with("gemini-4-neon · low · workflows off"),
+            .ends_with("gemini-4-neon · low"),
         "{:?}",
         unmapped.said
     );
@@ -2423,7 +2422,7 @@ fn a_gemini_cell_and_the_listed_agy_efforts_reach_agy() {
             .said
             .last()
             .unwrap()
-            .ends_with("gemini-4-neon · xhigh · workflows off"),
+            .ends_with("gemini-4-neon · xhigh"),
         "{:?}",
         listed.said
     );
@@ -3721,4 +3720,47 @@ fn cli_switch_clears_previous_resume_sid() {
     let end = run(&mut claude_to_agy, "Build it.", "build");
     assert_eq!(bins(&claude_to_agy), ["api", "agy"]);
     assert_eq!(end.resume, None);
+}
+
+#[test]
+fn agy_session_skips_workflows_note_and_log() {
+    let mut w = Fake {
+        agy: true,
+        settings: "opus medium on",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high on")],
+        ..world(&[Run {
+            answer: READY,
+            tokens: 5,
+            ..Run::default()
+        }])
+    };
+    run(&mut w, "Build it.", "build");
+    assert_eq!(bins(&w), ["agy"]);
+    let prompt = after(&w.calls[0], "-p").unwrap_or("");
+    assert!(!prompt.contains(WORKFLOWS_NOTE), "{prompt}");
+    let how = file(&w, &format!("{ANSWER}.how"));
+    assert!(!how.contains("workflows"), "{how}");
+    assert!(
+        w.said.iter().all(|line| !line.contains("workflows")),
+        "{:?}",
+        w.said
+    );
+
+    let mut fallback = Fake {
+        agy: true,
+        settings: "opus medium on",
+        cells: vec![
+            (GEMINI_SUB, "gemini-4-neon high on"),
+            (Step::Subscription, "opus medium on"),
+        ],
+        ..world(&[failed(QUOTA, ""), answered(READY)])
+    };
+    run(&mut fallback, "Build it.", "build");
+    assert_eq!(bins(&fallback), ["agy", "claude"]);
+    assert!(!after(&fallback.calls[0], "-p")
+        .unwrap()
+        .contains(WORKFLOWS_NOTE));
+    assert!(after(&fallback.calls[1], "-p")
+        .unwrap()
+        .contains(WORKFLOWS_NOTE));
 }

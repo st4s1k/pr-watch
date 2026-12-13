@@ -158,23 +158,27 @@ impl<'a> Session<'a> {
             Some(own) => own,
             None => self.config.settings(stage, &opts.size),
         };
-        let ran_of = |model: &str, effort: &str| {
-            format!(
-                "{} · {} · workflows {}",
-                Settings::shown(model),
-                Settings::shown(effort),
-                if s.flows.is_empty() {
-                    "off"
-                } else {
-                    s.flows.as_str()
-                }
-            )
+        let ran_of = |model: &str, effort: &str, on_agy: bool| {
+            let mut parts = vec![
+                Settings::shown(model).to_string(),
+                Settings::shown(effort).to_string(),
+            ];
+            if !on_agy {
+                parts.push(format!(
+                    "workflows {}",
+                    if s.flows.is_empty() {
+                        "off"
+                    } else {
+                        s.flows.as_str()
+                    }
+                ));
+            }
+            parts.join(" · ")
         };
         let review = (label == "build" && Self::reviewed(&opts.size, opts.multi_part))
             .then(|| self.config.settings("review", &opts.size));
         let listed = self.sessions.agy_catalog();
         let base_set = s.clone();
-        let how = format!("{stage} · {}", ran_of(&s.model, &s.effort));
         let costs = if opts.plans.is_empty() && opts.before.is_empty() {
             String::new()
         } else {
@@ -190,9 +194,6 @@ impl<'a> Session<'a> {
             base_task.to_string(),
             SCREEN_RULE.to_string(),
         ];
-        if s.flows == "on" && label == "build" {
-            parts.push(WORKFLOWS_NOTE.to_string());
-        }
         if label == "build" || label == "fix" {
             parts.push(s.model_note());
         }
@@ -410,6 +411,10 @@ impl<'a> Session<'a> {
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
             }
             answer = self.config.answer_file(label);
+            let how = format!(
+                "{stage} · {}",
+                ran_of(&step_s.model, &step_s.effort, on_agy)
+            );
             self.state.write(
                 &format!("{answer}.how"),
                 &format!(
@@ -473,11 +478,16 @@ impl<'a> Session<'a> {
                 }
             } else if !in_cloud {
                 let (guard, mcp) = (self.config.guard(), self.config.mcp());
+                let claude_prompt = if sid.is_empty() && s.flows == "on" && label == "build" {
+                    format!("{prompt}\n\n{WORKFLOWS_NOTE}")
+                } else {
+                    prompt.clone()
+                };
                 ram = self.sessions.claude(
                     &answer,
                     label,
                     &Self::claude_args(
-                        &prompt,
+                        &claude_prompt,
                         &sid,
                         &step_s,
                         &guard,
@@ -666,15 +676,15 @@ impl<'a> Session<'a> {
         } else if in_cloud {
             Compare::about(Compare::estimate(
                 &self.state.log(),
-                &ran_of(&step_s.model, &step_s.effort),
+                &ran_of(&step_s.model, &step_s.effort, false),
             ))
         } else {
             self.sessions.usage(&sids)
         };
         let shown = match &step {
-            Step::Agy(..) => ran_of(&agy_model, &step_s.effort),
-            _ if in_cloud => format!("Cloud · {}", ran_of(&step_s.model, &step_s.effort)),
-            _ => ran_of(&step_s.model, &step_s.effort),
+            Step::Agy(..) => ran_of(&agy_model, &step_s.effort, true),
+            _ if in_cloud => format!("Cloud · {}", ran_of(&step_s.model, &step_s.effort, false)),
+            _ => ran_of(&step_s.model, &step_s.effort, false),
         };
         let said = if result.is_empty() {
             format!("no result line (see {answer})")

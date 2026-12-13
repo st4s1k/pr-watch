@@ -1365,11 +1365,11 @@ fn the_source_dropdown_has_the_six_sources_and_the_table_follows_the_pick() {
         Some("xhigh"),
         "the table shows the picked source's cells"
     );
-    choose(&mut h, "by size build xl effort", "max");
+    choose(&mut h, "by size build xl effort", "low");
     wait_for(&mut h, &rec, 1);
     assert_eq!(
         rec.calls(),
-        ["set-setting by-size antigravity-gemini-subscription build XL effort max"]
+        ["set-setting by-size antigravity-gemini-subscription build XL effort low"]
     );
 }
 

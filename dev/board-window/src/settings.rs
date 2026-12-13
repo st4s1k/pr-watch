@@ -1,9 +1,11 @@
 use crate::controls::{sized, widest_face, Barred, Controls};
+use crate::jobset::NO_EFFORT;
 use crate::read::settings as settings_of;
 use crate::reader::settings::{
-    review_model, Known, LaneSet, RunsWhere, Settings, BY_SIZE, SIZE_EFFORTS,
+    agy_claude_effort, agy_claude_model, review_model, Known, LaneSet, RunsWhere, Settings, Source,
+    BY_SIZE, SIZE_EFFORTS,
 };
-use crate::reader::sources::Step;
+use crate::reader::sources::{Pool, Step, Way};
 use crate::run::{cmd, Cmd};
 use crate::runners::RUNNERS;
 use crate::session::chain::Chain;
@@ -12,6 +14,7 @@ use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::Board;
 use eframe::egui::{self, FontId, RichText, Ui};
 use egui_extras::Column;
+use prw_core::cli::Cli;
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
@@ -19,7 +22,10 @@ const INSET: f32 = 6.0;
 
 pub fn settings(ui: &mut Ui, b: &mut Board) {
     let set = settings_of(&b.read);
-    let need = one_row_width(ui);
+    let by_size_step = picked_source(b, &set, BY_SIZE_SOURCE);
+    let any_runs_on = RUNNERS.iter().any(|(k, _)| show_runs_on(&set, k));
+    let any_workflows = RUNNERS.iter().any(|(k, _)| show_workflows(&set, k));
+    let need = one_row_width(ui, &set, by_size_step, any_runs_on, any_workflows);
     let room = ui.available_width();
     let one = need.is_some_and(|need| need + INSET <= room);
     let why = two_rows_why(need, room);
@@ -28,11 +34,11 @@ pub fn settings(ui: &mut Ui, b: &mut Board) {
         .show(ui, |ui| {
             ui.set_max_width(room);
             inset(ui, |ui| {
-                let w = wide(ui);
+                let w = wide(ui, &set, by_size_step, any_runs_on);
                 if one {
-                    one_row(ui, b, &set, w.as_ref());
+                    one_row(ui, b, &set, w.as_ref(), any_runs_on, any_workflows);
                 } else {
-                    two_rows(ui, b, &set, w.as_ref());
+                    two_rows(ui, b, &set, w.as_ref(), any_runs_on, any_workflows);
                 }
                 by_size(ui, b, &set, w.as_ref(), one);
                 if let Some(why) = why {
@@ -48,9 +54,17 @@ pub fn two_rows_why(need: Option<f32>, room: f32) -> Option<String> {
     Some(format!("Two lines a runner. One line needs {:.0} pt, this card has {room:.0}. Drag the border to Usage.", need + INSET))
 }
 
-fn one_row_width(ui: &Ui) -> Option<f32> {
-    let w = wide(ui)?;
-    Some(one_cols(ui, &w).iter().sum::<f32>() + ui.spacing().item_spacing.x * 7.0)
+fn one_row_width(
+    ui: &Ui,
+    s: &Settings,
+    by_size_step: Step,
+    any_runs_on: bool,
+    any_workflows: bool,
+) -> Option<f32> {
+    let w = wide(ui, s, by_size_step, any_runs_on)?;
+    let cols = one_cols(ui, &w, any_runs_on, any_workflows);
+    let gaps = f32::from(u8::try_from(cols.len().saturating_sub(1)).unwrap_or(0));
+    Some(cols.iter().sum::<f32>() + ui.spacing().item_spacing.x * gaps)
 }
 
 struct Wide {
@@ -61,9 +75,34 @@ struct Wide {
     build_effort: f32,
     source: f32,
     runs_on: f32,
+    sizes: [f32; 4],
 }
 
-fn wide(ui: &Ui) -> Option<Wide> {
+fn size_cell_floor(ui: &Ui, s: &Settings, step: Step, size: &str) -> f32 {
+    let pad = 2.0 * ui.spacing().button_padding.x + ui.spacing().icon_spacing + 12.0;
+    ["plan", "build", "review"]
+        .into_iter()
+        .filter_map(|stage| s.by_size.stage(step.word(), stage, size))
+        .flat_map(|cell| {
+            let model_label = match &cell.model {
+                Ok(v) => model_label_for(s, step, v),
+                Err(_) => String::new(),
+            };
+            let effort_label = match &cell.effort {
+                Ok(v) if matches!(step, Step::Agy(Pool::Claude, _)) => {
+                    agy_claude_effort(v).to_string()
+                }
+                Ok(v) => v.clone(),
+                Err(_) => String::new(),
+            };
+            [model_label, effort_label]
+        })
+        .filter(|w| !w.is_empty())
+        .map(|w| text_width(ui, &w, regular(BODY)) + pad)
+        .fold(0.0, f32::max)
+}
+
+fn wide(ui: &Ui, s: &Settings, by_size_step: Step, any_runs_on: bool) -> Option<Wide> {
     let ctx = ui.ctx();
     let widest = |names: Vec<String>| widest_face(ctx, names);
     let runners =
@@ -77,21 +116,33 @@ fn wide(ui: &Ui) -> Option<Wide> {
                     .map(|what| format!("by size {st} {} {what}", SIZES[i].to_lowercase()))
             })
             .collect();
-        widest(names)
+        Some(widest(names)?.max(size_cell_floor(ui, s, by_size_step, SIZES[i])))
     };
+    let sizes = [size(0)?, size(1)?, size(2)?, size(3)?];
     let runner = RUNNERS
         .iter()
         .fold(text_width(ui, "Runner", regular(BODY)), |m, (_, n)| {
             m.max(text_width(ui, n, semibold(BODY)))
         });
+    let runs_on = if any_runs_on {
+        let names = RUNNERS
+            .iter()
+            .filter(|(k, _)| show_runs_on(s, k))
+            .map(|(k, _)| format!("runs on {}", owner(k)))
+            .collect();
+        widest(names)?
+    } else {
+        0.0
+    };
     Some(Wide {
         runner,
-        plan_model: widest(runners(&|o| format!("{o} plan model")))?.max(size(0)?),
-        plan_effort: widest(runners(&|o| format!("{o} plan effort")))?.max(size(1)?),
-        build_model: widest(runners(&|o| format!("{o} build model")))?.max(size(2)?),
-        build_effort: widest(runners(&|o| format!("{o} build effort")))?.max(size(3)?),
+        plan_model: widest(runners(&|o| format!("{o} plan model")))?.max(sizes[0]),
+        plan_effort: widest(runners(&|o| format!("{o} plan effort")))?.max(sizes[1]),
+        build_model: widest(runners(&|o| format!("{o} build model")))?.max(sizes[2]),
+        build_effort: widest(runners(&|o| format!("{o} build effort")))?.max(sizes[3]),
         source: widest(runners(&|o| format!("source {o}")))?,
-        runs_on: widest(runners(&|o| format!("runs on {o}")))?,
+        runs_on,
+        sizes,
     })
 }
 
@@ -99,17 +150,22 @@ fn col(ui: &Ui, faces: f32, head: &str) -> f32 {
     faces.max(text_width(ui, head, regular(BODY)) + ui.spacing().button_padding.x)
 }
 
-fn one_cols(ui: &Ui, w: &Wide) -> [f32; 8] {
-    [
+fn one_cols(ui: &Ui, w: &Wide, any_runs_on: bool, any_workflows: bool) -> Vec<f32> {
+    let mut cols = vec![
         w.runner,
         col(ui, w.plan_model, "Plan model"),
         col(ui, w.plan_effort, "Plan effort"),
         col(ui, w.build_model, "Build model"),
         col(ui, w.build_effort, "Build effort"),
         col(ui, w.source, "Source"),
-        col(ui, w.runs_on, "Runs on"),
-        col(ui, SWITCH_WIDE, "Workflows"),
-    ]
+    ];
+    if any_runs_on {
+        cols.push(col(ui, w.runs_on, "Runs on"));
+    }
+    if any_workflows {
+        cols.push(col(ui, SWITCH_WIDE, "Workflows"));
+    }
+    cols
 }
 
 fn stack(w: &Wide, plan: bool) -> f32 {
@@ -179,6 +235,74 @@ fn lane_of<'a>(s: &'a Settings, key: &str) -> std::borrow::Cow<'a, LaneSet> {
     )
 }
 
+fn lane_step(s: &Settings, key: &str, stage: &str) -> Step {
+    let (step, _) = s.first_step(key, stage, "M", jiff::Timestamp::now());
+    match lane_of(s, key).source {
+        Ok(Source::Antigravity) if !matches!(step, Step::Agy(..)) => s
+            .orders
+            .of(Chain::stage(stage))
+            .iter()
+            .copied()
+            .find(|st| matches!(st, Step::Agy(..)))
+            .unwrap_or(Step::Agy(Pool::Claude, Way::Subscription)),
+        Ok(Source::Api) if step != Step::Api => Step::Api,
+        _ => step,
+    }
+}
+
+fn show_runs_on(s: &Settings, key: &str) -> bool {
+    lane_step(s, key, "build") == Step::Subscription
+}
+
+fn show_workflows(s: &Settings, key: &str) -> bool {
+    lane_step(s, key, "build").cli() == Cli::Claude
+}
+
+fn agy_efforts(s: &Settings, model: &str) -> Vec<String> {
+    s.agy.efforts_of(model).map_or_else(
+        || ["low", "medium", "high"].map(String::from).to_vec(),
+        |list| list.to_vec(),
+    )
+}
+
+fn model_label_for(s: &Settings, step: Step, value: &str) -> String {
+    if value == BY_SIZE {
+        return effort(value);
+    }
+    if !matches!(step, Step::Agy(..)) {
+        return model(s, value);
+    }
+    let pairs = source_models(s, step);
+    let mapped = if matches!(step, Step::Agy(Pool::Claude, _)) {
+        agy_claude_model(value)
+    } else {
+        value
+    };
+    pairs
+        .iter()
+        .find(|(_, own)| own == value || own == mapped)
+        .map_or_else(
+            || s.agy.name_of(mapped).unwrap_or(mapped).to_string(),
+            |(label, _)| label.clone(),
+        )
+}
+
+fn model_key_for(s: &Settings, step: Step, label: &str) -> String {
+    if label == "By size" {
+        return BY_SIZE.into();
+    }
+    if !matches!(step, Step::Agy(..)) {
+        return model_key(s, label);
+    }
+    source_models(s, step)
+        .into_iter()
+        .find(|(own, _)| own == label)
+        .map_or_else(
+            || s.agy.value_of(label).unwrap_or(label).to_string(),
+            |(_, value)| value,
+        )
+}
+
 fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, what: &str) {
     let lane = lane_of(s, key);
     let stage = if part == "plan" {
@@ -186,6 +310,7 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     } else {
         &lane.build
     };
+    let step = lane_step(s, key, part);
     let id = format!("{} {part} {what}", owner(key));
     let run = |value: &str| cmd(&["set-setting", owner(key), &format!("{part}.{what}"), value]);
     let got = if what == "model" {
@@ -193,24 +318,67 @@ fn plan_pick(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str, part: &str, wh
     } else {
         &stage.effort
     };
-    let hover = matches!(got, Ok(v) if b.picks.get(&id).map_or(v == BY_SIZE, |p| p == "By size"))
-        .then(|| by_size_hover(s, part));
+    let pairs = source_models(s, step);
+    let gemini = matches!(step, Step::Agy(Pool::Gemini, _));
     if what == "model" {
-        let mut list = models(s);
+        let mut list: Vec<String> = pairs.iter().map(|(label, _)| label.clone()).collect();
         list.insert(0, effort(BY_SIZE));
+        let ignored = gemini
+            && matches!(got, Ok(v) if v != BY_SIZE && !pairs.iter().any(|(_, own)| own == v));
+        let hover = matches!(got, Ok(v) if b.picks.get(&id).map_or(v == BY_SIZE || ignored, |p| p == "By size"))
+            .then(|| by_size_hover(s, step, part));
         match got {
-            Ok(alias) => Controls::pick(
-                ui,
-                b,
-                &id,
-                &model(s, alias),
-                &list,
-                hover.as_deref(),
-                |label| run(&model_key(s, label)),
-            ),
-            Err(why) => red_pick(ui, b, &id, why, &list, |label| run(&model_key(s, label))),
+            Ok(alias) => {
+                let shown = if ignored {
+                    effort(BY_SIZE)
+                } else {
+                    model_label_for(s, step, alias)
+                };
+                Controls::pick(ui, b, &id, &shown, &list, hover.as_deref(), |label| {
+                    run(&model_key_for(s, step, label))
+                });
+            }
+            Err(why) => red_pick(ui, b, &id, why, &list, |label| {
+                run(&model_key_for(s, step, label))
+            }),
+        }
+    } else if matches!(step, Step::Agy(..)) {
+        let active_model = match stage.model.as_deref() {
+            Ok(m) if m != BY_SIZE && pairs.iter().any(|(_, own)| own == m) => m.to_string(),
+            Ok(m) if m != BY_SIZE && matches!(step, Step::Agy(Pool::Claude, _)) => {
+                agy_claude_model(m).to_string()
+            }
+            _ => s.by_size.cell(step.word(), part, "M").0,
+        };
+        let efforts = agy_efforts(s, &active_model);
+        let mut list = vec![effort(BY_SIZE)];
+        list.extend(efforts.iter().cloned());
+        let ignored =
+            gemini && matches!(got, Ok(v) if v != BY_SIZE && !efforts.iter().any(|e| e == v));
+        let hover = matches!(got, Ok(v) if b.picks.get(&id).map_or(v == BY_SIZE || ignored, |p| p == "By size"))
+            .then(|| by_size_hover(s, step, part));
+        match got {
+            Ok(e) => {
+                let shown = if ignored {
+                    effort(BY_SIZE)
+                } else if matches!(step, Step::Agy(Pool::Claude, _))
+                    && e != BY_SIZE
+                    && !efforts.iter().any(|x| x == e)
+                {
+                    agy_claude_effort(e).to_string()
+                } else {
+                    effort(e)
+                };
+                Controls::pick(ui, b, &id, &shown, &list, hover.as_deref(), |label| {
+                    run(&effort_value(label))
+                });
+            }
+            Err(why) => red_pick(ui, b, &id, why, &list, |label| run(&effort_value(label))),
         }
     } else {
+        let hover =
+            matches!(got, Ok(v) if b.picks.get(&id).map_or(v == BY_SIZE, |p| p == "By size"))
+                .then(|| by_size_hover(s, step, part));
         match got {
             Ok(e) => Controls::pick(
                 ui,
@@ -292,7 +460,7 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
     let (first, cols, faces) = match w {
         None => (60.0, [60.0; 3], [0.0; 4]),
         Some(w) if one => {
-            let c = one_cols(ui, w);
+            let c = one_cols(ui, w, false, false);
             (
                 c[0],
                 [c[1], c[2], c[3]],
@@ -301,10 +469,11 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
         }
         Some(w) => {
             let c = two_cols(ui, w);
+            let source_w = w.source.max(w.sizes[2]);
             (
                 c[0],
-                [c[1], c[2], col(ui, w.source, "Source")],
-                [stack(w, true), stack(w, false), w.source, w.build_effort],
+                [c[1], c[2], col(ui, source_w, "Source")],
+                [stack(w, true), stack(w, false), source_w, w.build_effort],
             )
         }
     };
@@ -313,7 +482,7 @@ fn by_size(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>, one: bool
         .column(Column::exact(cols[0]))
         .column(Column::exact(cols[1]))
         .column(Column::exact(cols[2]))
-        .column(Column::remainder().clip(true))
+        .column(Column::remainder().at_least(faces[3]).clip(true))
         .header(HEAD_HIGH, |mut h| {
             h.col(|ui| {
                 let t = theme::tokens(ui.ctx());
@@ -402,6 +571,31 @@ fn cell_pick(
         ])
     };
     if what == "effort" {
+        if matches!(step, Step::Agy(..)) {
+            let cell_model = s.by_size.cell(step.word(), stage, size).0;
+            let efforts = agy_efforts(s, &cell_model);
+            if efforts.is_empty() {
+                let face = ui.add_enabled_ui(false, |ui| {
+                    Controls::dropdown(ui, &id, "none", &[] as &[&str], &[])
+                });
+                face.response.on_disabled_hover_text(NO_EFFORT);
+                return;
+            }
+            match got {
+                Ok(e) => {
+                    let shown = if matches!(step, Step::Agy(Pool::Claude, _))
+                        && !efforts.iter().any(|x| x == e)
+                    {
+                        agy_claude_effort(e)
+                    } else {
+                        e.as_str()
+                    };
+                    Controls::pick(ui, b, &id, shown, &efforts, None, set);
+                }
+                Err(why) => red_pick(ui, b, &id, why, &efforts, set),
+            }
+            return;
+        }
         match got {
             Ok(e) => Controls::pick(ui, b, &id, e, &SIZE_EFFORTS, None, set),
             Err(why) => red_pick(ui, b, &id, why, &SIZE_EFFORTS, set),
@@ -423,10 +617,7 @@ fn cell_pick(
     };
     match got {
         Ok(value) => {
-            let shown = pairs
-                .iter()
-                .find(|(_, own)| own == value)
-                .map_or_else(|| value.clone(), |(label, _)| label.clone());
+            let shown = model_label_for(s, step, value);
             Controls::pick_barred(
                 ui,
                 b,
@@ -444,13 +635,19 @@ fn cell_pick(
     }
 }
 
-fn by_size_hover(s: &Settings, stage: &str) -> String {
+fn by_size_hover(s: &Settings, step: Step, stage: &str) -> String {
     let said = SIZES.map(|size| {
-        let (alias, effort) = s.by_size.cell(Step::Subscription.word(), stage, size);
-        format!("{size} {} {effort}", model(s, &alias))
+        let (alias, effort) = s.by_size.cell(step.word(), stage, size);
+        let eff = if matches!(step, Step::Agy(Pool::Claude, _)) {
+            agy_claude_effort(&effort)
+        } else {
+            effort.as_str()
+        };
+        format!("{size} {} {eff}", model_label_for(s, step, &alias))
     });
     format!(
-        "By size, Claude subscription: {}. Set it under the table.",
+        "By size, {}: {}. Set it under the table.",
+        step.label(),
         said.join(", ")
     )
 }
@@ -492,27 +689,40 @@ fn workflows_switch(ui: &mut Ui, b: &mut Board, s: &Settings, key: &str) {
     });
 }
 
-fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
-    let cols = w.map_or([60.0; 8], |w| one_cols(ui, w));
-    let mut t = TableParts::striped(ui, ("settings", true));
-    for c in &cols[..7] {
+fn one_row(
+    ui: &mut Ui,
+    b: &mut Board,
+    s: &Settings,
+    w: Option<&Wide>,
+    any_runs_on: bool,
+    any_workflows: bool,
+) {
+    let col_count = 6 + usize::from(any_runs_on) + usize::from(any_workflows);
+    let cols = w.map_or_else(
+        || vec![60.0; col_count],
+        |w| one_cols(ui, w, any_runs_on, any_workflows),
+    );
+    let mut t = TableParts::striped(ui, ("settings", true, any_runs_on, any_workflows));
+    for c in &cols[..cols.len() - 1] {
         t = t.column(Column::exact(*c));
+    }
+    let mut heads = vec![
+        "Runner",
+        "Plan model",
+        "Plan effort",
+        "Build model",
+        "Build effort",
+        "Source",
+    ];
+    if any_runs_on {
+        heads.push("Runs on");
+    }
+    if any_workflows {
+        heads.push("Workflows");
     }
     t.column(Column::remainder().clip(true))
         .header(HEAD_HIGH, |mut h| {
-            for (i, name) in [
-                "Runner",
-                "Plan model",
-                "Plan effort",
-                "Build model",
-                "Build effort",
-                "Source",
-                "Runs on",
-                "Workflows",
-            ]
-            .into_iter()
-            .enumerate()
-            {
+            for (i, name) in heads.iter().enumerate() {
                 h.col(|ui| head_name(ui, name, i > 0));
             }
         })
@@ -535,23 +745,47 @@ fn one_row(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                             Sources::pick(ui, b, s, key);
                         });
                     });
-                    row.col(|ui| {
-                        sized(ui, or_none(w, |w| w.runs_on), |ui| {
-                            runs_on_pick(ui, b, s, key);
+                    if any_runs_on {
+                        row.col(|ui| {
+                            if show_runs_on(s, key) {
+                                sized(ui, or_none(w, |w| w.runs_on), |ui| {
+                                    runs_on_pick(ui, b, s, key);
+                                });
+                            }
                         });
-                    });
-                    row.col(|ui| {
-                        ui.add_space(ui.spacing().button_padding.x);
-                        workflows_switch(ui, b, s, key);
-                    });
+                    }
+                    if any_workflows {
+                        row.col(|ui| {
+                            if show_workflows(s, key) {
+                                ui.add_space(ui.spacing().button_padding.x);
+                                workflows_switch(ui, b, s, key);
+                            }
+                        });
+                    }
                 });
             }
         });
 }
 
-fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
+fn two_rows(
+    ui: &mut Ui,
+    b: &mut Board,
+    s: &Settings,
+    w: Option<&Wide>,
+    any_runs_on: bool,
+    any_workflows: bool,
+) {
     let [runner, plan, build] = w.map_or([60.0; 3], |w| two_cols(ui, w));
-    TableParts::striped(ui, ("settings", false))
+    let source_w = or_none(w, |w| w.source.max(w.sizes[2]));
+    let mut tail_parts = vec!["Source"];
+    if any_runs_on {
+        tail_parts.push("runs on");
+    }
+    if any_workflows {
+        tail_parts.push("workflows");
+    }
+    let tail_head = tail_parts.join(", ");
+    TableParts::striped(ui, ("settings", false, any_runs_on, any_workflows))
         .column(Column::exact(runner))
         .column(Column::exact(plan))
         .column(Column::exact(build))
@@ -561,7 +795,7 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                 "Runner",
                 "Plan, model and effort",
                 "Build, model and effort",
-                "Source, runs on, workflows",
+                tail_head.as_str(),
             ]
             .into_iter()
             .enumerate()
@@ -589,18 +823,22 @@ fn two_rows(ui: &mut Ui, b: &mut Board, s: &Settings, w: Option<&Wide>) {
                     row.col(|ui| {
                         ui.vertical(|ui| {
                             ui.spacing_mut().item_spacing.y = 4.0;
-                            sized(ui, or_none(w, |w| w.source), |ui| {
+                            sized(ui, source_w, |ui| {
                                 Sources::pick(ui, b, s, key);
                             });
-                            sized(ui, or_none(w, |w| w.runs_on), |ui| {
-                                runs_on_pick(ui, b, s, key);
-                            });
-                            ui.horizontal(|ui| {
-                                let t = theme::tokens(ui.ctx());
-                                ui.add_space(ui.spacing().button_padding.x);
-                                workflows_switch(ui, b, s, key);
-                                ui.label(RichText::new("Workflows").color(t.text));
-                            });
+                            if show_runs_on(s, key) {
+                                sized(ui, or_none(w, |w| w.runs_on), |ui| {
+                                    runs_on_pick(ui, b, s, key);
+                                });
+                            }
+                            if show_workflows(s, key) {
+                                ui.horizontal(|ui| {
+                                    let t = theme::tokens(ui.ctx());
+                                    ui.add_space(ui.spacing().button_padding.x);
+                                    workflows_switch(ui, b, s, key);
+                                    ui.label(RichText::new("Workflows").color(t.text));
+                                });
+                            }
                         });
                     });
                 });
@@ -645,10 +883,6 @@ pub(crate) fn model(s: &Settings, key: &str) -> String {
         .iter()
         .find(|m| m.alias == key)
         .map_or_else(|| key.to_string(), |m| m.version.clone())
-}
-
-pub(crate) fn models(s: &Settings) -> Vec<String> {
-    s.models.iter().map(|m| m.version.clone()).collect()
 }
 
 pub(crate) fn effort(e: &str) -> String {

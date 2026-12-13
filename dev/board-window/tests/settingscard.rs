@@ -353,3 +353,95 @@ fn source_pickers_default_to_in_use_show_notes_and_keep_a_user_pick() {
         .description();
     assert_eq!(off_desc.as_deref(), Some("off"));
 }
+
+#[test]
+fn plan_pick_lists_active_source_models_and_hides_claude_cols_on_agy() {
+    use prw_dev::reader::agy::AgyCatalog;
+    use prw_dev::reader::settings::Settings;
+    use prw_dev::reader::sources::{Pool, Step, Way};
+
+    let mut r = saved();
+    let mut s: Settings = serde_json::from_value(r["settings"].clone()).unwrap();
+    s.on = Masters::two(false, true);
+    s.agy = AgyCatalog::fallback("test");
+    s.agy.keys = prw_dev::reader::agy::Keys::ALL;
+    s.orders.plan = vec![Step::Agy(Pool::Gemini, Way::Subscription)];
+    s.orders.build = s.orders.plan.clone();
+    s.lanes.get_mut("testfix").unwrap().plan.model = Ok("sonnet".into());
+    r["settings"] = serde_json::to_value(&s).unwrap();
+    let mut h = opened(r, WIDE);
+
+    assert_eq!(h.query_all_by_label("Runs on").count(), 0);
+    assert_eq!(h.query_all_by_label("Workflows").count(), 0);
+    assert_eq!(h.query_all_by_label("runs on runner").count(), 0);
+    assert_eq!(h.query_all_by_label("workflows runner").count(), 0);
+    assert_eq!(combo_value(&h, "testfix plan model"), "By size");
+    let hover = h
+        .get_by_label("testfix plan model")
+        .accesskit_node()
+        .description()
+        .unwrap_or_default();
+    assert!(
+        hover.contains("Antigravity Gemini subscription"),
+        "expected active source in hover: {hover}"
+    );
+
+    h.get_by_label("testfix plan model").click();
+    settle(&mut h);
+    assert!(
+        h.query_all(By::new().role(Role::Button).label("Gemini 4 Argon"))
+            .next()
+            .is_some(),
+        "expected Gemini model in plan_pick"
+    );
+    assert!(
+        h.query_all(By::new().role(Role::Button).label("Sonnet 5.5"))
+            .next()
+            .is_none(),
+        "Claude model must not be listed on Gemini"
+    );
+}
+
+#[test]
+fn by_size_col_l_fits_orchestrator_neon() {
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    use prw_dev::settings::BY_SIZE_SOURCE;
+
+    let mut r = saved();
+    let mut s: prw_dev::reader::settings::Settings =
+        serde_json::from_value(r["settings"].clone()).unwrap();
+    s.on = Masters::two(false, true);
+    s.agy = prw_dev::reader::agy::cached(Some(
+        r#"{"at":1,"err":"","models":[
+            {"value":"gemini-4-neon","name":"Gemini 4 Neon","efforts":["low","medium","high"]},
+            {"value":"gemini-pro-orchestrator-neon","name":"Orchestrator (Neon)","efforts":["low","medium","high"]}
+        ]}"#,
+    ));
+    s.orders.plan = vec![Step::Agy(Pool::Gemini, Way::Subscription)];
+    s.orders.build = s.orders.plan.clone();
+    r["settings"] = serde_json::to_value(&s).unwrap();
+
+    for width in [WIDE, 624.0] {
+        let h = opened(r.clone(), width);
+        assert_eq!(
+            combo_value(&h, BY_SIZE_SOURCE),
+            "Antigravity Gemini subscription"
+        );
+        let rect = face(&h, "by size build l model");
+        let text_w = h.ctx.fonts_mut(|f| {
+            f.layout_no_wrap(
+                "Orchestrator (Neon)".to_string(),
+                prw_ui::theme::regular(prw_ui::theme::BODY),
+                prw_ui::theme::SPRING_NIGHT.text,
+            )
+            .size()
+            .x
+        });
+        assert!(
+            rect.width() >= text_w + 18.0,
+            "at {width}: col L width {} < needed {} + 18",
+            rect.width(),
+            text_w
+        );
+    }
+}

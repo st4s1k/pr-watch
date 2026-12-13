@@ -99,6 +99,17 @@ impl GitHooks {
         w: &LockWorld,
         main_now: &dyn Fn() -> String,
     ) -> Result<(), Error> {
+        Self::turn_for(stdin, lock, pid, "a push by hand", w, main_now)
+    }
+
+    pub fn turn_for(
+        stdin: &str,
+        lock: &Path,
+        pid: &str,
+        who: &str,
+        w: &LockWorld,
+        main_now: &dyn Fn() -> String,
+    ) -> Result<(), Error> {
         if !pushes_main(stdin) {
             return Ok(());
         }
@@ -117,7 +128,7 @@ impl GitHooks {
             lock,
             pid,
             &Step {
-                who: "a push by hand",
+                who,
                 what: "push to main",
                 next: "pushes to main",
             },
@@ -172,7 +183,12 @@ impl GitHooks {
                 .and_then(|out| out.split_whitespace().next().map(str::to_string))
                 .unwrap_or_default()
         };
-        match Self::turn(stdin, &lock, &parent_id().to_string(), &w, &main_now) {
+        let holder = std::env::var("SHIP_LOCK_FOR")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+        let who = holder.as_deref().unwrap_or("a push by hand");
+        match Self::turn_for(stdin, &lock, &parent_id().to_string(), who, &w, &main_now) {
             Ok(()) => 0,
             Err(e) => {
                 eprintln!("{e}");

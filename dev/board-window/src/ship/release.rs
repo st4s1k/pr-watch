@@ -3,7 +3,6 @@ use super::clock::Clock;
 use super::flight::Flight;
 use super::freeze::Freeze;
 use super::git::Git;
-use super::held::Held;
 use super::macwait::{Hold, MacWait};
 use super::push::Push;
 use super::queue::ShipQueue;
@@ -134,7 +133,7 @@ impl ReleaseCut {
     }
 
     pub fn cut(clock: &dyn Clock, git: &dyn Git, queue: &dyn ShipQueue, release: &dyn ShipRelease) {
-        Self::cut_main(clock, git, queue, release, true, None);
+        Self::cut_main(clock, git, queue, release, true);
     }
 
     pub fn decided(
@@ -143,7 +142,7 @@ impl ReleaseCut {
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
     ) {
-        Self::cut_main(clock, git, queue, release, false, None);
+        Self::cut_main(clock, git, queue, release, false);
     }
 
     fn cut_main(
@@ -152,7 +151,6 @@ impl ReleaseCut {
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
         waits: bool,
-        lock: Option<(&str, &str)>,
     ) {
         MacWait::hold_while(clock, release, &mut Hold::default());
         git.fetch();
@@ -192,14 +190,13 @@ impl ReleaseCut {
                 }
             }
         };
-        Self::finish_cut(git, queue, release, lock, &passed, &next);
+        Self::finish_cut(git, queue, release, &passed, &next);
     }
 
     fn finish_cut(
         git: &dyn Git,
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
-        lock: Option<(&str, &str)>,
         passed: &str,
         next: &str,
     ) {
@@ -208,12 +205,7 @@ impl ReleaseCut {
         let mut behind = false;
         let mut recuts = 0;
         loop {
-            let cut_ok = if let Some((what, next_note)) = lock {
-                let _held = Held::take(release, what, next_note);
-                git.cut(next, &cut_at, behind)
-            } else {
-                git.cut(next, &cut_at, behind)
-            };
+            let cut_ok = git.cut(next, &cut_at, behind);
             if cut_ok {
                 release.keep_kind("");
                 Freeze::reset(queue);
@@ -260,14 +252,7 @@ impl ReleaseCut {
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
     ) {
-        Self::cut_main(
-            clock,
-            git,
-            queue,
-            release,
-            false,
-            Some(("release again", "releases main again")),
-        );
+        Self::cut_main(clock, git, queue, release, false);
     }
 
     pub fn after_hand_done(
@@ -294,14 +279,7 @@ impl ReleaseCut {
         queue: &dyn ShipQueue,
         release: &dyn ShipRelease,
     ) {
-        Self::cut_main(
-            clock,
-            git,
-            queue,
-            release,
-            true,
-            Some(("release cut", "cuts main's head as the next release")),
-        );
+        Self::cut_main(clock, git, queue, release, true);
     }
 
     pub fn keep_failed(log: &Path, now: jiff::Timestamp) -> PathBuf {

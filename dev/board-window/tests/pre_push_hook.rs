@@ -235,3 +235,34 @@ fn a_push_not_to_main_never_waits_nor_compares() {
     assert!(went.is_ok());
     assert_eq!(pid_in(&lock), "55");
 }
+
+#[test]
+fn ship_lock_for_sets_the_holder_label_on_the_lock() {
+    use std::io::Write;
+    let dir = home().join("for-bin");
+    std::fs::create_dir_all(&dir).unwrap();
+    let link = dir.join("pre-push");
+    let _ = std::fs::remove_file(&link);
+    std::os::unix::fs::symlink(env!("CARGO_BIN_EXE_dev-git-hook"), &link).unwrap();
+    let lock = home().join("state-7/.ship.lock");
+    let _ = std::fs::remove_dir_all(&lock);
+    let mut shell = Command::new("sh")
+        .args(["-c", "\"$0\"; true"])
+        .arg(&link)
+        .env("SHIP_LOCK", &lock)
+        .env("SHIP_LOCK_FOR", "the runner's release v1.3.0")
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    writeln!(
+        shell.stdin.take().unwrap(),
+        "refs/heads/x abc refs/heads/main def"
+    )
+    .unwrap();
+    assert_eq!(code_within(shell, 5.0).0, Some(0));
+    assert_eq!(
+        std::fs::read_to_string(lock.join("for")).unwrap(),
+        "the runner's release v1.3.0: push to main\n"
+    );
+}

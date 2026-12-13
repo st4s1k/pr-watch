@@ -246,26 +246,22 @@ fn a_ticket_session_waits_for_the_mac_so_no_cut_starts_and_the_hold_is_said_once
 }
 
 #[test]
-fn release_again_holds_the_lock_as_release_again_and_lets_go() {
-    let mut w = kit();
-    shipkit::release_again(&mut w);
+fn release_again_and_left_cut_without_holding_the_lock() {
+    let mut again = kit();
+    shipkit::release_again(&mut again);
     assert_eq!(
-        w.steps,
-        [
-            "fetch",
-            "suite at main0",
-            "hold",
-            "cut v1.3.0 at main0",
-            "let go"
-        ]
+        again.steps,
+        ["fetch", "suite at main0", "cut v1.3.0 at main0"]
     );
+    assert!(again.holds.is_empty(), "{:?}", again.holds);
+
+    let mut left = kit();
+    shipkit::release_left(&mut left);
     assert_eq!(
-        w.holds,
-        [(
-            "release again".to_string(),
-            "releases main again".to_string()
-        )]
+        left.steps,
+        ["fetch", "suite at main0", "cut v1.3.0 at main0"]
     );
+    assert!(left.holds.is_empty(), "{:?}", left.holds);
 }
 
 #[test]
@@ -280,16 +276,7 @@ fn release_does_not_hold_the_lock_while_waiting_on_mac_suite() {
     w.macs = vec![Ok(vec![waits]), Ok(vec![])];
     shipkit::release_again(&mut w);
     assert_eq!(w.slept, [POLL]);
-    assert_eq!(
-        w.steps,
-        [
-            "fetch",
-            "suite at main0",
-            "hold",
-            "cut v1.3.0 at main0",
-            "let go",
-        ]
-    );
+    assert_eq!(w.steps, ["fetch", "suite at main0", "cut v1.3.0 at main0"]);
 
     let mut red = kit();
     red.suites = vec![Suite::Red {
@@ -313,13 +300,7 @@ fn hand_done_of_bugs_or_app_cuts_at_once_while_tools_does_not() {
     assert_eq!(told(&bugs), ["  released v1.2.4"]);
     assert_eq!(
         bugs.steps,
-        [
-            "fetch",
-            "suite at main0",
-            "hold",
-            "cut v1.2.4 at main0",
-            "let go",
-        ]
+        ["fetch", "suite at main0", "cut v1.2.4 at main0"]
     );
 
     let mut held = kit();
@@ -392,7 +373,7 @@ fn keep_failed_keeps_two_failed_logs_of_one_minute_under_two_names() {
     assert_eq!(ReleaseCut::keep_failed(&log, at), log);
 }
 
-const SCRIPT: &str = "#!/bin/sh\necho \"cut $1 on $(git rev-parse --abbrev-ref HEAD)\"\necho \"tests: $RELEASE_TESTS\"\necho \"incremental: $CARGO_INCREMENTAL lane: ${LANE-none} tools: ${PR_WATCH_TOOLS-none}\"\n[ \"$1\" != v9.9.9 ]\n";
+const SCRIPT: &str = "#!/bin/sh\necho \"cut $* on $(git rev-parse --abbrev-ref HEAD)\"\necho \"tests: $RELEASE_TESTS\"\necho \"incremental: $CARGO_INCREMENTAL lane: ${LANE-none} tools: ${PR_WATCH_TOOLS-none} lock_for: ${SHIP_LOCK_FOR-none}\"\n[ \"$1\" != v9.9.9 ]\n";
 
 #[test]
 fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
@@ -423,13 +404,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
     w.work = tmp.join("work");
     fs::create_dir_all(&w.work).unwrap();
 
-    w.hold("release again", "releases main again");
     assert!(w.cut("v1.3.0", &sha, false));
-    assert_eq!(
-        fs::read_to_string(tools.join("state/.ship.lock/for")).unwrap(),
-        "the bug runner: release v1.3.0\n"
-    );
-    w.let_go();
     assert!(!tools.join("state/.ship.lock").exists());
     let said = fs::read_to_string(tools.join("sessions/release-v1.3.0.log")).unwrap();
     let rel = w.work.join("release");
@@ -438,7 +413,7 @@ fn the_real_cut_runs_release_sh_in_the_release_folder_and_keeps_what_it_says() {
         tools.join("board-window/target/release/prw-dev").display(),
         rel.display()
     );
-    assert_eq!(said, format!("cut v1.3.0 on release-cut\ntests: test \"$(git rev-parse HEAD)\" = {sha} && {draw}\nincremental: 0 lane: none tools: none\n"));
+    assert_eq!(said, format!("cut v1.3.0 --at-head on release-cut\ntests: test \"$(git rev-parse HEAD)\" = {sha} && {draw}\nincremental: 0 lane: none tools: none lock_for: the runner's release v1.3.0\n"));
     assert_eq!(queueworld::git(&rel, &["rev-parse", "HEAD"]), sha);
 
     fs::write(rel.join("bin/release.sh"), format!("{SCRIPT}# staged\n")).unwrap();

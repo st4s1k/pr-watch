@@ -614,19 +614,7 @@ impl Git for Real {
         self.quiet(&["push", "-q", "origin", &format!("{sha}:main")])
     }
 
-    fn cut(&self, version: &str, sha: &str, behind: bool) -> bool {
-        let lock = self.state(LOCK);
-        if fs::read_to_string(lock.join("pid"))
-            .is_ok_and(|pid| pid.trim() == std::process::id().to_string())
-        {
-            let _ = fs::write(
-                lock.join("for"),
-                format!(
-                    "{}\n",
-                    LockWorld::note_of(&self.lane.who, &format!("release {version}"))
-                ),
-            );
-        }
+    fn cut(&self, version: &str, sha: &str, _behind: bool) -> bool {
         let rel = self.work.join("release");
         let folder = rel.display().to_string();
         if !rel.is_dir() {
@@ -662,10 +650,7 @@ impl Git for Real {
             None,
         );
         let mut script = Command::new(rel.join("bin/release.sh"));
-        script.arg(version);
-        if behind {
-            script.arg("--at-head");
-        }
+        script.arg(version).arg("--at-head");
         script
             .current_dir(&rel)
             .stdin(Stdio::null())
@@ -675,6 +660,7 @@ impl Git for Real {
         let (tools, run) = (self.q.tools.display(), Program::run_line(&self.q.tools));
         script
             .env("PRW_DEV", Program::of(&self.q.tools))
+            .env("SHIP_LOCK_FOR", format!("the runner's release {version}"))
             .env(
                 "RELEASE_TESTS",
                 format!("test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder}"),

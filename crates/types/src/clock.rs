@@ -304,6 +304,24 @@ pub fn day_name(secs: i64, now: i64) -> String {
     }
 }
 
+pub fn last_workday(now: i64) -> String {
+    let today = (now + local_offset(now)).div_euclid(DAY);
+    let back = match weekday_index(today) {
+        0 => 3,
+        6 => 2,
+        _ => 1,
+    };
+    let day = today - back;
+    let Civil {
+        month, day: number, ..
+    } = Civil::of_days(day);
+    format!(
+        "{} {number} {}",
+        WEEKDAYS_LONG[weekday_index(day)],
+        month_name(month)
+    )
+}
+
 pub fn long(secs: i64) -> String {
     let moment = secs + local_offset(secs);
     let day = moment.div_euclid(DAY);

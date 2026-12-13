@@ -1,34 +1,59 @@
 use crate::chatstate::ChatUse;
 use crate::rowactions::RowAction;
 use eframe::egui::{Frame, Ui};
+use prw_types::clock;
 use prw_ui::theme;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChipQuestion {
+    Fixed(&'static str),
+    StandUp,
+}
+
+impl ChipQuestion {
+    pub fn text(self) -> String {
+        match self {
+            Self::Fixed(text) => text.to_string(),
+            Self::StandUp => format!(
+                "Daily stand-up (short enough to say out loud in 30 seconds): only status changes since {} \u{2014} what moved or finished, what I am working on today, and any blockers with a one-line reason. Skip unchanged older items.",
+                clock::last_workday(clock::now())
+            ),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Chip {
     pub label: &'static str,
-    pub question: &'static str,
+    pub question: ChipQuestion,
 }
 
 const GENERAL: [Chip; 5] = [
     Chip {
         label: "Stand-up",
-        question: "Stand-up: what has been done, what is in progress, what is blocked and why, and what is next?",
+        question: ChipQuestion::StandUp,
     },
     Chip {
         label: "What waits on whom",
-        question: "What waits on whom? List each open PR and ticket and who holds it.",
+        question: ChipQuestion::Fixed(
+            "What waits on whom? List each open PR and ticket and who holds it.",
+        ),
     },
     Chip {
         label: "Overnight",
-        question: "What did PR Watch do while I was away, and what failed or got stuck?",
+        question: ChipQuestion::Fixed(
+            "What did PR Watch do while I was away, and what failed or got stuck?",
+        ),
     },
     Chip {
         label: "Sprint end",
-        question: "What is open in the sprint, and what is at risk today?",
+        question: ChipQuestion::Fixed("What is open in the sprint, and what is at risk today?"),
     },
     Chip {
         label: "Jira vs reality",
-        question: "Which tickets have a Jira status that does not match their PR?",
+        question: ChipQuestion::Fixed(
+            "Which tickets have a Jira status that does not match their PR?",
+        ),
     },
 ];
 
@@ -36,30 +61,32 @@ const GENERAL: [Chip; 5] = [
 const DEV: [Chip; 4] = [
     Chip {
         label: "Stand-up",
-        question: "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?",
+        question: ChipQuestion::Fixed(
+            "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?",
+        ),
     },
     Chip {
         label: "Lanes status",
-        question: "Which lanes are running or paused?",
+        question: ChipQuestion::Fixed("Which lanes are running or paused?"),
     },
     Chip {
         label: "Open topics",
-        question: "What topics wait for me?",
+        question: ChipQuestion::Fixed("What topics wait for me?"),
     },
     Chip {
         label: "Usage",
-        question: "How much usage is left?",
+        question: ChipQuestion::Fixed("How much usage is left?"),
     },
 ];
 
 const CARD: [Chip; 2] = [
     Chip {
         label: "Why is it stuck?",
-        question: "Why is it stuck?",
+        question: ChipQuestion::Fixed("Why is it stuck?"),
     },
     Chip {
         label: "What is next?",
-        question: "What is next?",
+        question: ChipQuestion::Fixed("What is next?"),
     },
 ];
 
@@ -96,7 +123,7 @@ impl Chips {
                     ui.spacing_mut().item_spacing = theme::GAP;
                     for chip in chips {
                         if RowAction::chip(ui, chip.label).clicked() {
-                            said = Some(chip.question.to_string());
+                            said = Some(chip.question.text());
                         }
                     }
                 });

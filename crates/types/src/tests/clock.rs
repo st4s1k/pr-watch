@@ -81,3 +81,21 @@ fn a_working_line_counts_its_time_to_the_second_then_the_minute() {
     assert_eq!(held(3900), "1 h 05 min");
     assert_eq!(held(-3), "0 s");
 }
+
+#[test]
+fn last_workday_skips_weekends_across_every_weekday() {
+    std::env::set_var("PRW_ZONE_OFFSET_MINUTES", "0");
+    let cases = [
+        ("2026-12-14T09:00:00Z", "Friday 11 Dec"),
+        ("2026-12-15T09:00:00Z", "Monday 14 Dec"),
+        ("2026-12-16T09:00:00Z", "Tuesday 15 Dec"),
+        ("2026-12-17T09:00:00Z", "Wednesday 16 Dec"),
+        ("2026-12-18T09:00:00Z", "Thursday 17 Dec"),
+        ("2026-12-19T09:00:00Z", "Friday 18 Dec"),
+        ("2026-12-20T09:00:00Z", "Friday 18 Dec"),
+    ];
+    for (now, expected) in cases {
+        assert_eq!(last_workday(at(now)), expected, "{now}");
+    }
+    std::env::remove_var("PRW_ZONE_OFFSET_MINUTES");
+}

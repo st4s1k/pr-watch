@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Stand-up chat chip asks for a short daily update
+
+- **Changed** Clicking `Stand-up` in PR Watch Chat now asks for a short spoken update of changes since the last work day.
+  It skips unchanged older items and asks for a one-line reason for each blocker.
+
 ### Simpler types in the usage code
 - **Changed** Nothing changes for you. The usage chart and the usage cache now use two named
   types, which clears 2 findings of the code shape check.

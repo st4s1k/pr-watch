@@ -444,7 +444,7 @@ fn general_quick_chips_send_full_prompts_and_stay_available_in_active_chats() {
     let expected = [
         (
             "Stand-up",
-            "Stand-up: what has been done, what is in progress, what is blocked and why, and what is next?",
+            "Daily stand-up (short enough to say out loud in 30 seconds): only status changes since Friday 20 Nov \u{2014} what moved or finished, what I am working on today, and any blockers with a one-line reason. Skip unchanged older items.",
         ),
         (
             "What waits on whom",

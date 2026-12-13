@@ -426,6 +426,25 @@ fn a_doctor_saying_not_stuck_and_ending_nothing_leaves_the_lane_running_though_i
 }
 
 #[test]
+fn a_doctor_saying_not_stuck_keeps_the_stuck_key_so_a_second_look_starts_no_doctor() {
+    let mut w = Made {
+        results: [
+            doc("READY - doctor · the build is not stuck; it started a minute ago").then(later),
+        ]
+        .into(),
+        ..hung()
+    };
+    watchkit::look_once(&mut w);
+    let seen = w.files.get(".watchdog-stuck").cloned().unwrap_or_default();
+    assert!(
+        seen.lines().any(|line| line.starts_with("bugs Check ")),
+        "expected stuck key kept in .watchdog-stuck, got: {seen:?}"
+    );
+    watchkit::look_once(&mut w);
+    assert_eq!(w.tasks.len(), 1);
+}
+
+#[test]
 fn a_fourth_hang_in_12_h_is_left_for_the_maintainer_said_once() {
     let mut w = hung();
     w.set_mark(

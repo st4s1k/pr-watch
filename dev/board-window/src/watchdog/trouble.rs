@@ -291,7 +291,7 @@ impl Trouble {
         let still = same && !healthy;
         if still {
             l.restart(state, sessions, if sha.is_empty() { &s.sha } else { &sha });
-        } else {
+        } else if !same {
             Trouble::forget(state, &key);
         }
         let then = if still {

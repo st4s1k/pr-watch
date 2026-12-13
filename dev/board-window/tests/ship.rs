@@ -1938,6 +1938,9 @@ fn a_change_the_devboard_uses_makes_the_check_build_and_test_it() {
     assert!(devboard_of(&["crates/features/chat/src/api.rs"]));
     assert!(devboard_of(&["crates/ui/src/lib.rs"]));
     assert!(devboard_of(&["crates/features/errors/Cargo.toml"]));
+    assert!(devboard_of(&["crates/features/install/src/lib.rs"]));
+    assert!(devboard_of(&["crates/features/settings/src/lib.rs"]));
+    assert!(devboard_of(&["crates/features/updates/src/lib.rs"]));
 }
 
 #[test]
@@ -1962,6 +1965,7 @@ fn a_change_to_the_adapters_crate_makes_the_check_build_the_devboard() {
 
 #[test]
 fn a_change_the_devboard_does_not_use_leaves_its_tests_out() {
+    assert!(!devboard_of(&["crates/window/src/lib.rs"]));
     assert!(!devboard_of(&["crates/features/jira/src/lib.rs"]));
     assert!(!devboard_of(&[
         "dev/ticketboard/crates/ticketboard/src/y.rs"

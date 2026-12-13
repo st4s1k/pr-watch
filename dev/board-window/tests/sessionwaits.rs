@@ -152,3 +152,22 @@ fn a_room_wait_writes_a_wait_span() {
     assert_eq!(wait.fields["what"], "build");
     assert_eq!(wait.parent.as_ref(), Some(&session.id));
 }
+
+#[test]
+fn pause_and_health_red_emit_wait_paused_child_span() {
+    let mut w = Fake {
+        red: [Some("red: GitHub not answering since 10:02"), None].into(),
+        ..world(&[])
+    };
+    let (ok, lines) = traced("pause-wait", || {
+        let session = tracing::info_span!(target: "prw_test", "session", stage = "build");
+        session.in_scope(|| starts(&mut w, "", false))
+    });
+    assert!(ok);
+    let [wait, session] = lines.as_slice() else {
+        panic!("{lines:?}")
+    };
+    assert_eq!(wait.name, "wait");
+    assert_eq!(wait.fields["for"], "paused");
+    assert_eq!(wait.parent.as_ref(), Some(&session.id));
+}

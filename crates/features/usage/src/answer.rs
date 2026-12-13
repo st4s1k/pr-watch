@@ -85,10 +85,10 @@ impl<'a> Answer<'a> {
     }
 
     fn view(limits: &Limits, line: Option<f64>) -> Value {
-        let gap = limits
-            .gap
-            .filter(|gap| *gap > 0.0)
-            .or(limits.week.map(limits::default_gap));
+        let gap = limits.week.map_or_else(
+            || limits.positive_gap(),
+            |budget| Some(limits.gap_for(budget)),
+        );
         let resume = line
             .zip(gap)
             .map(|(line, gap)| ((line - gap).max(0.0) * 10.0).round() / 10.0);

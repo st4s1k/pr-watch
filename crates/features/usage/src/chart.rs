@@ -9,7 +9,6 @@ use crate::share::Span;
 use crate::words::UsageWords;
 use crate::zigzag::{self, Lines, Point, Start, Turn, Zig};
 
-const FREE_HOURS: f64 = 12.0;
 const LOOK: f64 = 0.5;
 const WEEK_SECS: f64 = 7.0 * 86_400.0;
 
@@ -230,11 +229,8 @@ impl Facts<'_> {
             budget,
             resume: limits.resume,
             one: self.one,
-            gap: limits
-                .gap
-                .filter(|gap| *gap > 0.0)
-                .unwrap_or_else(|| limits::default_gap(budget)),
-            free: 100.0 - FREE_HOURS * zigzag::HOUR,
+            gap: limits.gap_for(budget),
+            free: 100.0 - f64::from(limits::LAST_HOURS) * zigzag::HOUR,
         };
         let mut series: Vec<Point> = self
             .points

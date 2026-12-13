@@ -1,6 +1,8 @@
 use prw_types::whole::Whole;
 
-pub const HOUR: f64 = 100.0 / 168.0;
+use crate::limits::WEEK_HOURS;
+
+pub const HOUR: f64 = 100.0 / WEEK_HOURS;
 const IN_USE: f64 = 0.01;
 const STEP: f64 = 0.05;
 const ON: f64 = 1e-9;

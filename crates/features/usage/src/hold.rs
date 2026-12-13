@@ -16,7 +16,6 @@ use crate::share::{self, KindRow, Pass, Passes, Span};
 use crate::store::Note;
 use crate::words::UsageWords;
 
-const LAST_HOURS: i64 = 12 * 3600;
 const TOLD_DAY: Note = Note {
     kind: "usage-told",
     key: "day",
@@ -79,7 +78,7 @@ impl Period {
 
 fn last_hours(week: Option<&Period>, now: i64) -> bool {
     week.and_then(|week| week.reset)
-        .is_some_and(|reset| reset - now <= LAST_HOURS)
+        .is_some_and(|reset| reset - now <= i64::from(limits::LAST_HOURS) * 3600)
 }
 
 impl<'a> Hold<'a> {
@@ -143,10 +142,7 @@ impl<'a> Hold<'a> {
         }
         let line = limits::budget_at(budget, start, reset, now);
         let need = if limits.resume {
-            let gap = limits
-                .gap
-                .filter(|gap| *gap > 0.0)
-                .unwrap_or_else(|| limits::default_gap(budget));
+            let gap = limits.gap_for(budget);
             let stopped = week.use_ >= line || (was && week.use_ >= line - gap);
             WEEK_HELD.put(conn, &json!(stopped))?;
             if !stopped {
@@ -160,7 +156,8 @@ impl<'a> Hold<'a> {
             }
             week.use_ + week.running + week.one
         };
-        let until = limits::until_line(budget, start, reset, need).min(reset - LAST_HOURS);
+        let until = limits::until_line(budget, start, reset, need)
+            .min(reset - i64::from(limits::LAST_HOURS) * 3600);
         Ok(Some(Held {
             limit: "week budget",
             until,

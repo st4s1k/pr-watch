@@ -5,7 +5,8 @@ use serde_json::Value;
 const CORNER: f64 = 1.0;
 const HEAD_START: f64 = 100.0 / 7.0;
 const HOURS_A_GAP: f64 = 8.0;
-const WEEK_HOURS: f64 = 168.0;
+pub const LAST_HOURS: u32 = 12;
+pub const WEEK_HOURS: f64 = 168.0;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Limits {
@@ -35,6 +36,14 @@ impl Limits {
             resume: usage["resume"] == Value::Bool(true),
             gap: number(&usage["gap"]),
         }
+    }
+
+    pub fn positive_gap(&self) -> Option<f64> {
+        self.gap.filter(|gap| *gap > 0.0)
+    }
+
+    pub fn gap_for(&self, budget: f64) -> f64 {
+        self.positive_gap().unwrap_or_else(|| default_gap(budget))
     }
 }
 

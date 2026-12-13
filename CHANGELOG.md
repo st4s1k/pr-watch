@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Usage's gap, last 12 hours and 168-hour week written in one place
+
+- **Changed** Nothing changes for you. `prw-usage` now keeps its gap rule, free last 12 hours and 168-hour week in `limits.rs`.
+
 ### My tickets' Jira step sends you to Settings for the Jira token
 
 - **Fixed** With no Jira login saved, My tickets' Jira step now says to paste a token in Settings › Jira.

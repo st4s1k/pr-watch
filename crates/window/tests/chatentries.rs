@@ -385,7 +385,7 @@ fn ask_run_twice_opens_two_clean_tabs() {
 }
 
 #[test]
-fn a_tab_after_clear_shows_no_chip_until_its_session_sends_some() {
+fn a_tab_after_clear_drops_session_chips_and_keeps_general_quick_chips() {
     let (mut harness, _) = thread_sequence(
         "chat-chips-clear.json",
         ChatUse::ticket("PRJ-7"),
@@ -393,36 +393,129 @@ fn a_tab_after_clear_shows_no_chip_until_its_session_sends_some() {
         true,
     );
     assert!(harness.query_by_label(CHIP_ITEMS[0].0).is_some());
+    assert!(harness.query_by_label("Why is it stuck?").is_some());
+    assert!(harness.query_by_label("What is next?").is_some());
     harness.get_by_label("Clear").click();
     harness.run_steps(10);
     for (chip, _) in CHIP_ITEMS {
         assert!(harness.query_by_label(chip).is_none(), "{chip} after Clear");
     }
-    for old in ["Stand-up", "Why is it stuck?"] {
-        assert!(harness.query_by_label(old).is_none(), "{old} after Clear");
+    for card_only in ["Why is it stuck?", "What is next?"] {
+        assert!(
+            harness.query_by_label(card_only).is_none(),
+            "{card_only} after Clear"
+        );
     }
-}
-
-#[test]
-fn empty_without_surface_shows_no_chip() {
-    let (harness, _) = thread_with("chat-chips-empty.json", ChatUse::clean(), vec![]);
-    for (chip, _) in CHIP_ITEMS {
-        assert!(harness.query_by_label(chip).is_none());
-    }
-    for old in [
+    for general in [
         "Stand-up",
         "What waits on whom",
         "Overnight",
         "Sprint end",
         "Jira vs reality",
-        "Why is it stuck?",
     ] {
-        assert!(harness.query_by_label(old).is_none(), "{old}");
+        assert!(
+            harness.query_by_label(general).is_some(),
+            "{general} after Clear"
+        );
     }
 }
 
 #[test]
-fn talked_or_closed_chips_surface_shows_no_chip() {
+fn general_quick_chips_send_full_prompts_and_stay_available_in_active_chats() {
+    let talked = json!({
+        "n": 1,
+        "at": "2026-12-04T15:55:00Z",
+        "who": "you",
+        "kind": "say",
+        "run": false,
+        "settled": false,
+        "buttons": [],
+        "text": "Hello",
+        "fields": {}
+    });
+    let (mut harness, seen) =
+        thread_with("chat-chips-general.json", ChatUse::clean(), vec![talked]);
+    for (chip, _) in CHIP_ITEMS {
+        assert!(harness.query_by_label(chip).is_none());
+    }
+    for card_only in ["Why is it stuck?", "What is next?"] {
+        assert!(harness.query_by_label(card_only).is_none(), "{card_only}");
+    }
+    let expected = [
+        (
+            "Stand-up",
+            "Stand-up: what has been done, what is in progress, what is blocked and why, and what is next?",
+        ),
+        (
+            "What waits on whom",
+            "What waits on whom? List each open PR and ticket and who holds it.",
+        ),
+        (
+            "Overnight",
+            "What did PR Watch do while I was away, and what failed or got stuck?",
+        ),
+        (
+            "Sprint end",
+            "What is open in the sprint, and what is at risk today?",
+        ),
+        (
+            "Jira vs reality",
+            "Which tickets have a Jira status that does not match their PR?",
+        ),
+    ];
+    for (n, (label, prompt)) in expected.iter().enumerate() {
+        harness.get_by_label(label).click();
+        harness.run_steps(6);
+        assert_eq!(sent(&seen).len(), n + 1, "{label}");
+        assert_eq!(sent(&seen).last().map(String::as_str), Some(*prompt));
+        assert!(
+            harness.query_by_label(label).is_some(),
+            "{label} stays visible after sending"
+        );
+    }
+}
+
+#[test]
+fn card_chat_shows_persistent_card_quick_chips_even_after_messages() {
+    let talked = json!({
+        "n": 1,
+        "at": "2026-12-04T15:55:00Z",
+        "who": "you",
+        "kind": "say",
+        "run": false,
+        "settled": false,
+        "buttons": [],
+        "text": "Status?",
+        "fields": {}
+    });
+    let (mut harness, seen) = thread_with(
+        "chat-chips-card.json",
+        ChatUse::pr("api#221", Some("API-12")),
+        vec![talked],
+    );
+    for general in [
+        "Stand-up",
+        "What waits on whom",
+        "Overnight",
+        "Sprint end",
+        "Jira vs reality",
+    ] {
+        assert!(harness.query_by_label(general).is_none(), "{general}");
+    }
+    for (n, label) in ["Why is it stuck?", "What is next?"].iter().enumerate() {
+        harness.get_by_label(label).click();
+        harness.run_steps(6);
+        assert_eq!(sent(&seen).len(), n + 1, "{label}");
+        assert_eq!(sent(&seen).last().map(String::as_str), Some(*label));
+        assert!(
+            harness.query_by_label(label).is_some(),
+            "{label} stays visible after sending"
+        );
+    }
+}
+
+#[test]
+fn talked_or_closed_chips_surface_hides_session_chips_but_keeps_quick_chips() {
     let talked = json!({
         "n": 2,
         "at": "2026-12-04T15:55:00Z",
@@ -442,6 +535,7 @@ fn talked_or_closed_chips_surface_shows_no_chip() {
     for (chip, _) in CHIP_ITEMS {
         assert!(harness.query_by_label(chip).is_none(), "talked: {chip}");
     }
+    assert!(harness.query_by_label("Stand-up").is_some());
 
     let (harness, _) = thread_with(
         "chat-chips-closed.json",
@@ -451,4 +545,5 @@ fn talked_or_closed_chips_surface_shows_no_chip() {
     for (chip, _) in CHIP_ITEMS {
         assert!(harness.query_by_label(chip).is_none(), "closed: {chip}");
     }
+    assert!(harness.query_by_label("Stand-up").is_some());
 }

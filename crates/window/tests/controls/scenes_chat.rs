@@ -138,6 +138,9 @@ impl ChatScenes {
             .after(&[OPEN])
             .pressing(Target::label("Check blockers"))
             .sends("POST /api/chat/send"),
+            Scene::of("Chat › Stand-up", Pane::Chat, Worlds::prs)
+                .after(&[OPEN])
+                .sends("POST /api/chat/send"),
             Scene::of("My PRs › Chat about api#221", Pane::List, Worlds::prs)
                 .sends("POST /api/chat/open"),
             Scene::of("Sidebar › Chat about api", Pane::Sidebar, Worlds::prs)

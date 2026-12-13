@@ -1,5 +1,6 @@
 use crate::chat::{Message, Thread};
 use crate::chatbox::{BoxGo, ChatBox};
+use crate::chatchips::Chips;
 use crate::chatmessage::{MessageGo, MessageView, NewDivider};
 use crate::chatpane::ChatGo;
 use crate::chatstate::ChatState;
@@ -108,6 +109,12 @@ impl ChatTabView<'_> {
         let off = self.state.record().map_or("", |chat| chat.off());
         let busy = self.state.is_sending();
         let thread = self.state.thread.clone();
+        let ended = thread.as_deref().is_some_and(|t| t.chat.is_ended());
+        if thread.is_some() && !ended && off.is_empty() {
+            if let Some(said) = Chips::show(ui, self.state.using.as_ref()) {
+                *go = Some(ChatGo::Say(said));
+            }
+        }
         let picking = self.state.is_picking();
         let boxed = ChatBox {
             picking,
@@ -240,7 +247,8 @@ impl ChatTabView<'_> {
             .filter_map(|child| {
                 if let Node::Button { id, face, .. } = child {
                     let label = face.words();
-                    (!label.is_empty()).then_some((id, label))
+                    (!label.is_empty() && !Chips::has_label(self.state.using.as_ref(), &label))
+                        .then_some((id, label))
                 } else {
                     None
                 }

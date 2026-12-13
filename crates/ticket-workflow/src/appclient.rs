@@ -77,13 +77,8 @@ impl<'a> AppClient<'a> {
             };
             let asks = Asks::on(&db);
             let id = asks.enqueue(ask, &json!({}), &clock::stamp(clock::now()))?;
-            let timeout = if button == LoopButton::Run {
-                PRESS_WAIT
-            } else {
-                QUIT_ANSWER_WAIT
-            };
             let reply = asks
-                .wait_answer(id, timeout)?
+                .wait_answer(id, PRESS_WAIT)?
                 .ok_or_else(|| usage(format!("PR Watch did not answer {word}")))?;
             reply.body
         } else {

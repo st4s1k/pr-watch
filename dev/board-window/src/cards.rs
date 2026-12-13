@@ -417,22 +417,22 @@ fn boxed_fold(
             > 0.0;
     let band_corner = if was_open {
         CornerRadius {
-            nw: 3,
-            ne: 3,
+            nw: theme::RADIUS,
+            ne: theme::RADIUS,
             sw: 0,
             se: 0,
         }
     } else {
-        CornerRadius::same(3)
+        theme::corner()
     };
     let mut content = Rect::NOTHING;
     let outer = Frame::new()
-        .corner_radius(CornerRadius::same(3))
+        .corner_radius(theme::corner())
         .stroke(Stroke::new(1.0, style.edge))
         .inner_margin(Margin::ZERO)
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
-            ui.spacing_mut().item_spacing.y = 0.0;
+            ui.spacing_mut().item_spacing.y = theme::NO_GAP;
             let band = Frame::new()
                 .fill(style.band)
                 .corner_radius(band_corner)
@@ -465,7 +465,7 @@ fn boxed_fold(
                             bottom: 6,
                         })
                         .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 3.0;
+                            ui.spacing_mut().item_spacing.y = theme::GAP.y;
                             ui.set_width(ui.available_width());
                             body(ui, b);
                             let r = ui.min_rect();

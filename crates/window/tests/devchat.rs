@@ -260,39 +260,57 @@ fn slash_clear_in_dev_chat_keeps_dev_identity_and_starts_no_session() {
 }
 
 #[test]
-fn dev_chat_draws_session_chips_sends_question_and_clears_empty() {
+fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
     let mut chips_body = dev_thread("dev123", false);
-    chips_body["messages"] = json!([{
-        "n": 1,
-        "at": "2026-12-04T15:54:00Z",
-        "who": "session",
-        "kind": "surface",
-        "run": false,
-        "settled": false,
-        "buttons": [],
-        "text": "Widget chips",
-        "fields": {
-            "surfaceId": "chips",
-            "messages": [{
-                "version": "1.0",
-                "createSurface": {
-                    "surfaceId": "chips",
-                    "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
-                    "components": [
-                        {"id": "root", "component": "Row", "children": ["c1", "c2", "c3"]},
-                        {"id": "t1", "component": "Text", "text": "Lanes status"},
-                        {"id": "c1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Which lanes are running or paused?"}}}},
-                        {"id": "t2", "component": "Text", "text": "Open topics"},
-                        {"id": "c2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "What topics wait for me?"}}}},
-                        {"id": "t3", "component": "Text", "text": "Usage"},
-                        {"id": "c3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "How much usage is left?"}}}}
-                    ]
-                }
-            }],
-            "acted": [],
-            "closed": false
+    chips_body["messages"] = json!([
+        {
+            "n": 1,
+            "at": "2026-12-04T15:54:00Z",
+            "who": "session",
+            "kind": "surface",
+            "run": false,
+            "settled": false,
+            "buttons": [],
+            "text": "Widget chips",
+            "fields": {
+                "surfaceId": "chips",
+                "messages": [{
+                    "version": "1.0",
+                    "createSurface": {
+                        "surfaceId": "chips",
+                        "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                        "components": [
+                            {"id": "root", "component": "Row", "children": ["c1", "c2", "c3", "c4"]},
+                            {"id": "t1", "component": "Text", "text": "Lanes status"},
+                            {"id": "c1", "component": "Button", "child": "t1", "action": {"event": {"name": "say", "context": {"text": "Which lanes are running or paused?"}}}},
+                            {"id": "t2", "component": "Text", "text": "Open topics"},
+                            {"id": "c2", "component": "Button", "child": "t2", "action": {"event": {"name": "say", "context": {"text": "What topics wait for me?"}}}},
+                            {"id": "t3", "component": "Text", "text": "Usage"},
+                            {"id": "c3", "component": "Button", "child": "t3", "action": {"event": {"name": "say", "context": {"text": "How much usage is left?"}}}},
+                            {"id": "t4", "component": "Text", "text": "Parked items"},
+                            {"id": "c4", "component": "Button", "child": "t4", "action": {"event": {"name": "say", "context": {"text": "What is parked?"}}}}
+                        ]
+                    }
+                }],
+                "acted": [],
+                "closed": false
+            }
         }
-    }]);
+    ]);
+    let mut active_body = dev_thread("dev123", false);
+    active_body["messages"] = json!([
+        {
+            "n": 2,
+            "at": "2026-12-04T15:55:00Z",
+            "who": "you",
+            "kind": "say",
+            "run": false,
+            "settled": false,
+            "buttons": [],
+            "text": "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?",
+            "fields": {}
+        }
+    ]);
     let mut cleared_body = dev_thread("dev456", false);
     cleared_body["messages"] = json!([]);
 
@@ -318,6 +336,10 @@ fn dev_chat_draws_session_chips_sends_question_and_clears_empty() {
         Told {
             ok: true,
             body: chips_body,
+        },
+        Told {
+            ok: true,
+            body: active_body,
         },
         Told {
             ok: true,
@@ -349,32 +371,64 @@ fn dev_chat_draws_session_chips_sends_question_and_clears_empty() {
     harness.state_mut().menu_action(MenuAction::DevChat);
     harness.run_steps(10);
 
-    for label in ["Lanes status", "Open topics", "Usage"] {
-        assert!(harness.query_by_label(label).is_some(), "{label}");
-    }
-    for fixed in [
+    for label in [
         "Stand-up",
+        "Lanes status",
+        "Open topics",
+        "Usage",
+        "Parked items",
+    ] {
+        assert_eq!(
+            harness.query_all_by_label(label).count(),
+            1,
+            "{label} appears once"
+        );
+    }
+    for general_only in [
         "What waits on whom",
         "Overnight",
         "Sprint end",
         "Jira vs reality",
     ] {
-        assert!(harness.query_by_label(fixed).is_none(), "{fixed}");
+        assert!(
+            harness.query_by_label(general_only).is_none(),
+            "{general_only}"
+        );
+    }
+
+    harness.get_by_label("Stand-up").click();
+    harness.run_steps(6);
+    assert_eq!(
+        posted(&seen, "/api/chat/send"),
+        vec![json!({
+            "id": "dev123",
+            "text": "Stand-up: what has been done, what is in progress, what is blocked or parked and why, and what is next?"
+        })]
+    );
+    assert!(
+        harness.query_by_label("Parked items").is_none(),
+        "session-only chip hides once the chat has messages"
+    );
+    for label in ["Stand-up", "Lanes status", "Open topics", "Usage"] {
+        assert!(
+            harness.query_by_label(label).is_some(),
+            "{label} stays in active dev chat"
+        );
     }
 
     harness.get_by_label("Lanes status").click();
     harness.run_steps(6);
     assert_eq!(
-        posted(&seen, "/api/chat/send"),
-        vec![json!({"id": "dev123", "text": "Which lanes are running or paused?"})]
+        posted(&seen, "/api/chat/send").last(),
+        Some(&json!({"id": "dev123", "text": "Which lanes are running or paused?"}))
     );
 
     harness.get_by_label("Clear").click();
     harness.run_steps(10);
-    for label in ["Lanes status", "Open topics", "Usage"] {
+    for label in ["Stand-up", "Lanes status", "Open topics", "Usage"] {
         assert!(
-            harness.query_by_label(label).is_none(),
-            "{label} after Clear"
+            harness.query_by_label(label).is_some(),
+            "{label} stays after Clear"
         );
     }
 }

@@ -9,6 +9,17 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
+## Unreleased
+
+### Persistent quick-prompt chips in chat
+
+- **Added** Every open chat now keeps a compact row of quick-prompt chips above the message box, even after you send
+  messages. General chats show `Stand-up`, `What waits on whom`, `Overnight`, `Sprint end` and `Jira vs reality`. PR
+  and ticket chats show `Why is it stuck?` and `What is next?`. Dev chats show `Stand-up`, `Lanes status`, `Open
+  topics` and `Usage`.
+- **Changed** Clicking a quick-prompt chip sends its full prompt and keeps the chips visible for later turns. An empty
+  chat still shows any extra chips from its session alongside them.
+
 ## 2026-12
 
 - [v1.427.0](changelog/v1.427.0.md) · 2026-12-13 · History shows cached rows right away; GitHub Sponsors link

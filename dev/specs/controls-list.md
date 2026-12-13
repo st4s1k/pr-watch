@@ -131,6 +131,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Chat, open a chat (button) · `POST /api/chat/open` · rust-chat · test: chats · window: Chat › New chat · window: My tickets › Chat about API-40 · window: My PRs › Chat about api#221 · window: Sidebar › Chat about api · window: My PRs › Ask ›
 - Chat, Send (input) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send
 - Chat, a chip of an empty thread, from the session's widget, sends its question (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Chip
+- Chat, a persistent quick-prompt chip near the composer sends its prompt even in active chats (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Stand-up
 - Chat, Send again and Start the session and send (button) · `POST /api/chat/send` · rust-chat · test: chats · window: Chat › Send again · window: Chat › Start the session and send
 - Chat, a widget's button (button) · `POST /api/chat/widget` · rust-chat · test: chat · window: Chat › Post the note
 - Chat, Chat about this and Dismiss close a widget (button) · `POST /api/chat/widget/close` · rust-chat · test: chat · window: Chat › Chat about this · window: Chat › Dismiss

@@ -92,6 +92,10 @@ impl ChatUse {
         self.args["name"].as_str() == Some(prw_dev::devchat::TITLE)
     }
 
+    pub fn is_card(&self) -> bool {
+        self.args["key"].is_string() || self.args["pr"].is_string()
+    }
+
     pub fn is_clean(&self) -> bool {
         self.args.as_object().is_none_or(serde_json::Map::is_empty)
     }

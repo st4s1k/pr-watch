@@ -149,6 +149,7 @@ fn fix_round_resumes_build_sid_with_review_note_only_and_falls_back_when_empty()
         resume: Some(Box::new(ResumeSid {
             sid: "sid-42".into(),
             agy: true,
+            ..ResumeSid::default()
         })),
         ..End::default()
     };
@@ -170,6 +171,7 @@ fn fix_round_resumes_build_sid_with_review_note_only_and_falls_back_when_empty()
         Some(ResumeSid {
             sid: "sid-42".into(),
             agy: true,
+            ..ResumeSid::default()
         })
     );
     assert!(!task.contains("BUILD PROMPT"), "{task}");

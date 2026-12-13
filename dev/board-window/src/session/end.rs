@@ -16,6 +16,8 @@ pub struct Cutoff {
 pub struct ResumeSid {
     pub sid: String,
     pub agy: bool,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub guard_dir: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]

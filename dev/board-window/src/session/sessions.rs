@@ -8,7 +8,7 @@ pub trait Sessions {
         false
     }
     fn agy_note(&self) -> String;
-    fn agy_guard_dir(&self, answer: &str) -> String;
+    fn agy_guard_dir(&self, answer: &str, reuse: &str) -> String;
     fn agy_guard_drop(&self, dir: &str);
     fn agy_catalog(&self) -> AgyCatalog {
         AgyCatalog::fallback("no list was read")

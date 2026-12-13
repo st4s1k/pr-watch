@@ -501,11 +501,15 @@ impl Sessions for Roles {
     fn agy_note(&self) -> String {
         "AGY NOTE".into()
     }
-    fn agy_guard_dir(&self, answer: &str) -> String {
-        let dir = format!(
-            "/t/agy-stages/{}",
-            answer.rsplit('/').next().unwrap_or("stage")
-        );
+    fn agy_guard_dir(&self, answer: &str, reuse: &str) -> String {
+        let dir = if reuse.is_empty() {
+            format!(
+                "/t/agy-stages/{}",
+                answer.rsplit('/').next().unwrap_or("stage")
+            )
+        } else {
+            reuse.to_string()
+        };
         self.borrow_mut().guard_dirs.push(dir.clone());
         dir
     }

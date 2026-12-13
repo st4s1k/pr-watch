@@ -3040,6 +3040,42 @@ fn agy_stage_passes_add_dir_and_drops_its_guard_folder() {
 }
 
 #[test]
+fn agy_resumed_turn_reuses_first_turn_guard_folder() {
+    let mut w = Fake {
+        agy: true,
+        order: Some(sessionkit::neon_order()),
+        ..world(&[
+            Run {
+                sid: "conv-1",
+                ..answered(READY)
+            },
+            Run {
+                sid: "conv-1",
+                ..answered(READY)
+            },
+        ])
+    };
+    let first = run(&mut w, "Do it.", "build");
+    let resume = first.resume.as_deref().cloned().expect("first resume");
+    let second = run_session(
+        &mut w,
+        "Fix review.",
+        "build",
+        Opts {
+            resume: Some(resume),
+            ..Opts::default()
+        },
+    );
+    assert_eq!(second.result, "READY abc1234 build");
+    assert_eq!(w.guard_dirs.len(), 2);
+    assert_eq!(w.guard_dirs[1], w.guard_dirs[0]);
+    assert_eq!(
+        after(&w.calls[1], "--add-dir"),
+        Some(w.guard_dirs[0].as_str())
+    );
+}
+
+#[test]
 fn claude_stage_args_match_trait() {
     let settings = Settings {
         model: "opus".into(),
@@ -3605,6 +3641,7 @@ fn session_returns_sid_and_resumes_with_note_only_or_falls_back_on_cli_switch() 
         Some(&ResumeSid {
             sid: "sid-build-1".into(),
             agy: false,
+            guard_dir: String::new(),
         })
     );
 
@@ -3631,6 +3668,7 @@ fn session_returns_sid_and_resumes_with_note_only_or_falls_back_on_cli_switch() 
             resume: Some(ResumeSid {
                 sid: "sid-agy-1".into(),
                 agy: true,
+                guard_dir: String::new(),
             }),
             fallback_task: "FULL BUILD PROMPT + NOTE".into(),
             ..Opts::default()

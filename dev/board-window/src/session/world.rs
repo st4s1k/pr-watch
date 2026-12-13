@@ -777,16 +777,19 @@ impl Sessions for Real {
             .replace("{WORD_TABLE}", Cli::word_table().trim_end())
     }
 
-    fn agy_guard_dir(&self, answer: &str) -> String {
-        let stem = Path::new(answer)
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .filter(|s| !s.is_empty())
-            .unwrap_or("stage");
-        let dir = self
-            .state()
-            .join("agy-stages")
-            .join(format!("{stem}-{}", std::process::id()));
+    fn agy_guard_dir(&self, answer: &str, reuse: &str) -> String {
+        let dir = if reuse.is_empty() {
+            let stem = Path::new(answer)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .filter(|s| !s.is_empty())
+                .unwrap_or("stage");
+            self.state()
+                .join("agy-stages")
+                .join(format!("{stem}-{}", std::process::id()))
+        } else {
+            PathBuf::from(reuse)
+        };
         let agents = dir.join(".agents");
         let _ = fs::create_dir_all(&agents);
         let _ = fs::write(

@@ -1110,6 +1110,25 @@ echo '{"event":"result","result":{"response":"READY - build","usage":{"total_tok
 }
 
 #[test]
+fn a_resumed_agy_stage_recreates_the_same_guard_folder() {
+    use prw_dev::session::flags::Flags;
+    use prw_dev::session::sessions::Sessions;
+    use prw_dev::session::world::Real;
+
+    let h = home("agy-guard-reuse");
+    let w = Real::at(&h.tools, &h.repo, Flags::default());
+    let first = w.agy_guard_dir("/t/20261213-010000-build.txt", "");
+    assert!(Path::new(&first).join(".agents/hooks.json").is_file());
+    w.agy_guard_drop(&first);
+    assert!(!Path::new(&first).exists());
+    let second = w.agy_guard_dir("/t/20261213-020000-build.txt", &first);
+    assert_eq!(second, first);
+    assert!(Path::new(&second).join(".agents/hooks.json").is_file());
+    w.agy_guard_drop(&second);
+    assert!(!Path::new(&second).exists());
+}
+
+#[test]
 fn a_held_antigravity_runner_waits_instead_of_falling_back_to_claude() {
     let h = home("agy-held-wait");
     order_of(&h, &ON_THE_SIGN_IN);

@@ -217,9 +217,11 @@ impl<'a> Session<'a> {
             stage,
             (!lane.is_empty() || !opts.item.is_empty()).then_some(folder),
         );
-        let (mut prompt, mut sid, mut sid_agy) = match opts.resume.as_ref() {
-            Some(r) if !r.sid.is_empty() => (task.to_string(), r.sid.clone(), r.agy),
-            _ => (base.clone(), String::new(), false),
+        let (mut prompt, mut sid, mut sid_agy, mut sid_dir) = match opts.resume.as_ref() {
+            Some(r) if !r.sid.is_empty() => {
+                (task.to_string(), r.sid.clone(), r.agy, r.guard_dir.clone())
+            }
+            _ => (base.clone(), String::new(), false, String::new()),
         };
         let mut last_sid: Option<end::ResumeSid> = None;
         let mut sids: Vec<String> = vec![];
@@ -403,6 +405,7 @@ impl<'a> Session<'a> {
             };
             if !sid.is_empty() && sid_agy != on_agy {
                 sid.clear();
+                sid_dir.clear();
                 last_sid = None;
                 prompt = format!("{AGY_GOES_ON}\n\n{base}");
             }
@@ -446,6 +449,7 @@ impl<'a> Session<'a> {
             } else {
                 false
             };
+            let mut guard_dir = String::new();
             if on_agy {
                 if self.sources.agy_key(&step) {
                     let told = if sid.is_empty() {
@@ -453,7 +457,7 @@ impl<'a> Session<'a> {
                     } else {
                         prompt.clone()
                     };
-                    let guard_dir = self.sessions.agy_guard_dir(&answer);
+                    guard_dir = self.sessions.agy_guard_dir(&answer, &sid_dir);
                     ram = self.sessions.claude(
                         &answer,
                         label,
@@ -495,6 +499,7 @@ impl<'a> Session<'a> {
                 last_sid = Some(end::ResumeSid {
                     sid: own.clone(),
                     agy: on_agy,
+                    guard_dir: guard_dir.clone(),
                 });
             }
             if !own.is_empty() && !on_agy && !sids.contains(&own) {
@@ -585,7 +590,7 @@ impl<'a> Session<'a> {
             if let Some(on) = GoesOn::of(self.state, &text, &err, on_agy)
                 .filter(|_| cuts < MOST_CUTS && !sid_text.is_empty())
             {
-                (sid, sid_agy) = (own, on_agy);
+                (sid, sid_agy, sid_dir) = (own, on_agy, guard_dir);
                 cuts += 1;
                 self.state.say(&format!(
                     "  {label} session {}: it goes on in the same session when it is green",
@@ -626,6 +631,7 @@ impl<'a> Session<'a> {
                 if self.no_source_yet(&steps, walk, self.sources.masters(), &quota) {
                     prompt = format!("{AGY_GOES_ON}\n\n{base}");
                     sid.clear();
+                    sid_dir.clear();
                     last_sid = None;
                     sid_agy = false;
                     cuts = 0;
@@ -644,6 +650,7 @@ impl<'a> Session<'a> {
             ));
             prompt = format!("{AGY_GOES_ON}\n\n{base}");
             sid.clear();
+            sid_dir.clear();
             last_sid = None;
             sid_agy = false;
             cuts = 0;

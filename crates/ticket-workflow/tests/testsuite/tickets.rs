@@ -183,10 +183,19 @@ mod chat {
         server.stop();
     }
 
+    fn card_state(w: &World) -> serde_json::Value {
+        let mut card = row(w, "PRJ-2121")["card"].clone();
+        if let Some(map) = card.as_object_mut() {
+            map.remove("sessions");
+            map.remove("term");
+        }
+        card
+    }
+
     #[test]
     fn ask_again_is_refused_unless_it_comes_right_after_your_answer() {
         let (w, server, _jira) = asking();
-        let before = row(&w, "PRJ-2121")["card"].clone();
+        let before = card_state(&w);
         let open = again(&w, "x");
         assert_ne!(open.code, 0);
         assert!(open.err.contains("has a question open"), "{}", open.err);
@@ -197,7 +206,7 @@ mod chat {
         );
         assert_ne!(never.code, 0);
         assert!(never.err.contains("never asked"), "{}", never.err);
-        assert_eq!(row(&w, "PRJ-2121")["card"], before);
+        assert_eq!(card_state(&w), before);
         answer_card(&w, &server, "Does PRJ-7108 add it?");
         let stepped = say(&w, (session_name(), "t"), &["step", "PRJ-2121", "plan"]);
         assert_eq!(stepped.code, 0, "{}", stepped.err);

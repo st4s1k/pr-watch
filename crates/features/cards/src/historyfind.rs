@@ -43,22 +43,37 @@ impl HistoryFind<'_> {
     }
 
     pub fn run(&self, open: bool) -> Result<Value, Failure> {
-        let mut found = Self::kept(self.conn);
+        let kept = Self::kept(self.conn);
         if !open {
-            return Ok(found);
+            return Ok(kept);
         }
+        let (found, changed) =
+            Self::fetch_delta(kept, self.account, self.hosts, self.round, self.now);
+        if changed {
+            Self::save(self.conn, &found)?;
+        }
+        Ok(found)
+    }
+
+    pub fn fetch_delta(
+        mut found: Value,
+        account: &dyn GitHost,
+        hosts: &[String],
+        round: i64,
+        now: i64,
+    ) -> (Value, bool) {
         let mut changed = false;
-        for host in self.hosts {
+        for host in hosts {
             let last = found["at"][host].as_str().and_then(clock::parse);
-            if last.is_some_and(|last| self.round <= last) {
+            if last.is_some_and(|last| round <= last) {
                 continue;
             }
             let since = last.map(|last| clock::stamp(last - LATE_LISTING));
-            let Ok(ended) = self.account.my_ended(host, since) else {
+            let Ok(ended) = account.my_ended(host, since) else {
                 continue;
             };
             Self::merge_lines(&mut found["prs"], host, &ended);
-            found["at"][host] = json!(clock::stamp(self.now));
+            found["at"][host] = json!(clock::stamp(now));
             changed = true;
         }
         if changed {
@@ -74,9 +89,12 @@ impl HistoryFind<'_> {
                     })
                 });
             }
-            keep::Keep::on(self.conn).serve_put(FOUND_KEY, &found.to_string())?;
         }
-        Ok(found)
+        (found, changed)
+    }
+
+    pub fn save(conn: &Db, found: &Value) -> Result<(), Failure> {
+        keep::Keep::on(conn).serve_put(FOUND_KEY, &found.to_string())
     }
 
     fn merge_lines(prs: &mut Value, host: &str, ended: &[EndedPr]) {

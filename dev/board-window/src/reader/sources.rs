@@ -178,6 +178,10 @@ impl Step {
         }
     }
 
+    pub fn is_agy(&self) -> bool {
+        matches!(self, Step::Agy(..))
+    }
+
     pub fn is_agy_signin(&self) -> bool {
         matches!(self, Step::Agy(_, Way::Subscription))
     }

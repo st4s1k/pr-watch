@@ -277,3 +277,136 @@ async fn live_panel_slice_includes_update_version() {
     runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
 }
+
+struct HostParts {
+    base: FakeParts,
+    host: prw_core::githost::MockGitHost,
+}
+
+impl BackendParts for HostParts {
+    fn git(&self) -> Option<&dyn Git> {
+        self.base.git()
+    }
+
+    fn git_or(&self) -> Result<&dyn Git, &str> {
+        self.base.git_or()
+    }
+
+    fn host(&self) -> Option<&dyn GitHost> {
+        Some(&self.host)
+    }
+
+    fn host_or(&self) -> Result<&dyn GitHost, &str> {
+        Ok(&self.host)
+    }
+
+    fn feed(&self) -> Option<&dyn ReleaseFeed> {
+        None
+    }
+
+    fn sessions(&self) -> &dyn Sessions {
+        self.base.sessions()
+    }
+
+    fn programs(&self) -> &dyn Programs {
+        self.base.programs()
+    }
+
+    fn claude(&self) -> &dyn Provider {
+        self.base.claude()
+    }
+
+    fn notifier(&self) -> &dyn Notifier {
+        self.base.notifier()
+    }
+
+    fn board(&self) -> &dyn TicketBoard {
+        self.base.board()
+    }
+
+    fn watcher_clock(&self) -> Arc<dyn Clock> {
+        self.base.watcher_clock()
+    }
+
+    fn watcher_notifier(&self) -> Arc<dyn Notifier> {
+        self.base.watcher_notifier()
+    }
+
+    fn watcher_host(&self) -> Option<Arc<dyn GitHost>> {
+        None
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn history_network_fetch_does_not_hold_db_writer_lock() {
+    let dir = std::env::temp_dir().join(format!("prw-history-lock-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let state_dir = StateDir::new(&dir);
+    fs::write(
+        state_dir.config(),
+        r#"{"repos":[{"name":"acme/harbor","host":"github.com"}]}"#,
+    )
+    .unwrap();
+    let lock = AppLock::acquire(&state_dir, false).unwrap().unwrap();
+
+    let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    let release_rx = std::sync::Mutex::new(release_rx);
+
+    let mut host = prw_core::githost::MockGitHost::new();
+    host.expect_my_ended().returning(move |_host, _since| {
+        let _ = entered_tx.send(());
+        let _ = release_rx.lock().unwrap().recv();
+        Ok(vec![prw_core::githost::EndedPr {
+            repo: "acme/harbor".into(),
+            number: prw_types::prkey::PrNumber::new(42),
+            title: "Shipped fix".into(),
+            head: "fix-42".into(),
+            body: String::new(),
+            url: "https://github.com/acme/harbor/pull/42".into(),
+            merged: Some("2026-12-10T10:00:00Z".into()),
+            closed: "2026-12-10T10:00:00Z".into(),
+        }])
+    });
+
+    let parts: Arc<dyn BackendParts> = Arc::new(HostParts {
+        base: FakeParts::new(),
+        host,
+    });
+    let runtime = Arc::new(
+        AppRuntime::start(state_dir.clone(), Arc::clone(&parts), lock, None, None)
+            .await
+            .unwrap(),
+    );
+
+    let rt_bg = Arc::clone(&runtime);
+    let sd_bg = state_dir.clone();
+    let parts_bg = Arc::clone(&parts);
+    let handle = std::thread::spawn(move || {
+        let mut ask = std::collections::HashMap::new();
+        ask.insert("open".into(), "true".into());
+        CardRoutes::history(&sd_bg, &rt_bg.registry, &*parts_bg, Some(&rt_bg), &ask)
+    });
+
+    entered_rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("my_ended entered");
+
+    let rt_probe = Arc::clone(&runtime);
+    let write_res = tokio::task::spawn_blocking(move || {
+        rt_probe.write_blocking(|w| Keep::on(w).serve_put("lock-probe", "free"))
+    })
+    .await
+    .unwrap()
+    .expect("writer lock must stay free during network fetch");
+    assert!(write_res.is_ok());
+
+    release_tx.send(()).unwrap();
+    let (code, body) = handle.join().unwrap();
+    assert_eq!(code, 200);
+    assert_eq!(body["count"].as_u64(), Some(1));
+
+    runtime.shutdown("test").await;
+    let _ = fs::remove_dir_all(&dir);
+}

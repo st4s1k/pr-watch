@@ -189,12 +189,7 @@ impl CardRoutes {
             .unwrap_or_default();
         let read = if open {
             if let Some(rt) = runtime {
-                let dir = state_dir.clone();
-                let parts_arc = std::sync::Arc::clone(&rt.parts);
-                rt.write_blocking(move |conn| {
-                    Self::read_history_on(&dir, conn, &*parts_arc, true, &open_keys, now)
-                })
-                .unwrap_or_else(|why| Err(Read::Answered(prw_types::failure::usage(why))))
+                Self::read_history_live(state_dir, parts, rt, &open_keys, now)
             } else {
                 Self::read_history(state_dir, parts, open, &open_keys, now)
             }
@@ -202,6 +197,58 @@ impl CardRoutes {
             Self::read_history(state_dir, parts, open, &open_keys, now)
         };
         Self::answered(read)
+    }
+
+    fn read_history_live(
+        state_dir: &StateDir,
+        parts: &dyn BackendParts,
+        rt: &AppRuntime,
+        open_keys: &HashSet<String>,
+        now: i64,
+    ) -> Result<Value, Read> {
+        let conn = prw_store::store::Store::open_read(&state_dir.db())?;
+        let round = prw_loop::Steps::new(state_dir).shown()["startedAt"]
+            .as_str()
+            .and_then(clock::parse)
+            .unwrap_or(0);
+        let hosts = Settings::of(state_dir).hosts();
+        let kept = prw_cards::historyfind::HistoryFind::kept(&conn);
+        let (found, changed) = match parts.host_or() {
+            Ok(account) => {
+                prw_cards::historyfind::HistoryFind::fetch_delta(kept, account, &hosts, round, now)
+            }
+            Err(_) => (kept, false),
+        };
+        let to_save = found.clone();
+        rt.write_blocking(move |w| {
+            if changed {
+                prw_cards::historyfind::HistoryFind::save(w, &to_save)?;
+            }
+            prw_cards::historylink::HistoryLink::sync_local(w, &to_save)
+        })
+        .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
+        if parts.board().signed_in() {
+            let missing = prw_cards::historylink::HistoryLink::missing_tickets(&conn)?;
+            if !missing.is_empty() {
+                let fills =
+                    prw_cards::historylink::HistoryLink::fetch_tickets(parts.board(), &missing);
+                if !fills.is_empty() {
+                    rt.write_blocking(move |w| {
+                        prw_cards::historylink::HistoryLink::apply_fills(w, &fills)
+                    })
+                    .unwrap_or_else(|why| Err(prw_types::failure::usage(why)))?;
+                }
+            }
+        }
+        let links = prw_cards::prlinks::PrLinks(&conn).all()?;
+        let read = prw_store::claimed::Claims(&conn).read();
+        Ok(prw_cards::historygroups::HistoryGroups::of(
+            &found,
+            &links,
+            read.as_ref(),
+            open_keys,
+            now,
+        ))
     }
 
     fn read_history(

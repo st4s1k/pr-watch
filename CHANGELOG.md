@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### History shows cached rows right away
+
+- **Fixed** Opening History now shows cached database rows right away instead of waiting on GitHub and Jira.
+  Background refreshes update the list in place without holding the database writer lock during network calls.
+
 ### GitHub Sponsors link
 
 - **Added** Nothing changes in the app. Added `.github/FUNDING.yml` and a GitHub Sponsors badge in `README.md` linking to `https://github.com/sponsors/st4s1k`.

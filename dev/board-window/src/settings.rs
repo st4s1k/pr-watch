@@ -14,7 +14,6 @@ use crate::tables::{head_cell, inset, HEAD_HIGH};
 use crate::Board;
 use eframe::egui::{self, FontId, RichText, Ui};
 use egui_extras::Column;
-use prw_core::cli::Cli;
 use prw_ui::tables::TableParts;
 use prw_ui::theme::{self, regular, semibold, BODY, CONTROL_HIGH};
 
@@ -255,7 +254,7 @@ fn show_runs_on(s: &Settings, key: &str) -> bool {
 }
 
 fn show_workflows(s: &Settings, key: &str) -> bool {
-    lane_step(s, key, "build").cli() == Cli::Claude
+    !lane_step(s, key, "build").is_agy()
 }
 
 fn agy_efforts(s: &Settings, model: &str) -> Vec<String> {

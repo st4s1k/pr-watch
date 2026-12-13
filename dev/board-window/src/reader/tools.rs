@@ -366,11 +366,9 @@ pub fn read(
     let mut all = timed_stages(r, paused, now);
     let built_row = finished_built(r, spent.built);
     if let Some(b) = built_row {
-        all[0] = all[0].clone().ended_session(
-            &b.sid,
-            b.source.cli() == prw_core::cli::Cli::Agy,
-            b.live.clone(),
-        );
+        all[0] = all[0]
+            .clone()
+            .ended_session(&b.sid, b.source.is_agy(), b.live.clone());
     }
     let stop = paused.unwrap_or(now);
     if let (StageName::Check, Some(f)) = (r.stage, &r.failed) {

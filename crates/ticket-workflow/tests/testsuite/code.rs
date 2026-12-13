@@ -3841,7 +3841,7 @@ mod provider_layer {
         "agy -i ",
     ];
 
-    const BRANCH_CEILING: [(&str, usize); 19] = [
+    const BRANCH_CEILING: [(&str, usize); 18] = [
         ("crates/core/src/config.rs", 1),
         ("crates/features/activity/src/turn.rs", 2),
         ("crates/features/health/src/local.rs", 2),
@@ -3859,7 +3859,6 @@ mod provider_layer {
         ("dev/board-window/src/cmds/screenguard.rs", 5),
         ("dev/board-window/src/devchat.rs", 1),
         ("dev/board-window/src/session/chain.rs", 2),
-        ("dev/board-window/src/session/sourcefile.rs", 1),
         ("dev/board-window/src/watchdog/handover.rs", 2),
     ];
 

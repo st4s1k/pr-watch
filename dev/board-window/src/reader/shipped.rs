@@ -237,7 +237,7 @@ pub(super) fn shipped(
     let build = stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str())))
         .ended_session(
             built_row.map_or("", |b| b.sid.as_str()),
-            built_row.is_some_and(|b| b.source.cli() == prw_core::cli::Cli::Agy),
+            built_row.is_some_and(|b| b.source.is_agy()),
             built_row.map_or_else(std::path::PathBuf::new, |b| b.live.clone()),
         );
     let fixing = c

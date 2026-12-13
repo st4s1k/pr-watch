@@ -48,7 +48,7 @@ impl SourceFile<'_> {
         cat: &AgyCatalog,
     ) -> String {
         let review = review.map(|r| {
-            let effort = if step.cli() == Cli::Agy {
+            let effort = if step.is_agy() {
                 Agy::effort(&r.model, r, cat)
             } else {
                 &r.effort
@@ -58,7 +58,7 @@ impl SourceFile<'_> {
                 effort,
             }
         });
-        let source = if step.cli() == Cli::Agy {
+        let source = if step.is_agy() {
             SourceFile {
                 source: "antigravity",
                 step: step.word(),

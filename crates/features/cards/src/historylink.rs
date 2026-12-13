@@ -16,6 +16,23 @@ struct TicketPlace {
     sprint: String,
 }
 
+pub struct MissingLinks {
+    by_ticket: HashMap<String, Vec<String>>,
+    missing: Vec<TicketKey>,
+}
+
+impl MissingLinks {
+    pub fn is_empty(&self) -> bool {
+        self.missing.is_empty()
+    }
+}
+
+pub struct LinkFill {
+    pr: String,
+    story: String,
+    sprint: String,
+}
+
 pub struct HistoryLink<'a> {
     pub conn: &'a Db,
     pub board: Option<&'a dyn TicketBoard>,
@@ -23,8 +40,20 @@ pub struct HistoryLink<'a> {
 
 impl HistoryLink<'_> {
     pub fn run(&self, found: &Value) -> Result<(), Failure> {
-        let read = claimed::Claims(self.conn).read();
-        let links = PrLinks(self.conn);
+        Self::sync_local(self.conn, found)?;
+        if let Some(board) = self.board {
+            let missing = Self::missing_tickets(self.conn)?;
+            if !missing.is_empty() {
+                let fills = Self::fetch_tickets(board, &missing);
+                Self::apply_fills(self.conn, &fills)?;
+            }
+        }
+        Ok(())
+    }
+
+    pub fn sync_local(conn: &Db, found: &Value) -> Result<(), Failure> {
+        let read = claimed::Claims(conn).read();
+        let links = PrLinks(conn);
         for pr in found["prs"].as_array().into_iter().flatten() {
             let Some(key) = pr["key"].as_str().filter(|k| !k.is_empty()) else {
                 continue;
@@ -37,18 +66,14 @@ impl HistoryLink<'_> {
                 Some(link) => Self::fill(&links, &link, read.as_ref())?,
             }
         }
-        if let Some(board) = self.board {
-            Self::fetch_missing(&links, read.as_ref(), board)?;
-        }
         Ok(())
     }
 
-    fn fetch_missing(
-        links: &PrLinks,
-        read: Option<&Value>,
-        board: &dyn TicketBoard,
-    ) -> Result<(), Failure> {
+    pub fn missing_tickets(conn: &Db) -> Result<MissingLinks, Failure> {
+        let read = claimed::Claims(conn).read();
+        let links = PrLinks(conn);
         let in_read: HashSet<&str> = read
+            .as_ref()
             .into_iter()
             .flat_map(claimed::rows)
             .filter_map(|row| row["key"].as_str().filter(|k| !k.is_empty()))
@@ -71,9 +96,14 @@ impl HistoryLink<'_> {
             }
             entry.or_default().push(link.pr);
         }
-        for chunk in missing.chunks(CHUNK) {
+        Ok(MissingLinks { by_ticket, missing })
+    }
+
+    pub fn fetch_tickets(board: &dyn TicketBoard, missing: &MissingLinks) -> Vec<LinkFill> {
+        let mut fills = Vec::new();
+        for chunk in missing.missing.chunks(CHUNK) {
             for item in board.read_tickets(chunk, TicketScope::Sprints) {
-                let Some(prs) = by_ticket.get(item.key.as_str()) else {
+                let Some(prs) = missing.by_ticket.get(item.key.as_str()) else {
                     continue;
                 };
                 match item.result {
@@ -87,17 +117,33 @@ impl HistoryLink<'_> {
                             .filter(|_| ticket.issue_type.subtask)
                             .map_or("", |one| one.key.as_str());
                         for pr in prs {
-                            links.fill(pr, story, &sprint)?;
+                            fills.push(LinkFill {
+                                pr: pr.clone(),
+                                story: story.to_string(),
+                                sprint: sprint.clone(),
+                            });
                         }
                     }
                     Ok(None) => {
                         for pr in prs {
-                            links.fill(pr, "", NO_SPRINT)?;
+                            fills.push(LinkFill {
+                                pr: pr.clone(),
+                                story: String::new(),
+                                sprint: NO_SPRINT.to_string(),
+                            });
                         }
                     }
                     Err(_) => {}
                 }
             }
+        }
+        fills
+    }
+
+    pub fn apply_fills(conn: &Db, fills: &[LinkFill]) -> Result<(), Failure> {
+        let links = PrLinks(conn);
+        for fill in fills {
+            links.fill(&fill.pr, &fill.story, &fill.sprint)?;
         }
         Ok(())
     }

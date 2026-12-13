@@ -17,6 +17,9 @@ impl HistoryState {
     pub fn read(&mut self, prw: &dyn Prw, open: bool) {
         if self.reading.is_some() {
             self.again = Some(self.again.unwrap_or(false) || open);
+        } else if open && self.answer.is_none() {
+            self.reading = Some(prw.history(false));
+            self.again = Some(true);
         } else {
             self.reading = Some(prw.history(open));
         }

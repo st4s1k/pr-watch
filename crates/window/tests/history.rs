@@ -131,6 +131,33 @@ fn history_reads_ask_no_search_while_closed_and_search_once_opened() {
 }
 
 #[test]
+fn opening_history_reads_cached_rows_first_then_refreshes_in_place() {
+    let (prw, seen) = Watching::new();
+    let mut refreshed = sample_history();
+    refreshed.count = 7;
+    let prw = prw.history_answers(vec![Ok(sample_history()), Ok(refreshed)]);
+
+    let mut state = prw_window::historystate::HistoryState::default();
+    state.read(&prw, true);
+    assert_eq!(seen.lock().unwrap().history_reads, vec![false]);
+
+    state.poll(&prw);
+    assert_eq!(
+        state.answer.as_ref().map(|a| (a.searched, a.count)),
+        Some((true, 6))
+    );
+    assert!(state.is_reading());
+    assert_eq!(seen.lock().unwrap().history_reads, vec![false, true]);
+
+    state.poll(&prw);
+    assert_eq!(
+        state.answer.as_ref().map(|a| (a.searched, a.count)),
+        Some((true, 7))
+    );
+    assert!(!state.is_reading());
+}
+
+#[test]
 fn the_folds_keep_what_you_pressed() {
     let layout = fresh("history-folds");
     {
@@ -154,7 +181,7 @@ fn the_folds_keep_what_you_pressed() {
     }
 
     let (prw, _) = Watching::new();
-    let prw = prw.history_answers(vec![Ok(sample_history())]);
+    let prw = prw.history_answers(vec![Ok(sample_history()), Ok(sample_history())]);
     let mut harness = window_on(layout, prw, eframe::egui::vec2(1400.0, 900.0));
 
     assert!(

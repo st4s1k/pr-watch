@@ -412,7 +412,7 @@ fn lane(
         if building
             .iter()
             .chain(out)
-            .any(|t| parts::same_item(t, &item.title))
+            .any(|t| matches_in_flight(t, &item.title))
         {
             continue;
         }
@@ -538,13 +538,7 @@ pub fn read(
             let in_check = runner
                 .and_then(|r| r.ship.as_ref())
                 .filter(|s| !s.parked && s.push != StageState::Done);
-            let held = in_check.filter(|s| building.is_none() && s.check == StageState::Done);
-            let others: Vec<&str> = runners
-                .iter()
-                .filter(|(key, _)| LaneWorker::of_key(key).is_some_and(|b| b.row.1 == *name))
-                .filter_map(|(_, r)| Some(r.as_ref().ok()?.building.as_ref()?.item.as_str()))
-                .chain(held.map(|s| s.title.as_str()))
-                .collect();
+            let others = excluded_for_lane(name, runners);
             let mut listed = lane(
                 kept,
                 tools,
@@ -587,6 +581,57 @@ pub fn read(
         out.push((*name, listed));
     }
     out
+}
+
+fn shipping_title(r: &Runner) -> Option<&str> {
+    r.ship
+        .as_ref()
+        .filter(|s| !s.parked && s.push != StageState::Done)
+        .map(|s| s.title.as_str())
+}
+
+fn excluded_for_lane<'a>(
+    name: &str,
+    runners: &'a [(&'static str, Result<Runner, Error>)],
+) -> Vec<&'a str> {
+    let primary = runners
+        .iter()
+        .find(|(key, _)| *key == name)
+        .and_then(|(_, r)| r.as_ref().ok())
+        .and_then(shipping_title);
+    let extra = runners
+        .iter()
+        .filter(|(key, _)| LaneWorker::of_key(key).is_some_and(|b| b.row.1 == name))
+        .filter_map(|(_, r)| r.as_ref().ok())
+        .flat_map(|r| {
+            r.building
+                .as_ref()
+                .map(|b| b.item.as_str())
+                .into_iter()
+                .chain(shipping_title(r))
+        });
+    extra.chain(primary).collect()
+}
+
+pub(crate) fn matches_in_flight(said: &str, item: &str) -> bool {
+    let clean = said
+        .split(" (from its parked build ")
+        .next()
+        .unwrap_or(said);
+    if parts::same_item(clean, item) {
+        return true;
+    }
+    let norm = |s: &str| dots_off(s).split_whitespace().collect::<Vec<_>>().join(" ");
+    let (a, b) = (norm(clean), norm(item));
+    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
+    !short.is_empty()
+        && long.starts_with(&short)
+        && (short.len() >= 20
+            || (short.len() >= 8
+                && long
+                    .as_bytes()
+                    .get(short.len())
+                    .is_some_and(|c| !c.is_ascii_alphanumeric())))
 }
 
 fn next_part(title: &str, md: &str) -> String {

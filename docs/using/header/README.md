@@ -52,8 +52,9 @@ ask.
   now** checks. What it finds notifies as usual, and updates still run on their own schedule. To go back, pick an
   interval: a check starts at once. A pause from an older version is Manual after the update: a strip says so
   once, with a button back to its interval.
-- The other choices run up to **1 h**. The working hours are in
-  [Settings › Checking](../../configuration/checking/README.md).
+- The other choices run up to **1 h**. The popover also has **Working hours**, **From** and **To**, and presets for
+  **Inside hours** and **After hours** (the same settings as
+  [Settings › Checking](../../configuration/checking/README.md)). Outside working hours, the picker shows a moon icon.
 - The next check counts from the end of the last one. It saves `check_interval`, like Settings.
 
 ## Check now and Power

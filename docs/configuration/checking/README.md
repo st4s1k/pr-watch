@@ -3,8 +3,8 @@
 How often pr-watch looks at GitHub, when it works for you, and when it tells you. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open Settings with the gear in the top bar and pick **Checking**. The **Every** picker in the top bar sets the
-interval only; the working hours are here.
+Open Settings with the gear in the top bar and pick **Checking**. The **Every** popover in the top bar also sets
+**Working hours**, **From** and **To**, and the **After hours** interval.
 
 ![Settings, Checking](settings-checking.png)
 

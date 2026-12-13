@@ -38,14 +38,14 @@ guard pr-watch had before) is ignored and dropped at the next save. At least one
 
 ### Reference repos
 
-Right after Repos: the repos and folders the review skills read for decisions and contracts, e.g. an architecture
+Right after Repos: the repos, folders and Confluence pages the review skills read for decisions and contracts, e.g. an architecture
 repo or a shared library. Each reference is one row with its name, its last fetch ("fetched 5 min ago · main at
 abc1234") and **×**. **×** removes it and saves at once; **Undo last save** puts it back.
 
 **Add reference…** lists your GitHub repos, with a Filter. A pick saves that repo's clone folder on this Mac. A repo
 that is already a reference shows "listed". A repo with no clone shows "no clone at ~/Workspace/<name>". You cannot
-pick either. The field under the list takes any folder path, such as a docs folder or a repo cloned elsewhere; press
-**Add**.
+pick either. The field under the list takes any folder path (such as a docs folder or a repo cloned elsewhere) or a
+Confluence page URL (`/wiki/...`), read with your Jira login; press **Add**.
 
 Git folders are read at their latest main, fetched just before each pass, never from the files in the folder: your
 files and branches there are never changed. **Fetch now** fetches them all. A failed fetch does not stop a review; it

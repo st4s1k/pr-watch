@@ -21,7 +21,7 @@ cargo test --doc                       # doctests (nextest runs none)
   only the fakes.
 - **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`, `fake-installer`, `fake-docker`, `fake-git` and `fake-security`; `FakeGithub` and `FakeJira` are HTTP servers inside the test.
 - **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`code.rs` block `nothing_real`).
-- **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `gh`.
+- **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `prw-dev`.
 - **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
   deleted file in these docs, the README or the build scripts comes back.
 - Windows and Linux run the same tests once a day on main's head (`.github/workflows/rust.yml`).
@@ -66,7 +66,7 @@ releases are in `changelog/<date>.md`.
 
 - The working tree is clean, and this copy is level with the upstream branch.
 - `v1.2.0` is newer than the last release, and `## Unreleased` says something.
-- `gh` is logged in to the remote's host.
+- A GitHub token for the remote's host is in the Keychain.
 
 **Then:**
 
@@ -76,8 +76,8 @@ releases are in `changelog/<date>.md`.
    "Release v1.2.0", and tags that commit `v1.2.0`.
 4. It builds the desktop app and the developer edition from it, each as a DMG and a zip, and `prw`. Then it pushes the
    commit and the tag. The build checks each DMG opens (`hdiutil verify`); a broken one stops it.
-5. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMGs,
-   the zips, `prw` and their `.sha256` are attached (`gh release upload`), then publishes it.
+5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
+   notes, as a draft until the DMGs, the zips, `prw` and their `.sha256` are attached, then publishes it.
 6. It runs this copy's own step after a release, if `git config prwatch.afterRelease` names one (a command, run from
    the repo's top folder). A step that fails only warns.
 

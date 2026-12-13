@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated drifted docs for the top bar, references and releases
+
+- **Fixed** Nothing changes for you, only the docs. Updated the header, checking, repos and rules, and development pages
+  to match the app since `v1.426.0`.
+
 ### Persistent quick-prompt chips in chat
 
 - **Added** Every open chat now keeps a compact row of quick-prompt chips above the message box, even after you send

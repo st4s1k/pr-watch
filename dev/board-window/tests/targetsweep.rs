@@ -47,6 +47,12 @@ enum Attach {
     Err(&'static str),
 }
 
+#[derive(PartialEq, Eq)]
+enum Containers {
+    Idle,
+    Running,
+}
+
 struct Fake {
     procs: Result<Vec<Proc>, String>,
     cwds: Result<Vec<(String, PathBuf)>, String>,
@@ -70,6 +76,9 @@ struct Fake {
     starts_later: Option<PathBuf>,
     cwd_reads: std::cell::Cell<u32>,
     shrink_by: Option<f64>,
+    linux_target_gb: Option<f64>,
+    containers: Containers,
+    linux_removed: std::cell::Cell<u32>,
 }
 
 impl World for Fake {
@@ -160,6 +169,16 @@ impl World for Fake {
     fn now(&self) -> SystemTime {
         self.now
     }
+    fn linux_target_gb(&self) -> Option<f64> {
+        self.linux_target_gb
+    }
+    fn linux_test_running(&self) -> bool {
+        self.containers == Containers::Running
+    }
+    fn remove_linux_target(&self) -> Result<(), Error> {
+        self.linux_removed.set(self.linux_removed.get() + 1);
+        Ok(())
+    }
 }
 
 fn idle(hours: u64) -> Fake {
@@ -186,6 +205,9 @@ fn idle(hours: u64) -> Fake {
         starts_later: None,
         cwd_reads: std::cell::Cell::default(),
         shrink_by: None,
+        linux_target_gb: None,
+        containers: Containers::Idle,
+        linux_removed: std::cell::Cell::default(),
     }
 }
 
@@ -1717,7 +1739,7 @@ fn the_net_prunes_clean_detached_idle_non_runner_worktrees_only() {
             ..idle(25)
         },
         &tools,
-        &[work.clone()],
+        std::slice::from_ref(&work),
     );
 
     assert!(
@@ -1737,11 +1759,10 @@ fn the_net_prunes_clean_detached_idle_non_runner_worktrees_only() {
     }
     let said = log(&tools);
     assert!(
-        said.iter().any(|l| l
-            == &format!(
-                "target-sweep: pruned worktree {}",
-                work.join("stale").display()
-            )),
+        said.iter().any(|l| l.contains(&format!(
+            "target-sweep: pruned worktree {}",
+            work.join("stale").display()
+        ))),
         "{said:?}"
     );
     let _ = fs::remove_dir_all(&dir);
@@ -1808,5 +1829,63 @@ fn compact_leaving_waste_over_50_gb_routes_to_no_gain() {
         fs::read_to_string(state.join("builds-compact.stuck")).unwrap_or_default(),
         "1"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn net_sweeps_linux_target_volume_by_cap_or_low_disk_and_respects_running_container() {
+    let dir = temp("linux-target-net");
+    let tools = dir.join("clone/dev");
+
+    let over_cap = Fake {
+        linux_target_gb: Some(18.0),
+        free: 100.0,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&over_cap, &tools, &[dir.join("work")]);
+    assert_eq!(over_cap.linux_removed.get(), 1);
+    assert!(
+        log(&tools)
+            .iter()
+            .any(|l| l.contains("target-sweep: removed prw-linux-target")),
+        "{:?}",
+        log(&tools)
+    );
+
+    let low_disk = Fake {
+        linux_target_gb: Some(8.0),
+        free: 20.0,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&low_disk, &tools, &[dir.join("work")]);
+    assert_eq!(low_disk.linux_removed.get(), 1);
+
+    let _ = fs::remove_file(tools.join("state/target-sweep.at"));
+    let healthy = Fake {
+        linux_target_gb: Some(8.0),
+        free: 50.0,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&healthy, &tools, &[dir.join("work")]);
+    assert_eq!(healthy.linux_removed.get(), 0);
+
+    let _ = fs::remove_file(tools.join("state/target-sweep.at"));
+    let running_cap = Fake {
+        linux_target_gb: Some(18.0),
+        free: 100.0,
+        containers: Containers::Running,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&running_cap, &tools, &[dir.join("work")]);
+    assert_eq!(running_cap.linux_removed.get(), 0);
+
+    let running_low = Fake {
+        linux_target_gb: Some(8.0),
+        free: 20.0,
+        containers: Containers::Running,
+        ..idle(0)
+    };
+    TargetSweep::net_at(&running_low, &tools, &[dir.join("work")]);
+    assert_eq!(running_low.linux_removed.get(), 0);
     let _ = fs::remove_dir_all(&dir);
 }

@@ -1,6 +1,7 @@
 use prw_dev::cmds::limited::Ended;
 use prw_dev::cmds::linuxtest::{
-    awaited, container_name, linux_test, log_path, script, zone_of, LinuxJob, LinuxWorld,
+    awaited, container_name, linux_test, log_path, parse_docker_size_gb, script, volume_size_gb,
+    zone_of, LinuxJob, LinuxWorld,
 };
 use prw_dev::ship::cargo::Cargo;
 use std::collections::BTreeSet;
@@ -9,6 +10,12 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
+
+#[derive(PartialEq, Eq)]
+enum Containers {
+    Idle,
+    Running,
+}
 
 struct Made {
     status: i32,
@@ -20,6 +27,9 @@ struct Made {
     built: u32,
     name: String,
     log: String,
+    volume_gb: Option<f64>,
+    containers: Containers,
+    removed_volume: u32,
 }
 
 fn made() -> Made {
@@ -33,6 +43,9 @@ fn made() -> Made {
         built: 0,
         name: String::new(),
         log: "a\nb".into(),
+        volume_gb: None,
+        containers: Containers::Idle,
+        removed_volume: 0,
     }
 }
 
@@ -62,6 +75,17 @@ impl LinuxWorld for Made {
     }
     fn say(&mut self, line: &str) {
         self.lines.push(line.into());
+    }
+    fn target_volume_gb(&mut self) -> Option<f64> {
+        self.volume_gb
+    }
+    fn linux_test_running(&mut self) -> bool {
+        self.containers == Containers::Running
+    }
+    fn remove_target_volume(&mut self) -> Result<(), prw_dev::Error> {
+        self.removed_volume += 1;
+        self.volume_gb = None;
+        Ok(())
     }
 }
 
@@ -257,6 +281,57 @@ fn the_image_is_built_once_and_docker_down_skips() {
         "Linux: skipped, Docker not running"
     );
     assert_eq!(down.name, "");
+}
+
+#[test]
+fn parse_docker_size_and_volume_json() {
+    assert_eq!(parse_docker_size_gb("0B"), Some(0.0));
+    assert!((parse_docker_size_gb("500MB").unwrap() - 0.5).abs() < 1e-6);
+    assert!((parse_docker_size_gb("16.2GB").unwrap() - 16.2).abs() < 1e-6);
+    assert!((parse_docker_size_gb("1.5TB").unwrap() - 1500.0).abs() < 1e-3);
+    assert!((parse_docker_size_gb("1GiB").unwrap() - 1.073_741_824).abs() < 1e-6);
+    assert!((parse_docker_size_gb("1MiB").unwrap() - 0.001_048_576).abs() < 1e-9);
+    assert!((parse_docker_size_gb("1024KiB").unwrap() - 0.001_048_576).abs() < 1e-9);
+    assert_eq!(parse_docker_size_gb("bad"), None);
+
+    let json = r#"[{"Name":"prw-linux-registry","Size":"1.2GB"},{"Name":"prw-linux-target","Size":"16.2GB"}]"#;
+    assert!((volume_size_gb(json, "prw-linux-target").unwrap() - 16.2).abs() < 1e-6);
+    assert_eq!(volume_size_gb(json, "missing"), None);
+    assert_eq!(volume_size_gb("not json", "prw-linux-target"), None);
+}
+
+#[test]
+fn target_volume_cap_removes_over_15_gb_unless_container_running() {
+    let folder = Path::new("/w/work");
+    let mut over = Made {
+        volume_gb: Some(18.0),
+        ..made()
+    };
+    assert_eq!(linux_test(&mut over, "refactor", folder), "Linux: green");
+    assert_eq!(over.removed_volume, 1);
+    assert_eq!(over.lines.last().map(String::as_str), Some("Linux: green"));
+    assert!(
+        over.lines
+            .iter()
+            .any(|l| l.contains("removed prw-linux-target volume")),
+        "{:?}",
+        over.lines
+    );
+
+    let mut under = Made {
+        volume_gb: Some(12.0),
+        ..made()
+    };
+    assert_eq!(linux_test(&mut under, "refactor", folder), "Linux: green");
+    assert_eq!(under.removed_volume, 0);
+
+    let mut running = Made {
+        volume_gb: Some(18.0),
+        containers: Containers::Running,
+        ..made()
+    };
+    assert_eq!(linux_test(&mut running, "refactor", folder), "Linux: green");
+    assert_eq!(running.removed_volume, 0);
 }
 
 #[test]

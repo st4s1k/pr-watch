@@ -58,7 +58,10 @@ login):
     git, zsh, lsof, rsync and a stub `claude`. Its git has `main` as the first branch and an identity.
   - The run links with lld and builds 4 jobs at a time, because the Docker memory is 8 GB and the default linker was killed.
   - The container has the Mac's time zone and `PR_WATCH_TOOLS=/w/dev`.
-  - The volume `prw-linux-target` keeps the build. The volume `prw-linux-registry` keeps the downloaded crates, so a rerun is warm. `docker volume rm` of either empties it.
+  - The volume `prw-linux-target` keeps the build, capped at 15 GB. It removes `prw-linux-target` before and after
+    `linux-test` runs when no `prw-linux-test-*` container is running. It also removes it during `target-sweep net` when
+    main disk free space drops under 30 GB. The volume `prw-linux-registry` keeps the downloaded crates, so a rerun is
+    warm. `docker volume rm` of either empties it.
 
   It copies the folder's Rust workspace to `/w`, without `target` and `.git`. It gives the copy a git index. Then it
   runs the cloud check's steps there (`Cargo::cloud_steps`), each one even after a failure. A cloud build runs the same
@@ -679,7 +682,7 @@ The builds disk (2026-11-24): every cargo write went through fseventsd. At load 
 The runners' check, the tests job, the release, `prw-dev run check`, and runner build, fix, check, plan, and review
 agent sessions set `CARGO_TARGET_DIR` to `<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
 disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
-the disk too: a work folder's twin goes with it, and idle builds-disk targets go after 24 idle hours or when main disk
+the disk too: a work folder's twin goes with it. Idle builds-disk targets go after 24 idle hours or when main disk
 free space drops under 30 GB. The image does not shrink while mounted; each attach compacts it first, and so does
 `target-sweep net` at 20 GB of waste.
 

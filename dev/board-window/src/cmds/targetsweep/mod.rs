@@ -594,6 +594,25 @@ impl TargetSweep {
         said.extend(worktrees::Worktrees::prune_at(
             w, tools, places, now, &mut seen,
         ));
+        if let Some(why) = crate::cmds::linuxtest::should_remove_target_volume(
+            w.linux_target_gb(),
+            Some(free),
+            LOW_GB,
+            w.linux_test_running(),
+        ) {
+            let line = match w.remove_linux_target() {
+                Ok(()) => format!(
+                    "target-sweep: removed {} ({why})",
+                    crate::cmds::linuxtest::TARGET_VOLUME
+                ),
+                Err(e) => format!(
+                    "target-sweep: could not remove {}: {e}",
+                    crate::cmds::linuxtest::TARGET_VOLUME
+                ),
+            };
+            say(tools, &line);
+            said.push(line);
+        }
         said.join("\n")
     }
 }

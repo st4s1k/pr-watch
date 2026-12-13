@@ -12,6 +12,9 @@ use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::{Duration, Instant};
 
 pub const IMAGE: &str = "prw-linux-test:6";
+pub const TARGET_VOLUME: &str = "prw-linux-target";
+pub const CONTAINER_PREFIX: &str = "prw-linux-test-";
+pub const TARGET_CAP_GB: f64 = 15.0;
 pub const LIMIT_MINUTES: u64 = 60;
 pub const TAIL_LINES: usize = 25;
 const ASK: Duration = Duration::from_secs(30);
@@ -38,6 +41,120 @@ extern "C" fn signalled(signal: libc::c_int) {
     SIGNAL.store(signal, Ordering::SeqCst);
 }
 
+pub fn parse_docker_size_gb(size: &str) -> Option<f64> {
+    let s = size.trim();
+    if s.is_empty() {
+        return None;
+    }
+    let split = s
+        .find(|c: char| !c.is_ascii_digit() && c != '.')
+        .unwrap_or(s.len());
+    let (num_str, unit_raw) = s.split_at(split);
+    let num: f64 = num_str.parse().ok()?;
+    if !num.is_finite() || num < 0.0 {
+        return None;
+    }
+    let bytes = match unit_raw.trim() {
+        "B" => num,
+        "kB" | "KB" => num * 1e3,
+        "MB" => num * 1e6,
+        "GB" => num * 1e9,
+        "TB" => num * 1e12,
+        "KiB" => num * 1024.0,
+        "MiB" => num * 1024.0 * 1024.0,
+        "GiB" => num * 1024.0 * 1024.0 * 1024.0,
+        "TiB" => num * 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        _ => return None,
+    };
+    Some(bytes / 1e9)
+}
+
+pub fn volume_size_gb(volumes_json: &str, name: &str) -> Option<f64> {
+    let rows: Vec<serde_json::Value> = serde_json::from_str(volumes_json.trim()).ok()?;
+    let row = rows
+        .iter()
+        .find(|row| row.get("Name").and_then(serde_json::Value::as_str) == Some(name))?;
+    let size = row.get("Size").and_then(serde_json::Value::as_str)?;
+    parse_docker_size_gb(size)
+}
+
+pub fn should_remove_target_volume(
+    size_gb: Option<f64>,
+    free_gb: Option<f64>,
+    low_gb: f64,
+    running: bool,
+) -> Option<String> {
+    if running {
+        return None;
+    }
+    let gb = size_gb?;
+    if gb > TARGET_CAP_GB {
+        return Some(format!("over {TARGET_CAP_GB:.0} GB cap ({gb:.1} GB)"));
+    }
+    if let Some(free) = free_gb.filter(|free| *free < low_gb) {
+        return Some(format!("free disk {free:.0} GB ({gb:.1} GB)"));
+    }
+    None
+}
+
+pub struct DockerTarget {
+    docker: PathBuf,
+}
+
+impl DockerTarget {
+    pub fn here() -> Self {
+        let docker = std::env::var_os("PRW_DOCKER")
+            .map_or_else(|| PathBuf::from("/usr/local/bin/docker"), PathBuf::from);
+        Self { docker }
+    }
+
+    pub fn new(docker: PathBuf) -> Self {
+        Self { docker }
+    }
+
+    fn run(&self, args: &[&str]) -> Ended {
+        let mut cmd = Command::new(&self.docker);
+        cmd.args(args).stdin(Stdio::null());
+        limited::run(&mut cmd, ASK, &|| false, &mut kill)
+    }
+
+    pub fn size_gb(&self) -> Option<f64> {
+        let ended = self.run(&["system", "df", "-v", "--format", "{{json .Volumes}}"]);
+        if ended.timed_out || ended.status != 0 {
+            return None;
+        }
+        volume_size_gb(&ended.log, TARGET_VOLUME).or_else(|| {
+            ended
+                .log
+                .lines()
+                .find_map(|line| volume_size_gb(line, TARGET_VOLUME))
+        })
+    }
+
+    pub fn running(&self) -> bool {
+        let filter = format!("name={CONTAINER_PREFIX}");
+        let ended = self.run(&["ps", "--format", "{{.Names}}", "--filter", &filter]);
+        if ended.timed_out || ended.status != 0 {
+            return true;
+        }
+        ended
+            .log
+            .lines()
+            .any(|line| line.trim().starts_with(CONTAINER_PREFIX))
+    }
+
+    pub fn remove(&self) -> Result<(), Error> {
+        let ended = self.run(&["volume", "rm", TARGET_VOLUME]);
+        if !ended.timed_out && ended.status == 0 {
+            return Ok(());
+        }
+        let tail = ended.log.trim().lines().last().unwrap_or("failed");
+        Err(Error::Failed(format!(
+            "docker volume rm {TARGET_VOLUME}: {tail}"
+        )))
+    }
+}
+
 pub trait LinuxWorld {
     fn docker_up(&mut self) -> bool;
     fn has_image(&mut self) -> bool;
@@ -45,6 +162,15 @@ pub trait LinuxWorld {
     fn remove(&mut self, name: &str);
     fn run(&mut self, name: &str, limit_minutes: u64) -> Ended;
     fn say(&mut self, line: &str);
+    fn target_volume_gb(&mut self) -> Option<f64> {
+        None
+    }
+    fn linux_test_running(&mut self) -> bool {
+        false
+    }
+    fn remove_target_volume(&mut self) -> Result<(), Error> {
+        Ok(())
+    }
 }
 
 pub trait LinuxJob {
@@ -115,9 +241,9 @@ pub fn container_name(lane: &str, folder: &Path) -> String {
         .unwrap_or_default();
     let tag = path_tag(folder);
     if leaf.is_empty() {
-        format!("prw-linux-test-{lane}-{tag}")
+        format!("{CONTAINER_PREFIX}{lane}-{tag}")
     } else {
-        format!("prw-linux-test-{lane}-{leaf}-{tag}")
+        format!("{CONTAINER_PREFIX}{lane}-{leaf}-{tag}")
     }
 }
 
@@ -136,9 +262,22 @@ pub fn linux_test(w: &mut dyn LinuxWorld, lane: &str, folder: &Path) -> String {
             why.to_string().lines().next().unwrap_or("")
         )
     });
-    let last = said(w, last);
     w.remove(&name);
-    last
+    sweep_target_volume(w);
+    said(w, last)
+}
+
+fn sweep_target_volume(w: &mut dyn LinuxWorld) {
+    let Some(why) =
+        should_remove_target_volume(w.target_volume_gb(), None, 0.0, w.linux_test_running())
+    else {
+        return;
+    };
+    let line = match w.remove_target_volume() {
+        Ok(()) => format!("Linux: removed {TARGET_VOLUME} volume ({why})"),
+        Err(e) => format!("Linux: could not remove {TARGET_VOLUME}: {e}"),
+    };
+    w.say(&line);
 }
 
 fn said(w: &mut dyn LinuxWorld, last: String) -> String {
@@ -151,6 +290,7 @@ fn ran(w: &mut dyn LinuxWorld, name: &str) -> Result<String, Error> {
         w.build_image()?;
     }
     w.remove(name);
+    sweep_target_volume(w);
     let ended = w.run(name, LIMIT_MINUTES);
     let lines: Vec<&str> = ended.log.lines().filter(|l| !l.is_empty()).collect();
     for line in &lines[lines.len().saturating_sub(TAIL_LINES)..] {
@@ -263,6 +403,7 @@ impl LinuxWorld for Real {
     }
     fn run(&mut self, name: &str, limit_minutes: u64) -> Ended {
         let mount = format!("{}:/src:ro", self.rust.display());
+        let volume = format!("{TARGET_VOLUME}:/target");
         let mut run: Vec<String> = [
             "run",
             "--rm",
@@ -271,7 +412,7 @@ impl LinuxWorld for Real {
             "-v",
             &mount,
             "-v",
-            "prw-linux-target:/target",
+            &volume,
             "-v",
             "prw-linux-registry:/usr/local/cargo/registry",
             "-e",
@@ -309,6 +450,15 @@ impl LinuxWorld for Real {
             .append(true)
             .open(&self.log);
         let _ = file.and_then(|mut file| writeln!(file, "{line}"));
+    }
+    fn target_volume_gb(&mut self) -> Option<f64> {
+        DockerTarget::new(self.docker.clone()).size_gb()
+    }
+    fn linux_test_running(&mut self) -> bool {
+        DockerTarget::new(self.docker.clone()).running()
+    }
+    fn remove_target_volume(&mut self) -> Result<(), Error> {
+        DockerTarget::new(self.docker.clone()).remove()
     }
 }
 
@@ -390,8 +540,7 @@ fn resolved(folder: &str) -> PathBuf {
 }
 
 fn run_here(_tools: &Path, folder: &Path, lane: &str, log: PathBuf) -> i32 {
-    let docker = std::env::var_os("PRW_DOCKER")
-        .map_or_else(|| PathBuf::from("/usr/local/bin/docker"), PathBuf::from);
+    let docker = DockerTarget::here().docker;
     for signal in [libc::SIGTERM, libc::SIGINT, libc::SIGHUP] {
         unsafe {
             libc::signal(

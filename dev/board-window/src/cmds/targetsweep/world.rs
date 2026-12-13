@@ -24,6 +24,15 @@ pub trait World {
     fn builds_free_gb(&self) -> Option<f64>;
     fn compact_builds(&self) -> Result<CompactReport, Error>;
     fn recreate_builds(&self) -> Result<CompactReport, Error>;
+    fn linux_target_gb(&self) -> Option<f64> {
+        None
+    }
+    fn linux_test_running(&self) -> bool {
+        false
+    }
+    fn remove_linux_target(&self) -> Result<(), Error> {
+        Ok(())
+    }
 }
 
 pub struct Real {
@@ -117,5 +126,17 @@ impl World for Real {
 
     fn now(&self) -> SystemTime {
         SystemTime::now()
+    }
+
+    fn linux_target_gb(&self) -> Option<f64> {
+        crate::cmds::linuxtest::DockerTarget::here().size_gb()
+    }
+
+    fn linux_test_running(&self) -> bool {
+        crate::cmds::linuxtest::DockerTarget::here().running()
+    }
+
+    fn remove_linux_target(&self) -> Result<(), Error> {
+        crate::cmds::linuxtest::DockerTarget::here().remove()
     }
 }

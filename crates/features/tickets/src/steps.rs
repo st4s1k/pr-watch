@@ -170,7 +170,7 @@ impl Steps {
         words: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let steps = Self::of(claims.state_dir, conn, key);
+        let steps = Self::of(claims.run.state_dir, conn, key);
         let step = steps
             .list
             .iter()
@@ -294,7 +294,7 @@ impl Steps {
         key: &str,
         now: i64,
     ) -> Option<String> {
-        let steps = Self::of(claims.state_dir, conn, key);
+        let steps = Self::of(claims.run.state_dir, conn, key);
         let mine = steps.yours_only() && !steps.left().is_empty();
         (mine && Claims::held(conn, key).is_none())
             .then(|| claims.own(reg, conn, key, BY, WHY, now).ok())

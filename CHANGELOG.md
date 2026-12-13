@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### The tickets code passes its outside parts as one bundle
+
+- **Changed** Nothing changes for you, only the code inside. The ticket types now share one `TicketRun`
+  instead of each writing out its own copy of the same parts.
+
 ### Updated AI provider and usage docs
 
 - **Changed** Nothing changes in the app, only the docs. `docs/configuration/ai-provider/README.md` now notes that

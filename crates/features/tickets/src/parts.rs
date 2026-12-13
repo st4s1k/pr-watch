@@ -1,16 +1,9 @@
 use prw_core::cli::Cli;
 use std::collections::BTreeSet;
 
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::waits::Mark;
 use prw_sessions::launch::Launcher;
 use prw_sessions::options::{Job, Pass};
@@ -18,7 +11,6 @@ use prw_sessions::record::Record;
 use prw_sessions::{end::End, launch};
 use prw_store::keep;
 use prw_store::store::Db;
-use prw_types::statedir::StateDir;
 use prw_types::TicketKey;
 use serde_json::{json, Value};
 
@@ -26,6 +18,7 @@ use crate::plan::Plan;
 use crate::prs::Pr;
 use crate::read;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 use crate::work::Work;
 
 const NOTE: &str = "ticket-part";
@@ -69,14 +62,7 @@ fn brief(key: &str, repo: &str, change: &str, first: &Work, folder: &str) -> Str
 }
 
 pub struct Parts<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
 }
 
 impl Parts<'_> {
@@ -141,9 +127,14 @@ impl Parts<'_> {
             if why.is_empty() {
                 continue;
             }
-            if End::of(self.state_dir, self.sessions, self.programs, self.jira)
-                .close(conn, &session)
-                .is_ok()
+            if End::of(
+                self.run.state_dir,
+                self.run.sessions,
+                self.run.programs,
+                self.run.jira,
+            )
+            .close(conn, &session)
+            .is_ok()
             {
                 let session_key = session.key.to_string();
                 let mut now = Self::kept(conn, &session_key).unwrap_or_default();
@@ -165,7 +156,7 @@ impl Parts<'_> {
         change: &str,
         first: &Work,
     ) -> Option<String> {
-        let state_dir = self.state_dir;
+        let state_dir = self.run.state_dir;
         let unit = unit(key, repo);
         let before = Self::kept(conn, &unit);
         if before
@@ -174,7 +165,7 @@ impl Parts<'_> {
         {
             return None;
         }
-        let folder = match Work::checkout(state_dir, self.git, self.branches, repo, key) {
+        let folder = match Work::checkout(state_dir, self.run.git, self.run.branches, repo, key) {
             Ok(Some(folder)) => folder,
             Ok(None) => return None,
             Err(why) => return Some(format!("{key}: its part in {repo} did not start: {why}")),
@@ -203,11 +194,11 @@ impl Parts<'_> {
         };
         match Launcher::of(
             state_dir,
-            self.sessions,
-            self.programs,
-            self.claude,
-            self.notifier,
-            self.jira,
+            self.run.sessions,
+            self.run.programs,
+            self.run.claude,
+            self.run.notifier,
+            self.run.jira,
         )
         .start(&job)
         {
@@ -230,7 +221,7 @@ impl Parts<'_> {
     }
 
     fn begin_parts(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        let state_dir = self.state_dir;
+        let state_dir = self.run.state_dir;
         let all = Pr::by_ticket(conn);
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
@@ -274,9 +265,9 @@ impl Parts<'_> {
                 continue;
             }
             let text = Ticket::with_base_line(
-                self.state_dir,
+                self.run.state_dir,
                 conn,
-                self.git,
+                self.run.git,
                 &session_key,
                 &build_it(session.cli),
             );
@@ -284,7 +275,7 @@ impl Parts<'_> {
                 .host
                 .as_ref()
                 .ok_or_else(|| prw_core::session::ClientError::NotRunning(String::new()))
-                .and_then(|host| self.sessions.send(host, &text));
+                .and_then(|host| self.run.sessions.send(host, &text));
             match sent {
                 Ok(()) => {
                     now.built = true;
@@ -300,7 +291,7 @@ impl Parts<'_> {
     }
 
     fn order(&self, conn: &mut Db, ticket: &str) -> Vec<String> {
-        let Some(first) = Plan::of(self.state_dir, ticket).first else {
+        let Some(first) = Plan::of(self.run.state_dir, ticket).first else {
             return Vec::new();
         };
         let all = Pr::by_ticket(conn);

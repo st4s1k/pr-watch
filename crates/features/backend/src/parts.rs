@@ -10,6 +10,7 @@ use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_fix::Fixes;
 use prw_rebase::Rebases;
+use prw_tickets::TicketRun;
 use prw_types::clocks::Clock;
 use prw_types::statedir::StateDir;
 
@@ -27,6 +28,24 @@ pub trait BackendParts: Send + Sync {
     fn watcher_clock(&self) -> Arc<dyn Clock>;
     fn watcher_notifier(&self) -> Arc<dyn Notifier>;
     fn watcher_host(&self) -> Option<Arc<dyn GitHost>>;
+
+    fn ticket_run<'a>(
+        &'a self,
+        state_dir: &'a StateDir,
+        jira: Option<&'a dyn TicketBoard>,
+    ) -> TicketRun<'a> {
+        TicketRun {
+            state_dir,
+            sessions: self.sessions(),
+            programs: self.programs(),
+            claude: self.claude(),
+            notifier: self.notifier(),
+            jira,
+            git: self.git(),
+            branches: self.host(),
+            reads: self.host(),
+        }
+    }
 
     fn rebases<'a>(
         &'a self,

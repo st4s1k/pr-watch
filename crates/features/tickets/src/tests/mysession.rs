@@ -71,15 +71,17 @@ fn start_claims_the_ticket_and_opens_your_session_once() {
     let notifier = MockNotifier::new();
 
     let said = MySession {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     }
     .start(&reg, &mut conn, "PRJ-1", 1_000_000)
     .unwrap();
@@ -104,15 +106,17 @@ fn a_failed_open_unclaims_the_ticket_it_claimed() {
     let notifier = MockNotifier::new();
 
     let err = MySession {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     }
     .start(&reg, &mut conn, "PRJ-1", 1_000_000)
     .unwrap_err()
@@ -155,15 +159,17 @@ fn a_failed_open_leaves_no_taken_note() {
     let notifier = MockNotifier::new();
 
     MySession {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     }
     .start(&reg, &mut conn, "PRJ-1", 1_000_000)
     .unwrap_err();

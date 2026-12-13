@@ -1,6 +1,7 @@
 use prw_action::action::{Parsed, Ticket, TicketButton, Word};
 use prw_action::wire::{self, Args};
 use prw_core::log::{self, Logs};
+use prw_core::ticketboard::TicketBoard;
 use prw_sessions::listed::Listed;
 use prw_sessions::owner::Owner;
 use prw_sessions::record::Record;
@@ -44,6 +45,21 @@ impl TicketWords<'_> {
         })
     }
 
+    fn ticket_run<'b>(&'b self, jira: Option<&'b dyn TicketBoard>) -> TicketRun<'b> {
+        let adapters = self.app.adapters();
+        TicketRun {
+            state_dir: self.app.state_dir(),
+            sessions: adapters.sessions(),
+            programs: adapters.programs(),
+            claude: adapters.claude(),
+            notifier: adapters.notifier(),
+            jira,
+            git: adapters.git(),
+            branches: adapters.host(),
+            reads: adapters.host(),
+        }
+    }
+
     pub fn claims(&self) -> Reply {
         let conn = self.app.open()?;
         let records = Record::all(&conn).map_err(usage)?;
@@ -81,31 +97,8 @@ impl TicketWords<'_> {
             .stop(conn, key)
             .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
         };
-        let git = adapters.git();
-        let branches = adapters.host();
-        let reads = adapters.host();
-        let run = TicketRun {
-            state_dir,
-            sessions: adapters.sessions(),
-            programs: adapters.programs(),
-            claude: adapters.claude(),
-            notifier: adapters.notifier(),
-            jira,
-            git,
-            branches,
-            reads,
-        };
-        let claims = prw_tickets::Claims {
-            state_dir,
-            sessions: adapters.sessions(),
-            programs: adapters.programs(),
-            claude: adapters.claude(),
-            notifier: adapters.notifier(),
-            jira,
-            git,
-            branches,
-            reads,
-        };
+        let run = self.ticket_run(jira);
+        let claims = prw_tickets::Claims { run: &run };
         let line = match said {
             Ticket::Claim(key) => {
                 let holder = Self::claimer(&conn);
@@ -129,8 +122,8 @@ impl TicketWords<'_> {
                     title: given("--title"),
                     message_file: given("--message-file"),
                     body_file: given("--body-file"),
-                    git,
-                    branches,
+                    git: run.git,
+                    branches: run.branches,
                 };
                 first.open(state_dir, registry, &mut conn, key, &me, now)
             }
@@ -183,8 +176,8 @@ impl TicketWords<'_> {
                 sessions: adapters.sessions(),
                 programs: adapters.programs(),
                 jira,
-                git,
-                branches,
+                git: run.git,
+                branches: run.branches,
             }
             .run(&mut conn, key, name, &Restart::Detached),
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
@@ -232,14 +225,7 @@ impl TicketWords<'_> {
         let mut conn = self.app.open()?;
         let adapters = self.app.adapters();
         let press = Press {
-            state_dir: self.app.state_dir(),
-            sessions: adapters.sessions(),
-            programs: adapters.programs(),
-            claude: adapters.claude(),
-            notifier: adapters.notifier(),
-            git: adapters.git(),
-            branches: adapters.host(),
-            reads: adapters.host(),
+            run: &self.ticket_run(None),
             reg: self.app.registry(),
             now: clock::now(),
         };

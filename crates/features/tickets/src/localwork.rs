@@ -1,10 +1,4 @@
-use prw_core::cli::provider::Provider;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
-use prw_sessions::launch::Launcher;
 use prw_store::keep;
 use prw_store::store::Db;
 use prw_types::statedir::StateDir;
@@ -48,35 +42,6 @@ pub(crate) trait Launches {
         hand: &str,
         merged: &[String],
     ) -> Result<String, WorkError>;
-}
-
-pub(crate) struct LocalSessions<'a> {
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-}
-
-impl Launches for LocalSessions<'_> {
-    fn launch(
-        &self,
-        work: &Work,
-        state_dir: &StateDir,
-        row: &Value,
-        hand: &str,
-        merged: &[String],
-    ) -> Result<String, WorkError> {
-        let launcher = Launcher::of(
-            state_dir,
-            self.sessions,
-            self.programs,
-            self.claude,
-            self.notifier,
-            self.jira,
-        );
-        work.launch_local(&launcher, state_dir, row, hand, merged)
-    }
 }
 
 impl Part {

@@ -7,6 +7,7 @@ use prw_pr::picture::Picture;
 use prw_store::door::{Call, Kept};
 use prw_store::{claimed, keep, store};
 use prw_types::claim::{Claim, Holder};
+use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use super::*;
@@ -94,15 +95,17 @@ fn an_own_task_ends_at_the_check_when_a_pr_of_yours_is_open_on_it() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let own_done = OwnDone {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         rows: &rows,
         now: T0 + 300,
@@ -146,15 +149,17 @@ fn a_plain_claim_with_a_pr_of_yours_open_stays() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let own_done = OwnDone {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         rows: &rows,
         now: T0 + 300,
@@ -187,15 +192,17 @@ fn an_own_task_refused_by_a_teammates_pr_stays_and_keeps_the_note_once() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let own_done = OwnDone {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         rows: &rows,
         now: T0 + 300,
@@ -233,15 +240,17 @@ fn an_own_task_with_steps_ends_when_its_pr_opens() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     OwnDone {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         rows: &rows,
         now: T0 + 300,

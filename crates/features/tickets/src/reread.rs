@@ -1,36 +1,27 @@
-use prw_core::cli::provider::Provider;
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::reread::{Found, Reread as Said};
 use prw_sessions::judge::{Judge, KeyLook};
 use prw_store::door::{self, Moved};
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::statedir::StateDir;
 use std::fmt::Write as _;
 
 use crate::flow::TABLE;
 use crate::reopen::Reopen;
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 pub(crate) struct Reread<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
+    pub run: &'a TicketRun<'a>,
     pub now: i64,
 }
 
 impl Reread<'_> {
     pub(crate) fn run(&self, reg: &Registry, conn: &mut Db) -> Vec<String> {
-        let Self { state_dir, now, .. } = *self;
+        let Self { run, now } = *self;
+        let state_dir = run.state_dir;
         let settings = Settings::of(state_dir);
         let mut lines = Vec::new();
         for one in door::KeyState::list(conn, reg, Some(TABLE)).unwrap_or_default() {
@@ -105,12 +96,12 @@ impl Reread<'_> {
 impl Reread<'_> {
     fn look(&self, conn: &mut Db, look: &KeyLook) -> (String, bool) {
         let started = Judge {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
+            state_dir: self.run.state_dir,
+            sessions: self.run.sessions,
+            programs: self.run.programs,
+            claude: self.run.claude,
+            notifier: self.run.notifier,
+            jira: self.run.jira,
             conn: &mut *conn,
         }
         .wake_key(look, self.now);

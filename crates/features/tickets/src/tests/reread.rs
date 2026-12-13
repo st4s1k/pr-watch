@@ -1,3 +1,4 @@
+use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 
 use prw_core::cli::provider::MockProvider;
@@ -73,23 +74,33 @@ fn read_after(
     let notifier = MockNotifier::new();
     let now = BEGAN + minutes * 60;
     let mut lines = Reread {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        now,
-    }
-    .run(&reg, &mut conn);
-    if twice {
-        lines = Reread {
+        run: &crate::ticketrun::TicketRun {
             state_dir: &dir,
             sessions: &sessions,
             programs: &programs,
             claude: &claude,
             notifier: &notifier,
             jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
+        now,
+    }
+    .run(&reg, &mut conn);
+    if twice {
+        lines = Reread {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
             now: now + 60,
         }
         .run(&reg, &mut conn);
@@ -171,12 +182,17 @@ fn a_late_step_whose_session_ended_gets_one_look() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let first = Reread {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         now: BEGAN + 80 * 60,
     }
     .run(&reg, &mut conn);
@@ -191,12 +207,17 @@ fn a_late_step_whose_session_ended_gets_one_look() {
     assert_eq!(watches(&conn), 1);
 
     let second = Reread {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         now: BEGAN + 120 * 60,
     }
     .run(&reg, &mut conn);
@@ -220,12 +241,17 @@ fn a_step_no_session_was_ever_on_is_stopped_and_the_watch_is_not_asked() {
     let notifier = MockNotifier::new();
 
     Reread {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         now: BEGAN + 80 * 60,
     }
     .run(&reg, &mut conn);

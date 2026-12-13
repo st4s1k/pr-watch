@@ -282,14 +282,7 @@ impl Check for Checker {
         let lines = Self::acted(&mut round, &answers);
         progress(Progress::Act { lines });
         let jira = prw_tickets::Check {
-            state_dir: round.state_dir,
-            sessions: self.parts.sessions(),
-            programs: self.parts.programs(),
-            claude: self.parts.claude(),
-            notifier: self.parts.notifier(),
-            git: self.parts.git(),
-            branches: self.parts.host(),
-            reads: self.parts.host(),
+            run: &self.parts.ticket_run(round.state_dir, None),
             now: round.now,
         }
         .run(round.registry, round.conn, self.parts.board());

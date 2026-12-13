@@ -1,8 +1,8 @@
 use crate::claims::Claims;
 use crate::steps::Steps;
+use crate::ticketrun::TicketRun;
 use prw_core::config::Settings;
 use prw_core::log;
-use prw_core::notifier::Notifier;
 use prw_core::notify::Notice;
 use prw_pr::autofix::FixOwner;
 use prw_sessions::record::Record;
@@ -11,7 +11,6 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
-use prw_types::statedir::StateDir;
 use prw_types::whole::Whole;
 use serde_json::{json, Value};
 
@@ -20,8 +19,7 @@ const DEFAULT_HOURS: i64 = 4;
 const HOURS: (i64, i64) = (1, 168);
 const STALE: i64 = 7 * clock::DAY;
 pub struct Remind<'a> {
-    pub state_dir: &'a StateDir,
-    pub notifier: &'a dyn Notifier,
+    pub run: &'a TicketRun<'a>,
 }
 
 struct Waiting {
@@ -58,7 +56,7 @@ fn allowed(settings: &Settings, now: i64) -> bool {
 
 impl Remind<'_> {
     pub fn hours(&self) -> i64 {
-        Settings::of(self.state_dir).setting("tickets")["remind_hours"]
+        Settings::of(self.run.state_dir).setting("tickets")["remind_hours"]
             .as_f64()
             .map_or(DEFAULT_HOURS, |given| {
                 Whole::of(given).clamp(HOURS.0, HOURS.1)
@@ -128,7 +126,7 @@ impl Remind<'_> {
 
     pub fn run(&self, reg: &Registry, conn: &mut Db, now: i64) -> Vec<String> {
         let after = self.hours();
-        let settings = Settings::of(self.state_dir);
+        let settings = Settings::of(self.run.state_dir);
         let title = settings.setting("title");
         let title = title
             .as_str()
@@ -145,7 +143,7 @@ impl Remind<'_> {
                 continue;
             }
             let card = one.pr.replacen('#', "/", 1);
-            self.notifier.send(
+            self.run.notifier.send(
                 title,
                 &Notice {
                     message: format!("{} waits for you · {} for {waited} h.", one.key, one.word),

@@ -10,7 +10,6 @@ use prw_rebase::conflict::ConflictJob;
 use prw_sessions::end::End;
 use prw_sessions::record::Record;
 use prw_store::keep;
-use prw_tickets::TicketRun;
 use prw_types::prkey::PrKey;
 use prw_types::statedir::StateDir;
 
@@ -79,18 +78,9 @@ impl PrStarters for LiveStarters<'_> {
 
     fn rework(&self, ctx: &mut Ctx, key: &str) -> Result<String, Hold> {
         let board = self.parts.board();
-        let run = TicketRun {
-            state_dir: self.state_dir,
-            sessions: self.parts.sessions(),
-            programs: self.parts.programs(),
-            claude: self.parts.claude(),
-            notifier: self.parts.notifier(),
-            jira: board.signed_in().then_some(board),
-            git: self.parts.git(),
-            branches: self.parts.host(),
-            reads: self.parts.host(),
-        };
-        run.resume_rework(ctx, key)
+        self.parts
+            .ticket_run(self.state_dir, board.signed_in().then_some(board))
+            .resume_rework(ctx, key)
             .map_err(|err| Hold::Failed(err.to_string()))
     }
 }

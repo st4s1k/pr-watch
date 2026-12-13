@@ -2,18 +2,10 @@ use crate::read::Read;
 use crate::Error;
 use std::collections::HashMap;
 
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::state::State;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::statedir::StateDir;
 use serde_json::{json, Value};
 
 use crate::auto::ordinal;
@@ -52,34 +44,12 @@ fn step_of<'a>(steps: &'a HashMap<String, Ticket>, key: &str) -> Option<&'a str>
 }
 
 pub struct StoryStart<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
     pub reg: &'a Registry,
     pub now: i64,
 }
 
 impl StoryStart<'_> {
-    fn runner(&self) -> TicketRun<'_> {
-        TicketRun {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-            git: self.git,
-            branches: self.branches,
-            reads: self.reads,
-        }
-    }
-
     pub fn start(
         &self,
         conn: &mut Db,
@@ -87,13 +57,8 @@ impl StoryStart<'_> {
         version: &Value,
         full: Option<bool>,
     ) -> Result<String, Error> {
-        let Self {
-            state_dir,
-            reg,
-            now,
-            ..
-        } = *self;
-        let run = self.runner();
+        let Self { run, reg, now } = *self;
+        let state_dir = run.state_dir;
         let auto = AutoFix { state_dir };
         let data = Read::kept(conn);
         let rows = read::all(&data);
@@ -119,8 +84,7 @@ impl StoryStart<'_> {
     }
 
     pub fn stop(&self, conn: &mut Db, key: &str, version: &Value) -> Result<String, Error> {
-        let Self { reg, now, .. } = *self;
-        let run = self.runner();
+        let Self { run, reg, now } = *self;
         let data = Read::kept(conn);
         let rows = read::all(&data);
         let turns = Needs::of(conn, &rows).turns(&rows, key);
@@ -154,9 +118,9 @@ impl StoryStart<'_> {
                 "{key} is {at}: Build it takes a plan that is ready"
             )));
         }
-        Steps::builds(self.state_dir, conn, key)?;
+        Steps::builds(self.run.state_dir, conn, key)?;
         ticket.press((conn, reg), event::StepEvent::BuildIt, version, now)?;
-        self.runner().build_session(conn, key)
+        self.run.build_session(conn, key)
     }
 
     pub(crate) fn shown(

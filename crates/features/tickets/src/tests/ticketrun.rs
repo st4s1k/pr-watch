@@ -114,15 +114,17 @@ fn the_merge_tells_the_running_session_to_finish_once() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let flow = Flow {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         now: T0 + 120,
     };
@@ -165,15 +167,17 @@ fn with_finish_in_jira_off_the_merge_tells_no_session() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let flow = Flow {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         now: T0 + 120,
     };

@@ -1,17 +1,11 @@
 use crate::read::Read;
+use crate::ticketrun::TicketRun;
 use crate::Error;
-use prw_core::cli::provider::Provider;
 use prw_core::cli::providers::Providers;
 use prw_core::cli::Cli;
 use prw_core::config::Settings;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_sessions::mine::Mine;
 use prw_sessions::record::Record;
 use prw_store::registry::Registry;
@@ -31,15 +25,7 @@ const PRESS: &str = "mine";
 const TERM: &str = "term";
 
 pub struct MySession<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
 }
 
 impl MySession<'_> {
@@ -85,7 +71,7 @@ impl MySession<'_> {
         key: &str,
         now: i64,
     ) -> Result<String, Error> {
-        let state_dir = self.state_dir;
+        let state_dir = self.run.state_dir;
         let skill = Instructions { state_dir }.mine_usable()?;
         let data = Read::kept(conn);
         let rows = read::all(&data);
@@ -109,7 +95,9 @@ impl MySession<'_> {
                 repo.parse()
                     .is_ok_and(|name| settings.repo(&name).is_some())
             })
-            .unwrap_or_else(|| Work::pick_repo(state_dir, conn, self.branches, self.reads, row));
+            .unwrap_or_else(|| {
+                Work::pick_repo(state_dir, conn, self.run.branches, self.run.reads, row)
+            });
         let repo = named
             .parse()
             .ok()
@@ -121,24 +109,14 @@ impl MySession<'_> {
         })?;
         let folder = repo.your_folder_or_why()?;
         let made = Claims::held(conn, key).is_none();
-        let claims = Claims {
-            state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-            git: self.git,
-            branches: self.branches,
-            reads: self.reads,
-        };
+        let claims = self.run.claims();
         claims.claim(reg, conn, key, Holder::Session(BY.into()), now)?;
         let prompt = format!("Use the {skill} skill: let's work on {key}");
         match Mine::of(
             state_dir,
-            self.sessions,
-            self.programs,
-            self.jira,
+            self.run.sessions,
+            self.run.programs,
+            self.run.jira,
             &folder,
             &prompt,
         )

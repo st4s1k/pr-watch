@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::statedir::StateDir;
 
 #[test]
 fn a_subtask_says_its_place_before_and_after_the_press() {
@@ -90,15 +91,17 @@ mod build_it {
             let claude = MockProvider::new();
             let notifier = MockNotifier::new();
             StoryStart {
-                state_dir: &self.dir,
-                sessions: &sessions,
-                programs: &programs,
-                claude: &claude,
-                notifier: &notifier,
-                jira: None,
-                git: None,
-                branches: None,
-                reads: None,
+                run: &crate::ticketrun::TicketRun {
+                    state_dir: &self.dir,
+                    sessions: &sessions,
+                    programs: &programs,
+                    claude: &claude,
+                    notifier: &notifier,
+                    jira: None,
+                    git: None,
+                    branches: None,
+                    reads: None,
+                },
                 reg: &self.reg,
                 now: 2,
             }
@@ -249,15 +252,17 @@ fn stop_on_the_story_ends_the_chain() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let said = StoryStart {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         now: 2,
     }
@@ -384,15 +389,17 @@ mod start_tests {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let press = StoryStart {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: Some(&git),
-            branches: Some(&branches),
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: Some(&git),
+                branches: Some(&branches),
+                reads: None,
+            },
             reg: &reg,
             now: 100,
         };
@@ -486,15 +493,17 @@ mod start_tests {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let press = StoryStart {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: Some(&git),
-            branches: Some(&branches),
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: Some(&git),
+                branches: Some(&branches),
+                reads: None,
+            },
             reg: &reg,
             now: 100,
         };
@@ -529,15 +538,17 @@ mod start_tests {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let press = StoryStart {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
             reg: &reg,
             now: 100,
         };

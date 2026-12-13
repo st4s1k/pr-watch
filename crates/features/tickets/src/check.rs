@@ -1,15 +1,9 @@
 use std::time::Instant;
 
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::jira::Fail;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
 use prw_core::reach::says_network;
 use prw_core::session::Kind;
-use prw_core::sessions::Sessions;
 use prw_core::ticketboard::TicketBoard;
 use prw_errors::Report;
 use prw_pr::check::JiraStep;
@@ -21,13 +15,11 @@ use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
 use prw_types::clock;
-use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::auto::Auto;
 use crate::back::Back;
 use crate::branches::Branches;
-use crate::claims::Claims;
 use crate::columns::Columns;
 use crate::ended::Ended;
 use crate::finishlate::FinishLate;
@@ -62,20 +54,14 @@ pub struct Fetched {
 }
 
 pub struct Check<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
     pub now: i64,
 }
 
 impl Check<'_> {
     fn failed_read(&self, conn: &mut Db, fail: &Fail, began: Instant) -> JiraStep {
-        let Self { state_dir, now, .. } = *self;
+        let Self { run, now } = *self;
+        let state_dir = run.state_dir;
         let mut data = Read::kept(conn);
         data["failedAt"] = Value::String(clock::stamp(now));
         data["refused"] = Value::Bool(matches!(fail, Fail::Refused(_)));
@@ -95,17 +81,7 @@ impl Check<'_> {
     }
 
     pub fn run(&self, reg: &Registry, conn: &mut Db, board: &dyn TicketBoard) -> JiraStep {
-        let Self {
-            state_dir,
-            sessions,
-            programs,
-            claude,
-            notifier,
-            git,
-            branches,
-            reads,
-            now,
-        } = *self;
+        let Self { now, .. } = *self;
         let began = clock::begin();
         match board.check_login() {
             Ok(()) => {}
@@ -118,17 +94,20 @@ impl Check<'_> {
             }
             Err(fail) => return self.failed_read(conn, &fail, began),
         }
-        let run = TicketRun {
+        let run = &TicketRun {
+            jira: Some(board),
+            ..*self.run
+        };
+        let TicketRun {
             state_dir,
             sessions,
             programs,
             claude,
             notifier,
-            jira: Some(board),
-            git,
+            jira,
             branches,
-            reads,
-        };
+            ..
+        } = *run;
         let testing = Testing::read(state_dir, conn, board);
         let data = match Read::fetch(board, &Read::kept(conn), now, &testing) {
             Ok(data) => data,
@@ -144,54 +123,17 @@ impl Check<'_> {
         }
         .look(conn, &data);
         lines.extend(MergedLines { state_dir, now }.follow(conn, board, &data));
-        lines.extend(
-            flow::Flow {
-                state_dir,
-                sessions,
-                programs,
-                claude,
-                notifier,
-                jira: Some(board),
-                git,
-                branches,
-                reads,
-                reg,
-                now,
-            }
-            .follow(conn, &data),
-        );
+        lines.extend(flow::Flow { run, reg, now }.follow(conn, &data));
         Others::close_done(state_dir, conn, &data);
-        let claims = Claims {
-            state_dir,
-            sessions,
-            programs,
-            claude,
-            notifier,
-            jira: Some(board),
-            git,
-            branches,
-            reads,
-        };
+        let claims = run.claims();
         lines.extend(Moves { state_dir }.follow(reg, conn, board, &claims, &data, now));
-        lines.extend(Auto { state_dir }.follow(reg, conn, &run, &data, now));
-        lines.extend(Ended { state_dir }.follow(reg, conn, &run, &data, now));
-        let launcher = Launcher::of(state_dir, sessions, programs, claude, notifier, Some(board));
+        lines.extend(Auto { state_dir }.follow(reg, conn, run, &data, now));
+        lines.extend(Ended { state_dir }.follow(reg, conn, run, &data, now));
+        let launcher = run.launcher();
         lines.extend(Self::handover_limited(conn, &launcher, now));
-        lines.extend(
-            Parts {
-                state_dir,
-                sessions,
-                programs,
-                claude,
-                notifier,
-                jira: Some(board),
-                git,
-                branches,
-            }
-            .follow(conn, &data),
-        );
-        lines.extend(OnBase::follow(conn, &run));
-        lines.extend(Back { board, data: &data }.follow(conn, &run));
+        lines.extend(Parts { run }.follow(conn, &data));
+        lines.extend(OnBase::follow(conn, run));
+        lines.extend(Back { board, data: &data }.follow(conn, run));
         lines.extend(Triage::follow(
             state_dir, conn, board, claude, notifier, &data, now,
         ));
@@ -200,23 +142,12 @@ impl Check<'_> {
                 state_dir,
                 sessions,
                 programs,
-                jira: Some(board),
+                jira,
                 now,
             }
             .run(reg, conn),
         );
-        lines.extend(
-            Reread {
-                state_dir,
-                sessions,
-                programs,
-                claude,
-                notifier,
-                jira: Some(board),
-                now,
-            }
-            .run(reg, conn),
-        );
+        lines.extend(Reread { run, now }.run(reg, conn));
         lines.extend(
             Strays {
                 sessions,
@@ -234,13 +165,7 @@ impl Check<'_> {
             .follow(reg, conn),
         );
         MergeAfters { board }.follow(conn);
-        lines.extend(
-            Remind {
-                state_dir,
-                notifier,
-            }
-            .run(reg, conn, now),
-        );
+        lines.extend(Remind { run }.run(reg, conn, now));
         let count = data["rows"].as_array().map_or(0, Vec::len);
         log::action(&format!(
             "tickets: {count} tickets read from Jira, {} moves",
@@ -304,7 +229,8 @@ impl Check<'_> {
         if board.check_login().is_err() {
             return None;
         }
-        let (testing, statuses) = Testing::fetch(self.state_dir, &kept.statuses, board, self.now);
+        let (testing, statuses) =
+            Testing::fetch(self.run.state_dir, &kept.statuses, board, self.now);
         let result = Read::fetch(board, &kept.tickets, self.now, &testing);
         Some(Fetched {
             statuses,
@@ -320,27 +246,11 @@ impl Check<'_> {
         match fetched.result {
             Ok(data) => {
                 Read::keep(conn, &data);
-                Others::close_done(self.state_dir, conn, &data);
+                Others::close_done(self.run.state_dir, conn, &data);
             }
             Err(fail) => {
                 self.failed_read(conn, &fail, fetched.began);
             }
-        }
-    }
-
-    pub fn opened(&self, conn: &mut Db, board: &dyn TicketBoard) {
-        let kept = Self::read_kept(conn);
-        if !Self::is_young(&kept, self.now) {
-            if let Some(fetched) = self.fetch_now(&kept, board) {
-                self.apply_fetched(conn, fetched);
-            }
-        }
-    }
-
-    pub fn read_now(&self, conn: &mut Db, board: &dyn TicketBoard) {
-        let kept = Self::read_kept(conn);
-        if let Some(fetched) = self.fetch_now(&kept, board) {
-            self.apply_fetched(conn, fetched);
         }
     }
 }

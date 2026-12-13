@@ -389,7 +389,7 @@ impl Moves<'_> {
                 known.wait = Fact::Read(Wait::of(
                     self.state_dir,
                     conn,
-                    check.claims.reads,
+                    check.claims.run.reads,
                     round.read,
                     issue,
                     now,

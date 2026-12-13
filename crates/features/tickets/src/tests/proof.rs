@@ -297,15 +297,17 @@ impl ProofWorld {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &self.state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: Some(board),
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &self.state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: Some(board),
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
         Moves {
             state_dir: &self.state_dir,

@@ -41,15 +41,17 @@ fn follow(
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let claims = Claims {
-        state_dir: moves.state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: Some(board),
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: moves.state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: Some(board),
+            git: None,
+            branches: None,
+            reads: None,
+        },
     };
     moves.follow(reg, conn, board, &claims, read, now)
 }
@@ -68,15 +70,17 @@ fn answer(
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let claims = Claims {
-        state_dir: moves.state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: Some(board),
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: moves.state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: Some(board),
+            git: None,
+            branches: None,
+            reads: None,
+        },
     };
     moves.answer(reg, conn, board, &claims, Slot { key, point }, yes)
 }
@@ -828,15 +832,17 @@ fn goes_to_pending(name: &str, config: &Value, plan: &str, parent: Option<&str>,
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         }
         .own(&reg, &mut conn, "PRJ-3", "PR Watch", "check by hand", NOW)
         .unwrap();
@@ -984,15 +990,17 @@ fn steps_done_world(name: &str, status: &str, category: &str) -> (StateDir, Db, 
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let claims = Claims {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     };
     crate::steps::Steps::own_if_yours(&claims, &reg, &mut conn, "PRJ-3", NOW).unwrap();
     crate::steps::Steps::tick(&conn, "PRJ-3", "Run the nightly job", true).unwrap();

@@ -5,6 +5,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_errors::Record;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 use super::*;
@@ -18,14 +19,17 @@ fn errors_after(name: &str, fail: &Fail) -> usize {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let check = Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         now: 1_000_000,
     };
     let step = check.failed_read(&mut conn, fail, clock::begin());
@@ -37,6 +41,19 @@ fn failed(line: &str) -> Fail {
     Fail::Failed {
         status: None,
         line: line.into(),
+    }
+}
+
+fn read_now(check: &Check<'_>, conn: &mut Db, board: &dyn TicketBoard) {
+    let kept = Check::read_kept(conn);
+    if let Some(fetched) = check.fetch_now(&kept, board) {
+        check.apply_fetched(conn, fetched);
+    }
+}
+
+fn opened(check: &Check<'_>, conn: &mut Db, board: &dyn TicketBoard) {
+    if !Check::is_young(&Check::read_kept(conn), check.now) {
+        read_now(check, conn, board);
     }
 }
 
@@ -82,14 +99,17 @@ fn a_search_answered_with_no_list_of_issues_is_a_failed_read_not_an_empty_one() 
     let programs = MockPrograms::new();
 
     let step = Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         now: 1_000_000,
     }
     .run(&reg, &mut conn, &board);
@@ -122,18 +142,24 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     let mut untouched_board = MockTicketBoard::new();
     untouched_board.expect_me().times(0);
     untouched_board.expect_my_tickets().times(0);
-    Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
-        now,
-    }
-    .opened(&mut conn, &untouched_board);
+    opened(
+        &Check {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            now,
+        },
+        &mut conn,
+        &untouched_board,
+    );
     assert_eq!(Read::kept(&conn)["at"], json!(clock::stamp(now - 10)));
 
     let mut fresh_board = MockTicketBoard::new();
@@ -176,18 +202,24 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
     fresh_board
         .expect_subtasks_of()
         .returning(|_| Ok(Vec::new()));
-    Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
-        now,
-    }
-    .read_now(&mut conn, &fresh_board);
+    read_now(
+        &Check {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            now,
+        },
+        &mut conn,
+        &fresh_board,
+    );
     assert_eq!(Read::kept(&conn)["at"], json!(clock::stamp(now)));
 
     let mut failing_board = MockTicketBoard::new();
@@ -199,18 +231,24 @@ fn opened_skips_a_young_read_and_read_now_reads_at_once_keeping_list_on_failure(
         .expect_all_statuses()
         .returning(|| Err(failed("down")));
     failing_board.expect_me().returning(|| Err(failed("down")));
-    Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
-        now: now + 5,
-    }
-    .read_now(&mut conn, &failing_board);
+    read_now(
+        &Check {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            now: now + 5,
+        },
+        &mut conn,
+        &failing_board,
+    );
     let kept = Read::kept(&conn);
     assert_eq!(kept["rows"][0]["key"], json!("PRJ-1"));
     assert_eq!(kept["failedAt"], json!(clock::stamp(now + 5)));
@@ -283,18 +321,24 @@ fn read_now_closes_questions_on_jira_done_tickets() {
     let programs = MockPrograms::new();
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
-    Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
-        now,
-    }
-    .read_now(&mut conn, &board);
+    read_now(
+        &Check {
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
+            now,
+        },
+        &mut conn,
+        &board,
+    );
 
     let kept = crate::question::Question::all(&conn, "PRJ-9");
     assert_eq!(kept[0]["decided"], json!("Ticket closed in Jira"));
@@ -427,14 +471,17 @@ fn fetch_now_reads_jira_without_holding_a_db_writer_and_apply_fetched_saves_both
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let check = Check {
-        state_dir: &state_dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &state_dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         now,
     };
     let fetched = check.fetch_now(&kept, &board).expect("fetched");

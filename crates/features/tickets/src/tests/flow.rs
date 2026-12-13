@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::statedir::StateDir;
 
 mod reads {
     use super::*;
@@ -61,15 +62,17 @@ mod reads {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let flow = Flow {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
             reg: &reg,
             now: 1_000_000,
         };
@@ -181,15 +184,17 @@ mod reads {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let flow = Flow {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
             reg: &reg,
             now: 1_000_010,
         };

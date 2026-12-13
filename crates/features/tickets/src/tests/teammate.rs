@@ -255,15 +255,17 @@ fn closing_teammate_subtask_moves_ticket_on_and_clears_wait() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let flow = Flow {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         now: 200,
     };

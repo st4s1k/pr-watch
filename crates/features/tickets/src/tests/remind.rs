@@ -1,4 +1,5 @@
 use super::*;
+use prw_types::statedir::StateDir;
 
 const HOUR: i64 = 3600;
 
@@ -74,8 +75,17 @@ mod tables {
 
         fn run(&mut self, now: i64) -> Vec<String> {
             Remind {
-                state_dir: &self.state_dir,
-                notifier: &self.notifier,
+                run: &crate::ticketrun::TicketRun {
+                    state_dir: &self.state_dir,
+                    sessions: &prw_core::sessions::MockSessions::new(),
+                    programs: &prw_core::programs::MockPrograms::new(),
+                    claude: &prw_core::cli::provider::MockProvider::new(),
+                    notifier: &self.notifier,
+                    jira: None,
+                    git: None,
+                    branches: None,
+                    reads: None,
+                },
             }
             .run(&self.reg, &mut self.conn, now)
         }

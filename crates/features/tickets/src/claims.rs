@@ -1,15 +1,8 @@
 use crate::claimer::Claimer;
 use crate::read::Read;
 use crate::Error;
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_pr::autofix;
 use prw_pr::engine::Ctx;
 use prw_sessions::listed::Listed;
@@ -20,7 +13,6 @@ use prw_store::registry::Registry;
 use prw_store::store::{AsRx, Db};
 use prw_store::{claimed, keep};
 use prw_types::claim::{Claim, Holder};
-use prw_types::statedir::StateDir;
 use prw_types::{clock, TicketKey};
 use std::fmt::Write as _;
 
@@ -33,15 +25,7 @@ use crate::ticketrun::TicketRun;
 const BY: Who = Who::You;
 
 pub struct Claims<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
 }
 
 impl Claims<'_> {
@@ -165,12 +149,12 @@ impl Claims<'_> {
         holder: Holder,
         now: i64,
     ) -> Result<String, Error> {
-        let Self {
+        let TicketRun {
             state_dir,
             sessions,
             programs,
             ..
-        } = *self;
+        } = *self.run;
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         if let Some(before) = claimed::Claims(conn).kept(&ticket) {
             return Ok(format!(
@@ -205,8 +189,9 @@ impl Claims<'_> {
                 ticket.advance((conn, reg), (StepEvent::Claimed, &why), BY, now)
             {
                 for session in ticket.sessions(conn) {
-                    let _ = prw_sessions::end::End::of(state_dir, sessions, programs, self.jira)
-                        .close(conn, &session);
+                    let _ =
+                        prw_sessions::end::End::of(state_dir, sessions, programs, self.run.jira)
+                            .close(conn, &session);
                 }
             }
         }
@@ -228,7 +213,13 @@ impl Claims<'_> {
         for pr in reached.iter().filter_map(|one| all_prs.get(one)).flatten() {
             if pr.open() {
                 keep::Keep::on(ctx.conn).note_del(autofix::TAKEN, &pr.key())?;
-                pr.leave_fixing(&mut ctx, sessions, programs, self.jira, &claimed_why(key));
+                pr.leave_fixing(
+                    &mut ctx,
+                    sessions,
+                    programs,
+                    self.run.jira,
+                    &claimed_why(key),
+                );
             }
         }
         Ok(format!(
@@ -265,15 +256,7 @@ impl Claims<'_> {
         take: bool,
     ) -> Result<String, Error> {
         GiveBack {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-            git: self.git,
-            branches: self.branches,
-            reads: self.reads,
+            run: self.run,
             reg,
             by: BY,
             now,
@@ -304,15 +287,7 @@ impl<'a> Yours<'a> {
 }
 
 pub(crate) struct GiveBack<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
     pub reg: &'a Registry,
     pub by: Who<'a>,
     pub now: i64,
@@ -321,7 +296,7 @@ pub(crate) struct GiveBack<'a> {
 
 impl GiveBack<'_> {
     pub(crate) fn key(&self, conn: &mut Db, key: &str) -> Result<String, Error> {
-        let (state_dir, reg, by, now) = (self.state_dir, self.reg, self.by, self.now);
+        let (state_dir, reg, by, now) = (self.run.state_dir, self.reg, self.by, self.now);
         let ticket: TicketKey = key.parse().map_err(|_| Error::NoJiraKey(key.to_string()))?;
         let Some(claim) = claimed::Claims(conn).kept(&ticket) else {
             return Ok(format!("{key}: nobody claimed it."));
@@ -344,7 +319,7 @@ impl GiveBack<'_> {
         for one in Claims::reach(conn, key) {
             if at_not_yours(&one) {
                 if let Some(line) =
-                    Ticket::of(conn, &one).found(state_dir, conn, self.branches, false)?
+                    Ticket::of(conn, &one).found(state_dir, conn, self.run.branches, false)?
                 {
                     return Err(Error::Refused(line));
                 }
@@ -434,23 +409,12 @@ impl GiveBack<'_> {
             if let Ok(Moved::Moved { .. }) =
                 ticket.advance((conn, reg), (StepEvent::BackOnIt, &why), by, now)
             {
-                let _ = TicketRun {
-                    state_dir,
-                    sessions: self.sessions,
-                    programs: self.programs,
-                    claude: self.claude,
-                    notifier: self.notifier,
-                    jira: self.jira,
-                    git: self.git,
-                    branches: self.branches,
-                    reads: self.reads,
-                }
-                .begin_plan(conn, &one, row);
+                let _ = self.run.begin_plan(conn, &one, row);
             }
         }
         if let Some(session) = running_holder {
             let text = Self::take_message(key, &open_prs);
-            if let Err(why) = Messenger::of(state_dir, self.claude).send(&session, &text) {
+            if let Err(why) = Messenger::of(state_dir, self.run.claude).send(&session, &text) {
                 log::action(&format!("{key}: {} was not told: {why}", session.name));
             }
         }

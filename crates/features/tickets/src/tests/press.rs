@@ -5,6 +5,7 @@ use prw_core::programs::MockPrograms;
 use prw_core::sessions::MockSessions;
 use prw_core::ticketboard::MockTicketBoard;
 use prw_store::store;
+use prw_types::statedir::StateDir;
 
 #[test]
 fn each_press_calls_its_own_owner() {
@@ -16,14 +17,17 @@ fn each_press_calls_its_own_owner() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let press = Press {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        git: None,
-        branches: None,
-        reads: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
         reg: &reg,
         now: 1,
     };

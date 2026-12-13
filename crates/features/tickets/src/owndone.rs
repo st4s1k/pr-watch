@@ -1,34 +1,19 @@
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
 use prw_core::log;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
 use prw_core::table::Who;
-use prw_core::ticketboard::TicketBoard;
 use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::statedir::StateDir;
 use serde_json::Value;
 
 use crate::claims::{Claims, GiveBack};
 use crate::prs::{self, Pr};
 use crate::ticket::Ticket;
+use crate::ticketrun::TicketRun;
 
 const REFUSED: &str = "own-task-kept";
 
 pub(crate) struct OwnDone<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
     pub reg: &'a Registry,
     pub rows: &'a [&'a Value],
     pub now: i64,
@@ -51,15 +36,7 @@ impl OwnDone<'_> {
 
     pub(crate) fn run(&self, conn: &mut Db) -> Vec<String> {
         let back = GiveBack {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-            git: self.git,
-            branches: self.branches,
-            reads: self.reads,
+            run: self.run,
             reg: self.reg,
             by: Who::Check,
             now: self.now,

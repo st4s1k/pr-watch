@@ -1,3 +1,4 @@
+use prw_types::statedir::StateDir;
 use std::path::PathBuf;
 
 use mockall::predicate::{eq, function};
@@ -65,14 +66,17 @@ fn tell_parts_sends_build_it_once_when_the_ticket_is_building() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let parts = Parts {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     };
 
     let first = parts.tell_parts(&mut conn);
@@ -104,14 +108,17 @@ fn end_parts_closes_a_part_session_when_its_ticket_stopped() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let parts = Parts {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     };
 
     let lines = parts.end_parts(&mut conn);
@@ -214,14 +221,17 @@ fn begin_parts_checks_out_second_repo_and_starts_its_part_session() {
     let notifier = MockNotifier::new();
     let data = json!({"rows": [{"key": "PRJ-1"}]});
     let lines = Parts {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: Some(&git),
-        branches: Some(&branches),
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: Some(&git),
+            branches: Some(&branches),
+            reads: None,
+        },
     }
     .begin_parts(&mut conn, &data);
 
@@ -260,14 +270,17 @@ fn order_marks_second_pr_to_merge_after_the_first() {
     let claude = MockProvider::new();
     let notifier = MockNotifier::new();
     let parts = Parts {
-        state_dir: &dir,
-        sessions: &sessions,
-        programs: &programs,
-        claude: &claude,
-        notifier: &notifier,
-        jira: None,
-        git: None,
-        branches: None,
+        run: &crate::ticketrun::TicketRun {
+            state_dir: &dir,
+            sessions: &sessions,
+            programs: &programs,
+            claude: &claude,
+            notifier: &notifier,
+            jira: None,
+            git: None,
+            branches: None,
+            reads: None,
+        },
     };
     let lines = parts.order(&mut conn, "PRJ-1");
     assert_eq!(lines, vec!["ops#168: merges after orders#167"]);

@@ -1,6 +1,7 @@
 use super::*;
 use crate::mysession;
 use prw_core::session::Kind;
+use prw_types::statedir::StateDir;
 use serde_json::json;
 
 fn is_key(key: &str) -> bool {
@@ -260,15 +261,17 @@ mod siblings {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         }
         .claim(&reg, &mut conn, "API-8168", Holder::Terminal, 1_000_000)
         .unwrap();
@@ -289,15 +292,17 @@ mod siblings {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         }
         .claim(&reg, &mut conn, "API-8143", Holder::Terminal, 1_000_000)
         .unwrap();
@@ -372,15 +377,17 @@ mod siblings {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         }
         .claim(&reg, &mut conn, "PRJ-1", Holder::Terminal, 1_000_000)
         .unwrap();
@@ -444,15 +451,17 @@ mod siblings {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         Claims {
-            state_dir: &state_dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &state_dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         }
         .claim(&reg, &mut conn, "ORD-5", Holder::Terminal, 1_000_010)
         .unwrap();
@@ -582,15 +591,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
 
         let said = claims
@@ -659,15 +670,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
 
         let bad_key = claims
@@ -714,15 +727,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
         claims
             .claim(
@@ -762,15 +777,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
         claims
             .claim(
@@ -823,15 +840,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
         claims
             .claim(
@@ -929,15 +948,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: Some(&git),
-            branches: Some(&branches),
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: Some(&git),
+                branches: Some(&branches),
+                reads: None,
+            },
         };
         claims
             .claim(
@@ -1023,15 +1044,17 @@ mod own_and_give_back {
             .returning(|_, _, _| Ok("SENT".into()));
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
 
         claims
@@ -1141,15 +1164,17 @@ mod own_and_give_back {
             .times(1)
             .returning(|_, _, _| Err(prw_core::process::Failed::Said("closed".into())));
         let claims_fail = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &fail_claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &fail_claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
         claims_fail
             .unclaim(&reg, &mut conn, "ABC-101", T0 + 180)
@@ -1230,15 +1255,17 @@ mod own_and_give_back {
             .returning(|_, _, _| Ok("SENT".into()));
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
 
         claims
@@ -1326,15 +1353,17 @@ mod own_and_give_back {
         let claude = MockProvider::new();
         let notifier = MockNotifier::new();
         let claims = Claims {
-            state_dir: &dir,
-            sessions: &sessions,
-            programs: &programs,
-            claude: &claude,
-            notifier: &notifier,
-            jira: None,
-            git: None,
-            branches: None,
-            reads: None,
+            run: &crate::ticketrun::TicketRun {
+                state_dir: &dir,
+                sessions: &sessions,
+                programs: &programs,
+                claude: &claude,
+                notifier: &notifier,
+                jira: None,
+                git: None,
+                branches: None,
+                reads: None,
+            },
         };
 
         claims

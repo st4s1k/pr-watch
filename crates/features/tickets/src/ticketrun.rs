@@ -32,6 +32,7 @@ use crate::claims::Claims;
 use crate::ended::Ended;
 use crate::event::StepEvent;
 use crate::left::Left;
+use crate::localwork::Launches;
 use crate::points::Story as StoryRows;
 use crate::prs::Pr;
 use crate::read::{self, Read};
@@ -41,7 +42,7 @@ use crate::steps::Steps;
 use crate::ticket::{build_it_word, merged_word, Hearer, Ticket};
 use crate::who::OnTicket;
 use crate::work::Work;
-use crate::Error;
+use crate::{Error, WorkError};
 
 pub struct TicketRun<'a> {
     pub state_dir: &'a StateDir,
@@ -57,17 +58,7 @@ pub struct TicketRun<'a> {
 
 impl TicketRun<'_> {
     pub(crate) fn claims(&self) -> Claims<'_> {
-        Claims {
-            state_dir: self.state_dir,
-            sessions: self.sessions,
-            programs: self.programs,
-            claude: self.claude,
-            notifier: self.notifier,
-            jira: self.jira,
-            git: self.git,
-            branches: self.branches,
-            reads: self.reads,
-        }
+        Claims { run: self }
     }
 
     pub(crate) fn launcher(&self) -> Launcher<'_> {
@@ -210,14 +201,7 @@ impl TicketRun<'_> {
             .ok_or_else(|| Error::NotAmongYours(key.to_string()))?;
         let work = self.work_for(conn, key, row)?;
         let at_plan = Ticket::of(conn, key).step() == Some(Step::Plan);
-        let launcher = Launcher::of(
-            state_dir,
-            self.sessions,
-            self.programs,
-            self.claude,
-            self.notifier,
-            self.jira,
-        );
+        let launcher = self.launcher();
         Ok(work.launch_plan(&launcher, state_dir, conn, row, at_plan)?)
     }
 
@@ -596,6 +580,19 @@ impl TicketRun<'_> {
             Ok(id) => format!("{key}: finishing: session {id} told"),
             Err(why) => format!("{key}: the session was not told: {why}"),
         })
+    }
+}
+
+impl Launches for TicketRun<'_> {
+    fn launch(
+        &self,
+        work: &Work,
+        state_dir: &StateDir,
+        row: &Value,
+        hand: &str,
+        merged: &[String],
+    ) -> Result<String, WorkError> {
+        work.launch_local(&self.launcher(), state_dir, row, hand, merged)
     }
 }
 

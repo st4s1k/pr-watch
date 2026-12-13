@@ -27,6 +27,18 @@ impl TicketRoutes {
         (200, value)
     }
 
+    fn reading<'a>(
+        parts: &'a dyn BackendParts,
+        state_dir: &'a StateDir,
+    ) -> prw_tickets::TicketRun<'a> {
+        prw_tickets::TicketRun {
+            git: None,
+            branches: None,
+            reads: None,
+            ..parts.ticket_run(state_dir, None)
+        }
+    }
+
     pub fn tab_read(runtime: &AppRuntime, request: &Value) -> (u16, Value) {
         let at_once = request["now"] == true;
         let now = clock::now();
@@ -35,33 +47,14 @@ impl TicketRoutes {
             .map(|conn| prw_tickets::Check::read_kept(&conn))
             .unwrap_or_default();
         if at_once || !prw_tickets::Check::is_young(&kept, now) {
-            let check = prw_tickets::Check {
-                state_dir: &runtime.state_dir,
-                sessions: runtime.parts.sessions(),
-                programs: runtime.parts.programs(),
-                claude: runtime.parts.claude(),
-                notifier: runtime.parts.notifier(),
-                git: None,
-                branches: None,
-                reads: None,
-                now,
-            };
+            let run = Self::reading(&*runtime.parts, &runtime.state_dir);
+            let check = prw_tickets::Check { run: &run, now };
             if let Some(fetched) = check.fetch_now(&kept, runtime.parts.board()) {
                 let state_dir = runtime.state_dir.clone();
                 let parts = Arc::clone(&runtime.parts);
                 let _ = runtime.write_blocking(move |conn| {
-                    let check = prw_tickets::Check {
-                        state_dir: &state_dir,
-                        sessions: parts.sessions(),
-                        programs: parts.programs(),
-                        claude: parts.claude(),
-                        notifier: parts.notifier(),
-                        git: None,
-                        branches: None,
-                        reads: None,
-                        now,
-                    };
-                    check.apply_fetched(conn, fetched);
+                    let run = Self::reading(&*parts, &state_dir);
+                    prw_tickets::Check { run: &run, now }.apply_fetched(conn, fetched);
                 });
             }
         }
@@ -174,14 +167,7 @@ impl TicketRoutes {
         let outcome = match runtime.write_blocking(move |conn| {
             let button = TicketButton::parse(word, &body);
             prw_tickets::Press {
-                state_dir: &state_dir,
-                sessions: parts.sessions(),
-                programs: parts.programs(),
-                claude: parts.claude(),
-                notifier: parts.notifier(),
-                git: parts.git(),
-                branches: parts.host(),
-                reads: parts.host(),
+                run: &parts.ticket_run(&state_dir, None),
                 reg: &registry,
                 now: clock::now(),
             }

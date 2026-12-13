@@ -1,19 +1,11 @@
-use prw_core::cli::provider::Provider;
-use prw_core::git::Git;
-use prw_core::githost::GitHost;
-use prw_core::notifier::Notifier;
-use prw_core::programs::Programs;
-use prw_core::sessions::Sessions;
-use prw_core::ticketboard::TicketBoard;
 use prw_store::registry::Registry;
 use prw_store::store::Db;
-use prw_types::statedir::StateDir;
 use serde_json::Value;
 use std::collections::HashSet;
 
 use crate::claims::Claims;
 use crate::flowact::FlowAct;
-use crate::localwork::{LocalSessions, LocalWork};
+use crate::localwork::LocalWork;
 use crate::notmine::NotMine;
 use crate::order::Needs;
 use crate::parts::Parts;
@@ -31,15 +23,7 @@ use crate::ticketrun::TicketRun;
 pub const TABLE: &str = "step";
 
 pub struct Flow<'a> {
-    pub state_dir: &'a StateDir,
-    pub sessions: &'a dyn Sessions,
-    pub programs: &'a dyn Programs,
-    pub claude: &'a dyn Provider,
-    pub notifier: &'a dyn Notifier,
-    pub jira: Option<&'a dyn TicketBoard>,
-    pub git: Option<&'a dyn Git>,
-    pub branches: Option<&'a dyn GitHost>,
-    pub reads: Option<&'a dyn GitHost>,
+    pub run: &'a TicketRun<'a>,
     pub reg: &'a Registry,
     pub now: i64,
 }
@@ -56,30 +40,12 @@ impl Flow<'_> {
     }
 
     fn pass(&self, conn: &mut Db, rows: &[&Value], siblings: bool) -> Vec<String> {
-        let Self {
+        let Self { run, reg, now } = *self;
+        let TicketRun {
             state_dir,
-            sessions,
-            programs,
-            claude,
-            notifier,
-            jira,
-            git,
             branches,
-            reads,
-            reg,
-            now,
-        } = *self;
-        let run = TicketRun {
-            state_dir,
-            sessions,
-            programs,
-            claude,
-            notifier,
-            jira,
-            git,
-            branches,
-            reads,
-        };
+            ..
+        } = *run;
         let Some(table) = reg.table(TABLE) else {
             return Vec::new();
         };
@@ -147,11 +113,7 @@ impl Flow<'_> {
             if decision.changes.is_empty() {
                 continue;
             }
-            let act = FlowAct {
-                run: &run,
-                key,
-                row,
-            };
+            let act = FlowAct { run, key, row };
             match shell.run(conn, &decision, &act) {
                 Ok(said) => lines.extend(said),
                 Err(why) => lines.push(format!("{key}: {why}")),
@@ -161,30 +123,19 @@ impl Flow<'_> {
     }
 
     pub fn follow(&self, conn: &mut Db, data: &Value) -> Vec<String> {
-        let Self {
+        let Self { run, reg, now } = *self;
+        let TicketRun {
             state_dir,
             sessions,
             programs,
-            claude,
-            notifier,
             jira,
             git,
             branches,
-            reads,
-            reg,
-            now,
-        } = *self;
+            ..
+        } = *run;
         let rows = read::all(data);
         let mut lines = crate::owndone::OwnDone {
-            state_dir,
-            sessions,
-            programs,
-            claude,
-            notifier,
-            jira,
-            git,
-            branches,
-            reads,
+            run,
             reg,
             rows: &rows,
             now,
@@ -192,18 +143,7 @@ impl Flow<'_> {
         .run(conn);
         lines.extend(self.pass(conn, &rows, false));
         lines.extend(self.pass(conn, &rows, true));
-        lines.extend(LocalWork::start_all(
-            state_dir,
-            conn,
-            &rows,
-            &LocalSessions {
-                sessions,
-                programs,
-                claude,
-                notifier,
-                jira,
-            },
-        ));
+        lines.extend(LocalWork::start_all(state_dir, conn, &rows, run));
         lines.extend(
             crate::stay::Stay {
                 state_dir,

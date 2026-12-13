@@ -673,12 +673,13 @@ and the agent worktrees has no twin on the builds disk, so a test never touches 
 
 The builds disk (2026-11-24): every cargo write went through fseventsd. At load 140 to 210 it held 9.1 GB and swap was
 59 of 60 GB. So the runners' cargo runs build on a disk of their own, with its fsevents log off:
-`~/.pr-watch-dev/prw-builds.sparseimage`, mounted at `~/.pr-watch-dev/prw-builds` (`prw-dev run setup builds`, no sudo).
+`~/.pr-watch-dev/prw-builds.sparseimage`, capped at 60 GB and mounted at `~/.pr-watch-dev/prw-builds` (`prw-dev run setup builds`, no sudo).
 The runners' check, the tests job, the release and `prw-dev run check` set `CARGO_TARGET_DIR` to
 `<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
 disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
-the disk too: a work folder's twin goes with it, and a twin with no work folder goes after 24 idle hours. The image
-does not shrink while mounted; each attach compacts it first, and so does `target-sweep net` at 50 GB of waste.
+the disk too: a work folder's twin goes with it, and idle builds-disk targets go after 24 idle hours or when main disk
+free space drops under 30 GB. The image does not shrink while mounted; each attach compacts it first, and so does
+`target-sweep net` at 20 GB of waste.
 
 Each work folder builds in its own twin, `tools` and `tools-N` too (2026-12-04). Workers on different commits overwrite each other's test binaries in a shared folder, so a check ran another worker's code. A shared `tools-shared` folder (2026-12-03) took 150 s at load 36 with three workers from empty; sccache took 208 s at load 97, so the cache was not kept.
 
@@ -688,15 +689,16 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
   disk has 20 GB free. The devboard's check stage says "disk full" and the free space.
 - The release suite does not count that run; the next cut runs it again.
 - `prw-dev run health` warns in one line while the main disk has under 20 GB free.
-- At 50 GB of waste (the image's size less what the disk holds), `target-sweep net` sets
-  `state/builds-compact.want`, so new runner builds wait, an hour at most from when it was set. A disk still held then:
-  net drops the want, says so in queue.log and asks again an hour later. A program that runs from the disk itself does
-  not wait. A ship that waits says so in queue.log and again when it goes on, so the watchdog counts none of it as
-  stuck time. Once no process names the disk or works on it, and no cargo or rustc runs, net detaches the disk, compacts
-  it and attaches it again, then clears the want. Without a want, net tries at most once an hour. Free disk does not gate it. The health line
-  counts from the last compact that worked (`state/builds-compacted.at`). A compact counts as done only when leftover waste is 10 GB or less,
-  or under 50 GB with at least half reclaimed. Otherwise two runs recreate a fresh image.
-- A look over 50 GB of waste leaves a line in queue.log: the compact, the hold, or why there was none. A
+- At 20 GB of waste, `target-sweep net` sets `state/builds-compact.want`, so new runner builds and new runner agent
+  sessions wait, an hour at most from when it was set. If main disk free space drops under 25 GB with at least 10 GB of
+  waste, compact runs urgently and bypasses the 1 hour throttle. A disk still held after an hour drops the want, says
+  so in queue.log, and asks again an hour later. A program that runs from the disk itself does not wait. A ship that
+  waits says so in queue.log and again when it goes on, so the watchdog counts none of it as stuck time. Once no process
+  names the disk or works on it, and no cargo or rustc runs, net detaches the disk, compacts it and attaches it again,
+  then clears the want. Without a want, net tries at most once an hour unless urgent. The health line counts from the last
+  compact that worked (`state/builds-compacted.at`). A compact counts as done only when leftover waste is 10 GB or less,
+  or under 20 GB with at least half reclaimed. Otherwise two runs recreate a fresh image.
+- A look over 20 GB of waste leaves a line in queue.log: the compact, the hold, or why there was none. A
   wait for a build says so once. A skip names the cause: the disk is not mounted (with the `HOME` it read) or a compact
   was tried under an hour ago. A skip line comes at
   most once an hour (`state/builds-skip-said.at`). The waste is the image's size less what the volume says it holds

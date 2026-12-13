@@ -73,6 +73,7 @@ pub struct Fake {
     pub pauses: &'static str,
     pub charter: &'static str,
     pub looks: VecDeque<bool>,
+    pub compact_waits: VecDeque<bool>,
     pub hold: HoldFlags,
     pub agy: bool,
     pub on: VecDeque<Masters>,
@@ -130,6 +131,7 @@ pub fn world(runs: &[Run]) -> Fake {
         pauses: "queue",
         charter: "",
         looks: VecDeque::new(),
+        compact_waits: VecDeque::new(),
         hold: HoldFlags::default(),
         agy: false,
         on: VecDeque::new(),
@@ -271,6 +273,9 @@ impl SessionState for Roles {
         let mut w = self.borrow_mut();
         let default = w.hold.paused;
         w.looks.pop_front().unwrap_or(default)
+    }
+    fn compact_wanted(&self) -> bool {
+        self.borrow_mut().compact_waits.pop_front().unwrap_or(false)
     }
     fn came(&self, stop: &str) -> bool {
         let w = self.borrow();

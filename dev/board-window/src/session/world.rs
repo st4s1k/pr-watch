@@ -17,6 +17,7 @@ use super::sources::SessionSources;
 use super::state::SessionState;
 use super::texts::Texts;
 use super::{Session, Settings};
+use crate::buildsdisk::{BuildsDisk, COMPACT_WANT};
 use crate::cmds::devhome::DevHome;
 use crate::cmds::files::object;
 use crate::cmds::switches::Switches;
@@ -311,6 +312,10 @@ impl SessionState for Real {
         let paused = Holds::read(&self.state()).paused;
         paused.contains_key(ALL)
             || (!self.pauses.is_empty() && paused.contains_key(&id_of(&self.pauses)))
+    }
+
+    fn compact_wanted(&self) -> bool {
+        !self.pauses.is_empty() && BuildsDisk::want_active(&self.state().join(COMPACT_WANT))
     }
 
     fn came(&self, stop: &str) -> bool {

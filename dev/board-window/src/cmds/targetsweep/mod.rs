@@ -36,6 +36,9 @@ pub const COMPACT_FAILED: &str = "builds-compact.failed";
 pub const COMPACT_STUCK: &str = "builds-compact.stuck";
 const GAIN: f64 = 0.50;
 const NEAR_USED_GB: f64 = 10.0;
+const URGENT_FREE_GB: f64 = 25.0;
+const URGENT_WASTE_GB: f64 = 10.0;
+const URGENT_MARK: &str = "urgent";
 const TARGETS: [&str; 4] = [
     "target",
     "dev/board-window/target",
@@ -138,17 +141,6 @@ impl TargetSweep {
         let mut all = Self::targets_in(folder);
         if let Some(twin) = Self::twin(tools, folder, disk) {
             all.extend(Self::targets_in(&twin));
-        }
-        all
-    }
-
-    fn tagged_targets(tools: &Path, folder: &Path, disk: &Path) -> Vec<(PathBuf, bool)> {
-        let mut all: Vec<(PathBuf, bool)> = Self::targets_in(folder)
-            .into_iter()
-            .map(|t| (t, false))
-            .collect();
-        if let Some(twin) = Self::twin(tools, folder, disk) {
-            all.extend(Self::targets_in(&twin).into_iter().map(|t| (t, true)));
         }
         all
     }
@@ -310,7 +302,7 @@ impl TargetSweep {
         String::new()
     }
 
-    fn compact(w: &dyn World, tools: &Path) -> Option<String> {
+    fn compact(w: &dyn World, tools: &Path, free: f64) -> Option<String> {
         let want = w.builds_want();
         let wanted = want.exists();
         if !w.builds_mounted() {
@@ -335,8 +327,10 @@ impl TargetSweep {
         let mark = state.join("builds-compact.at");
         let waste = w.builds_waste_gb();
         let stuck = state.join(COMPACT_STUCK).is_file();
-        let over = waste >= WASTE_GB || (stuck && waste > NEAR_USED_GB);
-        let tried = Self::within_the_hour(&mark, w.now());
+        let urgent = free < URGENT_FREE_GB && waste >= URGENT_WASTE_GB;
+        let over = waste >= WASTE_GB || urgent || (stuck && waste > NEAR_USED_GB);
+        let urgent_mark = fs::read_to_string(&mark).is_ok_and(|t| t.trim() == URGENT_MARK);
+        let tried = Self::within_the_hour(&mark, w.now()) && (!urgent || urgent_mark);
         if !wanted && (tried || !over) {
             let line =
                 format!("builds disk: not compacted: tried under an hour ago, {waste:.0} GB waste");
@@ -345,6 +339,7 @@ impl TargetSweep {
         if !wanted {
             let _ = fs::write(&want, "");
         }
+        let mark_body = if urgent { URGENT_MARK } else { "" };
         let busy = Busy::of(w);
         if busy.holds(&w.builds_disk()) || busy.builds() {
             let line = if !wanted {
@@ -353,13 +348,13 @@ impl TargetSweep {
                 return None;
             } else {
                 let _ = fs::remove_file(&want);
-                let _ = fs::write(&mark, "");
+                let _ = fs::write(&mark, mark_body);
                 "builds disk: not compacted: held for an hour, builds go on"
             };
             say(tools, line);
             return Some(line.into());
         }
-        let _ = fs::write(&mark, "");
+        let _ = fs::write(&mark, mark_body);
         let compacted = w.compact_builds();
         let result = match compacted {
             Ok(report) => {
@@ -527,7 +522,7 @@ impl TargetSweep {
         let low_builds = builds_free.is_some_and(|gb| gb < BUILDS_LOW_GB);
         let state = DevHome::of(tools).join("state");
         let mark = state.join("target-sweep.at");
-        let mut said: Vec<String> = Self::compact(w, tools).into_iter().collect();
+        let mut said: Vec<String> = Self::compact(w, tools, free).into_iter().collect();
         if Self::within_the_hour(&mark, now) && free >= LOW_GB && !low_builds {
             return said.join("\n");
         }
@@ -543,16 +538,13 @@ impl TargetSweep {
             .collect();
         let with_twins = folders
             .iter()
-            .map(|f| (f.clone(), Self::tagged_targets(tools, f, &disk), free));
+            .map(|f| (f.clone(), Self::targets(tools, f, &disk)));
         let each = with_twins.chain(alone.into_iter().map(|twin| {
-            let targets = Self::targets_in(&twin)
-                .into_iter()
-                .map(|t| (t, true))
-                .collect();
-            (twin, targets, LOW_GB)
+            let targets = Self::targets_in(&twin);
+            (twin, targets)
         }));
         let mut candidates: Vec<Candidate> = vec![];
-        for (folder, targets, free) in each {
+        for (folder, targets) in each {
             if targets.is_empty() {
                 continue;
             }
@@ -561,9 +553,9 @@ impl TargetSweep {
             {
                 continue;
             }
-            for (target, on_builds) in targets {
+            for target in targets {
                 let newest = Disk::newest(&target);
-                let why = if !on_builds && free < LOW_GB {
+                let why = if free < LOW_GB {
                     format!("free disk {free:.0} GB")
                 } else if let Some(gb) = builds_free.filter(|gb| *gb < BUILDS_LOW_GB) {
                     format!("builds disk {gb:.0} GB free")

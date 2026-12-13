@@ -10,11 +10,12 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 const NAME: &str = "prw-builds";
-const SIZE: &str = "200g";
+const SIZE: &str = "60g";
 const NO_LOG: &str = ".fseventsd/no_log";
 const NO_INDEX: &str = ".metadata_never_index";
 const HDIUTIL: &str = "/usr/bin/hdiutil";
-pub const WASTE_GB: f64 = 50.0;
+pub const WASTE_GB: f64 = 20.0;
+pub const COMPACT_WANT: &str = "builds-compact.want";
 const WANT_AGE: u64 = 3600;
 pub const COMPACTED_MARK: &str = "builds-compacted.at";
 const WANT_LOOK: Duration = Duration::from_secs(10);
@@ -98,7 +99,11 @@ impl BuildsDisk {
 
     pub fn want(&self) -> PathBuf {
         let dev = self.image.parent().unwrap_or(&self.image);
-        dev.join("state/builds-compact.want")
+        dev.join("state").join(COMPACT_WANT)
+    }
+
+    pub fn want_active(want: &Path) -> bool {
+        Self::age_of(want).is_some_and(|age| age < WANT_AGE)
     }
 
     pub fn age_of(mark: &Path) -> Option<u64> {
@@ -126,7 +131,7 @@ impl BuildsDisk {
     }
 
     pub fn ready(&self, program: &Path, say: &dyn Fn(&str), mut pause: impl FnMut()) {
-        let wanted = || Self::age_of(&self.want()).is_some_and(|age| age < WANT_AGE);
+        let wanted = || Self::want_active(&self.want());
         if program.starts_with(&self.mount) || !wanted() {
             return;
         }

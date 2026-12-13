@@ -343,5 +343,6 @@ fn recreate_detaches_with_force_removes_image_and_rebuilds() {
     let calls = fs::read_to_string(&log).unwrap();
     assert!(calls.contains("detach -force "), "{calls}");
     assert!(calls.contains("create -type SPARSE "), "{calls}");
+    assert!(calls.contains("-size 60g "), "{calls}");
     let _ = fs::remove_dir_all(&dir);
 }

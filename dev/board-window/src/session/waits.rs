@@ -69,6 +69,9 @@ impl Waits {
         if state.paused() {
             return PAUSED_WHY.to_string();
         }
+        if state.compact_wanted() {
+            return crate::buildsdisk::COMPACT_WAIT.to_string();
+        }
         if let Some(red) = state.red() {
             return format!(
                 "paused: {}; goes on by itself when green",

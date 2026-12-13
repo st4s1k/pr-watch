@@ -4,7 +4,7 @@ pub mod away;
 pub mod badges;
 pub mod buildsdisk;
 pub mod cards;
-mod cells;
+pub mod cells;
 pub mod chart;
 pub mod chatprovider;
 pub mod checklog;

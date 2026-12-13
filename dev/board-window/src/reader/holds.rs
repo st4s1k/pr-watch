@@ -93,6 +93,8 @@ pub struct Holds {
     pub off: Vec<String>,
     #[serde(default)]
     pub gate_wait: Vec<String>,
+    #[serde(default)]
+    pub waiting: BTreeMap<String, String>,
 }
 
 impl Holds {
@@ -183,6 +185,21 @@ impl Holds {
                 Some(format!("{} paused by you", names.join(", ")))
             }
         }
+    }
+
+    pub fn wait_of(&self, key: &str) -> Option<&str> {
+        let found = if let Some(worker) = crate::control::worker::LaneWorker::of_key(key) {
+            self.waiting
+                .get(key)
+                .or_else(|| self.waiting.get(&format!("{}{}", worker.row.0, worker.n)))
+        } else {
+            self.waiting
+                .get(&crate::control::id_of(key))
+                .or_else(|| self.waiting.get(key))
+        };
+        found
+            .map(String::as_str)
+            .filter(|w| !w.is_empty() && *w != OFF_WHY)
     }
 
     pub fn job_paused(&self, key: &str) -> Option<&At> {
@@ -523,6 +540,17 @@ fn gate_wait(kept: &mut Kept, state: &Path) -> Vec<String> {
         .collect()
 }
 
+fn waiting(kept: &mut Kept, state: &Path) -> BTreeMap<String, String> {
+    let json = kept.json(&state.join("holds.json"));
+    record(json.as_ref().and_then(|j| j.get("waiting")))
+        .into_iter()
+        .filter_map(|(id, why)| {
+            let text = why.as_str()?.trim();
+            (!text.is_empty()).then(|| (id, text.to_string()))
+        })
+        .collect()
+}
+
 pub fn read(kept: &mut Kept, state: &Path) -> Holds {
     read_at(kept, state, &jiff::Zoned::now())
 }
@@ -580,5 +608,6 @@ pub fn read_at(kept: &mut Kept, state: &Path, now: &jiff::Zoned) -> Holds {
         bad,
         off: off(kept, state),
         gate_wait: gate_wait(kept, state),
+        waiting: waiting(kept, state),
     }
 }

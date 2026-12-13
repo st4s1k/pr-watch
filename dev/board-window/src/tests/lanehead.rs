@@ -42,6 +42,7 @@ fn stuck_words_picks_stage_marked_stuck_over_earlier_running_stage() {
         later: Listed::default(),
         done: Ok(vec![]),
         stuck: None,
+        wait: None,
     };
     assert_eq!(LaneHead::stuck_words(&lane), "Stuck · Push stuck 14 min");
 }

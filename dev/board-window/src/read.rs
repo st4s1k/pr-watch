@@ -66,6 +66,7 @@ pub struct Lane {
     pub later: Listed<LaterRow>,
     pub done: LaneDone,
     pub stuck: Option<StuckRow>,
+    pub wait: Option<String>,
 }
 
 fn done_of(r: &Value, key: &str) -> LaneDone {
@@ -222,6 +223,7 @@ fn lane_of(r: &Value, key: &'static str, title: &'static str, name: &'static str
         later: listed(r, "later", key),
         done: done_of(r, key),
         stuck: crate::reader::stuck::of_lane(&stuck(r).unwrap_or_default(), key).cloned(),
+        wait: holds(r).wait_of(key).map(String::from),
     }
 }
 

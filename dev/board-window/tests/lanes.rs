@@ -509,6 +509,12 @@ fn urgent_and_high_rows_have_a_bar_and_a_tint() {
     common::picture(&mut h, "priority-bar-and-tint", Some(frame));
 }
 
+fn on_a_size_row(h: &H, tag: &Text) -> bool {
+    words(h, "Size")
+        .iter()
+        .any(|size| (size.rect.center().y - tag.rect.center().y).abs() < 3.0)
+}
+
 fn running(priority: Priority) -> H {
     let mut r = world(false);
     let stage = |name, state| Stage {
@@ -578,9 +584,8 @@ fn a_high_item_in_flight_has_a_tag_and_a_violet_bar() {
         if priority == Priority::High {
             assert_eq!(tags.len(), 1, "one High tag in In flight");
             assert!(
-                tags[0].rect.left() > title.rect.right()
-                    && (tags[0].rect.center().y - title.rect.center().y).abs() < 3.0,
-                "the tag is right of the title"
+                tags[0].rect.top() >= title.rect.bottom() - 1.0 && on_a_size_row(&h, &tags[0]),
+                "the tag is in the Size row, not on the title line"
             );
             assert_eq!(
                 (bar(SPRING_NIGHT.violet), bar(SPRING_NIGHT.green)),
@@ -642,15 +647,13 @@ fn a_high_item_being_built_in_parts_shows_its_tag_in_flight_and_on_the_building_
         2,
         "a High tag on the flight and one on the Building line"
     );
-    let right_of = |tag: &Text, title: &Text| {
-        tag.rect.left() > title.rect.right() - 1.0
-            && (tag.rect.center().y - title.rect.center().y).abs() < 3.0
-    };
     assert!(
         tags.iter()
-            .any(|t| t.rect.top() >= part.rect.bottom() - 1.0)
-            && tags.iter().any(|t| right_of(t, &full)),
-        "the flight's tag sits in its Size row, the Building line's right of its title"
+            .all(|t| on_a_size_row(&h, t) && t.rect.top() >= part.rect.bottom() - 1.0)
+            && tags
+                .iter()
+                .any(|t| t.rect.top() >= full.rect.bottom() - 1.0),
+        "each tag sits in a Size row, the Building line's under its title"
     );
     let bar = |c| {
         fills(&h, c)

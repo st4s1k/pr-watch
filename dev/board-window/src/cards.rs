@@ -1,14 +1,15 @@
-use crate::parts::{facts, pill_within, record, Fact};
+use crate::parts::{facts, pill, pill_within, record, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
 use crate::Board;
 use eframe::egui::{
-    self, collapsing_header::CollapsingState, vec2, Align, Color32, Frame, Id, Label, Layout,
-    Margin, Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder,
+    self, collapsing_header::CollapsingState, vec2, Align, Color32, Context, CornerRadius, Frame,
+    Id, Label, Layout, Margin, Rect, Response, RichText, Sense, Stroke, Ui, UiBuilder,
 };
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
-use prw_ui::theme::{self, semibold, Tone, BODY};
+use prw_ui::parts::{pill_width, text_width};
+use prw_ui::theme::{self, regular, semibold, Palette, Tone, BODY};
 use std::f32::consts::FRAC_PI_2;
 
 pub const SIDE: i8 = 16;
@@ -16,6 +17,49 @@ pub const TOP: i8 = 8;
 pub(crate) const TITLE_HIGH: f32 = 26.0;
 const GAP: f32 = 4.0;
 const PART_GAP: f32 = 5.0;
+const BOX_GAP: f32 = 6.0;
+const BOX_SIDE: i8 = 6;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BoxStyle {
+    pub edge: Color32,
+    pub band: Color32,
+}
+
+impl BoxStyle {
+    pub fn of(t: &Palette) -> Self {
+        Self {
+            edge: t.raised_edge,
+            band: t.head,
+        }
+    }
+}
+
+pub fn fact_width(ctx: &Context, f: &Fact, spacing: f32) -> f32 {
+    let value = text_width(ctx, &f.value, semibold(BODY));
+    if f.what.is_empty() {
+        value
+    } else {
+        value + spacing + text_width(ctx, &f.what, regular(BODY))
+    }
+}
+
+pub fn fit_facts(widths: &[f32], zero: &[bool], gap: f32, room: f32) -> Vec<usize> {
+    let total = |kept: &[usize]| -> f32 {
+        kept.iter().enumerate().fold(0.0, |acc, (n, &i)| {
+            acc + widths[i] + if n > 0 { gap } else { 0.0 }
+        })
+    };
+    let mut kept: Vec<usize> = (0..widths.len()).collect();
+    if total(&kept) <= room {
+        return kept;
+    }
+    kept.retain(|&i| !zero.get(i).copied().unwrap_or(false));
+    while !kept.is_empty() && total(&kept) > room {
+        kept.pop();
+    }
+    kept
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Level {
@@ -43,6 +87,7 @@ pub struct Head<'a> {
     pub column: Option<Column>,
     pub nested: bool,
     pub pinned: bool,
+    pub boxed: bool,
 }
 
 impl<'a> Head<'a> {
@@ -61,6 +106,7 @@ impl<'a> Head<'a> {
             column: None,
             nested: false,
             pinned: false,
+            boxed: false,
         }
     }
 
@@ -103,6 +149,12 @@ impl<'a> Head<'a> {
     #[must_use]
     pub fn pinned(mut self) -> Self {
         self.pinned = true;
+        self
+    }
+
+    #[must_use]
+    pub fn boxed(mut self) -> Self {
+        self.boxed = true;
         self
     }
 
@@ -201,11 +253,13 @@ pub(crate) fn header(
     if let Some(after) = head.after {
         after(&mut inner);
     }
-    if let Some((words, tone, busy)) = &head.pill {
-        let room = inner.available_width() * 0.6;
-        let res = pill_within(&mut inner, words, *tone, *busy, room, Sense::hover());
-        if !head.pill_tip.is_empty() {
-            res.on_hover_text(&head.pill_tip);
+    if !head.boxed {
+        if let Some((words, tone, busy)) = &head.pill {
+            let room = inner.available_width() * 0.6;
+            let res = pill_within(&mut inner, words, *tone, *busy, room, Sense::hover());
+            if !head.pill_tip.is_empty() {
+                res.on_hover_text(&head.pill_tip);
+            }
         }
     }
     if let Some(priority) = head.priority_pill {
@@ -226,7 +280,28 @@ pub(crate) fn header(
                 .layout(Layout::left_to_right(Align::Center)),
         );
         row.set_clip_rect(facts_rect.intersect(ui.clip_rect()));
-        facts(&mut row, &head.facts);
+        if head.boxed {
+            if let Some((words, tone, busy)) = &head.pill {
+                if pill_width(row.ctx(), words) <= room {
+                    let res = pill(&mut row, words, *tone, *busy);
+                    if !head.pill_tip.is_empty() {
+                        res.on_hover_text(&head.pill_tip);
+                    }
+                }
+            }
+        }
+        let spacing = row.spacing().item_spacing.x;
+        let widths: Vec<f32> = head
+            .facts
+            .iter()
+            .map(|f| fact_width(row.ctx(), f, spacing))
+            .collect();
+        let zero: Vec<bool> = head.facts.iter().map(|f| f.value == "0").collect();
+        let kept: Vec<Fact> = fit_facts(&widths, &zero, 4.0 + spacing, room)
+            .into_iter()
+            .map(|i| head.facts[i].clone())
+            .collect();
+        facts(&mut row, &kept);
     });
     if flip {
         b.fold(head.key);
@@ -325,6 +400,83 @@ pub fn section(
     record(ui, head.key, card.response.rect, card.inner.1);
 }
 
+fn boxed_fold(
+    ui: &mut Ui,
+    b: &mut Board,
+    level: Level,
+    head: &Head,
+    actions: impl FnOnce(&mut Ui, &mut Board),
+    body: impl FnOnce(&mut Ui, &mut Board),
+) -> (Rect, Rect) {
+    let t = theme::tokens(ui.ctx());
+    let style = BoxStyle::of(t);
+    let open_now = !b.folded.contains(head.key);
+    let was_open =
+        CollapsingState::load_with_default_open(ui.ctx(), Id::unique(("fold", head.key)), open_now)
+            .openness(ui.ctx())
+            > 0.0;
+    let band_corner = if was_open {
+        CornerRadius {
+            nw: 3,
+            ne: 3,
+            sw: 0,
+            se: 0,
+        }
+    } else {
+        CornerRadius::same(3)
+    };
+    let mut content = Rect::NOTHING;
+    let outer = Frame::new()
+        .corner_radius(CornerRadius::same(3))
+        .stroke(Stroke::new(1.0, style.edge))
+        .inner_margin(Margin::ZERO)
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            let band = Frame::new()
+                .fill(style.band)
+                .corner_radius(band_corner)
+                .inner_margin(Margin::symmetric(BOX_SIDE, 0))
+                .show(ui, |ui| header(ui, b, level, head, actions));
+            let (_, openness, title, chevron) = band.inner;
+            content = title;
+            if openness > 0.0 {
+                let band_rect = band.response.rect;
+                ui.painter().hline(
+                    band_rect.x_range(),
+                    band_rect.bottom(),
+                    Stroke::new(1.0, t.hair),
+                );
+                let mut state = CollapsingState::load_with_default_open(
+                    ui.ctx(),
+                    Id::unique(("fold", head.key)),
+                    true,
+                );
+                state.show_body_unindented(ui, |ui| {
+                    let before = ui.cursor().top();
+                    let indent = (f32::from(BOX_SIDE) + chevron.width() + GAP)
+                        .to_i8()
+                        .unwrap_or(i8::MAX);
+                    Frame::new()
+                        .inner_margin(Margin {
+                            left: indent,
+                            right: 8,
+                            top: 6,
+                            bottom: 6,
+                        })
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 3.0;
+                            ui.set_width(ui.available_width());
+                            body(ui, b);
+                            let r = ui.min_rect();
+                            content = Rect::from_min_max(egui::pos2(r.left(), before), r.max);
+                        });
+                });
+            }
+        });
+    (outer.response.rect, content)
+}
+
 pub fn part(
     ui: &mut Ui,
     b: &mut Board,
@@ -334,10 +486,19 @@ pub fn part(
     body: impl FnOnce(&mut Ui, &mut Board),
 ) {
     if !first {
-        split(ui);
+        if head.boxed {
+            ui.add_space(BOX_GAP);
+        } else {
+            split(ui);
+        }
     }
     let top_y = ui.cursor().top();
     crate::pin::note_part(ui.ctx(), head);
+    if head.boxed {
+        let (frame, content) = boxed_fold(ui, b, Level::Part, head, actions, body);
+        record(ui, head.key, frame, content);
+        return;
+    }
     let (top, content) = fold(ui, b, Level::Part, head, actions, body);
     let frame = Rect::from_min_max(
         egui::pos2(top.left(), top_y),

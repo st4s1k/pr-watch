@@ -166,6 +166,7 @@ fn a_title_row_is_26_high_and_its_buttons_have_2_pt_of_air_above_and_below() {
 fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
     let h = board(1400.0);
     let (rects, _) = painted(&h);
+    let all = drawn(&h.ctx);
     for key in [
         "RUNNERS",
         "USAGE",
@@ -178,10 +179,15 @@ fn a_section_has_no_frame_no_title_bar_fill_and_no_framed_box_in_its_body() {
     ] {
         let f = card(&h, key).frame;
         let title = Rect::from_min_size(f.min, vec2(f.width(), TITLE));
+        let flight = all
+            .iter()
+            .find(|d| d.key == format!("{key} IN FLIGHT"))
+            .map(|d| d.frame);
         for &(r, filled, outline) in &rects {
             let wide = r.width() >= 0.8 * f.width() && r.width() <= f.width() + 4.0;
+            let is_flight_box = flight.is_some_and(|fl| fl.expand(2.0).contains_rect(r));
             assert!(
-                !(wide && outline > 0.0 && f.expand(2.0).contains_rect(r)),
+                !(wide && outline > 0.0 && f.expand(2.0).contains_rect(r) && !is_flight_box),
                 "{key}: a framed box, {r:?}, in or round it"
             );
             assert!(

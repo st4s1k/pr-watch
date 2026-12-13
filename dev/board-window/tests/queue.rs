@@ -1652,3 +1652,122 @@ fn queue_table_sorts_est_by_number_not_text() {
     assert!(y_of("Mid cost") < y_of("Big cost"));
     assert!(y_of("Big cost") < y_of("Unknown cost"));
 }
+
+#[test]
+fn a_long_note_leaves_title_its_180_px() {
+    let (title, note) = prw_dev::cells::Cells::title_and_note(600.0, 6.0, 400.0);
+    assert!(title >= 180.0, "title {title} must be at least 180 px");
+    assert!(note <= 140.0, "note {note} must be at most 140 px");
+    let (_, short) = prw_dev::cells::Cells::title_and_note(600.0, 6.0, 60.0);
+    assert!(
+        (short - 60.0).abs() < f32::EPSILON,
+        "short note {short} kept"
+    );
+    let (narrow_title, narrow_note) = prw_dev::cells::Cells::title_and_note(220.0, 6.0, 140.0);
+    assert!(
+        narrow_title >= 180.0,
+        "narrow title {narrow_title} keeps 180 px"
+    );
+    assert!(
+        narrow_title + 6.0 + narrow_note <= 220.0 + f32::EPSILON,
+        "fits in room"
+    );
+}
+
+fn painted_text(
+    h: &common::H,
+    words: &str,
+    frame: eframe::egui::Rect,
+) -> (eframe::egui::Rect, bool) {
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|c| match &c.shape {
+            eframe::egui::Shape::Text(t) if t.galley.text() == words => {
+                let rect = t.galley.rect.translate(t.pos.to_vec2());
+                frame
+                    .contains(rect.center())
+                    .then_some((rect, t.galley.elided))
+            }
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("{words} is not painted"))
+}
+
+const LONG_TITLE: &str =
+    "A queue title that goes on and on so that no table column can ever hold the whole of it";
+
+fn noted(rows: Vec<QueueRow>, from: usize) -> common::H {
+    let mut read = saved();
+    common::queue(&mut read, "queue", |q| q.rows = rows);
+    let mut b = Board::new(read);
+    b.pages.insert("FEATURES QUEUE".into(), from);
+    let mut h = common::drawn_from(b, WIDE);
+    tall(&mut h);
+    h
+}
+
+fn waiting(id: &str, title: &str) -> QueueRow {
+    QueueRow {
+        id: id.into(),
+        title: title.into(),
+        size: Some(Size::S),
+        kind: Some(Kind::Feature),
+        ..QueueRow::default()
+    }
+}
+
+#[test]
+fn a_drawn_long_note_is_cut_with_its_whole_text_on_hover() {
+    let note = "needs a picture, start the mockup agent";
+    let row = QueueRow {
+        picture: vec!["gone.png".into()],
+        no_agent: true,
+        ..waiting("noted", LONG_TITLE)
+    };
+    let mut h = noted(vec![row], 0);
+    let frame = common::card(&h, "FEATURES QUEUE").frame;
+    let (title, _) = painted_text(&h, LONG_TITLE, frame);
+    let (drawn, cut) = painted_text(&h, note, frame);
+    assert!(cut, "the note ends in an ellipsis");
+    assert!(drawn.width() <= 140.5, "note {} px", drawn.width());
+    assert!(
+        drawn.left() - title.left() >= 180.0,
+        "title has {} px",
+        drawn.left() - title.left()
+    );
+    let before = h.query_all_by_label(note).count();
+    h.hover_at(drawn.center());
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        h.query_all_by_label(note).count() > before,
+        "the hover shows the whole note"
+    );
+}
+
+#[test]
+fn an_after_note_keeps_its_width_and_its_click_jumps() {
+    let need = "the-item-the-other-one-waits-for";
+    let mut rows = vec![waiting(need, "The needed item")];
+    rows.extend((0..40).map(|n| waiting(&format!("filler-{n}"), &format!("Filler {n}"))));
+    rows.push(QueueRow {
+        after: vec![need.into()],
+        ..waiting("last", "The one that waits")
+    });
+    let mut h = noted(rows, 40);
+    let frame = common::card(&h, "FEATURES QUEUE").frame;
+    let note = format!("after {need}");
+    let (drawn, cut) = painted_text(&h, &note, frame);
+    assert!(!cut && drawn.width() > 140.0, "note {} px", drawn.width());
+    assert!(h.query_by_label("The needed item").is_none());
+    h.hover_at(drawn.center());
+    h.drag_at(drawn.center());
+    h.drop_at(drawn.center());
+    settle(&mut h);
+    settle(&mut h);
+    assert!(
+        h.query_by_label("The needed item").is_some(),
+        "the click jumps to the needed item"
+    );
+}

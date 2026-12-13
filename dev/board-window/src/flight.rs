@@ -1,15 +1,17 @@
 use crate::cards::{part, Head};
 use crate::controls::{web_link, Controls, Kind};
 use crate::flightfacts::{Facts, FlightFacts};
+use crate::lanehead::LaneHead;
 use crate::links::Links;
 use crate::parts::{cut, grid, grid_least, pill, quiet, row};
 use crate::pausewhy;
 use crate::prioritypill::PriorityPill;
-use crate::read::{gate_wait, holds, runner_session, Lane};
+use crate::read::{gate_wait, holds, runner_session, workers, Lane};
 use crate::reader::flight::{By, Flight, InFlight};
 use crate::reader::items::Priority;
 use crate::reader::partsrow::PartsRow;
 use crate::reader::queue::QueueRow;
+use crate::reader::runner::State;
 use crate::reader::sessions::RunnerSession;
 use crate::reader::shipping::StageState;
 use crate::reader::stagelog::Want;
@@ -34,21 +36,53 @@ use jiff::{tz::TimeZone, Timestamp};
 pub struct FlightPart;
 
 impl FlightPart {
+    fn has_more_workers(b: &Board, l: &Lane) -> bool {
+        workers(&b.read, l.key, l.title, l.name)
+            .into_iter()
+            .any(|each| {
+                each.runner.as_ref().is_ok_and(|r| r.running)
+                    || matches!(each.flight, Ok(InFlight::Item(_)))
+            })
+    }
+
+    fn is_building(l: &Lane) -> bool {
+        matches!(l.flight, Ok(InFlight::Item(_)))
+            || l.queue.rows.iter().any(|x| x.building)
+            || l.runner
+                .as_ref()
+                .is_ok_and(|r| matches!(r.state, State::Building | State::Shipping))
+    }
+
     pub fn show(ui: &mut Ui, b: &mut Board, l: &Lane, unit: Option<f64>) {
         let key = format!("{} IN FLIGHT", l.title);
         let owner = l.name.to_lowercase();
         let worker = crate::control::worker::LaneWorker::of_key(l.key);
         let lane = worker.map_or(l.key, |b| b.row.1);
-        let head = worker.map_or("In flight".to_string(), |b| {
-            format!("In flight, worker {}", b.n)
-        });
+        let head = match worker {
+            Some(w) => format!("In flight, worker {}", w.n),
+            None if Self::has_more_workers(b, l) => "In flight, worker 1".to_string(),
+            None => "In flight".to_string(),
+        };
+        let mut part_head = Head::new(&key, &head).boxed();
+        if !Self::is_building(l) {
+            if let Some((words, tone, busy)) = l
+                .wait
+                .as_deref()
+                .and_then(|raw| LaneHead::wait_chip(raw, gate_wait(l)))
+            {
+                part_head = part_head.pill(words, tone, busy);
+            }
+        }
         b.sync_stage(l.key, l.flight.as_ref().ok().and_then(InFlight::item));
         part(
             ui,
             b,
-            true,
-            &Head::new(&key, &head),
+            worker.is_none(),
+            &part_head,
             |ui, b| {
+                if worker.is_some() {
+                    return;
+                }
                 let held = holds(&b.read).lanes.contains_key(lane);
                 if held {
                     Controls::action(
@@ -102,7 +136,7 @@ impl FlightPart {
                     Some(x),
                 ) = (&l.runner, &l.flight, building)
                 {
-                    return Self::building_row(ui, l.key, x, x.priority);
+                    return Self::building_row(ui, l.key, x);
                 }
                 match (&l.runner, &l.flight) {
                     (Err(why), _) | (_, Err(why)) => quiet(ui, why.to_string(), tok.red),
@@ -112,7 +146,7 @@ impl FlightPart {
                             b.press_stage(l.key, name, f);
                         }
                         if let Some(x) = building.filter(|x| Self::shows_building_row(x, &f.item)) {
-                            Self::building_row(ui, l.key, x, x.priority);
+                            Self::building_row(ui, l.key, x);
                         }
                     }
                     (_, Ok(InFlight::Released { version, at })) => {
@@ -177,21 +211,15 @@ impl FlightPart {
         );
     }
 
-    fn building_row(ui: &mut Ui, key: &str, x: &QueueRow, priority: Priority) {
+    fn building_row(ui: &mut Ui, key: &str, x: &QueueRow) {
         let tok = theme::tokens(ui.ctx());
         grid(ui, &format!("{key} building"), 2, |ui| {
             row(ui, "Building", |ui| {
                 let ran = x.ran.map(|ran| format!("for {ran}\u{a0}min"));
                 let gap = ui.spacing().item_spacing.x;
-                let tag = if priority.goes_first() {
-                    Widths::text(ui.ctx(), priority.label(), semibold(SMALL)) + 12.0 + gap
-                } else {
-                    0.0
-                };
-                let room = tag
-                    + ran
-                        .as_ref()
-                        .map_or(0.0, |w| Widths::text(ui.ctx(), w, regular(BODY)) + gap);
+                let room = ran
+                    .as_ref()
+                    .map_or(0.0, |w| Widths::text(ui.ctx(), w, regular(BODY)) + gap);
                 let line = egui::Layout::left_to_right(egui::Align::Center);
                 ui.allocate_ui_with_layout(
                     egui::vec2(
@@ -207,15 +235,13 @@ impl FlightPart {
                             regular(BODY),
                             tok.text,
                         );
-                        if priority.goes_first() {
-                            PriorityPill(priority).show(ui);
-                        }
                     },
                 );
                 if let Some(ran) = ran {
                     ui.label(RichText::new(ran).color(tok.faint));
                 }
             });
+            Self::facts_row(ui, FlightFacts::of(x));
         });
     }
 
@@ -275,6 +301,7 @@ impl FlightPart {
         }
         let tok = theme::tokens(ui.ctx());
         row(ui, "Size", |ui| {
+            PriorityPill(f.priority).show(ui);
             pill(ui, f.size.map_or("–", |s| s.word()), Tone::Muted, false);
             ui.label(RichText::new(f.kind.as_ref().map_or("", |k| k.word())).color(tok.muted));
         });
@@ -377,9 +404,6 @@ impl FlightPart {
         let shipped = FlightFacts::queue_row(l, &f.item);
         ui.horizontal_wrapped(|ui| {
             ui.add(Label::new(RichText::new(&f.item).font(semibold(BODY)).color(tok.text)).wrap());
-            if priority.goes_first() && shipped.is_none() {
-                PriorityPill(priority).show(ui);
-            }
         });
         let labels = Widths::text(ui.ctx(), "This build", regular(BODY));
         let id = format!("{key} item facts");

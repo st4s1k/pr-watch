@@ -980,3 +980,54 @@ fn lane_totals_with_two_sources_show_two_lines_never_one_sum() {
     assert!(lines[1].contains("Claude week"));
     assert!(lines[2].contains("$0.40"));
 }
+
+#[test]
+fn a_tight_header_hides_zeros_then_drops_whole_facts() {
+    let widths = [30.0, 30.0, 30.0, 30.0];
+    let zero = [false, true, false, false];
+    assert_eq!(
+        prw_dev::cards::fit_facts(&widths, &zero, 4.0, 100.0),
+        vec![0, 2, 3]
+    );
+    assert_eq!(
+        prw_dev::cards::fit_facts(&widths, &zero, 4.0, 70.0),
+        vec![0, 2]
+    );
+    assert_eq!(
+        prw_dev::cards::fit_facts(&widths, &zero, 4.0, 200.0),
+        vec![0, 1, 2, 3]
+    );
+}
+
+#[test]
+fn a_narrow_header_draws_whole_facts_and_no_zero() {
+    use eframe::egui::Shape;
+    let mut r = saved();
+    for key in ["queue", "bugs", "testfix", "tools", "refactor"] {
+        r["parked"][key] = serde_json::json!({"rows": []});
+        r["later"][key] = serde_json::json!({"rows": []});
+    }
+    let mut h = common::drawn_from(prw_dev::Board::new(r), 520.0);
+    common::tall(&mut h);
+    let frame = common::card(&h, "BUGS").frame;
+    let head = frame.min.y..=frame.min.y + 26.0;
+    let mut seen = 0;
+    for c in &h.output().shapes {
+        let Shape::Text(t) = &c.shape else { continue };
+        let rect = t.galley.rect.translate(t.pos.to_vec2());
+        if !head.contains(&rect.center().y) || !frame.x_range().contains(rect.center().x) {
+            continue;
+        }
+        let words = t.galley.text();
+        seen += 1;
+        assert_ne!(words, "0", "a 0 is left in a tight header");
+        assert!(!t.galley.elided, "{words} is cut");
+        assert!(
+            c.clip_rect.expand(0.5).x_range().contains(rect.left())
+                && c.clip_rect.expand(0.5).x_range().contains(rect.right()),
+            "{words} at {rect:?} runs past {:?}",
+            c.clip_rect
+        );
+    }
+    assert!(seen > 1, "the header draws its facts");
+}

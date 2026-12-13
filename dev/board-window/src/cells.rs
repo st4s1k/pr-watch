@@ -17,6 +17,8 @@ use eframe::egui::{
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
 pub const TWO_HIGH: f32 = prw_ui::tables::TableParts::TWO_HIGH;
+pub const NOTE_MOST: f32 = 140.0;
+pub const TITLE_LEAST: f32 = 180.0;
 
 pub struct Cells<'a> {
     row: &'a Row,
@@ -98,16 +100,27 @@ impl<'a> Cells<'a> {
         }
     }
 
-    fn note(&self, ui: &mut Ui, t: &Palette) {
-        let r = self.row;
-        let ink = if r.warn {
+    pub fn title_and_note(room: f32, gap: f32, note: f32) -> (f32, f32) {
+        let note = note.min(NOTE_MOST);
+        let title = (room - gap - note).max(TITLE_LEAST.min(room));
+        let note = (room - gap - title).max(0.0);
+        (title, note)
+    }
+
+    fn note_ink(&self, t: &Palette) -> Color32 {
+        let ink = if self.row.warn {
             Tone::Amber.colour(t)
         } else {
             t.faint
         };
+        Self::fade(ink, self.faded)
+    }
+
+    fn note(&self, ui: &mut Ui, t: &Palette) {
+        let r = self.row;
         let words = RichText::new(&r.note)
             .font(regular(SMALL))
-            .color(Self::fade(ink, self.faded));
+            .color(self.note_ink(t));
         if r.after.is_empty() {
             ui.label(words);
         } else if ui
@@ -172,8 +185,28 @@ impl<'a> Cells<'a> {
             return Self::cut_here(ui, words, regular(BODY), ink);
         }
         let gap = 6.0;
-        let room = ui.available_width() - gap - Widths::text(ui.ctx(), &r.note, regular(SMALL));
         let line = Layout::left_to_right(Align::Center);
+        let full = Widths::text(ui.ctx(), &r.note, regular(SMALL));
+        if r.after.is_empty() {
+            let (title, note) = Self::title_and_note(ui.available_width(), gap, full);
+            ui.allocate_ui_with_layout(vec2(title, ui.available_height()), line, |ui| {
+                Self::cut_here(ui, words, regular(BODY), ink);
+            });
+            if note > 0.0 {
+                ui.add_space(gap - ui.spacing().item_spacing.x);
+                ui.allocate_ui_with_layout(vec2(note, ui.available_height()), line, |ui| {
+                    let words = RichText::new(&r.note)
+                        .font(regular(SMALL))
+                        .color(self.note_ink(t));
+                    let res = ui.add(Label::new(words).truncate());
+                    if full > note {
+                        RowMenu::own_tip(&res);
+                    }
+                });
+            }
+            return;
+        }
+        let room = ui.available_width() - gap - full;
         ui.allocate_ui_with_layout(vec2(room.max(20.0), ui.available_height()), line, |ui| {
             Self::cut_here(ui, words, regular(BODY), ink);
         });

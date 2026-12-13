@@ -1260,3 +1260,254 @@ fn agy_flight_and_notes_skip_claude_week_unit_and_open_ended_live() {
         1
     );
 }
+
+mod drawn_workers {
+    use super::common::{self, saved, settle, tall, texts_and_dots, H, WIDE};
+    use eframe::egui::{Rect, Shape};
+    use egui_kittest::kittest::Queryable;
+    use prw_dev::cards::BoxStyle;
+    use prw_dev::reader::flight::{Flight, InFlight};
+    use prw_dev::reader::items::Priority;
+    use prw_dev::reader::runner::State;
+    use prw_dev::Board;
+    use prw_ui::theme::{self, SPRING_NIGHT};
+    use prw_ui::themes::Scheme;
+    use serde_json::json;
+
+    fn sample_flight(title: &str) -> Flight {
+        Flight {
+            item: title.into(),
+            commit: "abc1234".into(),
+            pushed: None,
+            size: None,
+            kind: None,
+            units: None,
+            usual: None,
+            stages: vec![],
+            since: "10:00".into(),
+            by: None,
+            release_eta: String::new(),
+            check_logs: vec![],
+            parts: None,
+            step: None,
+            priority: Priority::High,
+            earlier: String::new(),
+            source: None,
+            estimate: None,
+        }
+    }
+
+    fn two_workers(title: [&str; 2]) -> H {
+        let mut r = saved();
+        r["runners"]["bugs2"] = r["runners"]["bugs"].clone();
+        r["runners"]["bugs2"]["Ok"]["running"] = true.into();
+        for (key, title) in ["bugs", "bugs2"].into_iter().zip(title) {
+            r["flights"][key] = json!(Ok::<_, String>(InFlight::Item(Box::new(sample_flight(
+                title
+            )))));
+        }
+        let mut h = common::drawn_from(Board::new(r), WIDE);
+        tall(&mut h);
+        settle(&mut h);
+        h
+    }
+
+    const CARDS: [&str; 2] = ["BUGS IN FLIGHT", "BUGS 2 IN FLIGHT"];
+
+    #[test]
+    fn a_lane_with_two_workers_has_one_pause_runner() {
+        let h = two_workers(["First", "Second"]);
+        let frames = CARDS.map(|key| common::card(&h, key).frame);
+        let buttons = frames.map(|frame| {
+            ["Pause runner", "Resume runner"]
+                .into_iter()
+                .flat_map(|label| h.query_all_by_label_contains(label))
+                .filter(|n| frame.contains(n.rect().center()))
+                .count()
+        });
+        assert_eq!(buttons, [1, 0], "on worker 1's In flight only");
+    }
+
+    #[test]
+    fn both_workers_priority_pill_is_on_the_size_row() {
+        let titles = ["First", "Second"];
+        let h = two_workers(titles);
+        let texts = texts_and_dots(&h).0;
+        let lefts: Vec<f32> = CARDS
+            .into_iter()
+            .zip(titles)
+            .map(|(key, title)| {
+                let frame = common::card(&h, key).frame;
+                let at = |words: &str| {
+                    texts
+                        .iter()
+                        .filter(|t| t.words == words && frame.contains_rect(t.rect))
+                        .map(|t| t.rect)
+                        .collect::<Vec<_>>()
+                };
+                let (pills, size, title) = (at("High"), at("Size"), at(title));
+                assert_eq!(pills.len(), 1, "one pill in {key}");
+                assert!(
+                    (pills[0].center().y - size[0].center().y).abs() < 3.0,
+                    "{key}: the pill is not on the Size row"
+                );
+                assert!(
+                    (pills[0].center().y - title[0].center().y).abs() > 3.0,
+                    "{key}: the pill is on the title line"
+                );
+                pills[0].left()
+            })
+            .collect();
+        assert!((lefts[0] - lefts[1]).abs() < 0.5, "same x: {lefts:?}");
+    }
+
+    fn box_rects(h: &H, edge: eframe::egui::Color32) -> Vec<Rect> {
+        fn walk(shape: &Shape, edge: eframe::egui::Color32, out: &mut Vec<Rect>) {
+            match shape {
+                Shape::Rect(r) if r.stroke.color == edge && r.stroke.width >= 0.9 => {
+                    out.push(r.rect);
+                }
+                Shape::Vec(all) => all.iter().for_each(|s| walk(s, edge, out)),
+                _ => {}
+            }
+        }
+        let mut out = vec![];
+        for clipped in &h.output().shapes {
+            walk(&clipped.shape, edge, &mut out);
+        }
+        out
+    }
+
+    #[test]
+    fn two_workers_draw_two_non_overlapping_boxes() {
+        let h = two_workers(["First", "Second"]);
+        let [f1, f2] = CARDS.map(|key| common::card(&h, key).frame);
+        assert!(
+            !f1.intersects(f2),
+            "worker boxes overlap: {f1:?} and {f2:?}"
+        );
+        let style = BoxStyle::of(&SPRING_NIGHT);
+        let rects = box_rects(&h, style.edge);
+        let has_box = |frame: Rect| {
+            rects.iter().any(|r| {
+                (r.min.x - frame.min.x).abs() < 2.0
+                    && (r.max.x - frame.max.x).abs() < 2.0
+                    && (r.min.y - frame.min.y).abs() < 2.0
+                    && (r.max.y - frame.max.y).abs() < 2.0
+            })
+        };
+        assert!(has_box(f1), "worker 1 has no 1 px box around {f1:?}");
+        assert!(has_box(f2), "worker 2 has no 1 px box around {f2:?}");
+    }
+
+    #[test]
+    fn worker_one_names_its_number_only_with_multiple_workers() {
+        let h = two_workers(["First", "Second"]);
+        let f1 = common::card(&h, "BUGS IN FLIGHT").frame;
+        let texts = texts_and_dots(&h).0;
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.words == "In flight, worker 1" && f1.contains_rect(t.rect)),
+            "worker 1 header must name worker 1 when lane has 2 workers"
+        );
+
+        let mut single = saved();
+        single["flights"]["bugs"] = json!(Ok::<_, String>(InFlight::Item(Box::new(
+            sample_flight("Alone")
+        ))));
+        let mut h_one = common::drawn_from(Board::new(single), WIDE);
+        tall(&mut h_one);
+        settle(&mut h_one);
+        let f_one = common::card(&h_one, "BUGS IN FLIGHT").frame;
+        let texts_one = texts_and_dots(&h_one).0;
+        assert!(
+            texts_one
+                .iter()
+                .any(|t| t.words == "In flight" && f_one.contains_rect(t.rect)),
+            "single worker header stays In flight"
+        );
+        assert!(
+            texts_one
+                .iter()
+                .all(|t| !(t.words == "In flight, worker 1" && f_one.contains_rect(t.rect))),
+            "single worker header must not say worker 1"
+        );
+    }
+
+    #[test]
+    fn flight_box_edge_holds_contrast_in_every_theme() {
+        for scheme in Scheme::ALL {
+            let style = BoxStyle::of(scheme.palette);
+            let on_bg = theme::contrast(style.edge, scheme.palette.bg);
+            let on_panel = theme::contrast(style.edge, scheme.palette.panel);
+            assert!(
+                on_bg >= 3.0 && on_panel >= 3.0,
+                "{}: box edge contrast bg={on_bg:.2}, panel={on_panel:.2} (< 3.0)",
+                scheme.name
+            );
+        }
+    }
+
+    #[test]
+    fn an_idle_worker_shows_its_wait_chip_and_a_building_worker_shows_none() {
+        let mut r = saved();
+        common::runner(&mut r, "queue", |x| {
+            (x.running, x.state, x.building, x.paused, x.bugs_wait) =
+                (true, State::Waiting, None, None, 0);
+        });
+        common::flight(&mut r, "queue", |f| *f = InFlight::Nothing);
+        r["runners"]["queue2"] = r["runners"]["queue"].clone();
+        r["runners"]["queue2"]["Ok"]["running"] = true.into();
+        r["runners"]["queue2"]["Ok"]["state"] = json!(State::Building);
+        r["flights"]["queue2"] = json!(Ok::<_, String>(InFlight::Item(Box::new(sample_flight(
+            "Busy item"
+        )))));
+        r["holds"]["waiting"] = json!({
+            "app": "waits: 5 bugs queued",
+            "queue2": "waits: 5 bugs queued",
+        });
+        let mut h = common::drawn_from(Board::new(r), WIDE);
+        tall(&mut h);
+        settle(&mut h);
+        let texts = texts_and_dots(&h).0;
+        let f1 = common::card(&h, "FEATURES IN FLIGHT").frame;
+        let f2 = common::card(&h, "FEATURES 2 IN FLIGHT").frame;
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.words == "Waits for 5 App bugs" && f1.contains_rect(t.rect)),
+            "idle worker 1 shows its wait chip"
+        );
+        assert!(
+            texts
+                .iter()
+                .all(|t| !(t.words == "Waits for 5 App bugs" && f2.contains_rect(t.rect))),
+            "building worker 2 shows no wait chip"
+        );
+    }
+
+    #[test]
+    fn an_idle_worker_with_a_stale_gate_wait_and_no_gate_hold_shows_no_chip() {
+        let mut r = saved();
+        common::runner(&mut r, "queue", |x| {
+            (x.running, x.state, x.building, x.paused, x.bugs_wait) =
+                (true, State::Waiting, None, None, 0);
+        });
+        common::flight(&mut r, "queue", |f| *f = InFlight::Nothing);
+        r["holds"]["waiting"] = json!({
+            "app": "paused by the usage gate; looking again about 16:37",
+        });
+        let mut h = common::drawn_from(Board::new(r), WIDE);
+        tall(&mut h);
+        settle(&mut h);
+        let texts = texts_and_dots(&h).0;
+        let f1 = common::card(&h, "FEATURES IN FLIGHT").frame;
+        assert!(
+            texts
+                .iter()
+                .all(|t| !(t.words.contains("Waits for room") && f1.contains_rect(t.rect))),
+            "stale gate wait without a gate hold draws no Waits for room chip"
+        );
+    }
+}

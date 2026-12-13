@@ -1,5 +1,6 @@
 mod busy;
 mod disk;
+mod worktrees;
 mod world;
 
 pub use world::{Real, World};
@@ -25,7 +26,7 @@ const ARGS: &str = "usage: prw-dev run target-sweep stamp <folder> | used <folde
 pub const NO_SWEEP: &str = "cargo-sweep is not installed: prw-dev run setup rust";
 const STAMP: &str = "sweep.timestamp";
 const HOUR: u64 = 3600;
-const IDLE: u64 = 24 * HOUR;
+pub(super) const IDLE: u64 = 24 * HOUR;
 const LOW_GB: f64 = 30.0;
 pub const BUILDS_LOW_GB: f64 = 10.0;
 const GB: u64 = 1_000_000_000;
@@ -340,8 +341,9 @@ impl TargetSweep {
             let _ = fs::write(&want, "");
         }
         let mark_body = if urgent { URGENT_MARK } else { "" };
+        let sessions = DevHome::of(tools).join("sessions");
         let busy = Busy::of(w);
-        if busy.holds(&w.builds_disk()) || busy.builds() {
+        if busy.holds(&w.builds_disk()) || busy.builds() || busy.builds_sessions(&sessions) {
             let line = if !wanted {
                 "builds disk: compact wanted, new builds wait up to an hour"
             } else if Self::within_the_hour(&want, w.now()) {
@@ -484,7 +486,7 @@ impl TargetSweep {
             return vec![];
         };
         let targets = Self::clone_targets(clone);
-        if targets.is_empty() || seen.get_or_insert_with(|| Busy::of(w)).builds() {
+        if targets.is_empty() {
             return vec![];
         }
         let mut found = vec![];
@@ -581,8 +583,7 @@ impl TargetSweep {
         candidates.sort_by_key(|c| c.newest);
         for c in candidates {
             let ok = if c.in_clone {
-                let busy = Busy::of(w);
-                !busy.builds() && !busy.holds(&c.target)
+                !Busy::in_use(w, &c.target)
             } else {
                 !Busy::state_holds(&state, &c.folder) && !Busy::in_use(w, &c.folder)
             };
@@ -590,6 +591,9 @@ impl TargetSweep {
                 said.extend(Self::delete(tools, &c.target, &c.why));
             }
         }
+        said.extend(worktrees::Worktrees::prune_at(
+            w, tools, places, now, &mut seen,
+        ));
         said.join("\n")
     }
 }

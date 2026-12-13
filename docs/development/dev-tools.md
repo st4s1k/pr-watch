@@ -666,7 +666,9 @@ target-sweep` (`board-window/src/cmds/targetsweep/`) deletes them:
   nothing changed for 24 hours. Under 30 GB free disk it skips the wait. Each delete is one queue.log line with the GB.
   It also sweeps the main checkout's `target/`, `dev/ticketboard/crates/ticketboard/target/`,
   `dev/board-window/target/debug`, `dev/board-window/target/tmp`, and any leftover old target folder under the same
-  rules. It keeps `dev/board-window/target/release` and skips the main checkout while cargo or rustc runs.
+  rules. It keeps `dev/board-window/target/release` and skips only a target that a running process works in or names.
+  It also prunes clean detached non-runner worktrees under the work folder that are idle for over 24 hours and have no
+  active state or process.
 A folder that a process works in or names is kept. So is one where the check fails. `net` checks again just before
 each delete, so a build that starts while it deletes keeps its folder. A folder outside the work folder
 and the agent worktrees has no twin on the builds disk, so a test never touches the disk.
@@ -674,8 +676,8 @@ and the agent worktrees has no twin on the builds disk, so a test never touches 
 The builds disk (2026-11-24): every cargo write went through fseventsd. At load 140 to 210 it held 9.1 GB and swap was
 59 of 60 GB. So the runners' cargo runs build on a disk of their own, with its fsevents log off:
 `~/.pr-watch-dev/prw-builds.sparseimage`, capped at 60 GB and mounted at `~/.pr-watch-dev/prw-builds` (`prw-dev run setup builds`, no sudo).
-The runners' check, the tests job, the release and `prw-dev run check` set `CARGO_TARGET_DIR` to
-`<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
+The runners' check, the tests job, the release, `prw-dev run check`, and runner build, fix, check, plan, and review
+agent sessions set `CARGO_TARGET_DIR` to `<disk>/<work folder>/<crate folder>/target` (`board-window/src/buildsdisk.rs`). Boot and the dev board attach the
 disk; while it is not mounted, cargo builds where it did and `prw-dev run health` says so in one line. The sweep covers
 the disk too: a work folder's twin goes with it, and idle builds-disk targets go after 24 idle hours or when main disk
 free space drops under 30 GB. The image does not shrink while mounted; each attach compacts it first, and so does
@@ -689,13 +691,13 @@ holds "No space left on device" or errno=28 is not a failing commit (`board-wind
   disk has 20 GB free. The devboard's check stage says "disk full" and the free space.
 - The release suite does not count that run; the next cut runs it again.
 - `prw-dev run health` warns in one line while the main disk has under 20 GB free.
-- At 20 GB of waste, `target-sweep net` sets `state/builds-compact.want`, so new runner builds and new runner agent
-  sessions wait, an hour at most from when it was set. If main disk free space drops under 25 GB with at least 10 GB of
-  waste, compact runs urgently and bypasses the 1 hour throttle. A disk still held after an hour drops the want, says
-  so in queue.log, and asks again an hour later. A program that runs from the disk itself does not wait. A ship that
-  waits says so in queue.log and again when it goes on, so the watchdog counts none of it as stuck time. Once no process
-  names the disk or works on it, and no cargo or rustc runs, net detaches the disk, compacts it and attaches it again,
-  then clears the want. Without a want, net tries at most once an hour unless urgent. The health line counts from the last
+- At 20 GB of waste, `target-sweep net` sets `state/builds-compact.want`. New runner builds and new runner agent
+  sessions wait then, an hour at most. If main disk free space drops under 25 GB with at least 10 GB of waste, compact
+  runs urgently and bypasses the 1 hour throttle. A disk still held after an hour drops the want, says so in queue.log,
+  and asks again an hour later. A program that runs from the disk itself does not wait. A ship that waits says so in
+  queue.log and again when it goes on, so the watchdog counts none of it as stuck time. Once no process uses the
+  disk and no cargo or runner session builds on it, net detaches and compacts the disk. Then it attaches the disk again
+  and clears the want. Without a want, net tries at most once an hour unless urgent. The health line counts from the last
   compact that worked (`state/builds-compacted.at`). A compact counts as done only when leftover waste is 10 GB or less,
   or under 20 GB with at least half reclaimed. Otherwise two runs recreate a fresh image.
 - A look over 20 GB of waste leaves a line in queue.log: the compact, the hold, or why there was none. A

@@ -346,3 +346,40 @@ fn recreate_detaches_with_force_removes_image_and_rebuilds() {
     assert!(calls.contains("-size 60g "), "{calls}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn session_target_maps_worktrees_and_lane_folders_for_runner_sessions() {
+    let dir = temp("session-target");
+    let disk = BuildsDisk::of(&dir.join("home"));
+    let mount = dir.join("home/.pr-watch-dev/prw-builds");
+    let work = dir.join("work");
+    let clone = dir.join("clone");
+    let tools2_dev = tree(work.join("tools-2")).join("dev");
+    fs::create_dir_all(&clone).unwrap();
+
+    assert_eq!(
+        disk.session_target("build", &tools2_dev, &work, "tools", "tools", true),
+        Some(mount.join("tools-2/target"))
+    );
+    assert_eq!(
+        disk.session_target("build", &clone, &work, "dev", "fix", true),
+        Some(mount.join("dev/target"))
+    );
+    assert_eq!(
+        disk.session_target("fix", &clone, &work, "bugs", "bugfix", true),
+        Some(mount.join("bugfix/target"))
+    );
+    assert_eq!(
+        disk.session_target("doctor", &tools2_dev, &work, "tools", "tools", true),
+        None
+    );
+    assert_eq!(
+        disk.session_target("groom", &clone, &work, "dev", "fix", true),
+        None
+    );
+    assert_eq!(
+        disk.session_target("build", &clone, &work, "dev", "fix", false),
+        None
+    );
+    let _ = fs::remove_dir_all(&dir);
+}

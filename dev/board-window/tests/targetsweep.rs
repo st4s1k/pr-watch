@@ -698,6 +698,62 @@ fn a_cargo_run_that_names_no_path_on_the_disk_holds_the_compact() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_live_runner_session_holds_the_compact_even_between_cargo_calls() {
+    let dir = temp("waste-live-session");
+    let tools = dir.join("clone/dev");
+    let mut w = wasting(&dir, 200.0, 200.0);
+    w.procs = Ok(vec![proc(
+        "42",
+        "/w/prw-dev run live /t/sessions/20261213-120000-build.txt build",
+    )]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 0, "live build session holds compact");
+    assert!(w.want.exists());
+    w.procs = Ok(vec![]);
+    TargetSweep::net_at(&w, &tools, &[dir.join("work")]);
+    assert_eq!(w.compacted.get(), 1);
+
+    let dir2 = temp("waste-live-pid");
+    let tools2 = dir2.join("clone/dev");
+    put(&tools2.join("sessions/20261213-120000-fix.txt.pid"), "55\n");
+    let mut w2 = wasting(&dir2, 200.0, 200.0);
+    w2.procs = Ok(vec![proc("55", "agy -p task")]);
+    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
+    assert_eq!(w2.compacted.get(), 0, "live .pid for fix holds compact");
+    assert!(w2.want.exists());
+    w2.procs = Ok(vec![]);
+    TargetSweep::net_at(&w2, &tools2, &[dir2.join("work")]);
+    assert_eq!(w2.compacted.get(), 1, "stale .pid does not hold compact");
+
+    let dir3 = temp("waste-doctor-pid");
+    let tools3 = dir3.join("clone/dev");
+    put(
+        &tools3.join("sessions/20261213-120000-doctor.txt.pid"),
+        "66\n",
+    );
+    let w3 = Fake {
+        procs: Ok(vec![
+            proc("66", "agy -p doc"),
+            proc(
+                "67",
+                "/w/prw-dev run live /t/sessions/20261213-120000-doctor.txt doctor",
+            ),
+        ]),
+        ..wasting(&dir3, 200.0, 200.0)
+    };
+    TargetSweep::net_at(&w3, &tools3, &[dir3.join("work")]);
+    assert_eq!(
+        w3.compacted.get(),
+        1,
+        "doctor session does not hold compact"
+    );
+
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&dir2);
+    let _ = fs::remove_dir_all(&dir3);
+}
+
 fn aged(path: &Path, hours: u64) {
     fs::File::options()
         .write(true)
@@ -1534,9 +1590,37 @@ fn the_net_keeps_main_checkout_caches_while_cargo_runs() {
         &[dir.join("work")],
     );
     for cache in &caches {
-        assert!(cache.exists(), "running cargo keeps {}", cache.display());
+        assert!(
+            !cache.exists(),
+            "unrelated cargo sweeps {}",
+            cache.display()
+        );
     }
 
+    let caches = main_checkout_caches(&clone);
+    let cmd = format!(
+        "cargo build --target-dir {}",
+        clone.join("target").display()
+    );
+    TargetSweep::net_at(
+        &Fake {
+            procs: Ok(vec![proc("42", &cmd)]),
+            free: 20.0,
+            ..idle(25)
+        },
+        &tools,
+        &[dir.join("work")],
+    );
+    assert!(clone.join("target").exists(), "named target keeps it");
+    for cache in &caches[1..] {
+        assert!(
+            !cache.exists(),
+            "other clone caches still sweep: {}",
+            cache.display()
+        );
+    }
+
+    let caches = main_checkout_caches(&clone);
     let in_target = clone.join("target/debug");
     fs::create_dir_all(&in_target).unwrap();
     TargetSweep::net_at(
@@ -1549,6 +1633,117 @@ fn the_net_keeps_main_checkout_caches_while_cargo_runs() {
         &[dir.join("work")],
     );
     assert!(clone.join("target").exists(), "cwd inside target keeps it");
+    for cache in &caches[1..] {
+        assert!(
+            !cache.exists(),
+            "other clone caches still sweep on cwd: {}",
+            cache.display()
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn git_ok(dir: &Path, args: &[&str]) {
+    let out = Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+fn the_net_prunes_clean_detached_idle_non_runner_worktrees_only() {
+    let dir = temp("prune-worktrees");
+    let clone = dir.join("clone");
+    let tools = clone.join("dev");
+    let work = dir.join("work");
+    fs::create_dir_all(&work).unwrap();
+    put(&clone.join("README.md"), "hi\n");
+    git_ok(&clone, &["init", "-b", "main"]);
+    git_ok(&clone, &["config", "user.name", "test"]);
+    git_ok(&clone, &["config", "user.email", "test@example.invalid"]);
+    git_ok(&clone, &["add", "README.md"]);
+    git_ok(&clone, &["commit", "-m", "init"]);
+
+    for name in [
+        "stale",
+        "dev",
+        "tools-2",
+        "dirty",
+        "unbranched",
+        "young",
+        "busy",
+    ] {
+        let wt = work.join(name);
+        git_ok(
+            &clone,
+            &["worktree", "add", "--detach", &wt.to_string_lossy(), "HEAD"],
+        );
+    }
+    let named = work.join("named");
+    git_ok(
+        &clone,
+        &[
+            "worktree",
+            "add",
+            "-b",
+            "feature-x",
+            &named.to_string_lossy(),
+            "HEAD",
+        ],
+    );
+    put(&work.join("dirty/untracked.txt"), "dirty\n");
+    let unbranched = work.join("unbranched");
+    put(&unbranched.join("extra.txt"), "extra\n");
+    git_ok(&unbranched, &["add", "extra.txt"]);
+    git_ok(&unbranched, &["commit", "-m", "unbranched"]);
+    fs::File::options()
+        .write(true)
+        .open(work.join("young/README.md"))
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(2 * HOUR))
+        .unwrap();
+
+    let busy_cwd = fs::canonicalize(work.join("busy")).unwrap();
+    TargetSweep::net_at(
+        &Fake {
+            cwds: Ok(vec![("77".into(), busy_cwd)]),
+            ..idle(25)
+        },
+        &tools,
+        &[work.clone()],
+    );
+
+    assert!(
+        !work.join("stale").exists(),
+        "stale detached worktree pruned"
+    );
+    for kept in [
+        "dev",
+        "tools-2",
+        "named",
+        "dirty",
+        "unbranched",
+        "young",
+        "busy",
+    ] {
+        assert!(work.join(kept).exists(), "{kept} worktree must stay");
+    }
+    let said = log(&tools);
+    assert!(
+        said.iter().any(|l| l
+            == &format!(
+                "target-sweep: pruned worktree {}",
+                work.join("stale").display()
+            )),
+        "{said:?}"
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

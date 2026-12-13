@@ -702,6 +702,19 @@ impl Sessions for Real {
         run.env("CARGO_INCREMENTAL", "0")
             .env("WHO", &self.ship.lane.who)
             .env("QUEUE_NO_FOLD", "1");
+        let disk = BuildsDisk::here();
+        if disk.mounted() {
+            if let Some(target) = disk.session_target(
+                label,
+                &self.dir,
+                &self.ship.work,
+                &self.ship.lane.dev,
+                &self.ship.lane.fix,
+                !self.pauses.is_empty(),
+            ) {
+                run.env("CARGO_TARGET_DIR", target);
+            }
+        }
         run.env_remove("PR_WATCH_TOOLS")
             .env_remove("HELD")
             .env_remove("PRW_SESSION_LOOP");

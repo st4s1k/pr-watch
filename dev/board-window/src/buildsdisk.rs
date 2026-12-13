@@ -147,6 +147,40 @@ impl BuildsDisk {
         self.mount.join(folder.file_name().unwrap_or_default())
     }
 
+    pub fn uses_session_target(label: &str) -> bool {
+        matches!(label, "build" | "fix" | "check" | "plan" | "review")
+    }
+
+    pub fn session_target(
+        &self,
+        label: &str,
+        dir: &Path,
+        work: &Path,
+        dev: &str,
+        fix: &str,
+        lane_runner: bool,
+    ) -> Option<PathBuf> {
+        if !Self::uses_session_target(label) {
+            return None;
+        }
+        let real = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+        let dir = real(dir);
+        let work = real(work);
+        if let Some(tree) = dir
+            .ancestors()
+            .find(|a| a.parent().is_some_and(|p| p == work))
+        {
+            return Some(self.twin(tree).join("target"));
+        }
+        if lane_runner {
+            let name = if label == "fix" { fix } else { dev };
+            if !name.is_empty() {
+                return Some(self.twin(&work.join(name)).join("target"));
+            }
+        }
+        None
+    }
+
     pub fn root_of(cmd: &Command) -> Option<PathBuf> {
         let here = cmd
             .get_current_dir()

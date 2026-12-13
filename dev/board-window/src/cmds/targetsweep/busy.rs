@@ -1,4 +1,5 @@
 use super::World;
+use crate::buildsdisk::BuildsDisk;
 use crate::reader::procs::Proc;
 use std::collections::HashSet;
 use std::fs;
@@ -6,7 +7,13 @@ use std::path::{Path, PathBuf};
 
 const BUILDERS: [&str; 3] = ["cargo", "cargo-nextest", "rustc"];
 
-pub struct Busy(Option<(Vec<String>, Vec<PathBuf>)>);
+struct Live {
+    pids: HashSet<String>,
+    commands: Vec<String>,
+    cwds: Vec<PathBuf>,
+}
+
+pub struct Busy(Option<Live>);
 
 impl Busy {
     pub fn of(w: &dyn World) -> Busy {
@@ -14,18 +21,23 @@ impl Busy {
             return Busy(None);
         };
         let mine = Self::mine(&table);
-        let commands = table
-            .into_iter()
-            .filter(|p| !mine.contains(&p.pid))
-            .map(|p| p.command)
-            .collect();
-        Busy(Some((
+        let mut pids = HashSet::new();
+        let mut commands = Vec::new();
+        for p in table {
+            if !mine.contains(&p.pid) {
+                pids.insert(p.pid);
+                commands.push(p.command);
+            }
+        }
+        Busy(Some(Live {
+            pids,
             commands,
-            cwds.into_iter()
+            cwds: cwds
+                .into_iter()
                 .filter(|(pid, _)| !mine.contains(pid))
                 .map(|(_, cwd)| cwd)
                 .collect(),
-        )))
+        }))
     }
 
     pub fn in_use(w: &dyn World, folder: &Path) -> bool {
@@ -45,27 +57,70 @@ impl Busy {
     }
 
     pub fn builds(&self) -> bool {
-        let Some((commands, _)) = &self.0 else {
+        let Some(live) = &self.0 else {
             return true;
         };
-        commands
+        live.commands
             .iter()
             .filter_map(|c| Path::new(c.split_whitespace().next()?).file_name())
             .any(|name| BUILDERS.iter().any(|b| name == *b))
     }
 
+    pub fn builds_sessions(&self, sessions: &Path) -> bool {
+        let Some(live) = &self.0 else {
+            return true;
+        };
+        let live_cmd = live.commands.iter().any(|c| {
+            let tokens: Vec<&str> = c.split_whitespace().collect();
+            tokens.windows(2).any(|pair| pair == ["run", "live"])
+                && tokens
+                    .last()
+                    .is_some_and(|label| BuildsDisk::uses_session_target(label))
+        });
+        if live_cmd {
+            return true;
+        }
+        fs::read_dir(sessions)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| {
+                let Ok(name) = entry.file_name().into_string() else {
+                    return false;
+                };
+                if name.starts_with('.') {
+                    return false;
+                }
+                let Some(stem) = name.strip_suffix(".txt.pid") else {
+                    return false;
+                };
+                let Some((_, label)) = stem.rsplit_once('-') else {
+                    return false;
+                };
+                if !BuildsDisk::uses_session_target(label) {
+                    return false;
+                }
+                let Ok(pid) = fs::read_to_string(entry.path()) else {
+                    return false;
+                };
+                let pid = pid.trim();
+                !pid.is_empty() && live.pids.contains(pid)
+            })
+    }
+
     pub fn holds(&self, folder: &Path) -> bool {
-        let (Some((commands, cwds)), Ok(real)) = (&self.0, folder.canonicalize()) else {
+        let (Some(live), Ok(real)) = (&self.0, folder.canonicalize()) else {
             return true;
         };
         if fs::read_dir(&real).is_err() {
             return true;
         }
         let names = [folder.display().to_string(), real.display().to_string()];
-        commands
+        live.commands
             .iter()
             .any(|c| names.iter().any(|n| c.contains(n.as_str())))
-            || cwds
+            || live
+                .cwds
                 .iter()
                 .any(|cwd| cwd.starts_with(&real) || cwd.starts_with(folder))
     }

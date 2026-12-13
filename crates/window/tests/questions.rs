@@ -272,3 +272,22 @@ fn chat_sits_at_the_far_right_when_no_question_row_is_a_note() {
         "without Notes, Chat sits further right: blocks_only={x_blocks_only}, with_note={x_with_note}"
     );
 }
+
+#[test]
+fn card_question_does_not_repeat_matching_round_text() {
+    let mut world: Value = serde_json::from_str(ASKS_WORLD).unwrap();
+    let question_text = "Refund the price, or keep the fee?";
+    world["groups"][0]["rows"][0]["card"]["questions"][0]["text"] = json!(question_text);
+    world["groups"][0]["rows"][0]["card"]["questions"][0]["round"] = json!([
+        {
+            "text": question_text,
+            "recommended": "Keep the fee",
+            "said": ""
+        }
+    ]);
+    let json: &'static str = Box::leak(serde_json::to_string(&world).unwrap().into_boxed_str());
+    let (mut harness, _) = with_tickets(json, "questions-dedup.json");
+    open_api_301(&mut harness);
+    let shown = harness.query_all_by_label(question_text).count();
+    assert_eq!(shown, 1, "identical round text should not repeat");
+}

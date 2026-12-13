@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleaner open ticket trees and questions in My tickets
+
+- **Fixed** Open tickets in My tickets no longer draw full-width horizontal lines across their tree stems, cards, or PR rows.
+- **Fixed** A ticket question with a matching round question now shows its text once instead of repeating it.
+
 ### Fixed slow window frames during appearance updates
 
 - **Fixed** Window frames no longer freeze for up to three seconds while connecting dev panes.

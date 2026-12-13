@@ -104,11 +104,13 @@ impl RowView<'_> {
         } else if hovered {
             ui.painter().rect_filled(rect, theme::NO_GAP, t.hover);
         }
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.hair),
-        );
+        if !self.look.flags.open && self.look.depth <= 1 {
+            ui.painter().hline(
+                rect.x_range(),
+                rect.bottom(),
+                Stroke::new(theme::KIT_STROKE, t.hair),
+            );
+        }
         let caret = rect.left() + theme::PAD + indent;
         let left = caret + theme::CARET + theme::TIGHT_GAP;
         let first = rect.top() + theme::TICKET_ROW / 2.0;
@@ -517,11 +519,6 @@ impl PrRow<'_> {
             Sense::hover(),
         );
         response.widget_info(|| WidgetInfo::labeled(Role::Label, true, self.line.text.as_str()));
-        ui.painter().hline(
-            rect.x_range(),
-            rect.bottom(),
-            Stroke::new(theme::KIT_STROKE, t.hair),
-        );
         let left = rect.left() + theme::PAD + f32::from(self.depth) * theme::TREE_STEP;
         Under::owner(self.line, t).paint(ui, rect, left, rect.center().y, self.key);
         rect

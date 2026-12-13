@@ -112,7 +112,7 @@ impl CardQuestions<'_> {
             DraftFold { draft }.show(ui, folds, asks);
         }
         for one in &q.round {
-            Self::round(ui, one);
+            Self::round(ui, one, &q.text);
         }
         if let Some(line) = &q.answer {
             ui.label(RichText::new(line).color(t.muted));
@@ -132,9 +132,11 @@ impl CardQuestions<'_> {
             .then(|| Pressed::Show(Show::Chat(ChatUse::ticket(key))))
     }
 
-    fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion) {
+    fn round(ui: &mut Ui, one: &crate::tickets::RoundQuestion, lead: &str) {
         let t = theme::tokens(ui.ctx());
-        ui.label(RichText::new(&one.text).color(t.text));
+        if !one.text.is_empty() && one.text.trim() != lead.trim() {
+            ui.label(RichText::new(&one.text).color(t.text));
+        }
         let (words, colour) = if one.said.is_empty() {
             (format!("Recommended: {}", one.recommended), t.muted)
         } else {

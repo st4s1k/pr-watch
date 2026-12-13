@@ -3,8 +3,8 @@ use crate::pane::Pane;
 use crate::state::State;
 use crate::ticketlist::TicketsState;
 use eframe::egui::{
-    Atoms, Color32, Frame, Id, Popup, PopupCloseBehavior, RichText, Role, Sense, Shape, Stroke, Ui,
-    WidgetInfo,
+    Atoms, Color32, Frame, Id, Popup, PopupCloseBehavior, RichText, Role, ScrollArea, Sense, Shape,
+    Stroke, Ui, WidgetInfo,
 };
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Palette, Tone};
@@ -320,24 +320,30 @@ impl StatusButton {
             .show(|ui| {
                 ui.set_max_width(POPUP_WIDTH);
                 ui.spacing_mut().item_spacing.y = theme::TIGHT_GAP;
-                let problems = problems(state);
-                if let Some(draw_dev) = dev_rows.as_mut() {
-                    ui.label(
-                        RichText::new("PR Watch")
-                            .font(theme::semibold(theme::GROUP_TEXT))
-                            .color(t.muted),
-                    );
-                    picked = Self::draw_problems(ui, &problems);
-                    ui.add_space(theme::SECTION_GAP);
-                    ui.label(
-                        RichText::new("Dev tools")
-                            .font(theme::semibold(theme::GROUP_TEXT))
-                            .color(t.muted),
-                    );
-                    draw_dev(ui);
-                } else {
-                    picked = Self::draw_problems(ui, &problems);
-                }
+                let max_height = (ctx.content_rect().height() - 80.0).clamp(160.0, 520.0);
+                ScrollArea::vertical()
+                    .max_height(max_height)
+                    .auto_shrink([true, true])
+                    .show(ui, |ui| {
+                        let problems = problems(state);
+                        if let Some(draw_dev) = dev_rows.as_mut() {
+                            ui.label(
+                                RichText::new("PR Watch")
+                                    .font(theme::semibold(theme::GROUP_TEXT))
+                                    .color(t.muted),
+                            );
+                            picked = Self::draw_problems(ui, &problems);
+                            ui.add_space(theme::SECTION_GAP);
+                            ui.label(
+                                RichText::new("Dev tools")
+                                    .font(theme::semibold(theme::GROUP_TEXT))
+                                    .color(t.muted),
+                            );
+                            draw_dev(ui);
+                        } else {
+                            picked = Self::draw_problems(ui, &problems);
+                        }
+                    });
             });
         picked
     }

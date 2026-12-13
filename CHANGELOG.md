@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Status popup scrolls inside the window
+
+- **Fixed** The Status popup now scrolls inside the window height so long lists never overflow off the bottom.
+- **Fixed** The devboard's Health row now shows at most 5 problem lines inline and adds a `+ N more` summary line.
+
 ### Faster reference repo syncs during check rounds
 
 - **Fixed** Check rounds no longer stall while syncing reference repositories. PR Watch now syncs reference repositories in parallel and skips `git fetch` when the remote branch tip already matches the local copy.

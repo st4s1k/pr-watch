@@ -17,7 +17,7 @@ use crate::Board;
 use crate::Error;
 use eframe::egui::{
     accesskit::Role, text::LayoutJob, Atoms, Frame, Id, Label, Popup, PopupCloseBehavior, RichText,
-    Sense, Stroke, TextFormat, Ui, WidgetInfo,
+    ScrollArea, Sense, Stroke, TextFormat, Ui, WidgetInfo,
 };
 use jiff::{Timestamp, Zoned};
 use prw_ui::icons::Icon;
@@ -26,6 +26,7 @@ use serde_json::Value;
 use std::fmt::Write as _;
 
 const ICON: f32 = 16.0;
+const HEALTH_LINE_CAP: usize = 5;
 
 const WATCHDOG: &str = "The watchdog starts a doctor, a session that fixes things, when a lane stops on its own, a release fails or something is stuck: at most 3 per lane in 12 h.";
 
@@ -41,6 +42,7 @@ pub struct Check {
     pub state: String,
     pub more: String,
     pub lines: Vec<String>,
+    pub extra_lines: usize,
     pub things: usize,
     pub note: String,
     pub help: &'static str,
@@ -72,6 +74,7 @@ fn reading() -> Vec<Check> {
         state: "Reading".into(),
         more: String::new(),
         lines: vec![],
+        extra_lines: 0,
         things: 0,
         note: String::new(),
         help,
@@ -93,6 +96,7 @@ fn stuck_check(r: &Value) -> Check {
         state: "None".into(),
         more: String::new(),
         lines: vec![],
+        extra_lines: 0,
         things: 0,
         note: String::new(),
         help: "",
@@ -155,6 +159,7 @@ fn watchdog_check(r: &Value) -> Check {
         state,
         more,
         lines: vec![],
+        extra_lines: 0,
         things: usize::from(alarm),
         note: String::new(),
         help: WATCHDOG,
@@ -177,6 +182,7 @@ fn read_check(b: &Board) -> Check {
             .unwrap_or_default(),
         things: problems.len(),
         lines: problems,
+        extra_lines: 0,
         note: String::new(),
         help: "",
     }
@@ -207,6 +213,7 @@ pub fn source_check(s: &Settings) -> Check {
         },
         more: String::new(),
         lines,
+        extra_lines: 0,
         things: 0,
         note: String::new(),
         help: SOURCE,
@@ -256,6 +263,7 @@ pub fn health_check(r: &Value, now: &Zoned) -> Check {
         state: String::new(),
         more: String::new(),
         lines: vec![],
+        extra_lines: 0,
         things: 0,
         note: String::new(),
         help: HEALTH,
@@ -276,7 +284,12 @@ pub fn health_check(r: &Value, now: &Zoned) -> Check {
             check.state = plural(found.len(), "problem", "problems");
             check.more = health_more(&red, found.len());
             check.things = found.len();
-            check.lines = found.iter().map(|f| health_line(f, now)).collect();
+            check.lines = found
+                .iter()
+                .take(HEALTH_LINE_CAP)
+                .map(|f| health_line(f, now))
+                .collect();
+            check.extra_lines = found.len().saturating_sub(HEALTH_LINE_CAP);
         }
     }
     check
@@ -289,6 +302,7 @@ fn builds(lock: &Result<BuildLock, Error>, now: &Zoned) -> Check {
         state: String::new(),
         more: String::new(),
         lines: vec![],
+        extra_lines: 0,
         things: 0,
         note: String::new(),
         help: BUILDS,
@@ -406,7 +420,13 @@ pub fn show(ui: &mut Ui, b: &Board) {
         .show(|ui| {
             ui.set_max_width(480.0);
             ui.spacing_mut().item_spacing.y = 2.0;
-            draw_rows(ui, b);
+            let max_height = (ctx.content_rect().height() - 80.0).clamp(160.0, 520.0);
+            ScrollArea::vertical()
+                .max_height(max_height)
+                .auto_shrink([true, true])
+                .show(ui, |ui| {
+                    draw_rows(ui, b);
+                });
         });
 }
 
@@ -458,6 +478,12 @@ fn row(ui: &mut Ui, c: &Check, name_w: f32) {
             }
             for line in &c.lines {
                 ui.add(Label::new(RichText::new(line).color(t.text)).wrap());
+            }
+            if c.extra_lines > 0 {
+                ui.add(
+                    Label::new(RichText::new(format!("+ {} more", c.extra_lines)).color(t.muted))
+                        .wrap(),
+                );
             }
         });
     });

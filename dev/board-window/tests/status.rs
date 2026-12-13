@@ -505,3 +505,54 @@ fn source_row_names_the_active_source_and_matches_picker_notes() {
         .is_some());
     h.get_by_label_contains("Antigravity Gemini subscription \u{b7} in use");
 }
+
+#[test]
+fn health_popup_with_many_problems_stays_within_viewport_and_caps_lines() {
+    let mut r = saved();
+    let problems: Vec<Value> = (1..=18)
+        .map(|i| {
+            json!({
+                "key": format!("k{i}"),
+                "source": "Dev",
+                "what": format!("Health problem {i}"),
+                "since": "2026-12-03T14:00:00.000Z",
+                "clears": false,
+                "who": "you"
+            })
+        })
+        .collect();
+    r["health"] = json!({"Ok": problems});
+    let mut h = drawn(r, WIDE);
+    open_status(&mut h);
+    h.get_by_label_contains("18 problems");
+    for i in 1..=5 {
+        h.get_by_label_contains(&format!("Health problem {i}"));
+    }
+    assert_eq!(
+        h.query_all_by_label_contains("Health problem 6").count(),
+        0,
+        "lines past the cap should not be shown inline"
+    );
+    h.get_by_label_contains("+ 13 more");
+    let viewport = h.ctx.content_rect();
+    let more_rect = h.get_by_label_contains("+ 13 more").rect();
+    assert!(
+        more_rect.max.y <= viewport.max.y,
+        "popup overflowed viewport: {} > {}",
+        more_rect.max.y,
+        viewport.max.y
+    );
+    let source_rects: Vec<Rect> = h
+        .query_all_by_label("Source")
+        .map(|node| node.rect())
+        .collect();
+    assert!(!source_rects.is_empty(), "Source row missing");
+    for rect in source_rects {
+        assert!(
+            rect.max.y <= viewport.max.y,
+            "Source row overflowed viewport: {} > {}",
+            rect.max.y,
+            viewport.max.y
+        );
+    }
+}

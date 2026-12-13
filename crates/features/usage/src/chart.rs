@@ -165,6 +165,12 @@ struct Drawn<'a> {
     catch: Value,
 }
 
+#[derive(Clone, Copy)]
+struct Window {
+    low: f64,
+    high: f64,
+}
+
 #[derive(Clone, Copy, PartialEq)]
 enum Pick {
     Week,
@@ -172,8 +178,8 @@ enum Pick {
 }
 
 impl Drawn<'_> {
-    fn view(&self, pick: Pick, window: (f64, f64), xticks: &[Value], texts: &[String]) -> Value {
-        let (low, high) = window;
+    fn view(&self, pick: Pick, window: Window, xticks: &[Value], texts: &[String]) -> Value {
+        let Window { low, high } = window;
         let week = self.week;
         let budget = scaled(&Week::curve(|x| week.line(x)), low, high);
         let used = scaled(&self.series, low, high);
@@ -307,10 +313,17 @@ impl Facts<'_> {
         };
         let offset = clock::local_offset(now);
         let midnight = (now + offset).div_euclid(DAY) * DAY - offset;
-        let window = (week.x(midnight).max(0.0), week.x(midnight + DAY).min(100.0));
+        let today = Window {
+            low: week.x(midnight).max(0.0),
+            high: week.x(midnight + DAY).min(100.0),
+        };
+        let whole = Window {
+            low: 0.0,
+            high: 100.0,
+        };
         Some(json!({
-            "week": drawn.view(Pick::Week, (0.0, 100.0), &week.days(), &week_texts),
-            "day": drawn.view(Pick::Day, window, &hours_of_day(), &day_texts),
+            "week": drawn.view(Pick::Week, whole, &week.days(), &week_texts),
+            "day": drawn.view(Pick::Day, today, &hours_of_day(), &day_texts),
         }))
     }
 }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Simpler types in the usage code
+- **Changed** Nothing changes for you. The usage chart and the usage cache now use two named
+  types, which clears 2 findings of the code shape check.
+
 ### Updated drifted docs and ticket-workflow skill
 
 - **Changed** Nothing changes in the app, only the docs and `prw-ticket-workflow`.

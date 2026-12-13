@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{LazyLock, Mutex};
 use std::time::SystemTime;
 
 use chrono::DateTime;
@@ -38,8 +38,12 @@ const AGY_MODELS: [(&str, &str); 10] = [
 ];
 
 type Mark = (u64, SystemTime);
-type Kept = HashMap<(u8, PathBuf), (Mark, Vec<Reply>)>;
-static READ: Mutex<Option<Kept>> = Mutex::new(None);
+struct Kept {
+    mark: Mark,
+    replies: Vec<Reply>,
+}
+
+static READ: LazyLock<Mutex<HashMap<(u8, PathBuf), Kept>>> = LazyLock::new(Mutex::default);
 
 pub fn claude_dir() -> Option<PathBuf> {
     Cli::claude_dir()
@@ -114,20 +118,25 @@ pub fn replies_for(cli: Cli, path: &Path) -> Vec<Reply> {
         return Vec::new();
     };
     let key = (u8::from(cli == Cli::Agy), path.to_path_buf());
-    let mut kept = READ
+    let mut cache = READ
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let cache = kept.get_or_insert_with(HashMap::new);
-    if let Some((was, found)) = cache.get(&key) {
-        if *was == now {
-            return found.clone();
+    if let Some(kept) = cache.get(&key) {
+        if kept.mark == now {
+            return kept.replies.clone();
         }
     }
     let found = match cli {
         Cli::Claude => read(path),
         Cli::Agy => read_agy(path),
     };
-    cache.insert(key, (now, found.clone()));
+    cache.insert(
+        key,
+        Kept {
+            mark: now,
+            replies: found.clone(),
+        },
+    );
     found
 }
 

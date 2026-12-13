@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Fixed slow window frames during appearance updates
+
+- **Fixed** Window frames no longer freeze for up to three seconds while connecting dev panes.
+  Dev panes now connect in the background and record their own frame time.
+
 ### Updated drifted docs for the top bar, references and releases
 
 - **Fixed** Nothing changes for you, only the docs. Updated the header, checking, repos and rules, and development pages

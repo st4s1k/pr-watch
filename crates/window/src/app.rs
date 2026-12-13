@@ -216,19 +216,21 @@ impl App {
         }
         self.timed("poll_shell", |app| app.poll_shell(ui.ctx()));
         #[cfg(feature = "dev")]
-        {
-            self.state.dev_panes.tick(ui.ctx());
-            if self.state.dev_panes.wants_quit() {
-                if let Some(shell) = &mut self.shell {
+        self.timed("dev_panes", |app| {
+            app.state.dev_panes.tick(ui.ctx());
+            if app.state.dev_panes.wants_quit() {
+                if let Some(shell) = &mut app.shell {
                     shell.leave_alone();
                 }
-                self.presence.quit(ui.ctx());
+                app.presence.quit(ui.ctx());
             }
-        }
+        });
         if let Some(reason) = quit_knocked {
-            self.quit_reason = Some(reason);
-            let now = ui.ctx().input(|i| i.time);
-            self.menu_chose(Choice::Quit, ui.ctx(), now);
+            self.timed("quit", |app| {
+                app.quit_reason = Some(reason);
+                let now = ui.ctx().input(|i| i.time);
+                app.menu_chose(Choice::Quit, ui.ctx(), now);
+            });
         }
         if self.presence.is_hidden() {
             self.timed("close_windows", Self::close_windows);

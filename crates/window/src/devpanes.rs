@@ -8,6 +8,7 @@ use prw_dev::tray::menu::{Press as DevPress, Shown as DevShown};
 use prw_dev::Board;
 use prw_ui::theme;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const REVIVE_EVERY: f64 = 60.0;
@@ -21,6 +22,8 @@ enum Live {
 
 pub struct DevPanes {
     board: Option<Board>,
+    connecting: Option<Receiver<Board>>,
+    tools: Option<PathBuf>,
     live: Live,
     last_revive: Option<f64>,
     settle_busy_at: Option<SystemTime>,
@@ -37,6 +40,8 @@ impl DevPanes {
     pub fn new() -> Self {
         DevPanes {
             board: None,
+            connecting: None,
+            tools: None,
             live: Live::Off,
             last_revive: None,
             settle_busy_at: None,
@@ -52,6 +57,7 @@ impl DevPanes {
 
     pub fn set_board(&mut self, board: Board) {
         self.board = Some(board);
+        self.connecting = None;
         self.live = Live::Off;
     }
 
@@ -163,21 +169,40 @@ impl DevPanes {
     }
 
     pub fn tick(&mut self, ctx: &egui::Context) {
-        if self.live != Live::Off {
-            if let Some(tools) = Self::tools_dir() {
-                if self.live == Live::Ready {
-                    self.live = Live::Connected;
-                    if self.board.is_none() {
-                        self.board = Some(Board::connect_live(&tools, ctx));
-                    }
-                    let boot_tools = tools.clone();
-                    std::thread::spawn(move || {
-                        let _ = prw_dev::control::World::main(&boot_tools, &["boot".into()], false);
-                    });
+        if let Some(rx) = self.connecting.take() {
+            match rx.try_recv() {
+                Ok(board) => {
+                    self.board = Some(board);
+                    ctx.request_repaint();
                 }
+                Err(TryRecvError::Empty) => self.connecting = Some(rx),
+                Err(TryRecvError::Disconnected) => {}
+            }
+        }
+        if self.live == Live::Ready {
+            self.live = Live::Connected;
+            self.tools = Self::tools_dir();
+            if let Some(tools) = self.tools.clone() {
+                if self.board.is_none() && self.connecting.is_none() {
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let bg_tools = tools.clone();
+                    let bg_ctx = ctx.clone();
+                    std::thread::spawn(move || {
+                        let _ = tx.send(Board::connect_live(&bg_tools, &bg_ctx));
+                    });
+                    self.connecting = Some(rx);
+                }
+                std::thread::spawn(move || {
+                    let _ = prw_dev::control::World::main(&tools, &["boot".into()], false);
+                });
+            }
+        }
+        if self.live != Live::Off {
+            if let Some(tools) = &self.tools {
                 let now = ctx.input(|i| i.time);
                 if self.last_revive.is_none_or(|at| now - at >= REVIVE_EVERY) {
                     self.last_revive = Some(now);
+                    let tools = tools.clone();
                     std::thread::spawn(move || {
                         let _ = prw_dev::control::World::press(
                             &tools,
@@ -186,8 +211,6 @@ impl DevPanes {
                         );
                     });
                 }
-            } else if self.live == Live::Ready {
-                self.live = Live::Connected;
             }
         }
         if let Some(board) = &mut self.board {

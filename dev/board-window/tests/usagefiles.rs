@@ -388,3 +388,26 @@ fn a_file_with_no_mode_reads_as_before() {
         assert_eq!(read(&t).gate.mode, mode, "{text}");
     }
 }
+
+#[test]
+fn usage_unread_for_hides_off_source_errors() {
+    use prw_dev::reader::sources::{Pool, Step, Way};
+    use prw_dev::session::masters::Masters;
+
+    let u = Usage {
+        line: Err("claude line unread".into()),
+        series: Err("claude series unread".into()),
+        credit: Err("credit unread".into()),
+        gate: prw_dev::reader::gaterule::Gate {
+            bad: [("mode".into(), "gate bad".into())].into_iter().collect(),
+            ..Default::default()
+        },
+        ..Usage::default()
+    };
+    assert_eq!(u.unread_for(Masters::NONE), Vec::<String>::new());
+    let agy_only = Masters::NONE.with(Step::Agy(Pool::Gemini, Way::Subscription), true);
+    assert_eq!(u.unread_for(agy_only), vec!["Usage: gate bad"]);
+    let api_only = Masters::NONE.with(Step::Api, true);
+    assert_eq!(u.unread_for(api_only), vec!["Usage: credit unread"]);
+    assert_eq!(u.unread().len(), 4);
+}

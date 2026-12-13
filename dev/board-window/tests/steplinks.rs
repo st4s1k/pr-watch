@@ -55,6 +55,8 @@ fn in_check() -> Flight {
         step: None,
         priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
+        source: None,
+        estimate: None,
     }
 }
 

@@ -289,6 +289,8 @@ mod drawn_counts {
             step: None,
             priority: Priority::Urgent,
             earlier: String::new(),
+            source: None,
+            estimate: None,
         }
     }
 

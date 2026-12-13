@@ -144,6 +144,7 @@ pub struct Built {
     pub source: Step,
     pub usd: Option<f64>,
     pub quota_pct: Option<f64>,
+    pub live: PathBuf,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -1128,6 +1129,12 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
     }
     let built = |name: &String, e: &Entry| {
         let source = infer_source(name, &answers.join(name), &e.ready, &e.source, &e.model);
+        let live_path = beside(&answers.join(name), ".live");
+        let live = if source.cli() == prw_core::cli::Cli::Agy && live_path.is_file() {
+            live_path
+        } else {
+            PathBuf::new()
+        };
         Some(Built {
             units: e.units?,
             size: e.size.clone(),
@@ -1141,6 +1148,7 @@ pub fn read_at(kept: &mut Kept, tools: &Path, claude: &Path, now: Timestamp) -> 
             source,
             usd: e.usd,
             quota_pct: e.quota_pct,
+            live,
         })
     };
     names

@@ -235,7 +235,7 @@ impl Board {
         if let Some(args) = steps.first() {
             let read = Arc::make_mut(&mut self.read);
             if let Some(old) = Press::apply(read, args) {
-                if old["usage"] != read["usage"] {
+                if old["usage"] != read["usage"] || old["settings"] != read["settings"] {
                     chart::Chart::fill(read);
                 }
                 self.undo.insert(what.to_string(), old);
@@ -289,8 +289,15 @@ impl Board {
         match reading {
             Ok(mut read) => {
                 let usage_before = read.get("usage").cloned();
+                let settings_before = read.get("settings").cloned();
                 self.holds.over(&mut read);
-                if read["usage"]["chart"].is_null() || read.get("usage") != usage_before.as_ref() {
+                if read["usage"]["chart"].is_null()
+                    || read.get("usage") != usage_before.as_ref()
+                    || read.get("settings") != settings_before.as_ref()
+                    || read.get("settings") != self.read.get("settings")
+                    || (read["pace"].is_null()
+                        && crate::usage::UsageCard::active_pool(&read::settings(&read)).is_some())
+                {
                     chart::Chart::fill(&mut read);
                 }
                 if self.tools.is_some() {
@@ -569,13 +576,16 @@ impl Board {
         }
         match name {
             StageName::Plan | StageName::Build => {
-                let over = f
-                    .stages
-                    .iter()
-                    .find(|s| s.name == name && !s.session.is_empty());
+                let over = f.stages.iter().find(|s| {
+                    s.name == name
+                        && (!s.session.is_empty() || (s.agy && !s.live.as_os_str().is_empty()))
+                });
                 let label = name.word().to_lowercase();
                 match (over, read::runner_session(&self.read, at)) {
-                    (Some(s), _) => self.open_session(at, Target::of_ended(&s.session, &label)),
+                    (Some(s), _) => self.open_session(
+                        at,
+                        Target::of_ended(&s.session, &label, s.agy, s.live.clone()),
+                    ),
                     (None, Some(s)) => self.open_session(at, Target::of_runner(&s)),
                     (None, None) => {}
                 }

@@ -82,6 +82,8 @@ fn world_with(md: &str, in_flight: bool) -> (Value, String) {
                 step: None,
                 priority: prw_dev::reader::items::Priority::Medium,
                 earlier: String::new(),
+                source: None,
+                estimate: None,
             }));
         });
     }

@@ -103,6 +103,11 @@ fn notes(b: &Board) -> Vec<Note> {
         let Ok(InFlight::Item(f)) = &l.flight else {
             continue;
         };
+        if f.source
+            .is_some_and(|s| s != crate::reader::sources::Step::Subscription)
+        {
+            continue;
+        }
         let (Some(units), Some(usual)) = (f.units, f.usual) else {
             continue;
         };

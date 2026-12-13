@@ -203,7 +203,9 @@ impl DevChat {
                 .mode()
                 .map(|mode| topics::mode_line(&mode, &topics)),
         );
-        lines.extend(Self::usage_room_line(home, Timestamp::now()));
+        if cli == Cli::Claude {
+            lines.extend(Self::usage_room_line(home, Timestamp::now()));
+        }
         lines.join("\n")
     }
 }

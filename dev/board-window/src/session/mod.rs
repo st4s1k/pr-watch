@@ -175,8 +175,8 @@ impl<'a> Session<'a> {
             }
             parts.join(" · ")
         };
-        let review = (label == "build" && Self::reviewed(&opts.size, opts.multi_part))
-            .then(|| self.config.settings("review", &opts.size));
+        let has_review = label == "build" && Self::reviewed(&opts.size, opts.multi_part);
+        let base_review = has_review.then(|| self.config.settings("review", &opts.size));
         let listed = self.sessions.agy_catalog();
         let base_set = s.clone();
         let costs = if opts.plans.is_empty() && opts.before.is_empty() {
@@ -242,6 +242,16 @@ impl<'a> Session<'a> {
             .iter()
             .filter_map(|step| Some((*step, self.sources.settings_of(step, stage, &opts.size)?)))
             .collect();
+        let rev_cells: Vec<(Step, Settings)> = if has_review {
+            order
+                .iter()
+                .filter_map(|step| {
+                    Some((*step, self.sources.settings_of(step, "review", &opts.size)?))
+                })
+                .collect()
+        } else {
+            vec![]
+        };
         let mut src = ChainSources {
             order: &order,
             cat: &listed,
@@ -427,6 +437,15 @@ impl<'a> Session<'a> {
                 ),
             );
             self.config.started(&answer);
+            let rev_src = ChainSources {
+                order: &order,
+                cat: &listed,
+                cells: &rev_cells,
+                keys: src.keys,
+            };
+            let step_review = base_review
+                .as_ref()
+                .map(|base| Chain::step_level(&step, base, "review", &rev_src));
             self.state.write(
                 &format!("{answer}.source"),
                 &SourceFile::of(
@@ -434,7 +453,7 @@ impl<'a> Session<'a> {
                     &step_s,
                     &agy_model,
                     out_till,
-                    review.as_ref(),
+                    step_review.as_ref(),
                     &listed,
                 ),
             );

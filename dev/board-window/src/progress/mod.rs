@@ -55,8 +55,13 @@ impl Progress {
             if let Err(why) = slow::ran(&Calls::of(&tools).fetch, &tools, slow::FETCH_LIMIT) {
                 eprintln!("git fetch failed: {why}");
             }
-            let figures = World::real(&tools).figures_text(at.zoned.timestamp().as_millisecond());
-            slow::keep(&tools, ".progress-usage", &figures);
+            if crate::session::masters::Masters::of(&state)
+                .is_on(crate::reader::sources::Step::Subscription)
+            {
+                let figures =
+                    World::real(&tools).figures_text(at.zoned.timestamp().as_millisecond());
+                slow::keep(&tools, ".progress-usage", &figures);
+            }
         }
         let seen = Progress::of(&tools, &opts, at);
         for why in &seen.more.bad {
@@ -84,8 +89,10 @@ impl Progress {
         at.tests_job = opts.tests_job.clone().unwrap_or(at.tests_job);
         at.latest = Some(crate::reader::testsjob::newest_release(&tools.join("..")));
         let mut kept = Kept::default();
+        let tz = at.zoned.time_zone().clone();
         let mut board = json!({});
         at.overlay(&mut kept, &mut board);
+        crate::paceview::PaceView::fill(&mut board, &tz);
         let seen =
             std::fs::read_to_string(DevHome::of(tools).join("state").join(".progress-seen")).ok();
         let look = Look::of(
@@ -124,7 +131,9 @@ impl Progress {
     }
 
     fn text(&self) -> Vec<String> {
-        let usage = read::usage(&self.board);
+        let claude = read::usage(&self.board);
+        let pace = crate::paceview::PaceView::of(&self.board);
+        let step = crate::sources::Sources::in_use(&read::settings(&self.board));
         let needs = match &read::waiting(&self.board).needs {
             Ok(needs) => Lines::asked(needs),
             Err(why) => vec![format!("  unknown needs: {why}")],
@@ -137,7 +146,7 @@ impl Progress {
             Lines::released(&self.more.released, &self.look.said(&self.at.zoned)),
             Lines::section("Running now", RunningNow::lines(&self.board, &self.more)),
             Lines::section("Needs your answer", needs),
-            Lines::section("Usage", UsageWords::lines(&usage)),
+            Lines::section("Usage", UsageWords::lines_for(step, &pace, &claude)),
         ])
     }
 

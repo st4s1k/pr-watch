@@ -443,7 +443,9 @@ fn empty_source_shows_zeros_dashes_empty_chart_and_note() {
         "$1",
         "$10",
         "$100",
-        "0 %",
+        "over",
+        "under",
+        "median –",
         "No item shipped on Claude API credit in 14 days.",
     ] {
         assert!(said(&h, want), "missing {want}: {:?}", painted_words(&h));

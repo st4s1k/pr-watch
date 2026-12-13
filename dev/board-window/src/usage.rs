@@ -12,6 +12,7 @@ use crate::reader::sources::{Pool, Step, Way};
 use crate::reader::usage::Usage;
 use crate::reader::when::When;
 use crate::run::cmd;
+use crate::session::masters::Masters;
 use crate::sources::Sources;
 use crate::weekchart::WeekChart;
 use crate::Board;
@@ -48,37 +49,92 @@ impl UsageCard {
         }
     }
 
-    pub fn head_facts(u: &Usage, pool: Option<Pool>, q: Option<&Quota>) -> Vec<crate::parts::Fact> {
-        let Some(pool) = pool else {
-            return Self::plan_fact(u);
-        };
-        let mut all = vec![crate::parts::fact(
-            Self::pool_name(pool),
-            "in use",
-            Tone::Plain,
-        )];
-        if let Some(hm) = q
-            .filter(|q| q.error.is_none() && q.at > 0)
-            .and_then(|q| Timestamp::from_second(q.at).ok())
-            .map(|t| t.to_zoned(TimeZone::system()).strftime("%H:%M").to_string())
-        {
-            all.push(crate::parts::fact(hm, "read", Tone::Plain));
+    pub fn head_facts(u: &Usage, step: Step, q: Option<&Quota>) -> Vec<crate::parts::Fact> {
+        match step {
+            Step::Subscription => Self::plan_fact(u),
+            Step::Agy(pool, Way::Subscription) => {
+                let mut all = vec![crate::parts::fact(
+                    Self::pool_name(pool),
+                    "in use",
+                    Tone::Plain,
+                )];
+                if let Some(hm) = q
+                    .filter(|q| q.error.is_none() && q.at > 0)
+                    .and_then(|q| Timestamp::from_second(q.at).ok())
+                    .map(|t| t.to_zoned(TimeZone::system()).strftime("%H:%M").to_string())
+                {
+                    all.push(crate::parts::fact(hm, "read", Tone::Plain));
+                }
+                all
+            }
+            s if s.is_api() => vec![crate::parts::fact(s.short_name(), "in use", Tone::Plain)],
+            _ => Self::plan_fact(u),
         }
-        all
+    }
+
+    pub fn api_figures(ui: &mut Ui, step: Step, claude: &Usage) {
+        let t = theme::tokens(ui.ctx());
+        if step == Step::Api {
+            match &claude.credit {
+                Ok(Some(c)) => prw_ui::usage::figures(
+                    ui,
+                    &[
+                        Figure {
+                            name: "This week".into(),
+                            value: money(c.week),
+                            tone: Tone::Plain,
+                            pills: vec![],
+                            note: "Claude API credit".into(),
+                        },
+                        Figure {
+                            name: "Since on".into(),
+                            value: money(c.spent),
+                            tone: Tone::Plain,
+                            pills: vec![],
+                            note: "total spent".into(),
+                        },
+                    ],
+                ),
+                Ok(None) => prw_ui::usage::figures(
+                    ui,
+                    &[Figure {
+                        name: "Claude API credit".into(),
+                        value: "$0".into(),
+                        tone: Tone::Plain,
+                        pills: vec![],
+                        note: "nothing spent yet".into(),
+                    }],
+                ),
+                Err(why) => {
+                    ui.label(RichText::new(why).color(t.red));
+                }
+            }
+        } else {
+            prw_ui::usage::figures(
+                ui,
+                &[Figure {
+                    name: step.short_name().into(),
+                    value: "API".into(),
+                    tone: Tone::Plain,
+                    pills: vec![],
+                    note: "not paced by a weekly limit".into(),
+                }],
+            );
+        }
     }
 
     pub fn usage(ui: &mut Ui, b: &mut Board) {
         let s = crate::read::settings(&b.read);
         let u = usage_of(&b.read);
         let q = quota_of(&b.read);
-        let pool = Self::active_pool(&s);
+        let step = Sources::in_use(&s);
         crate::cards::section(
             ui,
             b,
             true,
             &crate::cards::Head::new("USAGE", "Usage").facts(Self::head_facts(
                 &u,
-                pool,
+                step,
                 q.as_ref(),
             )),
             |_, _| {},
@@ -92,7 +148,24 @@ impl UsageCard {
         let u = PaceView::of(&b.read);
         let s = crate::read::settings(&b.read);
         let q = quota_of(&b.read);
+        let step = Sources::in_use(&s);
         let pool = u.pool;
+        if step.is_api() {
+            Self::api_figures(ui, step, &claude);
+            let mut rows = Vec::new();
+            if s.on.is_on(Step::Subscription) {
+                rows.push(Self::claude_row(&claude, tok));
+            }
+            rows.extend(Self::agy_rows_except(s.on, q.as_ref(), None, tok));
+            rows.extend(Self::source_rows(
+                &claude,
+                false,
+                step != Step::Api && s.on.is_on(Step::Api),
+                tok,
+            ));
+            Self::sources(ui, &rows);
+            return;
+        }
         Self::figures(ui, &u);
         split(ui);
         let five = FiveHour::of(&u, &WeekChart::zone(&u));
@@ -129,16 +202,17 @@ impl UsageCard {
             });
             WeekChart::week(ui, b, &u);
         }
-        let source = Self::source_rows(&claude, s.on.is_on(Step::Api), tok);
-        let agy = Self::agy_rows_except(s.on.any_agy(), q.as_ref(), pool, tok);
-        let rows: Vec<SourceRow> = if pool.is_some() {
-            [vec![Self::claude_row(&claude, tok)], agy, source]
-                .into_iter()
-                .flatten()
-                .collect()
-        } else {
-            source.into_iter().chain(agy).collect()
-        };
+        let mut rows = Vec::new();
+        if step != Step::Subscription && s.on.is_on(Step::Subscription) {
+            rows.push(Self::claude_row(&claude, tok));
+        }
+        rows.extend(Self::agy_rows_except(s.on, q.as_ref(), pool, tok));
+        rows.extend(Self::source_rows(
+            &claude,
+            step == Step::Subscription,
+            step != Step::Api && s.on.is_on(Step::Api),
+            tok,
+        ));
         Self::sources(ui, &rows);
         split(ui);
         Self::gate(ui, b, &u);
@@ -170,53 +244,63 @@ impl UsageCard {
         }
     }
 
-    pub fn source_rows(u: &Usage, credit_on: bool, t: &Palette) -> Vec<SourceRow> {
+    pub fn source_rows(
+        u: &Usage,
+        show_extra: bool,
+        credit_on: bool,
+        t: &Palette,
+    ) -> Vec<SourceRow> {
         let mut rows = vec![];
-        if let Some(line) = u.line() {
-            if let Some(used) = line.extra_used {
-                let words = match line.extra_limit.filter(|c| *c > 0.0) {
-                    Some(cap) => format!(
-                        "{} of {} this month · {:.0} %",
-                        money(used),
-                        money(cap),
-                        used / cap * 100.0
-                    ),
-                    None => format!("{} this month", money(used)),
-                };
-                rows.push(SourceRow {
-                    name: "Extra usage".into(),
-                    words,
-                    colour: t.violet,
-                });
+        if show_extra {
+            if let Some(line) = u.line() {
+                if let Some(used) = line.extra_used {
+                    let words = match line.extra_limit.filter(|c| *c > 0.0) {
+                        Some(cap) => format!(
+                            "{} of {} this month · {:.0} %",
+                            money(used),
+                            money(cap),
+                            used / cap * 100.0
+                        ),
+                        None => format!("{} this month", money(used)),
+                    };
+                    rows.push(SourceRow {
+                        name: "Extra usage".into(),
+                        words,
+                        colour: t.violet,
+                    });
+                }
             }
         }
-        match &u.credit {
-            Ok(Some(c)) if credit_on || c.week > 0.0 => rows.push(SourceRow {
-                name: "Claude API credit".into(),
-                words: format!("{} this week · {} since on", money(c.week), money(c.spent)),
-                colour: t.muted,
-            }),
-            Err(why) => rows.push(SourceRow {
-                name: "Claude API credit".into(),
-                words: why.clone(),
-                colour: t.red,
-            }),
-            _ => {}
+        if credit_on {
+            match &u.credit {
+                Ok(Some(c)) => rows.push(SourceRow {
+                    name: "Claude API credit".into(),
+                    words: format!("{} this week · {} since on", money(c.week), money(c.spent)),
+                    colour: t.muted,
+                }),
+                Err(why) => rows.push(SourceRow {
+                    name: "Claude API credit".into(),
+                    words: why.clone(),
+                    colour: t.red,
+                }),
+                Ok(None) => {}
+            }
         }
         rows
     }
 
     pub fn agy_rows(on: bool, quota: Option<&Quota>, t: &Palette) -> Vec<SourceRow> {
-        Self::agy_rows_except(on, quota, None, t)
+        Self::agy_rows_except(Masters::two(false, on), quota, None, t)
     }
 
     pub fn agy_rows_except(
-        on: bool,
+        on: Masters,
         quota: Option<&Quota>,
         skip: Option<Pool>,
         t: &Palette,
     ) -> Vec<SourceRow> {
-        if !on {
+        let pool_on = |pool| skip != Some(pool) && on.is_on(Step::Agy(pool, Way::Subscription));
+        if !pool_on(Pool::Claude) && !pool_on(Pool::Gemini) {
             return vec![];
         }
         let Some(q) = quota else {
@@ -260,7 +344,7 @@ impl UsageCard {
             (Pool::Claude, "Antigravity Claude"),
             (Pool::Gemini, "Antigravity Gemini"),
         ] {
-            if skip == Some(pool) {
+            if !pool_on(pool) {
                 continue;
             }
             let matching: Vec<_> = q.limits.iter().filter(|l| l.matches_pool(pool)).collect();

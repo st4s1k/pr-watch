@@ -76,7 +76,11 @@ pub struct RunsOn {
 impl RunsOn {
     pub fn words(&self, now: Timestamp, zone: &TimeZone) -> String {
         let source = match self.on {
-            On::Antigravity => "Antigravity",
+            On::Antigravity => self
+                .step
+                .as_deref()
+                .and_then(super::sources::Step::parse)
+                .map_or("Antigravity", |s| s.short_name()),
             On::Cloud => "Cloud",
             On::Claude => match self.step.as_deref() {
                 Some("subscription") => "Claude subscription",

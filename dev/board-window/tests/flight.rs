@@ -1178,3 +1178,85 @@ fn single_file_fold_reads_part_built_after_part_2_marker() {
         Some((2, Some(2)))
     );
 }
+
+#[test]
+fn agy_flight_and_notes_skip_claude_week_unit_and_open_ended_live() {
+    use prw_dev::reader::estimate::{CostUnit, Estimate};
+    use prw_dev::reader::sources::{Pool, Step, Way};
+
+    let t = common::Tools::new("flight-agy-live");
+    let answer = "sessions/20261030-1000-plan.txt";
+    t.file(answer, "READY x");
+    t.file(&format!("{answer}.item"), "app\nThe item.\n");
+    t.file(&format!("{answer}.sid"), "sid-agy-plan\n");
+    t.file(&format!("{answer}.live"), "10:01:00  say   agy plan step\n");
+    t.file(
+        &format!("{answer}.source"),
+        r#"{"source":"antigravity","step":"antigravity-gemini-subscription","model":"gemini-4-neon","effort":"high","out_till":0}"#,
+    );
+    let plan = prw_dev::reader::planstep::seen(
+        &mut prw_dev::reader::Kept::default(),
+        t.path(),
+        &["2026-10-30 09:59:00 start: The item.".to_string()],
+        "app",
+        "The item.",
+    )
+    .expect("ended agy plan");
+    let stage = prw_dev::reader::stages::plan_stage(plan, 10.0, &jiff::Zoned::now());
+    assert!(stage.agy);
+    assert!(stage.live.ends_with("20261030-1000-plan.txt.live"));
+
+    let f = Flight {
+        item: "The item.".into(),
+        commit: String::new(),
+        pushed: None,
+        size: Some(Size::M),
+        kind: Some(Kind::Behaviour),
+        units: Some(40.0),
+        usual: Some(10.0),
+        stages: vec![stage],
+        since: "10:00".into(),
+        by: None,
+        release_eta: String::new(),
+        priority: Priority::Medium,
+        check_logs: vec![],
+        parts: None,
+        step: None,
+        earlier: String::new(),
+        source: Some(Step::Agy(Pool::Gemini, Way::Subscription)),
+        estimate: Some(Estimate {
+            source: Step::Agy(Pool::Gemini, Way::Subscription),
+            unit: CostUnit::QuotaPct,
+            value: Some(2.5),
+            has_fallback: false,
+        }),
+    };
+    let mut board = prw_dev::Board::new(json!({
+        "flights": { "queue": Ok::<InFlight, String>(InFlight::Item(Box::new(f.clone()))) },
+    }));
+    board.press_stage("queue", StageName::Plan, &f);
+    assert!(
+        board.session.is_some(),
+        "ended agy stage opens session view"
+    );
+
+    let notes_read = json!({
+        "flights": { "queue": Ok::<InFlight, String>(InFlight::Item(Box::new(f.clone()))) },
+        "usage": { "week_unit": 1.0 },
+    });
+    assert_eq!(
+        prw_dev::notes::unread_count(&prw_dev::Board::new(notes_read)),
+        0,
+        "agy flight must not emit Claude costly note"
+    );
+    let mut sub_f = f;
+    sub_f.source = Some(Step::Subscription);
+    let sub_read = json!({
+        "flights": { "queue": Ok::<InFlight, String>(InFlight::Item(Box::new(sub_f))) },
+        "usage": { "week_unit": 1.0 },
+    });
+    assert_eq!(
+        prw_dev::notes::unread_count(&prw_dev::Board::new(sub_read)),
+        1
+    );
+}

@@ -53,13 +53,13 @@ impl Target {
         }
     }
 
-    pub fn of_ended(sid: &str, label: &str) -> Target {
+    pub fn of_ended(sid: &str, label: &str, agy: bool, live: PathBuf) -> Target {
         Target {
             pid: String::new(),
             sid: sid.into(),
             label: label.into(),
-            agy: false,
-            live: PathBuf::new(),
+            agy,
+            live,
         }
     }
 

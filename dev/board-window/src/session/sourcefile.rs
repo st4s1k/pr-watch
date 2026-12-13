@@ -47,9 +47,16 @@ impl SourceFile<'_> {
         review: Option<&Settings>,
         cat: &AgyCatalog,
     ) -> String {
-        let review = review.map(|r| Review {
-            model: &r.model,
-            effort: &r.effort,
+        let review = review.map(|r| {
+            let effort = if step.cli() == Cli::Agy {
+                Agy::effort(&r.model, r, cat)
+            } else {
+                &r.effort
+            };
+            Review {
+                model: &r.model,
+                effort,
+            }
         });
         let source = if step.cli() == Cli::Agy {
             SourceFile {

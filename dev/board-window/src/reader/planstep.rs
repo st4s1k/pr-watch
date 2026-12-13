@@ -26,6 +26,8 @@ pub enum Plan {
         on: String,
         sid: String,
         ready: bool,
+        agy: bool,
+        live: PathBuf,
     },
     Reused,
 }
@@ -101,12 +103,22 @@ fn ended(kept: &mut Kept, answer: &Path) -> Option<Plan> {
                 .any(|w| l.starts_with(w))
         })
         .is_some_and(|l| l.starts_with("READY"));
+    let source: Value = kept.json(&beside(answer, ".source")).unwrap_or_default();
+    let agy = source["source"].as_str() == Some("antigravity");
+    let live_path = beside(answer, ".live");
+    let live = if agy && live_path.is_file() {
+        live_path
+    } else {
+        PathBuf::new()
+    };
     Some(Plan::Ended {
         from,
         to,
         on: ran_on(kept, answer),
         sid: last_said(kept, &beside(answer, ".sid")),
         ready,
+        agy,
+        live,
     })
 }
 

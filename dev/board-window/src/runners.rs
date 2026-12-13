@@ -5,9 +5,7 @@ use crate::gatewords::GateWords;
 use crate::nosession::NoSession;
 use crate::parts::callout;
 use crate::pausewhy;
-use crate::read::{
-    holds, runner as runner_of, runner_session, sessions, shares as shares_of, usage as usage_of,
-};
+use crate::read::{holds, runner as runner_of, runner_session, sessions, shares as shares_of};
 use crate::reader::runner::State;
 use crate::reader::shares::Shares;
 use crate::rowstate::RowState;
@@ -205,22 +203,38 @@ type NowRow<'a> = (
     Option<String>,
 );
 
+pub(crate) fn show_shares(r: &Value) -> bool {
+    let step = crate::sources::Sources::in_use(&crate::read::settings(r));
+    match step {
+        crate::reader::sources::Step::Subscription => true,
+        crate::reader::sources::Step::Agy(_, crate::reader::sources::Way::Subscription) => {
+            matches!(shares_of(r), Ok(Some(_)))
+        }
+        _ => false,
+    }
+}
+
 fn idle_hover(r: &Value, lane: &str) -> String {
-    let u = usage_of(r);
+    let step = crate::sources::Sources::in_use(&crate::read::settings(r));
+    let why = crate::read::lanes(r)
+        .iter()
+        .find(|l| l.key == lane)
+        .and_then(crate::lanehead::LaneHead::idle_words);
+    if step.is_api() {
+        return why.unwrap_or_default();
+    }
+    let u = crate::paceview::PaceView::of(r);
     let gate = GateWords::now_line(u.gate.mode, &u, &TimeZone::system())
         .into_iter()
         .map(|(w, _)| w)
         .collect::<Vec<_>>()
         .join(" ");
-    let why = crate::read::lanes(r)
-        .iter()
-        .find(|l| l.key == lane)
-        .and_then(crate::lanehead::LaneHead::idle_words);
     why.into_iter().chain([gate]).collect::<Vec<_>>().join("\n")
 }
 
 fn now(ui: &mut Ui, b: &mut Board) {
     let t = theme::tokens(ui.ctx());
+    let has_shares = show_shares(&b.read);
     let shares = shares_of(&b.read);
     let rows: Vec<NowRow> = RUNNERS
         .iter()
@@ -261,16 +275,27 @@ fn now(ui: &mut Ui, b: &mut Board) {
         .show(ui, |ui| {
             ui.set_max_width(room);
             inset(ui, |ui| {
-                TableParts::striped(ui, "now")
+                let mut table = TableParts::striped(ui, ("now", has_shares))
                     .column(Column::exact(2.0 * CONTROL_HIGH + 4.0))
-                    .column(Column::auto().at_least(100.0))
-                    .column(Column::auto().at_least(110.0))
-                    .column(Column::remainder().at_least(100.0).clip(true))
+                    .column(Column::auto().at_least(100.0));
+                if has_shares {
+                    table = table
+                        .column(Column::auto().at_least(110.0))
+                        .column(Column::remainder().at_least(100.0).clip(true));
+                } else {
+                    table = table.column(Column::remainder().clip(true));
+                }
+                let heads: &[&str] = if has_shares {
+                    &["", "Runner", "State", "Share of use"]
+                } else {
+                    &["", "Runner", "State"]
+                };
+                table
                     .header(HEAD_HIGH, |mut h| {
-                        for name in ["", "Runner", "State", "Share of use"] {
+                        for name in heads {
                             h.col(|ui| {
                                 head_cell(ui);
-                                ui.label(RichText::new(name).color(t.faint));
+                                ui.label(RichText::new(*name).color(t.faint));
                             });
                         }
                     })
@@ -294,18 +319,22 @@ fn now(ui: &mut Ui, b: &mut Board) {
                                         label.on_hover_text(tip);
                                     }
                                 });
-                                row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
+                                if has_shares {
+                                    row.col(|ui| share_bar(ui, share.bar / most, &share, label_w));
+                                }
                             });
                         }
-                        body.row(CONTROL_HIGH, |mut row| {
-                            row.col(|_| {});
-                            row.col(|ui| {
-                                ui.add_space(14.0);
-                                ui.label(RichText::new("Other").color(t.muted));
+                        if has_shares {
+                            body.row(CONTROL_HIGH, |mut row| {
+                                row.col(|_| {});
+                                row.col(|ui| {
+                                    ui.add_space(14.0);
+                                    ui.label(RichText::new("Other").color(t.muted));
+                                });
+                                row.col(|_| {});
+                                row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
                             });
-                            row.col(|_| {});
-                            row.col(|ui| share_bar(ui, others.bar / most, &others, label_w));
-                        });
+                        }
                     })
             });
         });
@@ -374,7 +403,10 @@ pub(crate) fn share(shares: &Shares, lane: &str) -> Share {
 }
 
 pub fn band(ui: &mut Ui, b: &mut Board) {
-    if let Some(p) = usage_of(&b.read).held {
+    if crate::sources::Sources::in_use(&crate::read::settings(&b.read)).is_api() {
+        return;
+    }
+    if let Some(p) = crate::paceview::PaceView::of(&b.read).held {
         let (words, tone) = GateWords::hold(&p);
         callout(ui, tone, Icon::Pause, &words, "");
     }

@@ -55,6 +55,10 @@ pub struct Stage {
     pub session: String,
     #[serde(default)]
     pub opens: Opens,
+    #[serde(default)]
+    pub agy: bool,
+    #[serde(default)]
+    pub live: std::path::PathBuf,
 }
 
 impl Stage {
@@ -78,6 +82,8 @@ impl Stage {
             stuck: false,
             session: String::new(),
             opens: Opens::default(),
+            agy: false,
+            live: std::path::PathBuf::new(),
         }
     }
 
@@ -90,6 +96,16 @@ impl Stage {
     pub fn session(self, sid: &str) -> Stage {
         Stage {
             session: sid.into(),
+            ..self
+        }
+    }
+
+    #[must_use]
+    pub fn ended_session(self, sid: &str, agy: bool, live: std::path::PathBuf) -> Stage {
+        Stage {
+            session: sid.into(),
+            agy,
+            live,
             ..self
         }
     }
@@ -191,7 +207,15 @@ fn joined(first: &str, then: &str) -> String {
         .join(" · ")
 }
 
-pub fn planned(minutes: f64, (from, to): (&str, &str), on: &str, sid: &str, ready: bool) -> Stage {
+pub fn planned(
+    minutes: f64,
+    (from, to): (&str, &str),
+    on: &str,
+    sid: &str,
+    ready: bool,
+    agy: bool,
+    live: std::path::PathBuf,
+) -> Stage {
     let (state, value, unit, detail) = if ready {
         let span = format!("{from} – {to}");
         let value = format!("{minutes}");
@@ -208,7 +232,7 @@ pub fn planned(minutes: f64, (from, to): (&str, &str), on: &str, sid: &str, read
         detail,
         minutes.max(1.0),
     )
-    .session(sid)
+    .ended_session(sid, agy, live)
 }
 
 pub fn reused() -> Stage {
@@ -244,10 +268,12 @@ pub fn plan_stage(plan: Plan, expected: f64, now: &Zoned) -> Stage {
             on,
             sid,
             ready,
+            agy,
+            live,
         } => {
             let minutes = round(to.duration_since(from).as_secs_f64() / 60.0, 0);
             let (from, to) = (When::said(from, now), When::said(to, now));
-            planned(minutes, (&from, &to), &on, &sid, ready)
+            planned(minutes, (&from, &to), &on, &sid, ready, agy, live)
         }
         Plan::Reused => reused(),
     }

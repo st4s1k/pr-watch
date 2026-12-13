@@ -228,10 +228,19 @@ impl FlightPart {
     }
 
     fn this_build(f: &Flight, row: Option<&QueueRow>, unit: Option<f64>) -> String {
-        if let Some(est) = row.and_then(|r| r.estimate.as_ref()) {
-            if est.source != crate::reader::sources::Step::Subscription {
-                return est.short();
-            }
+        if let Some(est) = f
+            .estimate
+            .as_ref()
+            .or_else(|| row.and_then(|r| r.estimate.as_ref()))
+            .filter(|e| e.source != crate::reader::sources::Step::Subscription)
+        {
+            return est.short();
+        }
+        if let Some(src) = f
+            .source
+            .filter(|s| *s != crate::reader::sources::Step::Subscription)
+        {
+            return format!("no estimate on {} yet", src.short_name());
         }
         Self::this_build_line(f.units, f.usual, unit)
     }
@@ -417,7 +426,9 @@ impl FlightPart {
                     _ => None,
                 };
                 let sessioned = matches!(s.name, StageName::Plan | StageName::Build)
-                    && (!s.session.is_empty() || (steps && s.state == StageState::Running));
+                    && (!s.session.is_empty()
+                        || (s.agy && !s.live.as_os_str().is_empty())
+                        || (steps && s.state == StageState::Running));
                 let linked = opens || sessioned;
                 let cell = ui.scope(|ui| {
                     ui.horizontal(|ui| {

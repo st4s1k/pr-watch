@@ -1,15 +1,17 @@
 use super::kept::save;
 use super::procs::Proc;
-use super::transcripts::{chunk_on, logs_of, with_agents, Place};
+use super::sources::Pool;
+use super::transcripts::{agy_log_of, agy_model_replies, chunk_on, logs_of, with_agents, Place};
 use super::Kept;
 use crate::cmds::devhome::DevHome;
 use crate::Error;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
 
 const PARTS: usize = 6;
 const BEFORE: i64 = 12 * 3600;
@@ -372,6 +374,99 @@ pub fn read(
         others,
         jobs,
     }))
+}
+
+#[derive(Deserialize, Default)]
+struct CachedReplyLog {
+    stamp: String,
+    replies: Vec<(i64, f64, Pool)>,
+}
+
+pub fn read_agy(
+    kept: &mut Kept,
+    tools: &Path,
+    brain: &Path,
+    pool: Pool,
+    start: i64,
+    end: i64,
+    tz: &TimeZone,
+) -> Result<Option<ByRunner>, Error> {
+    let answers = DevHome::of(tools).join("sessions");
+    let names = names_of(&answers, start, tz);
+    let mut owners: HashMap<String, (String, String)> = HashMap::new();
+    for name in &names {
+        let ids = kept
+            .read(&answers.join(format!("{name}.sid")))
+            .unwrap_or_default();
+        let how = kept
+            .read(&answers.join(format!("{name}.how")))
+            .unwrap_or_default();
+        let owner = (lane_of(name, &how), label_of(name));
+        for sid in ids.lines().map(str::trim).filter(|s| !s.is_empty()) {
+            owners
+                .entry(sid.to_string())
+                .or_insert_with(|| owner.clone());
+        }
+    }
+    let cache_file = DevHome::of(tools).join("usage/agy-usage-cache.json");
+    let cache: BTreeMap<String, CachedReplyLog> = kept
+        .read(&cache_file)
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default();
+    let job_keys = super::settings::JOBS.map(|(k, _, _)| k);
+    let mut by = ByRunner::default();
+    if let Ok(entries) = fs::read_dir(brain) {
+        for entry in entries.flatten() {
+            let sid = entry.file_name().to_string_lossy().to_string();
+            let Some(log) = agy_log_of(brain, &sid) else {
+                continue;
+            };
+            let Ok(meta) = fs::metadata(&log) else {
+                continue;
+            };
+            let mtime = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .and_then(|d| i64::try_from(d.as_secs()).ok())
+                .unwrap_or(0);
+            if mtime < start {
+                continue;
+            }
+            let stamp = format!("{}:{mtime}", meta.len());
+            let replies = if let Some(hit) = cache.get(&sid).filter(|c| c.stamp == stamp) {
+                hit.replies.clone()
+            } else if let Ok(text) = fs::read_to_string(&log) {
+                agy_model_replies(&text)
+            } else {
+                continue;
+            };
+            let sum: f64 = replies
+                .into_iter()
+                .filter(|(at, _, reply_pool)| *reply_pool == pool && *at >= start && *at <= end)
+                .map(|(_, units, _)| units / 1e6)
+                .sum();
+            if sum <= 0.0 {
+                continue;
+            }
+            match owners.get(&sid) {
+                Some((lane, _)) if lane == "runner" => by.runner += sum,
+                Some((lane, _)) if lane == "bugs" => by.bugs += sum,
+                Some((lane, _)) if lane == "testfix" => by.testfix += sum,
+                Some((lane, _)) if lane == "tools" => by.tools += sum,
+                Some((lane, _)) if lane == "refactor" => by.refactor += sum,
+                Some((_, label)) if job_keys.contains(&label.as_str()) => {
+                    *by.jobs.entry(label.clone()).or_insert(0.0) += sum;
+                }
+                _ => by.others += sum,
+            }
+        }
+    }
+    if by.total() > 0.0 {
+        Ok(Some(by))
+    } else {
+        Ok(None)
+    }
 }
 
 #[cfg(test)]

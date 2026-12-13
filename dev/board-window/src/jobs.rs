@@ -135,6 +135,7 @@ impl Jobs {
 
     fn table(ui: &mut Ui, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
+        let has_shares = crate::runners::show_shares(&b.read);
         let shares = shares_of(&b.read);
         let rows: Vec<(Job, Share)> = jobs_of(&b.read)
             .into_iter()
@@ -147,12 +148,16 @@ impl Jobs {
         let job_w = Self::col_width(ctx, "Job", rows.iter().map(|(j, _)| j.name.clone()), 12.0);
         let state_w = Self::col_width(ctx, "State", rows.iter().map(|(j, _)| j.state.clone()), 0.0);
         let last_min = Widths::text(ctx, "Last run", regular(BODY)) + 2.0;
-        let share_w = Self::col_width(
-            ctx,
-            "Share of use",
-            rows.iter().map(|(_, s)| s.words.clone()),
-            4.0,
-        );
+        let share_w = if has_shares {
+            Self::col_width(
+                ctx,
+                "Share of use",
+                rows.iter().map(|(_, s)| s.words.clone()),
+                4.0,
+            )
+        } else {
+            0.0
+        };
         let room = ui.available_width();
         let next_w = Self::col_width(
             ctx,
@@ -169,33 +174,41 @@ impl Jobs {
                 ui.set_max_width(room);
                 inset(ui, |ui| {
                     ui.spacing_mut().item_spacing.x = 3.0;
-                    TableParts::striped(ui, "jobs")
+                    let mut table = TableParts::striped(ui, ("jobs", has_shares))
                         .column(Column::exact(CONTROL_HIGH))
                         .column(Column::exact(CONTROL_HIGH))
                         .column(Column::exact(job_w))
                         .column(Column::exact(state_w))
                         .column(Column::remainder().at_least(last_min).clip(true))
                         .column(Column::exact(next_w))
-                        .column(Column::exact(CONTROL_HIGH))
-                        .column(Column::exact(share_w))
+                        .column(Column::exact(CONTROL_HIGH));
+                    if has_shares {
+                        table = table.column(Column::exact(share_w));
+                    }
+                    let heads: &[&str] = if has_shares {
+                        &[
+                            "",
+                            "",
+                            "Job",
+                            "State",
+                            "Last run",
+                            "Next run",
+                            "",
+                            "Share of use",
+                        ]
+                    } else {
+                        &["", "", "Job", "State", "Last run", "Next run", ""]
+                    };
+                    table
                         .header(HEAD_HIGH, |mut h| {
-                            for name in [
-                                "",
-                                "",
-                                "Job",
-                                "State",
-                                "Last run",
-                                "Next run",
-                                "",
-                                "Share of use",
-                            ] {
+                            for name in heads {
                                 h.col(|ui| {
                                     head_cell(ui);
-                                    if name == "Job" {
+                                    if *name == "Job" {
                                         ui.add_space(8.0 + ui.spacing().item_spacing.x);
                                     }
                                     ui.add(
-                                        egui::Label::new(RichText::new(name).color(t.faint))
+                                        egui::Label::new(RichText::new(*name).color(t.faint))
                                             .truncate(),
                                     );
                                 });
@@ -322,14 +335,16 @@ impl Jobs {
                                             calls,
                                         );
                                     });
-                                    row.col(|ui| {
-                                        ui.with_layout(
-                                            Layout::right_to_left(Align::Center),
-                                            |ui| {
-                                                share_words(ui, &s);
-                                            },
-                                        );
-                                    });
+                                    if has_shares {
+                                        row.col(|ui| {
+                                            ui.with_layout(
+                                                Layout::right_to_left(Align::Center),
+                                                |ui| {
+                                                    share_words(ui, &s);
+                                                },
+                                            );
+                                        });
+                                    }
                                 });
                             }
                         })

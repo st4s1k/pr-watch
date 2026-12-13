@@ -369,6 +369,8 @@ fn the_lane_line_is_below_the_top_bar() {
         stuck: false,
         session: String::new(),
         opens: prw_dev::reader::stagelog::Opens::default(),
+        agy: false,
+        live: std::path::PathBuf::new(),
     };
     let flight = Flight {
         item: "Running".into(),
@@ -390,6 +392,8 @@ fn the_lane_line_is_below_the_top_bar() {
         step: None,
         priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
+        source: None,
+        estimate: None,
     };
     common::flight(&mut r, "refactor", |f| {
         *f = InFlight::Item(Box::new(flight));
@@ -519,6 +523,8 @@ fn running(priority: Priority) -> H {
         stuck: false,
         session: String::new(),
         opens: prw_dev::reader::stagelog::Opens::default(),
+        agy: false,
+        live: std::path::PathBuf::new(),
     };
     let flight = Flight {
         item: "Running".into(),
@@ -540,6 +546,8 @@ fn running(priority: Priority) -> H {
         step: None,
         priority,
         earlier: String::new(),
+        source: None,
+        estimate: None,
     };
     common::flight(&mut r, "refactor", |f| {
         *f = InFlight::Item(Box::new(flight));

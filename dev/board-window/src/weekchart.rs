@@ -481,27 +481,29 @@ impl WeekChart {
                     .color(t.muted),
             );
         });
-        let total = &d["who"]["total"];
-        egui::Grid::new(("day split", DayView::start(d)))
-            .num_columns(2)
-            .spacing([12.0, 2.0])
-            .show(ui, |ui| {
-                for (name, key, colour) in [
-                    ("Builds", "builds", t.builds),
-                    ("Your sessions", "sessions", t.sessions),
-                    ("PR Watch", "prwatch", t.prwatch),
-                ] {
-                    ui.horizontal(|ui| {
-                        swatch(ui, &Swatch::band(name, colour));
-                        ui.label(RichText::new(name).font(regular(SMALL)).color(t.muted));
-                    });
-                    ui.label(
-                        RichText::new(format!("{:.1} %", num(total, key)))
-                            .font(semibold(SMALL))
-                            .color(t.text),
-                    );
-                    ui.end_row();
-                }
-            });
+        if d["who"].is_object() {
+            let total = &d["who"]["total"];
+            egui::Grid::new(("day split", DayView::start(d)))
+                .num_columns(2)
+                .spacing([12.0, 2.0])
+                .show(ui, |ui| {
+                    for (name, key, colour) in [
+                        ("Builds", "builds", t.builds),
+                        ("Your sessions", "sessions", t.sessions),
+                        ("PR Watch", "prwatch", t.prwatch),
+                    ] {
+                        ui.horizontal(|ui| {
+                            swatch(ui, &Swatch::band(name, colour));
+                            ui.label(RichText::new(name).font(regular(SMALL)).color(t.muted));
+                        });
+                        ui.label(
+                            RichText::new(format!("{:.1} %", num(total, key)))
+                                .font(semibold(SMALL))
+                                .color(t.text),
+                        );
+                        ui.end_row();
+                    }
+                });
+        }
     }
 }

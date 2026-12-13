@@ -234,7 +234,7 @@ fn a_job_on_the_subscription_lists_claudes_names_as_today() {
         effort_face(&odd, "docsweep", GEMINI_SUB),
         Face::Pick {
             shown: "xhigh".into(),
-            options: words(&JOB_EFFORTS)
+            options: words(&["low", "medium", "high"])
         }
     );
 }

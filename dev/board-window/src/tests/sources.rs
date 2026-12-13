@@ -402,7 +402,18 @@ fn builds_label_and_hover_follow_in_use_and_list_each_lane_and_job() {
         "{hover:?}"
     );
     assert!(
+        hover.contains(&"Groom: Antigravity Claude".to_string()),
+        "{hover:?}"
+    );
+
+    s.jobs.get_mut("groom").unwrap().source = Ok(Source::Subscription);
+    let hover = Sources::builds_hover(&s);
+    assert!(
         hover.contains(&"Groom: Claude subscription".to_string()),
+        "{hover:?}"
+    );
+    assert!(
+        hover.contains(&"Dig: Antigravity Claude".to_string()),
         "{hover:?}"
     );
 

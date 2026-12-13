@@ -367,3 +367,66 @@ fn each_jobs_share_is_its_own() {
     assert_eq!(got.of("groom"), 2.0);
     assert_eq!(got.of("doctor"), 1.0);
 }
+
+#[test]
+fn read_agy_sums_pool_units_by_runner_and_job() {
+    use prw_dev::reader::sources::Pool;
+
+    let t = Tools::new("agy-shares");
+    let brain = t.path().parent().unwrap().join("brain");
+    let now = jiff::Timestamp::now().as_second();
+    let start = now - 3600;
+    let end = now + 3600;
+    let tz = TimeZone::system();
+    let stamp = jiff::Timestamp::from_second(now - 600)
+        .unwrap()
+        .to_zoned(tz.clone())
+        .strftime("%Y%m%d-%H%M%S")
+        .to_string();
+
+    t.file(&format!("sessions/{stamp}-build.txt.sid"), "sid-tools\n");
+    t.file(
+        &format!("sessions/{stamp}-build.txt.how"),
+        "build · gemini-4-neon high\ntools\n",
+    );
+    t.file(&format!("sessions/{stamp}-groom.txt.sid"), "sid-groom\n");
+    t.file(
+        &format!("sessions/{stamp}-groom.txt.how"),
+        "groom · gemini-4-neon high\nrunner\n",
+    );
+
+    let write_agy = |sid: &str, model: &str, input: u64, output: u64| {
+        let dir = brain.join(sid).join(".system_generated/logs");
+        fs::create_dir_all(&dir).unwrap();
+        let ts = jiff::Timestamp::from_second(now - 300).unwrap().to_string();
+        let line = json!({
+            "step_index": 1,
+            "created_at": ts,
+            "type": "PLANNER_RESPONSE",
+            "model": model,
+            "input_tokens": input,
+            "output_tokens": output,
+            "content": "ok"
+        });
+        fs::write(dir.join("transcript_full.jsonl"), format!("{line}\n")).unwrap();
+    };
+    write_agy("sid-tools", "gemini-2.5-pro", 1_000_000, 1_000_000);
+    write_agy("sid-groom", "gemini-2.5-pro", 500_000, 500_000);
+    write_agy("sid-claude", "claude-opus-5-5", 500_000, 500_000);
+    write_agy("sid-other", "gemini-2.5-pro", 500_000, 0);
+
+    let mut kept = Kept::default();
+    let got = shares::read_agy(&mut kept, t.path(), &brain, Pool::Gemini, start, end, &tz)
+        .unwrap()
+        .expect("gemini shares");
+    assert!(got.tools > got.of("groom"));
+    assert!(got.of("groom") > 0.0);
+    assert!(got.others > 0.0);
+    assert_eq!(got.bugs, 0.0);
+
+    let claude = shares::read_agy(&mut kept, t.path(), &brain, Pool::Claude, start, end, &tz)
+        .unwrap()
+        .expect("claude shares");
+    assert!(claude.others > 0.0);
+    assert_eq!(claude.tools, 0.0);
+}

@@ -75,10 +75,14 @@ impl DayView {
             .and_then(|fh| fh.day_clip(Self::start(d), num(d, "from"), num(d, "to")));
         Self::nav(ui, b, u, &days, i, five.is_some());
         ui.horizontal_wrapped(|ui| {
-            let mut marks: Vec<Swatch> = who(tok)
-                .iter()
-                .map(|(name, _, colour)| Swatch::band(*name, *colour))
-                .collect();
+            let mut marks: Vec<Swatch> = if d["who"].is_object() {
+                who(tok)
+                    .iter()
+                    .map(|(name, _, colour)| Swatch::band(*name, *colour))
+                    .collect()
+            } else {
+                vec![Swatch::line("Used", UsageCard::tone(u).colour(tok))]
+            };
             marks.extend([
                 Swatch::line("Calendar", tok.faint),
                 Swatch::dashed("The week allows", tok.muted),
@@ -226,43 +230,45 @@ impl DayView {
 
     fn table(ui: &mut Ui, d: &Value) {
         let t = theme::tokens(ui.ctx());
-        let w = who(t);
-        let (total, most) = (&d["who"]["total"], &d["who"]["most"]);
-        egui::Grid::new(("day table", Self::start(d)))
-            .num_columns(3)
-            .spacing([24.0, 4.0])
-            .show(ui, |ui| {
-                for head in ["", "That day", "An hour at most"] {
-                    ui.label(RichText::new(head).font(semibold(SMALL)).color(t.faint));
-                }
-                ui.end_row();
-                for (name, key, colour) in [w[0], w[2], w[1]] {
-                    ui.horizontal(|ui| {
-                        swatch(ui, &Swatch::band(name, colour));
-                        ui.label(RichText::new(name).color(t.muted));
-                    });
+        if d["who"].is_object() {
+            let w = who(t);
+            let (total, most) = (&d["who"]["total"], &d["who"]["most"]);
+            egui::Grid::new(("day table", Self::start(d)))
+                .num_columns(3)
+                .spacing([24.0, 4.0])
+                .show(ui, |ui| {
+                    for head in ["", "That day", "An hour at most"] {
+                        ui.label(RichText::new(head).font(semibold(SMALL)).color(t.faint));
+                    }
+                    ui.end_row();
+                    for (name, key, colour) in [w[0], w[2], w[1]] {
+                        ui.horizontal(|ui| {
+                            swatch(ui, &Swatch::band(name, colour));
+                            ui.label(RichText::new(name).color(t.muted));
+                        });
+                        ui.label(
+                            RichText::new(format!("{:.1} %", num(total, key)))
+                                .font(semibold(BODY))
+                                .color(t.text),
+                        );
+                        ui.label(RichText::new(format!("{:.1} %", num(most, key))).color(t.muted));
+                        ui.end_row();
+                    }
+                    ui.label(RichText::new("All").color(t.muted));
                     ui.label(
-                        RichText::new(format!("{:.1} %", num(total, key)))
+                        RichText::new(format!("{:.1} %", num(total, "all")))
                             .font(semibold(BODY))
                             .color(t.text),
                     );
-                    ui.label(RichText::new(format!("{:.1} %", num(most, key))).color(t.muted));
+                    ui.label(RichText::new(format!("{:.1} %", num(most, "all"))).color(t.muted));
                     ui.end_row();
-                }
-                ui.label(RichText::new("All").color(t.muted));
-                ui.label(
-                    RichText::new(format!("{:.1} %", num(total, "all")))
-                        .font(semibold(BODY))
-                        .color(t.text),
-                );
-                ui.label(RichText::new(format!("{:.1} %", num(most, "all"))).color(t.muted));
-                ui.end_row();
-                if let Some(back) = d["who"]["gave_back"].as_f64() {
-                    ui.label(RichText::new("Resets gave back").color(t.faint));
-                    ui.label(RichText::new(format!("≈ {back:.0} %")).color(t.muted));
-                    ui.end_row();
-                }
-            });
+                    if let Some(back) = d["who"]["gave_back"].as_f64() {
+                        ui.label(RichText::new("Resets gave back").color(t.faint));
+                        ui.label(RichText::new(format!("≈ {back:.0} %")).color(t.muted));
+                        ui.end_row();
+                    }
+                });
+        }
         let (from, to) = (num(d, "from"), num(d, "to"));
         let allowed = point(&d["allowed"][1]).map_or(0.0, |p| p[1]);
         let days = ((100.0 - from) / (to - from).max(1e-9)).round();
@@ -406,18 +412,20 @@ impl DayView {
                 }
                 let line =
                     |pts: Vec<[f64; 2]>| Line::new("", PlotPoints::from(pts)).allow_hover(false);
-                for (key, colour) in [
-                    ("all", t.sessions),
-                    ("prwatch", t.prwatch),
-                    ("builds", t.builds),
-                ] {
-                    let band = points(&d["who"]["bands"][key]);
-                    Area::under(p, &band, floor, colour, 0.85);
-                    for run in DayScale::runs(&band, floor, high) {
-                        p.line(line(run).color(t.bg).width(1.0));
+                if d["who"].is_object() {
+                    for (key, colour) in [
+                        ("all", t.sessions),
+                        ("prwatch", t.prwatch),
+                        ("builds", t.builds),
+                    ] {
+                        let band = points(&d["who"]["bands"][key]);
+                        Area::under(p, &band, floor, colour, 0.85);
+                        for run in DayScale::runs(&band, floor, high) {
+                            p.line(line(run).color(t.bg).width(1.0));
+                        }
                     }
+                    Self::hours(p, t, d, from, hour_x, foot, strip);
                 }
-                Self::hours(p, t, d, from, hour_x, foot, strip);
                 for (path, colour, dashed) in [
                     (points(&d["calendar"]), t.faint, false),
                     (points(&d["allowed"]), t.muted, true),
@@ -525,11 +533,13 @@ impl DayView {
         ui.visuals_mut().override_text_color = None;
         let rect = shown.response.rect;
         crate::parts::record(ui, "DAY CHART", rect, rect);
-        if let Some(at) = shown.inner.filter(|at| (from..to).contains(&at.x)) {
-            let h = Whole::count(((at.x - from) / hour_x).floor()).min(23);
-            shown
-                .response
-                .on_hover_ui_at_pointer(|ui| Self::hover(ui, u, d, h));
+        if d["who"].is_object() {
+            if let Some(at) = shown.inner.filter(|at| (from..to).contains(&at.x)) {
+                let h = Whole::count(((at.x - from) / hour_x).floor()).min(23);
+                shown
+                    .response
+                    .on_hover_ui_at_pointer(|ui| Self::hover(ui, u, d, h));
+            }
         }
     }
 

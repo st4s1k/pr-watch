@@ -257,7 +257,7 @@ fn the_credit_counts_this_weeks_sessions_only() {
         credit: Ok(Some(c)),
         ..Usage::default()
     };
-    let rows = UsageCard::source_rows(&u, true, &SPRING_NIGHT);
+    let rows = UsageCard::source_rows(&u, true, true, &SPRING_NIGHT);
     assert_eq!(rows[0].words, "$0.30 this week · $137.24 since on");
 }
 
@@ -271,23 +271,34 @@ fn a_credit_file_with_a_bad_session_says_why() {
             ..Usage::default()
         },
         false,
+        true,
         &SPRING_NIGHT,
     );
     assert_eq!(
         (rows[0].name.as_str(), rows[0].colour),
         ("Claude API credit", SPRING_NIGHT.red)
     );
+    assert!(
+        UsageCard::source_rows(
+            &Usage {
+                credit: Err(why.to_string()),
+                ..Usage::default()
+            },
+            false,
+            false,
+            &SPRING_NIGHT,
+        )
+        .is_empty(),
+        "disabled API credit must not show its error"
+    );
 }
 
 #[test]
-fn the_credit_row_shows_while_on_or_spent_this_week() {
-    assert!(UsageCard::source_rows(&with_credit(0.0), false, &SPRING_NIGHT).is_empty());
+fn the_credit_row_shows_only_while_on_and_extra_only_on_claude_sub() {
+    assert!(UsageCard::source_rows(&with_credit(0.0), false, false, &SPRING_NIGHT).is_empty());
+    assert!(UsageCard::source_rows(&with_credit(0.3), false, false, &SPRING_NIGHT).is_empty());
     assert_eq!(
-        UsageCard::source_rows(&with_credit(0.3), false, &SPRING_NIGHT).len(),
-        1
-    );
-    assert_eq!(
-        UsageCard::source_rows(&with_credit(0.0), true, &SPRING_NIGHT).len(),
+        UsageCard::source_rows(&with_credit(0.0), false, true, &SPRING_NIGHT).len(),
         1
     );
 }
@@ -305,6 +316,7 @@ fn extra_usage_says_dollars_of_the_cap() {
                 line: Ok(line),
                 ..Usage::default()
             },
+            true,
             false,
             &SPRING_NIGHT,
         )
@@ -317,6 +329,20 @@ fn extra_usage_says_dollars_of_the_cap() {
     assert_eq!(of(Some(12.4), None)[0].words, "$12.40 this month");
     assert!(of(None, None).is_empty());
     assert_eq!(of(Some(12.4), Some(0.0))[0].words, "$12.40 this month");
+    assert!(UsageCard::source_rows(
+        &Usage {
+            line: Ok(Line {
+                extra_used: Some(12.4),
+                extra_limit: Some(50.0),
+                ..Line::default()
+            }),
+            ..Usage::default()
+        },
+        false,
+        false,
+        &SPRING_NIGHT,
+    )
+    .is_empty());
 }
 
 #[test]
@@ -343,7 +369,7 @@ fn the_source_rows_draw_with_all_rows_and_none_with_none() {
             ..Usage::default()
         };
         let mut shown = if rows {
-            UsageCard::source_rows(&u, true, &SPRING_NIGHT)
+            UsageCard::source_rows(&u, true, true, &SPRING_NIGHT)
         } else {
             vec![]
         };
@@ -430,7 +456,7 @@ fn pool_top_shows_head_facts_and_both_reset_times() {
     let tz = TimeZone::system();
     let at = Timestamp::from_second(q.at).unwrap();
     let hm = at.to_zoned(tz.clone()).strftime("%H:%M").to_string();
-    let facts = UsageCard::head_facts(&Usage::default(), pool, Some(&q));
+    let facts = UsageCard::head_facts(&Usage::default(), GEMINI_POOL, Some(&q));
     assert_eq!(facts.len(), 2);
     assert_eq!(
         (facts[0].value.as_str(), facts[0].what.as_str()),
@@ -530,7 +556,12 @@ fn empty_pool_row_shows_back_day_and_time() {
     let tz = TimeZone::system();
     let at = Timestamp::from_second(q.at).unwrap();
     let back = When::ends("2026-12-11T15:02:00Z".parse().unwrap(), at, &tz, "");
-    let rows = UsageCard::agy_rows_except(true, Some(&q), Some(Pool::Gemini), &SPRING_NIGHT);
+    let rows = UsageCard::agy_rows_except(
+        Masters::two(false, true),
+        Some(&q),
+        Some(Pool::Gemini),
+        &SPRING_NIGHT,
+    );
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name, "Antigravity Claude");
     assert_eq!(rows[0].words, format!("0 % week left · back {back}"));
@@ -1215,4 +1246,203 @@ fn read_agy_rows_prunes_stale_and_removed_cache_entries() {
     assert_eq!(read_keys(), Vec::<String>::new());
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn api_source_shows_api_figures_hides_extra_credit_and_off_rows() {
+    use egui_kittest::kittest::Queryable;
+
+    let mut settings = Settings {
+        on: Masters::SUBSCRIPTION.with(Step::Api, true),
+        ..Settings::default()
+    };
+    settings.orders.build = vec![Step::Api];
+    settings.orders.plan = vec![Step::Api];
+    let usage = Usage {
+        line: Ok(Line {
+            plan: "Max 5x".into(),
+            window: Some(45.0),
+            week: 80.0,
+            week_used: Some(80.0),
+            extra_used: Some(12.4),
+            extra_limit: Some(50.0),
+            ..Line::default()
+        }),
+        credit: Ok(Some(crate::reader::credit::Credit {
+            week: 1.5,
+            spent: 42.0,
+        })),
+        ..Usage::default()
+    };
+    let quota = Quota {
+        at: Timestamp::now().as_second(),
+        limits: vec![crate::reader::quota::Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(60.0),
+            refill: "2026-12-12T22:06:00Z".into(),
+        }],
+        error: None,
+    };
+    let read = serde_json::json!({
+        "settings": settings,
+        "usage": usage,
+        "quota": quota,
+    });
+    assert!(!crate::runners::show_shares(&read));
+
+    let facts = UsageCard::head_facts(&usage, Step::Api, Some(&quota));
+    assert_eq!(facts[0].value, "Claude API credit");
+    assert_eq!(facts[0].what, "in use");
+
+    let mut board = Board::new(read.clone());
+    let harness = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 500.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| {
+            crate::header::Header::show(ui, &mut board);
+            UsageCard::body(ui, &mut board);
+        });
+    let mut h = harness;
+    h.run_ok();
+    assert!(h.query_by_label("$1.50").is_some());
+    assert!(h.query_by_label("$42").is_some());
+    assert!(h.query_by_label("Builds may use").is_none());
+    assert!(h.query_by_label("Extra usage").is_none());
+    assert!(h.query_by_label("Antigravity Gemini").is_none());
+    assert!(h.query_by_label("Claude").is_some());
+}
+
+#[test]
+fn day_split_and_day_view_render_without_three_caller_zeros_when_who_null() {
+    use egui_kittest::kittest::Queryable;
+
+    let day = serde_json::json!({
+        "start": 1_700_000_000_000.0,
+        "from": 0.0,
+        "to": 14.0,
+        "base": 10.0,
+        "floor": 10.0,
+        "high": 30.0,
+        "today": true,
+        "used": [[0.0, 10.0], [7.0, 18.0]],
+        "calendar": [[0.0, 10.0], [14.0, 24.0]],
+        "allowed": [[0.0, 10.0], [14.0, 26.0]],
+        "who": null,
+    });
+    let u = Usage {
+        line: Ok(Line {
+            week: 18.0,
+            week_used: Some(18.0),
+            week_resets: "Mon 07:00".into(),
+            ..Line::default()
+        }),
+        chart: serde_json::json!({ "days": [day.clone()] }),
+        ..Usage::default()
+    };
+    let read = serde_json::json!({ "usage": u });
+    let mut board = Board::new(read);
+    let mut h = egui_kittest::Harness::builder()
+        .with_size(vec2(900.0, 700.0))
+        .with_pixels_per_point(2.0)
+        .with_context_setup(crate::fonts::Fonts::install)
+        .build_ui(move |ui| {
+            crate::weekchart::WeekChart::day_split(ui, &u, &day);
+            crate::dayview::DayView::day(ui, &mut board, &u);
+        });
+    h.run_ok();
+    assert!(h.query_by_label("Builds").is_none());
+    assert!(h.query_by_label("PR Watch").is_none());
+    assert!(h.query_by_label("Your sessions").is_none());
+    assert!(h.query_by_label_contains("The week allowed").is_some());
+}
+
+#[test]
+fn board_reading_refills_pace_view_on_settings_change() {
+    let now = Timestamp::now();
+    let refill = Timestamp::from_second(now.as_second() + 3 * 24 * 3600)
+        .unwrap()
+        .to_string();
+    let quota = Quota {
+        at: now.as_second(),
+        limits: vec![crate::reader::quota::Limit {
+            family: "Gemini".into(),
+            span: Span::Week,
+            left: Some(60.0),
+            refill,
+        }],
+        error: None,
+    };
+    let initial = serde_json::json!({
+        "settings": Settings::default(),
+        "usage": Usage {
+            line: Ok(Line {
+                week: 10.0,
+                week_used: Some(10.0),
+                ..Line::default()
+            }),
+            ..Usage::default()
+        },
+        "quota": quota,
+        "quota_history": [],
+    });
+    let mut board = Board::new(initial.clone());
+    let next_settings = pool_order(&[GEMINI_POOL, Step::Subscription]);
+    let mut updated = initial;
+    updated["settings"] = serde_json::json!(next_settings);
+    board.reading(Ok(updated));
+    assert_eq!(PaceView::of(&board.read).pool, Some(Pool::Gemini));
+}
+
+#[test]
+fn spend_lane_eta_uses_agy_pool_quota_pct() {
+    use crate::reader::estimate::{CostUnit, Estimate};
+    use crate::reader::queue::QueueRow;
+
+    let now = Timestamp::now().as_second();
+    let tz = TimeZone::system();
+    let u = Usage {
+        pool: Some(Pool::Gemini),
+        pace_line: Some(crate::reader::usage::PaceLine {
+            from: Timestamp::from_second(now - 3600)
+                .unwrap()
+                .to_zoned(tz.clone())
+                .strftime("%Y-%m-%dT%H:%M:%S")
+                .to_string(),
+            to: Timestamp::from_second(now + 6 * 24 * 3600)
+                .unwrap()
+                .to_zoned(tz.clone())
+                .strftime("%Y-%m-%dT%H:%M:%S")
+                .to_string(),
+            now: Timestamp::from_second(now)
+                .unwrap()
+                .to_zoned(tz.clone())
+                .strftime("%Y-%m-%dT%H:%M:%S")
+                .to_string(),
+        }),
+        series: Ok(Some(WeekSeries {
+            points: vec![[0.0, 0.0], [1.0, 2.0]],
+            ..WeekSeries::default()
+        })),
+        ..Usage::default()
+    };
+    let row = QueueRow {
+        source: Some(GEMINI_POOL),
+        estimate: Some(Estimate {
+            source: GEMINI_POOL,
+            unit: CostUnit::QuotaPct,
+            value: Some(4.0),
+            has_fallback: false,
+        }),
+        ..QueueRow::default()
+    };
+    let read = serde_json::json!({
+        "queues": {
+            "tools": { "rows": [row] }
+        }
+    });
+    let (count, eta) = crate::spend::lane_eta(&read, &u, "tools", &tz);
+    assert_eq!(count, 1);
+    assert!(eta.is_some());
 }

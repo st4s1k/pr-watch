@@ -117,6 +117,36 @@ impl UsageWords<'_> {
         pace.to_string()
     }
 
+    pub fn lines_for(
+        step: crate::reader::sources::Step,
+        pace: &Usage,
+        claude: &Usage,
+    ) -> Vec<String> {
+        match step {
+            crate::reader::sources::Step::Subscription => Self::lines(pace),
+            crate::reader::sources::Step::Agy(_, crate::reader::sources::Way::Subscription) => {
+                let mut rows = Self::lines(pace);
+                if let Some(first) = rows.first_mut() {
+                    *first = format!("  {} · {}", step.short_name(), first.trim_start());
+                }
+                rows
+            }
+            crate::reader::sources::Step::Api => match &claude.credit {
+                Ok(Some(c)) => vec![format!(
+                    "  {} · {} this week · {} since on",
+                    step.short_name(),
+                    crate::usage::money(c.week),
+                    crate::usage::money(c.spent)
+                )],
+                Ok(None) => vec![format!("  {} · $0 this week", step.short_name())],
+                Err(why) => vec![format!("  unknown usage: {why}")],
+            },
+            crate::reader::sources::Step::Agy(_, crate::reader::sources::Way::Api) => {
+                vec![format!("  {} · API (not paced)", step.short_name())]
+            }
+        }
+    }
+
     pub fn lines(u: &Usage) -> Vec<String> {
         let l = match &u.line {
             Ok(l) => l,

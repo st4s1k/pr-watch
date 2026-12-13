@@ -129,14 +129,7 @@ impl LaneHead {
         let waiting: Vec<&QueueRow> = rows.iter().filter(|x| !x.building).collect();
         let unit = week_unit.filter(|u| *u != 0.0);
         if waiting.is_empty() {
-            return unit
-                .map(|_| SourceTotal {
-                    source: Step::Subscription,
-                    value: "≈ 0\u{a0}%".to_string(),
-                    what: "Claude week".to_string(),
-                })
-                .into_iter()
-                .collect();
+            return vec![];
         }
         let mut out = Vec::new();
         for step in Step::ALL {

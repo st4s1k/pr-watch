@@ -142,29 +142,51 @@ impl Header {
     }
 
     fn week(ui: &mut Ui, b: &Board) {
-        let t = theme::tokens(ui.ctx());
-        let u = crate::read::usage(&b.read);
-        let (figure, colour) = match u.used() {
-            Some(used) => (
-                format!("{used:.1} %"),
-                crate::usage::UsageCard::tone(&u).colour(t),
-            ),
-            None => ("-".into(), t.faint),
+        let tok = theme::tokens(ui.ctx());
+        let set = crate::read::settings(&b.read);
+        let step = crate::sources::Sources::in_use(&set);
+        let claude = crate::read::usage(&b.read);
+        let pace = crate::paceview::PaceView::of(&b.read);
+        let (name, figure, colour) = if step == crate::reader::sources::Step::Api {
+            let (fig, col) = match &claude.credit {
+                Ok(Some(c)) => (crate::usage::money(c.week), tok.muted),
+                Ok(None) => ("$0".into(), tok.faint),
+                Err(_) => ("unknown".into(), tok.red),
+            };
+            (step.short_name().to_string(), fig, col)
+        } else if step.is_api() {
+            (step.short_name().to_string(), "API".into(), tok.muted)
+        } else {
+            let (figure, colour) = match pace.used() {
+                Some(used) => (
+                    format!("{used:.1} %"),
+                    crate::usage::UsageCard::tone(&pace).colour(tok),
+                ),
+                None => ("-".into(), tok.faint),
+            };
+            let name = if pace.pool.is_some() {
+                format!("{} · Week", step.short_name())
+            } else {
+                pace.line()
+                    .filter(|l| !l.plan.is_empty())
+                    .map_or("Week".to_string(), |l| format!("{} · Week", l.plan))
+            };
+            (name, figure, colour)
         };
-        let name = u
-            .line()
-            .filter(|l| !l.plan.is_empty())
-            .map_or("Week".to_string(), |l| format!("{} · Week", l.plan));
-        let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(t.muted));
+        let mut atoms = egui::Atoms::new(RichText::new(name).font(regular(BODY)).color(tok.muted));
         atoms.push_right(RichText::new(figure).font(semibold(BODY)).color(colour));
-        let r = ui.add(prw_ui::controls::button(atoms).frame_when_inactive(false));
-        egui::Popup::from_toggle_button_response(&r)
+        let res = ui.add(prw_ui::controls::button(atoms).frame_when_inactive(false));
+        egui::Popup::from_toggle_button_response(&res)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
             .gap(3.0)
             .frame(egui::Frame::popup(&ui.ctx().global_style()).inner_margin(8))
             .show(|ui| {
                 ui.set_max_width(420.0);
-                crate::usage::UsageCard::figures(ui, &u);
+                if step.is_api() {
+                    crate::usage::UsageCard::api_figures(ui, step, &claude);
+                } else {
+                    crate::usage::UsageCard::figures(ui, &pace);
+                }
             });
     }
 }

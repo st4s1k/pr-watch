@@ -178,3 +178,26 @@ fn dev_chat_is_also_a_numbered_name() {
     assert!(!DevChat::is(&json!({"session_title": "pr-watch-dev-"})));
     assert!(!DevChat::is(&json!({"session_title": "pr-watch-dev-x"})));
 }
+
+#[test]
+fn first_words_for_agy_omits_claude_room_line() {
+    use prw_core::cli::Cli;
+    let w = World::new("first-words-agy");
+    let home = w.0.join("dev");
+    let reset = Timestamp::now() + jiff::SignedDuration::from_hours(48);
+    fs::create_dir_all(home.join("usage")).unwrap();
+    fs::write(
+        home.join("usage/usage-live.json"),
+        json!({
+            "week": 47.0,
+            "week_reset": reset.to_string(),
+        })
+        .to_string(),
+    )
+    .unwrap();
+
+    let claude_words = DevChat::first_words_for(&w.0, &home, Cli::Claude);
+    let agy_words = DevChat::first_words_for(&w.0, &home, Cli::Agy);
+    assert!(claude_words.contains("week: used 47.0 %"), "{claude_words}");
+    assert!(!agy_words.contains("week: used 47.0 %"), "{agy_words}");
+}

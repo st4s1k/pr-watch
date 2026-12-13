@@ -81,6 +81,8 @@ fn rust_in_check() -> Flight {
         step: None,
         priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
+        source: None,
+        estimate: None,
     }
 }
 
@@ -104,6 +106,8 @@ fn rust_in_build() -> Flight {
         step: None,
         priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
+        source: None,
+        estimate: None,
     }
 }
 

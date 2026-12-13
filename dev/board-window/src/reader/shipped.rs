@@ -233,9 +233,13 @@ pub(super) fn shipped(
         .from
         .zip(span.to)
         .map(|(from, to)| (said(from), said(to)));
-    let session = super::flight::finished(c, &commit, &item).map_or("", |b| b.sid.as_str());
-    let build =
-        stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str()))).session(session);
+    let built_row = super::flight::finished(c, &commit, &item);
+    let build = stages::built(took, times.as_ref().map(|(a, b)| (a.as_str(), b.as_str())))
+        .ended_session(
+            built_row.map_or("", |b| b.sid.as_str()),
+            built_row.is_some_and(|b| b.source.cli() == prw_core::cli::Cli::Agy),
+            built_row.map_or_else(std::path::PathBuf::new, |b| b.live.clone()),
+        );
     let fixing = c
         .with
         .sessions
@@ -337,8 +341,15 @@ pub(super) fn shipped(
         size.map_or("", Size::word),
         kind.as_ref().map_or("", Kind::word),
     );
-    let source = super::flight::finished(c, &commit, &item)
-        .map_or(super::sources::Step::Subscription, |b| b.source);
+    let source = built_row.map_or(super::sources::Step::Subscription, |b| b.source);
+    let estimate = super::flight::step_estimate(
+        built_row,
+        c.with.items,
+        c.with.built,
+        source,
+        sized.0,
+        sized.1,
+    );
     Ok(Flight {
         item: Fold {
             title: &dots_off(&item),
@@ -372,5 +383,7 @@ pub(super) fn shipped(
         parts: row,
         step: None,
         earlier: String::new(),
+        source: Some(source),
+        estimate,
     })
 }

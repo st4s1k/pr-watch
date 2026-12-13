@@ -295,9 +295,9 @@ fn units(r: &Record, sessions: &Sessions, built: &[Built]) -> Option<f64> {
     titled.or_else(|| mine().next()).map(|b| b.units)
 }
 
-fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
+fn finished_built<'a>(r: &Record, built: &'a [Built]) -> Option<&'a Built> {
     if r.by == By::Hand || r.stage == StageName::Build {
-        return "";
+        return None;
     }
     let titled = |b: &&Built| {
         b.lane == "tools"
@@ -305,11 +305,7 @@ fn build_session<'a>(r: &Record, built: &'a [Built]) -> &'a str {
                 .split_once(' ')
                 .is_some_and(|(_, t)| same_title(t, &r.item))
     };
-    built
-        .iter()
-        .rev()
-        .find(titled)
-        .map_or("", |b| b.sid.as_str())
+    built.iter().rev().find(titled)
 }
 
 fn queued(kept: &mut Kept, tools: &Path, title: &str) -> Option<(String, String, Priority)> {
@@ -368,7 +364,14 @@ pub fn read(
     };
     let paused = tools_paused_at(kept, &DevHome::of(tools).join("state"));
     let mut all = timed_stages(r, paused, now);
-    all[0].session = build_session(r, spent.built).into();
+    let built_row = finished_built(r, spent.built);
+    if let Some(b) = built_row {
+        all[0] = all[0].clone().ended_session(
+            &b.sid,
+            b.source.cli() == prw_core::cli::Cli::Agy,
+            b.live.clone(),
+        );
+    }
     let stop = paused.unwrap_or(now);
     if let (StageName::Check, Some(f)) = (r.stage, &r.failed) {
         let what = if f.what.is_empty() {
@@ -426,16 +429,27 @@ pub fn read(
     let parts = file.as_ref().and_then(|(id, md, _)| {
         partsrow::read(kept, &where_at, id, md, &r.item, lines, in_hand, now)
     });
+    let source = if r.stage == StageName::Build {
+        super::flight::building_source(sessions, "tools")
+    } else {
+        built_row.map(|b| b.source)
+    };
+    let claude_sub = source.is_none_or(|s| s == super::sources::Step::Subscription);
+    let estimate = source.and_then(|s| {
+        super::flight::step_estimate(built_row, spent.items, spent.built, s, size, kind)
+    });
     Ok(InFlight::Item(Box::new(Flight {
         item: r.item.clone(),
         commit: String::new(),
         pushed: None,
         size: r.size,
         kind: r.kind.clone(),
-        units: units(r, sessions, spent.built),
+        units: claude_sub
+            .then(|| units(r, sessions, spent.built))
+            .flatten(),
         usual: spent
             .estimate(super::sources::Step::Subscription, size, kind, ("", ""))
-            .filter(|_| r.by == By::Runner),
+            .filter(|_| r.by == By::Runner && claude_sub),
         stages: all,
         since: began,
         by: Some(r.by),
@@ -451,5 +465,7 @@ pub fn read(
         parts,
         step: last_step(r, sessions, stop),
         earlier: String::new(),
+        source,
+        estimate,
     })))
 }

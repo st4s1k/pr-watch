@@ -404,18 +404,49 @@ impl Moment {
         parked::price(&mut parked, &prices, now);
         let waiting = waiting::read(&parked);
         let job_rows = jobrows::read(kept, tools, zoned, panes, &dog, &people.runner, &held);
-        let shares = match table {
-            Ok(alive) => shares::read(
+        let q = quota::read(kept, &state);
+        let history = quota::read_history_kept(kept, &state);
+        let agy_series = crate::usage::UsageCard::active_pool(&set).and_then(|pool| {
+            let end = crate::paceview::week_end(pool, q.as_ref(), &history)?;
+            let start = end - 7 * 24 * 3600;
+            let raw = crate::paceview::raw_week_points(pool, q.as_ref(), &history, start, end);
+            let brain = crate::cmds::files::agy_brain_dir(&at.home);
+            let prw_db = at.home.join(".pr-watch/pr-watch.db");
+            let rows = super::series::read_agy_rows(
                 kept,
                 tools,
-                claude,
-                alive,
-                used.week_from(),
+                &brain,
+                &prw_db,
+                super::series::AgyWindow { pool, start, end },
                 zoned.time_zone(),
-            ),
-            Err(why) => Err(Error::Unread(format!(
-                "the sessions that run are not known: {why}"
-            ))),
+            );
+            super::series::agy_split(&raw, &rows, start, end)
+        });
+        let active_step = crate::sources::Sources::in_use(&set);
+        let shares = match active_step {
+            super::sources::Step::Subscription => match table {
+                Ok(alive) => shares::read(
+                    kept,
+                    tools,
+                    claude,
+                    alive,
+                    used.week_from(),
+                    zoned.time_zone(),
+                ),
+                Err(why) => Err(Error::Unread(format!(
+                    "the sessions that run are not known: {why}"
+                ))),
+            },
+            super::sources::Step::Agy(pool, super::sources::Way::Subscription) => {
+                if let Some(end) = crate::paceview::week_end(pool, q.as_ref(), &history) {
+                    let start = end - 7 * 24 * 3600;
+                    let brain = crate::cmds::files::agy_brain_dir(&at.home);
+                    shares::read_agy(kept, tools, &brain, pool, start, end, zoned.time_zone())
+                } else {
+                    Ok(None)
+                }
+            }
+            _ => Ok(None),
         };
         let mut unread = done::unread(&made);
         unread.extend(held.unread());
@@ -428,8 +459,10 @@ impl Moment {
         unread.extend(flight::unread(&flights));
         unread.extend(job.as_ref().err().map(|why| format!("Tests job: {why}")));
         unread.extend(errors::unread(&found));
-        unread.extend(used.unread());
-        unread.extend(shares.as_ref().err().map(|why| format!("Shares: {why}")));
+        unread.extend(used.unread_for(set.on));
+        if active_step == super::sources::Step::Subscription {
+            unread.extend(shares.as_ref().err().map(|why| format!("Shares: {why}")));
+        }
         unread.extend(released.bad.iter().cloned());
         unread.extend(items::unread("Queue", &queues));
         unread.extend(items::unread("Parked", &parked));
@@ -449,24 +482,6 @@ impl Moment {
         read.insert("releases".into(), json!(released));
         read.insert("systems".into(), json!(red));
         read.insert("usage".into(), json!(used));
-        let q = quota::read(kept, &state);
-        let history = quota::read_history_kept(kept, &state);
-        let agy_series = crate::usage::UsageCard::active_pool(&set).and_then(|pool| {
-            let end = crate::paceview::week_end(pool, q.as_ref(), &history)?;
-            let start = end - 7 * 24 * 3600;
-            let raw = crate::paceview::raw_week_points(pool, q.as_ref(), &history, start, end);
-            let brain = crate::cmds::files::agy_brain_dir(&at.home);
-            let prw_db = at.home.join(".pr-watch/pr-watch.db");
-            let rows = super::series::read_agy_rows(
-                kept,
-                tools,
-                &brain,
-                &prw_db,
-                super::series::AgyWindow { pool, start, end },
-                zoned.time_zone(),
-            );
-            super::series::agy_split(&raw, &rows, start, end)
-        });
         read.insert("quota".into(), json!(q));
         read.insert("quota_history".into(), json!(history));
         read.insert("agy_series".into(), json!(agy_series));

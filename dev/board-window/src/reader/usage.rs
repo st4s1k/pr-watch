@@ -128,15 +128,35 @@ impl Usage {
     }
 
     pub fn unread(&self) -> Vec<String> {
-        let line = self.line.as_ref().err().into_iter();
-        let gate = self.gate.bad.values();
-        let series = self.series.as_ref().err().into_iter();
-        let credit = self.credit.as_ref().err().into_iter();
-        line.chain(gate)
-            .chain(series)
-            .chain(credit)
-            .map(|why| format!("Usage: {why}"))
-            .collect()
+        self.unread_for(crate::session::masters::Masters::ALL)
+    }
+
+    pub fn unread_for(&self, on: crate::session::masters::Masters) -> Vec<String> {
+        let mut out = Vec::new();
+        if on.is_on(Step::Subscription) {
+            out.extend(self.line.as_ref().err().map(|why| format!("Usage: {why}")));
+            out.extend(
+                self.series
+                    .as_ref()
+                    .err()
+                    .map(|why| format!("Usage: {why}")),
+            );
+        }
+        if Step::ALL
+            .into_iter()
+            .any(|step| step.paced() && on.is_on(step))
+        {
+            out.extend(self.gate.bad.values().map(|why| format!("Usage: {why}")));
+        }
+        if on.is_on(Step::Api) {
+            out.extend(
+                self.credit
+                    .as_ref()
+                    .err()
+                    .map(|why| format!("Usage: {why}")),
+            );
+        }
+        out
     }
 }
 

@@ -133,11 +133,37 @@ pub fn lane_eta(read: &Value, u: &Usage, lane: &str, tz: &TimeZone) -> (usize, O
     if count == 0 {
         return (0, None);
     }
-    let cost: f64 = rows
-        .iter()
-        .filter(|r| r.on_subscription())
-        .map(crate::reader::queue::QueueRow::claim_cost)
-        .sum();
+    let cost: f64 = match u.pool {
+        Some(pool) => {
+            let want =
+                crate::reader::sources::Step::Agy(pool, crate::reader::sources::Way::Subscription);
+            rows.iter()
+                .filter(|r| {
+                    r.source == Some(want) || r.estimate.as_ref().is_some_and(|e| e.source == want)
+                })
+                .filter_map(|r| {
+                    let est = r
+                        .estimate
+                        .as_ref()
+                        .filter(|e| e.unit == crate::reader::estimate::CostUnit::QuotaPct)?;
+                    let v = est.value?;
+                    Some(
+                        match r.parts.as_ref().and_then(|p| p.total.map(|t| (p.part, t))) {
+                            Some((part, total)) if r.building => {
+                                v * f64::from(total.saturating_sub(part)) / f64::from(total.max(1))
+                            }
+                            _ => v,
+                        },
+                    )
+                })
+                .sum()
+        }
+        None => rows
+            .iter()
+            .filter(|r| r.on_subscription())
+            .map(crate::reader::queue::QueueRow::claim_cost)
+            .sum(),
+    };
     let rate = u.series().and_then(|s| climb_rate(&s.points));
     let eta = rate.filter(|r| *r > 0.0 && cost > 0.0).and_then(|r| {
         let ms = (cost / r * 3600.0 * 1000.0).round().to_i64()?;

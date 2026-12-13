@@ -1040,3 +1040,30 @@ fn the_first_word_names_the_step_the_source_file_holds() {
         );
     }
 }
+
+#[test]
+fn agy_runs_on_words_uses_step_short_name() {
+    for (step, expected) in [
+        ("antigravity-gemini-subscription", "Antigravity Gemini"),
+        ("antigravity-claude-subscription", "Antigravity Claude"),
+        ("antigravity-gemini-api", "Antigravity Gemini API"),
+    ] {
+        let w = World::new(&format!("sessions-agy-{step}"));
+        let name = "20261031-100000-build.txt";
+        let source = format!(
+            r#"{{"source":"antigravity","step":"{step}","model":"gemini-4-neon","effort":"high","out_till":0}}"#
+        );
+        w.record("103", "sid-a", &w.clone.join("dev"), json!({}));
+        w.answer(name, "103", &[(".source", source.as_str())]);
+        let table = runner_table(
+            &w.t.path().join("sessions").join(name).to_string_lossy(),
+            "agy -p # Who does what",
+        );
+        let got = seen(&w, &table, at(NOW));
+        let on = got.runner[0].runs_on.as_ref().unwrap();
+        assert_eq!(
+            on.words(at(NOW), &zone()),
+            format!("{expected} · Gemini 4 Neon high")
+        );
+    }
+}

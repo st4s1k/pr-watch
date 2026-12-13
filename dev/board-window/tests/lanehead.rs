@@ -29,6 +29,8 @@ fn flight(stages: &[(StageName, StageState)], since: &str) -> Flight {
         step: None,
         priority: prw_dev::reader::items::Priority::Medium,
         earlier: String::new(),
+        source: None,
+        estimate: None,
     }
 }
 
@@ -486,8 +488,16 @@ mod saved_lanes {
 
     #[test]
     fn a_split_item_being_built_counts_nothing() {
-        assert_eq!(week_of(&parted(5.0, 5, 6, true)), "≈ 0\u{a0}%");
-        assert_eq!(week_of(&parted(5.0, 3, 27, true)), "≈ 0\u{a0}%");
+        for part in [(5, 6), (3, 27)] {
+            let words: Vec<String> = facts(
+                &parted(5.0, part.0, part.1, true),
+                &json!({"usage": {"week_unit": 10.0}}),
+            )
+            .into_iter()
+            .map(|f| f.1)
+            .collect();
+            assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
+        }
     }
 
     #[test]
@@ -498,11 +508,18 @@ mod saved_lanes {
 
     #[test]
     fn a_plain_building_item_counts_nothing() {
-        assert_eq!(week_sum(&[(Some(5.0), true)]), "≈ 0\u{a0}%");
+        let words: Vec<String> = facts(
+            &costing(&[(Some(5.0), true)]),
+            &json!({"usage": {"week_unit": 10.0}}),
+        )
+        .into_iter()
+        .map(|f| f.1)
+        .collect();
+        assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
     }
 
     #[test]
-    fn no_week_unit_gives_no_sum_and_an_empty_queue_says_zero() {
+    fn no_week_unit_gives_no_sum_and_an_empty_queue_emits_no_claude_week() {
         for read in [json!({}), json!({"usage": {"week_unit": 0}})] {
             let words: Vec<String> = facts(&costing(&[(Some(1.0), false)]), &read)
                 .into_iter()
@@ -510,7 +527,7 @@ mod saved_lanes {
                 .collect();
             assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
         }
-        assert_eq!(week_sum(&[]), "≈ 0\u{a0}%");
+        assert_eq!(LaneHead::source_totals(&[], Some(10.0)), vec![]);
         assert_eq!(week_sum(&[(Some(0.5), false)]), "under 0.1\u{a0}%");
     }
 
@@ -666,6 +683,8 @@ mod drawn_tag {
                         step: None,
                         priority: p,
                         earlier: String::new(),
+                        source: None,
+                        estimate: None,
                     })),
                     None => InFlight::Nothing,
                 };

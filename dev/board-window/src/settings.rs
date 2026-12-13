@@ -261,7 +261,7 @@ fn show_workflows(s: &Settings, key: &str) -> bool {
 fn agy_efforts(s: &Settings, model: &str) -> Vec<String> {
     s.agy.efforts_of(model).map_or_else(
         || ["low", "medium", "high"].map(String::from).to_vec(),
-        |list| list.to_vec(),
+        <[String]>::to_vec,
     )
 }
 

@@ -1,5 +1,6 @@
 use super::buildcosts::{self, Built};
 use super::building::{self, Building, Session};
+use super::estimate::{CostUnit, Estimate};
 use super::fold::Fold;
 use super::hang::{self, Note, Step};
 use super::holds::Holds;
@@ -62,6 +63,10 @@ pub struct Flight {
     pub step: Option<LastStep>,
     #[serde(default)]
     pub earlier: String,
+    #[serde(default)]
+    pub source: Option<super::sources::Step>,
+    #[serde(default)]
+    pub estimate: Option<Estimate>,
 }
 
 pub(super) fn ship_logs(commit: &str) -> Vec<(String, String)> {
@@ -560,6 +565,78 @@ pub(super) fn finished<'a>(c: &Ctx<'a>, commit: &str, item: &str) -> Option<&'a 
         .or_else(|| mine.clone().find(|b| titled(b)))
 }
 
+pub(super) fn building_source(sessions: &Sessions, own: &str) -> Option<super::sources::Step> {
+    let s = sessions
+        .runner
+        .iter()
+        .find(|s| s.lane == own && matches!(s.label.as_str(), "build" | "review" | "plan"))?;
+    let on = s.runs_on.as_ref().ok()?;
+    Some(match on.on {
+        super::sessions::On::Cloud => super::sources::Step::Subscription,
+        super::sessions::On::Claude => on
+            .step
+            .as_deref()
+            .and_then(super::sources::Step::parse)
+            .unwrap_or(super::sources::Step::Subscription),
+        super::sessions::On::Antigravity => on
+            .step
+            .as_deref()
+            .and_then(super::sources::Step::parse)
+            .unwrap_or_else(|| {
+                super::sources::Step::Agy(
+                    super::sources::Pool::of_model(&on.model)
+                        .unwrap_or(super::sources::Pool::Gemini),
+                    super::sources::Way::Subscription,
+                )
+            }),
+    })
+}
+
+pub(super) fn step_estimate(
+    built: Option<&Built>,
+    items: &Costs,
+    all_built: &[Built],
+    source: super::sources::Step,
+    size: &str,
+    kind: &str,
+) -> Option<Estimate> {
+    if source == super::sources::Step::Subscription {
+        return None;
+    }
+    if source.is_api() {
+        let value = built
+            .and_then(|b| b.usd.filter(|u| *u > 0.0))
+            .or_else(|| itemcosts::estimate_usd(items, all_built, source, size, kind, ("", "")));
+        return Some(Estimate {
+            source,
+            unit: CostUnit::Dollars,
+            value,
+            has_fallback: false,
+        });
+    }
+    if let Some(pct) = built
+        .and_then(|b| b.quota_pct)
+        .or_else(|| itemcosts::estimate_quota_pct(items, all_built, source, size, kind, ("", "")))
+    {
+        return Some(Estimate {
+            source,
+            unit: CostUnit::QuotaPct,
+            value: Some(pct),
+            has_fallback: false,
+        });
+    }
+    let tokens = built
+        .map(|b| b.units)
+        .filter(|u| *u > 0.0)
+        .or_else(|| itemcosts::estimate(items, all_built, source, size, kind, ("", "")));
+    Some(Estimate {
+        source,
+        unit: CostUnit::Tokens,
+        value: tokens,
+        has_fallback: false,
+    })
+}
+
 fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
     let item = dots_off(&b.item);
     let ItemFile {
@@ -625,6 +702,10 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
     all.push(build);
     all.extend(stages::to_come(u.push, u.release));
     c.mark(&mut all, c.stuck_build(marked.0, marked.1));
+    let source = building_source(c.with.sessions, c.row.own);
+    let claude_sub = source.is_none_or(|s| s == super::sources::Step::Subscription);
+    let estimate =
+        source.and_then(|s| step_estimate(None, c.with.items, c.with.built, s, sized.0, sized.1));
     Flight {
         item: Fold {
             title: &item,
@@ -636,15 +717,19 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         pushed: None,
         size,
         kind: kind.clone(),
-        units: units(c, Some(b), "", &item),
-        usual: itemcosts::estimate(
-            c.with.items,
-            c.with.built,
-            super::sources::Step::Subscription,
-            sized.0,
-            sized.1,
-            ("", ""),
-        ),
+        units: claude_sub.then(|| units(c, Some(b), "", &item)).flatten(),
+        usual: claude_sub
+            .then(|| {
+                itemcosts::estimate(
+                    c.with.items,
+                    c.with.built,
+                    super::sources::Step::Subscription,
+                    sized.0,
+                    sized.1,
+                    ("", ""),
+                )
+            })
+            .flatten(),
         stages: all,
         since: hm(began),
         by: None,
@@ -654,6 +739,8 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         parts: row,
         step: None,
         earlier: earlier_try(c, &item),
+        source,
+        estimate,
     }
 }
 

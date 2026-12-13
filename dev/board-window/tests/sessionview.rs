@@ -568,3 +568,33 @@ fn steps_parses_both_claude_and_agy_entries_through_session_log() {
     assert!(h.query_by_label("cargo check").is_some());
     assert!(h.query_by_label("src/lib.rs").is_some());
 }
+
+#[test]
+fn target_of_ended_carries_agy_live_path() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("sessionview-agy-ended-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let live = dir.join("ended-build.txt.live");
+    fs::write(
+        &live,
+        "10:00 read   src/lib.rs\n10:01 reply  agy-ended-live-step\n",
+    )
+    .unwrap();
+
+    let target = Target::of_ended("", "build", true, live.clone());
+    assert!(target.agy);
+    assert_eq!(target.live, live);
+
+    let view = View::open(
+        &dir.join("missing-claude"),
+        "SESSIONS",
+        target,
+        Arc::new(std::sync::Mutex::new(None)),
+    );
+    let mut h = showing(view);
+    until(&mut h, |h| h.query_by_label("src/lib.rs").is_some());
+    assert!(h.query_by_label("agy-ended-live-step").is_some());
+    assert!(h.query_by_label("Session · build · ended").is_some());
+    let _ = fs::remove_dir_all(&dir);
+}

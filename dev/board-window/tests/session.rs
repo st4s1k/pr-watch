@@ -3764,3 +3764,30 @@ fn agy_session_skips_workflows_note_and_log() {
         .unwrap()
         .contains(WORKFLOWS_NOTE));
 }
+
+#[test]
+fn agy_build_source_resolves_agy_review_model() {
+    let mut w = Fake {
+        agy: true,
+        settings: "opus high off",
+        cells: vec![(GEMINI_SUB, "gemini-4-neon high off")],
+        ..world(&[Run {
+            answer: READY,
+            tokens: 5,
+            ..Run::default()
+        }])
+    };
+    run_session(
+        &mut w,
+        "Build it.",
+        "build",
+        Opts {
+            size: "L".into(),
+            ..Opts::default()
+        },
+    );
+    let source: Value = serde_json::from_str(&file(&w, &format!("{ANSWER}.source"))).unwrap();
+    assert_eq!(source["source"], "antigravity");
+    assert_eq!(source["review"]["model"], "gemini-4-neon");
+    assert_eq!(source["review"]["effort"], "high");
+}

@@ -314,6 +314,38 @@ fn a_done_ticket_does_not_say_done_twice() {
 }
 
 #[test]
+fn a_building_subtask_drops_its_line_when_the_story_already_says_it_builds() {
+    let head = json!({"key": "API-180", "mine": true, "category": "indeterminate"});
+    let sub = json!({"key": "API-182", "mine": true, "category": "indeterminate"});
+    let units = [Unit {
+        head: &head,
+        subtasks: vec![&sub],
+    }];
+    let mut lines = HashMap::from([
+        (
+            "API-180".to_string(),
+            json!({"key": "API-180", "now": null}),
+        ),
+        (
+            "API-182".to_string(),
+            json!({
+                "key": "API-182",
+                "now": null,
+                "card": {"tone": "run", "owner": "PR Watch:", "say": "Its build session is working"},
+                "stage": {"state": "building", "word": "Building", "text": "Building · working"}
+            }),
+        ),
+    ]);
+    lift_owner(&units, &mut lines);
+    assert_eq!(
+        lines["API-180"]["now"]["text"],
+        "API-182: Its build session is working"
+    );
+    assert_eq!(lines["API-182"]["stage"]["text"], "");
+    assert!(lines["API-182"]["now"].is_null());
+}
+
+#[test]
 fn the_priority_most_rows_share_is_not_shown() {
     let mut lines: HashMap<String, Value> = (1..=5)
         .map(|n| (format!("API-{n}"), json!({"priority": "= Medium"})))

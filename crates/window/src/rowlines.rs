@@ -118,7 +118,9 @@ impl RowLines<'_> {
         if let Some(full) = self.calls(ui) {
             run.put(ui, full, t.amber);
         }
-        if run.part(ui, self.stand.spin_width()) {
+        if (!self.stand.words.is_empty() || self.stand.spins)
+            && run.part(ui, self.stand.spin_width())
+        {
             if self.stand.spins {
                 self.stand.spin(ui, run.x, run.cy);
                 run.x += self.stand.spin_width();

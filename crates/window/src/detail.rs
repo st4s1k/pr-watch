@@ -170,11 +170,14 @@ impl Detail<'_> {
                 if card.icon.as_deref() == Some("spinner") {
                     Spin::spinner(ui, theme::SPINNER_SMALL, colour);
                 }
-                ui.add(selectable(
-                    RichText::new(&card.word)
-                        .font(theme::semibold(theme::BODY))
-                        .color(colour),
-                ));
+                let word = card.stand_word();
+                if !word.is_empty() {
+                    ui.add(selectable(
+                        RichText::new(word)
+                            .font(theme::semibold(theme::BODY))
+                            .color(colour),
+                    ));
+                }
             },
             |ui| {
                 if let Some(calls) = card.calls_words() {

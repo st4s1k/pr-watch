@@ -567,7 +567,7 @@ impl List<'_> {
         let (words, colour) = match rebase.words() {
             Some(words) if rebase.waits() => (words, t.blue.gamma_multiply(theme::BUSY_OPACITY)),
             Some(words) => (words, t.blue),
-            None => (card.word.as_str(), card.tone().colour(t)),
+            None => (card.stand_word(), card.tone().colour(t)),
         };
         let lines = RowLines {
             card,

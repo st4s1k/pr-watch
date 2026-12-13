@@ -668,20 +668,36 @@ fn waiting(shown: &[Value]) -> usize {
 
 fn lift_owner(units: &[Unit], lines: &mut HashMap<String, Value>) {
     for unit in units.iter().filter(|unit| !unit.subtasks.is_empty()) {
-        let said: Vec<Value> = unit
+        let said: Vec<(String, Value)> = unit
             .subtasks
             .iter()
             .filter(|sub| sub["mine"] == true && !read::done(sub))
-            .filter_map(|sub| lines.get(sub["key"].as_str()?).and_then(owner_line))
+            .filter_map(|sub| {
+                let key = sub["key"].as_str()?;
+                let line = lines.get(key)?;
+                owner_line(line).map(|one| (key.to_string(), one))
+            })
             .collect();
         let found = said
             .iter()
-            .find(|one| one["tone"] == "you")
+            .find(|(_, one)| one["tone"] == "you")
             .or(said.first())
             .cloned();
+        let mut lifted = None;
         if let Some(head) = lines.get_mut(unit.head["key"].as_str().unwrap_or("")) {
             if head["now"].is_null() {
-                head["now"] = found.unwrap_or(Value::Null);
+                if let Some((sub_key, line)) = found {
+                    head["now"] = line;
+                    lifted = Some(sub_key);
+                }
+            }
+        }
+        if let Some(sub_key) = lifted {
+            if let Some(sub) = lines.get_mut(&sub_key) {
+                if sub["stage"]["state"] == "building" {
+                    sub["stage"]["text"] = json!("");
+                    sub["now"] = Value::Null;
+                }
             }
         }
     }

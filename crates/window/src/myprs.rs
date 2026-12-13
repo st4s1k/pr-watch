@@ -703,11 +703,32 @@ impl Card {
         line.push_str(part);
     }
 
+    fn findings_count(&self) -> Option<usize> {
+        let num = self
+            .word
+            .strip_suffix(" findings")
+            .or_else(|| self.word.strip_suffix(" finding"))?;
+        num.parse().ok()
+    }
+
+    pub fn stand_word(&self) -> &str {
+        if self.calls > 0 && self.findings_count().is_some() {
+            ""
+        } else {
+            self.word.as_str()
+        }
+    }
+
     pub fn calls_words(&self) -> Option<String> {
         match self.calls {
             0 => None,
-            1 => Some("needs your call".to_string()),
-            n => Some(format!("needs your call · {n}")),
+            n => match self.findings_count() {
+                Some(total) if total != n => {
+                    Some(format!("needs your call · {n} of {}", self.word))
+                }
+                _ if n == 1 => Some("needs your call".to_string()),
+                _ => Some(format!("needs your call · {n}")),
+            },
         }
     }
 }

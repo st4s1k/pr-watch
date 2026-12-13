@@ -11,6 +11,15 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Three repeats removed from My PRs, My tickets and Usage
+
+- **Changed** My PRs cards no longer repeat the findings count beside `needs your call`.
+  When the two counts differ, the card shows `needs your call · N of M findings`.
+- **Changed** A building subtask under an open story drops its second line while the story
+  already names that subtask as building.
+- **Changed** The Usage pane drops its duplicate `Usage` heading and moves `Refresh` to
+  the right of the first row.
+
 ### Status popup scrolls inside the window
 
 - **Fixed** The Status popup now scrolls inside the window height so long lists never overflow off the bottom.

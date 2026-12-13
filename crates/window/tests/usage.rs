@@ -410,3 +410,23 @@ fn the_floor_label_stays_and_clears_the_first_tick_in_week_and_day() {
     pick(&mut harness, "Chart view", "Day");
     apart(&harness, "2 %", "00");
 }
+
+#[test]
+fn usage_pane_drops_its_duplicate_heading_and_keeps_refresh_on_the_first_row() {
+    let (prw, _) = Watching::new();
+    let harness = usage_window("usage-no-heading.json", prw);
+    assert!(
+        painted(&harness, "Usage").is_empty(),
+        "the pane does not repeat the window's Usage title"
+    );
+    let first = harness
+        .get_by_label(
+            "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
+        )
+        .rect();
+    let refresh = harness.get_by_label("Refresh Usage").rect();
+    assert!(
+        (refresh.center().y - first.center().y).abs() < 20.0,
+        "Refresh sits on the first row: first {first:?}, refresh {refresh:?}"
+    );
+}

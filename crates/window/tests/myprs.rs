@@ -3547,6 +3547,39 @@ fn a_second_line_drops_the_repo_and_a_grouped_key() {
 }
 
 #[test]
+fn calls_words_drops_same_findings_count_and_names_total_when_it_differs() {
+    let same = Card {
+        word: "2 findings".into(),
+        calls: 2,
+        ..Card::default()
+    };
+    assert_eq!(same.stand_word(), "");
+    assert_eq!(same.calls_words().as_deref(), Some("needs your call · 2"));
+
+    let different = Card {
+        word: "5 findings".into(),
+        calls: 2,
+        ..Card::default()
+    };
+    assert_eq!(different.stand_word(), "");
+    assert_eq!(
+        different.calls_words().as_deref(),
+        Some("needs your call · 2 of 5 findings")
+    );
+
+    let other_word = Card {
+        word: "Fix running".into(),
+        calls: 2,
+        ..Card::default()
+    };
+    assert_eq!(other_word.stand_word(), "Fix running");
+    assert_eq!(
+        other_word.calls_words().as_deref(),
+        Some("needs your call · 2")
+    );
+}
+
+#[test]
 fn each_card_starts_where_the_one_above_ends() {
     let mut second = opened_card();
     second.key = "api#222".into();

@@ -3,8 +3,8 @@ use crate::panehead::PaneHead;
 use crate::usage::{ChartView, UsageAnswer, UsageKey, UsageLimits, UsageState};
 use crate::usagechart::UsageChartView;
 use eframe::egui::{
-    scroll_area::ScrollBarVisibility, style::ScrollStyle, text::LayoutJob, Frame, Margin, RichText,
-    ScrollArea, TextEdit, TextFormat, Ui,
+    containers::Sides, scroll_area::ScrollBarVisibility, style::ScrollStyle, Frame, Margin,
+    RichText, ScrollArea, TextEdit, Ui,
 };
 use egui_extras::Column;
 use prw_ui::controls::{self, Barred};
@@ -33,21 +33,6 @@ impl UsagePane<'_> {
         let t = theme::tokens(ui.ctx());
         let mut go = None;
         ui.spacing_mut().item_spacing.y = theme::NO_GAP;
-        let mut title = LayoutJob::default();
-        title.append(
-            "Usage",
-            0.0,
-            TextFormat::simple(theme::semibold(theme::BODY), t.text),
-        );
-        title.wrap.max_rows = 1;
-        let head = PaneHead {
-            title,
-            refresh: "Refresh Usage",
-            reading: self.state.is_reading(),
-        };
-        if head.show_beside_close_mark(ui) {
-            go = Some(UsageGo::Refresh);
-        }
         if let Some(why) = &self.state.failed {
             PaneHead::line(ui, &format!("Usage did not answer: {why}"), t.amber);
         }
@@ -67,26 +52,45 @@ impl UsagePane<'_> {
         go
     }
 
+    fn first_row(&self, ui: &mut Ui, go: &mut Option<UsageGo>, left: impl FnOnce(&mut Ui)) {
+        Sides::new().shrink_left().show(ui, left, |ui| {
+            ui.add_space(theme::ICON_BUTTON.x);
+            if PaneHead::controls(ui, "Refresh Usage", self.state.is_reading()) {
+                *go = Some(UsageGo::Refresh);
+            }
+        });
+    }
+
     fn body(&mut self, ui: &mut Ui, go: &mut Option<UsageGo>) {
         let t = theme::tokens(ui.ctx());
         let state = self.state;
         let Some(answer) = &state.answer else {
-            if state.failed.is_none() {
-                ui.label(RichText::new("Reading Usage…").color(t.muted));
-            }
+            self.first_row(ui, go, |ui| {
+                if state.failed.is_none() {
+                    ui.label(RichText::new("Reading Usage…").color(t.muted));
+                }
+            });
             return;
         };
         if answer.providers.claude {
-            ui.label(
-                RichText::new(
-                    "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
-                )
-                .color(t.muted),
-            );
+            self.first_row(ui, go, |ui| {
+                ui.label(
+                    RichText::new(
+                        "How much of your Claude plan PR Watch uses. Your own sessions are never held.",
+                    )
+                    .color(t.muted),
+                );
+            });
             ui.add_space(theme::KIT_SECTION_GAP);
         }
         if !answer.ok {
-            ui.label(RichText::new(&answer.message).color(t.red));
+            if answer.providers.claude {
+                ui.label(RichText::new(&answer.message).color(t.red));
+            } else {
+                self.first_row(ui, go, |ui| {
+                    ui.label(RichText::new(&answer.message).color(t.red));
+                });
+            }
             return;
         }
         let read = if answer.providers.claude {
@@ -96,7 +100,7 @@ impl UsagePane<'_> {
         } else {
             false
         };
-        Self::numbers(ui, answer, read, go);
+        self.numbers(ui, answer, read, !answer.providers.claude, go);
         if answer.providers.claude {
             if let Some(chart) = &answer.chart {
                 ui.add_space(theme::KIT_SECTION_GAP);
@@ -168,10 +172,23 @@ Turning it on with no limit set picks Week 20 % and both stops at 90 %.",
         on
     }
 
-    fn numbers(ui: &mut Ui, answer: &UsageAnswer, read: bool, go: &mut Option<UsageGo>) {
+    fn numbers(
+        &self,
+        ui: &mut Ui,
+        answer: &UsageAnswer,
+        read: bool,
+        with_refresh: bool,
+        go: &mut Option<UsageGo>,
+    ) {
         crate::profile_fn!();
         let t = theme::tokens(ui.ctx());
-        Self::name(ui, "Your plan's usage");
+        if with_refresh {
+            self.first_row(ui, go, |ui| {
+                Self::name(ui, "Your plan's usage");
+            });
+        } else {
+            Self::name(ui, "Your plan's usage");
+        }
         if answer.providers.claude {
             if let Some(why) = &answer.failed {
                 ui.label(

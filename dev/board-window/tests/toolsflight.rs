@@ -238,10 +238,10 @@ fn parts_of(t: &Tools) -> String {
 }
 
 #[test]
-fn a_part_is_in_hand_since_only_while_it_builds_or_checks() {
+fn a_part_is_in_hand_since_only_while_it_builds() {
     let t = world("hand-since", &json!({}));
     assert_eq!(hand_since(&t, "build"), "10:04");
-    assert_eq!(hand_since(&t, "check"), "10:04");
+    assert_eq!(hand_since(&t, "check"), "");
     assert_eq!(hand_since(&t, "merge"), "");
     assert_eq!(hand_since(&t, "live"), "");
 }

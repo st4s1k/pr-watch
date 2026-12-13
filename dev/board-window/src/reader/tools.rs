@@ -397,8 +397,9 @@ pub fn read(
         r.kind.as_ref().map_or("", Kind::word),
     );
     let plan = plan_of(kept, tools, r, sessions, lines).filter(|_| r.size != Some(Size::S));
+    let planning = matches!(plan, Some(Plan::Running { .. }));
     if let Some(plan) = plan {
-        if matches!(plan, Plan::Running { .. }) {
+        if planning {
             all[0] = stages::waits_plan(all[0].weight);
         }
         let expected = buildcosts::plan_minutes(kept, tools, size);
@@ -419,7 +420,7 @@ pub fn read(
         tip: &tip,
         checks: r.stage == StageName::Check,
     };
-    let in_hand = if matches!(r.stage, StageName::Build | StageName::Check) {
+    let in_hand = if r.stage == StageName::Build && !planning {
         began.as_str()
     } else {
         ""

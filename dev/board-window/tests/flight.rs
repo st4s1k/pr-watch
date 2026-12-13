@@ -342,8 +342,8 @@ fn the_last_part_pushed_reads_built_in_its_list() {
     };
     assert_eq!(
         last(&w.flights(&said)).mark,
-        PartMark::Hand,
-        "in its check, it is in hand"
+        PartMark::ToCome,
+        "in its check with no build session, it is not in hand"
     );
     let pushed = format!("10:12   pushed {sha} to main");
     let said = [said[0], said[1], said[2], pushed.as_str()];
@@ -1147,7 +1147,7 @@ fn single_file_fold_reads_part_built_after_part_2_marker() {
     let sp = parts_of(&flights, "queue").expect("shipped parts");
     assert_eq!((sp.part, sp.total, sp.list.len()), (2, Some(2), 2));
     assert_eq!(sp.list[0].mark, PartMark::Done);
-    assert_eq!(sp.list[1].mark, PartMark::Hand);
+    assert_eq!(sp.list[1].mark, PartMark::ToCome);
     let passed = [log[0], log[1], &format!("10:11   {s7} parses")];
     assert_eq!(
         item_of(&w.flights(&passed), "queue").item,

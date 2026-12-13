@@ -17,12 +17,13 @@ const COLUMNS: [tables::Col; 5] = [
 ];
 const PAGE: usize = 8;
 
-fn when(l: &PartLine, since: &str) -> String {
+fn when(l: &PartLine, since: &str, next: Option<u32>) -> String {
     match l.mark {
         PartMark::Done => l.when.clone(),
         PartMark::Check => "in its check".to_string(),
         PartMark::Hand if since.is_empty() => "next".to_string(),
         PartMark::Hand => format!("in hand since {since}"),
+        PartMark::ToCome if since.is_empty() && next == Some(l.n) => "next".to_string(),
         PartMark::ToCome => "to come".to_string(),
     }
 }
@@ -42,13 +43,25 @@ pub struct PartsList<'a> {
 
 impl PartsList<'_> {
     fn rows(&self) -> Vec<Row> {
+        let next = self
+            .row
+            .since
+            .is_empty()
+            .then(|| {
+                self.row
+                    .list
+                    .iter()
+                    .find(|l| matches!(l.mark, PartMark::Hand | PartMark::ToCome))
+                    .map(|l| l.n)
+            })
+            .flatten();
         self.row
             .list
             .iter()
             .map(|l| Row {
                 cells: vec![
                     l.n.to_string(),
-                    when(l, &self.row.since),
+                    when(l, &self.row.since, next),
                     l.commit.clone(),
                     l.size.clone(),
                     l.words.clone(),

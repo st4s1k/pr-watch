@@ -5,12 +5,14 @@ use egui_kittest::kittest::Queryable;
 use prw_dev::reader::items::{Kind, Priority, Size};
 use prw_dev::reader::laststep::LastStep;
 use prw_dev::reader::parts::{PartLine, PartMark};
-use prw_dev::reader::partsrow::{self, PartsRow};
+use prw_dev::reader::partsrow::{self, PartsRow, Where};
 use prw_dev::reader::queue::QueueRow;
 use prw_dev::reader::runner::State;
 use prw_dev::reader::shipping::StageState;
 use prw_dev::reader::stages::{Stage, StageName};
+use prw_dev::reader::Kept;
 use prw_dev::Recorder;
+use std::fmt::Write;
 
 fn parts() -> PartsRow {
     PartsRow {
@@ -247,4 +249,182 @@ fn the_card_draws_the_queue_row_facts_and_the_ended_lines() {
     }
     let frame = card(&h, "TOOLS IN FLIGHT").frame;
     picture(&mut h, "in-flight-queue-facts", Some(frame));
+}
+
+fn fourteen_part_fixture(name: &str) -> (Tools, String, String, Vec<String>, String) {
+    let t = Tools::new(name);
+    let title = "The core splits by how often its parts change";
+    let mut parts_md = String::from("Built in 14 parts:");
+    for n in 1..=14 {
+        let sep = if n == 14 { "." } else { ";" };
+        let _ = write!(parts_md, " ({n}) step {n}{sep}");
+    }
+    parts_md.push_str(
+        "\nPart 1 built 2026-12-08: step 1.\n\
+         Part 2 built 2026-12-08: step 2.\n\
+         Part 3 built 2026-12-08: step 3.\n",
+    );
+    commit_at(
+        &t,
+        "2026-12-08T00:30:00Z",
+        &format!("{title}, part 1: step 1"),
+        &[("p1.txt", "1")],
+    );
+    commit_at(
+        &t,
+        "2026-12-08T00:40:00Z",
+        &format!("{title}, part 2: step 2"),
+        &[("p2.txt", "2")],
+    );
+    commit_at(
+        &t,
+        "2026-12-08T00:50:00Z",
+        &format!("{title}, part 3: step 3"),
+        &[("p3.txt", "3")],
+    );
+    let p4 = commit_at(
+        &t,
+        "2026-12-08T01:42:00Z",
+        &format!("{title}, part 4: step 4"),
+        &[("p4.txt", "4")],
+    );
+    let p5 = commit_at(
+        &t,
+        "2026-12-08T02:36:00Z",
+        &format!("{title}, part 5: step 5"),
+        &[("p5.txt", "5")],
+    );
+    let repo = t.path().parent().unwrap();
+    git(
+        repo,
+        "2026-12-08T02:37:00Z",
+        &["update-ref", "refs/remotes/origin/main", "HEAD"],
+    );
+    let lines = vec![
+        format!("2026-12-08 01:18 [refactor] start: {title}"),
+        format!("2026-12-08 01:42 [refactor]   built part 4 ({})", &p4[..7]),
+        format!("2026-12-08 02:10 [refactor] start: {title}"),
+        format!("2026-12-08 02:36 [refactor]   built part 5 ({})", &p5[..7]),
+        "2026-12-08 02:39 [refactor]   review: 0 finds".into(),
+        format!(
+            "2026-12-08 02:52 [refactor]   check: cargo tests ({})",
+            &p4[..7]
+        ),
+    ];
+    (t, parts_md, p4, lines, p5)
+}
+
+#[test]
+fn idle_parts_after_check_and_earlier_build_are_not_in_hand() {
+    let (t, md, p4, lines, p5) = fourteen_part_fixture("parts-idle-0255");
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "refactor",
+        tip: &p4,
+        checks: true,
+    };
+    let row = partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "core-splits",
+        &md,
+        "The core splits by how often its parts change",
+        &lines,
+        "",
+        at("2026-12-08 02:55"),
+    )
+    .expect("14-part row");
+    assert_eq!(row.list[3].mark, PartMark::Check);
+    assert_eq!(row.list[4].mark, PartMark::Done);
+    assert_eq!(row.list[4].commit, &p5[..7]);
+    let p5_when = "2026-12-08T02:36:00Z"
+        .parse::<jiff::Timestamp>()
+        .unwrap()
+        .to_zoned(jiff::tz::TimeZone::system())
+        .strftime("%m-%d %H:%M")
+        .to_string();
+    assert_eq!(row.list[4].when, p5_when);
+    for part in &row.list[5..] {
+        assert_eq!(
+            part.mark,
+            PartMark::ToCome,
+            "part {} should be ToCome",
+            part.n
+        );
+    }
+    let mut h = shown(read_of(20, Some(row)));
+    fold(&mut h, "Part 4 of 14");
+    assert!(says(&h, "in its check"));
+    assert!(says(&h, "next"));
+    assert!(says(&h, "to come"));
+    assert!(!says(&h, "in hand since 01:18"));
+}
+
+#[test]
+fn running_build_session_marks_unbuilt_parts_in_hand_from_its_start() {
+    let (t, md, p4, mut lines, p5) = fourteen_part_fixture("parts-running-0250");
+    lines.push(
+        "2026-12-08 02:50 [refactor] start: The core splits by how often its parts change".into(),
+    );
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "refactor",
+        tip: &p4,
+        checks: true,
+    };
+    let row = partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "core-splits",
+        &md,
+        "The core splits by how often its parts change",
+        &lines,
+        "02:50",
+        at("2026-12-08 02:55"),
+    )
+    .expect("14-part row");
+    assert_eq!(row.list[3].mark, PartMark::Check);
+    assert_eq!(row.list[4].mark, PartMark::Done);
+    assert_eq!(row.list[4].commit, &p5[..7]);
+    for part in &row.list[5..] {
+        assert_eq!(part.mark, PartMark::Hand, "part {} should be Hand", part.n);
+    }
+    let mut h = shown(read_of(20, Some(row)));
+    fold(&mut h, "Part 4 of 14");
+    assert!(says(&h, "in hand since 02:50"));
+    assert!(!says(&h, "in hand since 01:18"));
+}
+
+#[test]
+fn earlier_built_part_waiting_for_check_is_never_in_hand() {
+    let (t, md, _p4, lines, p5) = fourteen_part_fixture("parts-earlier-built");
+    let repo = t.path().parent().unwrap();
+    let plans = t.path().join("state/plans");
+    let w = Where {
+        repo,
+        plans: &plans,
+        lane: "refactor",
+        tip: "",
+        checks: false,
+    };
+    let row = partsrow::read(
+        &mut Kept::default(),
+        &w,
+        "core-splits",
+        &md,
+        "The core splits by how often its parts change",
+        &lines,
+        "",
+        at("2026-12-08 02:55"),
+    )
+    .expect("14-part row");
+    assert_eq!(row.list[4].mark, PartMark::Done);
+    assert_eq!(row.list[4].commit, &p5[..7]);
+    assert!(row.list.iter().all(|p| p.mark != PartMark::Hand));
 }

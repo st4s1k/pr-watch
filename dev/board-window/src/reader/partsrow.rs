@@ -274,17 +274,22 @@ pub fn read(
         }
     }
     list.sort_by_key(|l| l.n);
-    if !since.is_empty() {
-        for line in list.iter_mut().filter(|l| l.mark == PartMark::ToCome) {
-            line.mark = PartMark::Hand;
-        }
+    let unbuilt = if since.is_empty() {
+        PartMark::ToCome
+    } else {
+        PartMark::Hand
+    };
+    for line in list
+        .iter_mut()
+        .filter(|l| matches!(l.mark, PartMark::Hand | PartMark::ToCome))
+    {
+        line.mark = unbuilt;
     }
     let (mut pushes, mut last_push) = (0, None::<(Timestamp, String)>);
     let (unread, after) = match both_commits(kept, at, title) {
         Ok(commits) => {
             let mut newest: Option<Timestamp> = None;
-            let landed = |l: &&mut PartLine| l.mark == PartMark::Done || !since.is_empty();
-            for line in list.iter_mut().filter(landed) {
+            for line in &mut list {
                 if let Some(PartCommit {
                     sha,
                     when,
@@ -411,7 +416,7 @@ pub fn last_pushed(row: &mut PartsRow, pushed: &str) {
         .list
         .iter_mut()
         .enumerate()
-        .find(|(_, l)| l.mark == PartMark::Hand)
+        .find(|(_, l)| matches!(l.mark, PartMark::Hand | PartMark::ToCome))
     else {
         return;
     };

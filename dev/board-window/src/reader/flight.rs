@@ -690,10 +690,15 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         tip: &tip,
         checks: false,
     };
+    let in_hand = if b.stage == Session::Build {
+        hm(began)
+    } else {
+        String::new()
+    };
     let row = if id.is_empty() {
         None
     } else {
-        partsrow::read(kept, &at, &id, &raw, &item, c.lines, &hm(began), c.now)
+        partsrow::read(kept, &at, &id, &raw, &item, c.lines, &in_hand, c.now)
     };
     let mut all: Vec<Stage> = plan
         .map(|p| stages::plan_stage(p, plan_expected, &now))

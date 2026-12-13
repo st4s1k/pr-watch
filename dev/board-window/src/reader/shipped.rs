@@ -5,7 +5,6 @@ use super::flight::{hm, item_file, units, Ctx, Flight, ItemFile};
 use super::fold::Fold;
 use super::hang;
 use super::itemcosts;
-use super::items::same_title;
 use super::items::{dots_off, Kind, Size};
 use super::lanes::stamp_at;
 use super::parts;
@@ -316,20 +315,10 @@ pub(super) fn shipped(
         tip: &commit,
         checks: own.push != StageState::Done,
     };
-    let next_builds = c
-        .runner
-        .building
-        .as_ref()
-        .is_some_and(|b| same_title(&b.item, &item));
-    let since = if own.push != StageState::Done && !next_builds {
-        times.as_ref().map_or("", |t| t.0.as_str())
-    } else {
-        ""
-    };
     let mut row = if id.is_empty() {
         None
     } else {
-        partsrow::read(kept, &place, &id, &raw, &item, c.lines, since, c.now)
+        partsrow::read(kept, &place, &id, &raw, &item, c.lines, "", c.now)
     };
     if let (Some(row), Some(line), StageState::Done) = (row.as_mut(), pushed_line, own.push) {
         partsrow::last_pushed(row, line);

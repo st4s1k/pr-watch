@@ -414,8 +414,8 @@ fn one_part_left_is_one_part_in_hand() {
 fn no_build_keeps_next_and_to_come() {
     let t = sanded_world("no-build");
     let p = read_since(&t, &sanded(5), SANDED, "");
-    assert_eq!(marked(&p, PartMark::Hand), [6]);
-    assert_eq!(marked(&p, PartMark::ToCome), [7, 8, 9, 10, 11, 12, 13]);
+    assert_eq!(marked(&p, PartMark::Hand), Vec::<u32>::new());
+    assert_eq!(marked(&p, PartMark::ToCome), [6, 7, 8, 9, 10, 11, 12, 13]);
     assert_eq!(p.words(false).0, "Part 6 of 13");
 }
 

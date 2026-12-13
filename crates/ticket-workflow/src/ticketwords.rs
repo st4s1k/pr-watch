@@ -72,6 +72,115 @@ impl TicketWords<'_> {
         Ok(prw_tickets::Claims::list(&claims, &records, &running))
     }
 
+    fn still_here(
+        &self,
+        conn: &store::Db,
+        jira: Option<&dyn TicketBoard>,
+        key: &str,
+    ) -> Result<(), Failure> {
+        prw_tickets::Left {
+            state_dir: self.app.state_dir(),
+            board: jira,
+        }
+        .stop(conn, key)
+        .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
+    }
+
+    fn pr_staged(
+        &self,
+        conn: &mut store::Db,
+        run: &TicketRun<'_>,
+        key: &str,
+        me: &str,
+        now: i64,
+    ) -> Result<String, Failure> {
+        self.still_here(conn, run.jira, key)?;
+        let given = |name| self.args.flag(name).unwrap_or("");
+        let first = prw_tickets::FirstPr {
+            title: given("--title"),
+            message_file: given("--message-file"),
+            body_file: given("--body-file"),
+            git: run.git,
+            branches: run.branches,
+        };
+        first
+            .open(
+                self.app.state_dir(),
+                self.app.registry(),
+                conn,
+                key,
+                me,
+                now,
+            )
+            .map_err(usage)
+    }
+
+    fn ask(&self, conn: &mut store::Db, key: &str, me: &str, now: i64) -> Result<String, Failure> {
+        if self.args.has("--again") {
+            if self.args.words().len() > 2 {
+                return Err(usage(ASK_USAGE));
+            }
+            let reply = self.args.flag("--again").unwrap_or("");
+            return prw_tickets::Words { session: me, key }
+                .ask_again(self.app.registry(), conn, reply, now)
+                .map_err(usage);
+        }
+        let asked = self.round_of().ok_or_else(|| usage(ASK_USAGE))?;
+        let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
+        let questions =
+            if questions.len() > 1 || asked.iter().any(|one| !one.recommended.is_empty()) {
+                questions
+            } else {
+                Vec::new()
+            };
+        prw_tickets::Words { session: me, key }
+            .ask(self.app.registry(), conn, &line, &questions, now)
+            .map_err(usage)
+    }
+
+    fn repo_move(
+        &self,
+        conn: &mut store::Db,
+        run: &TicketRun<'_>,
+        key: &str,
+        name: &str,
+    ) -> Result<String, prw_tickets::Error> {
+        prw_tickets::RepoMove {
+            state_dir: run.state_dir,
+            sessions: run.sessions,
+            programs: run.programs,
+            jira: run.jira,
+            git: run.git,
+            branches: run.branches,
+        }
+        .run(conn, key, name, &Restart::Detached)
+    }
+
+    fn needed_done(
+        &self,
+        conn: &mut store::Db,
+        key: Option<&str>,
+        id: &str,
+        me: &str,
+        now: i64,
+    ) -> Result<String, prw_tickets::Error> {
+        let key = key.map_or_else(
+            || {
+                me.parse()
+                    .ok()
+                    .and_then(|sid| Record::get(conn, &sid).ok().flatten())
+                    .map(|own| own.key.to_string())
+                    .unwrap_or_default()
+            },
+            String::from,
+        );
+        prw_tickets::Words {
+            session: me,
+            key: &key,
+        }
+        .ticket_needed_done(conn, id, self.args.flag("--why").unwrap_or(""), now)
+    }
+
     pub fn run(&self, said: Parsed<Ticket>) -> Reply {
         let args = self.args;
         let (state_dir, registry, adapters) = (
@@ -89,14 +198,6 @@ impl TicketWords<'_> {
         }
         let board = adapters.board();
         let jira = board.signed_in().then_some(board);
-        let still_here = |conn: &store::Db, key: &str| {
-            prw_tickets::Left {
-                state_dir,
-                board: jira,
-            }
-            .stop(conn, key)
-            .map_or(Ok(()), |line| Err(Failure { code: 3, line }))
-        };
         let run = self.ticket_run(jira);
         let claims = prw_tickets::Claims { run: &run };
         let line = match said {
@@ -111,41 +212,17 @@ impl TicketWords<'_> {
             }
             Ticket::Step { key, step } => {
                 if step == "pr" {
-                    still_here(&conn, key)?;
+                    self.still_here(&conn, jira, key)?;
                 }
                 prw_tickets::Words { session: &me, key }.step(registry, &mut conn, &run, step, now)
             }
             Ticket::PrStaged(key) => {
-                still_here(&conn, key)?;
-                let given = |name| args.flag(name).unwrap_or("");
-                let first = prw_tickets::FirstPr {
-                    title: given("--title"),
-                    message_file: given("--message-file"),
-                    body_file: given("--body-file"),
-                    git: run.git,
-                    branches: run.branches,
-                };
-                first.open(state_dir, registry, &mut conn, key, &me, now)
+                return Ok(format!(
+                    "{}\n",
+                    self.pr_staged(&mut conn, &run, key, &me, now)?
+                ));
             }
-            Ticket::Ask(key) if args.has("--again") => {
-                if args.words().len() > 2 {
-                    return Err(usage(ASK_USAGE));
-                }
-                let reply = args.flag("--again").unwrap_or("");
-                prw_tickets::Words { session: &me, key }.ask_again(registry, &mut conn, reply, now)
-            }
-            Ticket::Ask(key) => {
-                let asked = self.round_of().ok_or_else(|| usage(ASK_USAGE))?;
-                let (line, questions) = prw_tickets::round_lines(&asked).map_err(usage)?;
-                let questions =
-                    if questions.len() > 1 || asked.iter().any(|one| !one.recommended.is_empty()) {
-                        questions
-                    } else {
-                        Vec::new()
-                    };
-                prw_tickets::Words { session: &me, key }
-                    .ask(registry, &mut conn, &line, &questions, now)
-            }
+            Ticket::Ask(key) => return Ok(format!("{}\n", self.ask(&mut conn, key, &me, now)?)),
             Ticket::Unask { key, why } => prw_tickets::Words { session: &me, key }.unask(
                 registry,
                 &mut conn,
@@ -171,41 +248,14 @@ impl TicketWords<'_> {
                 args.flag("--link").unwrap_or(""),
                 now,
             ),
-            Ticket::Repo { key, name } => prw_tickets::RepoMove {
-                state_dir,
-                sessions: adapters.sessions(),
-                programs: adapters.programs(),
-                jira,
-                git: run.git,
-                branches: run.branches,
-            }
-            .run(&mut conn, key, name, &Restart::Detached),
+            Ticket::Repo { key, name } => self.repo_move(&mut conn, &run, key, name),
             Ticket::Needed(key) => prw_tickets::Words { session: &me, key }.ticket_needed(
                 &mut conn,
                 args.flag("--what").unwrap_or(""),
                 args.flag("--why").unwrap_or(""),
                 now,
             ),
-            Ticket::NeededDone { key, id } => {
-                let own = || {
-                    let kept = me
-                        .parse()
-                        .ok()
-                        .and_then(|sid| Record::get(&conn, &sid).ok().flatten());
-                    kept.map(|own| own.key.to_string()).unwrap_or_default()
-                };
-                let key = key.map_or_else(own, String::from);
-                prw_tickets::Words {
-                    session: &me,
-                    key: &key,
-                }
-                .ticket_needed_done(
-                    &mut conn,
-                    id,
-                    args.flag("--why").unwrap_or(""),
-                    now,
-                )
-            }
+            Ticket::NeededDone { key, id } => self.needed_done(&mut conn, key, id, &me, now),
             Ticket::Reopen(key) => {
                 Self::own_chat(&conn, &me, Word::TicketReopen, key)?;
                 prw_tickets::Moves { state_dir }.reopen(board, key)

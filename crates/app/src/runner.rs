@@ -217,7 +217,7 @@ impl Runner {
             |wake| Box::new(BackendPrw::new(open_rt, wake)),
             Some(start),
         );
-        tokio.block_on(runtime.shutdown());
+        tokio.block_on(runtime.shutdown("window close"));
         outcome.map_err(|failed| usage(format!("the window did not open: {failed}")))?;
         Ok(String::new())
     }

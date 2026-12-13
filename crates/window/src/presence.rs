@@ -6,7 +6,7 @@ const SETTLING: u8 = 3;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Knock {
     Reopen,
-    Quit,
+    Quit(&'static str),
 }
 
 pub struct Presence {
@@ -64,7 +64,7 @@ impl Presence {
         self.hidden = true;
     }
 
-    pub fn frame(&mut self, ctx: &Context) -> bool {
+    pub fn frame(&mut self, ctx: &Context) -> Option<&'static str> {
         self.painted_at = Some(ctx.input(|i| i.time));
         if self.settling > 0 {
             self.settling -= 1;
@@ -80,7 +80,10 @@ impl Presence {
         if knocks.contains(&Knock::Reopen) {
             self.show(ctx);
         }
-        knocks.contains(&Knock::Quit)
+        knocks.into_iter().find_map(|knock| match knock {
+            Knock::Quit(reason) => Some(reason),
+            Knock::Reopen => None,
+        })
     }
 
     pub fn show(&mut self, ctx: &Context) {

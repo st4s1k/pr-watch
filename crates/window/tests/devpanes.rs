@@ -505,14 +505,14 @@ fn dev_restart_quits_without_stopping_watcher() {
 
     struct FakeAround(Arc<Mutex<Vec<&'static str>>>);
     impl Around for FakeAround {
-        fn stop_everything(&self) -> Receiver<String> {
+        fn stop_everything(&self, _reason: &str) -> Receiver<String> {
             self.0.lock().unwrap().push("stop");
             let (tx, rx) = channel();
             tx.send("stopped".into()).unwrap();
             rx
         }
 
-        fn leaving(&self, _shown: bool) {
+        fn leaving(&self, _shown: bool, _reason: &str) {
             self.0.lock().unwrap().push("leaving");
         }
 

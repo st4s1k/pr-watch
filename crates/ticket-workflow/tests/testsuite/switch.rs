@@ -387,7 +387,7 @@ mod switch_app {
         for python in ["python3", "pr-watch-ctl.sh", "prwatch.py", "server.py"] {
             assert!(!app.contains(python), "the app still names {python}");
         }
-        for arguments in ["runtime.shutdown()", "Target(bundle).app(mode)"] {
+        for arguments in ["runtime.shutdown(", "Target(bundle).app(mode)"] {
             assert!(app.contains(arguments), "the app does not run {arguments}");
         }
     }

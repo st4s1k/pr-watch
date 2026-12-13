@@ -215,7 +215,7 @@ impl Server {
 
 impl Drop for Server {
     fn drop(&mut self) {
-        self.tokio.block_on(self.runtime.shutdown());
+        self.tokio.block_on(self.runtime.shutdown("test"));
         if let Some(cwd) = self.prev_cwd.take() {
             let _ = std::env::set_current_dir(cwd);
         }

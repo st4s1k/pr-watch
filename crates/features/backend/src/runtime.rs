@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -61,6 +62,7 @@ pub struct AppRuntime {
     quit_window: Mutex<Option<Sender<()>>>,
     watch_wake: Arc<Notify>,
     on_change: Arc<Mutex<Option<ChangeCallback>>>,
+    stopped: AtomicBool,
 }
 
 impl AppRuntime {
@@ -130,6 +132,7 @@ impl AppRuntime {
             quit_window: Mutex::new(quit_window),
             watch_wake: Arc::clone(&watch_wake),
             on_change: Arc::clone(&on_change),
+            stopped: AtomicBool::new(false),
         });
 
         let initial_rt = Arc::clone(&runtime);
@@ -288,7 +291,7 @@ impl AppRuntime {
         } else {
             let rt = Arc::clone(self);
             self.tokio.spawn(async move {
-                rt.shutdown().await;
+                rt.shutdown("prw quit / api").await;
             });
         }
     }
@@ -381,7 +384,10 @@ impl AppRuntime {
         }
     }
 
-    pub async fn shutdown(&self) {
+    pub async fn shutdown(&self, reason: &str) {
+        if self.stopped.swap(true, Ordering::AcqRel) {
+            return;
+        }
         self.cancel.cancel();
         self.watch_wake.notify_one();
         let tasks = self
@@ -412,6 +418,6 @@ impl AppRuntime {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .take();
         drop(lock);
-        log::action("app: stopped");
+        log::action(&format!("app: stopped ({reason})"));
     }
 }

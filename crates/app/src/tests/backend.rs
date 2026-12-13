@@ -91,7 +91,7 @@ fn backend_prw_reads_arcswap_slices_without_http() {
     let look = prw.look().recv().unwrap().unwrap();
     let _ = (&mine, &reviews, &queue, &panel, &look);
 
-    tokio.block_on(prw.runtime.shutdown());
+    tokio.block_on(prw.runtime.shutdown("test"));
     drop(prw);
     drop(tokio);
 }

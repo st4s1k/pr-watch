@@ -160,7 +160,7 @@ fn quit_ends_the_app_and_its_close_is_let_through() {
 fn cmd_q_runs_the_apps_quit_so_the_window_closes_and_its_close_is_let_through() {
     let mut harness = open("cmd-q.json");
     let knocks = harness.state().knocks();
-    knocks.send(Knock::Quit).unwrap();
+    knocks.send(Knock::Quit("cmd-q / macos")).unwrap();
     harness.step();
     assert!(
         told(&harness).contains(&ViewportCommand::Close),

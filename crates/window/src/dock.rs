@@ -74,6 +74,6 @@ extern "C-unwind" fn reopen(
 }
 
 extern "C-unwind" fn terminate(_this: &AnyObject, _cmd: Sel, _app: &AnyObject) -> usize {
-    knock(Knock::Quit);
+    knock(Knock::Quit("cmd-q / macos"));
     0
 }

@@ -73,8 +73,8 @@ impl Shell {
         self.failed = None;
     }
 
-    pub fn quit(&mut self, now: f64) {
-        self.quit.begin(&*self.around, now);
+    pub fn quit(&mut self, now: f64, reason: &str) {
+        self.quit.begin(&*self.around, now, reason);
     }
 
     pub fn leave_alone(&mut self) {
@@ -98,7 +98,7 @@ impl Shell {
 
     pub fn swapped(&mut self, shown: bool) -> bool {
         if self.swapped.try_recv().is_ok() {
-            self.around.leaving(shown);
+            self.around.leaving(shown, "update swap");
             self.quit.leave_alone();
             true
         } else {

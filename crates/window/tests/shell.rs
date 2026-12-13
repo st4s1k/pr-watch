@@ -56,19 +56,19 @@ impl Asked {
 struct FakeAround(Arc<Asked>);
 
 impl Around for FakeAround {
-    fn stop_everything(&self) -> Receiver<String> {
-        self.0.calls.lock().unwrap().push("stop".into());
+    fn stop_everything(&self, reason: &str) -> Receiver<String> {
+        self.0.calls.lock().unwrap().push(format!("stop {reason}"));
         let (send, receive) = channel();
         *self.0.stop.lock().unwrap() = Some(send);
         receive
     }
 
-    fn leaving(&self, shown: bool) {
+    fn leaving(&self, shown: bool, reason: &str) {
         self.0
             .calls
             .lock()
             .unwrap()
-            .push(format!("leaving shown={shown}"));
+            .push(format!("leaving shown={shown} {reason}"));
     }
 
     fn report(&self, message: &str, detail: &str) {
@@ -380,9 +380,13 @@ fn quit_stops_everything_once_and_ends_when_that_is_done() {
     let told = Arc::new(Asked::default());
     let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
-    quit.begin(&around, 0.0);
-    quit.begin(&around, 1.0);
-    assert_eq!(told.calls(), ["stop"], "a second ask runs no second stop");
+    quit.begin(&around, 0.0, "tray menu");
+    quit.begin(&around, 1.0, "cmd-q / macos");
+    assert_eq!(
+        told.calls(),
+        ["stop tray menu"],
+        "a second ask runs no second stop"
+    );
     assert!(quit.is_stopping());
     assert!(!quit.finished(2.0), "the stop has not answered");
     told.finish_stop();
@@ -395,7 +399,7 @@ fn a_quit_that_takes_two_minutes_ends_anyway() {
     let told = Arc::new(Asked::default());
     let around = FakeAround(Arc::clone(&told));
     let mut quit = Quit::default();
-    quit.begin(&around, 10.0);
+    quit.begin(&around, 10.0, "tray menu");
     assert!(!quit.finished(129.0));
     assert!(quit.finished(130.0));
 }
@@ -416,9 +420,9 @@ fn a_way_out_that_is_not_quit_stops_everything_as_the_app_ends() {
     };
     quit.on_exit(&around);
     stopper.join().unwrap();
-    assert_eq!(told.calls(), ["stop"]);
+    assert_eq!(told.calls(), ["stop window close"]);
     quit.on_exit(&around);
-    assert_eq!(told.calls(), ["stop"]);
+    assert_eq!(told.calls(), ["stop window close"]);
 }
 
 #[test]
@@ -851,7 +855,7 @@ fn the_icons_menu_is_set_from_what_prw_says() {
 fn quit_hides_the_window_and_the_icon_at_once_and_ends_the_app_when_everything_is_stopped() {
     let mut run = running("quit", WORLD, FakeLogin::new().0);
     run.choose(Choice::Quit);
-    assert_eq!(run.told.calls(), ["stop"]);
+    assert_eq!(run.told.calls(), ["stop tray menu"]);
     assert!(run.harness.state().is_hidden(), "the window goes at once");
     assert_eq!(*run.bars.removed.lock().unwrap(), 1, "so does the icon");
     assert!(
@@ -883,7 +887,7 @@ fn quit_while_a_review_runs_asks_first_and_cancel_stops_nothing() {
     run.choose(Choice::Quit);
     run.harness.get_by_label("Quit").click();
     run.step();
-    assert_eq!(run.told.calls(), ["stop"]);
+    assert_eq!(run.told.calls(), ["stop tray menu"]);
 }
 
 #[test]
@@ -891,7 +895,7 @@ fn an_update_that_swapped_the_app_makes_it_say_it_leaves_and_end_with_no_stop() 
     let mut run = running("swap-app", WORLD, FakeLogin::new().0);
     run.swap.send(()).unwrap();
     run.step();
-    assert_eq!(run.told.calls(), ["leaving shown=true"]);
+    assert_eq!(run.told.calls(), ["leaving shown=true update swap"]);
     assert!(run.commands.contains(&ViewportCommand::Close));
 }
 
@@ -911,7 +915,7 @@ fn an_update_that_swapped_a_hidden_app_says_its_window_was_hidden() {
     assert!(run
         .told
         .calls()
-        .contains(&"leaving shown=false".to_string()));
+        .contains(&"leaving shown=false update swap".to_string()));
 }
 
 #[test]
@@ -930,7 +934,7 @@ fn a_hidden_window_posts_leaving_and_asks_to_exit_in_one_logic_pass_when_swapped
     let out = ctx.run_logic(&egui::RawInput::default(), |ctx| {
         run.harness.state_mut().run_logic(ctx);
     });
-    assert_eq!(run.told.calls(), ["leaving shown=false"]);
+    assert_eq!(run.told.calls(), ["leaving shown=false update swap"]);
     assert!(out
         .viewport_commands
         .get(&ViewportId::ROOT)
@@ -945,7 +949,7 @@ fn a_shown_window_posts_leaving_once_in_logic_with_no_second_post_from_ui() {
     let out = ctx.run_logic(&egui::RawInput::default(), |ctx| {
         run.harness.state_mut().run_logic(ctx);
     });
-    assert_eq!(run.told.calls(), ["leaving shown=true"]);
+    assert_eq!(run.told.calls(), ["leaving shown=true update swap"]);
     assert!(out
         .viewport_commands
         .get(&ViewportId::ROOT)
@@ -953,7 +957,7 @@ fn a_shown_window_posts_leaving_once_in_logic_with_no_second_post_from_ui() {
     let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
         run.harness.state_mut().show(ui);
     });
-    assert_eq!(run.told.calls(), ["leaving shown=true"]);
+    assert_eq!(run.told.calls(), ["leaving shown=true update swap"]);
 }
 
 #[test]
@@ -1143,7 +1147,7 @@ fn a_shell_tells_what_it_heard_and_when_to_exit() {
     );
     shell.heard_to().send(Heard::Show).unwrap();
     assert_eq!(shell.poll(0.0), [Told::Heard(Heard::Show)]);
-    shell.quit(1.0);
+    shell.quit(1.0, "tray menu");
     assert_eq!(shell.poll(2.0), []);
     told.finish_stop();
     assert_eq!(shell.poll(3.0), [Told::Exit]);

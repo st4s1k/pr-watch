@@ -39,7 +39,7 @@ fn runtime_world() -> (AppAround, StateDir, Sandbox) {
 fn stop_everything_shuts_down_runtime_and_releases_lock() {
     let (around, state_dir, _s) = runtime_world();
     assert!(AppLock::is_running(&state_dir));
-    let said = around.stop_everything().recv().unwrap();
+    let said = around.stop_everything("tray menu").recv().unwrap();
     assert_eq!(said, "app stopped");
     assert!(!AppLock::is_running(&state_dir));
 }
@@ -75,11 +75,16 @@ fn leaving_releases_lock_and_relaunches_swapped_bundle() {
         tokio,
         runtime,
     );
-    around.leaving(false);
+    around.leaving(false, "update swap");
     assert!(!AppLock::is_running(&state_dir));
     let logged = std::fs::read_to_string(&open_log).unwrap();
     assert!(logged.contains("PR Watch.app"), "{logged}");
     assert!(logged.contains("hidden"), "{logged}");
+    let dashboard = std::fs::read_to_string(state_dir.log("dashboard")).unwrap();
+    assert!(
+        dashboard.contains("Quit: app stopped (update swap)"),
+        "{dashboard}"
+    );
 }
 
 #[test]
@@ -90,11 +95,36 @@ fn a_failure_of_the_apps_own_is_kept_in_errors_as_reported_by_pr_watch() {
     let conn = Store::open_read(&state_dir.db()).unwrap();
     let kept = prw_errors::Record::list(&conn, true).unwrap();
     drop(conn);
-    around.stop_everything().recv().unwrap();
+    around.stop_everything("tray menu").recv().unwrap();
     let one = kept
         .iter()
         .find(|one| one.message == "Open at Login could not be turned on")
         .expect("the error is kept");
     assert_eq!(one.reporter, "PR Watch");
     assert_eq!(one.detail.as_deref(), Some("no bundle"));
+}
+
+#[test]
+fn stop_everything_logs_reason_and_second_shutdown_does_not_log_twice() {
+    let (around, state_dir, _s) = runtime_world();
+    prw_core::log::Logs::new(&state_dir).init();
+    around.stop_everything("cmd-q / macos").recv().unwrap();
+    around
+        .tokio
+        .block_on(around.runtime.shutdown("window close"));
+    let dashboard = std::fs::read_to_string(state_dir.log("dashboard")).unwrap();
+    assert!(
+        dashboard.contains("Quit: app stopped (cmd-q / macos)"),
+        "{dashboard}"
+    );
+    let actions = std::fs::read_to_string(state_dir.log("actions")).unwrap();
+    let stopped_lines: Vec<&str> = actions
+        .lines()
+        .filter(|line| line.contains("app: stopped"))
+        .collect();
+    assert_eq!(stopped_lines.len(), 1, "{actions}");
+    assert!(
+        stopped_lines[0].contains("app: stopped (cmd-q / macos)"),
+        "{actions}"
+    );
 }

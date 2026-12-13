@@ -54,7 +54,12 @@ impl AppStart {
         let hidden = self.hidden(login_launch);
         let knocks = app.knocks();
         Self::forward(self.show_window, knocks.clone(), Knock::Reopen, ctx.clone());
-        Self::forward(self.quit_window, knocks, Knock::Quit, ctx.clone());
+        Self::forward(
+            self.quit_window,
+            knocks,
+            Knock::Quit("prw quit / api"),
+            ctx.clone(),
+        );
         let swapped = if self.checkout {
             channel().1
         } else {

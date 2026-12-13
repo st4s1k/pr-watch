@@ -22,11 +22,11 @@ impl Default for Quit {
 }
 
 impl Quit {
-    pub fn begin(&mut self, around: &dyn Around, now: f64) {
+    pub fn begin(&mut self, around: &dyn Around, now: f64, reason: &str) {
         if matches!(self.state, State::Running) {
             self.state = State::Stopping {
                 since: now,
-                done: around.stop_everything(),
+                done: around.stop_everything(reason),
             };
         }
     }
@@ -52,7 +52,7 @@ impl Quit {
     pub fn on_exit(&mut self, around: &dyn Around) {
         match std::mem::replace(&mut self.state, State::Stopped) {
             State::Running => {
-                let _ = around.stop_everything().recv();
+                let _ = around.stop_everything("window close").recv();
             }
             State::Stopping { done, .. } => {
                 let _ = done.recv();

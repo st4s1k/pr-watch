@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### PR Watch logs the exact quit trigger in actions.log and dashboard.log
+
+- **Fixed** PR Watch now logs what triggered an exit in `actions.log` and `dashboard.log`. Both logs include the trigger reason, such as `cmd-q / macos`, `tray menu`, `prw quit / api`, `update swap`, or `window close`.
+- **Fixed** `actions.log` no longer writes `app: stopped` twice when the app shuts down.
+
 ### Three repeats removed from My PRs, My tickets and Usage
 
 - **Changed** My PRs cards no longer repeat the findings count beside `needs your call`.

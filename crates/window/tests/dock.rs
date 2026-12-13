@@ -45,5 +45,5 @@ fn cmd_q_is_cancelled_in_the_delegate_and_sent_to_the_window_as_a_quit() {
         answer, 0,
         "NSTerminateCancel: the window's own Quit ends the app"
     );
-    assert_eq!(heard.try_recv(), Ok(Knock::Quit));
+    assert_eq!(heard.try_recv(), Ok(Knock::Quit("cmd-q / macos")));
 }

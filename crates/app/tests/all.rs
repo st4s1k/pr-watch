@@ -125,7 +125,7 @@ fn backend_prw_reads_arcswap_slices_and_notifies_changes_without_http() {
     );
     assert_eq!(mode, json!("dark"));
 
-    tokio.block_on(runtime.shutdown());
+    tokio.block_on(runtime.shutdown("test"));
 }
 
 #[test]
@@ -263,7 +263,7 @@ fn twenty_processes_write_and_ask_concurrently_without_sqlite_busy() {
     assert_eq!(left_answers, 0, "unconsumed ask_answers left");
     drop(db);
 
-    tokio.block_on(runtime.shutdown());
+    tokio.block_on(runtime.shutdown("test"));
 }
 
 fn started(
@@ -311,7 +311,7 @@ fn a_quit_left_from_before_the_start_does_not_run() {
     assert_eq!(left, 0, "the old quit is still queued");
     assert!(quit_rx.try_recv().is_err(), "the old quit ran");
     drop(db);
-    tokio.block_on(runtime.shutdown());
+    tokio.block_on(runtime.shutdown("test"));
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn the_usage_read_answers_while_the_writer_is_busy() {
     let _ = release.send(());
     assert!(holder.join().unwrap().is_ok());
     assert!(answer.is_ok(), "the usage read waited for the writer");
-    tokio.block_on(runtime.shutdown());
+    tokio.block_on(runtime.shutdown("test"));
 }
 
 #[test]

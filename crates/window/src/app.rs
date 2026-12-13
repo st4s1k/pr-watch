@@ -101,6 +101,7 @@ pub struct App {
     desk: Box<dyn Desk>,
     panel_window: PanelWindow,
     presence: Presence,
+    quit_reason: Option<&'static str>,
     shell: Option<Shell>,
     refusal: Option<Refusal>,
     timing: Frames,
@@ -135,6 +136,7 @@ impl App {
             desk: Box::new(NoDesk),
             panel_window: PanelWindow::default(),
             presence: Presence::default(),
+            quit_reason: None,
             shell: None,
             refusal: None,
             timing: Frames::default(),
@@ -207,7 +209,7 @@ impl App {
         if let Some(refusal) = &self.refusal {
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, ui.visuals().panel_fill);
-            if refusal.show(ui.ctx()) || quit_knocked {
+            if refusal.show(ui.ctx()) || quit_knocked.is_some() {
                 self.presence.quit(ui.ctx());
             }
             return;
@@ -223,7 +225,8 @@ impl App {
                 self.presence.quit(ui.ctx());
             }
         }
-        if quit_knocked {
+        if let Some(reason) = quit_knocked {
+            self.quit_reason = Some(reason);
             let now = ui.ctx().input(|i| i.time);
             self.menu_chose(Choice::Quit, ui.ctx(), now);
         }
@@ -694,18 +697,21 @@ impl App {
                 self.presence.show(ctx);
                 self.close_panel(now);
             }
-            Outside::Quit => self.quit(ctx, now),
+            Outside::Quit => {
+                let reason = self.quit_reason.take().unwrap_or("tray menu");
+                self.quit(ctx, now, reason);
+            }
         }
     }
 
-    fn quit(&mut self, ctx: &Context, now: f64) {
+    fn quit(&mut self, ctx: &Context, now: f64, reason: &str) {
         let Some(shell) = &mut self.shell else {
             return self.presence.quit(ctx);
         };
         if shell.is_uninstalled() {
             return self.presence.quit(ctx);
         }
-        shell.quit(now);
+        shell.quit(now, reason);
         self.close_panel(now);
         self.presence.hide(ctx);
         if let Some(tray) = &mut self.tray {
@@ -781,6 +787,7 @@ impl App {
                 }
             }
             Choice::Quit => {
+                self.quit_reason.get_or_insert("tray menu");
                 self.panel_go(PanelGo::Quit, ctx, now);
                 if self.state.panel.asking.is_some() {
                     self.presence.show(ctx);

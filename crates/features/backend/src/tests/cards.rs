@@ -274,6 +274,6 @@ async fn live_panel_slice_includes_update_version() {
     assert_eq!(panel["version"].as_str(), Some("v1.261.16"));
     assert_eq!(status["update"]["version"].as_str(), Some("v1.261.16"));
 
-    runtime.shutdown().await;
+    runtime.shutdown("test").await;
     let _ = fs::remove_dir_all(&dir);
 }

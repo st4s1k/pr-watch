@@ -57,27 +57,29 @@ impl AppAround {
 }
 
 impl Around for AppAround {
-    fn stop_everything(&self) -> Receiver<String> {
+    fn stop_everything(&self, reason: &str) -> Receiver<String> {
         let (done, said) = channel();
         let tokio = Arc::clone(&self.tokio);
         let runtime = Arc::clone(&self.runtime);
         let state_dir = self.state_dir.clone();
+        let reason = reason.to_string();
         std::thread::spawn(move || {
-            tokio.block_on(runtime.shutdown());
+            tokio.block_on(runtime.shutdown(&reason));
             let log = state_dir.log("dashboard");
             if let Some(folder) = log.parent() {
                 let _ = std::fs::create_dir_all(folder);
             }
             if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(log) {
-                let _ = writeln!(file, "Quit: app stopped");
+                let _ = writeln!(file, "Quit: app stopped ({reason})");
             }
             let _ = done.send("app stopped".into());
         });
         said
     }
 
-    fn leaving(&self, shown: bool) {
-        self.tokio.block_on(self.runtime.shutdown());
+    fn leaving(&self, shown: bool, reason: &str) {
+        self.tokio.block_on(self.runtime.shutdown(reason));
+        self.log(&format!("Quit: app stopped ({reason})"));
         let Some(bundle) = self.bundle.as_deref() else {
             return;
         };

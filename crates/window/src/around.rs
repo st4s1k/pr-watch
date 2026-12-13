@@ -2,9 +2,9 @@ use crate::systemerror::SystemError;
 use std::sync::mpsc::Receiver;
 
 pub trait Around: Send + Sync {
-    fn stop_everything(&self) -> Receiver<String>;
+    fn stop_everything(&self, reason: &str) -> Receiver<String>;
 
-    fn leaving(&self, shown: bool);
+    fn leaving(&self, shown: bool, reason: &str);
 
     fn report(&self, message: &str, detail: &str);
 

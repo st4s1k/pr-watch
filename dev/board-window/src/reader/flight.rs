@@ -260,16 +260,26 @@ impl Ctx<'_> {
     }
 
     pub(super) fn mark(&self, stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>) {
-        let Some((name, ran, usual)) = stuck else {
-            return;
-        };
-        if let Some(s) = stages
-            .iter_mut()
-            .find(|s| s.name == name && s.state != StageState::Done)
-        {
-            *s = s.clone().stuck(ran, usual, self.watchdog_words());
-        }
+        mark_stage(stages, stuck, self.watchdog_words());
     }
+}
+
+fn mark_stage(stages: &mut [Stage], stuck: Option<(StageName, f64, f64)>, watchdog: &str) {
+    let Some((name, ran, usual)) = stuck else {
+        return;
+    };
+    let Some(at) = stages
+        .iter()
+        .position(|s| s.name == name && s.state != StageState::Done)
+    else {
+        return;
+    };
+    if stages[at].state == StageState::Waits
+        && stages[..at].iter().any(|s| s.state == StageState::Running)
+    {
+        return;
+    }
+    stages[at] = stages[at].clone().stuck(ran, usual, watchdog);
 }
 
 pub(super) fn hm(at: Timestamp) -> String {
@@ -644,5 +654,52 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
         parts: row,
         step: None,
         earlier: earlier_try(c, &item),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{mark_stage, Stage, StageName, StageState};
+
+    #[test]
+    fn mark_does_not_turn_waits_stage_running_while_earlier_stage_runs() {
+        let mut stages = vec![
+            Stage::new(StageName::Build, StageState::Done, "5", "min", "ready", 5.0),
+            Stage::new(StageName::Check, StageState::Running, "14", "min", "", 5.0),
+            Stage::waits(StageName::Push, "1 min", 1.0),
+        ];
+        mark_stage(
+            &mut stages,
+            Some((StageName::Push, 14.0, 1.0)),
+            "the watchdog gave up",
+        );
+        let running = stages
+            .iter()
+            .filter(|s| s.state == StageState::Running)
+            .count();
+        assert_eq!(running, 1);
+        assert_eq!(stages[2].state, StageState::Waits);
+        assert!(!stages[2].stuck);
+    }
+
+    #[test]
+    fn mark_sets_stuck_when_no_earlier_stage_is_running() {
+        let mut stages = vec![
+            Stage::new(StageName::Build, StageState::Done, "5", "min", "ready", 5.0),
+            Stage::new(StageName::Check, StageState::Done, "4", "min", "", 4.0),
+            Stage::waits(StageName::Push, "1 min", 1.0),
+        ];
+        mark_stage(
+            &mut stages,
+            Some((StageName::Push, 14.0, 1.0)),
+            "the watchdog gave up",
+        );
+        let running = stages
+            .iter()
+            .filter(|s| s.state == StageState::Running)
+            .count();
+        assert_eq!(running, 1);
+        assert_eq!(stages[2].state, StageState::Running);
+        assert!(stages[2].stuck);
     }
 }

@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Faster reference repo syncs during check rounds
+
+- **Fixed** Check rounds no longer stall while syncing reference repositories. PR Watch now syncs reference repositories in parallel and skips `git fetch` when the remote branch tip already matches the local copy.
+
 ### Usage's gap, last 12 hours and 168-hour week written in one place
 
 - **Changed** Nothing changes for you. `prw-usage` now keeps its gap rule, free last 12 hours and 168-hour week in `limits.rs`.

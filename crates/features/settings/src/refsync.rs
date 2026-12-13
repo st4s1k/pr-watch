@@ -21,6 +21,11 @@ pub(crate) struct RefSync<'a> {
     board: Option<&'a dyn TicketBoard>,
 }
 
+struct OriginHead {
+    branch: String,
+    tip: Option<String>,
+}
+
 impl<'a> RefSync<'a> {
     pub(crate) fn of(path: &'a str, git: Option<&'a dyn Git>) -> Self {
         Self {
@@ -48,22 +53,39 @@ impl<'a> RefSync<'a> {
         self.git.ok_or_else(|| Error::CoreGit(GitError::NoGit))
     }
 
-    fn origins_default(listed: &str) -> Result<String, Error> {
-        let (mut head, mut names) = (None, Vec::new());
+    fn origins_default(listed: &str) -> Result<OriginHead, Error> {
+        let (mut head, mut head_tip, mut refs) = (None, None, Vec::new());
         for row in listed.lines() {
             let (value, name) = row.split_once('\t').unwrap_or((row, ""));
             if name == "HEAD" {
-                head = value.strip_prefix("ref: refs/heads/").map(String::from);
+                if let Some(branch) = value.strip_prefix("ref: refs/heads/") {
+                    head = Some(branch.to_string());
+                } else if !value.is_empty() {
+                    head_tip = Some(value.to_string());
+                }
             }
-            names.push(name.to_string());
+            refs.push((name.to_string(), value.to_string()));
         }
-        head.or_else(|| {
-            ["main", "master"]
-                .iter()
-                .find(|b| names.contains(&format!("refs/heads/{b}")))
-                .map(std::string::ToString::to_string)
-        })
-        .ok_or_else(|| Error::from("default branch unknown: origin has no HEAD, main or master"))
+        let branch = head
+            .or_else(|| {
+                ["main", "master"]
+                    .iter()
+                    .find(|b| {
+                        refs.iter()
+                            .any(|(name, _)| name == &format!("refs/heads/{b}"))
+                    })
+                    .map(std::string::ToString::to_string)
+            })
+            .ok_or_else(|| {
+                Error::from("default branch unknown: origin has no HEAD, main or master")
+            })?;
+        let target = format!("refs/heads/{branch}");
+        let tip = refs
+            .into_iter()
+            .find(|(name, value)| name == &target && !value.is_empty())
+            .map(|(_, value)| value)
+            .or(head_tip);
+        Ok(OriginHead { branch, tip })
     }
 
     pub(crate) fn default_branch(&self, recorded: Option<&str>) -> Result<String, Error> {
@@ -99,13 +121,23 @@ impl<'a> RefSync<'a> {
         let listed = git
             .origin_symrefs(dir)
             .map_err(|why| Error::Refused(format!("fetch failed: {}", said(why))))?;
-        let branch = Self::origins_default(&listed)?;
-        git.fetch_ref(dir, &branch)
-            .map_err(|why| Error::Refused(format!("fetch failed: {}", said(why))))?;
+        let origin = Self::origins_default(&listed)?;
+        let tip = match origin.tip {
+            Some(ref remote)
+                if self.tip(&origin.branch).ok().as_deref() == Some(remote.as_str()) =>
+            {
+                remote.clone()
+            }
+            _ => {
+                git.fetch_ref(dir, &origin.branch)
+                    .map_err(|why| Error::Refused(format!("fetch failed: {}", said(why))))?;
+                self.tip(&origin.branch)?
+            }
+        };
         let web = git
             .remote_url(dir)
             .and_then(|remote| RefRead::github_web_url(&remote));
-        Ok((self.tip(&branch)?, branch, web))
+        Ok((tip, origin.branch, web))
     }
 
     pub(crate) fn sync_one(&self, name: &str, before: &Value) -> Value {

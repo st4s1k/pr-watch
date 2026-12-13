@@ -204,3 +204,65 @@ fn fetch_now_says_how_many_it_fetched_or_each_failure() {
     assert_eq!(failed["ok"], json!(false));
     assert_eq!(failed["message"], json!("platform: fetch failed: denied"));
 }
+
+#[test]
+fn sync_skips_fetch_when_origin_tip_already_matches_local_tip() {
+    let world = RefWorld::new("commits-skip-fetch");
+    let folder = world.folder("platform");
+    world.configure(&[&folder]);
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs().returning(|_| {
+        Ok(
+            "ref: refs/heads/main\tHEAD\n11111112222222\tHEAD\n11111112222222\trefs/heads/main\n"
+                .into(),
+        )
+    });
+    git.expect_fetch_ref().times(0);
+    git.expect_remote_url().returning(|_| None);
+    git.expect_resolve()
+        .returning(|_, _| "11111112222222".parse().ok());
+
+    let records = RefCommits::of(&world.state_dir, Some(&git)).sync();
+    assert!(records[0]["error"].is_null());
+    assert_eq!(records[0]["sha"], json!("11111112222222"));
+}
+
+#[test]
+fn sync_fetches_reference_repos_in_parallel() {
+    use std::sync::{Arc, Condvar, Mutex};
+    use std::time::Duration;
+
+    let world = RefWorld::new("commits-parallel");
+    let first = world.folder("first");
+    let second = world.folder("second");
+    world.configure(&[&first, &second]);
+
+    let gate = Arc::new((Mutex::new(0usize), Condvar::new()));
+    let gate_in = Arc::clone(&gate);
+
+    let mut git = MockGit::new();
+    git.expect_prefix().returning(|_| Ok(String::new()));
+    git.expect_origin_symrefs().returning(move |_| {
+        let (lock, ready) = &*gate_in;
+        let mut arrived = lock.lock().unwrap();
+        *arrived += 1;
+        ready.notify_all();
+        let (arrived, _) = ready
+            .wait_timeout_while(arrived, Duration::from_millis(200), |count| *count < 2)
+            .unwrap();
+        if *arrived < 2 {
+            return Err(Failed::Said("sync ran sequentially".into()));
+        }
+        Ok("ref: refs/heads/main\tHEAD\n11111112222222\trefs/heads/main\n".into())
+    });
+    git.expect_remote_url().returning(|_| None);
+    git.expect_resolve()
+        .returning(|_, _| "11111112222222".parse().ok());
+
+    let records = RefCommits::of(&world.state_dir, Some(&git)).sync();
+    assert_eq!(records.len(), 2);
+    assert!(records[0]["error"].is_null(), "{:?}", records[0]["error"]);
+    assert!(records[1]["error"].is_null(), "{:?}", records[1]["error"]);
+}

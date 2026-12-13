@@ -60,14 +60,24 @@ impl<'a> RefCommits<'a> {
         let _alone = self.repos.one_at_a_time();
         let mut known = self.repos.saved();
         let jira_site = self.jira_site();
-        let records: Vec<Value> = repos
-            .iter()
-            .map(|(path, name)| {
-                RefSync::of(path, self.git)
-                    .with_confluence(self.state_dir, jira_site.clone(), self.board)
-                    .sync_one(name, known.get(path).unwrap_or(&Value::Null))
-            })
-            .collect();
+        let records: Vec<Value> = std::thread::scope(|scope| {
+            let handles: Vec<_> = repos
+                .iter()
+                .map(|(path, name)| {
+                    let before = known.get(path).unwrap_or(&Value::Null);
+                    let site = jira_site.as_str();
+                    scope.spawn(move || {
+                        RefSync::of(path, self.git)
+                            .with_confluence(self.state_dir, site.to_string(), self.board)
+                            .sync_one(name, before)
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().unwrap_or(Value::Null))
+                .collect()
+        });
         for record in &records {
             self.repos.told(record);
             known.insert(

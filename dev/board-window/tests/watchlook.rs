@@ -445,6 +445,23 @@ fn a_doctor_saying_not_stuck_keeps_the_stuck_key_so_a_second_look_starts_no_doct
 }
 
 #[test]
+fn a_doctor_saying_not_stuck_gives_back_its_try() {
+    let mut w = Made {
+        results: [
+            doc("READY - doctor · the build is not stuck; it started a minute ago").then(later),
+        ]
+        .into(),
+        ..hung()
+    };
+    watchkit::look_once(&mut w);
+    let tries = w.files.get("lane-bugs.json").cloned().unwrap_or_default();
+    assert!(
+        !tries.contains(&NOW.to_string()),
+        "expected not-stuck doctor try to be given back, got: {tries:?}"
+    );
+}
+
+#[test]
 fn a_fourth_hang_in_12_h_is_left_for_the_maintainer_said_once() {
     let mut w = hung();
     w.set_mark(

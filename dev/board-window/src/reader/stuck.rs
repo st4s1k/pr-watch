@@ -221,7 +221,11 @@ pub fn rows(seen: &Seen) -> Vec<StuckRow> {
             "{}: {} of {MOST} doctors used, next free at {}",
             l.name, l.used, l.free
         );
-        let board = LANES.iter().find(|x| x.2 == l.lane).map_or("", |x| x.1);
+        let board = if l.down {
+            LANES.iter().find(|x| x.2 == l.lane).map_or("", |x| x.1)
+        } else {
+            ""
+        };
         rows.push(row(format!("doctors:{}:{}", l.lane, l.free), tone, what, "").on(board));
     }
     let mut seen_keys = std::collections::HashSet::new();

@@ -514,8 +514,35 @@ fn full(lane: &str, name: &str) -> Full {
         name: name.into(),
         used: 3,
         free: "14:44".into(),
-        down: false,
+        down: true,
     }
+}
+
+#[test]
+fn a_full_doctor_cap_does_not_mark_a_healthy_build_stuck() {
+    let (mut g, said) = gone("stuck-doctors-healthy-build", false);
+    let build = Stage::new(StageName::Build, StageState::Running, "3", "min", "", 0.2);
+    let item = Flight {
+        item: "Bug X".into(),
+        commit: String::new(),
+        pushed: None,
+        size: None,
+        kind: None,
+        units: None,
+        usual: None,
+        stages: vec![build],
+        since: "10:00".into(),
+        by: None,
+        release_eta: String::new(),
+        priority: prw_dev::reader::items::Priority::Medium,
+        check_logs: vec![],
+        parts: None,
+        step: None,
+        earlier: String::new(),
+    };
+    let flights = [("bugs", Ok(InFlight::Item(Box::new(item))))];
+    let rows = down(&mut g, &said, &flights);
+    assert_eq!(stuck::of_lane(&rows, "bugs"), None);
 }
 
 #[test]

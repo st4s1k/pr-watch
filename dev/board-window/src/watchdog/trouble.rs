@@ -288,6 +288,9 @@ impl Trouble {
             .stuck_in(l)
             .is_some_and(|again| again.stage == s.stage && again.id == s.id);
         let healthy = words.contains(NOT_STUCK) && sha.is_empty();
+        if healthy {
+            Doctor::give_back(state, l);
+        }
         let still = same && !healthy;
         if still {
             l.restart(state, sessions, if sha.is_empty() { &s.sha } else { &sha });

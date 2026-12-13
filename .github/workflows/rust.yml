@@ -1,11 +1,13 @@
-# Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day the dev runner
-# pushes main's head, when it changed crates/ since the last daily run, to the branch ci/<sha7> and waits for this run
-# (dev/board-window/src/cmds/systemsday.rs); a run per system, each job named by its system on GitHub-hosted runners.
+# Rust builds and runs its tests on Windows, Linux and macOS on st4s1k/pr-watch: once a day (03:00 UTC), on ci/**
+# pushes, and for release suites on ci/release (dev/board-window/src/cmds/systemsday.rs,
+# dev/board-window/src/testsjob/actions.rs); each job named by its system on GitHub-hosted runners.
 name: rust
 
 on:
   push:
     branches: ["ci/**", "!ci/check/**"]
+  schedule:
+    - cron: "0 3 * * *"
   workflow_dispatch:
 
 env:
@@ -74,8 +76,9 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}
+          key: ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
           restore-keys: |
+            ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
             ${{ runner.os }}-cargo-${{ env.RUST_VERSION }}-
 
       - name: Format
@@ -88,6 +91,10 @@ jobs:
 
       - name: Test
         run: '"$HOME/.cargo/bin/cargo" nextest run --no-fail-fast'
+
+      - name: Dev window tests
+        if: runner.os == 'macOS' || runner.os == 'Linux'
+        run: '"$HOME/.cargo/bin/cargo" nextest run --no-fail-fast -p prw-window --features dev'
 
       - name: Doctests                               # nextest runs none
         run: '"$HOME/.cargo/bin/cargo" test --doc'

@@ -18,6 +18,16 @@ const DOCKER_LIMIT: Duration = Duration::from_secs(20);
 
 pub struct HostPrograms;
 
+impl HostPrograms {
+    pub fn windows_check_args(command: &str) -> Vec<String> {
+        vec![
+            "/V:ON".to_string(),
+            "/C".to_string(),
+            format!("( {command} ) 2>&1 & echo {EXIT}!ERRORLEVEL!"),
+        ]
+    }
+}
+
 impl Programs for HostPrograms {
     fn find(&self, name: &str) -> Option<PathBuf> {
         find(name)
@@ -70,9 +80,19 @@ impl Programs for HostPrograms {
         command: &str,
         limit: Duration,
     ) -> Result<(bool, String), Failed> {
-        let mut run = Command::new("/bin/sh");
-        run.current_dir(dir)
-            .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
+        #[cfg(windows)]
+        let run = {
+            let mut cmd = Command::new("cmd");
+            cmd.current_dir(dir).args(Self::windows_check_args(command));
+            cmd
+        };
+        #[cfg(not(windows))]
+        let run = {
+            let mut cmd = Command::new("/bin/sh");
+            cmd.current_dir(dir)
+                .args(["-c", &format!("( {command}\n) 2>&1; echo \"{EXIT}$?\"")]);
+            cmd
+        };
         let reply = process::run(run, "the check", limit)?;
         let (said, code) = reply.out.trim_end().rsplit_once(EXIT).unwrap_or(("", "1"));
         Ok((code.trim() == "0", said.to_string()))
@@ -250,3 +270,7 @@ pub fn install(tool: &str) -> Result<String, ProgramsError> {
         Err(Failed::Said(why)) => Err(ProgramsError::Said(why)),
     }
 }
+
+#[cfg(test)]
+#[path = "tests/programs.rs"]
+mod tests;

@@ -34,7 +34,7 @@ impl Here {
                 let app = dir
                     .ancestors()
                     .find(|up| up.extension().is_some_and(|ext| ext == "app"))
-                    .ok_or(HereError::NoApp)?;
+                    .unwrap_or(dir);
                 return Ok(Here {
                     dir: dir.into(),
                     app: Some(app.into()),

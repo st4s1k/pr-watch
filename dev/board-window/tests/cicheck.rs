@@ -364,3 +364,33 @@ fn ci_check_records_ci_child_span_under_ship() {
     assert_eq!(ci.fields["result"], "green");
     assert_eq!(ci.fields["item"], "Ci item");
 }
+
+#[test]
+fn release_workflow_builds_windows_and_linux_with_checksums() {
+    let workflows = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let release = std::fs::read_to_string(workflows.join("release-dmg.yml")).unwrap();
+    let rust = std::fs::read_to_string(workflows.join("rust.yml")).unwrap();
+    for expected in [
+        "windows-latest",
+        "ubuntu-latest",
+        ".sha256",
+        Cargo::RUST_VERSION,
+        "--clobber",
+        "PR-Watch-$TAG-windows-x86_64.zip",
+        "PR-Watch-$TAG-linux-x86_64.tar.gz",
+    ] {
+        assert!(
+            release.contains(expected),
+            "release-dmg.yml misses {expected}"
+        );
+    }
+    for expected in [
+        "schedule:",
+        "0 3 * * *",
+        "-${{ github.run_id }}",
+        "prw-window --features dev",
+        "if: runner.os == 'macOS' || runner.os == 'Linux'",
+    ] {
+        assert!(rust.contains(expected), "rust.yml misses {expected}");
+    }
+}

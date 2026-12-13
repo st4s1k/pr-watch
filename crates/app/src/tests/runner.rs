@@ -40,6 +40,8 @@ fn the_apps_own_program_starts_the_window_as_the_app() {
     for program_path in [
         "/Applications/PR Watch.app/Contents/MacOS/PR Watch",
         "/Users/me/target/release/pr-watch-app",
+        "/Users/me/target/release/pr-watch-app.exe",
+        "/Program Files/PR Watch/PR Watch.exe",
     ] {
         let program = Some(std::ffi::OsStr::new(program_path));
         assert_eq!(
@@ -88,5 +90,31 @@ fn a_second_start_leaves_a_database_of_another_schema_as_it_is() {
     assert!(asked.is_err(), "a second start asked on another schema");
     assert_eq!(version, 0, "a second start moved the schema");
     drop(raw);
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn tool_bin_uses_exe_suffix_for_refusal_check() {
+    let folder = std::env::temp_dir().join(format!("prw-tool-bin-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("bin")).unwrap();
+    std::fs::write(folder.join("bin/pr-watch.exe"), "").unwrap();
+    std::fs::write(folder.join("bin/ticket-workflow.exe"), "").unwrap();
+
+    assert_eq!(
+        Refusal::of(
+            &folder,
+            &Runner::tool_bin(&folder, "pr-watch", ".exe"),
+            &Runner::tool_bin(&folder, "ticket-workflow", ".exe"),
+        ),
+        None
+    );
+    assert!(Refusal::of(
+        &folder,
+        &Runner::tool_bin(&folder, "pr-watch", ""),
+        &Runner::tool_bin(&folder, "ticket-workflow", ""),
+    )
+    .is_some());
+
     let _ = std::fs::remove_dir_all(&folder);
 }

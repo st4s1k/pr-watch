@@ -19,6 +19,9 @@ on:
 permissions:
   contents: write
 
+env:
+  RUST_VERSION: "1.99.1"
+
 jobs:
   dmg:
     runs-on: ${{ vars.MACOS_RUNNER || 'macos-latest' }}
@@ -84,3 +87,172 @@ jobs:
             gh release delete-asset "$TAG" "$name" --yes 2> /dev/null || true   # none: released with --no-dmg
           done
           gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/PR-Watch-$TAG.zip" "dist/PR-Watch-$TAG.zip.sha256" "dist/pr-watch-$TAG" "dist/pr-watch-$TAG.sha256" "dist/pr-watch-$TAG.dSYM.zip" "dist/ticket-workflow-$TAG" "dist/ticket-workflow-$TAG.sha256" "dist/ticket-workflow-$TAG.dSYM.zip"
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_ENTERPRISE_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Where the releases are
+        run: |
+          host=${GITHUB_SERVER_URL#*://}
+          echo "GH_HOST=$host" >> "$GITHUB_ENV"
+          echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+
+      - name: Rust
+        run: |
+          [ -x "$HOME/.cargo/bin/cargo" ] \
+            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
+          "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
+            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-
+
+      - name: Build
+        run: '"$HOME/.cargo/bin/cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host'
+
+      - name: Bundle
+        run: |
+          STAGE="dist/PR-Watch-$TAG-windows-x86_64"
+          mkdir -p "$STAGE/bin"
+          cp "target/release/pr-watch-app.exe" "$STAGE/pr-watch-app.exe"
+          cp "target/release/pr-watch.exe" "$STAGE/bin/pr-watch.exe"
+          cp "target/release/ticket-workflow.exe" "$STAGE/bin/ticket-workflow.exe"
+          cp "target/release/pr-watch-session.exe" "$STAGE/bin/pr-watch-session.exe"
+          git ls-files -z -- dashboard skills-prw support.json config.example.json CHANGELOG.md changelog \
+            | while IFS= read -r -d '' file; do
+                case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac
+                [ -e "$file" ] && printf '%s\0' "$file"
+              done \
+            | tar --null -T - -cf - | tar -C "$STAGE" -xf -
+          printf '%s\n' "$TAG" > "$STAGE/VERSION"
+          printf '%s\n' "$PR_WATCH_UPSTREAM" > "$STAGE/UPSTREAM"
+          powershell -NoProfile -Command "Compress-Archive -Path '$STAGE' -DestinationPath 'dist/PR-Watch-$TAG-windows-x86_64.zip' -Force"
+          cp "target/release/pr-watch.exe" "dist/pr-watch-$TAG-windows-x86_64.exe"
+          cp "target/release/ticket-workflow.exe" "dist/ticket-workflow-$TAG-windows-x86_64.exe"
+          (
+            cd dist
+            sha256sum "PR-Watch-$TAG-windows-x86_64.zip" > "PR-Watch-$TAG-windows-x86_64.zip.sha256"
+            sha256sum "pr-watch-$TAG-windows-x86_64.exe" > "pr-watch-$TAG-windows-x86_64.exe.sha256"
+            sha256sum "ticket-workflow-$TAG-windows-x86_64.exe" > "ticket-workflow-$TAG-windows-x86_64.exe.sha256"
+          )
+
+      - name: Attach to the release
+        run: |
+          for attempt in $(seq 60); do
+            gh release view "$TAG" > /dev/null 2>&1 && break
+            sleep 10
+          done
+          gh release upload "$TAG" --clobber \
+            "dist/PR-Watch-$TAG-windows-x86_64.zip" \
+            "dist/PR-Watch-$TAG-windows-x86_64.zip.sha256" \
+            "dist/pr-watch-$TAG-windows-x86_64.exe" \
+            "dist/pr-watch-$TAG-windows-x86_64.exe.sha256" \
+            "dist/ticket-workflow-$TAG-windows-x86_64.exe" \
+            "dist/ticket-workflow-$TAG-windows-x86_64.exe.sha256"
+
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_ENTERPRISE_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Where the releases are
+        run: |
+          host=${GITHUB_SERVER_URL#*://}
+          echo "GH_HOST=$host" >> "$GITHUB_ENV"
+          echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
+
+      - name: Linux deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libssl-dev libfontconfig1-dev lld
+          echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
+
+      - name: Rust
+        run: |
+          [ -x "$HOME/.cargo/bin/cargo" ] \
+            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal
+          "$HOME/.cargo/bin/rustup" default "$RUST_VERSION"
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-${{ hashFiles('Cargo.lock') }}-
+            ${{ runner.os }}-release-${{ env.RUST_VERSION }}-
+
+      - name: Build
+        run: '"$HOME/.cargo/bin/cargo" build --release --locked -p prw-app -p pr-watch -p ticket-workflow -p prw-host'
+
+      - name: Bundle
+        run: |
+          STAGE="dist/PR-Watch-$TAG-linux-x86_64"
+          mkdir -p "$STAGE/bin"
+          install -m 755 "target/release/pr-watch-app" "$STAGE/pr-watch-app"
+          install -m 755 "target/release/pr-watch" "$STAGE/bin/pr-watch"
+          install -m 755 "target/release/ticket-workflow" "$STAGE/bin/ticket-workflow"
+          install -m 755 "target/release/pr-watch-session" "$STAGE/bin/pr-watch-session"
+          git ls-files -z -- dashboard skills-prw support.json config.example.json CHANGELOG.md changelog \
+            | while IFS= read -r -d '' file; do
+                case "$file" in skills-prw/prw-tests/*) ;; */tests/*|*.sh) continue ;; esac
+                [ -e "$file" ] && printf '%s\0' "$file"
+              done \
+            | tar --null -T - -cf - | tar -C "$STAGE" -xf -
+          printf '%s\n' "$TAG" > "$STAGE/VERSION"
+          printf '%s\n' "$PR_WATCH_UPSTREAM" > "$STAGE/UPSTREAM"
+          tar -C dist -czf "dist/PR-Watch-$TAG-linux-x86_64.tar.gz" "PR-Watch-$TAG-linux-x86_64"
+          install -m 755 "target/release/pr-watch" "dist/pr-watch-$TAG-linux-x86_64"
+          install -m 755 "target/release/ticket-workflow" "dist/ticket-workflow-$TAG-linux-x86_64"
+          (
+            cd dist
+            sha256sum "PR-Watch-$TAG-linux-x86_64.tar.gz" > "PR-Watch-$TAG-linux-x86_64.tar.gz.sha256"
+            sha256sum "pr-watch-$TAG-linux-x86_64" > "pr-watch-$TAG-linux-x86_64.sha256"
+            sha256sum "ticket-workflow-$TAG-linux-x86_64" > "ticket-workflow-$TAG-linux-x86_64.sha256"
+          )
+
+      - name: Attach to the release
+        run: |
+          for attempt in $(seq 60); do
+            gh release view "$TAG" > /dev/null 2>&1 && break
+            sleep 10
+          done
+          gh release upload "$TAG" --clobber \
+            "dist/PR-Watch-$TAG-linux-x86_64.tar.gz" \
+            "dist/PR-Watch-$TAG-linux-x86_64.tar.gz.sha256" \
+            "dist/pr-watch-$TAG-linux-x86_64" \
+            "dist/pr-watch-$TAG-linux-x86_64.sha256" \
+            "dist/ticket-workflow-$TAG-linux-x86_64" \
+            "dist/ticket-workflow-$TAG-linux-x86_64.sha256"

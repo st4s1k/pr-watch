@@ -1,5 +1,6 @@
 use super::*;
 
+#[cfg(unix)]
 #[test]
 fn a_link_to_the_apps_prw_is_found_as_the_app() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -35,4 +36,28 @@ fn the_apps_own_program_in_contents_macos_finds_the_apps_release_folder() {
     let _ = fs::remove_dir_all(&root);
     assert_eq!(here.dir, canonical);
     assert!(here.app.unwrap().ends_with("PR Watch.app"));
+}
+
+#[test]
+fn a_release_folder_without_app_bundle_finds_itself() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target")
+        .join(format!("here-release-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    let release = root.join("PR-Watch-v1.0.0-windows-x86_64");
+    fs::create_dir_all(release.join("bin")).unwrap();
+    fs::write(release.join("VERSION"), "v1.0.0\n").unwrap();
+    fs::write(release.join("pr-watch-app.exe"), "").unwrap();
+    fs::write(release.join("bin/pr-watch.exe"), "").unwrap();
+    let canonical = fs::canonicalize(&release).unwrap();
+    for entry in [
+        release.join("pr-watch-app.exe"),
+        release.join("bin/pr-watch.exe"),
+    ] {
+        let here = Here::find_from(&entry).unwrap();
+        assert_eq!(here.dir, canonical);
+        assert_eq!(here.app, Some(canonical.clone()));
+        assert_eq!(here.version(None), "v1.0.0");
+    }
+    let _ = fs::remove_dir_all(&root);
 }

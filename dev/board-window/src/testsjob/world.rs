@@ -1,3 +1,4 @@
+use super::actions::{ActionsClient, ActionsRun, ActionsSuite, SEEN_FILE};
 use super::bugs::BugWorld;
 use super::bugworld::Bugs;
 use super::item::Item;
@@ -25,6 +26,7 @@ use crate::loops::cmd::LoopCmd;
 use crate::loops::pass::Pass;
 use crate::reader::testsjob::newest_release;
 use crate::ship::cargo::Cargo;
+use crate::ship::ciworld::RealCi;
 use crate::ship::macwait::{Hold, MacWait, POLL};
 use crate::ship::suite::Suite;
 use crate::ship::world::Real as Ship;
@@ -75,6 +77,9 @@ impl Real {
     }
 
     pub fn release_suite(&mut self, sha: &str) -> Suite {
+        if let Some(suite) = TestsJob::try_actions_suite(self, sha) {
+            return suite;
+        }
         let what = format!("release suite of {}", short(sha));
         let _slot = self.ship.take_slot(
             &Cargo::slots_in(&self.cargo)[0],
@@ -82,7 +87,15 @@ impl Real {
             &format!("runs the {what}"),
             None,
         );
-        TestsJob::release_suite(self, sha)
+        TestsJob::local_release_suite(self, sha)
+    }
+
+    fn suite_log_at(tools: &Path, sha: &str) -> String {
+        DevHome::of(tools)
+            .join("sessions")
+            .join(format!("suite-{}.log", short(sha)))
+            .display()
+            .to_string()
     }
 
     pub(super) fn test(&self) -> PathBuf {
@@ -304,11 +317,7 @@ impl TestsWorld for Real {
     }
 
     fn suite_log(&mut self, sha: &str) -> String {
-        DevHome::of(&self.ship.q.tools)
-            .join("sessions")
-            .join(format!("suite-{}.log", short(sha)))
-            .display()
-            .to_string()
+        Self::suite_log_at(&self.ship.q.tools, sha)
     }
 
     fn run(&mut self, names: &[String], jobs: u32, log: &str) -> Ran {
@@ -343,6 +352,30 @@ impl TestsWorld for Real {
 
     fn slept(&mut self) -> f64 {
         Slept::mac(&DevHome::of(&self.ship.q.tools).join("state"))
+    }
+
+    fn has_actions(&mut self) -> bool {
+        RealCi::has_github_origin(&self.ship)
+    }
+
+    fn actions_suite(&mut self, sha: &str) -> ActionsSuite {
+        let log = self.suite_log(sha);
+        let tools = self.ship.q.tools.clone();
+        ActionsClient::from_real(self).run_suite(sha, &log, &mut || LoopCmd::stopped(&tools))
+    }
+
+    fn latest_actions_run(&mut self) -> Option<ActionsRun> {
+        let seen = self.seen_actions_run();
+        let tools = self.ship.q.tools.clone();
+        ActionsClient::new(&self.ship).latest_run(&seen, &mut |sha| Self::suite_log_at(&tools, sha))
+    }
+
+    fn seen_actions_run(&mut self) -> String {
+        self.mark(SEEN_FILE)
+    }
+
+    fn mark_actions_run(&mut self, id: &str) {
+        self.set_mark(SEEN_FILE, id);
     }
 }
 

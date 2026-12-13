@@ -1,19 +1,36 @@
+use crate::queueworld;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use jiff::Zoned;
 use prw_dev::cmds::sonarcheck::Issue;
+use prw_dev::cmds::systemsrun::{Step as ActionsStep, COPY};
+use prw_dev::ship::lane::Lane;
 use prw_dev::ship::macwait::{Hold, MacWait};
 use prw_dev::ship::suite::Suite;
+use prw_dev::ship::world::Real as Ship;
+use prw_dev::testsjob::actions::{
+    ActionsClient, ActionsJob, ActionsResult, ActionsRun, ActionsSuite, RELEASE_BRANCH, WORKFLOW,
+};
 use prw_dev::testsjob::bugs::BugWorld;
 use prw_dev::testsjob::item::Item;
 use prw_dev::testsjob::lock::Lock;
 use prw_dev::testsjob::sonarlook::{Scan, Seen, SonarWorld};
-use prw_dev::testsjob::state::Step;
+use prw_dev::testsjob::state::{JobFile, Step};
 use prw_dev::testsjob::suite::Ran;
 use prw_dev::testsjob::vendor::{Osv, VendorWorld, Vendored};
 use prw_dev::testsjob::{JobWorld, Look, TestsJob, TestsWorld, NEW_CODE};
 use prw_dev::Error;
+use serde_json::json;
 use std::collections::VecDeque;
+use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpListener;
+use std::path::Path;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
 
 const SHA: &str = "abc1234def5678";
 const LOG: &str = "/t/sessions/suite-abc1234.log";
@@ -61,6 +78,9 @@ struct Made {
     queue: String,
     said: Vec<String>,
     calls: Vec<String>,
+    actions_suite_result: Option<ActionsSuite>,
+    actions_run: Option<ActionsRun>,
+    seen_actions: String,
 }
 
 fn made() -> Made {
@@ -81,6 +101,9 @@ fn made() -> Made {
         queue: String::new(),
         said: vec![],
         calls: vec![],
+        actions_suite_result: None,
+        actions_run: None,
+        seen_actions: String::new(),
     }
 }
 
@@ -232,6 +255,25 @@ impl TestsWorld for Made {
     }
     fn slept(&mut self) -> f64 {
         self.sleeps.pop_front().unwrap_or(0.0)
+    }
+    fn has_actions(&mut self) -> bool {
+        self.actions_suite_result.is_some()
+    }
+    fn actions_suite(&mut self, sha: &str) -> ActionsSuite {
+        self.calls.push(format!("actions_suite {sha}"));
+        self.actions_suite_result
+            .clone()
+            .unwrap_or_else(|| ActionsSuite::Unavailable("no actions".to_string()))
+    }
+    fn latest_actions_run(&mut self) -> Option<ActionsRun> {
+        self.actions_run.clone()
+    }
+    fn seen_actions_run(&mut self) -> String {
+        self.seen_actions.clone()
+    }
+    fn mark_actions_run(&mut self, id: &str) {
+        self.calls.push(format!("mark_actions {id}"));
+        self.seen_actions = id.to_string();
     }
 }
 
@@ -530,4 +572,826 @@ fn walk_closes_an_open_run_on_disk_full_or_sleep() {
     assert!(!runs[0].is_open());
     assert_eq!(runs[0].state, WalkRan::Idle);
     assert!(job.contains(&2));
+}
+
+#[test]
+fn actions_suite_skips_local_cargo_and_reports_pass_or_fail() {
+    let mut w = made();
+    w.actions_suite_result = Some(ActionsSuite::Passed {
+        tests: 420,
+        log: LOG.into(),
+    });
+    assert_eq!(TestsJob::release_suite(&mut w, SHA), Suite::Green);
+    assert_eq!(w.did("checkout"), Vec::<&str>::new());
+    assert_eq!(w.did("run"), Vec::<&str>::new());
+    let running_at = w
+        .calls
+        .iter()
+        .position(|c| c == "state running main abc1234 nightly")
+        .unwrap();
+    let actions_at = w
+        .calls
+        .iter()
+        .position(|c| c == &format!("actions_suite {SHA}"))
+        .unwrap();
+    assert!(running_at < actions_at);
+    assert_eq!(
+        w.did("state"),
+        [
+            "state running main abc1234 nightly",
+            "state passed main abc1234"
+        ]
+    );
+
+    let mut w = made();
+    w.actions_suite_result = Some(ActionsSuite::Failed {
+        failed: vec!["FAIL prw::testsuite::status::the_x: boom".into()],
+        log: LOG.into(),
+    });
+    assert_eq!(
+        TestsJob::release_suite(&mut w, SHA),
+        Suite::Red {
+            log: LOG.into(),
+            failed: vec!["FAIL prw::testsuite::status::the_x: boom".into()],
+        }
+    );
+    assert_eq!(w.did("checkout"), Vec::<&str>::new());
+    assert_eq!(w.did("run"), Vec::<&str>::new());
+    assert_eq!(
+        w.did("state"),
+        [
+            "state running main abc1234 nightly",
+            "state failed main abc1234"
+        ]
+    );
+
+    let mut w = made();
+    let page =
+        "ticket-workflow::testsuite::chrome::ui_kit::the_ui_kit_renders_clean_in_every_theme";
+    w.actions_suite_result = Some(ActionsSuite::Failed {
+        failed: vec![format!("FAIL {page}: mismatch")],
+        log: LOG.into(),
+    });
+    assert!(matches!(
+        TestsJob::release_suite(&mut w, SHA),
+        Suite::Red { .. }
+    ));
+    assert_eq!(
+        w.did("state"),
+        [
+            "state running main abc1234 nightly".to_string(),
+            format!("state pages main abc1234 {page}"),
+        ]
+    );
+}
+
+#[test]
+fn look_queues_bugs_from_new_actions_run_once() {
+    let mut w = made();
+    w.scanned = "v1.2.3".into();
+    w.actions_run = Some(ActionsRun {
+        id: "9001".into(),
+        sha: SHA.into(),
+        passed: false,
+        incomplete: false,
+        tests: Some(50),
+        failed: vec!["FAIL prw::testsuite::status::the_x: left is not right".into()],
+        log: LOG.into(),
+    });
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.seen_actions, "9001");
+    assert_eq!(w.did("add"), ["add bug-prw-testsuite-status-the-x tests"]);
+    assert_eq!(
+        w.did("state"),
+        [
+            "state running main abc1234 nightly",
+            "state failed main abc1234",
+            "state failed main abc1234 prw::testsuite::status::the_x",
+            "state queued main abc1234 prw::testsuite::status::the_x",
+        ]
+    );
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.did("add").len(), 1);
+
+    let mut w = made();
+    w.scanned = "v1.2.3".into();
+    w.actions_run = Some(ActionsRun {
+        id: "9002".into(),
+        sha: SHA.into(),
+        passed: true,
+        incomplete: false,
+        tests: Some(90),
+        failed: vec![],
+        log: LOG.into(),
+    });
+    assert!(matches!(w.look(), Look::Nap));
+    assert_eq!(w.seen_actions, "9002");
+    assert_eq!(w.did("add"), Vec::<&str>::new());
+    assert!(w
+        .said
+        .iter()
+        .any(|l| l.contains("GitHub Actions passed (Ran 90 tests)")));
+    assert_eq!(
+        w.did("state"),
+        [
+            "state running main abc1234 nightly",
+            "state passed main abc1234"
+        ]
+    );
+
+    let prev = json!({
+        "state": "failed",
+        "tag": "main 0000000",
+        "since": "2026-10-01T01:00:00",
+        "failed": ["old::test"],
+        "queued": ["old::test"],
+        "pages": true,
+    });
+    let started = JobFile::next(
+        &prev,
+        Step::Running,
+        "main abc1234",
+        "nightly",
+        &at(7, 14, 41),
+    );
+    let passed = JobFile::next(&started, Step::Passed, "main abc1234", "", &at(7, 14, 41));
+    assert_eq!(passed["failed"], json!([]));
+    assert_eq!(passed["queued"], json!([]));
+    assert_eq!(passed["pages"], json!(null));
+    assert_eq!(passed["minutes"], json!(0));
+}
+
+#[test]
+fn parse_jobs_extracts_nextest_and_build_errors() {
+    let pass_jobs = vec![
+        ActionsJob {
+            name: "macos".into(),
+            conclusion: "success".into(),
+            steps: vec![],
+            log: "2026-12-13T03:00:01.1234567Z      Summary [ 1.0s] 120 tests run: 120 passed\n"
+                .into(),
+        },
+        ActionsJob {
+            name: "linux".into(),
+            conclusion: "success".into(),
+            steps: vec![],
+            log: "2026-12-13T03:00:05.1234567Z      Summary [ 1.2s] 120 tests run: 120 passed\n"
+                .into(),
+        },
+    ];
+    let ok = ActionsResult::parse_jobs(&pass_jobs);
+    assert!(ok.passed);
+    assert_eq!(ok.tests, 240);
+    assert_eq!(ok.failed, Vec::<String>::new());
+
+    let fail_nextest = vec![ActionsJob {
+        name: "windows".into(),
+        conclusion: "failure".into(),
+        steps: vec![ActionsStep {
+            name: "Test".into(),
+            conclusion: "failure".into(),
+        }],
+        log: "2026-12-13T03:01:00.0000000Z         FAIL [ 0.5s] ( 1/5) prw::testsuite status::the_x\n\
+              2026-12-13T03:01:00.0000000Z thread 'status::the_x' panicked at src/a.rs:1:1:\n\
+              2026-12-13T03:01:00.0000000Z assertion failed\n"
+            .into(),
+    }];
+    let red_test = ActionsResult::parse_jobs(&fail_nextest);
+    assert!(!red_test.passed);
+    assert_eq!(
+        red_test.failed,
+        ["FAIL prw::testsuite::status::the_x: assertion failed"]
+    );
+
+    let fail_build = vec![ActionsJob {
+        name: "linux".into(),
+        conclusion: "failure".into(),
+        steps: vec![ActionsStep {
+            name: "Clippy".into(),
+            conclusion: "failure".into(),
+        }],
+        log: "2026-12-13T03:02:00.0000000Z    Compiling prw\n\
+              2026-12-13T03:02:01.0000000Z error[E0425]: cannot find value `x`\n\
+              2026-12-13T03:02:01.0000000Z   --> crates/core/src/a.rs:10:5\n"
+            .into(),
+    }];
+    let red_build = ActionsResult::parse_jobs(&fail_build);
+    assert!(!red_build.passed);
+    assert_eq!(
+        red_build.failed,
+        ["FAIL cargo: linux: Clippy: cannot find value `x`, crates/core/src/a.rs:10"]
+    );
+
+    let cancelled = vec![
+        ActionsJob {
+            name: "macos".into(),
+            conclusion: "success".into(),
+            steps: vec![],
+            log: "2026-12-13T03:00:01Z      Summary [ 1.0s] 99 tests run: 99 passed\n".into(),
+        },
+        ActionsJob {
+            name: "windows".into(),
+            conclusion: "cancelled".into(),
+            steps: vec![],
+            log: String::new(),
+        },
+    ];
+    let with_cancel = ActionsResult::parse_jobs(&cancelled);
+    assert!(!with_cancel.passed);
+    assert_eq!(with_cancel.failed, Vec::<String>::new());
+    assert_eq!(with_cancel.incomplete, ["windows"]);
+
+    let release_jobs = vec![
+        ActionsJob {
+            name: "macos".into(),
+            conclusion: "success".into(),
+            steps: vec![],
+            log: "2026-12-13T03:00:01Z      Summary [ 1.0s] 150 tests run: 150 passed\n".into(),
+        },
+        ActionsJob {
+            name: "windows".into(),
+            conclusion: "failure".into(),
+            steps: vec![ActionsStep {
+                name: "Test".into(),
+                conclusion: "failure".into(),
+            }],
+            log: "2026-12-13T03:00:02Z error[E0433]: failed to resolve\n".into(),
+        },
+    ];
+    let release = ActionsResult::parse_release_jobs(&release_jobs);
+    assert!(release.passed);
+    assert_eq!(release.tests, 150);
+    assert_eq!(release.failed, Vec::<String>::new());
+}
+
+#[test]
+fn actions_suite_stopped_returns_stopped_without_local_fallback() {
+    let mut w = made();
+    w.actions_suite_result = Some(ActionsSuite::Stopped);
+    assert_eq!(
+        TestsJob::release_suite(&mut w, SHA),
+        Suite::Stopped("stopped by you".into())
+    );
+    assert_eq!(w.did("checkout"), Vec::<&str>::new());
+    assert_eq!(w.did("run"), Vec::<&str>::new());
+    assert_eq!(
+        w.did("state"),
+        ["state running main abc1234 nightly", "state idle"]
+    );
+}
+
+fn commit_file(dir: &Path, name: &str) -> String {
+    fs::write(dir.join(name), name).unwrap();
+    queueworld::git(dir, &["add", "-A"]);
+    queueworld::git(dir, &["commit", "-q", "-m", name]);
+    queueworld::git(dir, &["rev-parse", "HEAD"])
+}
+
+fn origin_has_ref(origin: &Path, full_ref: &str) -> bool {
+    Command::new("git")
+        .arg("-C")
+        .arg(origin)
+        .args(["show-ref", "--verify", "--quiet", full_ref])
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
+fn ship_for(w: &queueworld::World) -> Ship {
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.loud = false;
+    ship
+}
+
+fn reply_http(stream: &mut std::net::TcpStream, status: &str, ctype: &str, body: &str) {
+    let response = format!(
+        "HTTP/1.1 {status}\r\nConnection: close\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let _ = stream.write_all(response.as_bytes());
+}
+
+fn serve_http<F>(handler: F) -> (String, Arc<AtomicBool>, thread::JoinHandle<()>)
+where
+    F: Fn(&str) -> (&'static str, &'static str, String) + Send + 'static,
+{
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let done = Arc::new(AtomicBool::new(false));
+    let done_srv = Arc::clone(&done);
+    let handle = thread::spawn(move || {
+        while !done_srv.load(Ordering::Relaxed) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let _ = stream.set_nonblocking(false);
+                    let mut buf = [0u8; 4096];
+                    let n = stream.read(&mut buf).unwrap_or(0);
+                    let req = String::from_utf8_lossy(&buf[..n]).into_owned();
+                    let first = req.lines().next().unwrap_or("");
+                    let (status, ctype, body) = handler(first);
+                    reply_http(&mut stream, status, ctype, &body);
+                }
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                    thread::sleep(Duration::from_millis(5));
+                }
+                Err(_) => break,
+            }
+        }
+    });
+    (format!("http://{addr}"), done, handle)
+}
+
+#[test]
+fn actions_client_pushes_polls_gates_on_macos_and_deletes_release_branch() {
+    let w = queueworld::ready("actions-pass");
+    let sha = commit_file(&w.clone, "a.txt");
+    let runs_calls = Arc::new(AtomicUsize::new(0));
+    let jobs_calls = Arc::new(AtomicUsize::new(0));
+    let runs_c = Arc::clone(&runs_calls);
+    let jobs_c = Arc::clone(&jobs_calls);
+    let sha_expect = sha.clone();
+    let (base, done, server) = serve_http(move |first| {
+        let runs_prefix =
+            format!("GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={sha_expect}");
+        if first.starts_with(&runs_prefix) {
+            let n = runs_c.fetch_add(1, Ordering::Relaxed);
+            if n == 0 {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[]}"#.into(),
+                )
+            } else {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[{"id":1101,"status":"in_progress","conclusion":null}]}"#
+                        .into(),
+                )
+            }
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1101/jobs")) {
+            let n = jobs_c.fetch_add(1, Ordering::Relaxed);
+            if n == 0 {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"jobs":[{"id":601,"name":"macos","status":"in_progress","conclusion":null},{"id":602,"name":"windows","status":"in_progress","conclusion":null}]}"#.into(),
+                )
+            } else {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"jobs":[{"id":601,"name":"macos","status":"completed","conclusion":"success","steps":[]},{"id":602,"name":"windows","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+                )
+            }
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/601/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:00:01Z      Summary [ 1.0s] 150 tests run: 150 passed\n".into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/602/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:00:02Z error[E0433]: unix only\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("suite.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(2),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert_eq!(
+        suite,
+        ActionsSuite::Passed {
+            tests: 150,
+            log: log_path.display().to_string(),
+        }
+    );
+    let logged = fs::read_to_string(&log_path).unwrap();
+    assert!(logged.contains("== macos ==") && logged.contains("== windows =="));
+    assert!(!origin_has_ref(
+        &w.origin,
+        &format!("refs/heads/{RELEASE_BRANCH}")
+    ));
+}
+
+#[test]
+fn actions_client_stopped_cancels_run_deletes_branch_and_returns_stopped() {
+    let w = queueworld::ready("actions-stop");
+    let sha = commit_file(&w.clone, "a.txt");
+    let runs_calls = Arc::new(AtomicUsize::new(0));
+    let cancel_called = Arc::new(AtomicBool::new(false));
+    let stop_flag = Arc::new(AtomicBool::new(false));
+    let runs_c = Arc::clone(&runs_calls);
+    let cancel_c = Arc::clone(&cancel_called);
+    let stop_c = Arc::clone(&stop_flag);
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs"
+        )) {
+            if runs_c.fetch_add(1, Ordering::Relaxed) == 0 {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[]}"#.into(),
+                )
+            } else {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[{"id":1102,"status":"in_progress","conclusion":null}]}"#
+                        .into(),
+                )
+            }
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1102/jobs")) {
+            stop_c.store(true, Ordering::Relaxed);
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":611,"name":"macos","status":"in_progress","conclusion":null}]}"#
+                    .into(),
+            )
+        } else if first.starts_with(&format!("POST /repos/{COPY}/actions/runs/1102/cancel")) {
+            cancel_c.store(true, Ordering::Relaxed);
+            ("202 Accepted", "application/json", "{}".into())
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("suite.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(2),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || {
+            stop_flag.load(Ordering::Relaxed)
+        });
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert_eq!(suite, ActionsSuite::Stopped);
+    assert!(cancel_called.load(Ordering::Relaxed));
+    assert!(!origin_has_ref(
+        &w.origin,
+        &format!("refs/heads/{RELEASE_BRANCH}")
+    ));
+}
+
+#[test]
+fn actions_client_cancelled_gating_job_is_unavailable_and_deletes_branch() {
+    let w = queueworld::ready("actions-cancel");
+    let sha = commit_file(&w.clone, "a.txt");
+    let runs_calls = Arc::new(AtomicUsize::new(0));
+    let runs_c = Arc::clone(&runs_calls);
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs"
+        )) {
+            if runs_c.fetch_add(1, Ordering::Relaxed) == 0 {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[]}"#.into(),
+                )
+            } else {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[{"id":1103,"status":"in_progress","conclusion":null}]}"#
+                        .into(),
+                )
+            }
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1103/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":621,"name":"macos","status":"completed","conclusion":"cancelled","steps":[]},{"id":622,"name":"windows","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/")) {
+            ("200 OK", "text/plain", String::new())
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("suite.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(2),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert!(matches!(suite, ActionsSuite::Unavailable(_)));
+    assert!(!origin_has_ref(
+        &w.origin,
+        &format!("refs/heads/{RELEASE_BRANCH}")
+    ));
+}
+
+#[test]
+fn actions_client_reuses_completed_run_and_latest_run_reads_main() {
+    let w = queueworld::ready("actions-reuse");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={sha_json}"
+        )) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"workflow_runs":[{"id":1104,"status":"completed","conclusion":"success"}]}"#
+                    .into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1104/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":631,"name":"macos","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/631/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:00:01Z      Summary [ 1.0s] 88 tests run: 88 passed\n".into(),
+            )
+        } else if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main"
+        )) {
+            (
+                "200 OK",
+                "application/json",
+                format!(
+                    r#"{{"workflow_runs":[{{"id":1105,"head_sha":"{sha_json}","status":"completed","conclusion":"failure"}}]}}"#
+                ),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1105/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":632,"name":"macos","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/632/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:01:00Z         FAIL [ 0.5s] ( 1/5) prw::testsuite status::the_x\n2026-12-13T03:01:00Z thread 'status::the_x' panicked at src/a.rs:1:1:\n2026-12-13T03:01:00Z boom\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let client = ActionsClient::new(&ship).with_test_options(
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+    );
+    let log_path = w.tmp.join("reuse.log");
+    let reused = client.run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    assert_eq!(
+        reused,
+        ActionsSuite::Passed {
+            tests: 88,
+            log: log_path.display().to_string(),
+        }
+    );
+    assert!(!origin_has_ref(
+        &w.origin,
+        &format!("refs/heads/{RELEASE_BRANCH}")
+    ));
+
+    let seen = client.latest_run("1105", &mut |_| panic!("seen run should not write log"));
+    assert_eq!(
+        seen,
+        Some(ActionsRun {
+            id: "1105".into(),
+            sha: sha.clone(),
+            passed: false,
+            incomplete: false,
+            tests: None,
+            failed: vec![],
+            log: String::new(),
+        })
+    );
+
+    let main_log = w.tmp.join("main.log");
+    let fresh = client.latest_run("", &mut |_| main_log.display().to_string());
+    assert_eq!(
+        fresh,
+        Some(ActionsRun {
+            id: "1105".into(),
+            sha,
+            passed: false,
+            incomplete: false,
+            tests: None,
+            failed: vec!["FAIL prw::testsuite::status::the_x: boom".into()],
+            log: main_log.display().to_string(),
+        })
+    );
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+}
+
+#[test]
+fn actions_client_retries_fresh_run_after_stale_failed_run() {
+    let w = queueworld::ready("actions-retry");
+    let sha = commit_file(&w.clone, "a.txt");
+    let runs_calls = Arc::new(AtomicUsize::new(0));
+    let runs_c = Arc::clone(&runs_calls);
+    let sha_json = sha.clone();
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?head_sha={sha_json}"
+        )) {
+            if runs_c.fetch_add(1, Ordering::Relaxed) == 0 {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[{"id":1106,"status":"completed","conclusion":"failure"}]}"#
+                        .into(),
+                )
+            } else {
+                (
+                    "200 OK",
+                    "application/json",
+                    r#"{"workflow_runs":[{"id":1107,"status":"in_progress","conclusion":null},{"id":1106,"status":"completed","conclusion":"failure"}]}"#
+                        .into(),
+                )
+            }
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1106/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":641,"name":"macos","status":"completed","conclusion":"failure","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/641/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:01:00Z         FAIL [ 0.5s] ( 1/5) prw::testsuite status::the_x\n2026-12-13T03:01:00Z thread 'status::the_x' panicked at src/a.rs:1:1:\n2026-12-13T03:01:00Z stale flake\n".into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1107/jobs")) {
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":642,"name":"macos","status":"completed","conclusion":"success","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/642/logs")) {
+            (
+                "200 OK",
+                "text/plain",
+                "2026-12-13T03:02:00Z      Summary [ 1.0s] 120 tests run: 120 passed\n".into(),
+            )
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let log_path = w.tmp.join("retry.log");
+    let suite = ActionsClient::new(&ship)
+        .with_test_options(
+            Duration::from_secs(2),
+            Duration::from_secs(5),
+            Duration::from_millis(10),
+        )
+        .run_suite(&sha, &log_path.display().to_string(), &mut || false);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    assert_eq!(
+        suite,
+        ActionsSuite::Passed {
+            tests: 120,
+            log: log_path.display().to_string(),
+        }
+    );
+    assert!(!origin_has_ref(
+        &w.origin,
+        &format!("refs/heads/{RELEASE_BRANCH}")
+    ));
+}
+
+#[test]
+fn latest_run_marks_incomplete_run_seen_without_queuing_or_refetching() {
+    let w = queueworld::ready("actions-incomplete");
+    let sha = commit_file(&w.clone, "a.txt");
+    let sha_json = sha.clone();
+    let jobs_calls = Arc::new(AtomicUsize::new(0));
+    let jobs_c = Arc::clone(&jobs_calls);
+    let (base, done, server) = serve_http(move |first| {
+        if first.starts_with(&format!(
+            "GET /repos/{COPY}/actions/workflows/{WORKFLOW}/runs?branch=main"
+        )) {
+            (
+                "200 OK",
+                "application/json",
+                format!(
+                    r#"{{"workflow_runs":[{{"id":1108,"head_sha":"{sha_json}","status":"completed","conclusion":"failure"}}]}}"#
+                ),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/runs/1108/jobs")) {
+            jobs_c.fetch_add(1, Ordering::Relaxed);
+            (
+                "200 OK",
+                "application/json",
+                r#"{"jobs":[{"id":651,"name":"macos","status":"completed","conclusion":"cancelled","steps":[]}]}"#.into(),
+            )
+        } else if first.starts_with(&format!("GET /repos/{COPY}/actions/jobs/651/logs")) {
+            ("200 OK", "text/plain", String::new())
+        } else {
+            panic!("unexpected request: {first}");
+        }
+    });
+
+    std::env::set_var("PRW_GITHUB_API", &base);
+    std::env::set_var("PRW_SECURITY_COMMAND", "/usr/bin/true");
+    let ship = ship_for(&w);
+    let client = ActionsClient::new(&ship).with_test_options(
+        Duration::from_secs(2),
+        Duration::from_secs(5),
+        Duration::from_millis(10),
+    );
+    let main_log = w.tmp.join("incomplete.log");
+    let fresh = client.latest_run("", &mut |_| main_log.display().to_string());
+    assert_eq!(
+        fresh,
+        Some(ActionsRun {
+            id: "1108".into(),
+            sha: sha.clone(),
+            passed: false,
+            incomplete: true,
+            tests: None,
+            failed: vec![],
+            log: main_log.display().to_string(),
+        })
+    );
+    assert_eq!(jobs_calls.load(Ordering::Relaxed), 1);
+
+    let second = client.latest_run("1108", &mut |_| panic!("seen run should not write log"));
+    assert_eq!(
+        second,
+        Some(ActionsRun {
+            id: "1108".into(),
+            sha,
+            passed: false,
+            incomplete: false,
+            tests: None,
+            failed: vec![],
+            log: String::new(),
+        })
+    );
+    assert_eq!(jobs_calls.load(Ordering::Relaxed), 1);
+    done.store(true, Ordering::Relaxed);
+    server.join().unwrap();
+
+    let mut look = made();
+    look.scanned = "v1.2.3".into();
+    look.actions_run = fresh;
+    assert!(matches!(look.look(), Look::Nap));
+    assert_eq!(look.seen_actions, "1108");
+    assert_eq!(look.did("add"), Vec::<&str>::new());
+    assert_eq!(look.did("state"), Vec::<&str>::new());
+    assert!(look.said.iter().any(|l| l.contains("did not complete")));
+
+    look.calls.clear();
+    look.said.clear();
+    look.actions_run = second;
+    assert!(matches!(look.look(), Look::Nap));
+    assert_eq!(look.calls, Vec::<String>::new());
+    assert_eq!(look.said, Vec::<String>::new());
 }

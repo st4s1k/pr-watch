@@ -1,3 +1,4 @@
+pub mod actions;
 pub mod bugs;
 pub mod bugworld;
 pub mod item;
@@ -17,6 +18,7 @@ use crate::ship::macwait::{Hold, MacWait, POLL};
 use crate::ship::short;
 use crate::ship::suite::Suite;
 use crate::Error;
+use actions::{ActionsRun, ActionsSuite};
 use bugs::{BugWorld, Failed};
 use item::Item;
 use jiff::Zoned;
@@ -59,6 +61,19 @@ pub trait TestsWorld: BugWorld + SonarWorld + VendorWorld {
     fn disk_free(&mut self) -> f64 {
         DiskFull::main_free_gb()
     }
+    fn has_actions(&mut self) -> bool {
+        false
+    }
+    fn actions_suite(&mut self, _sha: &str) -> ActionsSuite {
+        ActionsSuite::Unavailable("no actions".to_string())
+    }
+    fn latest_actions_run(&mut self) -> Option<ActionsRun> {
+        None
+    }
+    fn seen_actions_run(&mut self) -> String {
+        String::new()
+    }
+    fn mark_actions_run(&mut self, _id: &str) {}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,8 +124,12 @@ impl TestsJob {
             w.say("tests: stopped by you");
             return Look::Stopped;
         }
+        if w.paused() {
+            return Look::Nap;
+        }
+        Self::read_actions(w);
         let tag = w.newest_tag();
-        if tag.is_empty() || tag == w.scanned_tag() || w.paused() {
+        if tag.is_empty() || tag == w.scanned_tag() {
             return Look::Nap;
         }
         if w.holds(hold) {
@@ -150,6 +169,49 @@ impl TestsJob {
     }
 
     pub fn release_suite(w: &mut dyn TestsWorld, sha: &str) -> Suite {
+        Self::try_actions_suite(w, sha).unwrap_or_else(|| Self::local_release_suite(w, sha))
+    }
+
+    pub fn try_actions_suite(w: &mut dyn TestsWorld, sha: &str) -> Option<Suite> {
+        if !w.has_actions() {
+            return None;
+        }
+        let build = short(sha);
+        let tag = format!("main {build}");
+        w.say(&format!(
+            "tests {tag}: the full suite, for the release (GitHub Actions)"
+        ));
+        w.tests_job(Step::Running, &tag, "nightly");
+        match w.actions_suite(sha) {
+            ActionsSuite::Passed { tests, .. } => {
+                w.say(&format!(
+                    "  suite {build}: ALL CHECKS PASSED (Ran {tests} tests)"
+                ));
+                w.say(&format!("tests {tag}: passed"));
+                w.tests_job(Step::Passed, &tag, "");
+                Some(Suite::Green)
+            }
+            ActionsSuite::Failed { failed, log } => {
+                Self::record_failed_suite(w, &tag, &failed);
+                w.say(&format!("tests {tag}: failed"));
+                Some(Suite::Red { log, failed })
+            }
+            ActionsSuite::Stopped => {
+                w.say(&format!("tests {tag}: stopped by you"));
+                w.tests_job(Step::Idle, "", "");
+                Some(Suite::Stopped("stopped by you".to_string()))
+            }
+            ActionsSuite::Unavailable(why) => {
+                w.say(&format!(
+                    "tests {tag}: GitHub Actions unavailable ({why}), falling back to this Mac"
+                ));
+                w.tests_job(Step::Idle, "", "");
+                None
+            }
+        }
+    }
+
+    pub fn local_release_suite(w: &mut dyn TestsWorld, sha: &str) -> Suite {
         let tag = format!("main {}", short(sha));
         let git = Self::checkout(w, sha, &tag);
         if !git.is_empty() {
@@ -167,18 +229,7 @@ impl TestsJob {
                 Suite::Green
             }
             End::Failed => {
-                let tests: Vec<String> = ran
-                    .failed
-                    .iter()
-                    .map(|line| Failed::of(line).test)
-                    .collect();
-                if !tests.is_empty() && tests.iter().all(|t| BatchItem::is_page_test(t)) {
-                    for t in &tests {
-                        w.tests_job(Step::Pages, &tag, t);
-                    }
-                } else {
-                    w.tests_job(Step::Failed, &tag, "");
-                }
+                Self::record_failed_suite(w, &tag, &ran.failed);
                 w.say(&format!("tests {tag}: failed"));
                 Suite::Red {
                     log: ran.log,
@@ -203,6 +254,53 @@ impl TestsJob {
                 ));
                 w.tests_job(Step::Idle, "", "");
                 Suite::Yielded(MacWait::who_waits(&ran.yielded))
+            }
+        }
+    }
+
+    fn record_failed_suite(w: &mut dyn TestsWorld, tag: &str, failed: &[String]) {
+        let tests: Vec<String> = failed.iter().map(|line| Failed::of(line).test).collect();
+        if !tests.is_empty() && tests.iter().all(|t| BatchItem::is_page_test(t)) {
+            for t in &tests {
+                w.tests_job(Step::Pages, tag, t);
+            }
+        } else {
+            w.tests_job(Step::Failed, tag, "");
+        }
+    }
+
+    fn read_actions(w: &mut dyn TestsWorld) {
+        let Some(run) = w.latest_actions_run() else {
+            return;
+        };
+        if run.id.is_empty() || run.id == w.seen_actions_run() {
+            return;
+        }
+        w.mark_actions_run(&run.id);
+        let tag = format!("main {}", short(&run.sha));
+        if run.incomplete {
+            w.say(&format!(
+                "tests {tag}: GitHub Actions did not complete: skipped"
+            ));
+            return;
+        }
+        w.tests_job(Step::Running, &tag, "nightly");
+        if run.passed {
+            let count = run
+                .tests
+                .map_or(String::new(), |n| format!(" (Ran {n} tests)"));
+            w.say(&format!("tests {tag}: GitHub Actions passed{count}"));
+            w.tests_job(Step::Passed, &tag, "");
+        } else {
+            w.say(&format!(
+                "tests {tag}: GitHub Actions failed ({})",
+                run.failed.len()
+            ));
+            if run.failed.is_empty() {
+                w.tests_job(Step::Failed, &tag, "");
+            } else {
+                Self::record_failed_suite(w, &tag, &run.failed);
+                Failed::queue_bugs(w, &tag, &run.log, &run.failed);
             }
         }
     }

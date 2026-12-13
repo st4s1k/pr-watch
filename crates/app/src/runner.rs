@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::mpsc::channel;
 use std::sync::Arc;
@@ -39,6 +39,10 @@ use crate::parts::AppParts;
 pub struct Runner;
 
 impl Runner {
+    pub fn tool_bin(dir: &Path, name: &str, exe_suffix: &str) -> PathBuf {
+        dir.join("bin").join(format!("{name}{exe_suffix}"))
+    }
+
     pub fn main() -> ExitCode {
         Adapters::init_notices();
         let mut args = std::env::args_os();
@@ -55,7 +59,7 @@ impl Runner {
 
     pub fn as_the_app(program: Option<&std::ffi::OsStr>, raw: Vec<String>) -> Vec<String> {
         let own = program
-            .and_then(|program| Path::new(program).file_name())
+            .and_then(|program| Path::new(program).file_stem())
             .is_some_and(|name| {
                 #[cfg(feature = "dev")]
                 {
@@ -162,8 +166,8 @@ impl Runner {
         let bundle = AppAround::bundle_of(&program);
         let refusal = Refusal::of(
             bundle.as_deref().unwrap_or(&program),
-            &here.dir.join("bin/pr-watch"),
-            &here.dir.join("bin/ticket-workflow"),
+            &Self::tool_bin(&here.dir, "pr-watch", std::env::consts::EXE_SUFFIX),
+            &Self::tool_bin(&here.dir, "ticket-workflow", std::env::consts::EXE_SUFFIX),
         );
 
         let registry = prw_backend::Checker::full_registry(&parts);

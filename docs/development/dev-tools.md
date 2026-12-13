@@ -97,7 +97,7 @@ The Refactor lane's CI, on the private github.com copy (the maintainer, 2026-10-
 and the split"): a Refactor item ships on this Mac's cargo, never on the other systems. After each release
 the watchdog starts `prw-dev run systems-day` (tmux `pr-watch-systems`, `board-window/src/cmds/systemsday.rs`): when main's head changed `crates/` since the
 last run, it goes to the branch `ci/<sha7>` and waits for `.github/workflows/rust.yml` on Windows, Linux and macOS
-(`board-window/src/cmds/systemsrun.rs`). A system that fails is one line in queue.log and one notification on the dev board, once per sha;
+(`board-window/src/cmds/systemsrun.rs`). The workflow also runs nightly at 03:00 UTC on `main` and runs `prw-window --features dev` tests on macOS and Linux. A system that fails is one line in queue.log and one notification on the dev board, once per sha;
 one that does not answer is a line and nothing more. No fix item is queued for it yet (the maintainer, 2026-10-29: "I wanna
 see as much progress as possible on mac first"): `QUEUE_FIX_ITEMS` in `cmds/systemsday.rs` turns it on. `prw-dev run setup ci` sets
 up the macOS runner and the Linux runner (Docker) on this Mac. The Windows PC, once:
@@ -303,8 +303,8 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
   fully covered by its own tests (2026-10-26: "no feature build goes untested (fully)").
 - The tests job (`prw-dev run tests`, in `board-window/src/testsjob/`; tmux
   `pr-watch-tests`; the maintainer, 2026-10-06: "tests can be a separate parallel job on the
-  release tag or something, and you can add bugfixes to the queue later") runs no suite. On each new release tag it checks the bundled third-party files for known holes and scans origin/main with
-  SonarQube (`state/.scanned-tag` keeps the last tag; 2026-10-27: "Queue it"). The full suite runs in the release cut (`ship/suite.rs`), under the cargo lock, by `cargo nextest run` and `cargo test --doc`; its run shows on the Test runs card. A real failure becomes an S · bug item.
+  release tag or something, and you can add bugfixes to the queue later") runs no local suite on its own. On each look it reads the latest completed `.github/workflows/rust.yml` run on `main` and saves its run id in `state/.actions-run`. It logs a pass or queues failing tests as S · bug items. On each new release tag it checks the bundled third-party files for known holes and scans origin/main with
+  SonarQube (`state/.scanned-tag` keeps the last tag; 2026-10-27: "Queue it"). The release suite (`ship/suite.rs`, `testsjob/actions.rs`) runs on GitHub Actions first without taking a Mac cargo slot, reusing a completed `rust.yml` run or pushing `ci/release`. Only the `macos` job gates the release suite until the Windows work starts. It falls back to local `cargo nextest run` and `cargo test --doc` only when GitHub Actions is unavailable. Its run shows on the Test runs card, and a real failure becomes an S · bug item.
 - The errors loop (tmux `pr-watch-errors`; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
   orchestrator"): PR Watch's new error records, and the runners' own red errors, get a short triage session that queues
   a defect or says why not. An error whose fix shipped already is "back" (2026-10-12: "not fixing the same thing over

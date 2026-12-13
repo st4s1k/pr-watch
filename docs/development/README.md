@@ -24,7 +24,7 @@ cargo test --doc                       # doctests (nextest runs none)
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `prw-dev`.
 - **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
   deleted file in these docs, the README or the build scripts comes back.
-- Windows and Linux run the same tests once a day on main's head (`.github/workflows/rust.yml`).
+- Windows, Linux, and macOS run the full test suite on GitHub Actions nightly at 03:00 UTC and on release suites (`.github/workflows/rust.yml`).
 
 ## How the code is laid out
 
@@ -45,11 +45,11 @@ the egui window and in-process backend; it is built with cargo, with the session
 stops it (`prw-dev run setup rust` installs it). No Swift, no Xcode. The app carries `pr-watch-app`, `pr-watch`, `ticket-workflow`, the session host,
 `skills-prw/` and a few data files; no script and no Python and no web page.
 
-Each release gets its DMG twice over:
+Each release gets its desktop and CLI files on GitHub Actions (`.github/workflows/release-dmg.yml`):
 
-- `bin/release.sh` builds it on the maintainer's Mac and attaches it.
-- `.github/workflows/release-dmg.yml` builds it on a macOS runner (`macos-latest`, or the label in the repo variable
-  `MACOS_RUNNER`), signed and notarized when the Developer ID secrets are set, and replaces it.
+- `bin/release.sh` builds the macOS DMG and tools on your Mac and attaches them.
+- `.github/workflows/release-dmg.yml` builds the macOS app on `macos-latest` (or `MACOS_RUNNER`), signed and notarized when Developer ID secrets exist, and replaces the macOS files.
+- The workflow also builds `PR-Watch-<tag>-windows-x86_64.zip`, `PR-Watch-<tag>-linux-x86_64.tar.gz`, standalone CLI binaries, and `.sha256` checksums on `windows-latest` and `ubuntu-latest`.
 
 ## The changelog
 

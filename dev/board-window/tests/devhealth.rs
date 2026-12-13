@@ -817,7 +817,7 @@ fn full_agy_pool_asks_nothing_while_another_source_runs() {
             limits: vec![prw_dev::reader::quota::Limit {
                 family: "Claude 4.5".into(),
                 span: prw_dev::reader::quota::Span::FiveHours,
-                left: Some(0),
+                left: Some(0.0),
                 refill: claude_back.to_string(),
             }],
             error: None,
@@ -835,13 +835,13 @@ fn full_agy_pool_asks_nothing_while_another_source_runs() {
                 prw_dev::reader::quota::Limit {
                     family: "Claude 4.5".into(),
                     span: prw_dev::reader::quota::Span::FiveHours,
-                    left: Some(0),
+                    left: Some(0.0),
                     refill: claude_back.to_string(),
                 },
                 prw_dev::reader::quota::Limit {
                     family: "Gemini 3".into(),
                     span: prw_dev::reader::quota::Span::FiveHours,
-                    left: Some(0),
+                    left: Some(0.0),
                     refill: gemini_back.to_string(),
                 },
             ],

@@ -64,6 +64,6 @@ impl PaceWeek {
             .iter()
             .find(|l| l.matches_pool(pool) && l.span == Span::Week)?;
         let reset = one.refill.trim().parse::<Timestamp>().ok()?;
-        Some((100.0 - f64::from(one.left?), reset.as_millisecond()))
+        Some((one.used()?, reset.as_millisecond()))
     }
 }

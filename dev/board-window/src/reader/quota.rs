@@ -19,11 +19,11 @@ pub enum Span {
     Week,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Limit {
     pub family: String,
     pub span: Span,
-    pub left: Option<u8>,
+    pub left: Option<f64>,
     #[serde(default)]
     pub refill: String,
 }
@@ -36,9 +36,17 @@ impl Limit {
             Pool::Gemini => lower.contains("gemini"),
         }
     }
+
+    pub fn is_exhausted(&self) -> bool {
+        self.left.is_some_and(|n| n <= 0.0)
+    }
+
+    pub fn used(&self) -> Option<f64> {
+        self.left.map(|n| (100.0 - n).clamp(0.0, 100.0))
+    }
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct Quota {
     pub at: i64,
@@ -46,7 +54,7 @@ pub struct Quota {
     pub error: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct QuotaReading {
     pub at: i64,
@@ -70,7 +78,7 @@ fn parse_span(text: &str) -> Option<Span> {
 }
 
 enum Left {
-    Pct(u8),
+    Pct(f64),
     Off,
 }
 
@@ -88,8 +96,7 @@ fn parse_left(text: &str) -> Option<Left> {
     if !num.is_finite() || !(0.0..=100.0).contains(&num) {
         return None;
     }
-    let pct = num.round().to_u8()?;
-    Some(Left::Pct(pct))
+    Some(Left::Pct(num))
 }
 
 pub fn parse(text: &str) -> Vec<Limit> {
@@ -234,7 +241,7 @@ fn pool_drop(before: &QuotaReading, after: &QuotaReading, pool: Pool) -> Option<
         if b.refill != a.refill || bl < al {
             continue;
         }
-        return Some(f64::from(bl - al));
+        return Some(bl - al);
     }
     None
 }

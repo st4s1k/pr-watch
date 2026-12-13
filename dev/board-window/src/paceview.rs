@@ -36,9 +36,7 @@ fn refill(limit: &Limit) -> Option<i64> {
 }
 
 fn used_of(limit: &Limit) -> Option<f64> {
-    limit
-        .left
-        .map(|left| f64::from(100_u8.saturating_sub(left)))
+    limit.used()
 }
 
 pub(crate) fn week_end(pool: Pool, quota: Option<&Quota>, history: &[QuotaReading]) -> Option<i64> {

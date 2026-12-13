@@ -268,7 +268,7 @@ impl UsageCard {
                 continue;
             }
             let week_lim = matching.iter().find(|l| l.span == Span::Week);
-            if let Some(lim) = week_lim.filter(|l| l.left == Some(0)) {
+            if let Some(lim) = week_lim.filter(|l| l.is_exhausted()) {
                 let words = lim.refill.parse::<Timestamp>().ok().map_or_else(
                     || "0 % week left".into(),
                     |end| format!("0 % week left · back {}", When::ends(end, at, &tz, "")),
@@ -284,10 +284,10 @@ impl UsageCard {
                 .iter()
                 .find(|l| l.span == Span::FiveHours)
                 .and_then(|l| l.left)
-                .map(|n| format!("{n} % 5h left"));
+                .map(|n| format!("{} % 5h left", pct_text(n)));
             let week = week_lim
                 .and_then(|l| l.left)
-                .map(|n| format!("{n} % week left"));
+                .map(|n| format!("{} % week left", pct_text(n)));
             let parts: Vec<String> = [five_h, week]
                 .into_iter()
                 .flatten()
@@ -296,7 +296,7 @@ impl UsageCard {
             if parts.is_empty() {
                 continue;
             }
-            let empty = matching.iter().any(|l| l.left == Some(0));
+            let empty = matching.iter().any(|l| l.is_exhausted());
             rows.push(SourceRow {
                 name: label.into(),
                 words: parts.join(" · "),
@@ -593,6 +593,14 @@ impl UsageCard {
         if let Some(line) = line {
             ui.label(RichText::new(line).color(t.faint));
         }
+    }
+}
+
+fn pct_text(n: f64) -> String {
+    if (n - n.round()).abs() < 0.05 {
+        format!("{:.0}", n.round())
+    } else {
+        format!("{n:.1}")
     }
 }
 

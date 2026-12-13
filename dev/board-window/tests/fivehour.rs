@@ -24,14 +24,14 @@ fn agy_gemini_read(with_5h: bool) -> serde_json::Value {
     let mut limits = vec![Limit {
         family: "Gemini".into(),
         span: Span::Week,
-        left: Some(38),
+        left: Some(38.0),
         refill: reset_week.into(),
     }];
     if with_5h {
         limits.push(Limit {
             family: "Gemini".into(),
             span: Span::FiveHours,
-            left: Some(80),
+            left: Some(80.0),
             refill: reset_5h.into(),
         });
     }

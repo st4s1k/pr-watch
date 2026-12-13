@@ -72,7 +72,7 @@ impl QuotaRead {
     fn refill_passed(quota: &Quota, now: Timestamp) -> bool {
         let now_sec = now.as_second();
         quota.limits.iter().any(|l| {
-            l.left == Some(0)
+            l.is_exhausted()
                 && l.refill
                     .trim()
                     .parse::<Timestamp>()

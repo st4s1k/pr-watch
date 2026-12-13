@@ -19,7 +19,7 @@ impl PoolQuota {
             && quota
                 .limits
                 .iter()
-                .any(|l| l.matches_pool(pool) && l.left == Some(0))
+                .any(|l| l.matches_pool(pool) && l.is_exhausted())
     }
 
     fn limit_until(quota_at: i64, refill: &str, now_sec: i64) -> Option<i64> {
@@ -56,7 +56,7 @@ impl PoolQuota {
         quota
             .limits
             .iter()
-            .filter(|l| l.matches_pool(pool) && l.left == Some(0))
+            .filter(|l| l.matches_pool(pool) && l.is_exhausted())
             .filter_map(|l| Self::limit_until(quota.at, &l.refill, now_sec))
             .max()
     }

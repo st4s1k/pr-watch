@@ -1707,7 +1707,7 @@ fn limit_alert_reports_exhausted_agy_pool() {
         limits: vec![Limit {
             family: "Claude 4.5".into(),
             span: Span::FiveHours,
-            left: Some(0),
+            left: Some(0.0),
             refill: future,
         }],
         error: None,
@@ -1720,7 +1720,7 @@ fn limit_alert_reports_exhausted_agy_pool() {
         limits: vec![Limit {
             family: "Claude 4.5".into(),
             span: Span::FiveHours,
-            left: Some(0),
+            left: Some(0.0),
             refill: past,
         }],
         error: None,
@@ -1732,7 +1732,7 @@ fn limit_alert_reports_exhausted_agy_pool() {
         limits: vec![Limit {
             family: "Claude 4.5".into(),
             span: Span::FiveHours,
-            left: Some(40),
+            left: Some(40.0),
             refill: Timestamp::from_second(1_760_003_600).unwrap().to_string(),
         }],
         error: None,

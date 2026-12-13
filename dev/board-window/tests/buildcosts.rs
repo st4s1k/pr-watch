@@ -577,7 +577,7 @@ fn agy_upgrade_keeps_named_helper_session_units() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(80),
+                left: Some(80.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -586,7 +586,7 @@ fn agy_upgrade_keeps_named_helper_session_units() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(76),
+                left: Some(76.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },

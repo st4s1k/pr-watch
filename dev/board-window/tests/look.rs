@@ -292,13 +292,13 @@ fn pool_limits(used: u8, five: u8, refill: i64) -> Vec<Limit> {
         Limit {
             family: "Claude".into(),
             span: Span::FiveHours,
-            left: Some(100 - five),
+            left: Some(f64::from(100 - five)),
             refill: at(refill - 5 * 24 * 3600),
         },
         Limit {
             family: "Claude".into(),
             span: Span::Week,
-            left: Some(100 - used),
+            left: Some(f64::from(100 - used)),
             refill: at(refill),
         },
     ]

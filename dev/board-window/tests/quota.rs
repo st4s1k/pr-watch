@@ -398,7 +398,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(80),
+                left: Some(80.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -407,7 +407,7 @@ fn signin_estimate_uses_bracketed_quota_pct_and_falls_back_to_tokens() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(76),
+                left: Some(76.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -542,25 +542,25 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
             Limit {
                 family: "Claude".into(),
                 span: Span::FiveHours,
-                left: Some(90),
+                left: Some(90.0),
                 refill: "2026-12-05T19:00:00Z".into(),
             },
             Limit {
                 family: "Claude".into(),
                 span: Span::Week,
-                left: Some(45),
+                left: Some(45.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             },
             Limit {
                 family: "Gemini".into(),
                 span: Span::FiveHours,
-                left: Some(0),
+                left: Some(0.0),
                 refill: "2026-12-05T19:00:00Z".into(),
             },
             Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(72),
+                left: Some(72.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             },
         ],
@@ -641,7 +641,7 @@ fn stale_wait_keeps_non_quota_and_newer_rests_and_clears_older_quota_rest() {
         limits: vec![Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(50),
+            left: Some(50.0),
             refill: "2026-12-10T07:00:00Z".into(),
         }],
         error: None,
@@ -736,7 +736,7 @@ fn exhausted_signin_pool_writes_rest_and_falls_through_in_chain_settings_and_gat
         limits: vec![Limit {
             family: "Gemini".into(),
             span: Span::FiveHours,
-            left: Some(0),
+            left: Some(0.0),
             refill: refill.into(),
         }],
         error: None,
@@ -826,7 +826,7 @@ fn started_and_shipped_store_signin_quota_pct_for_estimates_and_table() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(80),
+                left: Some(80.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -835,7 +835,7 @@ fn started_and_shipped_store_signin_quota_pct_for_estimates_and_table() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(76),
+                left: Some(76.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -926,7 +926,7 @@ fn quota_read_uses_home_local_bin_agy() {
     let got = QuotaRead::refresh_in(&state, &home, true, at("2026-12-05 15:00"));
     assert_eq!(got.error, None);
     assert_eq!(got.limits.len(), 1);
-    assert_eq!(got.limits[0].left, Some(75));
+    assert_eq!(got.limits[0].left, Some(75.0));
     assert_eq!(fs::read_to_string(&log).unwrap().trim(), "-p /usage");
 }
 
@@ -942,7 +942,7 @@ fn refill_passing_while_waiting_rereads_quota_and_runs_signin_pool() {
         limits: vec![Limit {
             family: "Gemini".into(),
             span: Span::FiveHours,
-            left: Some(0),
+            left: Some(0.0),
             refill: refill.into(),
         }],
         error: None,
@@ -968,7 +968,7 @@ fn refill_passing_while_waiting_rereads_quota_and_runs_signin_pool() {
         Ok("Gemini\t5-hour\t100%\t2026-12-06T00:00:00Z\n".into())
     });
     assert!(asked, "expired 0 % cache within FRESH must re-read /usage");
-    assert_eq!(reread.limits[0].left, Some(100));
+    assert_eq!(reread.limits[0].left, Some(100.0));
 
     let w = QuotaWorld::new(
         "refill-passes",
@@ -1083,7 +1083,7 @@ fn overlapping_non_build_or_failed_session_prevents_build_quota_pct() {
                 limits: vec![Limit {
                     family: "Gemini".into(),
                     span: Span::Week,
-                    left: Some(80),
+                    left: Some(80.0),
                     refill: "2026-12-10T07:00:00Z".into(),
                 }],
             },
@@ -1092,7 +1092,7 @@ fn overlapping_non_build_or_failed_session_prevents_build_quota_pct() {
                 limits: vec![Limit {
                     family: "Gemini".into(),
                     span: Span::Week,
-                    left: Some(76),
+                    left: Some(76.0),
                     refill: "2026-12-10T07:00:00Z".into(),
                 }],
             },
@@ -1277,7 +1277,7 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(80),
+                left: Some(80.0),
                 refill: "2026-12-09T07:00:00Z".into(),
             }],
         },
@@ -1286,7 +1286,7 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(76),
+                left: Some(76.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -1367,7 +1367,7 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
         limits: vec![Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(76),
+            left: Some(76.0),
             refill: "2026-12-10T07:00:00Z".into(),
         }],
     });
@@ -1394,7 +1394,7 @@ fn backfill_quota_skips_pre_cutoff_files_and_unchanged_history() {
         limits: vec![Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(72),
+            left: Some(72.0),
             refill: "2026-12-10T07:00:00Z".into(),
         }],
     });
@@ -1460,7 +1460,7 @@ fn overlapping_builds_on_one_pool_each_get_real_quota_pct() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(80),
+                left: Some(80.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -1469,7 +1469,7 @@ fn overlapping_builds_on_one_pool_each_get_real_quota_pct() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(72),
+                left: Some(72.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -1560,7 +1560,7 @@ fn backfill_upgrades_checked_records_and_splits_overlap() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(80),
+                left: Some(80.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -1569,7 +1569,7 @@ fn backfill_upgrades_checked_records_and_splits_overlap() {
             limits: vec![Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(72),
+                left: Some(72.0),
                 refill: "2026-12-10T07:00:00Z".into(),
             }],
         },
@@ -1661,7 +1661,7 @@ fn beat_world(name: &str) -> (std::path::PathBuf, Quota) {
         limits: vec![Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(60),
+            left: Some(60.0),
             refill: String::new(),
         }],
         error: None,
@@ -1708,4 +1708,61 @@ fn a_failed_beat_read_keeps_the_old_read() {
     });
     assert_eq!(quota::read_file(&state), Some(old));
     let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn parse_keeps_decimal_precision() {
+    let got = quota::parse("Claude\tweek\t99.43% left\t2026-12-20T00:00:00Z\n");
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].left, Some(99.43));
+    let used = got[0].used().unwrap();
+    assert!((used - 0.57).abs() < 1e-9, "got {used}");
+}
+
+#[test]
+fn integer_json_reads_into_decimal_left() {
+    let quota_json = r#"{"at":1700000000,"limits":[{"family":"Claude","span":"Week","left":99,"refill":"2026-12-20T00:00:00Z"}],"error":null}"#;
+    let q: Quota = serde_json::from_str(quota_json).unwrap();
+    assert_eq!(q.limits[0].left, Some(99.0));
+
+    let hist_json = r#"[{"at":1700000000,"limits":[{"family":"Gemini","span":"FiveHours","left":100,"refill":""}]}]"#;
+    let hist: Vec<QuotaReading> = serde_json::from_str(hist_json).unwrap();
+    assert_eq!(hist[0].limits[0].left, Some(100.0));
+}
+
+#[test]
+fn agy_rows_formats_decimal_and_whole_percent() {
+    use prw_dev::usage::UsageCard;
+    use prw_ui::themes::LIGHT;
+
+    let q = Quota {
+        at: at("2026-12-13 10:00").as_second(),
+        limits: vec![
+            Limit {
+                family: "Claude".into(),
+                span: Span::Week,
+                left: Some(99.43),
+                refill: "2026-12-20T00:00:00Z".into(),
+            },
+            Limit {
+                family: "Gemini".into(),
+                span: Span::Week,
+                left: Some(99.0),
+                refill: "2026-12-20T00:00:00Z".into(),
+            },
+        ],
+        error: None,
+    };
+    let rows = UsageCard::agy_rows(true, Some(&q), &LIGHT);
+    assert_eq!(rows.len(), 2);
+    assert!(
+        rows[0].words.starts_with("99.4 % week left"),
+        "got {}",
+        rows[0].words
+    );
+    assert!(
+        rows[1].words.starts_with("99 % week left"),
+        "got {}",
+        rows[1].words
+    );
 }

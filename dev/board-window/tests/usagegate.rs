@@ -961,3 +961,20 @@ fn a_claude_wait_caused_by_the_builds_cost_is_recorded() {
     let pools = c.read("state", "gate-pools.json");
     assert!(pools.get("subscription").is_some(), "{pools}");
 }
+
+#[test]
+fn decimal_quota_does_not_trip_calendar_gate_early_in_week() {
+    let c = Case::new("gate-pool-decimal-early");
+    let reset = now() + 7 * DAY - Whole::of(7.0 * day_ms() * 0.0073);
+    c.write("state", "gate.json", &json!({"points": 0, "corner": 0}));
+    let parsed =
+        prw_dev::reader::quota::parse(&format!("Claude\tweek\t99.43% left\t{}\n", iso(reset)));
+    quota(&c, &[serde_json::to_value(&parsed[0]).unwrap()]);
+    assert_eq!(
+        c.gate(&["--pool", CLAUDE_POOL]),
+        (0, CLAUDE_POOL.to_string()),
+        "0.57% used at 0.73% of week must not trip calendar gate"
+    );
+    quota(&c, &[week("Claude", 1, reset)]);
+    assert_eq!(c.gate(&["--pool", CLAUDE_POOL]).0, 2);
+}

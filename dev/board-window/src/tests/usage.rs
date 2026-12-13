@@ -400,19 +400,19 @@ fn sample_quota() -> Quota {
             crate::reader::quota::Limit {
                 family: "Gemini".into(),
                 span: Span::FiveHours,
-                left: Some(81),
+                left: Some(81.0),
                 refill: "2026-12-06T13:06:00Z".into(),
             },
             crate::reader::quota::Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(84),
+                left: Some(84.0),
                 refill: "2026-12-12T22:06:00Z".into(),
             },
             crate::reader::quota::Limit {
                 family: "Claude".into(),
                 span: Span::Week,
-                left: Some(0),
+                left: Some(0.0),
                 refill: "2026-12-11T15:02:00Z".into(),
             },
         ],
@@ -549,7 +549,7 @@ fn pool_card_paces_the_pool() {
         limits: vec![crate::reader::quota::Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(40),
+            left: Some(40.0),
             refill,
         }],
         error: None,
@@ -746,7 +746,7 @@ fn pool_card_read(settings: &Settings, usage: Usage) -> serde_json::Value {
     };
     let quota = Quota {
         at: now.as_second(),
-        limits: vec![limit("Claude", 40), limit("Gemini", 40)],
+        limits: vec![limit("Claude", 40.0), limit("Gemini", 40.0)],
         error: None,
     };
     let usage = Usage {
@@ -857,7 +857,7 @@ fn pool_card_shows_week_day_toggle_and_renders_day_view() {
         limits: vec![crate::reader::quota::Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(60),
+            left: Some(60.0),
             refill,
         }],
         error: None,
@@ -996,7 +996,7 @@ fn agy_transcripts_split_pool_series_and_day_table_by_caller() {
         limits: vec![crate::reader::quota::Limit {
             family: "Gemini".into(),
             span: Span::Week,
-            left: Some(60),
+            left: Some(60.0),
             refill,
         }],
         error: None,
@@ -1057,7 +1057,7 @@ fn pool_day_name_matches_day_start_for_offset_reset_minutes() {
             limits: vec![crate::reader::quota::Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(90),
+                left: Some(90.0),
                 refill: refill.clone(),
             }],
         }];
@@ -1066,7 +1066,7 @@ fn pool_day_name_matches_day_start_for_offset_reset_minutes() {
             limits: vec![crate::reader::quota::Limit {
                 family: "Gemini".into(),
                 span: Span::Week,
-                left: Some(60),
+                left: Some(60.0),
                 refill,
             }],
             error: None,

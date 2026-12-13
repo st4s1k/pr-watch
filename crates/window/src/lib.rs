@@ -76,6 +76,7 @@ pub mod historyview;
 pub mod holdconditions;
 pub mod icon;
 pub mod inplace;
+pub mod intervalmenu;
 pub mod jirasettings;
 pub mod keptframe;
 pub mod keys;

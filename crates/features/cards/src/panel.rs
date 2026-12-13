@@ -40,6 +40,7 @@ impl<'a> Panel<'a> {
             "tip": self.tip(&line, manual, critical),
             "line": line, "panelLine": self.line(turn, needs, true), "state": self.state(),
             "off": off, "manual": manual, "interval": watcher["interval"],
+            "afterHours": self.after_hours(), "hours": self.hours(),
             "presets": CHECK_PRESETS.map(|seconds| json!({"seconds": seconds, "text": interval_text(seconds)})),
             "tiles": self.tiles(),
             "switches": self.switches(),
@@ -270,6 +271,29 @@ impl<'a> Panel<'a> {
             (true, Some(version)) => json!({"version": version}),
             _ => Value::Null,
         }
+    }
+
+    fn after_hours(&self) -> Value {
+        let after = &self.answer["watcher"]["afterHours"];
+        if after.is_object() {
+            json!({
+                "every": after["every"],
+                "next": after["next"],
+                "from": after["from"],
+            })
+        } else {
+            Value::Null
+        }
+    }
+
+    fn hours(&self) -> Value {
+        let hours = &self.answer["autoReview"]["hours"];
+        json!({
+            "on": truthy(&hours["on"]),
+            "from": hours["from"].as_str().unwrap_or("08:00"),
+            "to": hours["to"].as_str().unwrap_or("19:00"),
+            "afterEvery": hours["afterEvery"].as_i64().unwrap_or(3600),
+        })
     }
 }
 

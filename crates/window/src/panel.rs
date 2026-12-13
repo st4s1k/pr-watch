@@ -242,6 +242,41 @@ pub struct PanelCheck {
     pub foot: String,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct PanelAfterHours {
+    #[serde(deserialize_with = "null_default")]
+    pub every: i64,
+    #[serde(deserialize_with = "null_default")]
+    pub next: String,
+    #[serde(deserialize_with = "null_default")]
+    pub from: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PanelHours {
+    #[serde(deserialize_with = "null_default")]
+    pub on: bool,
+    #[serde(deserialize_with = "null_default")]
+    pub from: String,
+    #[serde(deserialize_with = "null_default")]
+    pub to: String,
+    #[serde(deserialize_with = "null_default")]
+    pub after_every: i64,
+}
+
+impl Default for PanelHours {
+    fn default() -> Self {
+        Self {
+            on: false,
+            from: "08:00".into(),
+            to: "19:00".into(),
+            after_every: 3600,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct PanelAnswer {
@@ -269,6 +304,9 @@ pub struct PanelAnswer {
     pub manual: bool,
     #[serde(deserialize_with = "null_default")]
     pub interval: i64,
+    pub after_hours: Option<PanelAfterHours>,
+    #[serde(deserialize_with = "null_default")]
+    pub hours: PanelHours,
     #[serde(deserialize_with = "null_default")]
     pub presets: Vec<PanelPreset>,
     #[serde(deserialize_with = "null_default")]
@@ -304,10 +342,50 @@ impl PanelAnswer {
         }
     }
 
-    pub fn every(&self) -> Cow<'_, str> {
-        match self.presets.iter().find(|p| p.seconds == self.interval) {
+    pub fn interval_label(&self, seconds: i64) -> Cow<'_, str> {
+        match self.presets.iter().find(|p| p.seconds == seconds) {
             Some(preset) => Cow::Borrowed(&preset.text),
-            None => Cow::Owned(format!("{} s", self.interval)),
+            None => Cow::Owned(format!("{seconds} s")),
+        }
+    }
+
+    pub fn every(&self) -> Cow<'_, str> {
+        self.interval_label(self.interval)
+    }
+
+    pub fn after_every(&self) -> i64 {
+        self.after_hours
+            .as_ref()
+            .map_or(self.hours.after_every, |after| after.every)
+    }
+
+    pub fn interval_pill(&self) -> String {
+        if let Some(after) = &self.after_hours {
+            format!("After hours \u{b7} {}", self.interval_label(after.every))
+        } else if self.hours.on {
+            fn short(time: &str) -> &str {
+                time.strip_suffix(":00").unwrap_or(time)
+            }
+            format!(
+                "{} \u{b7} {}\u{2013}{}",
+                self.every(),
+                short(&self.hours.from),
+                short(&self.hours.to)
+            )
+        } else {
+            self.every().into_owned()
+        }
+    }
+
+    pub fn interval_tip(&self) -> String {
+        if let Some(after) = &self.after_hours {
+            if after.from.is_empty() {
+                "Outside working hours".into()
+            } else {
+                format!("Outside working hours until {}", after.from)
+            }
+        } else {
+            "How often PR Watch checks GitHub".into()
         }
     }
 
@@ -322,9 +400,22 @@ impl PanelAnswer {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PanelPress {
     PowerOn,
-    Shutdown { review: Option<String> },
-    Interval { seconds: i64 },
-    Switch { id: String, on: bool },
+    Shutdown {
+        review: Option<String>,
+    },
+    Interval {
+        after: bool,
+        seconds: i64,
+    },
+    Hours {
+        from: String,
+        to: String,
+        on: Option<bool>,
+    },
+    Switch {
+        id: String,
+        on: bool,
+    },
     PauseNoteSeen,
     ProviderNoteSeen,
     TakeWatcher,

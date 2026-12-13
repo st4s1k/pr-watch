@@ -466,7 +466,10 @@ mod panel {
         panel.harness.run();
         assert_eq!(
             panel.asked.lock().unwrap().presses,
-            [PanelPress::Interval { seconds: 300 }]
+            [PanelPress::Interval {
+                after: false,
+                seconds: 300,
+            }]
         );
     }
 

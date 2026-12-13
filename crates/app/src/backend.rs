@@ -152,8 +152,20 @@ impl BackendPrw {
             PanelPress::Shutdown {
                 review: Some(review),
             } => json!({"action": ButtonWord::Shutdown.as_str(), "review": review}),
-            PanelPress::Interval { seconds } => {
-                json!({"action": ButtonWord::Interval.as_str(), "seconds": seconds})
+            PanelPress::Interval { after, seconds } => {
+                let mut body = json!({"action": ButtonWord::Interval.as_str(), "seconds": seconds});
+                if after {
+                    body["after"] = json!(true);
+                }
+                body
+            }
+            PanelPress::Hours { from, to, on } => {
+                let mut body =
+                    json!({"action": ButtonWord::Hours.as_str(), "from": from, "to": to});
+                if let Some(on) = on {
+                    body["on"] = json!(on);
+                }
+                body
             }
             PanelPress::Switch { id, on } => {
                 json!({"action": format!("{id}-{}", if on { "on" } else { "off" })})

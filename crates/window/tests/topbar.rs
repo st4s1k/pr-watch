@@ -139,7 +139,13 @@ fn a_choice_of_the_interval_is_pressed() {
     harness.run_steps(3);
     harness.get_by_role_and_label(Role::Button, "5 min").click();
     harness.run_steps(3);
-    assert_eq!(presses(&asked), [PanelPress::Interval { seconds: 300 }]);
+    assert_eq!(
+        presses(&asked),
+        [PanelPress::Interval {
+            after: false,
+            seconds: 300,
+        }]
+    );
 }
 
 fn changed(change: impl FnOnce(&mut serde_json::Value)) -> String {
@@ -195,7 +201,10 @@ fn back_to_the_old_interval_sets_it_and_then_the_note_goes() {
     assert_eq!(
         presses(&asked),
         [
-            PanelPress::Interval { seconds: 300 },
+            PanelPress::Interval {
+                after: false,
+                seconds: 300,
+            },
             PanelPress::PauseNoteSeen
         ]
     );
@@ -570,4 +579,113 @@ fn top_bar_buttons_hover_for_the_chrome_and_power_is_green_off_red_on() {
             }
         }
     }
+}
+
+#[test]
+fn interval_pill_shows_after_hours_inside_hours_and_off_states() {
+    let off = changed(|world| {
+        world["afterHours"] = serde_json::Value::Null;
+        world["hours"] = serde_json::json!({
+            "on": false, "from": "08:00", "to": "19:00", "afterEvery": 3600
+        });
+    });
+    let (harness, _) = open("interval-pill-off.json", &off);
+    let every = harness.get_by_role_and_label(Role::ComboBox, "Every");
+    assert_eq!(every.accesskit_node().value().as_deref(), Some("1 min"));
+
+    let inside = changed(|world| {
+        world["afterHours"] = serde_json::Value::Null;
+        world["hours"] = serde_json::json!({
+            "on": true, "from": "08:00", "to": "19:00", "afterEvery": 900
+        });
+    });
+    let (harness, _) = open("interval-pill-inside.json", &inside);
+    let every = harness.get_by_role_and_label(Role::ComboBox, "Every");
+    assert_eq!(
+        every.accesskit_node().value().as_deref(),
+        Some("1 min \u{b7} 08\u{2013}19")
+    );
+
+    let outside = changed(|world| {
+        world["afterHours"] = serde_json::json!({
+            "every": 900, "next": "2026-11-23T22:15:00Z", "from": "08:00"
+        });
+        world["hours"] = serde_json::json!({
+            "on": true, "from": "08:00", "to": "19:00", "afterEvery": 900
+        });
+    });
+    let (mut harness, _) = open("interval-pill-outside.json", &outside);
+    let every = harness.get_by_role_and_label(Role::ComboBox, "Every");
+    assert_eq!(
+        every.accesskit_node().value().as_deref(),
+        Some("After hours \u{b7} 15 min")
+    );
+    assert!(
+        bell_drawn(&mut harness, "Moon"),
+        "outside working hours draws the moon icon"
+    );
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .hover();
+    harness.run_steps(6);
+    harness.get_by_label("Outside working hours until 08:00");
+}
+
+#[test]
+fn interval_menu_changes_both_intervals_and_working_hours() {
+    let inside = changed(|world| {
+        world["afterHours"] = serde_json::Value::Null;
+        world["hours"] = serde_json::json!({
+            "on": true, "from": "08:00", "to": "19:00", "afterEvery": 3600
+        });
+    });
+    let (mut harness, asked) = open("interval-menu-both.json", &inside);
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Every")
+        .click();
+    harness.run_steps(3);
+    harness.get_by_label("Inside hours");
+    harness.get_by_label("After hours");
+
+    button(&harness, "5 min", false).click();
+    harness.run_steps(3);
+    button(&harness, "15 min", true).click();
+    harness.run_steps(3);
+
+    let from = harness.get_by_role_and_label(Role::TextInput, "From");
+    from.focus();
+    harness.run_steps(2);
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A);
+    harness.event(egui::Event::Text("09:00".into()));
+    harness.key_press(egui::Key::Enter);
+    harness.run_steps(3);
+
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Working hours")
+        .click();
+    harness.run_steps(3);
+
+    assert_eq!(
+        presses(&asked),
+        [
+            PanelPress::Interval {
+                after: false,
+                seconds: 300,
+            },
+            PanelPress::Interval {
+                after: true,
+                seconds: 900,
+            },
+            PanelPress::Hours {
+                from: "09:00".into(),
+                to: "19:00".into(),
+                on: None,
+            },
+            PanelPress::Hours {
+                from: String::new(),
+                to: String::new(),
+                on: Some(false),
+            },
+        ]
+    );
 }

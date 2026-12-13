@@ -161,3 +161,49 @@ fn dismissing_a_question_note_posts_question_dismiss_with_key_and_id() {
         json!({"key": "API-301", "version": "1.1", "id": "q2"})
     );
 }
+
+#[test]
+fn panel_interval_and_hours_presses_parse_into_settings_buttons() {
+    use prw_action::action::{Button, SettingsButton};
+
+    let (path, body) = BackendPrw::panel_request(PanelPress::Interval {
+        after: false,
+        seconds: 300,
+    });
+    assert_eq!(path, "/api/action");
+    assert_eq!(
+        Button::parse(&body),
+        Some(Button::Settings(SettingsButton::Interval {
+            after: false,
+            seconds: Some(300),
+        }))
+    );
+
+    let (path, body) = BackendPrw::panel_request(PanelPress::Interval {
+        after: true,
+        seconds: 900,
+    });
+    assert_eq!(path, "/api/action");
+    assert_eq!(
+        Button::parse(&body),
+        Some(Button::Settings(SettingsButton::Interval {
+            after: true,
+            seconds: Some(900),
+        }))
+    );
+
+    let (path, body) = BackendPrw::panel_request(PanelPress::Hours {
+        from: "09:00".into(),
+        to: "18:00".into(),
+        on: Some(true),
+    });
+    assert_eq!(path, "/api/action");
+    assert_eq!(
+        Button::parse(&body),
+        Some(Button::Settings(SettingsButton::Hours {
+            from: "09:00",
+            to: "18:00",
+            on: Some(true),
+        }))
+    );
+}

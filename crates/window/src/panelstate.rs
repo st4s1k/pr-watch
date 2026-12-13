@@ -74,18 +74,31 @@ pub enum PanelGo {
     Pick(String),
     CheckNow,
     Power,
-    Every(i64),
+    Every {
+        after: bool,
+        seconds: i64,
+    },
+    Hours {
+        from: String,
+        to: String,
+        on: Option<bool>,
+    },
     NoteSeen,
     ProviderNoteSeen,
     ProviderSettings,
     Back(i64),
     Take,
-    Switch { id: String, on: bool },
+    Switch {
+        id: String,
+        on: bool,
+    },
     Url(String),
     Pane(Pane),
     Update,
     Quit,
-    Sure { review: Option<String> },
+    Sure {
+        review: Option<String>,
+    },
     Cancel,
 }
 
@@ -213,12 +226,36 @@ impl PanelState {
                     self.asking = Some(PanelAsk::Shutdown);
                 }
             }
-            PanelGo::Every(seconds) => {
+            PanelGo::Every { after, seconds } => {
                 if let Some(answer) = &mut self.answer {
-                    answer.interval = seconds;
-                    answer.manual = seconds == 0;
+                    if after {
+                        answer.hours.after_every = seconds;
+                        if let Some(night) = &mut answer.after_hours {
+                            night.every = seconds;
+                        }
+                    } else {
+                        answer.interval = seconds;
+                        answer.manual = seconds == 0;
+                    }
                 }
-                self.press(PanelPress::Interval { seconds }, prw);
+                self.press(PanelPress::Interval { after, seconds }, prw);
+            }
+            PanelGo::Hours { from, to, on } => {
+                if let Some(answer) = &mut self.answer {
+                    if let Some(on) = on {
+                        answer.hours.on = on;
+                        if !on {
+                            answer.after_hours = None;
+                        }
+                    }
+                    if !from.is_empty() {
+                        answer.hours.from.clone_from(&from);
+                    }
+                    if !to.is_empty() {
+                        answer.hours.to.clone_from(&to);
+                    }
+                }
+                self.press(PanelPress::Hours { from, to, on }, prw);
             }
             PanelGo::NoteSeen => {
                 if let Some(answer) = &mut self.answer {
@@ -245,7 +282,13 @@ impl PanelState {
                     answer.manual = false;
                     answer.pause_note = None;
                 }
-                self.press(PanelPress::Interval { seconds }, prw);
+                self.press(
+                    PanelPress::Interval {
+                        after: false,
+                        seconds,
+                    },
+                    prw,
+                );
                 self.press(PanelPress::PauseNoteSeen, prw);
             }
             PanelGo::Take => self.press(PanelPress::TakeWatcher, prw),

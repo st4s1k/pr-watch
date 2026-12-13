@@ -97,7 +97,10 @@ impl PanelView {
                         go = Some(PanelGo::CheckNow);
                     }
                     if let Some(seconds) = Self::interval(ui, answer) {
-                        go = Some(PanelGo::Every(seconds));
+                        go = Some(PanelGo::Every {
+                            after: false,
+                            seconds,
+                        });
                     }
                 });
             });

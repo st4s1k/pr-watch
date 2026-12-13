@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Top-bar interval pill shows after-hours mode and working-hours menu
+
+- **Changed** The top-bar interval pill now shows after-hours mode and working hours. Outside working hours, it shows a moon icon with `After hours` and the after-hours interval. Inside working hours, it shows the interval and the active hour range.
+- **Added** Opening the interval pill opens a menu for working hours. You can toggle working hours, edit the start and end times, and pick both inside-hours and after-hours intervals.
+
 ### A finished review pass no longer starts again for comments it already read
 
 - **Fixed** A comment that lands while a review pass runs no longer starts a second pass when

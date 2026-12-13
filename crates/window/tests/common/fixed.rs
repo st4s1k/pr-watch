@@ -289,6 +289,7 @@ impl Fixed {
             PanelPress::PowerOn => "POST /api/action power-on".into(),
             PanelPress::Shutdown { .. } => "POST /api/action shutdown".into(),
             PanelPress::Interval { .. } => "POST /api/action interval".into(),
+            PanelPress::Hours { .. } => "POST /api/action hours".into(),
             PanelPress::Switch { id, on } => {
                 format!("POST /api/action {id}-{}", if *on { "on" } else { "off" })
             }

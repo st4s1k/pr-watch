@@ -59,6 +59,12 @@ impl BarScenes {
                 .after(&[Target::role(Role::ComboBox, "Every")])
                 .pressing(Target::label("5 min"))
                 .sends("POST /api/action interval"),
+            Scene::of("Top bar › Working hours", Pane::List, || {
+                Self::over(|_| {})
+            })
+            .after(&[Target::role(Role::ComboBox, "Every")])
+            .pressing(Target::role(Role::CheckBox, "Working hours"))
+            .sends("POST /api/action hours"),
             Scene::of("Top bar › Check steps", Pane::List, || {
                 Self::over(|answer| answer.state.at = None)
             })

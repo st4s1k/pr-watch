@@ -9,7 +9,7 @@ The window's feature map (DECISIONS "The window's controls list is its feature m
 - Retry on the grey cover (button), the same as Check now · `POST /api/action run` · rust-check-loop · test: check_loop · window: My PRs › Retry
 - Status chip, opens the check's steps (button) · reads status.watcher.steps, no request · rust-check-loop · test: check_loop · window: Top bar › Check steps
 - Interval picker: manual, 1m, 5m, 1h, also the after-hours one (menu) · `POST /api/action interval` · rust-settings · test: settings · window: Menu-bar panel › Check every · window: Top bar › Every
-- Working hours in the picker: from, to, on or off (menu) · `POST /api/action hours` · rust-switch · test: controls · window: Settings › Working hours · sends POST /api/settings/set working_hours.on
+- Working hours in the picker: from, to, on or off (menu) · `POST /api/action hours` · rust-switch · test: controls · window: Settings › Working hours · sends POST /api/settings/set working_hours.on · window: Top bar › Working hours
 - Power: Shut down and Power on (button) · `POST /api/action shutdown` `POST /api/action power-on` · rust-check-loop · test: check_loop · window: Menu-bar panel › Shut down · asks first · window: Menu-bar panel › Power on · window: Top bar › Shut down · asks first · window: Top bar › Power on
 - Notifications bell (switch) · `POST /api/action notify-on` `POST /api/action notify-off` · rust-settings · test: settings · window: Menu-bar panel › Notifications · window: Settings › Notifications · sends POST /api/settings/set notifications.on · window: Top bar › Notifications
 - Settings gear (button) · opens /settings · rust-install · test: settings_page · window: Top bar › Settings

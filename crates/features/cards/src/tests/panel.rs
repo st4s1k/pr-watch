@@ -260,6 +260,31 @@ fn the_picker_has_the_page_presets_and_the_one_in_force() {
 }
 
 #[test]
+fn after_hours_and_working_hours_are_forwarded_to_the_panel() {
+    let base = Panel::of(&state(&[], &[]), now());
+    assert!(base["afterHours"].is_null());
+    assert_eq!(
+        base["hours"],
+        json!({"on": false, "from": "08:00", "to": "19:00", "afterEvery": 3600})
+    );
+
+    let mut night = state(&[], &[]);
+    night["watcher"]["afterHours"] =
+        json!({"every": 900, "next": "2026-11-23T22:15:00Z", "from": "08:00"});
+    night["autoReview"]["hours"] =
+        json!({"on": true, "from": "08:00", "to": "19:00", "afterEvery": 900});
+    let panel = Panel::of(&night, now());
+    assert_eq!(
+        panel["afterHours"],
+        json!({"every": 900, "next": "2026-11-23T22:15:00Z", "from": "08:00"})
+    );
+    assert_eq!(
+        panel["hours"],
+        json!({"on": true, "from": "08:00", "to": "19:00", "afterEvery": 900})
+    );
+}
+
+#[test]
 fn a_review_that_runs_is_named_for_quit() {
     let mut running = state(&[pr(3, "reviewing")], &[]);
     running["background"] = json!({"running": ["api#3"]});

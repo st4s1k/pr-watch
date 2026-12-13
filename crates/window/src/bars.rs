@@ -1,6 +1,7 @@
 use crate::app::App;
 use crate::checksteps::CheckSteps;
 use crate::errors::Severity;
+use crate::intervalmenu::IntervalMenu;
 use crate::keys::Act;
 use crate::mainview::MainView;
 use crate::notices::Notices;
@@ -17,7 +18,7 @@ use eframe::egui::{
     Role, Sense, Stroke, Ui, Vec2,
 };
 use prw_types::clock;
-use prw_ui::controls::{self, Barred};
+use prw_ui::controls;
 use prw_ui::icons::Icon;
 use prw_ui::stripebutton::{StripeButton, StripeColours};
 use prw_ui::theme::{self, Palette, Tone};
@@ -169,19 +170,10 @@ impl Bars<'_> {
         let Some(answer) = self.app.state.panel.answer.as_ref().filter(|a| !a.off) else {
             return;
         };
-        let picked = controls::dropdown_with(
-            ui,
-            "Every",
-            &answer.every(),
-            &answer.presets,
-            &[],
-            Some("How often PR Watch checks GitHub"),
-            &Barred::default(),
-        );
-        let seconds = picked.and_then(|words| answer.seconds_of(&words));
-        if let Some(seconds) = seconds {
+        let go = IntervalMenu { answer }.ui(ui);
+        if let Some(go) = go {
             let now = ui.ctx().input(|i| i.time);
-            self.app.panel_go(PanelGo::Every(seconds), ui.ctx(), now);
+            self.app.panel_go(go, ui.ctx(), now);
         }
     }
 
@@ -405,12 +397,19 @@ impl Bars<'_> {
             .as_ref()
             .filter(|a| !a.off)
             .map_or(0.0, |a| {
+                let pill = a.interval_pill();
+                let icon_w = if a.after_hours.is_some() {
+                    theme::ICON + gap
+                } else {
+                    0.0
+                };
                 Self::cached_text_width(
                     ui.ctx(),
                     egui::Id::unique("top-bar-interval-w"),
-                    &a.every(),
+                    &pill,
                     theme::regular(theme::BODY),
-                ) + btn_pad
+                ) + icon_w
+                    + btn_pad
                     + theme::CARET
                     + gap
             });

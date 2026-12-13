@@ -423,9 +423,10 @@ impl<'a> Shipping<'a> {
             } else if std::mem::take(&mut skip) {
                 Ok(None)
             } else {
-                let cloud = std::mem::take(&mut cloud);
+                let mut cloud = std::mem::take(&mut cloud);
                 if let Some(moved) = (!cloud).then(|| self.onto_main(&sha)).flatten() {
                     sha = moved;
+                    cloud = self.git.cloud_checked(&sha);
                 }
                 self.checked(lane, &sha, cloud)
             };

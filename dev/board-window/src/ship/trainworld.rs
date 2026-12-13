@@ -1,5 +1,6 @@
 use super::cargo::{Cargo, Checks, Run, CRATES};
 use super::cicheck::CiOutcome;
+use super::clash::Clash;
 use super::clock::Clock;
 use super::flight::Flight;
 use super::git::Git;
@@ -32,6 +33,7 @@ use std::process::Stdio;
 
 const FIRST_RUN: [&str; 5] = ["tests", "types", "plugin", "readers", "strings"];
 const TRAIN_LOCK: &str = ".train.lock";
+const TRAIN_REPLAYS: u32 = 3;
 
 #[derive(Serialize, Deserialize)]
 struct SavedChecks {
@@ -512,7 +514,9 @@ impl TrainWorld for TrainReal<'_> {
             return None;
         }
         let dir = self.train_tree();
-        let mut args = vec!["cherry-pick"];
+        let with = Clash::drivers(&self.real.q.tools);
+        let mut args: Vec<&str> = with.iter().map(String::as_str).collect();
+        args.push("cherry-pick");
         args.extend(commits.iter().map(String::as_str));
         let branch = &self.real.q.branch;
         if branch.run(&dir, &args, "").ok() {
@@ -538,7 +542,12 @@ impl TrainWorld for TrainReal<'_> {
         let tip = &last.tip;
         let files = self.real.changed_in(&format!("{MAIN}..{tip}"));
         let checks = Checks::of(&files);
-        if !checks.is_empty() && !self.real.cloud_checked(tip) {
+        let already_checked = self.real.cloud_checked(tip)
+            || (stacked.len() == 1
+                && tip != &last.car.sha
+                && self.real.cloud_checked(&last.car.sha)
+                && self.check_moved(&last.car.sha, tip));
+        if !checks.is_empty() && !already_checked {
             let handled = if Cargo::cloud_covers(&checks) {
                 match self.real.ci_check(tip) {
                     CiOutcome::Green { .. } => Ok(()),
@@ -571,51 +580,63 @@ impl TrainWorld for TrainReal<'_> {
     fn push_tip(&self, stacked: &[StackedCar]) -> Option<String> {
         let last = stacked.last()?;
         let mut tip = last.tip.clone();
-        let _held = Held::take(
-            self.real,
-            &format!("train push of {}", short(&tip)),
-            "pushes the merge train",
-        );
+        let mut replays = 0;
         self.real.fetch();
-        if !self.real.is_ancestor(MAIN, &tip) {
-            let moved = self.restack_all(stacked)?;
-            if !self.check_moved(&tip, &moved) {
+        loop {
+            if !self.real.is_ancestor(MAIN, &tip) {
+                if replays == TRAIN_REPLAYS {
+                    return None;
+                }
+                let moved = self.restack_all(stacked)?;
+                if !self.check_moved(&tip, &moved) {
+                    return None;
+                }
+                tip = moved;
+                replays += 1;
+            }
+            let held = Held::take(
+                self.real,
+                &format!("train push of {}", short(&tip)),
+                "pushes the merge train",
+            );
+            self.real.fetch();
+            if !self.real.is_ancestor(MAIN, &tip) {
+                drop(held);
+                continue;
+            }
+            if !self.real.push(&tip) {
                 return None;
             }
-            tip = moved;
-        }
-        if !self.real.push(&tip) {
-            return None;
-        }
-        self.real.say(&format!("  pushed {} to main", short(&tip)));
-        for item in stacked {
-            if item.car.lane != "tools" {
-                Flight::note_pushed_for(
-                    self.real,
-                    self.real,
-                    &item.car.folder,
-                    &item.car.sha,
-                    &tip,
-                );
+            self.real.say(&format!("  pushed {} to main", short(&tip)));
+            for item in stacked {
+                if item.car.lane != "tools" {
+                    Flight::note_pushed_for(
+                        self.real,
+                        self.real,
+                        &item.car.folder,
+                        &item.car.sha,
+                        &tip,
+                    );
+                }
             }
-        }
-        let mut kind = self.real.kind_left();
-        for item in stacked {
-            if Push::bumps(&item.car.lane) {
-                let bump = Push::bump_of(
-                    self.real,
-                    self.real,
-                    self.real,
-                    &item.car.lane,
-                    Some(&item.car.folder),
-                    &item.car.sha,
-                );
-                kind = Push::bigger(&kind, bump);
+            let mut kind = self.real.kind_left();
+            for item in stacked {
+                if Push::bumps(&item.car.lane) {
+                    let bump = Push::bump_of(
+                        self.real,
+                        self.real,
+                        self.real,
+                        &item.car.lane,
+                        Some(&item.car.folder),
+                        &item.car.sha,
+                    );
+                    kind = Push::bigger(&kind, bump);
+                }
             }
+            self.real.keep_kind(&kind);
+            self.update_lane_marks(stacked, &tip);
+            return Some(tip);
         }
-        self.real.keep_kind(&kind);
-        self.update_lane_marks(stacked, &tip);
-        Some(tip)
     }
 
     fn mark_shipped(&self, stacked: &[StackedCar], sha: &str) {

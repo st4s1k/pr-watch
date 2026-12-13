@@ -692,3 +692,221 @@ fn merge_train_records_wait_train_child_spans_under_ship() {
     assert_eq!(wait.fields["what"], "coalesce");
     assert_eq!(wait.fields["item"], "Coalesce item");
 }
+
+#[test]
+fn real_train_stack_car_auto_merges_changelog() {
+    let w = queueworld::ready("train-stack-changelog");
+    let attrs = w.q.tools.join("runner/changelog.attributes");
+    fs::create_dir_all(attrs.parent().unwrap()).unwrap();
+    fs::write(&attrs, "CHANGELOG.md merge=changelog\n").unwrap();
+    let live_bin = Program::of(&w.q.tools);
+    fs::create_dir_all(live_bin.parent().unwrap()).unwrap();
+    fs::write(
+        &live_bin,
+        "#!/bin/sh\nif [ \"$2\" = \"changelog-merge\" ]; then\n  cat \"$5\" >> \"$4\"\n  exit 0\nfi\nexit 1\n",
+    )
+    .unwrap();
+    fs::set_permissions(&live_bin, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let other = queueworld::second(&w);
+    let base_sha = commit_file(
+        &other.branch.repo,
+        "CHANGELOG.md",
+        "## Unreleased\n",
+        "Seed changelog",
+    );
+    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+    queueworld::git(&w.clone, &["fetch", "-q", "origin"]);
+
+    let wt1 = w.tmp.join("wt-cl1");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt1.to_str().unwrap(),
+            &base_sha,
+        ],
+    );
+    let c1 = commit_file(
+        &wt1,
+        "CHANGELOG.md",
+        "## Unreleased\n- First entry\n",
+        "First entry",
+    );
+
+    let wt2 = w.tmp.join("wt-cl2");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt2.to_str().unwrap(),
+            &base_sha,
+        ],
+    );
+    let c2 = commit_file(
+        &wt2,
+        "CHANGELOG.md",
+        "## Unreleased\n- Second entry\n",
+        "Second entry",
+    );
+
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let base = train.fetch_main();
+    let car1 = real_car("", "app", &c1, "First entry", "", &base);
+    let tip1 = train.stack_car(&base, &car1).expect("car1 stacks");
+    let car2 = real_car("bugs", "bugs", &c2, "Second entry", "bugs", &base);
+    let tip2 = train
+        .stack_car(&tip1, &car2)
+        .expect("car2 auto-merges CHANGELOG.md via Clash::drivers");
+    let merged = queueworld::git(&w.clone, &["show", &format!("{tip2}:CHANGELOG.md")]);
+    assert!(merged.contains("- First entry"), "{merged}");
+    assert!(merged.contains("- Second entry"), "{merged}");
+}
+
+#[test]
+fn real_train_push_tip_runs_restack_outside_ship_lock() {
+    let w = queueworld::ready("train-restack-unlock");
+    let attrs = w.q.tools.join("runner/changelog.attributes");
+    fs::create_dir_all(attrs.parent().unwrap()).unwrap();
+    fs::write(&attrs, "CHANGELOG.md merge=changelog\n").unwrap();
+    let lock_path = w.clone.join("dev/state/.ship.lock");
+    let lock_log = w.tmp.join("restack-lock.log");
+    let live_bin = Program::of(&w.q.tools);
+    fs::create_dir_all(live_bin.parent().unwrap()).unwrap();
+    fs::write(
+        &live_bin,
+        format!(
+            "#!/bin/sh\nif [ \"$2\" = \"changelog-merge\" ]; then\n  if [ -d \"{}\" ]; then echo locked >> \"{}\"; else echo unlocked >> \"{}\"; fi\n  cat \"$5\" >> \"$4\"\n  exit 0\nfi\nexit 1\n",
+            lock_path.display(),
+            lock_log.display(),
+            lock_log.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&live_bin, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let other = queueworld::second(&w);
+    let base_sha = commit_file(
+        &other.branch.repo,
+        "CHANGELOG.md",
+        "## Unreleased\n",
+        "Seed changelog",
+    );
+    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+    queueworld::git(&w.clone, &["fetch", "-q", "origin"]);
+
+    let wt = w.tmp.join("wt-restack");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt.to_str().unwrap(),
+            &base_sha,
+        ],
+    );
+    let c1 = commit_file(
+        &wt,
+        "CHANGELOG.md",
+        "## Unreleased\n- Car entry\n",
+        "Car entry",
+    );
+
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let base = train.fetch_main();
+    let car1 = real_car("", "app", &c1, "Car entry", "", &base);
+    let tip1 = train.stack_car(&base, &car1).expect("car1 stacks");
+    let stacked = vec![StackedCar {
+        car: car1,
+        tip: tip1,
+    }];
+
+    commit_file(
+        &other.branch.repo,
+        "CHANGELOG.md",
+        "## Unreleased\n- Main moved entry\n",
+        "Main moved",
+    );
+    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+
+    let pushed = train
+        .push_tip(&stacked)
+        .expect("push_tip restacks and pushes");
+    assert_eq!(pushed, queueworld::git(&w.origin, &["rev-parse", "main"]));
+    let seen = fs::read_to_string(&lock_log).unwrap_or_default();
+    assert_eq!(seen.trim(), "unlocked");
+}
+
+#[test]
+fn real_train_check_tip_keeps_ci_checked_after_clean_replay() {
+    let w = queueworld::ready("train-ci-replay");
+    let base = queueworld::git(&w.clone, &["rev-parse", "origin/main"]);
+
+    let wt = w.tmp.join("wt-ci");
+    queueworld::git(
+        &w.clone,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            wt.to_str().unwrap(),
+            &base,
+        ],
+    );
+    let c1 = commit_file(&wt, "crates/core/src/a.rs", "pub fn a() {}\n", "Add a");
+    let tree = queueworld::git(&w.clone, &["rev-parse", &format!("{c1}^{{tree}}")]);
+    let mark = queueworld::git(
+        &w.clone,
+        &[
+            "commit-tree",
+            &tree,
+            "-p",
+            &c1,
+            "-m",
+            &format!("CHECKED {tree}\nREADY"),
+        ],
+    );
+    queueworld::git(
+        &w.clone,
+        &[
+            "update-ref",
+            &format!("refs/ci-checked/{}", &c1[..7]),
+            &mark,
+        ],
+    );
+
+    let other = queueworld::second(&w);
+    commit_file(&other.branch.repo, "docs/note.md", "# Note\n", "Docs move");
+    queueworld::git(&other.branch.repo, &["push", "-q", "origin", "HEAD:main"]);
+
+    let mut ship = Ship::on(queueworld::queue_of(&w.clone), Lane::of("", "", "", ""));
+    ship.work = w.tmp.join("work");
+    ship.loud = false;
+    let train = TrainReal::of(&ship);
+    let moved_main = train.fetch_main();
+    let car1 = real_car("", "app", &c1, "Add a", "", &base);
+    let tip1 = train
+        .stack_car(&moved_main, &car1)
+        .expect("replays onto moved main");
+    assert_ne!(tip1, c1);
+    let check = train.check_tip(&[StackedCar {
+        car: car1,
+        tip: tip1,
+    }]);
+    assert_eq!(check, TrainCheck::Green);
+}

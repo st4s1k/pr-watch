@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cut icons.rs::svg into smaller functions
+
+- **Changed** Nothing changes for you, only internal code. Moved the icon SVG strings in
+  `crates/ui/src/icons.rs` into module constants, cutting `Icon::svg` from 156 lines to 65.
+
 ### Stand-up chat chip asks for a short daily update
 
 - **Changed** Clicking `Stand-up` in PR Watch Chat now asks for a short spoken update of changes since the last work day.

@@ -8,7 +8,7 @@ Open it with **View › Show Usage**.
 
 ### What the window shows
 
-The window opens with the box **Read my plan's usage**, and the numbers sit under it.
+The window shows usage and controls only for active AI providers. When Claude Code is active, it opens with the box **Read my plan's usage**, and the numbers sit under it. When Claude Code is not active, its controls are hidden.
 
 With the read on, the window shows PR Watch's share first: "about 6 % of your week on this Mac, 2 % of the window". A span
 with a limit set leaves its share out there, since the limits' line says it. Under it
@@ -25,7 +25,7 @@ one line until a read works again.
 
 With the read off, the window shows two lines: what PR Watch used this week on this Mac, with one total, and **Turn on the read**. No per-kind rows.
 
-When Antigravity is signed in, the window also shows each Antigravity pool (`agy usage --json`) and weekly Antigravity M units when non-zero. When **When usage runs out, go on with the other provider** is on, a limit switches sessions to the other provider.
+When Antigravity is active, the window also shows each Antigravity pool from `agy usage --json` and weekly Antigravity M units when non-zero. When **When usage runs out, go on with the other provider** is on, a limit switches sessions to the other provider.
 
 ### Read my plan's usage
 

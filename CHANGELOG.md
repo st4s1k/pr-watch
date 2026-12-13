@@ -11,6 +11,13 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated AI provider and usage docs
+
+- **Changed** Nothing changes in the app, only the docs. `docs/configuration/ai-provider/README.md` now notes that
+  Claude-only rows and **Start in my session** are hidden when Claude Code is not an active provider.
+- **Changed** `docs/configuration/usage/README.md` now notes that the Usage window shows data and controls only for
+  active AI providers.
+
 ### Confluence pages as reference sources
 
 - **Added** Reference repos in Settings now accept a Confluence page link (`/wiki/...`) on your Jira site.

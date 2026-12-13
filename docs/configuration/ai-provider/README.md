@@ -34,8 +34,8 @@ other signed-in provider. Running sessions hand over with the task, where the wo
 
 Key `sessions.usage_fallback`, default `true`.
 
-With Antigravity picked, the `~/.claude/` rows (**Show waiting PRs when you start Claude**, **Ticket-workflow skill**,
-and **Permission rules**) are marked Claude Code only.
+When Claude Code is not an active provider, PR Watch hides the Claude-only rows and **Start in my session**.
+Those rows are **Show waiting PRs when you start Claude**, **Ticket-workflow skill**, and **Permission rules**.
 
 ### Review skills
 

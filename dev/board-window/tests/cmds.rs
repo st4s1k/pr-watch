@@ -785,6 +785,33 @@ fn a_pid_is_ended_only_while_it_is_still_that_session() {
 }
 
 #[test]
+fn is_claude_matches_bare_and_full_paths() {
+    use cmds::endsession::EndSession;
+    assert!(EndSession::is_claude("claude"));
+    assert!(EndSession::is_claude("claude --resume abc"));
+    assert!(EndSession::is_claude("/claude"));
+    assert!(EndSession::is_claude(
+        "/Users/dev/.local/bin/claude --session-id x"
+    ));
+    assert!(EndSession::is_claude("~/.local/bin/claude --session-id x"));
+    assert!(EndSession::is_claude("agy"));
+    assert!(EndSession::is_claude("/opt/homebrew/bin/agy"));
+    assert!(EndSession::is_claude("  /opt/homebrew/bin/agy --flag  "));
+}
+
+#[test]
+fn is_claude_rejects_non_cli_commands() {
+    use cmds::endsession::EndSession;
+    assert!(!EndSession::is_claude(""));
+    assert!(!EndSession::is_claude("   "));
+    assert!(!EndSession::is_claude("vim /tmp/claude"));
+    assert!(!EndSession::is_claude("vim /opt/homebrew/bin/agy"));
+    assert!(!EndSession::is_claude("claude-helper --flag"));
+    assert!(!EndSession::is_claude("/usr/bin/my-claude"));
+    assert!(!EndSession::is_claude("/usr/bin/python3 agy"));
+}
+
+#[test]
 fn the_lock_waits_for_a_live_holder_and_takes_over_a_dead_one() {
     let t = tools("lock");
     let lock = t.join("state/x.lock.d");

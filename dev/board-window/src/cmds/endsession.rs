@@ -11,14 +11,15 @@ pub const USAGE: &str =
 pub struct EndSession;
 
 impl EndSession {
-    fn is_claude(command: &str) -> bool {
-        let command = command.trim();
-        let command = command.strip_prefix('/').unwrap_or(command);
-        prw_core::cli::Cli::ALL.iter().any(|cli| {
-            command
-                .strip_prefix(cli.word())
-                .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-        })
+    pub fn is_claude(command: &str) -> bool {
+        let Some(bin) = command
+            .split_whitespace()
+            .next()
+            .and_then(|token| token.rsplit('/').next())
+        else {
+            return false;
+        };
+        prw_core::cli::Cli::ALL.iter().any(|cli| bin == cli.word())
     }
 
     fn claude_for(pid: &str) -> Option<u64> {

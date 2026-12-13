@@ -128,7 +128,7 @@ pass at once.
 - The card says **waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest**; actions.log says when a
   wait starts and why it ended.
 - Something written while a pass runs is news after it: the next check reports it and the recheck runs.
-- **Review now** does not wait; **Check now** does. A wait that ends between two checks starts its pass within 10 s
+- **Review now** does not wait; **Check now** does. A wait that ends between two checks starts its pass at the next check
   (in Manual, at the next **Check now**). `0`: never wait.
 
 **Model and effort.** ⚙ Settings → Reviews → **Model per kind of session**: a model and an effort per kind of session (full

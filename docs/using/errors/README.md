@@ -17,11 +17,11 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - An acknowledged error comes back when it happens again after it stopped: a check step, a reference repo, an update
   check or a background review that worked in between; any other error after an hour without it.
 - **Logs folder** opens the folder in Finder; **Support bundle** makes a file to send when asking for help.
-- In a terminal: `prw errors` lists the open ones, newest first (`--all`: every one; `--json`: one
+- In a terminal: `ticket-workflow errors` lists the open ones, newest first (`--all`: every one; `--json`: one
   list for a script, its fields only added to, never renamed).
-- `prw errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
+- `ticket-workflow errors-ack <id> ...` (or `--all`) acknowledges them, as **Acknowledge** does, and prints how
   many.
-- `prw report "<what went wrong>"` adds one: an Error, announced once. **Details** says
+- `ticket-workflow report "<what went wrong>"` adds one: an Error, announced once. **Details** says
   *Reported by session <id>*, else *you*; `--pr web 77` names and links that PR, `--detail <text>`
   adds what it printed. It prints the record's id. The review sessions and the pr-review and jira-ticket skills
   report a PR Watch problem this way, with no question to anyone. A private review's report also reaches its story's
@@ -70,9 +70,9 @@ The menu-bar panel's **Errors** row opens the window's **Errors**: see [The menu
 **Errors**, a button at the bottom of the left bar, opens the **Errors** panel. One app process reads Errors and Health in-process as the panel opens, and again every 10 seconds.
 
 - The button's badge shows how many errors are open. Its colour is that of the worst one. It is red for an error or critical, and amber for a warning.
-- **Health** stands on top, one line for each part. **Check again** runs it now and checks GitHub via your API token. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. `prw` says which parts changed. A failed check says why and keeps the lines.
+- **Health** stands on top, one line for each part. **Check again** runs it now and checks GitHub via your API token. A line says what came of it, such as *"Checked 14:41 · 1 changed: Skills"*, and the part that changed since the last check stays lit for four seconds. PR Watch says which parts changed. A failed check says why and keeps the lines.
 - **Severity** and **Source** filter the list. **Acknowledge all** reads **Acknowledge shown** under a filter, and never takes the rows the filter hides.
 - Each open error shows how bad it is, where it is from, how often and when, its fix and its link. **Copy details**, **Acknowledge** and **Details** are on its row.
 - Acknowledged errors, and errors that work again, fold under **Resolved (N)**.
 - **Logs folder** and **Support bundle** sit under the title, as on the page.
-- One press runs at a time. While **Acknowledge**, **Logs folder** or **Support bundle** waits for `prw`, those buttons are off.
+- One press runs at a time. While **Acknowledge**, **Logs folder** or **Support bundle** waits for PR Watch, those buttons are off.

@@ -87,10 +87,10 @@ repo, started with that prompt, so you can carry on yourself. The PR stays in th
 
 ### Reading and saving
 
-The single app process reads usage in-process with no `prw serve` or local HTTP server. It reads when it comes on screen and on **Refresh Usage**, the round arrow. A read that failed says why in amber and keeps the last answer. If `prw` could not work the answer out, it says so in red and draws no controls.
+The single app process reads usage in-process with no separate server. It reads when it comes on screen and on **Refresh Usage**, the round arrow. A read that failed says why in amber and keeps the last answer. If PR Watch could not work the answer out, it says so in red and draws no controls.
 
-- **Read my plan's usage** is a switch. The lines `prw` words stand under **Your plan's usage**: PR Watch's share first, then the plan's numbers, its use against its limits and what holds a pass now. A plan that cannot be read says why in amber. The table has a row for each kind of session: its passes and its share.
+- **Read my plan's usage** is a switch. The lines PR Watch words stand under **Your plan's usage**: PR Watch's share first, then the plan's numbers, its use against its limits and what holds a pass now. A plan that cannot be read says why in amber. The table has a row for each kind of session: its passes and its share.
 - The chart is drawn under a legend, with a **Chart view** list for **Week** or **Day**. The pointer on it shows a line and the % it is at. A chart view you pick lasts until the window closes.
-- **PR Watch may use** and **Stop PR Watch when I'm at** are four lists, the 5-hour window and the week each. They offer what `prw` says they may take. **Resume** is a switch with its **Gap** beside it, in % of your week. While **Read my plan's usage** is off, the lists and the gap are greyed. While **Resume** is off, the gap is.
-- A pick saves at once, with no Save button, and the list shows the pick until `prw` answers. A limit `prw` refuses keeps its old value and says its rule under it in red. The gap saves when you leave the field with a new number. Turning the read on with no limit set picks the limits it starts with.
+- **PR Watch may use** and **Stop PR Watch when I'm at** are four lists, the 5-hour window and the week each. They offer what PR Watch says they may take. **Resume** is a switch with its **Gap** beside it, in % of your week. While **Read my plan's usage** is off, the lists and the gap are greyed. While **Resume** is off, the gap is.
+- A pick saves at once, with no Save button, and the list shows the pick until PR Watch answers. A limit PR Watch refuses keeps its old value and says its rule under it in red. The gap saves when you leave the field with a new number. Turning the read on with no limit set picks the limits it starts with.
 - **Model per review ›** under the table opens the models. **Resume** sits in the **Advanced** fold.

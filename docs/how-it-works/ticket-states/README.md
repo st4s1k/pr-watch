@@ -2,7 +2,7 @@
 
 Every state a ticket can be in, who owns it, and what PR Watch does with it. Back to [How it works](../README.md) and the [README](../../../README.md).
 
-The picture and this page are kept by hand since the old app's drawing script went. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's **Stages** button, on its row, lights one PR's way through this picture.
+The picture and this page are kept by hand since the old app's drawing script went. The states for chat and rework are drawn from a list for now: they are not kept yet. The **Stages** button (in **Detail** for PR reviews and tickets, and in the opened card's buttons on My PRs) lights one PR's way through this picture.
 
 ## The picture
 
@@ -62,7 +62,7 @@ Some of these are built today. The reminder is built: Settings › Tickets › R
 | PR | Merging | app · Auto-merge | 10 min |
 | PR | Merged | ticket goes to Finishing | none |
 
-With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you. The same holds while your own session holds the ticket: the card says "Fixing · <your session>", with no limit and no alarm, until the fix session takes the PR after 10 minutes of silence; its 70 minutes count from the take. Each new Fixing stay tells your session again what is open. A session at a prompt is not told until it is free, and its 10 minutes start from the telling. Under a claim on the ticket or the PR (`prw claim`) your running session is told the open items too, and reminded once after 10 minutes, and the fix session never takes the PR. A claim by `prw claim` lasts in every stage. In Fixing, Behind main, Conflicts with main and Check failing, the PR is held and its card names who holds it. A held PR Behind main is not read again at its limit and never goes to Your call. Your running session is told once in each Behind main stay: rebase and push. Not while it waits at a prompt.
+With the PR's Auto-fix off, its Fixing waits on you: the card says "Fixing · you", there is no limit, and it reminds after 4 hours like every wait on you. The same holds while your own session holds the ticket: the card says "Fixing · <your session>", with no limit and no alarm, until the fix session takes the PR after 10 minutes of silence; its 70 minutes count from the take. Each new Fixing stay tells your session again what is open. A session at a prompt is not told until it is free, and its 10 minutes start from the telling. Under a claim on the ticket or the PR (`ticket-workflow claim`) your running session is told the open items too, and reminded once after 10 minutes, and the fix session never takes the PR. A claim by `ticket-workflow claim` lasts in every stage. In Fixing, Behind main, Conflicts with main and Check failing, the PR is held and its card names who holds it. A held PR Behind main is not read again at its limit and never goes to Your call. Your running session is told once in each Behind main stay: rebase and push. Not while it waits at a prompt.
 
 A ticket goes to Not yours when two Jira reads in a row show it is not yours. An open PR of yours with the ticket's key moves it to PR open from Planning, Plan ready, Building, Testing or Not yours. A story with an open subtask assigned to a teammate waits on that person and shows the subtask and its status. It moves on when the subtask closes.
 
@@ -78,7 +78,7 @@ This is the plan. Today a ticket's session is named `ABC-11-api-plan`, its build
 | 4 | fix | `ABC-11-api-201-fix` | Fixing | findings or a comment, with Auto-fix | the fixes are staged |
 | 5 | conflict | `ABC-11-api-201-conflict` | Conflicts with main | a trial merge conflicts and git cannot replay it | solved and staged, or Your call |
 | 6 | check | `ABC-11-api-201-check` | Check failing | a required check stays red after one rerun | the fix is staged, or you are told |
-| 7 | local | `ABC-11-api-local` | Local work | the ticket merged and its plan has a `- You:` step | it wrote `local.json` and said `prw step <KEY> worked` |
+| 7 | local | `ABC-11-api-local` | Local work | the ticket merged and its plan has a `- You:` step | it wrote `local.json` and said `ticket-workflow step <KEY> worked` |
 
 A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. The repo is there because PR numbers repeat across repos. With no PR yet, there is no PR part; with no ticket, no ticket part (`api-201-fix`). Old sessions keep their old names. A second session for the same job adds its round (`ABC-11-api-201-fix-2`). Ticket keys keep their case; the rest is lower case.
 
@@ -93,4 +93,4 @@ A name is `<ticket>-<repo>-<pr>-<job>`, from the widest scope to the narrowest. 
 - A line reads `<time> [refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
 - The tables are `pr`, `item`, `step`, `question`, `pass` and `session`; each logs its moves the same way.
 - Every state that is not an end says its limit, and a table that leaves one out fails its own check. A limit is minutes, with what happens then (a move the app sends, a park or a Late line). A reminder, after the hours of Settings › Tickets › Remind after; or a wait, with its reason (Draft: you mark your own draft ready; Not reviewed: you moved it here). A limit that reads the key again names the move it ends in, and the table fails its check when the app cannot send it. Health lists a wait for you (Your call, Staged, Merge refused) once it passes 24 awake hours. The session states Starting and Idle have minutes: Idle 30 min (`limits`, in minutes). `expects` names a move another table must make: a table, a state, minutes. PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
-- `prw tables --json` prints every table with its limits and next steps, and the log's path.
+- `ticket-workflow tables --json` prints every table with its limits and next steps, and the log's path.

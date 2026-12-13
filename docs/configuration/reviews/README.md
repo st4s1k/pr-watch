@@ -84,9 +84,9 @@ Key `auto_review.when_busy`, default `ask`. Rule: Ask each time, Pause, Add anot
 
 ### Review in the background
 
-PR Watch starts the Claude Code session itself, one per worker, in the repo's local folder (set it behind
-the repo's **Details** link in Repos & rules) or in a copy it keeps. Sessions run in prw's own host, no tmux. The window
-has a terminal for it. Needs Claude Code and the review skills. Off: no review starts by itself. Review now still starts one.
+PR Watch starts the Claude Code or Antigravity session itself, one per worker, in the repo's local folder (set it behind
+the repo's **Details** link in Repos & rules) or in a copy it keeps. Sessions run in PR Watch's own host (`pr-watch-session`), no tmux. The window
+has a terminal for it. Needs Claude Code or Antigravity and the review skills. Off: no review starts by itself. Review now still starts one.
 
 Key `auto_review.background`, default `true`.
 
@@ -112,7 +112,7 @@ Each provider keeps its own model and effort for every kind of session. Each row
 
 When you switch a kind to another provider, its saved values for the first provider stay. They return when you switch back.
 
-Every kind has a default model and effort on each provider. Full reviews, private first reviews, and ticket planning use a strong model at high effort. Rechecks, conflict passes, answering your session, local work, chats, and fixes use a mid-tier model at medium effort. Failing-check passes and building a ticket use high effort. Description-only passes use a light model at low effort.
+Every kind has a default model and effort on each provider. Full reviews, private first reviews, and ticket planning use a strong model at high effort. Rechecks, conflict passes, answering your session, local work, and chats use a mid-tier model at medium effort. Fixes use a mid-tier model: `sonnet` at high effort on Claude Code, and medium effort on Antigravity. Building a ticket uses high effort. Failing-check passes use high effort on Claude Code, and `gemini-4-neon` at medium effort on Antigravity. Description-only passes use a light model at low effort.
 
 - On Claude Code, defaults use `opus`, `sonnet`, and `haiku` at `high`, `medium`, or `low` effort.
 - On Antigravity, defaults use `gemini-4-neon`, `gemini-4-hydrogen`, and `gemini-pro-orchestrator-neon` (for building a ticket).

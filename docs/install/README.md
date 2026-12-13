@@ -24,7 +24,7 @@ Welcome has one row for each thing that is missing, with what to do:
 
 The app runs as one process (`PR Watch.app` / `pr-watch-app`): it has its own menu bar and keys, and **Settings › Shortcuts** lists every action with
 its key. Both `pr-watch` (reviews) and `ticket-workflow` (delivery and app control) ship inside the app off `PATH`, and the app adds its `bin/` folder to each session's `PATH`. Closing the window hides it and PR Watch goes on from the menu bar. **Quit** (⌘Q, the panel or the icon's menu) stops
-everything, and opening the app starts it again. If the app ends any other way, such as a crash, it opens again within a minute.
+everything, and opening the app starts it again.
 
 A left click on the menu-bar icon opens the panel. A right click opens a menu with **Open PR Watch**, **Check Now**,
 **Power On** while PR Watch is shut down, **Settings…**, **Update to …** when a release waits, **Open at Login** (on once by

@@ -213,7 +213,7 @@ Read `references/order.md` when you decide the order of the subtasks.
 
 ## 6. Write `WORK.md`
 
-*Keep one shared, plain todo file per story that lets the work resume, and that the ticket board reads.*
+*Keep one shared, plain todo file per story that lets the work resume.*
 
 `<tickets_dir>/<service>/<STORY>/WORK.md`. This is the file that lets the work resume later.
 

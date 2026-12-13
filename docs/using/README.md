@@ -54,7 +54,7 @@ runs on has the question, the plan with **Build it**, the steps, the **Fully aut
 whose delivery is done sits in its sprint's **Done** fold, and the fold counts the
 rows it shows. A ticket Jira reopens after its PR merged goes back to Plan and shows **Start**; its Ticket chat reopens a
 ticket in Jira, starts its fix, moves its status or edits its story's status comment when you ask. You can also ask the chat for what a row's button does,
-such as *"start it"* or *"build it"*. It presses with `prw press <word> <KEY>`. It can also tell any session something,
+such as *"start it"* or *"build it"*. It presses with `ticket-workflow press <word> <KEY>`. It can also tell any session something,
 your own included. Only a plan, build or chat session answers it. A new Jira comment by someone else on any ticket of yours, done ones too, turns its second line amber: *"Ana commented"*, or *"Ana asks you"* when it mentions you, with a link to the comment. Answering on Jira, pressing the link or opening the ticket's **Chat** clears it, and a newer comment brings it back. It reminds once after **Remind after**. The Chat names the comment and says whether it needs an action. The card of a ticket without a session of PR Watch's has its subtasks. The key on the row
 opens the ticket in Jira. The card of a To Do ticket in a future sprint starts with one muted line: *"Starts by itself
 when Sprint 22 begins, Wed 28 Oct. Start does it now, the sprint stays."* **Start** on a story starts it now and leaves its
@@ -104,10 +104,10 @@ A running ticket's card has **Stop** and **Open terminal** (on the Mac).
 Stop (it asks first) keeps the branch, the worktree and the plan for **Resume**. The card keeps **Resume** or **Build it**, and
 **Start** when no session runs. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
-tickets."* The check after each read looks for branches with the tickets' keys. `prw claims` lists every claim, who holds it, since when and whether that session still runs. `prw claim-ticket <KEY>`
+tickets."* The check after each read looks for branches with the tickets' keys. `ticket-workflow claims` lists every claim, who holds it, since when and whether that session still runs. `ticket-workflow claim-ticket <KEY>`
 says you are on a ticket, for any tool. PR Watch's own session on it then stops before its next
 step, and PR Watch starts no rebase, conflict, fix or check session on the ticket's PRs (a story's claim covers its
-subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `prw fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-734-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has a red **Claim** button unless `prw yield` made the claim. **Claim** asks first, naming the session, its state, and its open PRs. When you confirm, PR Watch ends that session's hold at once. If a session runs, it gets one message, keeps running, and sees `"is taken"` on PR commands. With an open PR, PR Watch looks after it again; with none, PR Watch plans the ticket again. A teammate's PR or a branch on origin still refuses. On **My PRs**, a PR on a claimed ticket shows `"claimed by <session>"` on its row. Opening that card shows who holds it above the bar. Its switches and **Review now** stay grey, its fold hides acts, and red **Claim** sits at the right. Private reviews on new pushes still run and tell that session. A claim on a PR alone keeps the normal card.
+subtasks'); `unclaim-ticket <KEY>` lets it go. On a PR a session of yours holds, a conflict with main is told to that session once; it rebases and runs `ticket-workflow fixes-staged`, and PR Watch pushes with a lease. A fall Behind main is told to it once in each stay: it rebases and pushes. A claimed row on My tickets names who holds it, such as *"Claimed by ORD-734-orders · idle"*, *"· working"* or *"· not running"*; a claim by a tool names the tool, and one by a terminal says *"Claimed by a terminal"*. A claim made in your own Claude session names that session. The row has a red **Claim** button unless `ticket-workflow yield` made the claim. **Claim** asks first, naming the session, its state, and its open PRs. When you confirm, PR Watch ends that session's hold at once. If a session runs, it gets one message, keeps running, and sees `"is taken"` on PR commands. With an open PR, PR Watch looks after it again; with none, PR Watch plans the ticket again. A teammate's PR or a branch on origin still refuses. On **My PRs**, a PR on a claimed ticket shows `"claimed by <session>"` on its row. Opening that card shows who holds it above the bar. Its switches and **Review now** stay grey, its fold hides acts, and red **Claim** sits at the right. Private reviews on new pushes still run and tell that session. A claim on a PR alone keeps the normal card.
 
 **Ask**, an action of the search, opens a clean chat with its box ready. **Chat** in the side bar opens the chat pane,
 where **New chat** or **+** opens one too. Common quick-prompt chips stay above the message box even in active chats,
@@ -136,7 +136,7 @@ paste reaches the session as you typed it: nothing is cut. A ticket made here is
 ![New ticket: the chat, and the preview above its box](new-ticket.png)
 
 **A ticket is needed** shows under a story's row (and under its last subtask when the story is open) when its session finds work outside the ticket's criteria, or in a
-repo PR Watch does not watch. The session only says so (`prw ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
+repo PR Watch does not watch. The session only says so (`ticket-workflow ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
 with its own work; it never drafts or opens a ticket. **Open a ticket…** opens the New ticket chat, which drafts at
 once. **Chat about it** opens the same chat, which talks first and drafts when you say. Either way the draft is a
 subtask of the story (a Task under an epic is its own story), assigned to you, and names the ask it answers (shown as *"Answers: …"* on the draft row); change any of it in the chat. Any chat can set `answers=<ask id>` on its draft so **Create it** closes that ask from there too. The same
@@ -153,7 +153,7 @@ a gap only the architect can close. Each row shows the ticket, the question, **B
 grey, and the chat icon. The icon opens the chat with the question's parts and its card as the first message: the
 case, each rule with its link, what the code does today, the choices, the session's pick and what it checked. There is
 no answer box: you decide in the chat, in words. The chat's session runs what you decide: it answers the asking session
-with `prw press question`, keeps a decision, turns the question into a note or asks the session to ask again. A
+with `ticket-workflow press question`, keeps a decision, turns the question into a note or asks the session to ask again. A
 decision made in the chat needs no link. Once the session has said what it read, the question leaves the list (the
 ticket's chat and history keep it). Only a question that blocks stops its ticket, and only the criterion it names: the
 row says *"Waits for a decision · the architect"*, and the PR's Ready line counts it at point 5. A **Note** is a pick the
@@ -167,7 +167,7 @@ disagree, the newest wins. A decision newer than the architecture keeps the PR r
 line: *"architecture not yet updated for …"*. An architecture change newer than a decision and against it makes the PR
 not ready, and asks the architect here which holds.
 
-A session of yours keeps a decision with `prw decision <KEY> "<decision>" [--link <url>]`; one with no link shows without ↗.
+A session of yours keeps a decision with `ticket-workflow decision <KEY> "<decision>" [--link <url>]`; one with no link shows without ↗.
 
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
@@ -236,8 +236,7 @@ Settings › [Tickets](../configuration/tickets/README.md) holds how many sessio
 once (1 to 4, default 1). **Your instructions**, in Settings ›
 [AI provider](../configuration/ai-provider/README.md#your-instructions), add your own rules on top of PR Watch's skill:
 a file on your Mac, an installed skill, or text, for every repo or one repo. Tickets' **Start in my session** names
-your own skill: a ticket's
-**⋯** then opens your own session on it with that skill, and PR Watch keeps off the ticket.
+your own skill: the row's **Start in my session** button then opens your own session on it with that skill, and PR Watch keeps off the ticket.
 
 ## Every part
 
@@ -254,8 +253,8 @@ Each has its own page, with its picture:
 - [Errors](errors/README.md): every problem once, what to do, and the health check.
 - [Activity](activity/README.md): everything pr-watch did under your name, and Sessions: every Claude session it
   started, live or ended, and any rogue one.
-- [Logs](logs/README.md): one sheet with the tabs Events, Activity and Errors: what the watcher saw, what pr-watch
-  did, every error as it happened.
+- [Logs](logs/README.md): one panel with the Events and Errors tabs: what the watcher saw and every error as it
+  happened (Activity has its own button and panel).
 - [The menu-bar panel](menu-bar-panel/README.md): the icon, its panel in every state, the plain menu.
 - [On your phone](phone/README.md): set aside for later.
 - [Themes](themes/README.md): the dark and light themes, GitHub's own colours among them.
@@ -286,7 +285,7 @@ Every time in the window reads the same way: **14:41** today, **yesterday 14:41*
 
 ## The window
 
-The PR Watch app is a native window. Run `prw window` in a terminal for a second one without the app's menu-bar icon,
+The PR Watch app is a native window. Run `ticket-workflow window` in a terminal for a second one without the app's menu-bar icon,
 login item and Quit.
 
 ![The window: views on the left, Detail on the right](window.png)
@@ -307,10 +306,10 @@ login item and Quit.
   failed (hover says why). With **Auto review** off on that line, each repo's switch is grey, and its hover says "Auto
   review is off for every repo".
 - The **PR reviews** and **My PRs** buttons show in amber how many PRs wait on you. With none, they show no number.
-- The gear in the top bar opens **Settings**, with 15 sections on the left, from **General** to **Appearance** ([Configuration](../configuration/README.md)). A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
+- The gear in the top bar opens **Settings**, with 14 sections on the left, from **General** to **Appearance** ([Configuration](../configuration/README.md)). A field saves when you press Enter or leave it. Tickets stay hidden until Jira is signed in.
 - **Settings › Shortcuts** lists every action with its key. Click a key to record a new one. Press it with Cmd, Ctrl or Alt held,
   or press Escape to stop. A key another action holds asks before it moves. **Reset** puts a default back, and **Reset all to
-  default** puts them all back. `prw` keeps the changed keys, so they come back after a restart.
+  default** puts them all back. PR Watch keeps the changed keys, so they come back after a restart.
 - The **Welcome** window opens at start while PR Watch lacks git, GitHub's sign-in, a watched
   repo or a Jira login. Each row says what to do, and its button leads to the fix. It closes once nothing is missing, and
   **Help › Welcome** opens it again. With no network it shows no sign-in row, as GitHub cannot say whether you are signed in.
@@ -369,22 +368,22 @@ login item and Quit.
 
 | To | Run |
 |---|---|
-| Check now | `prw run` |
-| See the status, the version and any update | `prw status` |
-| Shut down / power on | `prw shutdown` / `power-on` |
-| Stop everything, as the app's Quit | `prw quit` (`reopen` powers it on again) |
-| See every state table, its time limits and next steps | `prw tables [--json]` |
-| Silence notifications | `prw notify-off` |
-| Send a test notification | `prw notify-test` |
-| Turn automatic review off | `prw auto-review-off [repo]` |
-| Set the working hours | `prw auto-review-hours 08:00 19:00` |
-| Review one PR now | `prw review-now web 77` (`--auto`: turns the PR's Auto review on too) |
-| Review your own PR in private | `prw review-mine web 78` |
-| See one PR's switches | `prw switches web 78` (`--json`: one object for a script) |
-| Put the review queue in your order | `prw queue-order <repo>#<pr> ...` (`--auto`: the automatic order) |
-| Stop a background review | `prw review-stop web 77` |
-| Read the logs | `prw events --follow`, `prw logs open events` or `actions` |
-| List the open errors | `prw errors` (`--all`: every one; `--json`: one list for a script) |
-| Acknowledge errors | `prw errors-ack <id> ...` (`--all`: every one); prints how many |
-| Report a PR Watch problem | `prw report "<what went wrong>" [--pr web 77] [--detail <text>]`; prints its id |
-| Ask PR Watch if it is healthy | `prw health` (`--json`: one answer for a script): "PR Watch: green", or one line per problem with its time, owner and rule; exit 1 when not green |
+| Check now | `ticket-workflow run` |
+| See the status, the version and any update | `ticket-workflow status` |
+| Shut down / power on | `ticket-workflow shutdown` / `power-on` |
+| Stop everything, as the app's Quit | `ticket-workflow quit` (`reopen` powers it on again) |
+| See every state table, its time limits and next steps | `ticket-workflow tables [--json]` |
+| Silence notifications | `ticket-workflow notify-off` |
+| Send a test notification | `ticket-workflow notify-test` |
+| Turn automatic review off | `ticket-workflow auto-review-off [repo]` |
+| Set the working hours | `pr-watch auto-review-hours 08:00 19:00` |
+| Review one PR now | `pr-watch review-now web 77` (`--auto`: turns the PR's Auto review on too) |
+| Review your own PR in private | `pr-watch review-mine web 78` |
+| See one PR's switches | `ticket-workflow switches web 78` (`--json`: one object for a script) |
+| Put the review queue in your order | `ticket-workflow queue-order <repo>#<pr> ...` (`--auto`: the automatic order) |
+| Stop a background review | `pr-watch review-stop web 77` |
+| Read the logs | `ticket-workflow events --follow`, `ticket-workflow logs open events` or `actions` |
+| List the open errors | `ticket-workflow errors` (`--all`: every one; `--json`: one list for a script) |
+| Acknowledge errors | `ticket-workflow errors-ack <id> ...` (`--all`: every one); prints how many |
+| Report a PR Watch problem | `pr-watch report "<what went wrong>" [--pr web 77] [--detail <text>]`; prints its id |
+| Ask PR Watch if it is healthy | `ticket-workflow health` (`--json`: one answer for a script): "PR Watch: green", or one line per problem with its time, owner and rule; exit 1 when not green |

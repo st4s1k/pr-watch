@@ -30,7 +30,7 @@ How a new version of PR Watch reaches you, from the dashboard: a button, or by i
 
 ## While a session works
 
-An update installs at once, also while reviews, fixes and other sessions work. They go on calling the new `prw`: its
+An update installs at once, also while reviews, fixes and other sessions work. They go on calling the new `pr-watch` and `ticket-workflow`: their
 words and flags keep their old forms, and a test stops a release that removes or renames one a session was told to
 use. The app restarts and the cards show each session's step again. A running check is the one thing an update waits
 for, up to 5 minutes: the swap never happens under it. Local changes to the copy, or commits of its own that are not
@@ -48,7 +48,7 @@ While it installs, the dialog says **Installing the new version…**. The single
 within seconds once the old one has gone, with its window only if
 it was open.
 
-The app always runs the code on disk, never a mix of old and new. There is no `prw serve` process.
+The app always runs the code on disk, never a mix of old and new. PR Watch runs as one process.
 
 ## What's new
 

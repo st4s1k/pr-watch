@@ -18,7 +18,7 @@ Three groups: **Your tickets**, **Your PRs** and **Teammates' PRs**.
 
 ### Plan by itself
 
-A To Do ticket of yours in an active sprint, which nobody is on and nothing blocks, gets PR Watch's session by itself, inside the working hours: it reads the ticket and writes a plan. It uses your Claude plan. Off: only **Start** plans a ticket.
+A To Do ticket of yours in an active sprint, which nobody is on and nothing blocks, gets PR Watch's session by itself, inside the working hours: it reads the ticket and writes a plan. It uses your AI provider's plan. Off: only **Start** plans a ticket.
 
 Key `tickets.auto_plan`, default `false`.
 
@@ -135,7 +135,7 @@ Key `auto_merge.on`, default `false`.
 
 ### Automatic review
 
-A Claude Code session reviews new events by itself: a new PR, a push, a reply. Off: PRs are reviewed only when you
+Your AI provider's session reviews new events by itself: a new PR, a push, a reply. Off: PRs are reviewed only when you
 ask, so no session starts by itself and no usage, and Review now still runs one at the level set below. A rule that gives Full
 review or Comments only still starts its PRs: the switch is the lowest rule for everyone
 ([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already

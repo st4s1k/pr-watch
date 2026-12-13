@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Updated drifted docs and ticket-workflow skill
+
+- **Changed** Nothing changes in the app, only the docs and `prw-ticket-workflow`.
+  Updated 21 documentation pages to match PR Watch today, using `ticket-workflow` and `pr-watch` commands and the current window layout.
+
 ### Unified markdown rendering across chat, drafts and tickets
 
 - **Changed** Chat messages, draft folds, and ticket descriptions and comments now share one markdown renderer.

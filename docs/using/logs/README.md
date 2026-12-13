@@ -25,14 +25,14 @@ Events and Errors:
   filters stay while another tab shows.
 - New lines appear on top as they are written. While you have scrolled down, the view holds still and a **3 new**
   line at the top takes you up. **Show older**, at the list's bottom, loads the lines before the last 1000, back through the days kept ([Keep logs for](../../configuration/general/README.md#keep-logs-for-days)).
-- **Show the file in Finder**: the file itself (`events.log` in the state folder; the Errors tab's file is
+- **Show the file**: shows the file itself in Finder (`events.log` in the state folder; the Errors tab's file is
   `pr-watch.db`), to copy it or open it in another app. Only on the Mac itself.
 
 The Support bundle holds `logs/*.log` and `errors.json`.
 
 `spans.log` in the same folder notes how long each GitHub and Jira call, check round, session start and end, queue step and slow window frame took, one line each. It is kept like every log, for [Keep logs for](../../configuration/general/README.md#keep-logs-for-days) days, and nothing in it leaves the Mac. A span that runs over its limit shows as one warning in Errors.
 
-In a terminal: `prw events --follow`, `prw logs open events|actions`.
+In a terminal: `ticket-workflow events --follow`, `ticket-workflow logs open events|actions`.
 
 ## In the new window
 

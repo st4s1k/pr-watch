@@ -13,8 +13,8 @@ Each section folds at its heading. Click the heading, with its caret, to close i
 
 A teammate's PR sits in the first section it matches:
 
-- **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. Cards without it open by themselves.
-- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you and open by themselves. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**.
+- **Review requested**: GitHub asks you or your team for a review. An **Auto review** tag marks PRs queued for automatic review. A click on a row shows its **Detail** pane.
+- **In review**: a PR Watch review pass or a review by you exists. **Asks you**, **Stopped**, and **Ready to approve** cards need you. Other tags are **Reviewing**, **Queued**, **Asked again**, **New commits**, **Changes asked**, **All handled** (every finding is handled), and **Nothing found**.
 - **Approved**, folded at first: your last own review on GitHub (`DISMISSED` ignored) is an approval.
 - **Draft**, folded at first: the PR is a draft on GitHub.
 - **Not reviewed**, folded at first: you moved the PR there with **Move to Not reviewed**, or no rule and no review ask takes it.
@@ -26,13 +26,13 @@ Each row has one state tag at most on the right of its title line. **Reviewing**
 
 ## The review's stages
 
-No PR row draws them. They show in **Reviewing now**, as one bar of nine parts under the step written large, with the
+No PR row draws them. They show in **Detail**, as one bar of nine parts under the step written large, with the
 steps listed: **Next check**, **Queue**, **Get code**, **Lock**, **Ticket**, **Code**, **Find**, **Comments** and
 **Verdict**. A row of your own PRs shows them while its review runs ([My PRs](../my-prs/README.md#a-card)). A part
 fills once its step is done, green; the running step is blue, the rest grey. The words of the stages below are on the
 card's line of facts, not under the bar.
 
-An opened card in **Review requested** or **In review** is calm: one surface, its tags and pills, its result line, and one row of links.
+In **Detail**, a PR in **Review requested** or **In review** shows one surface, its tags and pills, its result line, and one row of links.
 
 - The result line says how the last review ended: *"Approved · c75bcf5 · yesterday 11:17 · 3 min, 4 steps, 26 actions"*. Findings are amber, *"Nothing found"* and *"Approved"* green, and a stopped review is red, *"Stopped early"*.
 - A Comments-only PR says *"comments only"* here once with its rule on hover. With no review yet it reads *"Not reviewed yet · comments only"*.
@@ -52,21 +52,21 @@ An opened card in **Review requested** or **In review** is calm: one surface, it
 - Line 2, grey: the repo, the number (a click opens the PR on GitHub), the author, how long ago it last moved ("48
   min"), then the sentence that says why it is here ("James Okafor replied"), or "as of 14:01" when GitHub could not
   be read.
-- Under them, in the card's body: the review's state ("review: auto", "review: next in the background") and its facts
+- In **Detail**: the review's state ("review: auto", "review: next in the background") and its facts
   in plain words (below).
 
 ## Stages
 
 ![A teammate's PR you review: Stages, at Author's turn, with what is done, where it waits and what is left](cards-map.png)
 
-- **Stages** sits at the right end of a teammate's PR row, on its second line, in every band. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages).
+- **Stages** sits in **Detail**, beside **What it did**, for every teammate's PR. It opens **Stages**, the same popup as on [My PRs](../my-prs/README.md#stages).
 - The head says the repo, the number and the author. One line sums it up: *"3 done · now **Approved** since 11:37: the
   author merges · 1 to go"*.
 - **Done** has each state once, with its count and its latest time (*"Reviewing now · 5 rounds"*). Each round is a
   grey line under it: when, review or recheck, and how it ended (*"reviewed"*, *"stopped"*, *"hung"* or *"dropped"*). **Now** is amber while it waits and blue while a review runs.
   **To go** is the way to merged. Tap a row for its when, who and why.
 - The diagram draws the review pass as four boxes in a row: **Queued**, **Running**, **Paused** and **Ended**.
-- Now is always the card's band, with its owner and since when (*"Author's turn since yesterday 20:27 · the author"*). The history comes from the moves prw keeps; a PR
+- Now is always the card's band, with its owner and since when (*"Author's turn since yesterday 20:27 · the author"*). The history comes from the moves PR Watch keeps; a PR
   that PR Watch met late shows *"Kept from Oct 22"*.
 
 ## A merged PR
@@ -112,7 +112,7 @@ Off.
 
 ## Its facts
 
-Each fact is a few plain words under the row's sentence. One with ↗ opens what GitHub opens for it.
+Each fact is a few plain words in **Detail**. One with ↗ opens what GitHub opens for it.
 
 - **A failing check**, named as on GitHub (**test**, **PR Size Labeler**). Only failing checks GitHub requires are read and listed, all red: they block the
   merge, and the card says *"Author must fix: test red"*. A check that is not required is skipped. A click
@@ -135,7 +135,7 @@ Each fact is a few plain words under the row's sentence. One with ↗ opens what
 
 ## Its buttons
 
-A card's buttons are blue links on one line under its row, above its folds, with no box around them. Its main
+A PR's buttons are blue links on one line in **Detail**, with no box around them. Its main
 button comes first: **Review now**, **Queued**, **Go first**, **Approve** or **Stop**. **Export** and **End session** are
 on the session's row in the **Sessions** panel.
 
@@ -145,7 +145,7 @@ on the session's row in the **Sessions** panel.
 - **Go first**, on a card already queued while every worker of its queue is busy: sends it to the front of the
   [Review queue](../review-queue/README.md) and asks how: pause the review that started by itself and start this
   one, add a worker, or wait at the front (unless you kept an answer with Do this every time). With a worker free
-  there is none: the check (or, between two checks, the next 10 s tick) starts it at once.
+  there is none: the check or a button press starts it at once.
 - **Paused · goes on next**, on a card whose review you paused (or one paused for another): its session waits with
   its work, its lock stays on GitHub. **Go first** puts it first again (it asks how while every worker is busy);
   **Stop** ends it.
@@ -161,22 +161,18 @@ on the session's row in the **Sessions** panel.
   only the ones that hold.
 - **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session's screen in
   the window. It opens **View only**; press **Allow input** to type into it and answer its questions.
-- **Open terminal**, once that session has closed (on the Mac only): starts the PR's latest review session again,
-  with its memory, so you can ask it about what it reviewed. A new head always gets a new review. It closes by itself
-  as long after your last input as a review's window stays open. When it cannot be reopened, the card says why
-  ("Nothing to reopen: Claude Code no longer has its session").
 - **Export**, on the session's row in **Sessions**: saves the session's whole history as one Markdown file in
   `<state_dir>/exports/` and shows it in Finder.
 - **Stop**: ends the review pass now; its claim and lock come off.
 - **End session**, on the session's row in **Sessions**, once the review is done (its session stays open for your
   questions): ends that session early. Nothing changes on GitHub.
 
-The tooltip of a background review has `tmux -L pr-watch attach -t review-web-77`, which opens it in a terminal.
+The hover of a background review has `ticket-workflow attach <id>`, which opens it in a terminal.
 More: [Reviews → Background review sessions](../../reviews/README.md#background-review-sessions).
 
 ## In the new window
 
-**PR reviews** on the left bar of the app window, or **View › Show PR reviews**, opens the **PR reviews** view. The single app process reads PR reviews in-process with no `prw serve` when it comes on screen, every 10 seconds, and again after **Check now**.
+**PR reviews** on the left bar of the app window, or **View › Show PR reviews**, opens the **PR reviews** view. The single app process reads PR reviews in-process with no separate server when it comes on screen, every 10 seconds, and again after **Check now**.
 
 - The header shows how many PRs of others are open. **Refresh PR reviews**, the round arrow at the right, reads again.
 - The sections stand in the order above: **Review requested**, **In review**, **Approved**, **Draft**, **Not reviewed**, and **Merged today**. Empty sections are left out, except **Review requested**, which says *"Nothing needs you right now"*. Each section sorts newest first, and **In review** puts cards that need you first.

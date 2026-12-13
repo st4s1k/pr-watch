@@ -26,8 +26,8 @@ After its PR merges, the session finishes the delivery (**Finish in Jira**): the
 note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below. PR Watch itself
 takes a merged subtask's lines off the story's Waiting on and Not changed, with Finish in Jira on or off.
 
-A question only someone else can settle, such as the architect, goes to **Questions for others** at the top of My
-tickets ([The dashboard → My tickets](../../using/README.md)), asked in parts and copied from there. Their answer goes
+A question only someone else can settle, such as the architect, goes to **Questions** at the top of My
+tickets ([The dashboard → My tickets](../../using/README.md)). Each row has a chat button to discuss it, and notes have **Dismiss**. Their answer goes
 back with the link to where it was decided, and the session puts the decision, with that link, in its plan, the PR's
 description and the story's status comment. The story keeps each decision, and its PRs' private reviews read them.
 
@@ -110,13 +110,13 @@ Key `tickets.testing_statuses`, default `""`.
 
 How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. A session counts from its
 start until its PR. The tickets **Plan** starts next wait their turn: their line says *"Queued · 1st"*. Each
-session uses your Claude plan.
+session uses your Claude Code or Antigravity plan.
 
 Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.
 
 ### Remind after
 
-A state that waits for you reminds you once, after this many hours, on its card in the state map and in a
+A state that waits for you reminds you once, after this many hours, with `reminded HH:MM` on the ticket row and in a
 notification. They are a ticket's **Plan ready**, **Stopped**, **Not yours** and **Over**, a question's **Asks you**,
 a PR's **Waits for GitHub**, **Staged**, **Your call** and **Merge refused**, a finding's **Your call**, and a session
 that **Waits for approval**. A PR you moved to **Not reviewed** never reminds. A state you leave sooner never reminds. The notification follows your Notifications
@@ -128,7 +128,7 @@ Key `tickets.remind_hours`, default `4`. Rule: a whole number from 1 to 168.
 
 Each session PR Watch starts on a ticket or a PR loads one page for its step. The steps are plan and build, the
 private review, fix, the review of others' PRs, conflict and check. The page holds PR Watch's start and end of the
-step, then one main piece, then your appends. The main piece is PR Watch's own, unless you replaced it. Every repo's
+step, then one main piece, then your appends. The main piece is PR Watch's own; the window only adds appends. Every repo's
 appends come first, then the repo's own, and the later one wins where two differ. A review loads only its own step's
 pieces, never the build's. A piece that is gone stops that step's start. The ticket's row names it, with **Start** to try
 again. The pages are kept in `<state folder>/instructions/pages/`.
@@ -138,15 +138,15 @@ again. The pages are kept in `<state folder>/instructions/pages/`.
 A skill of yours, such as `ticket-workflow`, picked from the ones installed in `~/.claude/skills`. With one picked,
 each row of **My tickets** gets a **⋯** menu at its right end, with **Start in my session**. It opens your own Claude
 session on that ticket. Its first prompt is *"let's work on ABC-123"*, and you drive it. It starts with a page of
-its own. Its main piece is PR Watch's ticket steps, or yours for plan and build, then come your appends of that step. The skill
+its own. Its main piece is PR Watch's ticket steps, then come your appends of that step. The skill
 you picked comes as its last piece. PR Watch's own sessions' limits and step words are not on it.
 
 The session is yours, not PR Watch's: your settings and your permission rules, and no guard. It opens in your local
 folder of the repo PR Watch picks for the ticket. Set that folder behind the repo's **Details** link in Repos & rules. Its terminal
 opens on the page, and **Open terminal** in the same menu opens it again while it runs.
 
-PR Watch claims the ticket first, so its own session never starts there. The row then says *"You claimed it"*, and
-*"Your session is on it"* once Claude Code lists your session. The claim stays after your session ends: a ticket you
+PR Watch claims the ticket first, so its own session never starts there. The row then says *"Claimed by <name>"* and
+shows whether the session is working, idle or not running. The claim stays after your session ends: a ticket you
 began stays yours. The menu item does not show while a session is on the ticket already, yours or PR Watch's. It
 shows only on the Mac.
 

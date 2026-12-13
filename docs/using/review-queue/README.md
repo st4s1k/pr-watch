@@ -49,7 +49,7 @@ counts as its busy worker, and the queued row says which session it waits for.
 - A click on a row shows its PR in **Detail**.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".
-- Each pass works in a folder of its own (`jobs/<id>`), where it reads code with `prw read code`. A repo with
+- Each pass works in a folder of its own (`jobs/<id>`), where it reads code with `pr-watch read code`. A repo with
   its own local folder (Repos & rules) takes one pass at a time there; its other PRs wait, other repos go on.
 
 ## The automatic order
@@ -71,7 +71,7 @@ counts as its busy worker, and the queued row says which session it waits for.
 - A row that cannot start yet (it waits for its author) shows "–" in place of its number.
 - **Reset to automatic order**, under the queue, goes back.
 - In a terminal:
-  `prw queue-order <repo>#<pr> ...`; `prw queue-order --auto` returns to the automatic order.
+  `ticket-workflow queue-order <repo>#<pr> ...`; `ticket-workflow queue-order --auto` returns to the automatic order.
 
 ## In the new window
 

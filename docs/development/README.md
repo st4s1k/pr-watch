@@ -12,14 +12,14 @@ The program is Rust (`crates/`, one cargo workspace at the repo's root); run its
 ```bash
 cargo fmt --check
 ./dev/board-window/target/release/prw-dev run lints .   # clippy; every warning fails
-cargo nextest run                      # all tests; one test: cargo nextest run -p prw -E 'test(release_cut)'
+cargo nextest run                      # all tests; one test: cargo nextest run -p ticket-workflow -E 'test(release_cut)'
 cargo test --doc                       # doctests (nextest runs none)
 ```
 
-- **`prw` as a program**: the tests of `prw` (`crates/prw/tests/testsuite/`) are one test program. Each test starts
-  `prw` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
+- **The CLI programs**: the tests of `ticket-workflow` (`crates/ticket-workflow/tests/testsuite/`) are one test program. Each test starts
+  `ticket-workflow` in a sandbox (`crates/testkit`): a temp state folder with a `config.json`, a temp HOME, and a PATH that finds
   only the fakes.
-- **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`, `fake-installer`, `fake-docker`, `fake-git` and `fake-security`; `FakeGithub` and `FakeJira` are HTTP servers inside the test.
+- **The fakes** are small Rust programs, so they run on Mac, Windows and Linux: `fake-claude`, `fake-agy`, `fake-tmux`, `fake-launchctl`, `fake-installer`, `fake-docker`, `fake-tty` and `fake-security`; `FakeGithub` and `FakeJira` are HTTP servers inside the test.
 - **Nothing real**: a test never reaches GitHub, Jira, launchd or the Mac's screen (`code.rs` block `nothing_real`).
 - **The release cut**: `updates.rs` block `release_cut` runs `bin/release.sh` against a local bare remote with a stub `prw-dev`.
 - **Python stays gone**: `code.rs` block `python_gone` fails when a `.py` file outside `dev/`, a `skills/` folder, or a name of a
@@ -31,10 +31,10 @@ cargo test --doc                       # doctests (nextest runs none)
 The rules are in [`DECISIONS.md`](../../DECISIONS.md); [Architecture](architecture.md) is the map.
 
 - **`crates/adapters`** touches the outside world (files, git, GitHub's HTTPS API with your token and no `gh`, Claude, the state folder), and the database is in
-  `crates/store`; each feature is a crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/prw` turns words and flags into
+  `crates/store`; each feature is a crate in `crates/features/<name>` that uses only what its `Cargo.toml` names; `crates/pr-watch` and `crates/ticket-workflow` turn words and flags into
   calls; `crates/host` is the session host.
 - **The window** is drawn by `crates/window` on the shared toolkit `crates/ui`: the theme, the parts, the
-  tables and the UI kit pane that shows every part in each state. The single app process (`pr-watch-app`) reads `prw-backend` in-process with no `prw serve` and draws no page; there is no web page and no web UI kit any more.
+  tables and the UI kit pane that shows every part in each state. The single app process (`pr-watch-app`) reads `prw-backend` in-process with no separate server and draws no page; there is no web page and no web UI kit any more.
 - **The window's profile** ([window-profile.md](window-profile.md)) says how long each screen takes to draw a frame and where
   the time goes. A dev build (`--features dev`) opens puffin's frames with F12. A test holds each screen to its limit.
 
@@ -74,10 +74,10 @@ releases are in `changelog/<date>.md`.
 2. It checks that the upstream branch did not move meanwhile.
 3. It moves the `## Unreleased` section to `changelog/v1.2.0.md` as `## v1.2.0 · <date>`. It commits that as
    "Release v1.2.0", and tags that commit `v1.2.0`.
-4. It builds the desktop app and the developer edition from it, each as a DMG and a zip, and `prw`. Then it pushes the
+4. It builds the desktop app and the developer edition from it, each as a DMG and a zip, plus `pr-watch` and `ticket-workflow`. Then it pushes the
    commit and the tag. The build checks each DMG opens (`hdiutil verify`); a broken one stops it.
 5. It creates the GitHub release with `prw-dev run github-release` (using the Keychain token) and that section as its
-   notes, as a draft until the DMGs, the zips, `prw` and their `.sha256` are attached, then publishes it.
+   notes, as a draft until the DMGs, the zips, `pr-watch`, `ticket-workflow` and their `.sha256` are attached, then publishes it.
 6. It runs this copy's own step after a release, if `git config prwatch.afterRelease` names one (a command, run from
    the repo's top folder). A step that fails only warns.
 

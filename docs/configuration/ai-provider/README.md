@@ -68,7 +68,7 @@ have none, then never changes it. Off removes `prw-ticket-workflow`. More in
 
 In the **Advanced** fold. Your own rules on top of PR Watch's own rules for planning and building one of your
 tickets. Each row is an append of the plan and build step. A plain list: where it applies (**Every repo**, or one
-repo), its kind, what it is, **Edit** and **Remove**. Each change counts at once, so there is no **Save**. **Remove** asks
+repo), its kind, what it is, **Edit** and **Remove**. Adding or editing an instruction saves when you press **Save** in the editor. **Remove** asks
 first. It cannot be undone, and a text instruction's file is deleted.
 
 - **Add a file**: a path on your Mac, from `/` or `~/`, such as `~/Notes/coding-rules.md`. It is read again at each
@@ -77,8 +77,7 @@ first. It cannot be undone, and a text instruction's file is deleted.
   from its first message. What a step must leave behind stays PR Watch's: the plan and its stop, the push, the PR and
   Jira. So a skill that says "never push" still gets you a PR.
 - **Add text**: rules you write here. Each text is kept as a file of its own in `<state folder>/instructions/`, never
-  in `config.json`. A text says who reads it: every session that reads your instructions, or only the story's session
-  (the private reviews and fix sessions then leave it out).
+  in `config.json`. You pick where it applies and write the text.
 
 The order: every repo's come first, then the repo's own, each in the list's order. Where two differ, the later one
 wins, so a repo's own rules win. All three win over PR Watch's default where they differ: the branch's name, the
@@ -100,10 +99,10 @@ Each change is a line in `logs/settings.log`, shown in Activity.
 
 ### Permission rules
 
-In the **Advanced** fold. Only for Claude in auto mode (it acts without asking you). The rule names PR Watch's `prw`
-by its full path. A command that starts with that path runs without a question, so Claude can install PR Watch or
-change its switches for you. The PR Watch window and the reviews do not need it.
-**Add them for me** puts the rule in `permissions.allow` in `~/.claude/settings.json`, after a backup of the file in
-PR Watch's state folder. The rule's line is shown, so you can select and copy it. A second press adds nothing.
+In the **Advanced** fold. Only for Claude in auto mode (it acts without asking you). Two rules name PR Watch's `pr-watch`
+and `ticket-workflow` by their full paths. A command that starts with either path runs without a question, so Claude can install PR Watch or
+change its switches for you. The PR Watch window and the reviews do not need them.
+**Add them for me** puts both rules in `permissions.allow` in `~/.claude/settings.json`, after a backup of the file in
+PR Watch's state folder. The rules' lines are shown, so you can select and copy them. A second press adds nothing.
 
 Not in `config.json`: they go to Claude Code's own settings.

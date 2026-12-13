@@ -17,8 +17,9 @@ impl Prw {
     }
 
     pub fn path_in(home: &Path, tools: &Path) -> PathBuf {
+        let link = home.join(".local/bin/prw");
         if let Some(built) = Self::built(tools) {
-            return built;
+            return Self::prefer_built(built, &link);
         }
         let app = PathBuf::from(
             "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
@@ -26,7 +27,6 @@ impl Prw {
         if app.exists() {
             return app;
         }
-        let link = home.join(".local/bin/prw");
         if link.exists() {
             return link;
         }
@@ -41,6 +41,7 @@ impl Prw {
     }
 
     pub(crate) fn fallback_program() -> PathBuf {
+        let link = std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/bin/prw"));
         if let Some(built) = std::env::current_exe().ok().and_then(|exe| {
             exe.ancestors().find_map(|dir| {
                 ["bin/ticket-workflow", "bin/prw"]
@@ -49,7 +50,10 @@ impl Prw {
                     .find(|p| p.is_file())
             })
         }) {
-            return built;
+            return match link {
+                Some(ref link) => Self::prefer_built(built, link),
+                None => built,
+            };
         }
         let app = PathBuf::from(
             "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/ticket-workflow",
@@ -57,11 +61,8 @@ impl Prw {
         if app.is_file() {
             return app;
         }
-        if let Some(home) = std::env::var_os("HOME") {
-            let link = PathBuf::from(home).join(".local/bin/prw");
-            if link.is_file() {
-                return link;
-            }
+        if let Some(link) = link.filter(|p| p.is_file()) {
+            return link;
         }
         PathBuf::from(
             ["ticket-workflow", "prw"]
@@ -69,6 +70,18 @@ impl Prw {
                 .find(|cmd| Command::new(cmd).arg("--help").output().is_ok())
                 .unwrap_or("prw"),
         )
+    }
+
+    fn prefer_built(built: PathBuf, link: &Path) -> PathBuf {
+        if link.is_file() && Self::is_older(&built, link) {
+            return link.to_path_buf();
+        }
+        built
+    }
+
+    fn is_older(candidate: &Path, reference: &Path) -> bool {
+        let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        matches!((mtime(candidate), mtime(reference)), (Some(c), Some(r)) if c < r)
     }
 
     fn built(tools: &Path) -> Option<PathBuf> {

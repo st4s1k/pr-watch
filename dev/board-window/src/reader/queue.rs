@@ -548,13 +548,6 @@ pub fn read(
                 &lifts,
                 now,
             );
-            for r in listed
-                .rows
-                .iter_mut()
-                .filter(|r| in_check.is_some_and(|s| same_title(&r.title, &s.title)))
-            {
-                r.parts = None;
-            }
             for r in listed.rows.iter_mut().filter(|r| {
                 r.building
                     && in_check

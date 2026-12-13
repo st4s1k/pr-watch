@@ -518,7 +518,7 @@ pub(super) fn item_file(kept: &mut Kept, c: &Ctx, title: &str) -> ItemFile {
         let found = items::fields_in(kept, &queue, &sub)
             .rows
             .into_iter()
-            .find(|(i, _, _)| parts::same_item(title, &i.title));
+            .find(|(i, _, _)| super::queue::matches_in_flight(title, &i.title));
         if let Some((i, _, _)) = found {
             let raw = i.read_md(|rel| kept.read(&queue.join(rel)));
             let md = parts::split_parts(&raw);
@@ -658,48 +658,5 @@ fn building(kept: &mut Kept, c: &Ctx, u: &hang::Usual, b: &Building) -> Flight {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{mark_stage, Stage, StageName, StageState};
-
-    #[test]
-    fn mark_does_not_turn_waits_stage_running_while_earlier_stage_runs() {
-        let mut stages = vec![
-            Stage::new(StageName::Build, StageState::Done, "5", "min", "ready", 5.0),
-            Stage::new(StageName::Check, StageState::Running, "14", "min", "", 5.0),
-            Stage::waits(StageName::Push, "1 min", 1.0),
-        ];
-        mark_stage(
-            &mut stages,
-            Some((StageName::Push, 14.0, 1.0)),
-            "the watchdog gave up",
-        );
-        let running = stages
-            .iter()
-            .filter(|s| s.state == StageState::Running)
-            .count();
-        assert_eq!(running, 1);
-        assert_eq!(stages[2].state, StageState::Waits);
-        assert!(!stages[2].stuck);
-    }
-
-    #[test]
-    fn mark_sets_stuck_when_no_earlier_stage_is_running() {
-        let mut stages = vec![
-            Stage::new(StageName::Build, StageState::Done, "5", "min", "ready", 5.0),
-            Stage::new(StageName::Check, StageState::Done, "4", "min", "", 4.0),
-            Stage::waits(StageName::Push, "1 min", 1.0),
-        ];
-        mark_stage(
-            &mut stages,
-            Some((StageName::Push, 14.0, 1.0)),
-            "the watchdog gave up",
-        );
-        let running = stages
-            .iter()
-            .filter(|s| s.state == StageState::Running)
-            .count();
-        assert_eq!(running, 1);
-        assert_eq!(stages[2].state, StageState::Running);
-        assert!(stages[2].stuck);
-    }
-}
+#[path = "tests/flight.rs"]
+mod tests;

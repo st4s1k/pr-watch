@@ -81,6 +81,7 @@ fn a_start_line_has_start_right_after_its_stamp_and_lane_tag() {
         "2026-11-26 00:01 start: X",
         "2026-11-26 01:09 [bugs] start: X",
         "2026-11-26 01:09 [queue 2] start: X",
+        "2026-11-26 01:09 [bugs] start: X (from its parked build abc1234)",
     ] {
         assert!(is_start(line), "{line}");
         assert_eq!(start_item(line), "X");

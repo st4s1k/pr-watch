@@ -1012,7 +1012,7 @@ fn a_queued_item_in_parts_carries_its_count_and_list() {
 }
 
 #[test]
-fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
+fn an_item_in_its_check_is_not_a_queue_row_until_pushed() {
     let t = Tools::new("queued-parts-check");
     t.item(
         "app",
@@ -1024,8 +1024,10 @@ fn an_item_in_its_check_has_no_parts_in_its_queue_row() {
     r.building = None;
     r.ship = serde_json::from_value(json!({"commit": "abc1234", "title": "The oak table: legs, top, drawer and a lid", "check": "Running", "push": "Waits", "release": "Waits", "version": ""})).unwrap();
     let rows = lane(&t, "queue", &[("queue", Ok(r.clone()))], &no_prices()).rows;
-    let oak = rows.iter().find(|x| x.id == "oak").expect("its row stays");
-    assert_eq!(oak.parts, None, "in its check, In flight says its part");
+    assert!(
+        rows.iter().all(|x| x.id != "oak"),
+        "in its check, In flight shows it, not Queue"
+    );
     r.ship.as_mut().unwrap().push = prw_dev::reader::shipping::StageState::Done;
     let rows = lane(&t, "queue", &[("queue", Ok(r))], &no_prices()).rows;
     assert!(rows.iter().find(|x| x.id == "oak").unwrap().parts.is_some());

@@ -25,7 +25,16 @@ pub fn span(
     title: &str,
 ) -> Span {
     let ready = own_ready(kept, repo, lines, sha, at, title);
-    let began = ready.and_then(|r| last_index(lines, r, |l| is_start(l)));
+    let began = ready
+        .and_then(|r| last_index(lines, r, |l| is_start(l)))
+        .or_else(|| {
+            last_index(lines, at.saturating_add(1), |l| {
+                is_start(l)
+                    && ((!sha.is_empty() && l.contains(sha))
+                        || (!title.is_empty()
+                            && super::queue::matches_in_flight(title, &start_item(l))))
+            })
+        });
     Span {
         item: began.map(|i| start_item(&lines[i])),
         from: began.and_then(|i| stamp_at(&lines[i])),
@@ -55,3 +64,7 @@ fn own_ready(
     let subject = subject_of(kept, repo, commit, "git log of the built commit").unwrap_or_default();
     (super::shipping::title(&subject) == title).then_some(last)
 }
+
+#[cfg(test)]
+#[path = "tests/buildspan.rs"]
+mod tests;

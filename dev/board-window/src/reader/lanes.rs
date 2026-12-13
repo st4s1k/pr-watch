@@ -103,7 +103,11 @@ pub(crate) fn since_resume(
 
 pub fn start_item(line: &str) -> String {
     let item = line.split_once("start: ").map_or("", |(_, rest)| rest);
-    item.split(" (while").next().unwrap_or("").to_string()
+    let item = item.split(" (while").next().unwrap_or("");
+    item.split(" (from its parked build ")
+        .next()
+        .unwrap_or("")
+        .to_string()
 }
 
 fn numbered(words: &str) -> bool {

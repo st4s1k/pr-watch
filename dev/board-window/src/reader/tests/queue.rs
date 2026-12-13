@@ -74,23 +74,31 @@ fn a_row_whose_picture_is_missing_says_it_needs_one() {
 
 #[test]
 fn shipping_workers_are_excluded_from_queue_and_waiting_count() {
+    use super::super::runner::State;
     use super::super::shipping::Ship;
     let shipping = |title: &str| Runner {
+        running: true,
+        state: State::Shipping,
+        paused: None,
+        stopped: None,
+        bugs_wait: 0,
         building: None,
         ship: Some(Ship::begun(
             "abc1234".into(),
             title.into(),
             StageState::Running,
         )),
-        ..Runner::default()
+        mac_held: String::new(),
+        wait_for: String::new(),
+        release_suite: false,
     };
     let runners: Vec<(&'static str, Result<Runner, Error>)> = vec![
         (
             "bugs",
             Ok(shipping("First bug title (from its parked build def5678)")),
         ),
-        ("bugs-2", Ok(shipping("Second bug title shortened"))),
-        ("bugs-3", Ok(shipping("Third bug title full"))),
+        ("bugs2", Ok(shipping("Second bug title shortened"))),
+        ("bugs3", Ok(shipping("Third bug title full"))),
     ];
     let excluded = excluded_for_lane("bugs", &runners);
     let queued = [
@@ -102,6 +110,5 @@ fn shipping_workers_are_excluded_from_queue_and_waiting_count() {
         .iter()
         .filter(|item| !excluded.iter().any(|t| matches_in_flight(t, item)))
         .collect();
-    assert!(remaining.is_empty());
-    assert_eq!(remaining.len(), 0);
+    assert_eq!(remaining, Vec::<&&str>::new());
 }

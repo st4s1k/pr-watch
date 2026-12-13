@@ -111,9 +111,7 @@ impl FlightPart {
                         if let Some(name) = Self::item(ui, b, l, f, unit, session, f.priority) {
                             b.press_stage(l.key, name, f);
                         }
-                        if let Some(x) = building
-                            .filter(|x| crate::room::plain(&x.title) != crate::room::plain(&f.item))
-                        {
+                        if let Some(x) = building.filter(|x| Self::shows_building_row(x, &f.item)) {
                             Self::building_row(ui, l.key, x, x.priority);
                         }
                     }
@@ -505,6 +503,11 @@ impl FlightPart {
         }
     }
 
+    fn shows_building_row(building: &QueueRow, flight_item: &str) -> bool {
+        !crate::reader::queue::matches_in_flight(&building.title, flight_item)
+            && crate::room::plain(&building.title) != crate::room::plain(flight_item)
+    }
+
     fn progress(stages: &[Stage]) -> f32 {
         let weight = |s: &Stage| s.weight.max(1.0);
         let total: f64 = stages.iter().map(weight).sum();
@@ -519,3 +522,7 @@ impl FlightPart {
         (done / total.max(1.0)).to_f32().unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "tests/flight.rs"]
+mod tests;

@@ -2,7 +2,7 @@ use crate::cards::{part, Head};
 use crate::markdown::Markdown;
 use crate::read::Lane;
 use crate::reader::items::{Priority, Size};
-use crate::reader::parts::{head_of, same_item};
+use crate::reader::parts::head_of;
 use crate::reader::queue::QueueRow;
 use crate::Board;
 use eframe::egui::Ui;
@@ -21,10 +21,9 @@ pub struct FlightFacts;
 impl FlightFacts {
     pub fn queue_row<'a>(l: &'a Lane, item: &str) -> Option<&'a QueueRow> {
         let said = Self::head_said(item);
-        l.queue
-            .rows
-            .iter()
-            .find(|x| same_item(item, &x.title) || said == head_of(&x.title))
+        l.queue.rows.iter().find(|x| {
+            crate::reader::queue::matches_in_flight(item, &x.title) || said == head_of(&x.title)
+        })
     }
 
     fn head_said(item: &str) -> &str {

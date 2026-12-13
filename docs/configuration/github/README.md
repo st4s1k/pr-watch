@@ -15,7 +15,8 @@ One row appears per host found in your watched repos (`github.com` when no repo 
 - Signed out: red dot with **\<host\>: Not signed in**. A GitHub that refuses the token later turns the row back to
   this.
 - Each row has a **Token** field, **Save** and the link **Create a token ↗**. The link opens GitHub's new-token page
-  with `repo`, `read:org` and `workflow` ticked and your Mac's name as the note. Paste the token and press **Save**:
+  with all required scopes (`repo`, `read:org` and `workflow`) pre-ticked and your Mac's name as the note, so you only
+  pick an expiration and generate the token. Paste the token and press **Save**:
   PR Watch asks GitHub who the token is at once. A good token shows your login. A refused token shows one red line
   and saves nothing. A token that lacks a scope names it. The token sits in one Keychain item per host, never in a
   file.

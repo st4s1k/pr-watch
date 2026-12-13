@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Scope hint under the GitHub token link
+
+- **Added** Settings › GitHub and Welcome now show a muted hint under **Create a token**. It tells you that the link
+  pre-ticks the required scopes, so you only pick an expiration and generate the token.
+
 ### Each step of a ticket's flow loads one page: PR Watch's start and end, one main piece, then your appends
 
 - **Added** Every session PR Watch starts gets one page for its step in its system prompt. The steps are plan and

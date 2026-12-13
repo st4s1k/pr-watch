@@ -630,3 +630,31 @@ fn the_welcome_token_row_saves_the_pasted_token_for_its_host() {
         vec![("ghe.acme.test".to_string(), "ghp_pasted".to_string())]
     );
 }
+
+#[test]
+fn the_welcome_token_row_shows_scope_hint_only_with_a_token_page() {
+    let hint =
+        "The link pre-ticks the scopes PR Watch needs; pick an expiration and generate the token.";
+
+    let with_page = r#"{"rows": [
+        {"key": "login", "title": "GitHub: not signed in", "say": "Paste a token so PR Watch can read your PRs.",
+         "button": "", "link": "", "after": "",
+         "token": "ghe.acme.test", "tokenPage": "https://ghe.acme.test/settings/tokens/new"}
+    ]}"#;
+    let (h_shown, _) = harness(
+        "welcome-token-hint-shown.json",
+        vec![Ok(welcome(with_page))],
+    );
+    h_shown.get_by_label(hint);
+
+    let without_page = r#"{"rows": [
+        {"key": "login", "title": "GitHub: not signed in", "say": "Paste a token so PR Watch can read your PRs.",
+         "button": "", "link": "", "after": "",
+         "token": "ghe.acme.test", "tokenPage": ""}
+    ]}"#;
+    let (h_hidden, _) = harness(
+        "welcome-token-hint-hidden.json",
+        vec![Ok(welcome(without_page))],
+    );
+    assert!(h_hidden.query_by_label(hint).is_none());
+}

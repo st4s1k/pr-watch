@@ -767,6 +767,24 @@ fn github_tab_shows_two_hosts_without_host_or_login_fields() {
 }
 
 #[test]
+fn github_token_row_shows_scope_hint_only_with_a_token_page() {
+    let hint =
+        "The link pre-ticks the scopes PR Watch needs; pick an expiration and generate the token.";
+
+    let mut with_page = harness("token-hint-shown.json", Fake::new(signed_out()));
+    with_page.get_by_label("Settings").click();
+    with_page.run_steps(4);
+    with_page.get_by_label(hint);
+
+    let mut acc = signed_out();
+    acc.github.hosts[0].token_page.clear();
+    let mut without_page = harness("token-hint-hidden.json", Fake::new(acc));
+    without_page.get_by_label("Settings").click();
+    without_page.run_steps(4);
+    assert!(without_page.query_by_label(hint).is_none());
+}
+
+#[test]
 fn saving_a_github_token_sends_the_host_and_the_token_and_clears_the_field() {
     let prw = Fake::new(signed_out());
     let saves = Arc::clone(&prw.github_saves);

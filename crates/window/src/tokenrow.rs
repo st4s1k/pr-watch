@@ -109,6 +109,15 @@ impl TokenRow<'_> {
                 controls::web_link(ui, "Create a token ↗", self.page);
             }
         });
+        if !self.page.is_empty() {
+            ui.add_space(theme::ROW_GAP);
+            ui.label(
+                RichText::new(
+                    "The link pre-ticks the scopes PR Watch needs; pick an expiration and generate the token.",
+                )
+                .color(t.muted),
+            );
+        }
         if busy {
             ui.add_space(theme::ROW_GAP);
             Settings::busy(ui, "Checking the token…");

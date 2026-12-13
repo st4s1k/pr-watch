@@ -1,3 +1,4 @@
+use super::autoscale::{AutoScale, RealAutoScale};
 use super::clock::Clock;
 use super::daily::Daily;
 use super::flowlook::FlowLook;
@@ -13,6 +14,7 @@ use super::state::WatchState;
 use super::trouble::Trouble;
 use super::world::Real;
 use crate::loops::cmd::{LoopCmd, UntilStop};
+use std::cell::Cell;
 use std::fmt::Write as _;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::Path;
@@ -27,6 +29,7 @@ pub struct Watch<'a> {
     sessions: &'a dyn Sessions,
     releases: &'a dyn Releases,
     health: &'a dyn Health,
+    high_load_ticks: Cell<u32>,
 }
 
 impl<'a> Watch<'a> {
@@ -43,6 +46,7 @@ impl<'a> Watch<'a> {
             sessions,
             releases,
             health,
+            high_load_ticks: Cell::new(0),
         }
     }
 
@@ -97,6 +101,10 @@ impl<'a> Watch<'a> {
             });
             self.guarded("dev chat handover", || {
                 Handover::look(self.state, self.sessions);
+            });
+            self.guarded("auto-scale workers", || {
+                let scale = RealAutoScale::at(Path::new(&self.state.tools()), self.sessions);
+                AutoScale::tick(&scale, &self.high_load_ticks);
             });
             self.guarded("orphan net", || self.health.orphan_net());
             self.guarded("target net", || self.health.target_net());

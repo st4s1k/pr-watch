@@ -1,0 +1,372 @@
+use crate::common::{click, running, saved, settle, wait_for, Tools, WIDE};
+use eframe::egui::accesskit::Role;
+use egui_kittest::kittest::{By, Queryable};
+use prw_dev::cmds::setsetting::SetSetting;
+use prw_dev::reader::settings;
+use prw_dev::reader::Kept;
+use prw_dev::watchdog::autoscale::{
+    AutoScale, DownReason, LaneInfo, LaneSnapshot, ScaleAction, ScaleWorld, Snapshot,
+    PRIORITY_LANES,
+};
+use prw_dev::Recorder;
+use serde_json::json;
+use std::cell::{Cell, RefCell};
+
+fn lane_info(id: &str) -> LaneInfo {
+    PRIORITY_LANES.iter().copied().find(|l| l.id == id).unwrap()
+}
+
+fn idle_lane(id: &str) -> LaneSnapshot {
+    LaneSnapshot {
+        info: lane_info(id),
+        running: true,
+        paused: false,
+        workers: 1,
+        buildable_waiting: 0,
+        in_flight: 0,
+    }
+}
+
+fn base_snapshot(lanes: Vec<LaneSnapshot>) -> Snapshot {
+    Snapshot {
+        enabled: true,
+        lanes,
+        load_1m: 2.0,
+        cores: 8,
+        free_disk_gb: 50.0,
+        release_busy: false,
+        source_gated: false,
+    }
+}
+
+#[test]
+fn set_setting_auto_scale_workers_and_settings_read() {
+    let t = Tools::new("autoscale-set");
+    let home = t.path().join("home");
+    let read = || {
+        settings::read(
+            &mut Kept::default(),
+            &t.path().join("state"),
+            &t.path().join("sessions"),
+            &home,
+        )
+    };
+    assert!(!read().auto_scale_workers);
+
+    SetSetting::run(t.path(), &["autoScaleWorkers".into(), "true".into()], false).unwrap();
+    assert!(read().auto_scale_workers);
+
+    SetSetting::run(
+        t.path(),
+        &["autoScaleWorkers".into(), "false".into()],
+        false,
+    )
+    .unwrap();
+    assert!(!read().auto_scale_workers);
+
+    assert!(SetSetting::run(
+        t.path(),
+        &["autoScaleWorkers".into(), "maybe".into()],
+        false
+    )
+    .is_err());
+}
+
+#[test]
+fn scale_up_borrows_from_idle_lanes_up_to_cap_of_four() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.buildable_waiting = 5;
+    tools.in_flight = 1;
+
+    for expected in [2, 3, 4] {
+        let decision = AutoScale::decide(&base_snapshot(lanes.clone()), 0);
+        assert_eq!(
+            decision.actions,
+            vec![ScaleAction::Up {
+                lane: lane_info("tools"),
+                workers: expected,
+            }]
+        );
+        lanes
+            .iter_mut()
+            .find(|l| l.info.id == "tools")
+            .unwrap()
+            .workers = expected;
+    }
+
+    let capped = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(capped.actions, []);
+}
+
+#[test]
+fn scale_up_stops_at_buildable_waiting_count() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.buildable_waiting = 2;
+    tools.workers = 1;
+
+    let first = AutoScale::decide(&base_snapshot(lanes.clone()), 0);
+    assert_eq!(
+        first.actions,
+        vec![ScaleAction::Up {
+            lane: lane_info("tools"),
+            workers: 2,
+        }]
+    );
+
+    lanes
+        .iter_mut()
+        .find(|l| l.info.id == "tools")
+        .unwrap()
+        .workers = 2;
+    let second = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(second.actions, []);
+}
+
+#[test]
+fn four_worker_cap_across_multiple_active_lanes() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    for (id, workers, waiting, in_flight) in
+        [("bugs", 1, 1, 1), ("app", 1, 1, 1), ("tools", 2, 4, 2)]
+    {
+        let l = lanes.iter_mut().find(|l| l.info.id == id).unwrap();
+        l.workers = workers;
+        l.buildable_waiting = waiting;
+        l.in_flight = in_flight;
+    }
+    let decision = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(decision.actions, []);
+}
+
+#[test]
+fn load_disk_release_and_gate_guards_block_scale_up() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    lanes
+        .iter_mut()
+        .find(|l| l.info.id == "tools")
+        .unwrap()
+        .buildable_waiting = 4;
+
+    let mut high_load = base_snapshot(lanes.clone());
+    high_load.load_1m = 8.0;
+    assert_eq!(AutoScale::decide(&high_load, 0).actions, []);
+
+    let mut low_disk = base_snapshot(lanes.clone());
+    low_disk.free_disk_gb = 14.9;
+    assert_eq!(AutoScale::decide(&low_disk, 0).actions, []);
+
+    let mut release = base_snapshot(lanes.clone());
+    release.release_busy = true;
+    assert_eq!(AutoScale::decide(&release, 0).actions, []);
+
+    let mut gated = base_snapshot(lanes.clone());
+    gated.source_gated = true;
+    assert_eq!(AutoScale::decide(&gated, 0).actions, []);
+
+    let mut disabled = base_snapshot(lanes);
+    disabled.enabled = false;
+    assert_eq!(AutoScale::decide(&disabled, 0).actions, []);
+}
+
+#[test]
+fn scale_down_when_queue_drops_below_workers() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 3;
+    tools.buildable_waiting = 2;
+
+    let decision = AutoScale::decide(&base_snapshot(lanes.clone()), 0);
+    assert_eq!(
+        decision.actions,
+        vec![ScaleAction::Down {
+            lane: lane_info("tools"),
+            workers: 2,
+            reason: DownReason::QueueDropped,
+        }]
+    );
+
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 1;
+    tools.buildable_waiting = 0;
+    assert_eq!(AutoScale::decide(&base_snapshot(lanes), 0).actions, []);
+}
+
+#[test]
+fn scale_down_when_higher_priority_lane_wakes_under_cap() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 4;
+    tools.buildable_waiting = 4;
+    tools.in_flight = 4;
+    let bugs = lanes.iter_mut().find(|l| l.info.id == "bugs").unwrap();
+    bugs.workers = 1;
+    bugs.buildable_waiting = 1;
+
+    let decision = AutoScale::decide(&base_snapshot(lanes), 0);
+    assert_eq!(
+        decision.actions,
+        vec![ScaleAction::Down {
+            lane: lane_info("tools"),
+            workers: 3,
+            reason: DownReason::HigherPriorityNeedsSlot,
+        }]
+    );
+}
+
+#[test]
+fn scale_down_high_load_hysteresis_requires_two_consecutive_ticks() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 3;
+    tools.buildable_waiting = 4;
+    tools.in_flight = 3;
+
+    let mut hot = base_snapshot(lanes.clone());
+    hot.load_1m = 12.1;
+
+    let tick1 = AutoScale::decide(&hot, 0);
+    assert_eq!(tick1.actions, []);
+    assert_eq!(tick1.high_load_ticks, 1);
+
+    let cool = base_snapshot(lanes);
+    let reset = AutoScale::decide(&cool, tick1.high_load_ticks);
+    assert_eq!(reset.high_load_ticks, 0);
+
+    let tick2_a = AutoScale::decide(&hot, 0);
+    assert_eq!(tick2_a.high_load_ticks, 1);
+    let tick2_b = AutoScale::decide(&hot, tick2_a.high_load_ticks);
+    assert_eq!(
+        tick2_b.actions,
+        vec![ScaleAction::Down {
+            lane: lane_info("tools"),
+            workers: 2,
+            reason: DownReason::HighLoad,
+        }]
+    );
+    assert_eq!(tick2_b.high_load_ticks, 0);
+}
+
+struct FakeScaleWorld {
+    snap: Snapshot,
+    set_calls: RefCell<Vec<(&'static str, u32)>>,
+    started: RefCell<Vec<&'static str>>,
+    said: RefCell<Vec<String>>,
+}
+
+impl ScaleWorld for FakeScaleWorld {
+    fn enabled(&self) -> bool {
+        self.snap.enabled
+    }
+
+    fn snapshot(&self) -> Option<Snapshot> {
+        Some(self.snap.clone())
+    }
+
+    fn set_workers(&self, lane: LaneInfo, workers: u32) -> bool {
+        self.set_calls.borrow_mut().push((lane.id, workers));
+        true
+    }
+
+    fn start_lane(&self, lane: LaneInfo) {
+        self.started.borrow_mut().push(lane.state);
+    }
+
+    fn say(&self, line: &str) {
+        self.said.borrow_mut().push(line.to_string());
+    }
+}
+
+#[test]
+fn tick_starts_lane_on_scale_up_and_only_sets_workers_on_scale_down() {
+    let mut lanes: Vec<LaneSnapshot> = PRIORITY_LANES.iter().map(|l| idle_lane(l.id)).collect();
+    lanes
+        .iter_mut()
+        .find(|l| l.info.id == "tools")
+        .unwrap()
+        .buildable_waiting = 3;
+    let world = FakeScaleWorld {
+        snap: base_snapshot(lanes.clone()),
+        set_calls: RefCell::new(vec![]),
+        started: RefCell::new(vec![]),
+        said: RefCell::new(vec![]),
+    };
+    let ticks = Cell::new(0);
+    AutoScale::tick(&world, &ticks);
+    assert_eq!(*world.set_calls.borrow(), vec![("tools", 2)]);
+    assert_eq!(*world.started.borrow(), vec!["tools"]);
+
+    let tools = lanes.iter_mut().find(|l| l.info.id == "tools").unwrap();
+    tools.workers = 3;
+    tools.buildable_waiting = 1;
+    let down_world = FakeScaleWorld {
+        snap: base_snapshot(lanes),
+        set_calls: RefCell::new(vec![]),
+        started: RefCell::new(vec![]),
+        said: RefCell::new(vec![]),
+    };
+    AutoScale::tick(&down_world, &ticks);
+    assert_eq!(*down_world.set_calls.borrow(), vec![("tools", 2)]);
+    assert_eq!(*down_world.started.borrow(), Vec::<&str>::new());
+}
+
+#[test]
+fn runners_header_toggle_flips_auto_scale_setting() {
+    let rec = Recorder::new();
+    let r = saved();
+    let mut h = running(r, &rec, WIDE);
+    settle(&mut h);
+    h.get(By::new().label("Auto-scale workers").role(Role::Switch))
+        .click();
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-setting autoScaleWorkers true"]);
+
+    h.get(By::new().label("Auto-scale workers").role(Role::Switch))
+        .click();
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-setting autoScaleWorkers true",
+            "set-setting autoScaleWorkers false",
+        ]
+    );
+}
+
+#[test]
+fn manual_worker_plus_and_minus_disable_auto_scale() {
+    let board_with = |rec: &Recorder| {
+        let mut r = saved();
+        r["settings"]["auto_scale_workers"] = json!(true);
+        r["settings"]["lanes"]["bugs"]["workers"] = json!(2);
+        r["runners"]["bugs"]["Ok"]["running"] = json!(true);
+        let mut h = running(r, rec, WIDE);
+        settle(&mut h);
+        h
+    };
+
+    let rec = Recorder::new();
+    let mut h = board_with(&rec);
+    click(&mut h, "Add a worker", 1);
+    wait_for(&mut h, &rec, 3);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-setting bugs workers 3",
+            "set-setting autoScaleWorkers false",
+            "start-bugs",
+        ]
+    );
+
+    let rec = Recorder::new();
+    let mut h = board_with(&rec);
+    click(&mut h, "Remove a worker", 1);
+    wait_for(&mut h, &rec, 2);
+    assert_eq!(
+        rec.calls(),
+        [
+            "set-setting bugs workers 1",
+            "set-setting autoScaleWorkers false",
+        ]
+    );
+}

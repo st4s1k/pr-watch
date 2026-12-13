@@ -1,3 +1,4 @@
+pub mod autoscale;
 pub mod clock;
 pub mod cure;
 pub mod daily;

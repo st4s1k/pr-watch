@@ -48,6 +48,7 @@ impl Tips {
         ("Pause job", "", ""),
         ("Resume job", "", ""),
         ("Start job", "", ""),
+        ("Auto-scale workers", "", "On: idle lanes lend worker slots (up to 4 total on this Mac) to lanes with waiting items while load, disk and pacing allow. Changing a lane's workers by hand turns it off."),
         ("Add a worker", "", "Writes one more worker for this lane and starts it when the lane runs. It builds the next free item."),
         ("Park", "", ""),
         ("Unpark", "", ""),

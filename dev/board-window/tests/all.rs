@@ -12,6 +12,7 @@ mod watchkit;
 mod agentspan;
 mod agy;
 mod agylog;
+mod autoscale;
 mod batch;
 mod board;
 mod bugitems;

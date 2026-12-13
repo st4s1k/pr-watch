@@ -25,6 +25,7 @@ use serde_json::Value;
 
 pub const APP_FEATURES: &str = "App features";
 pub const APP_BUGS: &str = "App bugs";
+pub const AUTO_SCALE: &str = "Auto-scale workers";
 
 pub const RUNNERS: [(&str, &str); 5] = [
     ("", APP_FEATURES),
@@ -104,6 +105,16 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             pausewhy::Ask::new("Why pause all?", "Pause all", cmd(&["pause", "all"])),
         );
     }
+    let t = theme::tokens(ui.ctx());
+    let auto = crate::read::settings(&b.read).auto_scale_workers;
+    Controls::flip(ui, b, AUTO_SCALE, auto, |on| {
+        cmd(&[
+            "set-setting",
+            "autoScaleWorkers",
+            if on { "true" } else { "false" },
+        ])
+    });
+    ui.label(RichText::new(AUTO_SCALE).color(t.muted));
 }
 
 pub fn body(ui: &mut Ui, b: &mut Board) {

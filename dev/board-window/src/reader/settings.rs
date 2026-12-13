@@ -553,6 +553,8 @@ pub struct Settings {
     #[serde(default = "on")]
     pub auto_update: bool,
     #[serde(default)]
+    pub auto_scale_workers: bool,
+    #[serde(default)]
     pub rests: BTreeMap<String, Rest>,
     pub used_up: Result<Option<i64>, String>,
     pub antigravity_off_at: Result<Option<i64>, String>,
@@ -591,6 +593,7 @@ impl Default for Settings {
             on: Masters::default(),
             on_unread: None,
             auto_update: true,
+            auto_scale_workers: false,
             rests: BTreeMap::new(),
             used_up: Ok(None),
             antigravity_off_at: Ok(None),
@@ -1148,16 +1151,21 @@ pub fn read(kept: &mut Kept, state: &Path, sessions: &Path, home: &Path) -> Sett
         ),
     );
     let models_read = kept.read(&state.join(agy::FILE));
+    let sessions_file = kept.json(&state.join("sessions.json"));
     Settings {
         lanes,
         jobs,
         by_size,
         on,
         on_unread,
-        auto_update: kept
-            .json(&state.join("sessions.json"))
+        auto_update: sessions_file
+            .as_ref()
             .and_then(|j| j.get("autoUpdate")?.as_bool())
             .unwrap_or(true),
+        auto_scale_workers: sessions_file
+            .as_ref()
+            .and_then(|j| j.get("autoScaleWorkers")?.as_bool())
+            .unwrap_or(false),
         rests: rests(kept, state),
         used_up: used_up(kept, state).map_err(|why| why.to_string()),
         antigravity_off_at: off_at(kept, state).map_err(|why| why.to_string()),

@@ -168,19 +168,28 @@ impl LaneCmd {
     }
 
     pub fn worker_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {
-        let t = theme::tokens(ui.ctx());
+        let tokens = theme::tokens(ui.ctx());
         let own = if l.key == "queue" { "" } else { l.key };
-        let n = crate::read::settings(&b.read)
-            .lanes
-            .get(own)
-            .map_or(1, |s| s.workers);
+        let settings = crate::read::settings(&b.read);
+        let count = settings.lanes.get(own).map_or(1, |s| s.workers);
+        let auto_scale = b
+            .switches
+            .get(crate::runners::AUTO_SCALE)
+            .copied()
+            .unwrap_or(settings.auto_scale_workers);
         let runner = crate::settings::owner(own);
-        let set = |count: u32| cmd(&["set-setting", runner, "workers", &count.to_string()]);
-        let mut steps = set(n + 1);
+        let set = |workers: u32| {
+            let mut cmds = cmd(&["set-setting", runner, "workers", &workers.to_string()]);
+            if auto_scale {
+                cmds.extend(cmd(&["set-setting", "autoScaleWorkers", "false"]));
+            }
+            cmds
+        };
+        let mut steps = set(count + 1);
         if l.runner.as_ref().is_ok_and(|r| r.running) {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
-        Controls::action(
+        if Controls::action(
             ui,
             b,
             Icon::Plus,
@@ -188,9 +197,12 @@ impl LaneCmd {
             l.name,
             Kind::Plain,
             steps,
-        );
-        ui.label(RichText::new(n.to_string()).color(t.muted));
-        Controls::quiet_tip(
+        ) && auto_scale
+        {
+            b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
+        }
+        ui.label(RichText::new(count.to_string()).color(tokens.muted));
+        if Controls::quiet_tip(
             ui,
             b,
             &QuietTip {
@@ -199,12 +211,15 @@ impl LaneCmd {
                 owner: l.name,
                 tip: "Writes one worker less. The last worker ends after its item.",
             },
-            (n < 2).then_some("One worker is the least."),
-            set(n.saturating_sub(1).max(1)),
-        );
-        ui.label(RichText::new("Workers").color(t.muted));
+            (count < 2).then_some("One worker is the least."),
+            set(count.saturating_sub(1).max(1)),
+        ) && auto_scale
+        {
+            b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
+        }
+        ui.label(RichText::new("Workers").color(tokens.muted));
         if let Some(words) = LaneHead::short_workers(&b.read, l) {
-            ui.label(RichText::new(words).color(Tone::Amber.colour(t)));
+            ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));
         }
     }
 }

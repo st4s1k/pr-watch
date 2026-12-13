@@ -3,6 +3,7 @@ use super::cicheck::{CiCheck, CiRunStatus, CiWorld, WORKFLOW};
 use super::cloudcheck::CloudCheck;
 use super::release::ShipRelease;
 use super::short;
+use super::trainworld::TrainReal;
 use super::world::Real;
 use crate::cmds::devhome::DevHome;
 use crate::cmds::systemsrun::{self, Step, COPY};
@@ -226,5 +227,9 @@ impl CiWorld for RealCi<'_> {
 
     fn say(&self, line: &str) {
         ShipRelease::say(self.real, line);
+    }
+
+    fn train_in_flight(&self) -> bool {
+        TrainReal::led_by_other(self.real)
     }
 }

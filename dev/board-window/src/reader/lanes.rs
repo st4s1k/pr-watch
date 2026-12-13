@@ -273,7 +273,7 @@ pub struct NotApplied {
 }
 
 static NOT_APPLIED: LazyLock<&'static Regex> = LazyLock::new(|| {
-    lazy_regex::regex!(r"^(\[bugs\] |\[testfix\] |\[rust\] )?  (not queued: .+)$")
+    lazy_regex::regex!(r"^(\[[a-z]+(?: \d+)?\] )?  ((?:not queued|Linux CI unavailable): .+)$")
 });
 
 static CLOUD_BLOCKED: LazyLock<&'static Regex> =

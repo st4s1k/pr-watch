@@ -1,5 +1,10 @@
+use prw_dev::program::Program;
+use prw_dev::ship::cargo::{Checks, BOARD_CRATES};
 use prw_dev::ship::packages::{Packages, DEV_FILTER};
-use serde_json::json;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+use std::process::Command;
 
 fn metadata(guard: &str, dev: &[&str]) -> String {
     let mut packages = vec![
@@ -32,8 +37,92 @@ fn a_renamed_guard_and_new_dev_packages_are_found() {
         "nextest run --no-fail-fast -p ticket-workflow -E test(/^code::/)"
     );
     assert!(found
-        .app_filter()
+        .app_test(&[])
+        .join(" ")
         .contains("package(=ticket-workflow) & test(/^code::/)"));
+}
+
+fn touched(files: &[&str]) -> Vec<String> {
+    let files: Vec<String> = files.iter().map(ToString::to_string).collect();
+    Checks::of(&files).touched.to_vec()
+}
+
+#[test]
+fn app_tests_run_only_for_the_changed_crates_and_what_uses_them() {
+    let package = |name: &str, dir: &str| json!({"name": name, "manifest_path": format!("/r/{dir}/Cargo.toml"), "targets": [{"name": if name == "ticket-workflow" { "testsuite" } else { "all" }}], "features": {"dev": ["dep:prw-dev"]}});
+    let metadata = json!({"workspace_root": "/r", "packages": [
+        package("ticket-workflow", "crates/ticket-workflow"),
+        package("prw-ui", "crates/ui"),
+        package("prw-chat", "crates/features/chat"),
+    ]});
+    let found = Packages::of(&metadata.to_string()).unwrap();
+    let narrow = found.app_test(&touched(&[
+        "crates/ui/src/lib.rs",
+        "crates/features/chat/Cargo.toml",
+        "docs/a.md",
+    ]));
+    assert!(
+        narrow.contains(&"--no-tests=pass".to_string()),
+        "{narrow:?}"
+    );
+    assert!(
+        narrow
+            .last()
+            .unwrap()
+            .starts_with("(rdeps(=prw-ui) | rdeps(=prw-chat)) & not ("),
+        "{narrow:?}"
+    );
+    for wide in [
+        &["crates/ui/src/lib.rs", "Cargo.lock"][..],
+        &["crates/gone/src/lib.rs"][..],
+        &["rust/a.rs"][..],
+    ] {
+        let args = found.app_test(&touched(wide));
+        assert!(args.last().unwrap().starts_with("not ("), "{args:?}");
+    }
+}
+
+fn manifests(root: &Path, manifest: &str) -> Vec<Value> {
+    let out = Command::new(Program::cargo_of_env())
+        .args(["metadata", "--no-deps", "--format-version=1", "--offline"])
+        .args(["--manifest-path", manifest])
+        .current_dir(root)
+        .output()
+        .unwrap();
+    let json: Value = serde_json::from_slice(&out.stdout).unwrap();
+    json["packages"].as_array().unwrap().clone()
+}
+
+#[test]
+fn the_crates_that_make_the_devboard_tests_run_are_the_ones_it_depends_on() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap();
+    let known: BTreeMap<String, Value> = manifests(root, "Cargo.toml")
+        .into_iter()
+        .map(|p| {
+            let dir = Path::new(p["manifest_path"].as_str().unwrap())
+                .parent()
+                .unwrap();
+            (dir.display().to_string(), p)
+        })
+        .collect();
+    let mut next = manifests(root, "dev/board-window/Cargo.toml");
+    let mut found = BTreeSet::new();
+    while let Some(package) = next.pop() {
+        for dep in package["dependencies"].as_array().unwrap() {
+            let Some(dir) = dep["path"].as_str().filter(|_| dep["kind"].is_null()) else {
+                continue;
+            };
+            let inside = Path::new(dir).strip_prefix(root).unwrap();
+            if found.insert(inside.display().to_string()) {
+                next.push(known[dir].clone());
+            }
+        }
+    }
+    let listed: BTreeSet<String> = BOARD_CRATES.iter().map(ToString::to_string).collect();
+    assert_eq!(listed, found);
 }
 
 #[test]

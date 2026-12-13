@@ -74,6 +74,7 @@ pub mod partsheet;
 mod partslist;
 mod paths;
 mod pause;
+mod pausespan;
 pub mod pausewhy;
 pub mod pictures;
 mod pin;

@@ -1,5 +1,6 @@
 use super::cargo::{Cargo, Checks, Run, CRATES};
-use super::cicheck::CiOutcome;
+use super::cicheck::{CiOutcome, CiWorld};
+use super::ciworld::RealCi;
 use super::clash::Clash;
 use super::clock::Clock;
 use super::flight::Flight;
@@ -63,6 +64,7 @@ impl SavedChecks {
             guard: self.guard,
             devboard: self.devboard,
             crates,
+            touched: Box::default(),
         }
     }
 }
@@ -80,7 +82,10 @@ enum SavedResult {
     },
     Conflict {
         why: String,
+        #[serde(default)]
+        tip: Option<String>,
     },
+    NoCi,
     Stopping,
 }
 
@@ -99,7 +104,11 @@ impl SavedResult {
                 log: log.clone(),
                 checks: SavedChecks::from_checks(checks),
             },
-            TrainResult::Conflict { why } => Self::Conflict { why: why.clone() },
+            TrainResult::Conflict { why, tip } => Self::Conflict {
+                why: why.clone(),
+                tip: tip.clone(),
+            },
+            TrainResult::NoCi => Self::NoCi,
             TrainResult::Stopping => Self::Stopping,
         }
     }
@@ -118,7 +127,8 @@ impl SavedResult {
                 log,
                 checks: checks.into_checks(),
             },
-            Self::Conflict { why } => TrainResult::Conflict { why },
+            Self::Conflict { why, tip } => TrainResult::Conflict { why, tip },
+            Self::NoCi => TrainResult::NoCi,
             Self::Stopping => TrainResult::Stopping,
         }
     }
@@ -357,6 +367,20 @@ impl<'a> TrainReal<'a> {
         }
     }
 
+    pub(super) fn led_by_other(real: &Real) -> bool {
+        let lock = DevHome::of(&real.q.tools).join("state").join(TRAIN_LOCK);
+        fs::read_to_string(lock.join("pid"))
+            .is_ok_and(|pid| pid.trim() != std::process::id().to_string())
+            && !Self::lock_dead(&lock)
+    }
+
+    fn record_checked(&self, sha: &str) {
+        let ci = RealCi::from(self.real, sha);
+        if let Some(tree) = ci.tree_of(sha) {
+            ci.record_checked(sha, &tree);
+        }
+    }
+
     fn lock_dead(lock: &Path) -> bool {
         let Ok(pid) = fs::read_to_string(lock.join("pid")) else {
             return false;
@@ -547,18 +571,16 @@ impl TrainWorld for TrainReal<'_> {
                 && tip != &last.car.sha
                 && self.real.cloud_checked(&last.car.sha)
                 && self.check_moved(&last.car.sha, tip));
+        let mut ran_here = false;
         if !checks.is_empty() && !already_checked {
             let handled = if Cargo::cloud_covers(&checks) {
                 match self.real.ci_check(tip) {
                     CiOutcome::Green { .. } => Ok(()),
                     CiOutcome::Red { bad, log } => Err((bad, log)),
-                    CiOutcome::Unavailable(_) => match self.run_local_cargo(tip, &checks) {
-                        Some((bad, _)) if bad.is_empty() => Ok(()),
-                        Some((bad, log)) => Err((bad, log)),
-                        None => return TrainCheck::Stopping,
-                    },
+                    CiOutcome::Unavailable(_) => return TrainCheck::NoCi,
                 }
             } else {
+                ran_here = true;
                 match self.run_local_cargo(tip, &checks) {
                     Some((bad, _)) if bad.is_empty() => Ok(()),
                     Some((bad, log)) => Err((bad, log)),
@@ -573,6 +595,9 @@ impl TrainWorld for TrainReal<'_> {
             if let Err((bad, log)) = self.run_tools_checks(tip) {
                 return TrainCheck::Red { bad, log, checks };
             }
+        }
+        if ran_here {
+            self.record_checked(tip);
         }
         TrainCheck::Green
     }

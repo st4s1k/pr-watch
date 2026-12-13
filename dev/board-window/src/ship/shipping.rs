@@ -22,6 +22,7 @@ use super::world::Real;
 use super::wrong::Wrong;
 use super::{short, Replayed, ShipJoins, ShipWorld, MAIN};
 use crate::loops::prompts::On;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::Path;
 use tracing::field::Empty;
@@ -36,6 +37,7 @@ pub struct Shipping<'a> {
     queue: &'a dyn ShipQueue,
     release: &'a dyn ShipRelease,
     joins: &'a dyn ShipJoins,
+    no_ci: Cell<bool>,
 }
 
 impl<'a> Shipping<'a> {
@@ -54,6 +56,7 @@ impl<'a> Shipping<'a> {
             queue,
             release,
             joins,
+            no_ci: Cell::new(false),
         }
     }
 
@@ -155,7 +158,10 @@ impl<'a> Shipping<'a> {
             self.release.set_flight(folder, None);
             return Shipped::Parked;
         }
-        if skip || (!title.is_empty() && self.joins.joined(&title).is_some()) {
+        if skip
+            || (!title.is_empty() && self.joins.joined(&title).is_some())
+            || Checks::of(&self.w.changed(sha)).is_empty()
+        {
             return self.finish_ship_checked(lane, sha, &title, seen.as_deref(), skip, None);
         }
         MacWait::hold_while(self.clock, self.release, &mut Hold::default());
@@ -257,7 +263,12 @@ impl<'a> Shipping<'a> {
                 let wrong = Wrong::cargo_failing(&sha, &bad, &log, &checks);
                 self.finish_ship_checked(lane, &sha, &title, seen.as_deref(), false, Some(wrong))
             }
-            TrainResult::Conflict { .. } => {
+            TrainResult::Conflict { tip, .. } => {
+                let sha = tip.as_deref().unwrap_or(sha);
+                self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None)
+            }
+            TrainResult::NoCi => {
+                self.no_ci.set(true);
                 self.finish_ship_checked(lane, sha, &title, seen.as_deref(), false, None)
             }
         }
@@ -311,7 +322,12 @@ impl<'a> Shipping<'a> {
         } else {
             let checks = Checks::of(&self.w.changed(sha));
             if !checks.is_empty() && Cargo::cloud_covers(&checks) {
-                match self.git.ci_check(sha) {
+                let outcome = if self.no_ci.take() {
+                    CiOutcome::Unavailable(String::new())
+                } else {
+                    self.git.ci_check(sha)
+                };
+                match outcome {
                     CiOutcome::Green { .. } => {
                         self.release.say(&format!(
                             "  {} passed Linux CI: no cargo tests here",

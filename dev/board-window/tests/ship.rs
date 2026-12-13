@@ -2536,3 +2536,50 @@ fn ship_with_train_records_ship_tracing_span() {
     assert_eq!(span.fields["sha"], SHA);
     assert_eq!(span.fields["result"], "shipped");
 }
+
+#[test]
+fn a_commit_with_nothing_to_check_pushes_without_the_train() {
+    let mut w = changed(&[(".github/FUNDING.yml", "github: x\n")]);
+    let train = FakeShipTrain::shipping("pushed999");
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert!(train.joined.borrow().is_empty());
+    assert_eq!(w.steps_of("push"), ["push abc1234def"]);
+}
+
+#[test]
+fn a_car_sent_back_without_ci_checks_here_and_does_not_ask_ci_again() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    let train = FakeShipTrain {
+        result: prw_dev::ship::train::TrainResult::NoCi,
+        ..FakeShipTrain::shipping("")
+    };
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.ci_calls, Vec::<String>::new());
+    assert_eq!(w.steps_of("cargo"), ["cargo abc1234def"]);
+    assert_eq!(w.steps_of("push"), ["push abc1234def"]);
+}
+
+#[test]
+fn a_failed_train_push_reuses_the_check_of_its_tip() {
+    let mut w = changed(&[(RUST_FILE, "fn main() {}\n")]);
+    w.cloud_checked = vec!["tip5678".into()];
+    let train = FakeShipTrain {
+        result: prw_dev::ship::train::TrainResult::Conflict {
+            why: "train push failed".into(),
+            tip: Some("tip5678".into()),
+        },
+        ..FakeShipTrain::shipping("")
+    };
+    assert_eq!(
+        shipkit::ship_with_train(&mut w, &train, &lane(""), SHA, TITLE),
+        Shipped::Shipped
+    );
+    assert_eq!(w.steps_of("cargo"), Vec::<&str>::new());
+    assert_eq!(w.steps_of("push"), ["push tip5678"]);
+}

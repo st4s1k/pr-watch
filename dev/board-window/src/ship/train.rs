@@ -38,6 +38,7 @@ pub enum TrainCheck {
         log: String,
         checks: Checks,
     },
+    NoCi,
     Stopping,
 }
 
@@ -54,7 +55,9 @@ pub enum TrainResult {
     },
     Conflict {
         why: String,
+        tip: Option<String>,
     },
+    NoCi,
     Stopping,
 }
 
@@ -166,6 +169,7 @@ impl MergeTrain {
                 if recovered {
                     return Some(TrainResult::Conflict {
                         why: format!("train lost result for {}", short(&car.sha)),
+                        tip: None,
                     });
                 }
                 recovered = true;
@@ -206,16 +210,22 @@ impl MergeTrain {
                     Self::land_green(w, &stacked);
                     return;
                 }
+                TrainCheck::NoCi => {
+                    Self::write_all(w, &stacked, &TrainResult::NoCi);
+                    return;
+                }
                 TrainCheck::Stopping => {
                     Self::write_all(w, &stacked, &TrainResult::Stopping);
                     return;
                 }
                 TrainCheck::Red { bad, log, checks } => {
-                    let Some(hit) =
-                        Self::bisect(w, &stacked, &mut known_green, RedFail { bad, log, checks })
-                    else {
-                        Self::write_all(w, &stacked, &TrainResult::Stopping);
-                        return;
+                    let red = RedFail { bad, log, checks };
+                    let hit = match Self::bisect(w, &stacked, &mut known_green, red) {
+                        Ok(hit) => hit,
+                        Err(ended) => {
+                            Self::write_all(w, &stacked, &ended);
+                            return;
+                        }
                     };
                     let idx = hit.index;
                     let failed = stacked.remove(idx);
@@ -256,6 +266,7 @@ impl MergeTrain {
                     &car.id,
                     &TrainResult::Conflict {
                         why: format!("conflict stacking {}", short(&car.sha)),
+                        tip: None,
                     },
                 );
             }
@@ -268,9 +279,9 @@ impl MergeTrain {
         stacked: &[StackedCar],
         known_green: &mut usize,
         initial: RedFail,
-    ) -> Option<BisectHit> {
+    ) -> Result<BisectHit, TrainResult> {
         if stacked.len() == 1 {
-            return Some(BisectHit {
+            return Ok(BisectHit {
                 index: 0,
                 fail: initial,
             });
@@ -289,10 +300,11 @@ impl MergeTrain {
                     hi = mid;
                     last_red = RedFail { bad, log, checks };
                 }
-                TrainCheck::Stopping => return None,
+                TrainCheck::NoCi => return Err(TrainResult::NoCi),
+                TrainCheck::Stopping => return Err(TrainResult::Stopping),
             }
         }
-        Some(BisectHit {
+        Ok(BisectHit {
             index: lo,
             fail: last_red,
         })
@@ -308,6 +320,10 @@ impl MergeTrain {
                 stacked,
                 &TrainResult::Conflict {
                     why: "train push failed".to_string(),
+                    tip: match stacked {
+                        [only] => Some(only.tip.clone()),
+                        _ => None,
+                    },
                 },
             );
         }

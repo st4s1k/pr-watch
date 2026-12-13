@@ -85,7 +85,7 @@ fn step_breaches(day: &TraceDay<'_>) -> Vec<Measure> {
     for (step, mut vals) in day.samples(|line, self_ms| {
         (line.name != "stream").then(|| (TraceDay::step_of(line), self_ms))
     }) {
-        if step == "wait:gate" {
+        if step == "wait:gate" || step == "wait:paused" {
             continue;
         }
         if step.starts_with("wait:") {

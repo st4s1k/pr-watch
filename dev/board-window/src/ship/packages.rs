@@ -19,6 +19,7 @@ pub const DEV_FILTER: &str = concat!(
 pub struct Packages {
     pub guard: String,
     pub dev: Vec<String>,
+    pub crates: Vec<(String, String)>,
 }
 
 impl Default for Packages {
@@ -26,6 +27,7 @@ impl Default for Packages {
         Packages {
             guard: "ticket-workflow".to_string(),
             dev: vec!["prw-app".to_string(), "prw-window".to_string()],
+            crates: vec![],
         }
     }
 }
@@ -55,7 +57,16 @@ impl Packages {
         if dev.is_empty() {
             return None;
         }
-        Some(Packages { guard, dev })
+        let root = Path::new(json["workspace_root"].as_str().unwrap_or(""));
+        let crates = packages
+            .iter()
+            .filter_map(|p| {
+                let manifest = Path::new(p["manifest_path"].as_str()?);
+                let dir = manifest.parent()?.strip_prefix(root).ok()?;
+                Some((dir.to_str()?.to_string(), named(p)?))
+            })
+            .collect();
+        Some(Packages { guard, dev, crates })
     }
 
     pub fn read(folder: &Path) -> Packages {
@@ -118,10 +129,34 @@ impl Packages {
         .to_vec()
     }
 
-    pub fn app_filter(&self) -> String {
-        format!(
+    pub fn app_test(&self, touched: &[String]) -> Vec<String> {
+        let mut args: Vec<String> = ["nextest", "run", "--no-fail-fast"]
+            .map(String::from)
+            .to_vec();
+        let mut filter = format!(
             "not ((package(={}) & test(/^code::/)) | (package(=prw-ui) & binary(=all) & test(/^rules::/)))",
             self.guard
-        )
+        );
+        if let Some(reached) = self.reached(touched) {
+            args.push("--no-tests=pass".to_string());
+            filter = format!("({reached}) & {filter}");
+        }
+        args.extend(["-E".to_string(), filter]);
+        args
+    }
+
+    fn reached(&self, touched: &[String]) -> Option<String> {
+        let names: Option<Vec<String>> = touched
+            .iter()
+            .map(|dir| {
+                self.crates
+                    .iter()
+                    .find(|known| &known.0 == dir)
+                    .map(|known| format!("rdeps(={})", known.1))
+            })
+            .collect();
+        names
+            .filter(|names| !names.is_empty())
+            .map(|names| names.join(" | "))
     }
 }

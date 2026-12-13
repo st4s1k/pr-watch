@@ -96,6 +96,7 @@ impl Waits {
         } = *wait;
         let mut said = String::new();
         let mut h = Hold::default();
+        let mut pause = None;
         loop {
             if over() {
                 state.waiting("");
@@ -111,6 +112,7 @@ impl Waits {
             }
             let why = Self::why_not(clock, state, config, held);
             if why.is_empty() {
+                drop(pause.take());
                 if !said.is_empty() {
                     state.say("resumed: nothing paused, the health check is green");
                 }
@@ -136,6 +138,7 @@ impl Waits {
                     &why
                 });
             }
+            pause.get_or_insert_with(|| crate::pausespan::of(&why).entered());
             said = why;
             clock.sleep(LOOK);
         }

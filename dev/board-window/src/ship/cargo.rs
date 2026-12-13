@@ -24,16 +24,18 @@ const STOPPED: &str = "Cancelling due to signal";
 const LOST: &str = "[double-spawn] failed to exec";
 pub(crate) const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
-const BOARD_CRATES: [&str; 13] = [
+pub const BOARD_CRATES: [&str; 15] = [
     "crates/ui",
-    "crates/window",
     "crates/core",
     "crates/types",
     "crates/action",
     "crates/store",
     "crates/adapters",
     "crates/features/chat",
+    "crates/features/install",
     "crates/features/sessions",
+    "crates/features/settings",
+    "crates/features/updates",
     "crates/features/errors",
     "crates/features/guard",
     "crates/features/pr",
@@ -101,6 +103,7 @@ pub struct Checks {
     pub guard: bool,
     pub devboard: bool,
     pub crates: Vec<&'static str>,
+    pub touched: Box<[String]>,
 }
 
 impl Checks {
@@ -113,7 +116,30 @@ impl Checks {
                 .into_iter()
                 .filter(|dir| files.iter().any(|path| Checks::touches(dir, path)))
                 .collect(),
+            touched: Checks::touched(files),
         }
+    }
+
+    fn touched(files: &[String]) -> Box<[String]> {
+        let mut dirs = vec![];
+        for path in files.iter().filter(|path| Cargo::is_rust(path)) {
+            let Some(dir) = Checks::crate_dir(path) else {
+                return Box::default();
+            };
+            if !dirs.contains(&dir) {
+                dirs.push(dir);
+            }
+        }
+        dirs.into()
+    }
+
+    fn crate_dir(path: &str) -> Option<String> {
+        let mut parts = path.strip_prefix("crates/")?.split('/');
+        let mut dir = format!("crates/{}", parts.next()?);
+        if dir == "crates/features" {
+            dir = format!("{dir}/{}", parts.next()?);
+        }
+        parts.next().map(|_| dir)
     }
 
     fn devboard_uses(path: &str) -> bool {
@@ -169,6 +195,7 @@ fn cloud_checks() -> Checks {
         guard: true,
         devboard: true,
         crates: vec![BOARD_CRATE],
+        touched: Box::default(),
     }
 }
 
@@ -218,13 +245,7 @@ fn phases(checks: &Checks, tests: bool, packages: &Packages, doctests: bool) -> 
         quick.push(("guard test", RULES_ARGS.map(String::from).to_vec()));
     }
     if tests && checks.app {
-        slow.push(("test", {
-            let mut args: Vec<String> = ["nextest", "run", "--no-fail-fast", "-E"]
-                .map(String::from)
-                .to_vec();
-            args.push(packages.app_filter());
-            args
-        }));
+        slow.push(("test", packages.app_test(&checks.touched)));
         slow.push(("dev test", packages.dev_test()));
         if doctests {
             slow.push(owned(DOCTEST));

@@ -1,7 +1,8 @@
 use prw_dev::cmds::systemsrun::COPY;
 use prw_dev::ship::cargo::Cargo;
 use prw_dev::ship::cicheck::{
-    CiCheck, CiOutcome, CiRunStatus, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS, TRAIN_BRANCH,
+    CiCheck, CiOutcome, CiRunStatus, CiWorld, FIND_POLL_SECS, FIND_SECS, POLL_SECS, SHIP_BRANCH,
+    TRAIN_BRANCH,
 };
 use prw_dev::ship::ciworld::RealCi;
 use prw_dev::ship::world::Real;
@@ -18,6 +19,7 @@ struct FakeCi {
     runs: RefCell<Vec<Option<Vec<String>>>>,
     statuses: RefCell<Vec<CiRunStatus>>,
     stopped: bool,
+    in_flight: bool,
     now: Cell<u64>,
     pushed: RefCell<Vec<(String, String)>>,
     recorded: RefCell<Vec<(String, String)>>,
@@ -33,6 +35,7 @@ impl FakeCi {
             runs: RefCell::new(vec![]),
             statuses: RefCell::new(vec![]),
             stopped: false,
+            in_flight: false,
             now: Cell::new(1_000),
             pushed: RefCell::new(vec![]),
             recorded: RefCell::new(vec![]),
@@ -87,6 +90,33 @@ impl CiWorld for FakeCi {
     fn say(&self, line: &str) {
         self.said.borrow_mut().push(line.to_string());
     }
+    fn train_in_flight(&self) -> bool {
+        self.in_flight
+    }
+}
+
+#[test]
+fn an_unavailable_ci_is_an_errors_row_and_a_train_in_flight_keeps_its_branch() {
+    let w = FakeCi {
+        in_flight: true,
+        push_ok: false,
+        ..FakeCi::new(Some("tree1"))
+    };
+    *w.runs.borrow_mut() = vec![Some(vec![])];
+    assert!(matches!(
+        CiCheck::run(&w, "aaabbbccc"),
+        CiOutcome::Unavailable(_)
+    ));
+    assert_eq!(w.pushed.borrow()[0].1, SHIP_BRANCH);
+    let said = w.said.borrow().last().cloned().unwrap();
+    let now = jiff::Zoned::now();
+    let log = [format!(
+        "{} [refactor] {said}",
+        now.strftime("%Y-%m-%d %H:%M")
+    )];
+    let rows = prw_dev::reader::lanes::not_applied(&log, now.timestamp());
+    assert_eq!(rows.len(), 1, "{said}");
+    assert!(rows[0].text.starts_with("Linux CI unavailable: "), "{said}");
 }
 
 #[test]

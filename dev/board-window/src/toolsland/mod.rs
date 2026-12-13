@@ -273,7 +273,7 @@ impl ToolsLand<'_> {
                     wait / 60
                 ));
             }
-            self.clock.sleep(wait);
+            crate::pausespan::of("push").in_scope(|| self.clock.sleep(wait));
             tries += 1;
         };
         self.run.let_go_ship();
@@ -542,7 +542,9 @@ impl ToolsLand<'_> {
                             clash: false,
                         })
                     }
-                    Some(TrainResult::Conflict { .. }) | None => self.verify(branch, &log, &passed),
+                    Some(TrainResult::Conflict { .. } | TrainResult::NoCi) | None => {
+                        self.verify(branch, &log, &passed)
+                    }
                 }
             } else {
                 self.verify(branch, &log, &passed)

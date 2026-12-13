@@ -172,7 +172,7 @@ impl Push {
                 wait / 60
             ));
         }
-        clock.sleep(wait);
+        crate::pausespan::of("push").in_scope(|| clock.sleep(wait));
         git.fetch();
     }
 

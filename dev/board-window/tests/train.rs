@@ -52,6 +52,7 @@ struct FakeTrain {
     conflict_cars: BTreeSet<String>,
     drop_on_enqueue: Cell<bool>,
     drop_results: bool,
+    no_ci: bool,
     push_sha: String,
     main_head: String,
 }
@@ -74,6 +75,7 @@ impl FakeTrain {
             conflict_cars: BTreeSet::new(),
             drop_on_enqueue: Cell::new(false),
             drop_results: false,
+            no_ci: false,
             push_sha: "pushed999".to_string(),
             main_head: "main000".to_string(),
         }
@@ -127,7 +129,9 @@ impl TrainWorld for FakeTrain {
     fn check_tip(&self, stacked: &[StackedCar]) -> TrainCheck {
         let ids: Vec<String> = stacked.iter().map(|s| s.car.id.clone()).collect();
         self.checked_tips.borrow_mut().push(ids.clone());
-        if ids.iter().any(|id| self.failing_cars.contains(id)) {
+        if self.no_ci {
+            TrainCheck::NoCi
+        } else if ids.iter().any(|id| self.failing_cars.contains(id)) {
             TrainCheck::Red {
                 bad: vec!["clippy".to_string()],
                 log: "/t/train.log".to_string(),
@@ -144,7 +148,7 @@ impl TrainWorld for FakeTrain {
         self.pushed
             .borrow_mut()
             .push(stacked.iter().map(|s| s.car.id.clone()).collect());
-        Some(self.push_sha.clone())
+        (!self.push_sha.is_empty()).then(|| self.push_sha.clone())
     }
     fn mark_shipped(&self, stacked: &[StackedCar], sha: &str) {
         let mut s = self.shipped.borrow_mut();
@@ -341,6 +345,29 @@ fn conflicting_car_is_ejected_without_blocking_other_cars() {
             ("app".into(), "pushed999".into()),
             ("tools".into(), "pushed999".into()),
         ]
+    );
+}
+
+#[test]
+fn a_train_without_ci_sends_every_car_back_and_frees_the_lead() {
+    let mut w = FakeTrain::new(1_000);
+    w.no_ci = true;
+    w.enqueue(&car("c1", "", "app", "s1", 1_000));
+    let res = MergeTrain::join(&w, &car("c2", "bugs", "bugs", "s2", 1_001));
+    assert_eq!(res, TrainResult::NoCi);
+    assert_eq!(w.read_result("c1"), Some(TrainResult::NoCi));
+    assert!(w.pushed.borrow().is_empty());
+    assert!(!w.lead_taken.get());
+}
+
+#[test]
+fn a_failed_push_hands_a_lone_car_its_checked_tip() {
+    let mut w = FakeTrain::new(1_000);
+    w.push_sha = String::new();
+    let res = MergeTrain::join(&w, &car("c1", "", "app", "s1", 1_000));
+    assert!(
+        matches!(&res, TrainResult::Conflict { tip: Some(tip), .. } if tip == "main000+s1"),
+        "{res:?}"
     );
 }
 

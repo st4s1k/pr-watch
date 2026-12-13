@@ -74,10 +74,18 @@ login):
 - Off-Mac Linux CI checks (`board-window/src/ship/cicheck.rs`, `.github/workflows/linux-check.yml`). `Cargo::RUST_VERSION`
   pins `1.99.1` across both GitHub workflows and `linux-test`. Before running cargo on this Mac, the merge train,
   `Shipping`, and `ToolsLand` push ready commits to `ci/check/train`. They keep that branch so every run shares a warm
-  rolling cargo cache. `linux-check.yml` gates the `linux` and `board` jobs by files changed against `origin/main`.
+  rolling cargo cache. While another ship leads a merge train, a check pushes to `ci/check/ship` instead. `linux-check.yml` gates the `linux` and `board` jobs by files changed against `origin/main`.
   When any job fails, `RealCi` returns red at once and cancels the remaining workflow run. When all required jobs pass,
   git records `refs/ci-checked/<sha7>` with `CHECKED <tree>` and `READY`. Pushes then skip Mac cargo slots. When GitHub
-  or Actions is unavailable, checks fall back to this Mac.
+  or Actions is unavailable, checks fall back to this Mac, and the Errors card shows a "Linux CI unavailable" row.
+  A merge train does not run that fallback itself. It frees the train, and each of its commits ships on its own.
+
+  On this Mac, the app tests run only for the crates a change touches and the crates that use them. A change outside
+  `crates/` folders, such as `Cargo.lock`, runs them all. The dev board tests run for the crates the dev board depends
+  on. A test fails when that list in `ship/cargo.rs` differs from what cargo reports.
+
+  Time paused for red health, or for a push that GitHub refused, is logged as its own `wait:paused` step. The daily
+  trace review does not count it as slow work.
 
 The Refactor lane's finder pass: once a day the watchdog starts `prw-dev run refactor-find` (tmux `pr-watch-finder`, `board-window/src/cmds/refactorfind.rs`). With
 under 3 Refactor items queued, it fills the lane to 3. It reads eight measures (long and complex functions, the shape guard's strays,
@@ -295,7 +303,9 @@ parks and the queue goes on. An unparked item (the tools runner too) resumes fro
 - Cross-lane merge-train (`board-window/src/ship/train.rs`). Ready commits from `app`, `bugs`, `refactor`, `testfix`,
   and `tools` join `state/train/`. One leader waits up to 2 minutes or 6 commits, stacks them in `work/train`, and runs
   one check on the tip. On green, it pushes once to `main` and marks all items done. On red, it bisects the stack to
-  isolate the failing commit, sends it to its fix session, and pushes the rest.
+  isolate the failing commit, sends it to its fix session, and pushes the rest. A commit with nothing to check, such as
+  a docs edit, pushes at once without the train. When the push of a one-commit train fails, the ship goes on from the
+  checked commit, so it does not run all the tests again.
 - A picked item with a missing `~/.pr-watch-dev/mockups/...png` path waits in `state/picture-waits.json` while a mockup session draws it again, until Yes (`queuedir picture-yes <lane> <id>`).
 - A release is one chain (the maintainer, 2026-11-13 03:18: "existing bugs finish, tests run, failed tests are fixed, tests
   green, release is a go"). The bugs queued at the last release finish; refactor items never hold it (2026-11-30). Then the full suite runs on

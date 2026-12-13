@@ -776,17 +776,18 @@ mod release_cut {
             let stub = s.root().join("stub");
             fs::create_dir_all(&stub).unwrap();
             program(
-            &stub.join("gh"),
-            &format!(
-                "echo \"$*\" >> \"{log}\"\n[ \"$1 $2\" = \"release create\" ] && for a in \"$@\"; do \
-                 [ \"$prev\" = --notes-file ] && cat \"$a\" >> \"{log}\"; prev=$a; done\n\
-                 [ \"$1 $2\" = \"${{GH_FAIL:-}}\" ] || exit 0\nn=$(cat \"{count}\" 2>/dev/null || echo 0)\n\
-                 [ \"$n\" -lt \"${{GH_FAIL_TIMES:-0}}\" ] || exit 0\necho $((n + 1)) > \"{count}\"\n\
-                 echo 'no such host' >&2\nexit 1\n",
-                log = s.root().join("gh.log").display(),
-                count = s.root().join("gh.failed").display()
-            ),
-        );
+                &stub.join("prw-dev"),
+                &format!(
+                    "[ \"$1 $2\" = \"run github-release\" ] || exit 2\nshift 2\necho \"$*\" >> \"{log}\"\n\
+                     [ \"$1\" = \"create\" ] && for a in \"$@\"; do \
+                     [ \"$prev\" = --notes-file ] && cat \"$a\" >> \"{log}\"; prev=$a; done\n\
+                     [ \"$1\" = \"${{API_FAIL:-}}\" ] || exit 0\nn=$(cat \"{count}\" 2>/dev/null || echo 0)\n\
+                     [ \"$n\" -lt \"${{API_FAIL_TIMES:-0}}\" ] || exit 0\necho $((n + 1)) > \"{count}\"\n\
+                     echo 'no such host' >&2\nexit 1\n",
+                    log = s.root().join("release-api.log").display(),
+                    count = s.root().join("release-api.failed").display()
+                ),
+            );
             program(
                 &stub.join("prw"),
                 &format!(
@@ -826,12 +827,12 @@ mod release_cut {
                 .expect("bash runs")
         }
 
-        fn gh_log(&self) -> String {
-            fs::read_to_string(self.s.root().join("gh.log")).unwrap_or_default()
+        fn api_log(&self) -> String {
+            fs::read_to_string(self.s.root().join("release-api.log")).unwrap_or_default()
         }
 
-        fn gh_calls(&self, call: &str) -> usize {
-            let log = self.gh_log();
+        fn api_calls(&self, call: &str) -> usize {
+            let log = self.api_log();
             log.lines().filter(|line| line.starts_with(call)).count()
         }
 
@@ -892,9 +893,9 @@ mod release_cut {
             said(&git(&w.remote, &["log", "-1", "--format=%s", "main"])),
             "Release v1.1.0"
         );
-        let calls = w.gh_log();
+        let calls = w.api_log();
         assert!(
-            calls.contains("release create v1.1.0 --title v1.1.0 --notes-file"),
+            calls.contains("create v1.1.0 --title v1.1.0 --notes-file"),
             "{calls}"
         );
         assert!(
@@ -925,28 +926,24 @@ mod release_cut {
         let out = w.release_with(
             &["v1.1.0"],
             &[
-                ("GH_FAIL", "release upload"),
-                ("GH_FAIL_TIMES", "2"),
+                ("API_FAIL", "upload"),
+                ("API_FAIL_TIMES", "2"),
                 ("RELEASE_REACH", "false"),
             ],
         );
         let log = printed(&out);
         assert!(out.status.success(), "{log}");
-        let calls = w.gh_log();
+        let calls = w.api_log();
         let uploads: Vec<&str> = calls
             .lines()
-            .filter(|line| line.starts_with("release upload"))
+            .filter(|line| line.starts_with("upload "))
             .collect();
         assert_eq!(uploads.len(), 3, "{calls}");
         assert!(
             uploads.iter().all(|line| line.contains("--clobber")),
             "{calls}"
         );
-        assert_eq!(
-            w.gh_calls("release edit v1.1.0 --draft=false"),
-            1,
-            "{calls}"
-        );
+        assert_eq!(w.api_calls("edit v1.1.0 --draft=false"), 1, "{calls}");
         let waits = log.matches("GitHub is not reachable: trying again every 1 min");
         assert_eq!(waits.count(), 1, "{log}");
     }
@@ -957,8 +954,8 @@ mod release_cut {
         let out = w.release_with(
             &["v1.1.0"],
             &[
-                ("GH_FAIL", "release upload"),
-                ("GH_FAIL_TIMES", "9"),
+                ("API_FAIL", "upload"),
+                ("API_FAIL_TIMES", "9"),
                 ("RELEASE_REACH", "true"),
             ],
         );
@@ -968,9 +965,9 @@ mod release_cut {
             log.contains("the DMG was not attached, so v1.1.0 is still a draft"),
             "{log}"
         );
-        let calls = w.gh_log();
-        assert_eq!(w.gh_calls("release upload"), 1, "{calls}");
-        assert_eq!(w.gh_calls("release edit"), 0, "{calls}");
+        let calls = w.api_log();
+        assert_eq!(w.api_calls("upload "), 1, "{calls}");
+        assert_eq!(w.api_calls("edit "), 0, "{calls}");
         let reported = fs::read_to_string(w.s.root().join("prw.log")).unwrap_or_default();
         assert!(
             reported.contains(
@@ -986,22 +983,18 @@ mod release_cut {
         let out = w.release_with(
             &["v1.1.0"],
             &[
-                ("GH_FAIL", "release create"),
-                ("GH_FAIL_TIMES", "1"),
+                ("API_FAIL", "create"),
+                ("API_FAIL_TIMES", "1"),
                 ("RELEASE_REACH", "false"),
             ],
         );
         let log = printed(&out);
         assert!(out.status.success(), "{log}");
-        let calls = w.gh_log();
-        assert_eq!(w.gh_calls("release create"), 1, "{calls}");
-        assert_eq!(w.gh_calls("release view v1.1.0"), 1, "{calls}");
-        assert_eq!(w.gh_calls("release upload"), 1, "{calls}");
-        assert_eq!(
-            w.gh_calls("release edit v1.1.0 --draft=false"),
-            1,
-            "{calls}"
-        );
+        let calls = w.api_log();
+        assert_eq!(w.api_calls("create "), 1, "{calls}");
+        assert_eq!(w.api_calls("view v1.1.0"), 1, "{calls}");
+        assert_eq!(w.api_calls("upload "), 1, "{calls}");
+        assert_eq!(w.api_calls("edit v1.1.0 --draft=false"), 1, "{calls}");
     }
 
     #[test]
@@ -1018,7 +1011,7 @@ mod release_cut {
             fs::read_to_string(w.work.join("CHANGELOG.md")).unwrap(),
             CHANGES
         );
-        assert!(!w.gh_log().contains("release create"), "{}", w.gh_log());
+        assert!(!w.api_log().contains("create "), "{}", w.api_log());
     }
 
     #[test]
@@ -1055,7 +1048,7 @@ mod release_cut {
             assert!(!out.status.success() && err.contains(why), "{err}");
         }
         assert_eq!(w.remote_tags(), "v1.0.0");
-        assert!(!w.gh_log().contains("release create"));
+        assert!(!w.api_log().contains("create "));
     }
 
     #[test]
@@ -1157,18 +1150,18 @@ mod release_cut {
         let out = w.release(&["v1.1.0"]);
         let log = printed(&out);
         assert!(out.status.success(), "{log}");
-        let calls = w.gh_log();
+        let calls = w.api_log();
         let lines: Vec<&str> = calls.lines().collect();
         let upload_pos = lines
             .iter()
-            .position(|line| line.starts_with("release upload v1.1.0"))
+            .position(|line| line.starts_with("upload v1.1.0"))
             .unwrap_or_else(|| panic!("no upload in:\n{calls}"));
         let publish_pos = lines
             .iter()
-            .position(|line| line.starts_with("release edit v1.1.0 --draft=false"))
+            .position(|line| line.starts_with("edit v1.1.0 --draft=false"))
             .unwrap_or_else(|| panic!("no publish in:\n{calls}"));
         assert!(upload_pos < publish_pos, "{calls}");
-        assert_eq!(w.gh_calls("release upload"), 1, "{calls}");
+        assert_eq!(w.api_calls("upload "), 1, "{calls}");
         let upload = lines[upload_pos];
         for file in [
             "PR-Watch-v1.1.0.dmg",
@@ -1195,7 +1188,7 @@ mod release_cut {
         let log = printed(&out);
         assert!(!out.status.success(), "{log}");
         assert_eq!(w.remote_tags(), "v1.0.0");
-        assert!(!w.gh_log().contains("release create"), "{}", w.gh_log());
+        assert!(!w.api_log().contains("create "), "{}", w.api_log());
     }
 
     #[test]

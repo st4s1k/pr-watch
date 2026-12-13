@@ -674,6 +674,7 @@ impl Git for Real {
         Process::own_env(&mut script);
         let (tools, run) = (self.q.tools.display(), Program::run_line(&self.q.tools));
         script
+            .env("PRW_DEV", Program::of(&self.q.tools))
             .env(
                 "RELEASE_TESTS",
                 format!("test \"$(git rev-parse HEAD)\" = {sha} && {run} docs-pictures {folder}"),

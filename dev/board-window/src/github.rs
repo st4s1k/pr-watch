@@ -100,6 +100,31 @@ impl Github {
             .map_err(|why| Error::Failed(format!("GitHub {path}: {why}")))
     }
 
+    pub fn get_optional(
+        &self,
+        host: &str,
+        path: &str,
+        timeout: Duration,
+    ) -> Result<Option<String>, Error> {
+        let resp = self
+            .request(host, Method::GET, path, timeout)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .map_err(|why| Error::Failed(format!("GitHub {path}: {why}")))?;
+        if resp.status() == reqwest::StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !resp.status().is_success() {
+            return Err(Error::Failed(format!(
+                "GitHub {path}: HTTP {}",
+                resp.status().as_u16()
+            )));
+        }
+        resp.text()
+            .map(Some)
+            .map_err(|why| Error::Failed(format!("GitHub {path}: {why}")))
+    }
+
     pub fn get_bytes(
         &self,
         host: &str,

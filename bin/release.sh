@@ -11,13 +11,14 @@
 #                                         no other check (the tests job runs it at the tag it tested)
 # It stops at the first check that fails: the working tree is clean; this copy is level with its upstream branch
 # (fetched first, with the release tags); the version is vX.Y.Z and newer than every release tag; CHANGELOG.md
-# starts with a "## Unreleased" section that says something; gh is logged in to the remote's host; the tests pass
-# (cargo nextest at the root, or the command in RELEASE_TESTS); the upstream branch did not move meanwhile. Then that
-# heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the tag vX.Y.Z goes on
-# that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the commit and the tag
-# are pushed together, `gh release create` makes the release with that section as its notes, a draft until
-# `gh release upload` has attached the DMG and its .sha256 (no app sees a release without them), and then publishes
-# it. So a release always has its DMG, also where GitHub Actions has no macOS runner
+# starts with a "## Unreleased" section that says something; the Keychain has a working GitHub token for the remote's
+# host; the tests pass (cargo nextest at the root, or the command in RELEASE_TESTS); the upstream branch did not move
+# meanwhile. Then that heading becomes "## vX.Y.Z · <today>" (its ### changes stay) in a commit "Release vX.Y.Z", the
+# tag vX.Y.Z goes on that commit, the desktop app is built from it (bin/build-app.sh: the DMG and its .sha256), the
+# commit and the tag are pushed together, `prw-dev run github-release create` makes the release with that section as
+# its notes, a draft until `prw-dev run github-release upload` has attached the DMG and its .sha256 (no app sees a
+# release without them), and then publishes it. So a release always has its DMG, also where GitHub Actions has no macOS
+# runner
 # (.github/workflows/release-dmg.yml replaces it with its own build, signed when it can). A build or a push that
 # fails takes the commit and the tag back here: nothing is released, run it again. A DMG that does not build, attach
 # or publish also goes to the dashboard's Errors panel (`ticket-workflow report`), with what to do. While GitHub is not reachable
@@ -50,6 +51,24 @@ report() {   # a release or DMG step that failed also goes to the dashboard's Er
   [ -x "$prw" ] || prw=bin/prw
   [ -x "$prw" ] || return 0
   "$prw" report "Release $VERSION: $1" --detail "$2${3:+ (log: $3)}" > /dev/null 2>&1 || true
+}
+prw_dev() {   # the dev CLI that talks to the GitHub REST API with the Keychain token
+  if [ -n "${PRW_DEV:-}" ]; then
+    [ -x "$PRW_DEV" ] || fail "PRW_DEV is not executable: $PRW_DEV"
+    echo "$PRW_DEV"; return 0
+  fi
+  if [ -x dev/board-window/target/release/prw-dev ]; then
+    echo "dev/board-window/target/release/prw-dev"; return 0
+  fi
+  local common
+  common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+  if [ -n "$common" ] && [ -x "$(dirname "$common")/dev/board-window/target/release/prw-dev" ]; then
+    echo "$(dirname "$common")/dev/board-window/target/release/prw-dev"; return 0
+  fi
+  if command -v prw-dev > /dev/null 2>&1; then
+    command -v prw-dev; return 0
+  fi
+  fail "prw-dev is not built: run cargo build --release --manifest-path dev/board-window/Cargo.toml"
 }
 newest_tag() {   # the newest vX.Y.Z tag here, none when there is none
   git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | awk -F'[v.]' '{ printf "%06d%06d%06d %s\n", $2, $3, $4, $0 }' | sort | tail -n 1 | cut -d' ' -f2
@@ -106,7 +125,8 @@ place() {   # host/owner/repo of a GitHub remote's address; fails for a folder o
 
 if [ $PROMOTE = 1 ]; then                    # a beta whose full tests passed: a full release, for every install
   [[ $VERSION =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "$VERSION: a release is named like v1.2.0"
-  promote=(gh release edit "$VERSION" --prerelease=false --latest)
+  PRW_DEV_BIN=$(prw_dev)
+  promote=("$PRW_DEV_BIN" run github-release edit "$VERSION" --prerelease=false --latest)
   if [ $DRY = 1 ]; then
     say "dry run: would make $VERSION a full release: ${promote[*]}"
     exit 0
@@ -145,15 +165,19 @@ check_version
 unreleased > "$NOTES"                                      # the version and the changelog section
 say "$VERSION: new, and CHANGELOG.md has its section"
 
-case "$url" in                               # the host gh publishes the release on, and the repo there
-  /*|file://*) host=${GH_HOST:-github.com} ;;  # a local folder (the test sandbox): gh's own default
+repo_args=()
+case "$url" in                               # the host the release goes to, and the repo there
+  /*|file://*) host=${PRW_GITHUB_HOST:-github.com} ;;  # a local folder (the test sandbox): github.com by default
   *) PR_WATCH_UPSTREAM=$(place "$url") \
        || fail "cannot tell the GitHub host and repo of $remote ($url)"
-     export PR_WATCH_UPSTREAM; host=${PR_WATCH_UPSTREAM%%/*} ;;   # the app built below takes its updates there
+     export PR_WATCH_UPSTREAM
+     host=${PR_WATCH_UPSTREAM%%/*}
+     repo_args=(--host "$host" --repo "${PR_WATCH_UPSTREAM#*/}") ;;   # the app built below takes its updates there
 esac
-gh auth status --hostname "$host" >/dev/null 2>&1 \
-  || fail "gh is not logged in to $host, so it cannot publish the release: gh auth login --hostname $host"
-say "gh is logged in to $host"
+PRW_DEV_BIN=$(prw_dev)
+"$PRW_DEV_BIN" run github-release auth --host "$host" >/dev/null 2>&1 \
+  || fail "no working GitHub token for $host in the Keychain (pr-watch-github), so it cannot publish the release"
+say "GitHub token for $host is valid"
 if [ $DMG = 1 ]; then
   command -v cargo > /dev/null || [ -x "${CARGO:-$HOME/.cargo/bin/cargo}" ] \
     || fail "no cargo to build the desktop app's binaries: install Rust from https://rustup.rs (or --no-dmg)"
@@ -204,9 +228,9 @@ if [ $DRY = 1 ]; then
   say "dry run, every check passed. A release would now:"
   echo "  move \"## Unreleased\" of CHANGELOG.md to changelog/$VERSION.md as \"## $VERSION · $(date +%Y-%m-%d)\", and add the release's line to CHANGELOG.md"
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMGs from it"), push the commit and the tag to $upstream"
-  echo "  run gh release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
+  echo "  run prw-dev run github-release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
-  [ $DMG = 0 ] || echo "  attach the DMGs ($(basename "$dmg"), $(basename "$dev_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (gh release upload), then publish it (gh release edit)"
+  [ $DMG = 0 ] || echo "  attach the DMGs ($(basename "$dmg"), $(basename "$dev_dmg")), zips, pr-watch-$VERSION, ticket-workflow-$VERSION and their .sha256 (prw-dev run github-release upload), then publish it (prw-dev run github-release edit)"
   exit 0
 fi
 BASE=$(git rev-parse HEAD)
@@ -249,7 +273,7 @@ fi
 push_release \
   || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"
 say "pushed $VERSION to $upstream"
-create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
+create=(--title "$VERSION" --notes-file "$NOTES")
 [ $DMG = 0 ] || create+=(--draft)                  # published once its DMG is attached
 [ $PRE = 0 ] || create+=(--prerelease)             # a beta: only installs with Beta updates on take it
 reachable() {   # one probe: the remote answers
@@ -265,34 +289,35 @@ through_outage() {   # a GitHub call: while it fails and GitHub is not reachable
 }
 asked=0
 create_release() {   # a later try that finds the release: the first call reached GitHub and only its answer was lost
-  [ $asked = 0 ] || ! gh release view "$VERSION" > /dev/null 2>&1 || return 0
-  asked=1; gh release create "$VERSION" "${create[@]}"
+  [ $asked = 0 ] || ! "$PRW_DEV_BIN" run github-release view "$VERSION" ${repo_args[@]+"${repo_args[@]}"} > /dev/null 2>&1 || return 0
+  asked=1; "$PRW_DEV_BIN" run github-release create "$VERSION" "${create[@]}" ${repo_args[@]+"${repo_args[@]}"}
 }
 through_outage create_release || {
   attach="" beta=""                                # app installs see it only with its DMG
   [ $DMG = 0 ] || attach="
-  gh release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $pr_watch $pr_watch.sha256 $ticket_wf $ticket_wf.sha256 $dev_dmg $dev_dmg.sha256 ${dev_dmg%.dmg}.zip ${dev_dmg%.dmg}.zip.sha256"
+  $PRW_DEV_BIN run github-release upload $VERSION $dmg $dmg.sha256 ${dmg%.dmg}.zip ${dmg%.dmg}.zip.sha256 $pr_watch $pr_watch.sha256 $ticket_wf $ticket_wf.sha256 $dev_dmg $dev_dmg.sha256 ${dev_dmg%.dmg}.zip ${dev_dmg%.dmg}.zip.sha256"
   [ $PRE = 0 ] || beta=" --prerelease"             # by hand too: a beta, or every install takes it untested
-  report "gh release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
+  report "github-release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
 its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
-  fail "gh release create failed. The tag is pushed; publish its notes by hand:
-  gh release create $VERSION --notes-file changelog/$VERSION.md$beta$attach"
+  fail "github-release create failed. The tag is pushed; publish its notes by hand:
+  $PRW_DEV_BIN run github-release create $VERSION --notes-file changelog/$VERSION.md$beta$attach"
 }
 if [ $DMG = 1 ]; then
-  through_outage gh release upload "$VERSION" --clobber \
+  through_outage "$PRW_DEV_BIN" run github-release upload "$VERSION" --clobber \
+    ${repo_args[@]+"${repo_args[@]}"} \
     "$dmg" "$dmg.sha256" "${dmg%.dmg}.zip" "${dmg%.dmg}.zip.sha256" "$pr_watch" "$pr_watch.sha256" \
     "$ticket_wf" "$ticket_wf.sha256" "$dev_dmg" "$dev_dmg.sha256" "${dev_dmg%.dmg}.zip" "${dev_dmg%.dmg}.zip.sha256" \
     ${symbols[@]+"${symbols[@]}"} || {   # --clobber: a failed try's files
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
-  bin/build-app.sh --version $VERSION && bin/build-app.sh --dev --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
-  gh release edit $VERSION --draft=false"
+  bin/build-app.sh --version $VERSION && bin/build-app.sh --dev --version $VERSION && $PRW_DEV_BIN run github-release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/PR-Watch-$VERSION.zip dist/PR-Watch-$VERSION.zip.sha256 dist/pr-watch-$VERSION dist/pr-watch-$VERSION.sha256 dist/ticket-workflow-$VERSION dist/ticket-workflow-$VERSION.sha256 dist/$(basename "$dev_dmg") dist/$(basename "$dev_dmg").sha256 dist/PR-Watch-Dev-$VERSION.zip dist/PR-Watch-Dev-$VERSION.zip.sha256
+  $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
   }
   say "attached $(basename "$dmg"), $(basename "${dmg%.dmg}.zip"), $(basename "$pr_watch"), $(basename "$ticket_wf"), $(basename "$dev_dmg"), $(basename "${dev_dmg%.dmg}.zip") and their .sha256"
-  through_outage gh release edit "$VERSION" --draft=false > /dev/null || {
-    report "it is still a draft" "Publish it by hand: gh release edit $VERSION --draft=false"
-    fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"
+  through_outage "$PRW_DEV_BIN" run github-release edit "$VERSION" --draft=false ${repo_args[@]+"${repo_args[@]}"} > /dev/null || {
+    report "it is still a draft" "Publish it by hand: $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
+    fail "$VERSION is still a draft; publish it by hand: $PRW_DEV_BIN run github-release edit $VERSION --draft=false"
   }
 fi
 say "released $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta): bin/release.sh --promote $VERSION once its tests pass")"

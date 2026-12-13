@@ -9,19 +9,9 @@ the first release ("## <date> · <title>") are in `changelog/<date>.md`, one fil
 writing-std skill (`skills-prw/writing-std/`). A check (`prw-dev run check`) fails on a line with no file, a file with
 no line, or a file whose first heading differs from its line.
 
-## Unreleased
-
-### Persistent quick-prompt chips in chat
-
-- **Added** Every open chat now keeps a compact row of quick-prompt chips above the message box, even after you send
-  messages. General chats show `Stand-up`, `What waits on whom`, `Overnight`, `Sprint end` and `Jira vs reality`. PR
-  and ticket chats show `Why is it stuck?` and `What is next?`. Dev chats show `Stand-up`, `Lanes status`, `Open
-  topics` and `Usage`.
-- **Changed** Clicking a quick-prompt chip sends its full prompt and keeps the chips visible for later turns. An empty
-  chat still shows any extra chips from its session alongside them.
-
 ## 2026-12
 
+- [v1.428.0](changelog/v1.428.0.md) · 2026-12-13 · Persistent quick-prompt chips in chat
 - [v1.427.0](changelog/v1.427.0.md) · 2026-12-13 · History shows cached rows right away; GitHub Sponsors link
 - [v1.426.0](changelog/v1.426.0.md) · 2026-12-13 · Draft fold renders formatted markdown in a recessed box; Cleaned up the tickets feature; Scope hint under the GitHub token link; Each step of a ticket's flow loads one page: PR Watch's start and end, one main piece, then your appends; PR Watch logs the exact quit trigger in actions.log and dashboard.log; Three repeats removed from My PRs, My tickets and Usage; Status popup scrolls inside the window; Faster reference repo syncs during check rounds; Usage's gap, last 12 hours and 168-hour week written in one place; My tickets' Jira step sends you to Settings for the Jira token; Top-bar interval pill shows after-hours mode and working-hours menu; A finished review pass no longer starts again for comments it already read; A slow window frame now says where its time went; The tickets code passes its outside parts as one bundle; Updated AI provider and usage docs; Confluence pages as reference sources
 - [v1.425.0](changelog/v1.425.0.md) · 2026-12-12 · Ticket details put the description and each comment in its own box

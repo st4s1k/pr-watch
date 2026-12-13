@@ -199,10 +199,27 @@ fn a_pipe_into_tail_or_head_whose_exit_is_used_is_refused() {
         .unwrap()
         .contains("pipe-exit"));
     assert!(Guard::refusal(&bash("make test | head -5 || echo failed")).is_some());
+    assert!(Guard::refusal(&bash("cargo check 2>&1 | grep error | head -40 && echo ok")).is_some());
+    assert!(Guard::refusal(&bash("prw writing check /tmp/x.md 2>&1 | tail -3\necho $?")).is_some());
     assert!(Guard::refusal(&bash("git log --oneline | head -3; date")).is_none());
     assert!(Guard::refusal(&bash("git fetch -q origin main 2>&1 | tail -2; git status")).is_none());
     assert!(Guard::refusal(&bash(r#"cmd > /dev/null 2>&1; echo "exit $?""#)).is_none());
     assert!(Guard::refusal(&bash("tail -5 file && echo ok")).is_none());
+    assert!(Guard::refusal(&bash(
+        "gh run view 1 --log-failed 2>&1 | tail -n 60 || true"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash(
+        "cargo check 2>&1 | head -40; cargo fmt --check; echo fmt $?"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("git status --short | head && git checkout -B x")).is_none());
+    assert!(Guard::refusal(&bash("rg -n foo src/ | head -n 40 && echo ok")).is_none());
+    assert!(Guard::refusal(&bash(
+        "git -C /r tag --contains abc | head -3 && git -C /r tag --contains def | head -3"
+    ))
+    .is_none());
+    assert!(Guard::refusal(&bash("grep -rn foo . | head -n 30 || echo none")).is_none());
 }
 
 #[test]

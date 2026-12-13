@@ -108,8 +108,77 @@ fn rm_glob(cmd: &str) -> bool {
 }
 
 fn pipe_exit(cmd: &str) -> bool {
-    lazy_regex::regex!(r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:&&|\|\||[\s\S]*\$\?)")
-        .is_match(cmd)
+    let re = lazy_regex::regex!(
+        r"\|\s*(?:tail|head)\b(?:[^;&|\n]|\d?>&\d)*(?:(&&)|(\|\|)\s*(\S*)|[;\n][^;&|\n]*\$\?)"
+    );
+    re.captures_iter(cmd).any(|cap| {
+        if cap.get(2).is_some() && matches!(cap.get(3).map(|m| m.as_str()), Some("true" | ":")) {
+            return false;
+        }
+        let before = &cmd[..cap.get(0).map_or(0, |m| m.start())];
+        !is_read_only_pipe(before)
+    })
+}
+
+fn is_read_only_pipe(before: &str) -> bool {
+    let pipeline = before.rsplit([';', '\n']).next().unwrap_or(before);
+    let pipeline = pipeline.rsplit("&&").next().unwrap_or(pipeline);
+    let pipeline = pipeline.rsplit("||").next().unwrap_or(pipeline);
+    let first_stage = pipeline.split('|').next().unwrap_or(pipeline);
+    let Some(words) = segments(first_stage).into_iter().next() else {
+        return false;
+    };
+    let mut iter = words.iter().skip_while(|w| w.contains('='));
+    let Some(cmd) = iter.next().map(String::as_str) else {
+        return false;
+    };
+    if matches!(
+        cmd,
+        "grep"
+            | "rg"
+            | "egrep"
+            | "fgrep"
+            | "ls"
+            | "find"
+            | "cat"
+            | "ps"
+            | "wc"
+            | "sort"
+            | "uniq"
+            | "diff"
+            | "sed"
+            | "awk"
+            | "cut"
+            | "tr"
+            | "echo"
+            | "printf"
+    ) {
+        return true;
+    }
+    if cmd == "git" {
+        let rest: Vec<&str> = iter.map(String::as_str).collect();
+        let mut i = 0;
+        while i < rest.len() && rest[i].starts_with('-') {
+            i += if matches!(rest[i], "-C" | "-c") { 2 } else { 1 };
+        }
+        return matches!(
+            rest.get(i).copied(),
+            Some(
+                "status"
+                    | "log"
+                    | "grep"
+                    | "tag"
+                    | "show"
+                    | "diff"
+                    | "branch"
+                    | "ls-tree"
+                    | "ls-files"
+                    | "rev-list"
+                    | "shortlog"
+            )
+        );
+    }
+    false
 }
 
 fn wide_glob_message() -> String {

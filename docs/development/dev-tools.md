@@ -26,9 +26,7 @@ A build in progress lives in the worktree `../pr-watch-work/dev` on a branch nam
 4. Optional: type `/devboard`, or run `dev/board-window/target/release/prw-dev run dev-edition --open`. It downloads the newest release's dev DMG, checks its SHA-256, and installs `/Applications/PR Watch (Dev).app` with the dev panes and dev chat inside PR Watch. After that, the developer edition updates itself from each new release's dev zip.
    `prw-dev run setup` never does this. A new Mac's runner waits, stopped, until you press Start on the dev panes (`prw-dev run start`).
 
-Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before
-each build a runner takes `refs/runner/lock` on origin, a commit pushed with a lease on the value it read, so of two
-pushes only one wins (`board-window/src/control/originlock.rs`, which writes `state/origin-lock.json`). The health loop renews it while a runner runs; a lock not renewed for
+Two Macs that both run the runners (the maintainer, 2026-10-13: "Lock on origin"): only one builds at a time. Before each build, a runner takes `refs/runner/lock` on the private queue git remote when configured, or `origin` otherwise. It pushes a commit with a lease on the value it read, so only one runner wins (`board-window/src/control/originlock.rs`, which writes `state/origin-lock.json`). The health loop renews it while a runner runs; a lock not renewed for
 30 min is free. Held by another Mac: no build starts, and the devboard's Status popup says which Mac holds it (its Builds row).
 
 SonarQube, once per Mac (`prw-dev run setup sonar` does the link and prints what is left by hand; it runs no sudo and no
@@ -532,9 +530,7 @@ the usage gate paces each Antigravity subscription pool by its own week, and it 
 ## The feature runner waits for Bugs (2026-10-26)
 
 The maintainer, 2026-10-26: "bugs are more important than new features btw", then "no release and new feature untill
-bug queue is empty". Before each item the feature runner counts the bug items on origin/queue; any: no item starts and
-a ship just before its push is held (the loop: `BugsLook` in `board-window/src/loops/bugslook.rs`; the count, for the
-loop and the ship: `bugs_queued` in `board-window/src/ship/world.rs`). The bug, tests and tools runners never look.
+bug queue is empty". Before each item, the feature runner counts the bug items on the `queue` branch of the private queue git remote when configured, or `origin` otherwise. If any exist, no item starts and a ship just before its push is held (`BugsLook` in `board-window/src/loops/bugslook.rs`, `bugs_queued` in `board-window/src/ship/world.rs`). The bug, tests and tools runners never look.
 A held commit stays in `state/shipping-<folder>.json` and is shipped again once Bugs are empty, after a restart too. It is not built again and not checked again (the push replays it over main and checks that). An item kept on top of it joins the record, replayed onto it when it was built on the commit before a fix; an edit of either item is seen.
 
 It waits only for the bugs queued at the last release (the maintainer, 2026-11-09 19:41: yes to a list kept at each release):

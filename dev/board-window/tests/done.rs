@@ -441,8 +441,8 @@ fn a_read_with_unchanged_refs_spawns_no_git() {
     let n = prw_dev::reader::git_runs();
     assert_eq!(
         n - before,
-        4,
-        "one queue log for all five lanes, main's log, x's show and the Sonar log"
+        5,
+        "one queue log for all five lanes, merged release tags, main's log, x's show and the Sonar log"
     );
     let again = read(&mut kept, &r.tools()).lanes;
     assert_eq!(
@@ -560,4 +560,59 @@ fn reads_queue_commits_from_private_queue_remote_without_origin_queue() {
     let rows = r.rows("queue");
     assert_eq!(titles(&rows), ["From queue", "Older item"]);
     assert_eq!(rows[0].sha, a7);
+}
+
+#[test]
+fn done_counts_items_released_by_a_merged_second_parent_tag() {
+    let r = Repo::new("merged-tag");
+    git(&r.dir, &ago(0), &["checkout", "-q", "main"]);
+    git(&r.dir, &ago(0), &["checkout", "-q", "-b", "release"]);
+    fs::write(r.dir.join("rel2.txt"), "Release v1.1.0").unwrap();
+    git(&r.dir, &ago(DAY), &["add", "rel2.txt"]);
+    git(&r.dir, &ago(DAY), &["commit", "-q", "-m", "Release v1.1.0"]);
+    git(&r.dir, &ago(0), &["tag", "v1.1.0"]);
+    git(&r.dir, &ago(0), &["checkout", "-q", "main"]);
+    fs::write(r.dir.join("c.txt"), "C item").unwrap();
+    git(&r.dir, &ago(DAY / 2), &["add", "c.txt"]);
+    git(&r.dir, &ago(DAY / 2), &["commit", "-q", "-m", "C item"]);
+    let c = git(&r.dir, &ago(0), &["rev-parse", "HEAD"]);
+    git(
+        &r.dir,
+        &ago(DAY / 4),
+        &["merge", "-q", "--no-ff", "release", "-m", "merge release"],
+    );
+    git(
+        &r.dir,
+        &ago(0),
+        &["update-ref", "refs/remotes/origin/main", "refs/heads/main"],
+    );
+    git(&r.dir, &ago(0), &["checkout", "-q", "--orphan", "queue"]);
+    git(&r.dir, &ago(0), &["rm", "-rf", "-q", "."]);
+    r.done("app", "b", "Item B", &r.b, 2 * DAY);
+    r.done("app", "c", "Item C", &c, DAY / 2);
+    assert_eq!(titles(&r.rows("queue")), ["Item B"]);
+}
+
+#[test]
+fn done_picks_highest_version_tag_over_later_dated_older_tag() {
+    let r = Repo::new("version-order");
+    git(&r.dir, &ago(0), &["checkout", "-q", "main"]);
+    fs::write(r.dir.join("older.txt"), "Older release").unwrap();
+    git(&r.dir, &ago(10), &["add", "older.txt"]);
+    git(&r.dir, &ago(10), &["commit", "-q", "-m", "Older release"]);
+    git(&r.dir, &ago(10), &["tag", "v1.0.1"]);
+    fs::write(r.dir.join("d.txt"), "D item").unwrap();
+    git(&r.dir, &ago(DAY), &["add", "d.txt"]);
+    git(&r.dir, &ago(DAY), &["commit", "-q", "-m", "D item"]);
+    let d = git(&r.dir, &ago(0), &["rev-parse", "HEAD"]);
+    git(&r.dir, &ago(DAY), &["tag", "v1.1.0"]);
+    git(
+        &r.dir,
+        &ago(0),
+        &["update-ref", "refs/remotes/origin/main", "refs/heads/main"],
+    );
+    git(&r.dir, &ago(0), &["checkout", "-q", "--orphan", "queue"]);
+    git(&r.dir, &ago(0), &["rm", "-rf", "-q", "."]);
+    r.done("app", "d", "Item D", &d, DAY);
+    assert_eq!(titles(&r.rows("queue")), ["Item D"]);
 }

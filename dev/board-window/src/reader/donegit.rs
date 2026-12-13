@@ -135,37 +135,39 @@ pub fn live_on_main(
     repo: &Path,
     since: jiff::Timestamp,
 ) -> Result<Vec<Live>, Error> {
+    let tags = kept_git(
+        kept,
+        repo,
+        MAIN,
+        &[
+            "tag",
+            "--merged",
+            "origin/main",
+            "--sort=-v:refname",
+            "v[0-9]*",
+        ],
+        "git tag merged on main",
+    )?;
+    let Some(newest) = tags.lines().find(|line| !line.is_empty()) else {
+        return Ok(vec![]);
+    };
     let since = format!("--since={since}");
     let log = kept_git(
         kept,
         repo,
         MAIN,
-        &[
-            "log",
-            "--first-parent",
-            "--format=%H%x09%cI%x09%D%x09%s",
-            "origin/main",
-            &since,
-        ],
+        &["log", "--format=%H%x09%cI%x09%s", newest, &since],
         "git log of main",
     )?;
     let mut live = vec![];
-    let mut release = false;
     for line in log.lines() {
-        let mut part = line.split('\t');
-        let (sha, time, refs) = (
+        let mut part = line.splitn(3, '\t');
+        let (sha, time, subject) = (
             part.next().unwrap_or(""),
             part.next().unwrap_or(""),
             part.next().unwrap_or(""),
         );
-        let subject = part.next().unwrap_or("");
-        if refs.split(", ").any(|r| {
-            r.strip_prefix("tag: v")
-                .is_some_and(|t| t.starts_with(|c: char| c.is_ascii_digit()))
-        }) {
-            release = true;
-        }
-        if let (Some(at), true, false) = (iso(time), release, sha.is_empty()) {
+        if let (Some(at), false) = (iso(time), sha.is_empty()) {
             live.push(Live {
                 sha: sha.to_string(),
                 subject: subject.to_string(),

@@ -57,6 +57,7 @@ mod textpass;
 mod ticketprint;
 mod time;
 mod view;
+mod wordsread;
 mod wrongs;
 
 pub use act::{Act, RunParts};

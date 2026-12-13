@@ -3,6 +3,7 @@ use prw_core::githost::{ReviewEvent, Standing, Why, Wrote};
 use prw_core::programs::MockPrograms;
 use prw_core::session::ClientError;
 use prw_core::sessions::MockSessions;
+use prw_store::keep;
 use prw_store::registry::Registry;
 use prw_store::store;
 use std::path::PathBuf;
@@ -161,6 +162,7 @@ fn thread(id: &str, comments: &[(&str, &str)]) -> Thread {
         outdated: false,
         place: "src/a.rs:4".into(),
         link: String::new(),
+        urls: Vec::new(),
         comments: comments
             .iter()
             .map(|(who, said)| (who.to_string(), said.to_string()))
@@ -196,7 +198,9 @@ fn threads_print_each_reply_under_its_thread() {
             ],
         )])
     });
-    let said = w.run(|words, _| words.threads(&repo(), &pr())).unwrap();
+    let said = w
+        .run(|words, ctx| words.threads(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
     assert_eq!(
         said,
         "t-1 open src/a.rs:4 me: Rename it.\n  vic: Done.\n  lena: Not yet.\n"
@@ -493,4 +497,22 @@ fn start_pass_is_idempotent_for_the_same_session_and_head() {
         .map(|(step, _)| step)
         .collect();
     assert_eq!(moves, vec![1, 2]);
+}
+
+#[test]
+fn threads_keep_each_shown_comment_for_the_pass_that_holds_the_pr() {
+    let mut w = World::new().claimed();
+    w.reads.expect_threads().returning(|_, _| {
+        Ok(vec![Thread {
+            urls: vec![
+                "https://x/pull/301#discussion_r7".into(),
+                "https://x/pull/301#discussion_r8".into(),
+            ],
+            ..thread("t-1", &[("me", "Rename it."), ("vic", "Done.")])
+        }])
+    });
+    w.run(|words, ctx| words.threads(ctx, &repo(), &pr(), "s1"))
+        .unwrap();
+    let kept = keep::Keep::on(&w.conn).note_get("pass-words", KEY).unwrap();
+    assert_eq!(kept.as_deref(), Some("[7,8]"));
 }

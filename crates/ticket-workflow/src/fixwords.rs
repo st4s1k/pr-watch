@@ -83,7 +83,12 @@ impl FixWords<'_> {
                 adapters.programs(),
                 &pass_close,
             )
-            .threads(&self.app.watched(pr.repo())?, &pr),
+            .threads(
+                &mut ctx,
+                &self.app.watched(pr.repo())?,
+                &pr,
+                &std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default(),
+            ),
             Fix::Resolve { repo, thread } => {
                 let said = SessionWords::new(
                     state_dir,

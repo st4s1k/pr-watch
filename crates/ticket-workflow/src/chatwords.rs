@@ -169,10 +169,30 @@ impl ChatWords<'_> {
         }
     }
 
+    fn pass_key(&self, pr: &PrKey) -> Option<String> {
+        Some(PrKey::new(self.app.watched(pr.repo()).ok()?.name, pr.number()).to_string())
+    }
+
     fn pass_head(&self, pr: &PrKey) -> Option<String> {
+        let key = self.pass_key(pr)?;
         let conn = self.app.open().ok()?;
-        let key = PrKey::new(self.app.watched(pr.repo()).ok()?.name, pr.number()).to_string();
         SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
+    }
+
+    fn pass_read(&self, repo: &str, n: &str, words: Vec<u64>) {
+        let kept = PrKey::said(repo, n)
+            .ok()
+            .and_then(|pr| self.pass_key(&pr))
+            .zip(self.app.open().ok())
+            .map(|(key, mut conn)| {
+                SessionWords::pass_read(&mut conn, &key, &Self::session(), clock::now(), words)
+            });
+        if let Some(Err(why)) = kept {
+            prw_core::log::action(&format!(
+                "{repo}#{n}: what the pass read is not kept: {}",
+                why.line
+            ));
+        }
     }
 
     fn pass_head_of(&self, repo: &str, n: &str) -> Option<String> {
@@ -190,8 +210,11 @@ impl ChatWords<'_> {
             adapters: adapters.inner(),
             tool: prw_core::session::Tool::TicketWorkflow,
         })
-        .run(&said, |repo, n| self.pass_head_of(repo, n))
-        {
+        .run(
+            &said,
+            |repo, n| self.pass_head_of(repo, n),
+            |repo, n, words| self.pass_read(repo, n, words),
+        ) {
             return reply;
         }
         match said {

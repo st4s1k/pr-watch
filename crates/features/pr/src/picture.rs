@@ -84,6 +84,19 @@ pub struct Said {
     pub url: String,
 }
 
+impl Said {
+    pub fn number_in(url: &str) -> Option<u64> {
+        url.rsplit(|c: char| !c.is_ascii_digit())
+            .next()?
+            .parse()
+            .ok()
+    }
+
+    fn read_in(&self, pass: &Mark) -> bool {
+        Self::number_in(&self.url).is_some_and(|number| pass.read.contains(&number))
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default)]
 pub struct Resolved {
@@ -101,6 +114,7 @@ pub struct Mark {
     pub at: String,
     pub resolved: Vec<String>,
     pub others: bool,
+    pub read: Vec<u64>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -682,6 +696,7 @@ impl Picture {
                 .to_string(),
             resolved: Vec::new(),
             others: false,
+            read: Vec::new(),
         }
     }
 
@@ -704,7 +719,7 @@ impl Picture {
         told.said = self
             .said
             .iter()
-            .filter(|said| said.at > since.at)
+            .filter(|said| said.at > since.at && !said.read_in(since))
             .cloned()
             .collect();
         told.said.sort_by(|a, b| a.at.cmp(&b.at));

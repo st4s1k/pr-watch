@@ -45,10 +45,7 @@ impl<'a> GitHubRead<'a> {
             })
     }
 
-    fn text(
-        &self,
-        read: impl FnOnce(&PrText) -> Result<String, Failure>,
-    ) -> Result<String, Failure> {
+    fn text<T>(&self, read: impl FnOnce(&PrText) -> Result<T, Failure>) -> Result<T, Failure> {
         let repo = self.repo()?;
         let reads = self.reads.map_err(usage)?;
         read(&PrText {
@@ -73,7 +70,7 @@ impl<'a> GitHubRead<'a> {
         })
     }
 
-    pub fn pr(&self, n: &str) -> Result<String, Failure> {
+    pub fn pr(&self, n: &str) -> Result<(String, Vec<u64>), Failure> {
         self.text(|text| text.pr(n))
     }
 

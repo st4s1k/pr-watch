@@ -7,6 +7,7 @@ pub struct Thread {
     pub outdated: bool,
     pub place: String,
     pub link: String,
+    pub urls: Vec<String>,
     pub comments: Vec<(String, String)>,
 }
 

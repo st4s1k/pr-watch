@@ -173,7 +173,7 @@ fn the_pr_text_holds_the_head_the_body_the_files_the_checks_the_diff_and_who_sai
         tool: Tool::PrWatch,
     };
     assert_eq!(
-        text.pr("167").expect("the text"),
+        text.pr("167").expect("the text").0,
         "orders #167 · Add totals\nstate: OPEN · author: ann · branch: PRJ-1-totals → main\n\n\
          Adds totals.\n\nchanged files:\n  a.rs +3 -1\n\nchecks:\n  failing: build (FAILURE)\n\n\
          diff:\n+a\n\ncomments:\n  carl: Nice.\n  dan (CHANGES_REQUESTED): Add a test.\n\n\
@@ -425,7 +425,7 @@ fn pr_and_comments_print_non_zero_comment_ids() {
         reads: &reads,
         tool: Tool::PrWatch,
     };
-    let pr = text.pr("167").expect("pr");
+    let (pr, _) = text.pr("167").expect("pr");
     assert!(pr.contains("  [511] carl: Hi\n"), "{pr}");
     assert!(
         pr.contains("  [611] dan (CHANGES_REQUESTED): Fix this.\n"),

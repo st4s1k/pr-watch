@@ -88,14 +88,33 @@ impl ReviewApp {
         std::env::var("PR_WATCH_BACKGROUND").unwrap_or_default()
     }
 
-    fn pass_head(&self, repo: &str, n: &str) -> Option<String> {
+    fn pass_key(&self, repo: &str, n: &str) -> Option<String> {
         let pr = PrKey::said(repo, n).ok()?;
-        let conn = self.open().ok()?;
         let watched = Settings::of(&self.state_dir)
             .repo_called(pr.repo())
             .map(|repo| Settings::resolve_login(repo, self.adapters.host()))?;
-        let key = PrKey::new(watched.name, pr.number()).to_string();
+        Some(PrKey::new(watched.name, pr.number()).to_string())
+    }
+
+    fn pass_head(&self, repo: &str, n: &str) -> Option<String> {
+        let key = self.pass_key(repo, n)?;
+        let conn = self.open().ok()?;
         SessionWords::pass_head(&conn, &key, &Self::session(), clock::now())
+    }
+
+    fn pass_read(&self, repo: &str, n: &str, words: Vec<u64>) {
+        let kept = self
+            .pass_key(repo, n)
+            .zip(self.open().ok())
+            .map(|(key, mut conn)| {
+                SessionWords::pass_read(&mut conn, &key, &Self::session(), clock::now(), words)
+            });
+        if let Some(Err(why)) = kept {
+            prw_core::log::action(&format!(
+                "{repo}#{n}: what the pass read is not kept: {}",
+                why.line
+            ));
+        }
     }
 
     fn version(args: &Args) -> String {
@@ -268,7 +287,11 @@ impl ReviewApp {
                 adapters: &self.adapters,
                 tool: prw_core::session::Tool::PrWatch,
             })
-            .run(&said, |repo, n| self.pass_head(repo, n))
+            .run(
+                &said,
+                |repo, n| self.pass_head(repo, n),
+                |repo, n, words| self.pass_read(repo, n, words),
+            )
             .unwrap_or_else(|| Err(usage("only review read forms run in pr-watch"))),
             None => Err(usage(
                 "usage: pr-watch read refs|repo|pr|prs|checks|runs|run-log|comments|log|code|job|save ...",

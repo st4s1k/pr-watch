@@ -19,6 +19,7 @@ fn thread(link: &str, resolved: bool) -> Thread {
         outdated: false,
         place: "a.rs:1".into(),
         link: format!("https://x/pull/1#{link}"),
+        urls: Vec::new(),
         comments: vec![],
     }
 }

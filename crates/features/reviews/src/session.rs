@@ -32,6 +32,7 @@ use crate::rebaseline::RebaseLine;
 use crate::runs::Runs;
 use crate::standing::Standing;
 use crate::stops::Stops;
+use crate::wordsread::WordsRead;
 
 type Said = Result<String, Failure>;
 
@@ -105,6 +106,16 @@ impl<'a> SessionWords<'a> {
         Claim::held(ctx.conn, key, ctx.now)?
             .filter(|claim| claim.session == session)
             .ok_or_else(|| refused(format!("session {session} holds no claim on {key}")))
+    }
+
+    pub fn pass_read(
+        conn: &mut Db,
+        key: &str,
+        session: &str,
+        now: i64,
+        words: Vec<u64>,
+    ) -> Result<(), Failure> {
+        WordsRead::of(key).add(conn, session, now, words)
     }
 
     pub fn pass_head(conn: &Db, key: &str, session: &str, now: i64) -> Option<String> {
@@ -316,9 +327,15 @@ impl<'a> SessionWords<'a> {
             .unwrap_or_default()
     }
 
-    pub fn threads(&self, repo: &Repo, pr: &PrKey) -> Said {
+    pub fn threads(&self, ctx: &mut Ctx, repo: &Repo, pr: &PrKey, session: &str) -> Said {
         let mut out = String::new();
-        for thread in self.gh_threads(repo, pr)? {
+        let threads = self.gh_threads(repo, pr)?;
+        let shown = threads
+            .iter()
+            .flat_map(|thread| &thread.urls)
+            .filter_map(|url| prw_pr::picture::Said::number_in(url));
+        WordsRead::of(&pr.to_string()).add(ctx.conn, session, ctx.now, shown)?;
+        for thread in threads {
             let state = thread
                 .resolved_by
                 .map_or("open".to_string(), |by| format!("resolved by {by}"));

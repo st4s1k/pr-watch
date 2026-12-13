@@ -82,9 +82,10 @@ impl PrText<'_> {
         self.reads.line_comments(self.repo, n).unwrap_or_default()
     }
 
-    pub(crate) fn pr(&self, n: &str) -> Result<String, Failure> {
+    pub(crate) fn pr(&self, n: &str) -> Result<(String, Vec<u64>), Failure> {
         let n = Arg(n).number()?;
         let pr = self.detail(n)?;
+        let lines = self.line_comments(n);
         let mut out = self.head(&pr, n);
         let _ = writeln!(out, "\n{}", pr.summary.body.trim());
         out.push_str(&Self::files(&pr));
@@ -103,7 +104,12 @@ impl PrText<'_> {
                 comment.body.trim()
             );
         }
-        for review in pr.reviews.iter().filter(|one| !one.body.is_empty()) {
+        let reviews: Vec<_> = pr
+            .reviews
+            .iter()
+            .filter(|one| !one.body.is_empty())
+            .collect();
+        for review in &reviews {
             let _ = writeln!(
                 out,
                 "  {}{} ({}): {}",
@@ -114,7 +120,7 @@ impl PrText<'_> {
             );
         }
         out.push_str("\nthreads:\n");
-        for line in self.line_comments(n) {
+        for line in &lines {
             let _ = writeln!(
                 out,
                 "  {}{}:{} {}: {}",
@@ -125,7 +131,14 @@ impl PrText<'_> {
                 line.body.trim()
             );
         }
-        Ok(out)
+        let words = pr
+            .comments
+            .iter()
+            .map(|one| one.id)
+            .chain(reviews.iter().map(|one| one.id))
+            .chain(lines.iter().map(|line| line.id))
+            .collect();
+        Ok((out, words))
     }
 
     pub(crate) fn facts(&self, n: &str) -> Result<String, Failure> {

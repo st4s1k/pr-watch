@@ -11,6 +11,14 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### A finished review pass no longer starts again for comments it already read
+
+- **Fixed** A comment that lands while a review pass runs no longer starts a second pass when
+  that pass read it. PR Watch notes what `pr-watch read pr` and `pr-watch review threads` showed
+  the pass. `end-pass` keeps that list, and the next `new:` lines leave those comments out.
+- **Fixed** A comment the pass did not read still starts a new pass. So does every comment after
+  `end-pass --no-mark`.
+
 ### A slow window frame now says where its time went
 - **Fixed** Nothing changes for you, only the log. A `window.frame` line in `spans.log` now gives the time
   of the logic and of the drawing apart, as `logic_ms` and `ui_ms`.

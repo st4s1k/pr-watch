@@ -19,6 +19,7 @@ use crate::claim::Claim;
 use crate::closes::Close;
 use crate::plan::PlanLimit;
 use crate::runs::{Ended, How, Runs};
+use crate::wordsread::WordsRead;
 use crate::wrongs::Wrongs;
 
 pub use prw_pr::engine::PASS;
@@ -164,6 +165,7 @@ impl<'a> ReviewPass<'a> {
                 .map(|one| one.id)
                 .collect(),
             others: true,
+            read: Vec::new(),
         };
         keep::Keep::on(ctx.conn).note_put(
             PASS_MARK,
@@ -171,6 +173,7 @@ impl<'a> ReviewPass<'a> {
             &serde_json::to_string(&mark).unwrap_or_default(),
         )?;
         keep::Keep::on(ctx.conn).note_del(RESUME, key)?;
+        WordsRead::of(key).forget(ctx.conn)?;
         PlanLimit::forget(ctx.conn, key)?;
         if by_hand {
             keep::Keep::on(ctx.conn).note_put(BY_HAND, key, "1")?;
@@ -359,6 +362,7 @@ impl ReviewPass<'_> {
 
     pub(crate) fn settle(&self, ctx: &mut Ctx, session: &str, head: &str) -> Result<(), Failure> {
         if self.done(ctx, session)? {
+            WordsRead::of(self.key).onto_mark(ctx.conn)?;
             self.ended_on(ctx, head)?;
             Close::pass_ended(ctx, self.key())?;
             let word = if Runs::posted(ctx.conn, self.key())? > 0 {

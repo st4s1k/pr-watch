@@ -19,6 +19,7 @@ impl SharedRead<'_> {
         &self,
         said: &Read,
         pass_head: impl Fn(&str, &str) -> Option<String>,
+        pass_read: impl Fn(&str, &str, Vec<u64>),
     ) -> Option<Reply> {
         let github = |name| GitHubRead {
             state_dir: self.state_dir,
@@ -34,7 +35,10 @@ impl SharedRead<'_> {
                 *name,
                 self.adapters.git_or(),
             )),
-            Read::Pr { repo, n } => Some(github(repo).pr(n)),
+            Read::Pr { repo, n } => Some(github(repo).pr(n).map(|(text, words)| {
+                pass_read(repo, n, words);
+                text
+            })),
             Read::PrDiff { repo, n, from } => {
                 Some(github(repo).pr_diff(n, *from, pass_head(repo, n).as_deref()))
             }

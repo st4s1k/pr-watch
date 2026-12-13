@@ -155,7 +155,7 @@ impl<'a> PassWord<'a> {
                 },
             ),
             PassMove::Plan(said) => Plan::command(ctx.conn, &pr.to_string(), said),
-            PassMove::Threads => self.words(close)?.threads(repo, pr),
+            PassMove::Threads => self.words(close)?.threads(ctx, repo, pr, id),
             PassMove::Hide(review) => self.words(close)?.hide(repo, pr, review),
             PassMove::Post(file) => self.words(close)?.post(ctx, repo, pr, id, file),
             PassMove::Edit { comment, file } => {

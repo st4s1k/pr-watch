@@ -9,7 +9,8 @@ state: in force
 
 A pass on others' PRs takes up only what changed since the last pass, and never decides an old point again. `prw review
 start-pass` prints a `since:` line and one line per new word, at most 10, then "and N more". After a teammate's
-rebase with no patch change, it prints what git range-diff found. A word that lands while a pass runs is news for the next pass.
+rebase with no patch change, it prints what git range-diff found. A word that lands while a pass runs is news for the next pass,
+unless that pass was shown it (`read pr`, `review threads`) and ended with `end-pass`, not `--no-mark` (2026-12-13).
 PR Watch logs why each pass was queued.
 
 Why: the maintainer, 2026-11-18, wants every change on a PR to start a pass that looks only at new points. The dig

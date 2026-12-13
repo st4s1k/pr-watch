@@ -100,6 +100,7 @@ impl Node {
                 .first()
                 .map(|first| first.url.clone())
                 .unwrap_or_default(),
+            urls: comments.iter().map(|comment| comment.url.clone()).collect(),
             comments: comments
                 .into_iter()
                 .map(|comment| {

@@ -44,6 +44,7 @@ mod dialogfoot;
 mod dock;
 mod docs;
 mod draftbody;
+mod draftfold;
 mod drawlag;
 mod errors;
 mod fields;

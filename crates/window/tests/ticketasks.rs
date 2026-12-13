@@ -201,10 +201,9 @@ fn a_draft_is_read_when_its_fold_opens_and_once() {
     click(&mut harness, "Draft \u{b7} jira-comment-API-301.md");
     harness.run_steps(4);
     assert_eq!(drafts(&handles), 1);
-    assert!(has(
-        &harness,
-        "Hi Ann,\n\nWe added the chart values for payments.\n\nThe ticket stays with you."
-    ));
+    assert!(has(&harness, "Hi Ann,"));
+    assert!(has(&harness, "We added the chart values for payments."));
+    assert!(has(&harness, "The ticket stays with you."));
     click(&mut harness, "Draft \u{b7} jira-comment-API-301.md");
     click(&mut harness, "Draft \u{b7} jira-comment-API-301.md");
     assert_eq!(drafts(&handles), 1, "opened again, it is not read again");

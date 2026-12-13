@@ -1,6 +1,7 @@
 use crate::myprs::null_default;
 use crate::prw::Prw;
 use crate::toolfeed::{Feed, Presses, Said};
+use egui_commonmark::CommonMarkCache;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -85,6 +86,7 @@ pub struct TicketAsks {
     presses: Presses,
     outbox: Vec<AskPress>,
     opened: Vec<String>,
+    markdown: CommonMarkCache,
 }
 
 impl TicketAsks {
@@ -118,6 +120,10 @@ impl TicketAsks {
 
     pub fn draft(&self, key: &str, name: &str) -> Option<&Feed<Draft>> {
         self.drafts.get(&Self::draft_id(key, name))
+    }
+
+    pub fn markdown_cache(&mut self) -> &mut CommonMarkCache {
+        &mut self.markdown
     }
 
     pub fn want_draft(&mut self, key: &str, name: &str) {

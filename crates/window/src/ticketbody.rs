@@ -82,7 +82,11 @@ impl TicketBody<'_> {
         Self::comments(ui, t, view);
     }
 
-    fn markdown(ui: &mut Ui, salt: &str, cache: &mut CommonMarkCache, markdown: &str) {
+    pub(crate) fn body_padding() -> Margin {
+        Margin::symmetric(BOX_PAD_X, BODY_PAD_Y)
+    }
+
+    pub(crate) fn markdown(ui: &mut Ui, salt: &str, cache: &mut CommonMarkCache, markdown: &str) {
         ui.scope(|ui| {
             ui.style_mut()
                 .text_styles
@@ -126,7 +130,7 @@ impl TicketBody<'_> {
                     ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
                 ui.painter().rect_filled(line, 0.0, t.hair);
                 Frame::new()
-                    .inner_margin(Margin::symmetric(BOX_PAD_X, BODY_PAD_Y))
+                    .inner_margin(Self::body_padding())
                     .show(ui, |ui| {
                         ui.set_width(ui.available_width());
                         ui.spacing_mut().item_spacing.y = gap;

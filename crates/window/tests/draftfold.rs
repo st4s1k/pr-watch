@@ -1,0 +1,155 @@
+use crate::common::watching::Watching;
+use eframe::egui::{self, OutputCommand, Rect};
+use egui_kittest::{kittest::Queryable, Harness};
+use prw_ui::theme::{self, Palette};
+use prw_ui::themes::SPRING;
+use prw_window::draftfold::DraftFold;
+use prw_window::folds::Folds;
+use prw_window::prw::Told;
+use prw_window::ticketasks::TicketAsks;
+use prw_window::tickets::DraftRef;
+use serde_json::json;
+
+const SAMPLE_MARKDOWN: &str = "\
+| Column A | Column B |
+| --- | --- |
+| Cell 1 | Cell 2 |
+
+Use `retry_count` when retrying.
+
+- First item
+- Second item";
+
+fn push_rects(shape: &egui::epaint::Shape, found: &mut Vec<(Rect, egui::Color32, egui::Stroke)>) {
+    match shape {
+        egui::epaint::Shape::Rect(rect) => found.push((rect.rect, rect.fill, rect.stroke)),
+        egui::epaint::Shape::Vec(shapes) => {
+            for inner in shapes {
+                push_rects(inner, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn recessed_boxes(shapes: &[egui::epaint::ClippedShape], palette: &Palette) -> Vec<Rect> {
+    let mut rects = Vec::new();
+    for clipped in shapes {
+        push_rects(&clipped.shape, &mut rects);
+    }
+    rects
+        .into_iter()
+        .filter(|(_, fill, stroke)| {
+            *fill == palette.well
+                && stroke.color == palette.hair
+                && (stroke.width - 1.0).abs() < f32::EPSILON
+        })
+        .map(|(rect, _, _)| rect)
+        .collect()
+}
+
+fn draft_harness(
+    palette: &'static Palette,
+    markdown: &str,
+) -> Harness<'static, (DraftRef, Folds, TicketAsks)> {
+    let draft = DraftRef {
+        key: "API-301".into(),
+        name: "jira-comment.md".into(),
+    };
+    let mut folds = Folds::default();
+    let fold = Folds::draft(&draft.key, &draft.name);
+    folds.keep(&fold, true);
+
+    let prw = Watching::new().0.tool_read_answers(
+        "/api/tickets/draft",
+        vec![Told {
+            ok: true,
+            body: json!({ "text": markdown }),
+        }],
+    );
+    let mut asks = TicketAsks::default();
+    asks.want_draft(&draft.key, &draft.name);
+    asks.flush(&prw);
+    asks.poll(&prw);
+
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(520.0, 420.0))
+        .with_context_setup(crate::common::setup)
+        .with_render_cursor(false)
+        .build_ui_state(
+            |ui, (draft, folds, asks): &mut (DraftRef, Folds, TicketAsks)| {
+                let t = theme::tokens(ui.ctx());
+                ui.painter().rect_filled(ui.max_rect(), 0.0, t.bg);
+                DraftFold { draft }.show(ui, folds, asks);
+            },
+            (draft, folds, asks),
+        );
+    theme::install(&harness.ctx, palette);
+    harness.run_steps(4);
+    harness
+}
+
+#[test]
+fn draft_fold_renders_formatted_markdown_for_table_code_and_list() {
+    let harness = draft_harness(&theme::SPRING_NIGHT, SAMPLE_MARKDOWN);
+    harness.get_by_label("Column A");
+    harness.get_by_label("Column B");
+    harness.get_by_label("Cell 1");
+    harness.get_by_label("Cell 2");
+    harness.get_by_label("retry_count");
+    harness.get_by_label("First item");
+    harness.get_by_label("Second item");
+    assert!(
+        harness.query_by_label_contains("| Column A |").is_none(),
+        "raw markdown table pipes should not be dumped verbatim"
+    );
+    assert!(
+        harness.query_by_label_contains("`retry_count`").is_none(),
+        "raw inline code backticks should not be dumped verbatim"
+    );
+    assert!(
+        harness.query_by_label_contains("- First item").is_none(),
+        "raw bullet prefix should not be dumped verbatim"
+    );
+}
+
+#[test]
+fn draft_fold_wraps_content_in_recessed_bordered_frame_in_dark_and_light_themes() {
+    for (name, palette) in [("dark", &theme::SPRING_NIGHT), ("light", &SPRING)] {
+        let harness = draft_harness(palette, SAMPLE_MARKDOWN);
+        let boxes = recessed_boxes(&harness.output().shapes, palette);
+        assert_eq!(
+            boxes.len(),
+            1,
+            "{name}: expected 1 recessed bordered box (well fill + 1px hair stroke), got {boxes:?}"
+        );
+        let frame_rect = boxes[0];
+        let cell_rect = harness.get_by_label("Cell 1").rect();
+        assert!(
+            frame_rect.contains_rect(cell_rect),
+            "{name}: rendered content ({cell_rect:?}) should sit inside the recessed frame ({frame_rect:?})"
+        );
+        assert!(
+            frame_rect.width() > 400.0,
+            "{name}: recessed frame should span available width, got {}",
+            frame_rect.width()
+        );
+    }
+}
+
+#[test]
+fn draft_fold_copy_action_copies_raw_markdown() {
+    let mut harness = draft_harness(&theme::SPRING_NIGHT, SAMPLE_MARKDOWN);
+    harness.get_by_label("Copy").click();
+    harness.step();
+    let copied = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            OutputCommand::CopyText(text) => Some(text.as_str()),
+            _ => None,
+        });
+    assert_eq!(copied, Some(SAMPLE_MARKDOWN));
+}

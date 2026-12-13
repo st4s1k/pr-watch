@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Draft fold renders formatted markdown in a recessed box
+- **Fixed** An opened draft fold now renders formatted markdown instead of raw text, so tables, inline code, and bullet lists are readable.
+- **Changed** The rendered draft sits inside a full-width recessed bordered box using theme tokens; **Copy** still copies the raw markdown.
+
 ### Cleaned up the tickets feature
 
 - **Changed** Nothing changes for you. This refactor removes two unused dependencies from `prw-tickets`, splits `TicketWords::run` into smaller functions, and clears four shape strays in `tickets`.

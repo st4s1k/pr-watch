@@ -1,8 +1,9 @@
 use crate::copylink::CopyLink;
 use crate::folds::Folds;
 use crate::ticketasks::TicketAsks;
+use crate::ticketbody::TicketBody;
 use crate::tickets::DraftRef;
-use eframe::egui::{self, Pos2, RichText, Role, Sense, Ui, WidgetInfo};
+use eframe::egui::{self, Frame, Pos2, RichText, Role, Sense, Stroke, Ui, WidgetInfo};
 use prw_ui::theme;
 use prw_ui::widgets;
 
@@ -34,7 +35,16 @@ impl DraftFold<'_> {
             ui.add_space(theme::CARET + theme::PAD);
             ui.vertical(|ui| match (text, failed) {
                 (Some(text), _) => {
-                    ui.add(widgets::selectable(RichText::new(&text).color(t.text)).wrap());
+                    Frame::new()
+                        .fill(t.well)
+                        .stroke(Stroke::new(1.0, t.hair))
+                        .corner_radius(theme::corner())
+                        .inner_margin(TicketBody::body_padding())
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            let salt = format!("{key}/{name}");
+                            TicketBody::markdown(ui, &salt, asks.markdown_cache(), &text);
+                        });
                     Self::copy(ui, &text);
                 }
                 (None, Some(why)) => {

@@ -91,7 +91,7 @@ impl ChatText {
         let url = body[close..].strip_prefix("](")?;
         let end = url.find(')')?;
         let address = &url[..end];
-        let known = ["http://", "https://", "file://"]
+        let known = ["http://", "https://", "file://", "mailto:"]
             .iter()
             .any(|scheme| address.starts_with(scheme));
         (known
@@ -101,16 +101,17 @@ impl ChatText {
         .then(|| {
             let code = label.len() > 2 && label.starts_with('`') && label.ends_with('`');
             let shown = if code {
-                &label[1..label.len() - 1]
+                label[1..label.len() - 1].to_string()
             } else {
-                label
+                Self::decode_entities(label)
             };
             (
                 close + end + 4,
                 Span {
+                    text: shown,
                     code,
                     link: Some(address.to_string()),
-                    ..Span::plain(shown)
+                    ..Span::default()
                 },
             )
         })
@@ -145,6 +146,33 @@ impl ChatText {
         out
     }
 
+    fn entity(rest: &str) -> Option<(usize, char)> {
+        let body = rest.strip_prefix("&#")?;
+        let end = body.find(';')?;
+        let digits = &body[..end];
+        if digits.is_empty() || digits.len() > 7 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let code: u32 = digits.parse().ok()?;
+        let ch = char::from_u32(code)?;
+        Some((end + 3, ch))
+    }
+
+    fn decode_entities(text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text;
+        while let Some(first) = rest.chars().next() {
+            if let Some((taken, ch)) = Self::entity(rest) {
+                out.push(ch);
+                rest = &rest[taken..];
+            } else {
+                out.push(first);
+                rest = &rest[first.len_utf8()..];
+            }
+        }
+        out
+    }
+
     fn inline(text: &str, out: &mut Vec<Span>) {
         let mut plain = String::new();
         let mut rest = text;
@@ -154,6 +182,9 @@ impl ChatText {
                     out.push(Span::plain(&std::mem::take(&mut plain)));
                 }
                 out.push(span);
+                rest = &rest[taken..];
+            } else if let Some((taken, decoded)) = Self::entity(rest) {
+                plain.push(decoded);
                 rest = &rest[taken..];
             } else {
                 plain.push(first);
@@ -323,17 +354,23 @@ fn combine(acc: Option<Response>, next: Option<Response>) -> Option<Response> {
     }
 }
 
+const INLINE_CODE_WASH: f32 = 0.10;
+const INLINE_CODE_PAD: &str = "\u{2009}";
+
 impl ChatView<'_> {
     pub fn show(&self, ui: &mut Ui) -> Option<Response> {
         crate::profile_fn!();
         ui.scope(|ui| {
             ui.style_mut().interaction.selectable_labels = true;
             let t = theme::tokens(ui.ctx());
-            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            ui.spacing_mut().item_spacing.y = theme::SMALL_GAP;
             let mut merged = None;
-            for block in self.blocks {
+            for (at, block) in self.blocks.iter().enumerate() {
                 let response = match block {
                     Block::Heading(level, line) => {
+                        if at > 0 {
+                            ui.add_space(theme::ROW_GAP);
+                        }
                         let ink = Ink {
                             size: if *level <= 2 {
                                 theme::HEADING
@@ -400,14 +437,21 @@ impl ChatView<'_> {
                 };
                 let mut format = TextFormat::simple(font, ink.text);
                 if span.code {
-                    format.background = t.code_bg;
+                    format.background = t.text.gamma_multiply(INLINE_CODE_WASH);
                 }
                 if span.link.is_some() {
                     format.color = t.blue;
                     format.underline = Stroke::new(1.0, t.blue);
                 }
-                job.append(&span.text, 0.0, format);
-                let length = span.text.chars().count();
+                let length = if span.code {
+                    let padded = format!("{INLINE_CODE_PAD}{}{INLINE_CODE_PAD}", span.text);
+                    let count = padded.chars().count();
+                    job.append(&padded, 0.0, format);
+                    count
+                } else {
+                    job.append(&span.text, 0.0, format);
+                    span.text.chars().count()
+                };
                 if let Some(address) = &span.link {
                     links.push((chars, chars + length, address.as_str()));
                 }
@@ -417,13 +461,22 @@ impl ChatView<'_> {
         (job, links)
     }
 
+    fn plain_lines(lines: &[Vec<Span>]) -> String {
+        lines
+            .iter()
+            .map(|line| ChatText::plain(line))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     fn lines(ui: &mut Ui, lines: &[Vec<Span>], ink: Ink) -> Response {
         let t = theme::tokens(ui.ctx());
         let (mut job, links) = Self::job(t, lines, ink);
         job.wrap.max_width = ui.available_width();
         let galley = ui.painter().layout_job(job);
         let (rect, response) = ui.allocate_exact_size(galley.size(), Sense::click_and_drag());
-        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, galley.text()));
+        let label = Self::plain_lines(lines);
+        response.widget_info(|| WidgetInfo::labeled(Role::Label, true, label.as_str()));
         let at_link = |pos: Pos2| {
             let index = galley.cursor_from_pos(pos - rect.min).index.0;
             links
@@ -458,27 +511,31 @@ impl ChatView<'_> {
         marker: impl Fn(usize) -> String,
     ) -> Option<Response> {
         let t = theme::tokens(ui.ctx());
-        let mut merged = None;
-        for (at, item) in items.iter().enumerate() {
-            let response = ui
-                .horizontal_top(|ui| {
-                    ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
-                    let marker = marker(at);
-                    let column = theme::PAD + theme::SMALL_GAP;
-                    ui.allocate_ui_with_layout(
-                        Vec2::new(column, theme::ROW),
-                        eframe::egui::Layout::top_down(Align::RIGHT),
-                        |ui| {
-                            ui.colored_label(t.muted, marker);
-                        },
-                    );
-                    ui.vertical(|ui| Self::lines(ui, std::slice::from_ref(item), Ink::plain(t)))
-                        .inner
-                })
-                .inner;
-            merged = combine(merged, Some(response));
-        }
-        merged
+        ui.scope(|ui| {
+            ui.spacing_mut().item_spacing.y = theme::ROW_GAP;
+            let mut merged = None;
+            for (at, item) in items.iter().enumerate() {
+                let response = ui
+                    .horizontal_top(|ui| {
+                        ui.spacing_mut().item_spacing.x = theme::TIGHT_GAP;
+                        let marker = marker(at);
+                        let column = theme::PAD + theme::SMALL_GAP;
+                        ui.allocate_ui_with_layout(
+                            Vec2::new(column, theme::ROW),
+                            eframe::egui::Layout::top_down(Align::RIGHT),
+                            |ui| {
+                                ui.colored_label(t.muted, marker);
+                            },
+                        );
+                        ui.vertical(|ui| Self::lines(ui, std::slice::from_ref(item), Ink::plain(t)))
+                            .inner
+                    })
+                    .inner;
+                merged = combine(merged, Some(response));
+            }
+            merged
+        })
+        .inner
     }
 
     fn quote(ui: &mut Ui, lines: &[Vec<Span>]) -> Response {
@@ -524,25 +581,37 @@ impl ChatView<'_> {
             }
         }
         let gaps: f32 = columns.iter().skip(1).map(|_| theme::WIDE_GAP).sum();
-        let widths = Column::widths(&columns, ui.available_width() - gaps);
-        ScrollArea::horizontal()
-            .id_salt(ui.next_auto_id())
-            .show(ui, |ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(theme::WIDE_GAP, theme::TIGHT_GAP);
-                let mut merged = None;
-                for (row, ink) in all() {
-                    ui.horizontal_top(|ui| {
-                        for (cell, width) in row.iter().zip(&widths) {
-                            let response = ui.vertical(|ui| {
-                                ui.set_width(*width);
-                                Self::lines(ui, std::slice::from_ref(cell), ink)
-                            });
-                            merged = combine(merged.take(), Some(response.inner));
-                        }
-                    });
+        let available = ui.available_width();
+        let widths = Column::widths(&columns, available - gaps);
+        let total = widths.iter().sum::<f32>() + gaps;
+        let draw_rows = |ui: &mut Ui| {
+            ui.spacing_mut().item_spacing = Vec2::new(theme::WIDE_GAP, theme::ROW_GAP);
+            let mut merged = None;
+            for (row_idx, (row, ink)) in all().enumerate() {
+                ui.horizontal_top(|ui| {
+                    for (cell, width) in row.iter().zip(&widths) {
+                        let response = ui.vertical(|ui| {
+                            ui.set_width(*width);
+                            Self::lines(ui, std::slice::from_ref(cell), ink)
+                        });
+                        merged = combine(merged.take(), Some(response.inner));
+                    }
+                });
+                if row_idx == 0 && !rows.is_empty() {
+                    let (line, _) = ui
+                        .allocate_exact_size(Vec2::new(total.min(available), 1.0), Sense::hover());
+                    ui.painter().rect_filled(line, 0.0, t.hair);
                 }
-                merged
-            })
-            .inner
+            }
+            merged
+        };
+        if total > available + 1.0 {
+            ScrollArea::horizontal()
+                .id_salt(ui.next_auto_id())
+                .show(ui, draw_rows)
+                .inner
+        } else {
+            ui.scope(draw_rows).inner
+        }
     }
 }

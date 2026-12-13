@@ -5414,7 +5414,6 @@ dependencies = [
  "base64 0.23.1",
  "block2 0.6.2",
  "eframe",
- "egui_commonmark",
  "egui_extras",
  "egui_kittest",
  "egui_plot",

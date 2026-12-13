@@ -884,3 +884,85 @@ fn ticket_body_boxes_each_part_and_draws_dark_and_light_pictures() {
         }
     }
 }
+
+#[test]
+fn ticket_description_and_comment_render_code_blocks_with_square_copy_code_button() {
+    let description = doc(&json!([
+        {"type": "codeBlock", "content": [{"type": "text", "text": "SELECT 1;"}]}
+    ]));
+    let comments = vec![sample_comment(
+        "1",
+        None,
+        "Alex Kim",
+        "2026-12-01T10:02:00.000+0000",
+        "```sh\necho ready\n```",
+    )];
+    let mut harness = body_harness(&theme::SPRING_NIGHT, description, comments);
+    let buttons: Vec<Rect> = harness
+        .query_all_by_role_and_label(egui::Role::Button, "Copy code")
+        .map(|node| node.rect())
+        .collect();
+    assert_eq!(
+        buttons.len(),
+        2,
+        "expected Copy code buttons in both description and comment"
+    );
+    for rect in &buttons {
+        assert!(
+            (rect.width() - rect.height()).abs() < 0.5,
+            "Copy code button should be square, got {rect:?}"
+        );
+    }
+    harness
+        .query_all_by_role_and_label(egui::Role::Button, "Copy code")
+        .next()
+        .expect("description Copy code")
+        .click();
+    harness.step();
+    let copied: Vec<String> = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .filter_map(|cmd| match cmd {
+            egui::OutputCommand::CopyText(words) => Some(words.clone()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(copied, vec!["SELECT 1;".to_string()]);
+}
+
+#[test]
+fn ticket_description_wraps_wide_table_inside_box() {
+    let description = doc(&json!([{
+        "type": "table",
+        "content": [
+            {"type": "tableRow", "content": [
+                cell("Service component"),
+                cell("Responsibility in pipeline"),
+                cell("Failure recovery behaviour")
+            ]},
+            {"type": "tableRow", "content": [
+                cell("Order ingestion worker"),
+                cell("Validates incoming payloads and writes them to the queue"),
+                cell("Retries with exponential backoff until the dead-letter cap")
+            ]}
+        ]
+    }]));
+    let harness = body_harness(&theme::SPRING_NIGHT, description, Vec::new());
+    let boxes = painted_boxes(&harness.output().shapes, &theme::SPRING_NIGHT);
+    assert_eq!(boxes.len(), 1);
+    let desc_box = boxes[0];
+    let last_cell = harness
+        .get_by_label("Retries with exponential backoff until the dead-letter cap")
+        .rect();
+    assert!(
+        last_cell.right() <= desc_box.right() + 1.0,
+        "table cell ({last_cell:?}) ran past description box ({desc_box:?})"
+    );
+    assert!(
+        last_cell.height() > theme::ROW,
+        "wide table cell should wrap across lines, height={}",
+        last_cell.height()
+    );
+}

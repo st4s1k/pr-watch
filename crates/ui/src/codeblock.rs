@@ -1,7 +1,7 @@
 use crate::icons::Icon;
 use crate::theme;
 use crate::widgets;
-use egui::{Align, Frame, Label, Layout, Margin, Response, RichText, Stroke, Ui};
+use egui::{Align, Frame, Label, Layout, Margin, Response, RichText, Stroke, Ui, Vec2};
 use std::time::Duration;
 
 const COPIED_HOLD: f64 = 1.5;
@@ -37,7 +37,8 @@ impl CodeBlock {
                     } else {
                         (Icon::Copy, "Copy code")
                     };
-                    if widgets::icon_button(ui, icon, tip, false).clicked() {
+                    let square = Vec2::splat(theme::ICON_BUTTON.y);
+                    if widgets::icon_button_sized(ui, icon, tip, tip, square, false).clicked() {
                         ui.ctx().copy_text(code.to_string());
                         ui.ctx().data_mut(|data| data.insert_temp(id, now));
                     }

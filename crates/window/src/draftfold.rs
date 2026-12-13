@@ -42,8 +42,7 @@ impl DraftFold<'_> {
                         .inner_margin(TicketBody::body_padding())
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
-                            let salt = format!("{key}/{name}");
-                            TicketBody::markdown(ui, &salt, asks.markdown_cache(), &text);
+                            TicketBody::markdown(ui, &text);
                         });
                     Self::copy(ui, &text);
                 }

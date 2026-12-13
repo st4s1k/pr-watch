@@ -96,7 +96,7 @@ fn draft_fold_renders_formatted_markdown_for_table_code_and_list() {
     harness.get_by_label("Column B");
     harness.get_by_label("Cell 1");
     harness.get_by_label("Cell 2");
-    harness.get_by_label("retry_count");
+    harness.get_by_label_contains("retry_count");
     harness.get_by_label("First item");
     harness.get_by_label("Second item");
     assert!(
@@ -152,4 +152,59 @@ fn draft_fold_copy_action_copies_raw_markdown() {
             _ => None,
         });
     assert_eq!(copied, Some(SAMPLE_MARKDOWN));
+}
+
+#[test]
+fn draft_fold_wraps_wide_table_inside_frame_without_clipping() {
+    let markdown = "\
+| Service component | Responsibility in pipeline | Failure recovery behaviour |
+| --- | --- | --- |
+| Order ingestion worker | Validates incoming payloads and writes them to the queue | Retries with exponential backoff until the dead-letter cap |";
+    let harness = draft_harness(&theme::SPRING_NIGHT, markdown);
+    let boxes = recessed_boxes(&harness.output().shapes, &theme::SPRING_NIGHT);
+    assert_eq!(boxes.len(), 1);
+    let frame = boxes[0];
+    for cell in [
+        "Service component",
+        "Failure recovery behaviour",
+        "Retries with exponential backoff until the dead-letter cap",
+    ] {
+        let rect = harness.get_by_label(cell).rect();
+        assert!(
+            rect.right() <= frame.right() + 1.0,
+            "cell {cell:?} ({rect:?}) ran past frame right ({frame:?})"
+        );
+    }
+    let wrapped = harness
+        .get_by_label("Retries with exponential backoff until the dead-letter cap")
+        .rect();
+    assert!(
+        wrapped.height() > theme::ROW,
+        "wide cell should wrap across lines, height={}",
+        wrapped.height()
+    );
+}
+
+#[test]
+fn draft_fold_renders_fenced_code_with_square_copy_code_button() {
+    let markdown = "Run this:\n```sh\ncargo nextest run\n```";
+    let mut harness = draft_harness(&theme::SPRING_NIGHT, markdown);
+    let copy_btn = harness.get_by_label("Copy code");
+    let rect = copy_btn.rect();
+    assert!(
+        (rect.width() - rect.height()).abs() < 0.5,
+        "Copy code button should be square, got {rect:?}"
+    );
+    copy_btn.click();
+    harness.step();
+    let copied = harness
+        .output()
+        .platform_output
+        .commands
+        .iter()
+        .find_map(|cmd| match cmd {
+            OutputCommand::CopyText(text) => Some(text.as_str()),
+            _ => None,
+        });
+    assert_eq!(copied, Some("cargo nextest run"));
 }

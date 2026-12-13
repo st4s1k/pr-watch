@@ -1,6 +1,6 @@
 use crate::adfmark::AdfMark;
+use crate::chattext::{Block, ChatText};
 use crate::prw::Prw;
-use egui_commonmark::CommonMarkCache;
 use serde::Deserialize;
 use serde_json::Value;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -75,9 +75,8 @@ type Reading = Receiver<Result<Comments, String>>;
 pub struct ExpandView {
     pub key: String,
     pub comments: Option<Result<Comments, String>>,
-    pub cache: CommonMarkCache,
     reading: Option<Reading>,
-    described: Option<(Value, String)>,
+    described: Option<(Value, Vec<Block>)>,
 }
 
 impl ExpandView {
@@ -86,7 +85,6 @@ impl ExpandView {
         ExpandView {
             key,
             comments: None,
-            cache: CommonMarkCache::default(),
             reading,
             described: None,
         }
@@ -112,11 +110,13 @@ impl ExpandView {
         }));
     }
 
-    pub fn description(&mut self, doc: &Value) -> (&str, &mut CommonMarkCache) {
+    pub fn description(&mut self, doc: &Value) -> &[Block] {
         if self.described.as_ref().is_none_or(|(kept, _)| kept != doc) {
-            self.described = Some((doc.clone(), AdfMark::markdown(doc)));
+            let markdown = AdfMark::markdown(doc);
+            self.described = Some((doc.clone(), ChatText::blocks(&markdown)));
         }
-        let markdown = self.described.as_ref().map_or("", |(_, markdown)| markdown);
-        (markdown, &mut self.cache)
+        self.described
+            .as_ref()
+            .map_or(&[], |(_, blocks)| blocks.as_slice())
     }
 }

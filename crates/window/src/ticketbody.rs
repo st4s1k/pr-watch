@@ -1,11 +1,11 @@
+use crate::chattext::{ChatText, ChatView};
 use crate::expand::{Comment, Comments, ExpandView};
 use crate::ticketrow::status_ink;
 use crate::tickets::{Decision, Side, TicketRow};
 use eframe::egui::{
-    self, pos2, vec2, CornerRadius, Frame, Label, Margin, Rect, RichText, Sense, Stroke, TextStyle,
+    self, pos2, vec2, CornerRadius, Frame, Label, Margin, Rect, RichText, Sense, Stroke,
     TextWrapMode, Ui,
 };
-use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 use prw_ui::controls;
 use prw_ui::theme::{self, Palette};
 use prw_ui::widgets::{self, selectable};
@@ -14,7 +14,6 @@ const BOX_RADIUS: u8 = 6;
 const BOX_PAD_X: i8 = 10;
 const HEAD_PAD_Y: i8 = 5;
 const BODY_PAD_Y: i8 = 8;
-const MARKDOWN_HEAD: f32 = 14.0;
 const REPLY_INDENT: i8 = 22;
 const REPLY_STEM_X: f32 = 11.0;
 const REPLY_JOIN_Y: f32 = 14.0;
@@ -64,7 +63,7 @@ impl TicketBody<'_> {
             Self::decisions(ui, t, &side.decisions);
             if !side.doc.is_null() {
                 ui.add_space(theme::SMALL_GAP);
-                let (markdown, cache) = view.description(&side.doc);
+                let blocks = view.description(&side.doc);
                 Self::boxed(
                     ui,
                     t,
@@ -75,7 +74,9 @@ impl TicketBody<'_> {
                                 .color(t.text),
                         );
                     },
-                    |ui| Self::markdown(ui, "description", cache, markdown),
+                    |ui| {
+                        let _ = ChatView { blocks }.show(ui);
+                    },
                 );
             }
         }
@@ -86,16 +87,9 @@ impl TicketBody<'_> {
         Margin::symmetric(BOX_PAD_X, BODY_PAD_Y)
     }
 
-    pub(crate) fn markdown(ui: &mut Ui, salt: &str, cache: &mut CommonMarkCache, markdown: &str) {
-        ui.scope(|ui| {
-            ui.style_mut()
-                .text_styles
-                .insert(TextStyle::Heading, theme::semibold(MARKDOWN_HEAD));
-            ui.spacing_mut().interact_size.y = ui.text_style_height(&TextStyle::Body);
-            ui.push_id(salt, |ui| {
-                CommonMarkViewer::new().show(ui, cache, markdown);
-            });
-        });
+    pub(crate) fn markdown(ui: &mut Ui, markdown: &str) {
+        let blocks = ChatText::blocks(markdown);
+        let _ = ChatView { blocks: &blocks }.show(ui);
     }
 
     fn boxed(
@@ -208,12 +202,7 @@ impl TicketBody<'_> {
     }
 
     fn comments(ui: &mut Ui, t: &Palette, view: &mut ExpandView) {
-        let ExpandView {
-            key,
-            comments,
-            cache,
-            ..
-        } = view;
+        let ExpandView { key, comments, .. } = view;
         let count = match comments {
             Some(Ok(all)) if all.failure().is_none() => {
                 format!(" \u{b7} {}", all.count_of(key))
@@ -228,11 +217,11 @@ impl TicketBody<'_> {
             Some(Err(why)) => {
                 ui.label(RichText::new(format!("Can't read Jira comments: {why}")).color(t.red));
             }
-            Some(Ok(all)) => Self::thread(ui, t, all, key, cache),
+            Some(Ok(all)) => Self::thread(ui, t, all, key),
         }
     }
 
-    fn thread(ui: &mut Ui, t: &Palette, all: &Comments, key: &str, cache: &mut CommonMarkCache) {
+    fn thread(ui: &mut Ui, t: &Palette, all: &Comments, key: &str) {
         if let Some(why) = all.failure() {
             ui.label(RichText::new(why).color(t.red));
             return;
@@ -242,7 +231,7 @@ impl TicketBody<'_> {
             ui.label(RichText::new("No comments yet.").color(t.muted));
         }
         for (first, replies) in threads {
-            let parent = Self::comment(ui, t, first, cache);
+            let parent = Self::comment(ui, t, first);
             ui.add_space(theme::SECTION_GAP);
             let mut stem_top = parent.bottom();
             for reply in replies {
@@ -251,7 +240,7 @@ impl TicketBody<'_> {
                         left: REPLY_INDENT,
                         ..Default::default()
                     })
-                    .show(ui, |ui| Self::comment(ui, t, reply, cache))
+                    .show(ui, |ui| Self::comment(ui, t, reply))
                     .inner;
                 Self::reply_line(ui, t, parent.left(), stem_top, rect);
                 stem_top = rect.top() + REPLY_JOIN_Y - REPLY_CORNER;
@@ -260,7 +249,7 @@ impl TicketBody<'_> {
         }
     }
 
-    fn comment(ui: &mut Ui, t: &Palette, one: &Comment, cache: &mut CommonMarkCache) -> Rect {
+    fn comment(ui: &mut Ui, t: &Palette, one: &Comment) -> Rect {
         Self::boxed(
             ui,
             t,
@@ -276,7 +265,7 @@ impl TicketBody<'_> {
                     controls::web_link(ui, &one.when(), &one.url);
                 }
             },
-            |ui| Self::markdown(ui, &one.id, cache, &one.markdown),
+            |ui| Self::markdown(ui, &one.markdown),
         )
     }
 

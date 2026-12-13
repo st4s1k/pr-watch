@@ -273,7 +273,7 @@ impl ToolsLand<'_> {
                     wait / 60
                 ));
             }
-            crate::pausespan::of("push").in_scope(|| self.clock.sleep(wait));
+            crate::pausespan::PauseSpan::of("push").in_scope(|| self.clock.sleep(wait));
             tries += 1;
         };
         self.run.let_go_ship();

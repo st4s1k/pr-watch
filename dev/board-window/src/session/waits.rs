@@ -138,7 +138,7 @@ impl Waits {
                     &why
                 });
             }
-            pause.get_or_insert_with(|| crate::pausespan::of(&why).entered());
+            pause.get_or_insert_with(|| crate::pausespan::PauseSpan::of(&why).entered());
             said = why;
             clock.sleep(LOOK);
         }

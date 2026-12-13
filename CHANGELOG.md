@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Unified markdown rendering across chat, drafts and tickets
+
+- **Changed** Chat messages, draft folds, and ticket descriptions and comments now share one markdown renderer.
+  Headings add top space, blocks keep clear gaps, and inline code uses a softer padded tint.
+  Tables wrap cells to fit the available width, and fenced code blocks show a square Copy code icon button.
+
 ### Cleaner open ticket trees and questions in My tickets
 
 - **Fixed** Open tickets in My tickets no longer draw full-width horizontal lines across their tree stems, cards, or PR rows.

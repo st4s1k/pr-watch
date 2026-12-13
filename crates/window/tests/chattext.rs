@@ -860,3 +860,83 @@ fn compacted_message_draws_line_with_time() {
         .query_by_label("Conversation compacted · 01:46")
         .is_some());
 }
+
+#[test]
+fn heading_has_more_top_breathing_room_than_a_paragraph_and_blocks_keep_clean_gaps() {
+    let blocks = ChatText::blocks(
+        "First paragraph\n\nSecond paragraph\n\n## Section head\n\nThird paragraph",
+    );
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(520.0, 260.0))
+        .with_context_setup(|ctx| {
+            crate::common::setup(ctx);
+            theme::install(ctx, &SPRING_NIGHT);
+        })
+        .build_ui(move |ui| {
+            let _ = ChatView { blocks: &blocks }.show(ui);
+        });
+    harness.run();
+    let first = harness.get_by_label("First paragraph").rect();
+    let second = harness.get_by_label("Second paragraph").rect();
+    let head = harness.get_by_label("Section head").rect();
+    let para_gap = second.top() - first.bottom();
+    let head_gap = head.top() - second.bottom();
+    assert!(
+        para_gap >= theme::SMALL_GAP - 0.5,
+        "paragraph gap ({para_gap}) should be at least SMALL_GAP"
+    );
+    assert!(
+        head_gap >= para_gap + theme::ROW_GAP - 0.5,
+        "heading top gap ({head_gap}) should exceed paragraph gap ({para_gap}) by ROW_GAP"
+    );
+}
+
+#[test]
+#[cfg_attr(not(target_os = "macos"), ignore = "macOS only: needs a GPU")]
+fn inline_code_uses_softer_tint_instead_of_code_bg_and_entities_decode_as_plain_text() {
+    let spans = ChatText::spans("a &#42;b&#42; c and [x &#42;y&#42;](https://example.com)");
+    assert_eq!(
+        spans,
+        vec![
+            plain("a *b* c and "),
+            Span {
+                link: Some("https://example.com".into()),
+                ..plain("x *y*")
+            },
+        ]
+    );
+    let mut harness = bubble_harness("session", "Run `   ` now.", &SPRING_NIGHT);
+    let rect = harness
+        .query_all_by_label_contains("Run ")
+        .next()
+        .expect("inline code paragraph")
+        .rect();
+    let run_w = harness.ctx.fonts_mut(|fonts| {
+        fonts
+            .layout_no_wrap(
+                "Run ".into(),
+                theme::regular(theme::BODY),
+                SPRING_NIGHT.text,
+            )
+            .size()
+            .x
+    });
+    let ppp = harness.ctx.pixels_per_point();
+    let image = harness.render().expect("render inline code");
+    let pixel = image
+        .get_pixel(
+            pixel_at((rect.left() + run_w + 4.0) * ppp),
+            pixel_at(rect.center().y * ppp),
+        )
+        .0;
+    assert_ne!(
+        pixel,
+        SPRING_NIGHT.code_bg.to_array(),
+        "inline code should not use stark code_bg"
+    );
+    assert_ne!(
+        pixel,
+        SPRING_NIGHT.raised.to_array(),
+        "inline code should still stand out from Claude bubble"
+    );
+}

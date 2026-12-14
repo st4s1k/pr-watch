@@ -11,8 +11,8 @@ use prw_dev::session::masters::Masters;
 use prw_dev::session::reset::Reset;
 use prw_dev::session::world::Real as SessionWorld;
 use prw_dev::session::{
-    End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, BASE_TOOLS, NO_WAKEUPS, SCREEN_RULE,
-    WAIT_TOOLS, WORKFLOWS_NOTE,
+    End, Opts, Session, Settings, Texts, BACKGROUND_PROMPT, BASE_TOOLS, NO_WAKEUPS, READ_TOOLS,
+    SCREEN_RULE, WAIT_TOOLS, WORKFLOWS_NOTE,
 };
 use serde_json::{json, Value};
 use sessionkit::{
@@ -3401,8 +3401,8 @@ fn stage_sessions_start_with_only_their_tools() {
         ("triage", BASE_TOOLS),
         ("rebase", BASE_TOOLS),
         ("dig", BASE_TOOLS),
-        ("docsfull", BASE_TOOLS),
-        ("docsweep", BASE_TOOLS),
+        ("docsfull", READ_TOOLS),
+        ("docsweep", READ_TOOLS),
     ];
     for (label, tools) in table {
         let call = args_of(label);

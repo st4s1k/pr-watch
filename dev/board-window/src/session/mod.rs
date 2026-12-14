@@ -35,8 +35,8 @@ pub use end::End;
 pub use opts::Opts;
 pub use settings::Settings;
 pub use texts::{
-    tools_of, Texts, BACKGROUND_PROMPT, BASE_TOOLS, NO_WAKEUPS, SCREEN_RULE, WAIT_TOOLS,
-    WORKFLOWS_NOTE,
+    tools_of, Texts, BACKGROUND_PROMPT, BASE_TOOLS, NO_WAKEUPS, READ_TOOLS, SCREEN_RULE,
+    WAIT_TOOLS, WORKFLOWS_NOTE,
 };
 
 use crate::reader::agy::Keys;

@@ -17,15 +17,15 @@ with its one last line.";
 
 pub const NO_WAKEUPS: &str = "ScheduleWakeup,CronCreate,CronDelete";
 
+pub const READ_TOOLS: &str = "Bash,Read";
 pub const BASE_TOOLS: &str = "Bash,Read,Edit,Write,Agent,ToolSearch";
 pub const WAIT_TOOLS: &str = "Bash,Read,Edit,Write,Agent,ToolSearch,Monitor,TaskStop";
 
 pub fn tools_of(label: &str) -> Option<&'static str> {
     match label {
         "build" | "review" | "fix" | "groom" | "retry" => Some(WAIT_TOOLS),
-        "plan" | "queue-add" | "triage" | "rebase" | "dig" | "docsfull" | "docsweep" => {
-            Some(BASE_TOOLS)
-        }
+        "plan" | "queue-add" | "triage" | "rebase" | "dig" => Some(BASE_TOOLS),
+        "docsfull" | "docsweep" => Some(READ_TOOLS),
         _ => None,
     }
 }

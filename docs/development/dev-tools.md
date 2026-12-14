@@ -185,9 +185,9 @@ A step is a `tracing` span of the program, written by `crates/core/src/trace.rs`
 from the nearest parent that has them. It rotates with the other logs.
 - `session`: one runner session, with its stage, lane, item, source, asked model, effort, RAM peak and result.
 - `stream`: what the model's stream said at its end. It has the real model, turns, tokens and cost.
-- `ship`: one commit's checks and push, with how it ended.
+- `ship`: one commit's checks and push, with how it ended. Since v1.427.0, it also records `ci` and `wait` child spans for `train` and `fix`.
 - `cargo`: one cargo check, with its log and how many steps failed.
-- `wait`: a wait for a cargo or ship lock, for a source with room, or at the usage gate. A lock wait is the child of its check.
+- `wait`: a wait for a cargo or ship lock, for a source with room, for `train` or `fix`, or at the usage gate. A lock wait is the child of its check.
 - `hook`: one verdict of the dev guard, the usage gate hook or the size reminder, with the rule that refused. It holds no
   command, path or prompt text.
 - `reply` and `agent`: one reply or one agent of the dev chat, with turns, tokens, cost and time from its transcript. The

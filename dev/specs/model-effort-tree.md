@@ -106,7 +106,7 @@ Each provider has best-fitting defaults per session kind (`ProviderInfo::default
 | --- | --- | --- |
 | Dev runners: plan | Opus, high (small items medium); searches with Haiku | Where Plan says By size. S Sonnet medium; M Opus medium; L Opus high; XL Fable high. Haiku search since 2026-10-24 |
 | Dev runners: build | Sonnet, high (small items medium); searches with Haiku | Where Build says By size. S Sonnet low; M Sonnet medium; L Sonnet high; XL Opus high. Haiku search since 2026-10-24 |
-| Dev runners: review of medium and larger items | M, L and XL Opus high | the runner starts the review itself on the Review row of By size (Settings); never Sonnet or Haiku |
+| Dev runners: review of L, XL and multi-part M items | multi-part M, L and XL Opus high | the runner starts the review itself on the Review row of By size (Settings) since v1.417.0; never Sonnet or Haiku |
 | Dev runners: a failed build's one retry | Opus, high | removed 2026-11-27 (no model switch under the hood; the maintainer, 2026-11-26) |
 | Dev runners: doctor for a stuck runner | Opus, high | its own Jobs row (model, effort, source) since v1.313.2 |
 | Full review of others' PRs | Opus, high | as the tree, since 2026-10-15 (Opus, xhigh before) |

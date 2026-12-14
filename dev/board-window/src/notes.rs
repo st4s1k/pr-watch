@@ -1,12 +1,14 @@
 use crate::cards::{chevron, section, Head};
-use crate::controls::{dot, Controls, Kind};
+use crate::controls::{dot, web_link, Controls, Kind};
 use crate::lane::Lanes;
 use crate::links::Links;
 use crate::nosession::{ActionFace, NoSession};
 use crate::parts::fact;
+use crate::queue::pictures;
 use crate::read::{errors as errors_of, health, holds, lanes, released, systems, tests_job};
 use crate::reader::errors::{ErrorRow, Errors, Kind as Decided, Outcome};
 use crate::reader::flight::InFlight;
+use crate::reader::queue::QueueRow;
 use crate::reader::releases::{Made, Release};
 use crate::reader::testsjob::Outcome as JobOutcome;
 use crate::run::cmd;
@@ -16,12 +18,20 @@ use crate::{Board, Error};
 use eframe::egui::{vec2, Align, Label, Layout, RichText, Sense, TextStyle, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone, CONTROL_HIGH};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, PartialEq)]
+struct NoteLink {
+    label: String,
+    url: String,
+}
 
 struct Note {
     key: String,
     words: String,
     tone: Tone,
     lines: Vec<String>,
+    links: Vec<NoteLink>,
 }
 
 impl Note {
@@ -31,6 +41,7 @@ impl Note {
             words,
             tone,
             lines: vec![],
+            links: vec![],
         }
     }
 }
@@ -66,6 +77,7 @@ fn notes(b: &Board) -> Vec<Note> {
             words: head(n.titles.len()),
             tone: Tone::Green,
             lines: n.titles.clone(),
+            links: vec![],
         })
         .collect();
     all.extend(b.failed.iter().map(|f| {
@@ -99,7 +111,9 @@ fn notes(b: &Board) -> Vec<Note> {
             ));
         }
     }
+    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
     for l in lanes(r) {
+        all.extend(picture_notes(l.key, l.name, &l.queue.rows, &home));
         let Ok(InFlight::Item(f)) = &l.flight else {
             continue;
         };
@@ -124,6 +138,7 @@ fn notes(b: &Board) -> Vec<Note> {
                 words,
                 tone: Tone::Amber,
                 lines: vec![],
+                links: vec![],
             });
         }
     }
@@ -170,6 +185,35 @@ pub fn unread_count(b: &Board) -> usize {
     notes(b).len()
 }
 
+fn picture_notes(lane_key: &str, lane_name: &str, rows: &[QueueRow], home: &Path) -> Vec<Note> {
+    rows.iter()
+        .filter(|r| r.drawn)
+        .map(|r| {
+            let links = r
+                .picture
+                .iter()
+                .filter_map(|p| {
+                    let full = pictures::placed(p, home);
+                    Links::file(&full.to_string_lossy()).map(|url| NoteLink {
+                        label: p.clone(),
+                        url,
+                    })
+                })
+                .collect();
+            Note {
+                key: format!("picture:{lane_key}:{}", r.id),
+                words: format!(
+                    "{lane_name}: {} — picture drawn, waits for your Yes",
+                    r.title
+                ),
+                tone: Tone::Amber,
+                lines: vec![],
+                links,
+            }
+        })
+        .collect()
+}
+
 fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
     rows.iter()
         .filter(|x| matches!(x.made, Made::PrWatch | Made::Ticketboard) && now - x.at < 15 * 60)
@@ -178,6 +222,7 @@ fn release_notes(rows: &[Release], now: i64) -> Vec<Note> {
             words: format!("Released {} at {}", x.tag, x.when),
             tone: Tone::Green,
             lines: x.titles.clone(),
+            links: vec![],
         })
         .collect()
 }
@@ -214,6 +259,7 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
         words,
         tone,
         lines,
+        links,
     } in all
     {
         ui.horizontal_top(|ui| {
@@ -232,6 +278,9 @@ fn notifications_rows(ui: &mut Ui, b: &mut Board, all: Vec<Note>) {
                     ui.add_space(lift);
                     ui.add(Label::new(RichText::new(&words).color(t.text)).wrap());
                     titles(ui, &key, &lines);
+                    for link in &links {
+                        web_link(ui, &link.label, &link.url);
+                    }
                 });
             });
         });

@@ -19,7 +19,7 @@ pub struct Wait {
     pub agent: bool,
 }
 
-fn placed(written: &str, home: &Path) -> PathBuf {
+pub fn placed(written: &str, home: &Path) -> PathBuf {
     match written.strip_prefix("~/.pr-watch-dev/") {
         Some(rest) => crate::cmds::devhome::DevHome::mac_for(home).join(rest),
         None => home.join(written.strip_prefix("~/").unwrap_or(written)),

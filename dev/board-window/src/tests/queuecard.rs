@@ -35,3 +35,27 @@ fn yes_is_an_action_only_when_a_row_is_drawn() {
     assert_eq!(QueueCard::actions(&[plain.clone(), held]), []);
     assert_eq!(QueueCard::actions(&[plain, drawn]).len(), 1);
 }
+
+#[test]
+fn missing_path_line_drops_once_file_exists_on_disk() {
+    let home = std::env::temp_dir().join(format!("prw-queuecard-test-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&home);
+    let drawn_path = "~/.pr-watch-dev/mockups/card/drawn.png";
+    let absent_path = "~/.pr-watch-dev/mockups/card/absent.png";
+    let file = home.join(".pr-watch-dev/mockups/card/drawn.png");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    std::fs::write(&file, b"png").unwrap();
+
+    let row = QueueRow {
+        id: "card".into(),
+        picture: vec![drawn_path.into(), absent_path.into()],
+        drawn: false,
+        ..QueueRow::default()
+    };
+    let lines = QueueCard::queued(&row, &home);
+    let _ = std::fs::remove_dir_all(&home);
+    assert!(!lines.iter().any(|l| l.contains(drawn_path)));
+    assert!(lines
+        .iter()
+        .any(|l| l == &format!("Missing: {absent_path}.")));
+}

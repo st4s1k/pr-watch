@@ -4,6 +4,7 @@ use crate::lanecmd::LaneCmd;
 use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
+use crate::queue::pictures;
 use crate::read::{gate_wait, holds, Lane};
 use crate::reader::estimate::Estimate;
 use crate::reader::items::{Kind, Priority, Size};
@@ -14,6 +15,7 @@ use crate::Board;
 use eframe::egui::Ui;
 use prw_ui::icons::Icon;
 use prw_ui::theme::Tone;
+use std::path::Path;
 
 const QUEUE: [Col; 9] = [
     col("#", Cell::Number),
@@ -30,7 +32,7 @@ const QUEUE: [Col; 9] = [
 pub struct QueueCard;
 
 impl QueueCard {
-    fn queued(x: &QueueRow) -> Vec<String> {
+    fn queued(x: &QueueRow, home: &Path) -> Vec<String> {
         let mut more = vec![];
         if let Some(first) = x.waits.chars().next() {
             more.push(
@@ -41,7 +43,9 @@ impl QueueCard {
             );
         }
         for path in &x.picture {
-            more.push(format!("Missing: {path}."));
+            if !pictures::placed(path, home).is_file() {
+                more.push(format!("Missing: {path}."));
+            }
         }
         more.push(x.takes());
         if let Some(hover) = x.estimate.as_ref().and_then(Estimate::hover) {
@@ -138,10 +142,8 @@ impl QueueCard {
                 };
                 let link = if x.drawn {
                     x.picture.first().and_then(|p| {
-                        let full = p
-                            .strip_prefix("~/")
-                            .map_or_else(|| p.clone(), |r| format!("{home}/{r}"));
-                        Links::named(p, Links::file(&full))
+                        let full = pictures::placed(p, Path::new(&home));
+                        Links::named(p, Links::file(&full.to_string_lossy()))
                     })
                 } else {
                     Links::named("Its spec", Links::file(&x.spec))
@@ -179,7 +181,7 @@ impl QueueCard {
                     priority_by: x.priority_by.clone(),
                     lifter: x.lifted_by.clone(),
                     under: String::new(),
-                    more: Self::queued(x),
+                    more: Self::queued(x, Path::new(&home)),
                     md: x.md.clone(),
                     parts: x.parts.clone(),
                     link,

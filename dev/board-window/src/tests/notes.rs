@@ -21,3 +21,35 @@ fn only_new_app_and_ticketboard_releases_are_noted() {
     }
     assert!(release_notes(&[row(Made::Devboard, 1)], 10_000).is_empty());
 }
+
+#[test]
+fn drawn_picture_waits_surface_in_notifications_with_clickable_link() {
+    let home = Path::new("/Users/you");
+    let pic = "~/.pr-watch-dev/mockups/card/after.png";
+    let drawn = QueueRow {
+        id: "card".into(),
+        title: "Card layout".into(),
+        picture: vec![pic.into()],
+        drawn: true,
+        ..QueueRow::default()
+    };
+    let pending = QueueRow {
+        id: "other".into(),
+        title: "Other".into(),
+        picture: vec!["~/.pr-watch-dev/mockups/other/after.png".into()],
+        drawn: false,
+        ..QueueRow::default()
+    };
+    let got = picture_notes("queue", "App", &[drawn, pending], home);
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].key, "picture:queue:card");
+    assert!(got[0].words.contains("App: Card layout"));
+    assert!(got[0].words.contains("waits for your Yes"));
+    assert_eq!(
+        got[0].links,
+        vec![NoteLink {
+            label: pic.into(),
+            url: "file:///Users/you/.pr-watch-dev/mockups/card/after.png".into(),
+        }]
+    );
+}

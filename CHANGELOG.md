@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Refused reads of disallowed skills now log as info
+
+- **Fixed** Background sessions that try to read a disallowed skill under `~/.claude/skills/` no longer log a warning in Errors. The guard still refuses the read, and now logs it as info.
+
 ### Untouched tickets can now be started
 
 - **Fixed** Clicking Start on a ticket you have not started before now works instead of failing with "This ticket changed: reload".

@@ -693,3 +693,23 @@ fn a_refused_write_to_a_read_only_folder_is_info() {
     let hint = nothing_to_add(&s, "A fix session: a step was refused: Write");
     assert!(hint.contains("kept off on purpose"), "{hint}");
 }
+
+#[test]
+fn a_refused_read_of_a_disallowed_skill_is_info() {
+    let (s, folder) = world();
+    let review = limits("review", &folder, &[]);
+
+    let out = hook(
+        &s,
+        &review,
+        &json!({
+            "tool_name": "Read",
+            "tool_input": {"file_path": "~/.claude/skills/ticket-workflow/SKILL.md"},
+            "cwd": folder
+        }),
+    );
+    assert!(refused(&out), "{}", out.err);
+    assert!(out.err.contains("outside your folders"), "{}", out.err);
+    let hint = nothing_to_add(&s, "A review session: a step was refused: Read");
+    assert!(hint.contains("kept off on purpose"), "{hint}");
+}

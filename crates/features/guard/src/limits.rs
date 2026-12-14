@@ -33,6 +33,8 @@ struct Raw {
     orchestrator: bool,
 }
 
+const SKILLS_DIR: &str = "~/.claude/skills";
+
 const REVIEW_SKILL: &str = "~/.claude/skills/prw-pr-review";
 
 const TEAM_FILE: &str = "~/.claude/skills/ticket-workflow/TEAM.md";
@@ -185,6 +187,8 @@ impl Limits {
 
     pub(crate) fn outside_read(&self, path: &str, cwd: &Path) -> Error {
         let mut line = format!("{path} is outside your folders; read only inside them");
+        let expanded = expand(path);
+        let resolved = resolve(&expanded, cwd);
         let home = dirs_home().map(|home| home.to_string_lossy().into_owned());
         if kinds::has_word(self.kind, Word::Libfile) {
             if let Some(usage) = home.and_then(|home| (self.in_cache)(path, &home, cwd)) {
@@ -192,7 +196,10 @@ impl Limits {
                 return Error::NoGap(line);
             }
         }
-        match (self.locate)(&resolve(&expand(path), cwd)) {
+        if is_under_skills(&expanded, &resolved, cwd) {
+            return Error::KeptOff(line);
+        }
+        match (self.locate)(&resolved) {
             Some(Place::Ref(_)) => {
                 if let Some(tail) = self.ref_repo_line(path, cwd) {
                     let _ = write!(line, "; {tail}");
@@ -313,17 +320,28 @@ fn dirs_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-pub(crate) fn resolve(path: &Path, cwd: &Path) -> PathBuf {
-    let mut clean = PathBuf::new();
+fn is_under_skills(expanded: &Path, resolved: &Path, cwd: &Path) -> bool {
+    let skills = expand(SKILLS_DIR);
+    resolved.starts_with(resolve(&skills, Path::new("/")))
+        || clean(expanded, cwd).starts_with(clean(&skills, Path::new("/")))
+}
+
+fn clean(path: &Path, cwd: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
     for part in cwd.join(path).components() {
         match part {
             Component::ParentDir => {
-                clean.pop();
+                out.pop();
             }
             Component::CurDir => {}
-            other => clean.push(other),
+            other => out.push(other),
         }
     }
+    out
+}
+
+pub(crate) fn resolve(path: &Path, cwd: &Path) -> PathBuf {
+    let clean = clean(path, cwd);
     let mut rest = Vec::new();
     let mut head = clean.clone();
     loop {

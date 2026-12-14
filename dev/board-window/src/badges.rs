@@ -46,6 +46,10 @@ impl TabBadge {
                 worst = worst.max(Self::severity_rank(row));
             }
         }
+        if !errors.bad.is_empty() {
+            count += errors.bad.len();
+            worst = worst.max(3);
+        }
         let tone = match worst {
             3 => Tone::Red,
             2 => Tone::Amber,
@@ -88,7 +92,7 @@ impl TabBadge {
             .as_deref()
             .unwrap_or(&[])
             .iter()
-            .filter(|topic| topics::state_word(&topic.state) == "waiting")
+            .filter(|topic| matches!(topics::state_word(&topic.state), "asking" | "waiting"))
             .count();
         Self::new(count, Tone::Amber, "Topics waiting".into())
     }

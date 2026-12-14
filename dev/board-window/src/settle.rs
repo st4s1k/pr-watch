@@ -115,15 +115,6 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
             own_file.display()
         ));
     }
-    for other in topics::open(&repo.join("dev"))
-        .iter()
-        .filter(|t| t.name != s.topic && t.state.starts_with("open"))
-    {
-        said.push(format!(
-            "{}: still \"State: open\"; set it asking, settled, follow-up or waiting (after {})",
-            other.name, s.topic
-        ));
-    }
     for p in s.points.iter().filter(|p| !is_path(p, repo)) {
         said.push(format!("{p}: not a path; point at the file, never copy it"));
     }
@@ -133,7 +124,9 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
         .iter()
         .filter(|p| s.done && p.split([':', '#']).next().unwrap_or("").ends_with(&own))
     {
-        said.push(format!("{p}: moves to topics/done/ as the topic is done; point at its decisions/<name>.md file and items"));
+        said.push(format!(
+            "{p}: deleted as the topic is done; point at its decisions/<name>.md file and items"
+        ));
     }
     let owner = if s.from.is_empty() { &s.topic } else { &s.from };
     if !s.from.is_empty() {
@@ -143,8 +136,11 @@ pub fn refusals(s: &Settle, repo: &Path) -> Vec<String> {
                 "from {}: no ~/.pr-watch-dev/topics/{}.md",
                 s.from, s.from
             )),
-            Ok(t) if !t.contains("State: waiting") => {
-                said.push(format!("from {}: not \"State: waiting\"", s.from));
+            Ok(t) if !t.contains("State: open") && !t.contains("State: asking") => {
+                said.push(format!(
+                    "from {}: not \"State: open\" or \"State: asking\"",
+                    s.from
+                ));
             }
             Ok(_) => {}
         }
@@ -273,9 +269,7 @@ fn save(tools: &Path) -> Result<(), Error> {
         .join("topics")
         .join(format!("{}.md", s.topic));
     if s.done && topic.exists() {
-        let done = DevHome::of(tools).join("topics/done");
-        fs::create_dir_all(&done)?;
-        fs::rename(&topic, done.join(format!("{}.md", s.topic)))?;
+        fs::remove_file(&topic).at(topic.display().to_string())?;
     }
     write(&DevHome::of(tools).join(FLAG), &flag_owner())
 }
@@ -322,7 +316,7 @@ fn ask(tools: &Path, hook: &Value) -> Option<&'static str> {
     if clear_waits(tools) || !DevChat::is(hook) {
         return None;
     }
-    topics::open(tools)
+    topics::all(tools)
         .iter()
         .any(|t| topics::state_word(&t.state) == "settled")
         .then_some("settle")

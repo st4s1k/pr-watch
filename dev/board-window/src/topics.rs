@@ -8,12 +8,50 @@ use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum TopicBucket {
+    NeedsYou,
+    Open,
+}
+
+impl TopicBucket {
+    pub const ALL: [TopicBucket; 2] = [TopicBucket::NeedsYou, TopicBucket::Open];
+
+    pub fn of(state: &str) -> Option<Self> {
+        match state_word(state) {
+            "asking" => Some(Self::NeedsYou),
+            "open" => Some(Self::Open),
+            _ => None,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::NeedsYou => "Needs you",
+            Self::Open => "Open",
+        }
+    }
+
+    pub fn key_word(self) -> &'static str {
+        match self {
+            Self::NeedsYou => "asking",
+            Self::Open => "open",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Topic {
     pub stem: String,
     pub name: String,
     pub line: String,
     pub state: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct TopicScan {
+    pub topics: Vec<Topic>,
+    pub bad: Vec<String>,
 }
 
 const NOT_TOPICS: [&str; 2] = ["away", "handover-agy"];
@@ -44,7 +82,7 @@ fn parse(stem: &str, text: &str) -> Topic {
     }
 }
 
-pub fn open(tools: &Path) -> Vec<Topic> {
+pub fn all(tools: &Path) -> Vec<Topic> {
     let mut files: Vec<PathBuf> = fs::read_dir(DevHome::of(tools).join("topics"))
         .map(|d| d.flatten().map(|e| e.path()).collect())
         .unwrap_or_default();
@@ -68,17 +106,38 @@ pub fn open(tools: &Path) -> Vec<Topic> {
     topics
 }
 
+pub fn scan(tools: &Path) -> TopicScan {
+    let mut scan = TopicScan::default();
+    for topic in all(tools) {
+        if topic.bucket().is_some() {
+            scan.topics.push(topic);
+        } else if topic.state.is_empty() {
+            scan.bad.push(format!(
+                "Topic {}.md: missing State line (expected \"State: asking\" or \"State: open\")",
+                topic.stem
+            ));
+        } else {
+            scan.bad.push(format!(
+                "Topic {}.md: unrecognized state \"{}\" (expected \"asking\" or \"open\")",
+                topic.stem,
+                state_word(&topic.state)
+            ));
+        }
+    }
+    scan
+}
+
+pub fn open(tools: &Path) -> Vec<Topic> {
+    scan(tools).topics
+}
+
+pub fn invalid_states(tools: &Path) -> Vec<String> {
+    scan(tools).bad
+}
+
 pub fn read(tools: &Path, name: &str) -> Option<Topic> {
-    let dirs = [
-        DevHome::of(tools).join("topics"),
-        DevHome::of(tools).join("topics/done"),
-    ];
-    dirs.iter().find_map(|d| {
-        Some(parse(
-            name,
-            &fs::read_to_string(d.join(format!("{name}.md"))).ok()?,
-        ))
-    })
+    let path = DevHome::of(tools).join("topics").join(format!("{name}.md"));
+    Some(parse(name, &fs::read_to_string(path).ok()?))
 }
 
 pub fn list(topics: &[Topic]) -> String {
@@ -87,12 +146,16 @@ pub fn list(topics: &[Topic]) -> String {
     }
     let lines: Vec<String> = topics
         .iter()
-        .map(|t| format!("- {}: {} ({})", t.name, t.line, state_label(&t.state)))
+        .map(|t| format!("- {}: {} ({})", t.name, t.line, t.state))
         .collect();
     lines.join("\n")
 }
 
 impl Topic {
+    pub fn bucket(&self) -> Option<TopicBucket> {
+        TopicBucket::of(&self.state)
+    }
+
     pub fn closed(&self) -> bool {
         self.state.starts_with("closed")
     }
@@ -111,39 +174,32 @@ impl Topic {
     }
 }
 
-pub fn state_label(word: &str) -> &str {
-    if word.is_empty() {
-        "no state"
-    } else {
-        word
+pub fn grouped(topics: Vec<Topic>) -> Vec<(TopicBucket, Vec<Topic>)> {
+    let mut needs_you = Vec::new();
+    let mut open_bucket = Vec::new();
+    for topic in topics {
+        match topic.bucket() {
+            Some(TopicBucket::NeedsYou) => needs_you.push(topic),
+            Some(TopicBucket::Open) => open_bucket.push(topic),
+            None => {}
+        }
     }
-}
-
-pub fn state_order(word: &str) -> (u8, &str) {
-    let rank = match word {
-        "asking" => 0,
-        "open" => 1,
-        "waiting" => 2,
-        "digging" => 3,
-        "settled" => 5,
-        "closed" => 6,
-        "" => 7,
-        _ => 4,
-    };
-    (rank, word)
-}
-
-pub fn grouped(topics: Vec<Topic>) -> (Vec<Topic>, Vec<Topic>) {
-    let (mut closed, mut live): (Vec<Topic>, Vec<Topic>) =
-        topics.into_iter().partition(Topic::closed);
-    live.sort_by(|a, b| {
-        state_order(state_word(&a.state))
-            .cmp(&state_order(state_word(&b.state)))
-            .then_with(|| Reverse(a.rank()).cmp(&Reverse(b.rank())))
-            .then_with(|| a.name.cmp(&b.name))
-    });
-    closed.sort_by(|a, b| a.name.cmp(&b.name));
-    (live, closed)
+    let mut groups = Vec::new();
+    for (bucket, mut items) in [
+        (TopicBucket::NeedsYou, needs_you),
+        (TopicBucket::Open, open_bucket),
+    ] {
+        if items.is_empty() {
+            continue;
+        }
+        items.sort_by(|a, b| {
+            Reverse(a.rank())
+                .cmp(&Reverse(b.rank()))
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        groups.push((bucket, items));
+    }
+    groups
 }
 
 const CUT: usize = 90;
@@ -163,26 +219,19 @@ fn cut(line: &str) -> String {
     format!("{}\u{2026}", head.trim_end())
 }
 
-pub fn overview(topics: Vec<Topic>, only_open: bool) -> String {
-    if topics.is_empty() {
+pub fn overview(topics: Vec<Topic>, _only_open: bool) -> String {
+    let groups = grouped(topics);
+    if groups.is_empty() {
         return "No open topics.".to_string();
     }
-    let (live, closed) = grouped(topics);
     let mut blocks = Vec::new();
-    if !live.is_empty() {
-        blocks.push(format!("Open ({})", live.len()));
-        blocks.extend(live.iter().map(|t| {
-            format!(
-                "{} \u{b7} {}\n{}",
-                t.name,
-                state_label(state_word(&t.state)),
-                cut(&t.line)
-            )
-        }));
-    }
-    if !closed.is_empty() && !only_open {
-        let names: Vec<&str> = closed.iter().map(|t| t.name.as_str()).collect();
-        blocks.push(format!("Closed ({}): {}", closed.len(), names.join(", ")));
+    for (bucket, items) in groups {
+        blocks.push(format!("{} ({})", bucket.label(), items.len()));
+        blocks.extend(
+            items
+                .iter()
+                .map(|t| format!("{} \u{b7} {}\n{}", t.name, bucket.label(), cut(&t.line))),
+        );
     }
     blocks.join("\n\n")
 }

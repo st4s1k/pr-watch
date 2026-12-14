@@ -345,7 +345,7 @@ fn app_or_decisions_or_needs_maintainer_dig_opens_waiting_topic_instead_of_auto_
     assert_eq!(w.added.len(), 0);
     assert_eq!(w.topics.len(), 1);
     assert_eq!(w.topics[0].0, "trace-step-wait-ship-lock");
-    assert!(w.topics[0].1.contains("State: waiting. Opened: 2026-12-14"));
+    assert!(w.topics[0].1.contains("State: open. Opened: 2026-12-14"));
 
     let mut w2 = FakeWorld::base();
     w2.dig_reply = Some("SCOPE: needs-maintainer\nNeed UI decision.\nREADY optimizer\n".into());
@@ -570,12 +570,12 @@ fn an_unconfirmed_dev_only_item_is_queued_high() {
 }
 
 #[test]
-fn a_closed_topic_reopens_as_waiting_with_its_history() {
+fn a_closed_topic_reopens_as_open_with_its_history() {
     let tools = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("optimizer-reopen-{}", std::process::id()));
     let _ = fs::remove_dir_all(&tools);
     let file = tools.join("topics/trace-step-cargo.md");
-    let new = "# trace-step-cargo\n\nSecond.\nState: waiting. Opened: 2026-12-20\nTrace: step:cargo\n\n## Facts\n\n- the second time\n";
+    let new = "# trace-step-cargo\n\nSecond.\nState: open. Opened: 2026-12-20\nTrace: step:cargo\n\n## Facts\n\n- the second time\n";
     open_topic(&tools, "trace-step-cargo", new).unwrap();
     assert_eq!(fs::read_to_string(&file).unwrap(), new);
 
@@ -586,7 +586,7 @@ fn a_closed_topic_reopens_as_waiting_with_its_history() {
     .unwrap();
     open_topic(&tools, "trace-step-cargo", new).unwrap();
     let got = fs::read_to_string(&file).unwrap();
-    assert!(got.contains("State: waiting. Opened: 2026-12-20"), "{got}");
+    assert!(got.contains("State: open. Opened: 2026-12-20"), "{got}");
     assert!(!got.contains("State: closed"), "{got}");
     assert!(got.contains("- the first time") && got.contains("- the second time"));
     assert_eq!(open_trace_keys_in(&tools), ["step:cargo"]);
@@ -730,7 +730,7 @@ fn real_helpers_read_open_topics_existing_shipped_and_roundtrip_scorecard() {
     fs::create_dir_all(&topics_dir).unwrap();
     fs::write(
         topics_dir.join("ship-lock-waits.md"),
-        "# ship-lock-waits\n\nSummary.\nState: waiting. Opened: 2026-12-10\nTrace: step:wait:ship-lock\n",
+        "# ship-lock-waits\n\nSummary.\nState: open. Opened: 2026-12-10\nTrace: step:wait:ship-lock\n",
     )
     .unwrap();
     fs::write(

@@ -156,3 +156,25 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
         );
     }
 }
+
+#[test]
+fn build_errors_badge_counts_invalid_topic_states_in_bad() {
+    let board = Board::new(json!({
+        "errors": {
+            "Ok": {
+                "none_yet": true,
+                "rows": [],
+                "bad": ["Topic stray.md: unrecognized state \"waiting\" (expected \"asking\" or \"open\")"],
+                "counts": { "came_back": 0, "handled_today": 0, "in_progress": 0, "done": 0, "flow": 0 }
+            }
+        }
+    }));
+    assert_eq!(
+        TabBadge::of(DevCard::BuildErrors, &board),
+        Some(TabBadge {
+            count: 1,
+            tone: Tone::Red,
+            label: "Build errors open".into(),
+        })
+    );
+}

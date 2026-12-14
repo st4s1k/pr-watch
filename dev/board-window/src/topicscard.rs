@@ -5,7 +5,7 @@ use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
 use crate::reader::items::Priority;
-use crate::topics::{grouped, open, state_label, state_order, state_word, Topic};
+use crate::topics::{grouped, open, Topic, TopicBucket};
 use crate::Board;
 use eframe::egui::{
     self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
@@ -18,39 +18,31 @@ struct StateStyle {
     tone: Tone,
 }
 
-fn state_style(word: &str) -> StateStyle {
-    match word {
-        "asking" => StateStyle {
+fn state_style(bucket: TopicBucket) -> StateStyle {
+    match bucket {
+        TopicBucket::NeedsYou => StateStyle {
             title: Some(Tone::Amber),
             tone: Tone::Amber,
         },
-        "waiting" => StateStyle {
-            title: Some(Tone::Muted),
-            tone: Tone::Plain,
-        },
-        _ => StateStyle {
+        TopicBucket::Open => StateStyle {
             title: None,
             tone: Tone::Plain,
         },
     }
 }
 
-struct StateGroup {
-    word: String,
+struct BucketGroup {
+    bucket: TopicBucket,
     topics: Vec<Topic>,
 }
 
-impl StateGroup {
+impl BucketGroup {
     fn key(&self) -> String {
-        format!("{} {}", TopicsCard::KEY, self.word)
+        format!("{} {}", TopicsCard::KEY, self.bucket.key_word())
     }
 
     fn head<'a>(&'a self, key: &'a str) -> Head<'a> {
-        Head::new(key, state_label(&self.word)).facts(vec![fact(
-            self.topics.len(),
-            "",
-            Tone::Plain,
-        )])
+        Head::new(key, self.bucket.label()).facts(vec![fact(self.topics.len(), "", Tone::Plain)])
     }
 }
 
@@ -66,52 +58,37 @@ impl TopicsCard {
     }
 
     fn heading_facts(all: &[Topic]) -> Vec<Fact> {
-        let mut counts: Vec<(&str, usize)> = Vec::new();
-        for word in all.iter().map(|t| state_word(&t.state)) {
-            match counts.iter_mut().find(|(w, _)| *w == word) {
-                Some((_, n)) => *n += 1,
-                None => counts.push((word, 1)),
-            }
-        }
-        counts.sort_by_key(|(w, _)| state_order(w));
         let levels = [Priority::Urgent, Priority::High]
             .into_iter()
             .filter_map(|level| {
                 let count = all
                     .iter()
-                    .filter(|t| t.level() == Some(level) && !t.closed())
+                    .filter(|t| t.bucket().is_some() && t.level() == Some(level))
                     .count();
                 (count > 0).then(|| Fact {
                     lit: true,
                     ..fact(count, level.word(), PriorityPill(level).tone())
                 })
             });
-        levels
-            .chain(counts.into_iter().map(|(w, n)| {
-                let style = state_style(w);
-                Fact {
-                    lit: style.tone == Tone::Amber,
-                    ..fact(n, state_label(w), style.tone)
-                }
-            }))
-            .collect()
+        let buckets = TopicBucket::ALL.into_iter().filter_map(|bucket| {
+            let count = all.iter().filter(|t| t.bucket() == Some(bucket)).count();
+            if count == 0 {
+                return None;
+            }
+            let style = state_style(bucket);
+            Some(Fact {
+                lit: style.tone == Tone::Amber,
+                ..fact(count, bucket.label(), style.tone)
+            })
+        });
+        levels.chain(buckets).collect()
     }
 
-    fn groups(all: Vec<Topic>) -> Vec<StateGroup> {
-        let (live, closed) = grouped(all);
-        let mut groups: Vec<StateGroup> = Vec::new();
-        for t in live.into_iter().chain(closed) {
-            let word = state_word(&t.state);
-            match groups.iter_mut().find(|g| g.word == word) {
-                Some(group) => group.topics.push(t),
-                None => groups.push(StateGroup {
-                    word: word.to_string(),
-                    topics: vec![t],
-                }),
-            }
-        }
-        groups.sort_by(|a, b| state_order(&a.word).cmp(&state_order(&b.word)));
-        groups
+    fn groups(all: Vec<Topic>) -> Vec<BucketGroup> {
+        grouped(all)
+            .into_iter()
+            .map(|(bucket, topics)| BucketGroup { bucket, topics })
+            .collect()
     }
 
     pub fn body(ui: &mut Ui, b: &mut Board) {
@@ -137,11 +114,11 @@ impl TopicsCard {
         }
         for group in &groups {
             let key = group.key();
-            if group.word != "asking" {
+            if group.bucket != TopicBucket::NeedsYou {
                 Self::fold_first(b, &key);
             }
             let mut head = group.head(&key);
-            if let Some(tone) = state_style(&group.word).title {
+            if let Some(tone) = state_style(group.bucket).title {
                 head = head.title_colour(tone.colour(t));
             }
             part(

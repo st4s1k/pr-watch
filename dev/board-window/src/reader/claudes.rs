@@ -26,12 +26,10 @@ impl Claudes<'_> {
         let tools = &self.dirs.tools;
         !name.is_empty()
             && !name.contains('/')
-            && ["topics", "topics/done"].iter().any(|d| {
-                DevHome::of(tools)
-                    .join(d)
-                    .join(format!("{name}.md"))
-                    .exists()
-            })
+            && DevHome::of(tools)
+                .join("topics")
+                .join(format!("{name}.md"))
+                .exists()
     }
 
     fn runs_claude(command: &str) -> bool {

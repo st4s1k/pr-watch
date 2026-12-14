@@ -102,9 +102,7 @@ pub fn open_topic(tools: &Path, topic: &str, text: &str) -> Result<(), Error> {
     let Ok(old) = fs::read_to_string(&file) else {
         return put_beside(&file, text);
     };
-    let closed = topics::open(tools)
-        .into_iter()
-        .any(|t| t.stem == topic && t.closed());
+    let closed = topics::read(tools, topic).is_some_and(|t| t.closed());
     if closed {
         put_beside(&file, &reopened_topic(&old, text))?;
     }
@@ -195,22 +193,9 @@ impl OptimizerWorld for Real {
         }
     }
 
-    fn close_topic(&mut self, topic: &str, note: &str) {
+    fn close_topic(&mut self, topic: &str, _note: &str) {
         let file = DevHome::of(&self.0.q.tools).join(format!("topics/{topic}.md"));
-        let Ok(text) = fs::read_to_string(&file) else {
-            return;
-        };
-        let mut updated = text
-            .replace("State: waiting", "State: closed")
-            .replace("State: open", "State: closed");
-        if !note.is_empty() {
-            if !updated.ends_with('\n') {
-                updated.push('\n');
-            }
-            updated.push_str(note);
-            updated.push('\n');
-        }
-        let _ = put_beside(&file, &updated);
+        let _ = fs::remove_file(&file);
     }
 
     fn say(&mut self, line: &str) {

@@ -498,7 +498,7 @@ fn cut_parks_the_item_and_writes_the_topic() {
         );
         let topic = fs::read_to_string(w.q.tools.join(format!("topics/delete-{id}.md"))).unwrap();
         for want in [
-            "State: waiting (the groom would delete it; it waits parked for your pick). Opened: ",
+            "State: asking (the groom would delete it; it waits parked for your pick). Opened: ",
             &format!("Item: tools {id}, S, bug."),
             was,
             "Why: start date passed",
@@ -558,11 +558,7 @@ fn settle_does_each_pick() {
         "{}",
         log(&w.q)
     );
-    let now_topic = fs::read_to_string(w.q.tools.join("topics/delete-now.md")).unwrap();
-    assert!(
-        now_topic.contains("State: settled (") && now_topic.contains("; delete). Opened: "),
-        "{now_topic}"
-    );
+    assert!(!w.q.tools.join("topics/delete-now.md").exists());
 
     assert_eq!(run(&w, &["settle", "par", "keep"]).0, 0);
     let par = json_of(&w.q, "parked/tools/par.json");
@@ -575,8 +571,7 @@ fn settle_does_each_pick() {
             .any(|c| c.as_str().unwrap().ends_with(": start date passed")),
         "{par}"
     );
-    let par_topic = fs::read_to_string(w.q.tools.join("topics/delete-par.md")).unwrap();
-    assert!(par_topic.contains("; keep). Opened: "), "{par_topic}");
+    assert!(!w.q.tools.join("topics/delete-par.md").exists());
 
     assert_eq!(run(&w, &["settle", "lat", "later"]).0, 1);
     assert_eq!(run(&w, &["settle", "lat", "later", "save for Q1"]).0, 0);
@@ -584,8 +579,7 @@ fn settle_does_each_pick() {
         json_of(&w.q, "later/tools/lat.json")["valuable"],
         json!("save for Q1")
     );
-    let lat_topic = fs::read_to_string(w.q.tools.join("topics/delete-lat.md")).unwrap();
-    assert!(lat_topic.contains("; later). Opened: "), "{lat_topic}");
+    assert!(!w.q.tools.join("topics/delete-lat.md").exists());
     assert_eq!(run(&w, &["settle", "lat", "delete"]).0, 1);
 }
 

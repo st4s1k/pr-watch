@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
-const TOPIC: &str = "# slow\n\nState: waiting (after a). Opened: 2026-11-01\n\nIt is slow.\n";
+const TOPIC: &str = "# slow\n\nState: open (after a). Opened: 2026-11-01\n\nIt is slow.\n";
 
 fn topic_file(w: &World) -> PathBuf {
     let at = w.clone.join("dev/topics/slow.md");
@@ -120,7 +120,7 @@ impl DigWorld for Kit {
 
 #[test]
 fn open_topic_goes_first() {
-    let mut w = Kit::with(&[("a", "waiting"), ("b", "open")]);
+    let mut w = Kit::with(&[("a", "asking"), ("b", "open")]);
     assert!(step(&mut w));
     assert_eq!(w.ran, ["b"]);
 }

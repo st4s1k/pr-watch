@@ -109,7 +109,7 @@ impl OptimizerEngine {
         let text = format!(
             "# {topic}\n\n\
              Trace of {day}: {} hit {gain} (budget {}).\n\
-             State: waiting. Opened: {day}\n\
+             State: open. Opened: {day}\n\
              Trace: {}\n\
              {note_block}\n\
              ## Facts\n\n\

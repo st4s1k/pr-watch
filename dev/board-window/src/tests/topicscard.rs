@@ -10,16 +10,15 @@ fn topic(state: &str) -> Topic {
 }
 
 #[test]
-fn heading_counts_each_state_word_in_order() {
+fn heading_counts_fixed_two_buckets_in_order_and_skips_invalid_states() {
     let all = vec![
         topic("closed. Opened: 2026-11-01"),
         topic("settled, item queued"),
         topic("waiting"),
-        topic("digging"),
-        topic("waiting (for a yes)"),
-        topic("zebra (custom)"),
-        topic("follow-up (dug)"),
+        topic("done"),
+        topic(""),
         topic("open"),
+        topic("open (multi-step)"),
         topic("asking (needs a yes)"),
     ];
     let got: Vec<(String, String, Tone, bool)> = TopicsCard::heading_facts(&all)
@@ -27,21 +26,15 @@ fn heading_counts_each_state_word_in_order() {
         .map(|f| (f.value, f.what, f.tone, f.lit))
         .collect();
     let want = vec![
-        ("1".to_string(), "asking".to_string(), Tone::Amber, true),
-        ("1".to_string(), "open".to_string(), Tone::Plain, false),
-        ("2".to_string(), "waiting".to_string(), Tone::Plain, false),
-        ("1".to_string(), "digging".to_string(), Tone::Plain, false),
-        ("1".to_string(), "follow-up".to_string(), Tone::Plain, false),
-        ("1".to_string(), "zebra".to_string(), Tone::Plain, false),
-        ("1".to_string(), "settled".to_string(), Tone::Plain, false),
-        ("1".to_string(), "closed".to_string(), Tone::Plain, false),
+        ("1".to_string(), "Needs you".to_string(), Tone::Amber, true),
+        ("2".to_string(), "Open".to_string(), Tone::Plain, false),
     ];
     assert_eq!(got, want);
 }
 
 #[test]
 fn heading_counts_high_first() {
-    let all = vec![topic("waiting, high (a red main)"), topic("digging")];
+    let all = vec![topic("asking, high (a red main)"), topic("open")];
     let got: Vec<(String, String, Tone)> = TopicsCard::heading_facts(&all)
         .into_iter()
         .map(|f| (f.value, f.what, f.tone))
@@ -51,49 +44,36 @@ fn heading_counts_high_first() {
 }
 
 #[test]
-fn heading_does_not_count_a_closed_high_topic() {
-    let all = vec![topic("closed, high (a red main)"), topic("digging")];
+fn heading_does_not_count_an_invalid_state_high_topic() {
+    let all = vec![topic("closed, high (a red main)"), topic("open")];
     let got = TopicsCard::heading_facts(&all);
     assert!(got.iter().all(|f| f.what != "high"));
 }
 
 #[test]
-fn heading_names_the_group_with_no_state_and_puts_it_last() {
-    let all = vec![topic(""), topic("waiting"), topic("open")];
-    let got: Vec<(String, String)> = TopicsCard::heading_facts(&all)
-        .into_iter()
-        .map(|f| (f.value, f.what))
-        .collect();
-    assert_eq!(
-        got,
-        vec![
-            ("1".to_string(), "open".to_string()),
-            ("1".to_string(), "waiting".to_string()),
-            ("1".to_string(), "no state".to_string()),
-        ]
-    );
-    assert!(got.iter().all(|(_, what)| !what.is_empty()));
-}
-
-#[test]
-fn group_head_of_a_topic_without_a_state_is_not_empty() {
+fn groups_only_emit_needs_you_and_open_buckets() {
     let all = vec![
         topic(""),
         topic("closed. Opened: 2026-11-01"),
+        topic("waiting"),
         topic("open"),
+        topic("asking (needs pick)"),
     ];
     let groups = TopicsCard::groups(all);
-    let titles: Vec<String> = groups
+    let titles: Vec<(String, String)> = groups
         .iter()
         .map(|g| {
             let key = g.key();
-            g.head(&key).title.to_string()
+            (key.clone(), g.head(&key).title.to_string())
         })
         .collect();
-    assert_eq!(titles, vec!["open", "closed", "no state"]);
-    let last = groups.last().unwrap();
-    let key = last.key();
-    assert_eq!(last.head(&key).key, "TOPICS ");
+    assert_eq!(
+        titles,
+        vec![
+            ("TOPICS asking".to_string(), "Needs you".to_string()),
+            ("TOPICS open".to_string(), "Open".to_string()),
+        ]
+    );
 }
 
 #[test]

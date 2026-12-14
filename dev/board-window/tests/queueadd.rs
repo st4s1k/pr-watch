@@ -684,8 +684,8 @@ fn a_confirmed_time_later_than_the_clock_is_refused() {
     assert!(err.contains("Confirmed says 2999-01-01 00:00"), "{err}");
 }
 
-fn topic(w: &World, dir: &str, name: &str, state: &str) {
-    let folder = w.q.tools.join("topics").join(dir);
+fn topic(w: &World, name: &str, state: &str) {
+    let folder = w.q.tools.join("topics");
     fs::create_dir_all(&folder).unwrap();
     fs::write(
         folder.join(format!("{name}.md")),
@@ -695,10 +695,10 @@ fn topic(w: &World, dir: &str, name: &str, state: &str) {
 }
 
 #[test]
-fn an_item_takes_its_topics_priority_urgent_as_high_also_from_done() {
+fn an_item_takes_its_topics_priority_urgent_as_high() {
     let w = ready("add-high-topic");
-    topic(&w, "", "a", "waiting, urgent (a lane cannot build)");
-    topic(&w, "done", "b", "closed, high (a red main)");
+    topic(&w, "a", "asking, urgent (a lane cannot build)");
+    topic(&w, "b", "open, high (a red main)");
     let one = item("First fix.", "S", "bug", "Topic: dev/topics/a.md\n");
     let two = item("Second fix.", "S", "bug", "Topic: `dev/topics/b.md`\n");
     let first = add(&w, &one, &["--lane", "tools"]);
@@ -718,7 +718,7 @@ fn an_item_takes_its_topics_priority_urgent_as_high_also_from_done() {
 #[test]
 fn an_item_of_a_plain_or_missing_topic_is_medium() {
     let w = ready("add-plain-topic");
-    topic(&w, "", "p", "waiting");
+    topic(&w, "p", "open");
     let plain = item("Plain fix.", "S", "bug", "Topic: dev/topics/p.md\n");
     let gone = item("Lost fix.", "S", "bug", "Topic: dev/topics/none.md\n");
     let (code, out, _) = add(&w, &plain, &["--lane", "tools"]);

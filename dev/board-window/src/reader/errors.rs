@@ -426,7 +426,7 @@ pub fn read(
 ) -> Result<Errors, Error> {
     let path = DevHome::of(tools).join("state/errors.json");
     let flow = flow_rows(kept, tools, now);
-    let mut bad = vec![];
+    let mut bad = crate::topics::invalid_states(tools);
     let (checking, no_new) = check_state(kept, tools, now, &mut bad);
     let Some(file) = kept.read(&path) else {
         return if path.exists() {

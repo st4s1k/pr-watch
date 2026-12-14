@@ -93,7 +93,7 @@ impl Cut {
         } = self;
         format!(
             "**Delete {list} \"{title}\"?**\n\
-             State: waiting (the groom would delete it; it waits parked for your pick). Opened: {at}.\n\n\
+             State: asking (the groom would delete it; it waits parked for your pick). Opened: {at}.\n\n\
              The groom would delete this item, so it parked it and opened this topic.\n\
              DECISIONS \"Groom the queue\" means checking every queued item against the latest decisions, Then of 2026-11-14 00:59.\n\n\
              Item: {list} {id}, {size}, {kind}.\n\
@@ -126,9 +126,7 @@ pub fn cut(q: &Queue, list: &str, start: &str, file: &str) -> Told {
             return Err(Error::Refused(format!("'{}' is building now", hit.title)));
         }
         let path = DevHome::of(&q.tools).join(format!("topics/delete-{}.md", hit.name));
-        if fs::read_to_string(&path)
-            .is_ok_and(|t| !t.lines().any(|l| l.starts_with("State: settled")))
-        {
+        if path.exists() {
             return Err(Error::Refused(format!(
                 "topics/delete-{}.md exists already",
                 hit.name
@@ -226,12 +224,9 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
             format!("groom settle: topics/delete-{id}.md has no State line"),
         );
     };
-    if !state_line.starts_with("waiting") {
+    if !state_line.starts_with("asking") && !state_line.starts_with("waiting") {
         return Told::failed(1, format!("groom settle: delete-{id} is settled already"));
     }
-    let opened = state_line
-        .split_once("Opened: ")
-        .map_or("", |(_, o)| o.trim_end_matches('.'));
     let list = field("Item: ")
         .and_then(|s| s.split_whitespace().next())
         .unwrap_or("");
@@ -280,18 +275,7 @@ pub fn settle(q: &Queue, id: &str, pick: &str, why: &str) -> Told {
                 _ => return Err(Error::Refused(format!("unknown pick '{pick}'"))),
             }
             q.branch.save(&format!("groom settle {id}: {pick}"));
-            let settled = format!("State: settled ({at}; {pick}). Opened: {opened}.");
-            let updated: String = text
-                .lines()
-                .map(|l| {
-                    if l.starts_with("State: ") {
-                        format!("{settled}\n")
-                    } else {
-                        format!("{l}\n")
-                    }
-                })
-                .collect();
-            Pairs::write_whole(&path, &updated)?;
+            let _ = fs::remove_file(&path);
             Ok(())
         },
     );

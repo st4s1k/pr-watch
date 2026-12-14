@@ -449,7 +449,7 @@ fn handover_of_an_open_topic_says_still_open() {
 }
 
 #[test]
-fn done_topic_moves_to_done() {
+fn done_topic_is_deleted_without_archiving() {
     let repo = Repo::new("done");
     fs::create_dir_all(repo.tools().join("topics")).unwrap();
     fs::write(repo.tools().join("topics/build-rows.md"), "# build-rows\n").unwrap();
@@ -461,8 +461,8 @@ fn done_topic_moves_to_done() {
             .code(),
         Some(0)
     );
-    assert!(repo.tools().join("topics/done/build-rows.md").exists());
     assert!(!repo.tools().join("topics/build-rows.md").exists());
+    assert!(!repo.tools().join("topics/done").exists());
 }
 
 #[test]
@@ -588,7 +588,7 @@ fn waiting(repo: &Repo, name: &str, state: &str) {
 #[test]
 fn a_carried_picture_of_a_waiting_topic_is_checked_under_its_name() {
     let repo = Repo::new("from");
-    waiting(&repo, "sessions-plan-row", "waiting");
+    waiting(&repo, "sessions-plan-row", "open");
     fs::create_dir_all(repo.tools().join("topics/images")).unwrap();
     fs::write(
         repo.tools().join("topics/images/review-now-empty-5.png"),
@@ -623,14 +623,14 @@ fn from_needs_a_waiting_topic_and_its_message() {
             .any(|l| l.contains("~/.pr-watch-dev/topics/sessions-plan-row.md")),
         "{said:?}"
     );
-    waiting(&repo, "sessions-plan-row", "open");
+    waiting(&repo, "sessions-plan-row", "closed");
     assert!(
         refusals(&s, &repo.0)
             .iter()
-            .any(|l| l.contains("State: waiting")),
-        "not waiting"
+            .any(|l| l.contains("State: open")),
+        "not open or asking"
     );
-    waiting(&repo, "sessions-plan-row", "waiting");
+    waiting(&repo, "sessions-plan-row", "open");
     let empty = carried_from("sessions-plan-row", " ");
     assert!(
         refusals(&empty, &repo.0)
@@ -784,22 +784,19 @@ fn saving(topic: &str) -> Settle {
 }
 
 #[test]
-fn save_refused_while_another_topic_still_says_open() {
+fn save_allows_another_topic_with_state_open() {
     let repo = Repo::new("openother");
     topic_file(&repo, "a", "open. Opened: 2026-11-06 10:14.");
     topic_file(&repo, "b", "open. Opened: 2026-11-06 10:14.");
     let s = saving("a");
-    assert_eq!(
-        refusals(&s, &repo.0),
-        vec![
-            r#"b: still "State: open"; set it asking, settled, follow-up or waiting (after a)"#
-                .to_string()
-        ]
+    assert!(
+        refusals(&s, &repo.0).is_empty(),
+        "{:?}",
+        refusals(&s, &repo.0)
     );
     let out = repo.run("save", &serde_json::to_string(&s).unwrap());
-    assert_eq!(out.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&out.stdout).contains("b: still \"State: open\""));
-    assert!(!repo.flag().exists());
+    assert_eq!(out.status.code(), Some(0));
+    assert!(repo.flag().exists());
 }
 
 #[test]

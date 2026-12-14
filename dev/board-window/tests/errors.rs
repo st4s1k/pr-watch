@@ -676,3 +676,40 @@ fn check_now_button_and_no_new_errors_state() {
         .expect("Check now button");
     assert!(btn.accesskit_node().is_disabled());
 }
+
+#[test]
+fn invalid_and_missing_topic_states_appear_in_build_errors() {
+    let t = Tools::new("topic-errors");
+    t.file(
+        "topics/valid-ask.md",
+        "# ask\n\nNeeds pick.\n\nState: asking.\n",
+    );
+    t.file(
+        "topics/valid-open.md",
+        "# open\n\nOngoing.\n\nState: open.\n",
+    );
+    t.file("topics/away.md", "# away\n\nNotes.\n");
+    t.file("topics/handover-agy.md", "# handover\n\nNo state.\n");
+    t.file("topics/missing.md", "# missing\n\nNo state line.\n");
+    t.file(
+        "topics/stray.md",
+        "# stray\n\nBad state.\n\nState: waiting.\n",
+    );
+
+    let got = errors::read(&mut Kept::default(), t.path(), &[], true, &now()).unwrap();
+    assert_eq!(got.bad.len(), 2, "{:?}", got.bad);
+    assert!(
+        got.bad
+            .iter()
+            .any(|l| l.contains("missing.md") && l.contains("missing State")),
+        "{:?}",
+        got.bad
+    );
+    assert!(
+        got.bad
+            .iter()
+            .any(|l| l.contains("stray.md") && l.contains("\"waiting\"")),
+        "{:?}",
+        got.bad
+    );
+}

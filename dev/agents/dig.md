@@ -1,6 +1,6 @@
 ---
 name: dig
-description: Digs into one waiting topic of pr-watch, read only, and writes its facts, cause, queued items, options, pick and questions in the "## Dig" section of the topic's file.
+description: Digs into one open topic of pr-watch, read only, and writes its facts, cause, queued items, options, pick and questions in the "## Dig" section of the topic's file.
 model: sonnet
 effort: high
 ---

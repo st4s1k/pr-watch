@@ -184,7 +184,7 @@ impl Suite {
             logs.join(", ")
         };
         let body = format!(
-            "**A test stays red after two fixes: {test}**\nState: waiting, high ({test} red after two fixes). Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
+            "**A test stays red after two fixes: {test}**\nState: asking, high ({test} red after two fixes). Opened: {when}.\n\nTest: `{test}`\n{}\nLogs: {logs}\n\nThe release waits for it. Unpark it once fixed, or drop it.\n",
             notes.join("\n")
         );
         queue.write_topic(&name, &body);

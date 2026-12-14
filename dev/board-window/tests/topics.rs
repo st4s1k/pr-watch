@@ -21,7 +21,7 @@ impl World {
         .unwrap();
         fs::write(
             dir.join("dev/topics/b.md"),
-            "# b\n\nSecond thing.\n\nState: waiting. Opened: 2026-11-02\n",
+            "# b\n\nSecond thing.\n\nState: asking. Opened: 2026-11-02\n",
         )
         .unwrap();
         fs::write(
@@ -87,7 +87,7 @@ fn three_topics_two_open() {
     let text = list(&open(&w.tools()));
     assert_eq!(
         text,
-        "- a: First thing. (open)\n- b: Second thing. (waiting)"
+        "- a: First thing. (open)\n- b: Second thing. (asking)"
     );
 }
 
@@ -274,7 +274,7 @@ fn the_away_notes_file_is_not_listed_as_an_open_topic() {
     .unwrap();
     assert_eq!(
         list(&open(&w.tools())),
-        "- a: First thing. (open)\n- b: Second thing. (waiting)"
+        "- a: First thing. (open)\n- b: Second thing. (asking)"
     );
 }
 
@@ -293,7 +293,7 @@ fn the_agy_handover_note_is_not_listed_as_an_open_topic() {
     .unwrap();
     assert_eq!(
         list(&open(&w.tools())),
-        "- a: First thing. (open)\n- b: Second thing. (waiting)"
+        "- a: First thing. (open)\n- b: Second thing. (asking)"
     );
     assert!(prw_dev::topics::read(&w.tools(), "handover-agy").is_some());
 }
@@ -323,16 +323,16 @@ fn listed(w: &World) -> String {
 }
 
 #[test]
-fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_one_closed_line() {
+fn the_list_command_groups_into_needs_you_then_open_and_excludes_invalid_states() {
     let w = World::new("listcmd");
     fs::write(
         w.tools().join("topics/d.md"),
-        "# d\n\nFourth.\n\nState: waiting. Opened: 2026-11-03\n",
+        "# d\n\nFourth.\n\nState: open. Opened: 2026-11-03\n",
     )
     .unwrap();
     fs::write(
         w.tools().join("topics/g.md"),
-        "# g\n\nA follow up.\n\nState: follow-up (dug; a mockup is owed). Opened: 2026-11-03\n",
+        "# g\n\nStray state.\n\nState: waiting. Opened: 2026-11-03\n",
     )
     .unwrap();
     fs::write(
@@ -340,28 +340,18 @@ fn the_list_command_says_name_and_state_word_then_the_line_waiting_first_then_on
         "# e\n\nFifth.\n\nState: closed 2026-11-04. Opened: 2026-11-01\n",
     )
     .unwrap();
-    fs::write(
-        w.tools().join("topics/f.md"),
-        "# f\n\nSixth.\n\nState: closed (built). Opened: 2026-11-01\n",
-    )
-    .unwrap();
-    fs::write(
-        w.tools().join("topics/h.md"),
-        "# h\n\nSeventh.\n\nState: settled, item queued. Opened: 2026-11-01\n",
-    )
-    .unwrap();
     assert_eq!(
         listed(&w),
-        "Open (5)\n\na \u{b7} open\nFirst thing.\n\nb \u{b7} waiting\nSecond thing.\n\nd \u{b7} waiting\nFourth.\n\ng \u{b7} follow-up\nA follow up.\n\nh \u{b7} settled\nSeventh.\n\nClosed (2): e, f\n"
+        "Needs you (1)\n\nb \u{b7} Needs you\nSecond thing.\n\nOpen (2)\n\na \u{b7} Open\nFirst thing.\n\nd \u{b7} Open\nFourth.\n"
     );
 }
 
 #[test]
-fn the_list_command_with_no_closed_topic_prints_no_closed_line() {
+fn the_list_command_with_two_buckets() {
     let w = World::new("listnoclosed");
     assert_eq!(
         listed(&w),
-        "Open (2)\n\na \u{b7} open\nFirst thing.\n\nb \u{b7} waiting\nSecond thing.\n"
+        "Needs you (1)\n\nb \u{b7} Needs you\nSecond thing.\n\nOpen (1)\n\na \u{b7} Open\nFirst thing.\n"
     );
 }
 
@@ -383,7 +373,7 @@ fn the_list_command_cuts_a_long_line_near_90_characters_with_an_ellipsis() {
 }
 
 #[test]
-fn the_list_command_with_only_closed_topics_prints_just_the_closed_line() {
+fn the_list_command_with_only_invalid_states_says_no_open_topics() {
     let w = World::new("listonlyclosed");
     fs::remove_file(w.tools().join("topics/a.md")).unwrap();
     fs::remove_file(w.tools().join("topics/b.md")).unwrap();
@@ -392,7 +382,7 @@ fn the_list_command_with_only_closed_topics_prints_just_the_closed_line() {
         "# e\n\nFifth.\n\nState: closed. Opened: 2026-11-01\n",
     )
     .unwrap();
-    assert_eq!(listed(&w), "Closed (1): e\n");
+    assert_eq!(listed(&w), "No open topics.\n");
 }
 
 #[test]
@@ -404,7 +394,7 @@ fn the_list_command_with_no_topics_says_so() {
 }
 
 #[test]
-fn an_asking_topic_with_a_reason_comes_before_open_and_waiting() {
+fn an_asking_topic_with_a_reason_comes_before_open() {
     let w = World::new("listwaitreason");
     fs::write(
         w.tools().join("topics/z.md"),
@@ -413,12 +403,11 @@ fn an_asking_topic_with_a_reason_comes_before_open_and_waiting() {
     .unwrap();
     let text = listed(&w);
     let at = |s: &str| text.find(s).unwrap_or_else(|| panic!("no {s} in {text}"));
-    assert!(at("z \u{b7} asking") < at("a \u{b7} open"), "{text}");
-    assert!(at("a \u{b7} open") < at("b \u{b7} waiting"), "{text}");
+    assert!(at("z \u{b7} Needs you") < at("a \u{b7} Open"), "{text}");
 }
 
 #[test]
-fn the_list_command_with_open_leaves_out_the_closed_line() {
+fn the_list_command_with_open_arg_prints_both_buckets() {
     let w = World::new("listopen");
     fs::write(
         w.tools().join("topics/e.md"),
@@ -434,7 +423,7 @@ fn the_list_command_with_open_leaves_out_the_closed_line() {
         .unwrap();
     assert_eq!(
         String::from_utf8_lossy(&out.stdout),
-        "Open (2)\n\na \u{b7} open\nFirst thing.\n\nb \u{b7} waiting\nSecond thing.\n"
+        "Needs you (1)\n\nb \u{b7} Needs you\nSecond thing.\n\nOpen (1)\n\na \u{b7} Open\nFirst thing.\n"
     );
 }
 
@@ -461,7 +450,7 @@ fn a_high_topic_comes_first_in_the_start_list_and_the_list_command() {
     let w = World::new("high-first");
     fs::write(
         w.tools().join("topics/z.md"),
-        "# z\n\nBlocks work.\n\nState: waiting, high (red main). Opened: 2026-11-19\n",
+        "# z\n\nBlocks work.\n\nState: open, high (red main). Opened: 2026-11-19\n",
     )
     .unwrap();
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();
@@ -481,14 +470,14 @@ fn a_level_is_read_after_the_first_word_only() {
         prw_dev::topics::read(&w.tools(), "v").unwrap().level()
     };
     assert_eq!(state("high"), None);
-    assert_eq!(state("waiting, high (x)"), Some(Priority::High));
-    assert_eq!(state("waiting, urgent (x)"), Some(Priority::Urgent));
-    assert_eq!(state("waiting, VIP (x)"), Some(Priority::High));
-    assert_eq!(state("settled. Make it high (job first)"), None);
+    assert_eq!(state("open, high (x)"), Some(Priority::High));
+    assert_eq!(state("asking, urgent (x)"), Some(Priority::Urgent));
+    assert_eq!(state("open, VIP (x)"), Some(Priority::High));
+    assert_eq!(state("open. Make it high (job first)"), None);
 }
 
 #[test]
-fn a_closed_high_topic_does_not_come_first() {
+fn a_closed_high_topic_is_excluded_from_open_and_reported_invalid() {
     let w = World::new("high-closed");
     fs::write(
         w.tools().join("topics/z.md"),
@@ -496,7 +485,13 @@ fn a_closed_high_topic_does_not_come_first() {
     )
     .unwrap();
     let names: Vec<String> = open(&w.tools()).into_iter().map(|t| t.name).collect();
-    assert_eq!(names, ["a", "b", "z"]);
+    assert_eq!(names, ["a", "b"]);
+    let bad = prw_dev::topics::invalid_states(&w.tools());
+    assert_eq!(bad.len(), 1);
+    assert!(
+        bad[0].contains("z.md") && bad[0].contains("\"closed\""),
+        "{bad:?}"
+    );
 }
 
 #[test]
@@ -531,17 +526,32 @@ fn agy_session_start_emits_inject_steps_objects() {
 }
 
 #[test]
-fn overview_and_list_name_a_topic_without_a_state_as_no_state() {
+fn missing_and_unrecognized_states_are_reported_invalid_and_excluded_from_open() {
     let w = World::new("no-state");
     fs::write(w.tools().join("topics/bare.md"), "# bare\n\nJust a note.\n").unwrap();
+    fs::write(
+        w.tools().join("topics/stray.md"),
+        "# stray\n\nStray.\n\nState: in progress.\n",
+    )
+    .unwrap();
+    fs::write(w.tools().join("topics/away.md"), "# away\n\nNotes.\n").unwrap();
+    fs::write(
+        w.tools().join("topics/handover-agy.md"),
+        "# Hand-over to agy\n\nNo state.\n",
+    )
+    .unwrap();
     let topics = open(&w.tools());
-    let listed = list(&topics);
+    assert!(topics.iter().all(|t| t.stem != "bare" && t.stem != "stray"));
+    let bad = prw_dev::topics::invalid_states(&w.tools());
+    assert_eq!(bad.len(), 2, "{bad:?}");
     assert!(
-        listed.contains("- bare: Just a note. (no state)"),
-        "{listed}"
+        bad[0].contains("bare.md") && bad[0].contains("missing State"),
+        "{bad:?}"
     );
-    let shown = prw_dev::topics::overview(topics, false);
-    assert!(shown.contains("bare \u{b7} no state"), "{shown}");
+    assert!(
+        bad[1].contains("stray.md") && bad[1].contains("\"in\""),
+        "{bad:?}"
+    );
 }
 
 #[test]

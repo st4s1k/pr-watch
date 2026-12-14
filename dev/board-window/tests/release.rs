@@ -831,7 +831,7 @@ fn a_test_parked_after_two_fixes_holds_the_release_names_the_maintainer_and_writ
     let (name, topic) = &w.topics[0];
     assert_eq!(name, "red-prw-a-b");
     for part in [
-        "State: waiting, high (prw::a::b red after two fixes). Opened: ",
+        "State: asking, high (prw::a::b red after two fixes). Opened: ",
         "Test: `prw::a::b`",
         "- Retry alone: the fix made no commit",
         "- Parked: 2026-11-13 04:00",

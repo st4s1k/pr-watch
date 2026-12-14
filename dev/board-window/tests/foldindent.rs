@@ -29,7 +29,7 @@ impl TopicsDir {
         .unwrap();
         fs::write(
             dir.join("topics/two.md"),
-            "# two\n\nWaiting on a reply.\n\nState: waiting. Opened: 2026-12-02\n",
+            "# two\n\nOpen investigation.\n\nState: open. Opened: 2026-12-02\n",
         )
         .unwrap();
         Self(dir)

@@ -19,15 +19,11 @@ impl World {
         w.topic(
             "a",
             "Follow up on the first thing.",
-            "follow-up (dug; next a picture, then a yes)",
+            "open (multi-step investigation)",
         );
-        w.topic("b", "The second thing waits for the maintainer.", "waiting");
-        w.topic("c", "The third thing is done.", "closed 2026-11-04");
-        w.topic(
-            "d",
-            "The fourth thing is picked and queued.",
-            "settled, item queued",
-        );
+        w.topic("b", "The second thing needs a pick.", "asking");
+        w.topic("c", "The third thing has an invalid state.", "waiting");
+        w.topic("d", "The fourth thing has a stray state.", "done");
         w
     }
     fn topic(&self, name: &str, line: &str, state: &str) {
@@ -78,23 +74,13 @@ fn in_topics_heading(h: &H, word: &str) -> Option<eframe::egui::Rect> {
 }
 
 #[test]
-fn state_folds_and_heading_counts_follow_state_order() {
+fn state_folds_and_heading_counts_follow_fixed_two_buckets() {
     let w = World::new("order");
     w.topic("ask", "Needs a yes.", "asking (needs a yes)");
     w.topic("o", "In progress.", "open");
-    w.topic("dig", "Looking into it.", "digging");
     w.topic("z", "Custom state.", "zebra");
     let mut h = board(&w);
-    let expected = [
-        "asking",
-        "open",
-        "waiting",
-        "digging",
-        "follow-up",
-        "zebra",
-        "settled",
-        "closed",
-    ];
+    let expected = ["Needs you", "Open"];
     let count_xs: Vec<f32> = expected
         .iter()
         .map(|word| {
@@ -108,6 +94,12 @@ fn state_folds_and_heading_counts_follow_state_order() {
         count_xs.windows(2).all(|pair| pair[0] < pair[1]),
         "heading counts out of order: {count_xs:?}"
     );
+    for stray in ["waiting", "done", "zebra", "no state"] {
+        assert!(
+            in_topics_heading(&h, stray).is_none(),
+            "stray bucket {stray} should not appear in Topics heading"
+        );
+    }
     unfold(&mut h, "Topics");
     let fold_ys: Vec<f32> = expected
         .iter()
@@ -126,21 +118,21 @@ fn state_folds_and_heading_counts_follow_state_order() {
 }
 
 #[test]
-fn only_asking_starts_open_while_topics_and_other_states_start_folded() {
+fn only_needs_you_starts_open_while_topics_and_open_bucket_start_folded() {
     let w = World::new("start-state");
     w.topic("ask", "Needs a yes.", "asking (needs a yes)");
     w.topic("o", "In progress.", "open");
-    w.topic("dig", "Looking into it.", "digging");
     let mut h = board(&w);
     assert!(h.state().folded.contains("TOPICS"));
-    assert!(h.query_by_label("fold asking").is_none());
+    assert!(h.query_by_label("fold Needs you").is_none());
     assert!(row(&h, "ask").is_none());
     unfold(&mut h, "Topics");
-    assert!(row(&h, "ask").is_some(), "asking should start open");
-    for stem in ["o", "b", "dig", "a", "d", "c"] {
+    assert!(row(&h, "ask").is_some(), "Needs you should start open");
+    assert!(row(&h, "b").is_some(), "Needs you should start open");
+    for stem in ["o", "a", "c", "d"] {
         assert!(
             row(&h, stem).is_none(),
-            "{stem} should start folded under its state"
+            "{stem} should start folded or excluded"
         );
     }
 }
@@ -150,8 +142,8 @@ fn a_fold_opened_by_the_maintainer_stays_open_after_a_board_read() {
     let w = World::new("stays-open");
     let mut h = board(&w);
     unfold(&mut h, "Topics");
-    unfold(&mut h, "waiting");
-    assert!(row(&h, "b").is_some());
+    unfold(&mut h, "Open");
+    assert!(row(&h, "a").is_some());
     let mut next = saved();
     next["topics"] = serde_json::to_value(prw_dev::topics::open(&w.0)).unwrap();
     h.state_mut().reading(Ok(next));
@@ -161,8 +153,8 @@ fn a_fold_opened_by_the_maintainer_stays_open_after_a_board_read() {
         "Topics folded back after a board read"
     );
     assert!(
-        row(&h, "b").is_some(),
-        "waiting fold closed after a board read"
+        row(&h, "a").is_some(),
+        "Open fold closed after a board read"
     );
 }
 
@@ -171,7 +163,7 @@ fn heading_counts_show_while_topics_is_folded() {
     let w = World::new("folded-counts");
     let h = board(&w);
     assert!(h.state().folded.contains("TOPICS"));
-    for word in ["waiting", "follow-up", "settled", "closed"] {
+    for word in ["Needs you", "Open"] {
         assert!(
             in_topics_heading(&h, word).is_some(),
             "missing heading count for {word} while Topics is folded"
@@ -184,11 +176,11 @@ fn a_row_hides_its_state_word_and_clicks_open_its_line_and_path() {
     let w = World::new("open");
     let mut h = board(&w);
     unfold(&mut h, "Topics");
-    unfold(&mut h, "follow-up");
+    unfold(&mut h, "Open");
     let a = row(&h, "a").expect("no row a");
     assert_eq!(a.height(), 22.0);
     let in_row = h
-        .query_all_by_label("follow-up")
+        .query_all_by_label("open")
         .any(|n| a.contains(n.rect().center()));
     assert!(!in_row, "a row should not show its state word");
     assert!(h.query_by_label("~/.pr-watch-dev/topics/a.md").is_none());
@@ -217,7 +209,7 @@ fn the_folder_is_read_at_the_board_read_and_not_at_each_frame() {
     let w = World::new("cache");
     let mut h = board(&w);
     unfold(&mut h, "Topics");
-    unfold(&mut h, "follow-up");
+    unfold(&mut h, "Open");
     fs::remove_file(w.0.join("topics/a.md")).unwrap();
     settle(&mut h);
     assert!(

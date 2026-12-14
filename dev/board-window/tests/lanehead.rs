@@ -452,7 +452,14 @@ mod saved_lanes {
         let words: Vec<&str> = all.iter().map(|f| f.1.as_str()).collect();
         assert_eq!(
             words,
-            ["waiting", "Claude week", "done", "parked", "held", "later"]
+            [
+                "waiting",
+                "Claude week",
+                "done",
+                "parked",
+                "blocked",
+                "later"
+            ]
         );
     }
 
@@ -496,7 +503,7 @@ mod saved_lanes {
             .into_iter()
             .map(|f| f.1)
             .collect();
-            assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
+            assert_eq!(words, ["waiting", "done", "parked", "blocked", "later"]);
         }
     }
 
@@ -515,7 +522,7 @@ mod saved_lanes {
         .into_iter()
         .map(|f| f.1)
         .collect();
-        assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
+        assert_eq!(words, ["waiting", "done", "parked", "blocked", "later"]);
     }
 
     #[test]
@@ -525,7 +532,7 @@ mod saved_lanes {
                 .into_iter()
                 .map(|f| f.1)
                 .collect();
-            assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
+            assert_eq!(words, ["waiting", "done", "parked", "blocked", "later"]);
         }
         assert_eq!(LaneHead::source_totals(&[], Some(10.0)), vec![]);
         assert_eq!(week_sum(&[(Some(0.5), false)]), "under 0.1\u{a0}%");

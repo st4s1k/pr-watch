@@ -1,12 +1,65 @@
 use crate::wheel::Wheel;
 use crate::Board;
-use eframe::egui::{self, Id, Rect, Ui};
+use eframe::egui::{self, Id, Label, Rect, RichText, Ui};
 use prw_ui::icons::Icon;
 pub use prw_ui::parts::{
-    code_job, cut, fact, facts, fill, grid, grid_least, grip, pill, pill_within, quiet, row, Fact,
-    LOG_DEFAULT,
+    code_job, cut, fill, grid, grid_least, grip, pill, pill_within, quiet, row, LOG_DEFAULT,
 };
-use prw_ui::theme::{self, Tone, ICON_BOX};
+use prw_ui::theme::{self, regular, semibold, Tone, BODY, ICON_BOX};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Fact {
+    pub value: String,
+    pub what: String,
+    pub tone: Tone,
+    pub lit: bool,
+    pub tip: Option<String>,
+}
+
+pub fn fact(value: impl std::fmt::Display, what: impl Into<String>, tone: Tone) -> Fact {
+    Fact {
+        value: value.to_string(),
+        what: what.into(),
+        tone,
+        lit: false,
+        tip: None,
+    }
+}
+
+pub fn facts(ui: &mut Ui, all: &[Fact]) {
+    let t = theme::tokens(ui.ctx());
+    for (i, f) in all.iter().enumerate() {
+        if i > 0 {
+            ui.add_space(4.0);
+        }
+        let zero = f.value == "0";
+        let colour = if zero {
+            t.faint
+        } else if f.tone == Tone::Plain {
+            t.text
+        } else {
+            f.tone.colour(t)
+        };
+        let val_res =
+            ui.add(Label::new(RichText::new(&f.value).font(semibold(BODY)).color(colour)).extend());
+        if let Some(tip) = f.tip.as_deref() {
+            val_res.on_hover_text(tip);
+        }
+        if !f.what.is_empty() {
+            let what_colour = if zero {
+                t.faint
+            } else if f.lit {
+                colour
+            } else {
+                t.faint
+            };
+            let (what_res, _) = cut(ui, &f.what, regular(BODY), what_colour);
+            if let Some(tip) = f.tip.as_deref() {
+                what_res.on_hover_text(tip);
+            }
+        }
+    }
+}
 
 pub const LOG_ROWS: usize = 20;
 

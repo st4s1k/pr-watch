@@ -23,7 +23,7 @@ fn a_lane_header_counts_its_later_items_after_parked_in_teal_while_any() {
         .map(|f| f.what.as_str())
         .filter(|w| *w != "Claude week")
         .collect();
-    assert_eq!(words, ["waiting", "done", "parked", "held", "later"]);
+    assert_eq!(words, ["waiting", "done", "parked", "blocked", "later"]);
     let later = by(&head, "later");
     assert_eq!(later.value, "2");
     assert!(later.lit, "the words of the later count are teal too");
@@ -67,7 +67,7 @@ fn the_lanes_title_adds_up_the_five_lanes_counts() {
             (sum("waiting"), "waiting".to_string()),
             (sum("done"), "done".to_string()),
             (sum("parked"), "parked".to_string()),
-            (sum("held"), "held".to_string()),
+            (sum("blocked"), "blocked".to_string()),
             ("7".to_string(), "later".to_string())
         ]
     );
@@ -135,7 +135,14 @@ fn the_lanes_title_adds_the_lanes_sums_before_it_rounds() {
     let total = LaneHead::totals(&all, &read);
     assert_eq!(
         words(&total),
-        ["waiting", "Claude week", "done", "parked", "held", "later"]
+        [
+            "waiting",
+            "Claude week",
+            "done",
+            "parked",
+            "blocked",
+            "later"
+        ]
     );
     assert_eq!(total[1].value, "≈ 0.7\u{a0}%");
 }
@@ -146,7 +153,7 @@ fn the_lanes_title_has_no_sum_without_a_week_unit() {
         let total = LaneHead::totals(&costed(&read, &[3.4]), &read);
         assert_eq!(
             words(&total),
-            ["waiting", "done", "parked", "held", "later"]
+            ["waiting", "done", "parked", "blocked", "later"]
         );
     }
 }
@@ -184,7 +191,7 @@ fn a_lane_header_and_the_lanes_title_count_urgent_waiting_items_after_waiting() 
     let head = LaneHead::of(&all[0], &json!({}));
     assert_eq!(
         words(&head.facts),
-        ["waiting", "urgent", "done", "parked", "held", "later"]
+        ["waiting", "urgent", "done", "parked", "blocked", "later"]
     );
     let urgent = by(&head, "urgent");
     assert_eq!(urgent.value, "1");
@@ -193,13 +200,13 @@ fn a_lane_header_and_the_lanes_title_count_urgent_waiting_items_after_waiting() 
     let total = LaneHead::totals(&all, &json!({}));
     assert_eq!(
         words(&total),
-        ["waiting", "urgent", "done", "parked", "held", "later"]
+        ["waiting", "urgent", "done", "parked", "blocked", "later"]
     );
     assert_eq!(total[1].value, "1");
     assert_eq!(format!("{:?}", total[1].tone), "Red");
     assert_eq!(
         words(&LaneHead::of(&all[1], &json!({})).facts),
-        ["waiting", "done", "parked", "held", "later"]
+        ["waiting", "done", "parked", "blocked", "later"]
     );
 }
 
@@ -218,7 +225,7 @@ fn the_urgent_count_sits_after_the_week_and_skips_a_building_item() {
             "urgent",
             "done",
             "parked",
-            "held",
+            "blocked",
             "later"
         ]
     );
@@ -315,15 +322,15 @@ mod drawn_counts {
         });
         let h = drawn_from(Board::new(r), WIDE);
         let bugs = header_texts(&h, "BUGS");
-        let (n, word) = find_pair(&bugs, "held").expect("BUGS held count");
+        let (n, word) = find_pair(&bugs, "blocked").expect("BUGS blocked count");
         assert_eq!(n.words, "1");
         assert_eq!(word.colour, SPRING_NIGHT.amber);
         let tools = header_texts(&h, "TOOLS");
-        let (n, word) = find_pair(&tools, "held").expect("TOOLS held count");
+        let (n, word) = find_pair(&tools, "blocked").expect("TOOLS blocked count");
         assert_eq!(n.words, "0");
         assert_eq!(word.colour, SPRING_NIGHT.faint);
         let lanes_head = header_texts(&h, "QUEUES");
-        let (n, word) = find_pair(&lanes_head, "held").expect("QUEUES held count");
+        let (n, word) = find_pair(&lanes_head, "blocked").expect("QUEUES blocked count");
         assert_eq!(n.words, "1");
         assert_eq!(word.colour, SPRING_NIGHT.amber);
     }
@@ -394,11 +401,11 @@ mod drawn_counts {
             let h = drawn_from(Board::new(r), WIDE);
             let bugs = header_texts(&h, "BUGS");
             let parked_x = find_pair(&bugs, "parked").unwrap().1.rect.left();
-            let held_x = find_pair(&bugs, "held").unwrap().1.rect.left();
+            let blocked_x = find_pair(&bugs, "blocked").unwrap().1.rect.left();
             let later_x = find_pair(&bugs, "later").unwrap().1.rect.left();
             assert!(
-                parked_x < held_x && held_x < later_x,
-                "held sits between parked and later"
+                parked_x < blocked_x && blocked_x < later_x,
+                "blocked sits between parked and later"
             );
             for word in ["high", "medium", "low"] {
                 assert!(

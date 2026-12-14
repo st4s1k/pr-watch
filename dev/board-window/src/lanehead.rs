@@ -22,7 +22,8 @@ struct Counts {
     urgent: usize,
     done: Option<usize>,
     parked: usize,
-    held: usize,
+    blocked: usize,
+    blocked_tip: Option<String>,
     later: usize,
 }
 
@@ -70,14 +71,20 @@ impl LaneHead {
         }
     }
 
-    fn held_fact(count: usize) -> Fact {
+    fn blocked_fact(count: usize, tip: Option<String>) -> Fact {
         match count {
-            0 => fact(0, "held", Tone::Plain),
+            0 => fact(0, "blocked", Tone::Plain),
             n => Fact {
                 lit: true,
-                ..fact(n, "held", Tone::Amber)
+                tip,
+                ..fact(n, "blocked", Tone::Amber)
             },
         }
+    }
+
+    fn blocked_tip<'a>(rows: impl Iterator<Item = &'a QueueRow>) -> Option<String> {
+        let lines: Vec<String> = rows.map(|r| format!("{} · {}", r.title, r.waits)).collect();
+        (!lines.is_empty()).then(|| lines.join("\n"))
     }
 
     fn later_fact(count: usize) -> Fact {
@@ -103,19 +110,21 @@ impl LaneHead {
         facts.extend(Self::urgent_fact(c.urgent));
         facts.push(Self::done_fact(c.done));
         facts.push(Self::parked_fact(c.parked));
-        facts.push(Self::held_fact(c.held));
+        facts.push(Self::blocked_fact(c.blocked, c.blocked_tip.clone()));
         facts.push(Self::later_fact(c.later));
         facts
     }
 
     fn lane_counts(l: &Lane) -> Counts {
         let waiting = || l.queue.rows.iter().filter(|x| !x.building);
+        let blocked: Vec<&QueueRow> = waiting().filter(|x| x.held()).collect();
         Counts {
             waiting: waiting().count(),
             urgent: waiting().filter(|x| x.priority == Priority::Urgent).count(),
             done: l.done.as_ref().ok().map(Vec::len),
             parked: l.parked.rows.len(),
-            held: waiting().filter(|x| x.held()).count(),
+            blocked: blocked.len(),
+            blocked_tip: Self::blocked_tip(blocked.into_iter()),
             later: l.later.rows.len(),
         }
     }
@@ -260,12 +269,17 @@ impl LaneHead {
             .iter()
             .filter(|l| Self::item(l).is_some_and(|f| f.priority == Priority::Urgent))
             .count();
+        let blocked_rows = lanes
+            .iter()
+            .flat_map(|l| l.queue.rows.iter())
+            .filter(|x| !x.building && x.held());
         let counts = Self::counts(&Counts {
             waiting: each.iter().map(|c| c.waiting).sum(),
             urgent: each.iter().map(|c| c.urgent).sum::<usize>() + in_flight_urgent,
             done: Self::done_total(lanes),
             parked: each.iter().map(|c| c.parked).sum(),
-            held: each.iter().map(|c| c.held).sum(),
+            blocked: each.iter().map(|c| c.blocked).sum(),
+            blocked_tip: Self::blocked_tip(blocked_rows),
             later: each.iter().map(|c| c.later).sum(),
         });
         let rows: Vec<QueueRow> = lanes

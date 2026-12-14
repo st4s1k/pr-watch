@@ -3,11 +3,13 @@ use crate::read::Lane;
 use crate::reader::flight::{Flight, InFlight};
 use crate::reader::gateheld::GatePause;
 use crate::reader::items::{Listed, Priority};
+use crate::reader::queue::QueueRow;
 use crate::reader::runner::{Runner, State};
 use crate::reader::shipping::StageState;
 use crate::reader::stages::{Stage, StageName};
 use crate::Error;
 use prw_ui::theme::Tone;
+use serde_json::json;
 
 #[test]
 fn stuck_words_picks_stage_marked_stuck_over_earlier_running_stage() {
@@ -120,5 +122,111 @@ fn state_shows_waits_for_room_when_paused_without_details() {
     assert_eq!(
         LaneHead::state(&lane),
         ("Waits for room".into(), Tone::Muted, false)
+    );
+}
+
+fn lane_with_rows(rows: Vec<QueueRow>) -> Lane {
+    Lane {
+        key: "tools",
+        title: "Dev tools",
+        name: "tools",
+        runner: Err(Error::Unread("unused".into())),
+        flight: Err(Error::Unread("unused".into())),
+        queue: Listed {
+            rows,
+            ..Listed::default()
+        },
+        parked: Listed::default(),
+        later: Listed::default(),
+        done: Ok(vec![]),
+        stuck: None,
+        wait: None,
+    }
+}
+
+#[test]
+fn blocked_fact_is_zero_plain_without_tooltip_when_no_items_wait() {
+    let lane = lane_with_rows(vec![QueueRow {
+        id: "a".into(),
+        title: "Ready item".into(),
+        ..QueueRow::default()
+    }]);
+    let head = LaneHead::of(&lane, &json!({}));
+    let blocked = head
+        .facts
+        .iter()
+        .find(|f| f.what == "blocked")
+        .expect("blocked fact");
+    assert_eq!(blocked.value, "0");
+    assert_eq!(blocked.tone, Tone::Plain);
+    assert!(!blocked.lit);
+    assert_eq!(blocked.tip, None);
+}
+
+#[test]
+fn blocked_fact_counts_blocked_items_and_lists_their_titles_and_reasons_in_tooltip() {
+    let lane = lane_with_rows(vec![
+        QueueRow {
+            id: "a".into(),
+            title: "First blocked".into(),
+            waits: "picture drawn, waits for your Yes".into(),
+            ..QueueRow::default()
+        },
+        QueueRow {
+            id: "b".into(),
+            title: "Ready item".into(),
+            ..QueueRow::default()
+        },
+    ]);
+    let head = LaneHead::of(&lane, &json!({}));
+    let blocked = head
+        .facts
+        .iter()
+        .find(|f| f.what == "blocked")
+        .expect("blocked fact");
+    assert_eq!(blocked.value, "1");
+    assert_eq!(blocked.tone, Tone::Amber);
+    assert!(blocked.lit);
+    assert_eq!(
+        blocked.tip.as_deref(),
+        Some("First blocked · picture drawn, waits for your Yes")
+    );
+}
+
+#[test]
+fn blocked_tooltip_joins_multiple_blocked_items_with_newlines_and_skips_building() {
+    let lane = lane_with_rows(vec![
+        QueueRow {
+            id: "a".into(),
+            title: "First".into(),
+            waits: "picture drawn, waits for your Yes".into(),
+            ..QueueRow::default()
+        },
+        QueueRow {
+            id: "b".into(),
+            title: "Second".into(),
+            waits: "needs topics-use-two-deterministic-buckets-nee".into(),
+            ..QueueRow::default()
+        },
+        QueueRow {
+            id: "c".into(),
+            title: "Building".into(),
+            building: true,
+            waits: "should not appear".into(),
+            ..QueueRow::default()
+        },
+    ]);
+    let head = LaneHead::of(&lane, &json!({}));
+    let blocked = head
+        .facts
+        .iter()
+        .find(|f| f.what == "blocked")
+        .expect("blocked fact");
+    assert_eq!(blocked.value, "2");
+    assert_eq!(
+        blocked.tip.as_deref(),
+        Some(
+            "First · picture drawn, waits for your Yes\nSecond · needs topics-use-two-deterministic-buckets-nee"
+        )
     );
 }

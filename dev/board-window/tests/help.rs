@@ -162,3 +162,46 @@ fn worker_settle_topics_and_flags_make_no_state_folder_in_another_folder() {
         .collect();
     assert_eq!(left, ["other"], "a folder was made");
 }
+
+#[test]
+fn every_prw_dev_run_command_in_agents_is_listed_by_help() {
+    let (code, said, _) = run("agents-help", &["run", "help"]);
+    assert_eq!(code, Some(0), "{said}");
+    let listed: std::collections::BTreeSet<&str> = said
+        .lines()
+        .filter_map(|line| line.strip_prefix("prw-dev run "))
+        .filter_map(|rest| rest.split_whitespace().next())
+        .collect();
+    assert!(!listed.is_empty(), "help listed no commands:\n{said}");
+
+    let agents_dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("agents");
+    let mut missing = Vec::new();
+    for entry in fs::read_dir(&agents_dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("md") {
+            continue;
+        }
+        let body = fs::read_to_string(&path).unwrap();
+        let mut rest = body.as_str();
+        while let Some(pos) = rest.find("prw-dev run ") {
+            rest = &rest[pos + "prw-dev run ".len()..];
+            let Some(raw) = rest.split_whitespace().next() else {
+                break;
+            };
+            let cmd = raw.trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '-');
+            if !cmd.is_empty() && !raw.starts_with('<') && !listed.contains(cmd) {
+                missing.push(format!(
+                    "{}: {cmd}",
+                    path.file_name().unwrap().to_string_lossy()
+                ));
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "dev/agents/ names commands not in `prw-dev run help`: {missing:?}"
+    );
+}

@@ -97,8 +97,7 @@ impl ScreenGuard {
         let ran = Self::runs(command);
         if !ran.is_empty() {
             return format!("Refused: {ran} can put a window or an app on the maintainer's screen; a runner session shows \
-    nothing there. Check pages and pictures through the tools' \
-    `prw-dev run mock`, or write the check down as a note for the maintainer.");
+    nothing there. Render pictures headless with egui_kittest (dev/skills/egui/SKILL.md), or write the check down as a note for the maintainer.");
         }
         if WINDOW
             .as_ref()

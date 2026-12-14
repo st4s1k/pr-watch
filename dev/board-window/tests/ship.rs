@@ -1935,7 +1935,7 @@ fn devboard_of(files: &[&str]) -> bool {
 fn a_change_the_devboard_uses_makes_the_check_build_and_test_it() {
     assert!(devboard_of(&["dev/board-window/src/markdown.rs"]));
     assert!(devboard_of(&["dev/board-window/Cargo.toml"]));
-    assert!(devboard_of(&["crates/features/chat/src/api.rs"]));
+    assert!(!devboard_of(&["crates/features/chat/src/api.rs"]));
     assert!(devboard_of(&["crates/ui/src/lib.rs"]));
     assert!(devboard_of(&["crates/features/errors/Cargo.toml"]));
     assert!(devboard_of(&["crates/features/install/src/lib.rs"]));

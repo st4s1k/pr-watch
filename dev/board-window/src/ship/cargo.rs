@@ -24,22 +24,17 @@ const STOPPED: &str = "Cancelling due to signal";
 const LOST: &str = "[double-spawn] failed to exec";
 pub(crate) const CRATES: [&str; 2] = ["dev/board-window", "dev/ticketboard/crates/ticketboard"];
 pub(super) const BOARD_CRATE: &str = "dev/board-window";
-pub const BOARD_CRATES: [&str; 15] = [
+pub const BOARD_CRATES: [&str; 10] = [
     "crates/ui",
     "crates/core",
     "crates/types",
     "crates/action",
     "crates/store",
     "crates/adapters",
-    "crates/features/chat",
     "crates/features/install",
-    "crates/features/sessions",
     "crates/features/settings",
     "crates/features/updates",
     "crates/features/errors",
-    "crates/features/guard",
-    "crates/features/pr",
-    "crates/features/usage",
 ];
 const JOBS: &str = "4";
 const FMT: (&str, &[&str]) = ("fmt", &["fmt", "--check"]);

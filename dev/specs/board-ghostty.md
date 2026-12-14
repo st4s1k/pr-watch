@@ -157,7 +157,7 @@ the mockup (`mockups/usage-modes`, panels 6, 7, 11): "all looks good".
   how much that day, "click: zoom in on Tue". A click opens the Day view on it (`hooks/dayhit.tsx`, `input.ts`; the pick
   kept in `$.state` "day"). A day after now is not offered. Day picked from the dropdown still opens today.
 - The Day view's line: "‹ Mon  Tue 13 Oct, 08:00 to 08:00  Wed ›  back to the week" (`components/DayWho.tsx`); no ‹ on the
-  week's first day, no › on today. The Week line says "Day ▾  18.6 % · 3.8 % over the 14.8 % allowed".
+  week's first day, no › on today. The day line wraps onto its own row when the row is full, so the date and Back to the week never overlap. The Week line says "Day ▾  18.6 % · 3.8 % over the 14.8 % allowed".
 - The chart counts that day's own use from 0 at its first hour, for every day, today included (`hooks/dayscale.ts`): its top
   is the day's use, or on today the zig-zag, its meeting with the pause line, the room's top or its ring when higher.
   The area is three bands, bottom to top builds, PR Watch, your sessions (`hooks/daybands.ts`; blue, green, orange), a thin

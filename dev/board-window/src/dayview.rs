@@ -138,12 +138,20 @@ impl DayView {
         Some(format!("The calendar is under this day's start {until}."))
     }
 
+    fn back_link(ui: &mut Ui, b: &mut Board) {
+        if ui.link(RichText::new("Back to the week")).clicked() {
+            b.picks.insert("chart".into(), "Week".into());
+            b.day = None;
+        }
+    }
+
     fn nav(ui: &mut Ui, b: &mut Board, u: &Usage, days: &[Value], i: usize, has_5h: bool) {
         let t = theme::tokens(ui.ctx());
         ui.horizontal_wrapped(|ui| {
             UsageCard::chart_pick(ui, b, has_5h);
             UsageCard::mode_pick(ui, b, u);
         });
+        let mut back_on_own_row = false;
         ui.horizontal_wrapped(|ui| {
             let short = |d: &Value| {
                 WeekChart::day_name(u, d)
@@ -170,13 +178,22 @@ impl DayView {
                     b.day = Some(Self::start(after));
                 }
             }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.link(RichText::new("Back to the week")).clicked() {
-                    b.picks.insert("chart".into(), "Week".into());
-                    b.day = None;
-                }
-            });
+            let link_w = ui.fonts_mut(|f| {
+                f.layout_no_wrap("Back to the week".into(), regular(BODY), t.text)
+                    .size()
+                    .x
+            }) + ui.spacing().item_spacing.x;
+            if ui.available_width() >= link_w {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    Self::back_link(ui, b);
+                });
+            } else {
+                back_on_own_row = true;
+            }
         });
+        if back_on_own_row {
+            ui.horizontal(|ui| Self::back_link(ui, b));
+        }
     }
 
     fn pace(ui: &mut Ui, u: &Usage, d: &Value) {

@@ -71,20 +71,36 @@ fn combo_value(h: &H, name: &str) -> String {
         .unwrap_or_default()
 }
 
-fn summary(rows: &[SizeRow]) -> Vec<String> {
-    CostTable::summary(rows)
+fn summary(step: Step, rows: &[SizeRow]) -> Vec<String> {
+    CostTable::summary(step, rows)
         .into_iter()
-        .map(|f| format!("{} {}", f.value, f.what))
+        .map(|f| {
+            if f.what.is_empty() {
+                f.value
+            } else {
+                format!("{} {}", f.value, f.what)
+            }
+        })
         .collect()
 }
 
 #[test]
 fn the_header_sums_up_the_sizes_that_shipped() {
-    assert_eq!(summary(&[]), ["0 shipped"]);
-    assert_eq!(summary(&[row("S", 0, "–", "–")]), ["0 shipped"]);
     assert_eq!(
-        summary(&four()),
-        ["S est 1.5 % · real 2 %", "M est 10.5 % · real 12.25 %"]
+        summary(Step::Subscription, &[]),
+        ["Claude subscription", "0 shipped"]
+    );
+    assert_eq!(
+        summary(Step::Subscription, &[row("S", 0, "–", "–")]),
+        ["Claude subscription", "0 shipped"]
+    );
+    assert_eq!(
+        summary(Step::Subscription, &four()),
+        [
+            "Claude subscription",
+            "S est 1.5 % · real 2 %",
+            "M est 10.5 % · real 12.25 %"
+        ]
     );
 }
 
@@ -457,4 +473,86 @@ fn empty_source_shows_zeros_dashes_empty_chart_and_note() {
         "{:?}",
         painted_words(&h)
     );
+}
+
+fn estimates_line(h: &H) -> Vec<String> {
+    let texts = texts_and_dots(h).0;
+    let y = texts
+        .iter()
+        .find(|t| t.words == "Estimates")
+        .expect("Estimates header")
+        .rect
+        .center()
+        .y;
+    texts
+        .into_iter()
+        .filter(|t| (t.rect.center().y - y).abs() < 4.0)
+        .map(|t| t.words)
+        .collect()
+}
+
+#[test]
+fn folded_line_shows_only_the_source_in_use() {
+    let rec = Recorder::new();
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let rows = vec![
+        source_row(agy_claude, "S", 2, "4 %", "5 %"),
+        source_row(Step::Subscription, "S", 3, "1.5 %", "2 %"),
+    ];
+    let h = running(with_rows(&rows), &rec, WIDE);
+    let line = estimates_line(&h);
+    assert_eq!(
+        line,
+        [
+            "Estimates",
+            Step::Subscription.short_name(),
+            "S",
+            "est 1.5 % · real 2 %"
+        ]
+    );
+}
+
+#[test]
+fn folded_line_follows_the_source_picked_in_the_dropdown() {
+    let rec = Recorder::new();
+    let agy_claude = Step::Agy(Pool::Claude, Way::Subscription);
+    let rows = vec![
+        source_row(agy_claude, "S", 2, "4 %", "5 %"),
+        source_row(Step::Subscription, "S", 3, "1.5 %", "2 %"),
+    ];
+    let mut h = running(with_rows(&rows), &rec, WIDE);
+    fold(&mut h, "Estimates");
+    h.get_by_label(ESTIMATES_SOURCE).click();
+    settle(&mut h);
+    h.query_all(By::new().role(Role::Button).label(agy_claude.short_name()))
+        .next()
+        .expect("Antigravity Claude option")
+        .click();
+    settle(&mut h);
+    fold(&mut h, "Estimates");
+    let line = estimates_line(&h);
+    assert_eq!(
+        line,
+        [
+            "Estimates",
+            agy_claude.short_name(),
+            "S",
+            "est 4 % · real 5 %"
+        ]
+    );
+}
+
+#[test]
+fn folded_line_shows_zero_shipped_for_an_empty_source() {
+    let rec = Recorder::new();
+    let rows = vec![source_row(Step::Subscription, "S", 2, "1.5 %", "2 %")];
+    let mut r = with_rows(&rows);
+    set(&mut r, |s| {
+        s.orders.build = vec![Step::Api, Step::Subscription];
+        s.orders.mirror = false;
+        s.on = Masters::two(true, s.on.any_agy());
+    });
+    let h = running(r, &rec, WIDE);
+    let line = estimates_line(&h);
+    assert_eq!(line, ["Estimates", Step::Api.short_name(), "0", "shipped"]);
 }

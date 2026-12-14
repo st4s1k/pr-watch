@@ -39,41 +39,38 @@ fn row_step(r: &SizeRow) -> Option<Step> {
 pub struct CostTable;
 
 impl CostTable {
-    pub fn summary(rows: &[SizeRow]) -> Vec<Fact> {
-        let mut distinct: Vec<&str> = rows
-            .iter()
-            .filter(|x| x.items > 0 && !x.source.is_empty())
-            .map(|x| x.source.as_str())
-            .collect();
-        distinct.sort_unstable();
-        distinct.dedup();
-        let show_source = distinct.len() > 1;
+    fn picked(b: &Board) -> Step {
+        let current = Sources::in_use(&read::settings(&b.read));
+        b.picks
+            .get(ESTIMATES_SOURCE)
+            .and_then(|name| Step::from_short_name(name))
+            .unwrap_or(current)
+    }
+
+    pub fn summary(step: Step, rows: &[SizeRow]) -> Vec<Fact> {
+        let mut out = vec![fact(step.short_name(), "", Tone::Plain)];
         let sizes: Vec<Fact> = rows
             .iter()
-            .filter(|x| x.items > 0)
+            .filter(|x| row_step(x) == Some(step) && x.items > 0)
             .map(|x| {
-                let lead = if show_source && !x.source.is_empty() {
-                    format!("{} {}", x.source, x.size)
-                } else {
-                    x.size.clone()
-                };
                 fact(
-                    lead,
+                    x.size.clone(),
                     format!("est {} · real {}", x.estimate, x.real),
                     Tone::Plain,
                 )
             })
             .collect();
         if sizes.is_empty() {
-            vec![fact(0, "shipped", Tone::Plain)]
+            out.push(fact(0, "shipped", Tone::Plain));
         } else {
-            sizes
+            out.extend(sizes);
         }
+        out
     }
 
     pub fn show(ui: &mut Ui, b: &mut Board, rows: &[SizeRow], histories: &BTreeMap<Step, History>) {
         let facts = if b.folded.contains(FOLD) {
-            Self::summary(rows)
+            Self::summary(Self::picked(b), rows)
         } else {
             vec![]
         };
@@ -94,11 +91,7 @@ impl CostTable {
             return;
         }
         let current = Sources::in_use(&read::settings(&b.read));
-        let mut picked = b
-            .picks
-            .get(ESTIMATES_SOURCE)
-            .and_then(|name| Step::from_short_name(name))
-            .unwrap_or(current);
+        let mut picked = Self::picked(b);
         let mut options: Vec<&'static str> = Vec::new();
         let mut notes: Vec<String> = Vec::new();
         for step in Step::ALL {

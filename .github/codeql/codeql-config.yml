@@ -1,0 +1,10 @@
+name: "PR Watch CodeQL config"
+
+queries:
+  - uses: security-extended
+
+paths-ignore:
+  - docs/**
+  - changelog/**
+  - decisions/**
+  - dev/memory/**

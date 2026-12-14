@@ -2,7 +2,8 @@ use crate::queueworld;
 use prw_dev::cmds::queueadd::add_job;
 use prw_dev::cmds::refactorfind::{find_item, Kind, Measure};
 use prw_dev::cmds::systemsday::{
-    fix_item, systems_check, systems_day, DayWorld, Real, QUEUE_FIX_ITEMS,
+    duplicate_bug, fix_item, systems_check, systems_day, DayWorld, ExistingBug, Real,
+    QUEUE_FIX_ITEMS,
 };
 use prw_dev::reader::systems;
 use prw_dev::ship::lane::Lane;
@@ -21,6 +22,8 @@ struct Made {
     kept: String,
     files: Vec<String>,
     answer: BTreeMap<String, String>,
+    errors: BTreeMap<String, String>,
+    open: Vec<ExistingBug>,
     refuse: bool,
     ran: Vec<(String, String)>,
     added: Vec<(String, String, String)>,
@@ -43,6 +46,8 @@ fn made(of: [&str; 3]) -> Made {
         kept: String::new(),
         files,
         answer: answer(of),
+        errors: BTreeMap::new(),
+        open: vec![],
         refuse: false,
         ran: vec![],
         added: vec![],
@@ -72,8 +77,20 @@ impl DayWorld for Made {
         self.ran.push((sha.to_string(), log.to_string()));
         self.answer.clone()
     }
+    fn system_error(&mut self, system: &str) -> String {
+        self.errors.get(system).cloned().unwrap_or_default()
+    }
     fn systems_log(&mut self, sha: &str) -> String {
         format!("/t/sessions/systems-{}.log", &sha[..7])
+    }
+    fn open_bugs(&mut self) -> Vec<ExistingBug> {
+        self.open
+            .iter()
+            .map(|b| ExistingBug {
+                title: b.title.clone(),
+                body: b.body.clone(),
+            })
+            .collect()
     }
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String) {
         self.calls.push("add");
@@ -221,9 +238,9 @@ fn the_head_is_kept_only_after_the_run() {
 
 #[test]
 fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
-    const { assert!(!QUEUE_FIX_ITEMS) };
+    const { assert!(QUEUE_FIX_ITEMS) };
     let mut off = made(["failure", "failure", "success"]);
-    systems_day(&mut off, QUEUE_FIX_ITEMS);
+    systems_day(&mut off, false);
     assert_eq!(off.added, []);
     assert_eq!(
         off.said
@@ -235,7 +252,11 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
     assert_eq!(off.kept, HEAD);
 
     let mut on = made(["failure", "failure", ""]);
-    systems_day(&mut on, true);
+    on.errors.insert(
+        "windows".to_string(),
+        "Test: assertion failed, crates/prw/src/lib.rs:42".to_string(),
+    );
+    systems_day(&mut on, QUEUE_FIX_ITEMS);
     assert_eq!(
         on.added
             .iter()
@@ -246,13 +267,23 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
             ("systems-linux-a1b2c3d", "bugs")
         ]
     );
-    let (name, title, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12");
+    let (name, title, text) = fix_item(
+        "windows",
+        HEAD,
+        LOG,
+        "2026-10-30 04:12",
+        "Test: assertion failed, crates/prw/src/lib.rs:42",
+    );
     assert_eq!(
         (name.as_str(), title.as_str()),
         ("systems-windows-a1b2c3d", "windows fails on a1b2c3d.")
     );
     assert_eq!(on.added[0].1, text);
     assert!(text.starts_with("**windows fails on a1b2c3d.** *(S · bug)* Found by the check of the three systems on main's head a1b2c3d (2026-10-30 04:12): "), "{text}");
+    assert!(
+        text.contains("Error: Test: assertion failed, crates/prw/src/lib.rs:42."),
+        "{text}"
+    );
     assert!(
         text.contains("{DEV_HOME}/sessions/systems-a1b2c3d.log") && !text.contains("/t/"),
         "{text}"
@@ -282,6 +313,50 @@ fn the_switch_on_queues_one_bugs_item_for_each_red_system() {
     assert_eq!(refused.kept, HEAD);
 }
 
+#[test]
+fn deduplicates_bugs_for_same_system_and_error() {
+    let err_a = "Build: mismatched types, crates/prw/src/x.rs:10";
+    let err_b = "Test: panic in foo, crates/prw/src/y.rs:20";
+    let (_, title_win, body_win) = fix_item(
+        "windows",
+        "1111111111111111",
+        LOG,
+        "2026-12-10 04:00",
+        err_a,
+    );
+    let existing = vec![ExistingBug {
+        title: title_win.clone(),
+        body: body_win.clone(),
+    }];
+    assert_eq!(
+        duplicate_bug(&existing, "windows", err_a),
+        Some(title_win.as_str())
+    );
+    assert_eq!(duplicate_bug(&existing, "windows", err_b), None);
+    assert_eq!(duplicate_bug(&existing, "linux", err_a), None);
+    assert_eq!(
+        duplicate_bug(&existing, "windows", ""),
+        Some(title_win.as_str())
+    );
+
+    let mut w = made(["failure", "failure", "failure"]);
+    w.open = existing;
+    w.errors.insert("windows".to_string(), err_a.to_string());
+    w.errors.insert("linux".to_string(), err_a.to_string());
+    w.errors.insert("macos".to_string(), err_b.to_string());
+    systems_day(&mut w, true);
+    assert_eq!(
+        w.added.iter().map(|a| a.0.as_str()).collect::<Vec<_>>(),
+        ["systems-linux-a1b2c3d", "systems-macos-a1b2c3d"]
+    );
+    assert!(
+        w.said
+            .contains(&format!("  windows: skipped, already open ({title_win})")),
+        "{:?}",
+        w.said
+    );
+}
+
 fn commit(w: &World, files: &[(&str, &str)]) -> String {
     for (path, text) in files {
         fs::create_dir_all(w.clone.join(path).parent().unwrap()).unwrap();
@@ -295,6 +370,7 @@ fn commit(w: &World, files: &[(&str, &str)]) -> String {
 fn real(q: prw_dev::queue::Queue) -> Real {
     Real {
         w: Ship::on(q, Lane::of("refactor", "", "", "")),
+        errors: BTreeMap::new(),
     }
 }
 
@@ -358,7 +434,7 @@ fn the_real_world_reads_head_seen_and_changed_on_a_real_git() {
 #[test]
 fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_back() {
     let w = ready("systemsday-add");
-    let (_, _, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12");
+    let (_, _, text) = fix_item("windows", HEAD, LOG, "2026-10-30 04:12", "");
     let (ok, said) = add_job(&w.q, &text, "bugs", true);
     assert!(ok && said.starts_with("bugs place 1 of 1"), "{said}");
     assert_eq!(
@@ -385,4 +461,25 @@ fn a_job_s_item_is_queued_with_force_in_its_lane_and_the_add_s_first_line_comes_
     let (_, _, text) = find_item(&moved, "2026-11-09 04:12").unwrap();
     let (ok, said) = add_job(&w.q, &text, "refactor", false);
     assert!(!ok && said.contains("already queued"), "{said}");
+}
+
+#[test]
+fn real_open_bugs_reads_queued_and_parked_bugs() {
+    let w = ready("systemsday-open-bugs");
+    let err_win = "Build: mismatched types, crates/prw/src/x.rs:10";
+    let err_lin = "Test: panic in bar, crates/prw/src/z.rs:5";
+    let (_, _, text_win) = fix_item("windows", HEAD, LOG, "2026-12-10 04:00", err_win);
+    let (_, _, text_lin) = fix_item("linux", HEAD, LOG, "2026-12-10 04:01", err_lin);
+    assert!(add_job(&w.q, &text_win, "bugs", true).0);
+    assert!(add_job(&w.q, &text_lin, "bugs", true).0);
+    w.q.pairs
+        .move_to("bugs/linux-fails-on-a1b2c3d.json", "parked", |item| item)
+        .unwrap();
+
+    let mut day = real(w.q.clone());
+    let open = day.open_bugs();
+    assert_eq!(open.len(), 2);
+    assert!(duplicate_bug(&open, "windows", err_win).is_some());
+    assert!(duplicate_bug(&open, "linux", err_lin).is_some());
+    assert!(duplicate_bug(&open, "macos", err_win).is_none());
 }

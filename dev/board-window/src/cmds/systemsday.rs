@@ -13,8 +13,13 @@ use std::path::Path;
 pub const SYSTEMS: [&str; 3] = ["windows", "linux", "macos"];
 pub const WAIT_MINUTES: u64 = 60;
 const SILENT: [&str; 2] = ["cancelled", "timed_out"];
-pub const QUEUE_FIX_ITEMS: bool = false;
+pub const QUEUE_FIX_ITEMS: bool = true;
 const SEEN: &str = ".systems-day";
+
+pub struct ExistingBug {
+    pub title: String,
+    pub body: String,
+}
 
 pub trait DayWorld {
     fn head(&mut self) -> String;
@@ -22,7 +27,9 @@ pub trait DayWorld {
     fn see(&mut self, sha: &str);
     fn changed(&mut self, sha: &str) -> Vec<String>;
     fn systems(&mut self, sha: &str, log: &str) -> BTreeMap<String, String>;
+    fn system_error(&mut self, system: &str) -> String;
     fn systems_log(&mut self, sha: &str) -> String;
+    fn open_bugs(&mut self) -> Vec<ExistingBug>;
     fn add(&mut self, name: &str, text: &str, lane: &str) -> (bool, String);
     fn now(&mut self) -> String;
     fn say(&mut self, line: &str);
@@ -77,17 +84,44 @@ pub fn systems_check(w: &mut dyn DayWorld, sha: &str) -> Found {
     }
 }
 
-pub fn fix_item(system: &str, sha: &str, log: &str, at: &str) -> (String, String, String) {
+pub fn fix_item(
+    system: &str,
+    sha: &str,
+    log: &str,
+    at: &str,
+    error: &str,
+) -> (String, String, String) {
     let sha7 = short(sha);
     let title = format!("{system} fails on {sha7}.");
     let file = log.rsplit('/').next().unwrap_or(log);
+    let detail = if error.trim().is_empty() {
+        String::new()
+    } else {
+        format!(" Error: {}.", error.trim())
+    };
     let text = format!(
         "**{title}** *(S · bug)* Found by the check of the three systems on main's head {sha7} ({at}): \
-         cargo fmt, clippy or test fails on {system}. The failed job's log is {{DEV_HOME}}/sessions/{file}: read it and find the cause. \
+         cargo fmt, clippy or test fails on {system}.{detail} The failed job's log is {{DEV_HOME}}/sessions/{file}: read it and find the cause. \
          Fix the code for that system, and keep what differs per system behind the core adapter (dev/specs/rust-migration.md, \
          rule 4). Add a test that fails without the fix, where this Mac can run it. The next check runs after the next release and checks {system} again.\n"
     );
     (format!("systems-{system}-{sha7}"), title, text)
+}
+
+pub fn duplicate_bug<'a>(
+    existing: &'a [ExistingBug],
+    system: &str,
+    error: &str,
+) -> Option<&'a str> {
+    let prefix = format!("{} fails on ", system.to_ascii_lowercase());
+    let needle = error.trim();
+    existing
+        .iter()
+        .find(|bug| {
+            bug.title.to_ascii_lowercase().starts_with(&prefix)
+                && (needle.is_empty() || bug.body.contains(needle))
+        })
+        .map(|bug| bug.title.as_str())
 }
 
 pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
@@ -96,9 +130,15 @@ pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
         return;
     }
     let found = systems_check(w, &head);
-    if fix_items {
+    if fix_items && !found.bad.is_empty() {
+        let existing = w.open_bugs();
         for system in &found.bad {
-            let (name, _, text) = fix_item(system, &head, &found.log, &w.now());
+            let error = w.system_error(system);
+            if let Some(title) = duplicate_bug(&existing, system, &error) {
+                w.say(&format!("  {system}: skipped, already open ({title})"));
+                continue;
+            }
+            let (name, _, text) = fix_item(system, &head, &found.log, &w.now(), &error);
             let (_, said) = w.add(&name, &text, "bugs");
             w.say(&format!("  {system}: {said}"));
         }
@@ -108,12 +148,14 @@ pub fn systems_day(w: &mut dyn DayWorld, fix_items: bool) {
 
 pub struct Real {
     pub w: Ship,
+    pub errors: BTreeMap<String, String>,
 }
 
 impl Real {
     pub fn at(tools: &Path) -> Real {
         Real {
             w: Ship::at(tools, ""),
+            errors: BTreeMap::new(),
         }
     }
 }
@@ -168,9 +210,16 @@ impl DayWorld for Real {
     fn systems(&mut self, sha: &str, log: &str) -> BTreeMap<String, String> {
         let (q, tag, loud) = (&self.w.q, &self.w.lane.tag, self.w.loud);
         let at = format!("systems {}:", short(sha));
+        self.errors.clear();
+        let errors = &mut self.errors;
         systemsrun::run_systems(q, sha, Path::new(log), &mut |system, text| {
+            errors.insert(system.to_string(), text.to_string());
             Ship::line_out(&q.tools, tag, &format!("{at} {system}: {text}"), loud);
         })
+    }
+
+    fn system_error(&mut self, system: &str) -> String {
+        self.errors.get(system).cloned().unwrap_or_default()
     }
 
     fn systems_log(&mut self, sha: &str) -> String {
@@ -179,6 +228,19 @@ impl DayWorld for Real {
             .join(format!("systems-{}.log", short(sha)))
             .display()
             .to_string()
+    }
+
+    fn open_bugs(&mut self) -> Vec<ExistingBug> {
+        let pairs = &self.w.q.pairs;
+        pairs
+            .in_dir("bugs")
+            .into_iter()
+            .chain(pairs.in_dir("parked/bugs"))
+            .map(|item| ExistingBug {
+                body: pairs.md(&item),
+                title: item.title,
+            })
+            .collect()
     }
 
     fn add(&mut self, _name: &str, text: &str, lane: &str) -> (bool, String) {

@@ -12,7 +12,7 @@ is made up.
 Each page shows its section and every field in the order it shows: what it gives and when you need it, then its
 key in `config.json`, its default and its rule.
 
-- [General](general/README.md): the title, how long merged PRs and logs stay.
+- [General](general/README.md): how long merged PRs and logs stay.
 - [GitHub](github/README.md): your GitHub host and login, and a check that each repo can be read.
 - [Checking](checking/README.md): how often it checks, the working hours, notifications.
 - [Automation](automation/README.md): every step PR Watch takes by itself, in the order it happens, each with its
@@ -70,7 +70,7 @@ in seconds.
 
 | Key | In section |
 |---|---|
-| `title`, `merged_keep` | [General](general/README.md) |
+| `merged_keep` | [General](general/README.md) |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
 | `auto_review` (limits and workers), `review_level` | [Reviews](reviews/README.md) |
 | `auto_approve`, `auto_rebase`, `auto_fix`, `auto_push`, `ask_again`, `post_every_reply`, `solve_conflicts`, `suggest_conflicts`, `investigate_checks`, and the switches inside `auto_review`, `auto_merge` and `tickets` | [Automation](automation/README.md) |

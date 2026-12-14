@@ -22,7 +22,6 @@ impl<'a> Teller<'a> {
     }
 
     pub fn events(&self, events: &[Event]) {
-        let title = self.title();
         for event in events {
             log::event(&event.text);
             if self.working && self.wanted(event.kind) {
@@ -31,7 +30,7 @@ impl<'a> Teller<'a> {
                     card: event.key.replacen('#', "/", 1),
                     ..Default::default()
                 };
-                self.notifier.send(&title, &notice);
+                self.notifier.send("PR Watch", &notice);
             }
         }
     }
@@ -40,9 +39,8 @@ impl<'a> Teller<'a> {
         if !(self.settings.notifications_on() && self.working) {
             return;
         }
-        let title = self.title();
         for notice in notices {
-            self.notifier.send(&title, notice);
+            self.notifier.send("PR Watch", notice);
         }
     }
 
@@ -51,15 +49,6 @@ impl<'a> Teller<'a> {
             && self.settings.setting("notifications")[kind]
                 .as_bool()
                 .unwrap_or(true)
-    }
-
-    fn title(&self) -> String {
-        let title = self.settings.setting("title");
-        title
-            .as_str()
-            .filter(|title| !title.is_empty())
-            .unwrap_or("PR Watch")
-            .to_string()
     }
 }
 

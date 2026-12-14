@@ -108,16 +108,11 @@ impl SkillEdits<'_> {
         let settings = Settings::of(state_dir);
         if settings.notifications_on() && !time::after_hours(settings.working_hours(), clock::now())
         {
-            let title = settings.setting("title");
-            let title = title
-                .as_str()
-                .filter(|t| !t.is_empty())
-                .unwrap_or("PR Watch");
             let notice = Notice {
                 message: format!("{said}."),
                 ..Default::default()
             };
-            self.notifier.send(title, &notice);
+            self.notifier.send("PR Watch", &notice);
         }
         format!("your edits to the {which} {place}")
     }

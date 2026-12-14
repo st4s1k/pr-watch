@@ -450,23 +450,6 @@
     ],
     "general": [
       {
-        "advanced": false,
-        "group": "",
-        "help": "The name on the dashboard, in notifications and in the Desktop app.",
-        "name": "Title",
-        "parts": [
-          {
-            "choices": [],
-            "default": "PR watch",
-            "key": "title",
-            "kind": "text",
-            "label": "",
-            "live": true,
-            "value": "PR watch"
-          }
-        ]
-      },
-      {
         "advanced": true,
         "group": "",
         "help": "A PR that merged stays on the dashboard this long. Off: it goes at once.",

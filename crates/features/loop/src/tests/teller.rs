@@ -68,7 +68,7 @@ fn a_kind_switched_off_is_not_told() {
 }
 
 #[test]
-fn a_main_notice_is_told_under_the_set_title() {
-    let notifier = told_once("Work", main_went_red());
+fn a_title_left_in_the_config_is_ignored() {
+    let notifier = told_once("PR Watch", main_went_red());
     teller(json!({"title": "Work"}), INSIDE, &notifier).main(&[main_went_red()]);
 }

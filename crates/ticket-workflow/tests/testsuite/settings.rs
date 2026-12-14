@@ -85,7 +85,6 @@ fn settings_are_read_checked_saved_undone_and_switched() {
     assert_eq!(read["config"]["me"], "me");
     assert_eq!(read["config"]["check_interval"], 90);
     assert_eq!(read["defaults"]["check_interval"], 60);
-    assert_eq!(read["defaults"]["title"], "PR watch");
     assert_eq!(read["rules"]["check_interval"]["least"], 30);
     assert_eq!(
         read["rules"]["label"]["rule"],
@@ -126,12 +125,12 @@ fn settings_are_read_checked_saved_undone_and_switched() {
 
     let good = save(
         &server,
-        &orders(&json!({"check_interval": 120, "title": ""})),
+        &orders(&json!({"check_interval": 120, "tickets_dir": ""})),
         false,
     );
     assert_eq!(good["ok"], true, "{good}");
     assert_eq!(saved(&s)["check_interval"], 120);
-    assert_eq!(saved(&s)["title"], "PR watch");
+    assert_eq!(saved(&s)["tickets_dir"], "~/tickets");
     let backup: Value =
         serde_json::from_str(&fs::read_to_string(s.state().join("config.json.bak")).unwrap())
             .unwrap();
@@ -1002,8 +1001,13 @@ fn the_settings_fields_answer_lists_the_plain_settings_and_a_switch_set_shows_in
     let server = Server::start(&s, &[]);
     let answer = server.api("GET", "/api/settings/fields", &json!({})).json();
     let general = &answer["sections"]["general"];
-    assert_eq!(general[0]["name"], "Title", "{answer}");
-    assert_eq!(general[0]["parts"][0]["value"], "Our PRs");
+    let names: Vec<&str> = general
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|setting| setting["name"].as_str())
+        .collect();
+    assert!(!names.contains(&"Title"), "{answer}");
     assert!(answer["sections"].get("github").is_none(), "{answer}");
     assert_eq!(answer["sections"]["repos"][0]["parts"][0]["kind"], "repos");
 
@@ -1107,15 +1111,15 @@ fn the_claude_code_answer_lists_the_switches_the_rules_and_your_instructions_and
     server.api(
         "POST",
         "/api/settings/set",
-        &json!({"key": "title", "value": "One"}),
+        &json!({"key": "jira_team", "value": "One"}),
     );
     server.api(
         "POST",
         "/api/settings/set",
-        &json!({"key": "title", "value": "Two"}),
+        &json!({"key": "jira_team", "value": "Two"}),
     );
     let undo = server.api("GET", "/api/settings/undo", &json!({})).json();
-    assert_eq!(undo["rows"][0]["label"], "Title", "{undo}");
+    assert_eq!(undo["rows"][0]["label"], "Jira team", "{undo}");
     assert_eq!(undo["rows"][0]["what"], "Two → One", "{undo}");
     server.stop();
 }

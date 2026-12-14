@@ -240,17 +240,12 @@ impl Record {
             return;
         }
         let (message, _) = record.notice_words();
-        let title = settings.setting("title");
-        let title = title
-            .as_str()
-            .filter(|title| !title.is_empty())
-            .unwrap_or("PR Watch");
         let card = match (&record.repo, record.pr) {
             (Some(repo), Some(pr)) => format!("{repo}/{pr}"),
             _ => String::new(),
         };
         notifier.send(
-            title,
+            "PR Watch",
             &Notice {
                 message,
                 card,

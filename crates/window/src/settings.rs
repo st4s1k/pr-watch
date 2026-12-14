@@ -128,7 +128,7 @@ impl Section {
             Section::Shortcuts => "Every action of the window and its key.",
             Section::Appearance => "Dark, light or the system's look, and the theme of each.",
             Section::General => {
-                "Your dashboard's name, and how long merged PRs and logs stay."
+                "How long merged PRs and logs stay."
             }
             Section::Checking => "How often PR Watch looks at GitHub, and when it tells you.",
             Section::Automation => {

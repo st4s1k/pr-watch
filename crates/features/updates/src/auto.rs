@@ -156,18 +156,11 @@ impl Auto<'_> {
         );
         let settings = Settings::of(state_dir);
         if !time::after_hours(settings.working_hours(), clock::now()) {
-            let title = settings.setting("title");
             let notice = Notice {
                 message: text.clone(),
                 ..Default::default()
             };
-            self.apply.notifier.send(
-                title
-                    .as_str()
-                    .filter(|t| !t.is_empty())
-                    .unwrap_or("PR Watch"),
-                &notice,
-            );
+            self.apply.notifier.send("PR Watch", &notice);
         }
         Self::answer(if done { "updated" } else { "refused" }, text)
     }

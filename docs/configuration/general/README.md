@@ -1,18 +1,11 @@
 # Settings → General
 
-The name of PR Watch, and how long merged PRs and logs stay. Back to
+How long merged PRs and logs stay. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
 Open Settings with the gear in the top bar and pick **General**.
 
 ![Settings, General](settings-general.png)
-
-### Title
-
-The name on the dashboard, in the notifications and on the Desktop app. Change it when you run two copies, or
-just to make it yours.
-
-Key `title`, default `PR watch`.
 
 ### Theme
 

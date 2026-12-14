@@ -1,6 +1,5 @@
 {
   "_help": {
-    "title": "Name on the dashboard, the notifications and the Desktop app.",
     "github_host": "Default GitHub host: github.com or your Enterprise host.",
     "me": "The GitHub login gh is logged in as: your own PRs are skipped, your reviews recognised. Checked on save.",
     "check_interval": "Seconds between PR checks in the working hours (30 or more; 0 = manual: only Check now checks).",
@@ -27,7 +26,6 @@
     "approval_skip_checks": "Checks the review's approval does not wait for (a workflow or job name each), e.g. a deploy job: a red one blocks the merge anyway. Empty: wait for every check.",
     "repos": "One entry per repo. 'host' and 'me' only when that repo lives on another GitHub host; 'auto_review': false keeps one repo notify-only; 'folder': your local clone, where its background reviews run (optional; without it, a clone pr-watch keeps in the state folder); 'environments': where its merged PRs are deployed, each {name, repo (GitOps), file, pattern with one capture for the deployed tag or commit}."
   },
-  "title": "Team Rocket PR watch",
   "github_host": "github.com",
   "me": "your-github-login",
   "check_interval": 60,

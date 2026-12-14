@@ -29,16 +29,16 @@ fn setting(all: &Value, section: &str, name: &str) -> Value {
 #[test]
 fn a_text_shows_what_is_saved_and_its_default_as_the_hint() {
     let all = answer("text", &json!({"me": "me"}));
-    let title = &setting(&all, "general", "Title")["parts"][0];
-    assert_eq!(title["kind"], json!("text"));
+    let folder = &setting(&all, "tickets", "Tickets folder")["parts"][0];
+    assert_eq!(folder["kind"], json!("text"));
     assert_eq!(
-        (title["value"].clone(), title["default"].clone()),
-        (json!(""), json!("PR watch"))
+        (folder["value"].clone(), folder["default"].clone()),
+        (json!(""), json!("~/tickets"))
     );
-    let all = answer("text-saved", &json!({"title": "Our PRs"}));
+    let all = answer("text-saved", &json!({"tickets_dir": "~/work"}));
     assert_eq!(
-        setting(&all, "general", "Title")["parts"][0]["value"],
-        json!("Our PRs")
+        setting(&all, "tickets", "Tickets folder")["parts"][0]["value"],
+        json!("~/work")
     );
 }
 
@@ -151,7 +151,7 @@ fn the_sections_with_a_screen_of_their_own_and_the_look_are_left_out() {
     }
     assert_eq!(setting(&all, "general", "Theme"), Value::Null);
     assert_eq!(setting(&all, "general", "Reduce animations"), Value::Null);
-    assert_ne!(setting(&all, "general", "Title"), Value::Null);
+    assert_ne!(setting(&all, "general", "Merged PRs stay for"), Value::Null);
 }
 
 fn kinds(all: &Value, section: &str, name: &str) -> Vec<(String, String)> {
@@ -279,7 +279,7 @@ fn a_search_keeps_the_settings_whose_name_help_or_part_labels_have_every_word() 
         .map(|setting| setting["name"].as_str().unwrap())
         .collect();
     assert!(kept.contains(&"Merge my PRs with"), "{kept:?}");
-    assert!(!kept.contains(&"Title"), "{kept:?}");
+    assert!(!kept.contains(&"Merged PRs stay for"), "{kept:?}");
     assert!(
         all["sections"].get("general").is_none(),
         "a section with no hit is left out"

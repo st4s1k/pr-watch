@@ -127,11 +127,6 @@ impl Remind<'_> {
     pub fn run(&self, reg: &Registry, conn: &mut Db, now: i64) -> Vec<String> {
         let after = self.hours();
         let settings = Settings::of(self.run.state_dir);
-        let title = settings.setting("title");
-        let title = title
-            .as_str()
-            .filter(|title| !title.is_empty())
-            .unwrap_or("PR Watch");
         let mut lines = Vec::new();
         for one in Self::waiting(reg, conn, &settings) {
             let since = one.since;
@@ -144,7 +139,7 @@ impl Remind<'_> {
             }
             let card = one.pr.replacen('#', "/", 1);
             self.run.notifier.send(
-                title,
+                "PR Watch",
                 &Notice {
                     message: format!("{} waits for you · {} for {waited} h.", one.key, one.word),
                     card,

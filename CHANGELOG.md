@@ -11,6 +11,11 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Removed the Title setting
+
+- **Changed** Settings, General no longer has a Title field. Notifications always say `PR Watch`.
+- **Changed** A `title` key left in your `config.json` is ignored. You do not have to delete it.
+
 ### Updated the README, install guide, and event wording
 
 - **Changed** The README now uses a static screenshot, covers macOS, Linux, and Windows, and adds a collapsed preview of the Developer edition.

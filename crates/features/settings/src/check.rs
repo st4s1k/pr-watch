@@ -412,7 +412,6 @@ fn shape(raw: &Value, git: Option<&dyn Git>, board: Option<&dyn TicketBoard>) ->
         top: Value::Object(Defaults::top()),
     };
     let top = form.top.clone();
-    form.text("title");
     let label = form.text("label");
     form.check("label", &json!(label));
     let interval = form.number("check_interval", &form.raw.clone(), &top);

@@ -75,12 +75,15 @@ fn has(harness: &Harness<'static, App>, name: &str) -> bool {
 #[test]
 fn the_world_parses_into_sections_of_settings_with_their_parts_kinds_and_choices() {
     let fields = fields_world();
-    let title = &fields.section("general")[0];
-    assert_eq!(title.name, "Title");
-    let part = &title.parts[0];
+    let folder = fields
+        .section("tickets")
+        .iter()
+        .find(|s| s.name == "Tickets folder")
+        .expect("tickets folder");
+    let part = &folder.parts[0];
     assert_eq!(
         (part.kind, part.value.as_str(), part.default.as_str()),
-        (FieldKind::Text, "PR watch", "PR watch")
+        (FieldKind::Text, "", "~/tickets")
     );
     let check = &fields.section("checking")[0].parts[0];
     assert_eq!(check.kind, FieldKind::Time);
@@ -137,7 +140,7 @@ fn settings_reads_the_fields_as_it_opens_and_not_again_while_it_stays() {
 #[test]
 fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
     for (section, name) in [
-        (Section::General, "Title"),
+        (Section::General, "Merged PRs stay for"),
         (Section::Checking, "Check PRs every"),
         (Section::Automation, "Auto-fix"),
         (Section::Reviews, "What a review may do"),
@@ -148,7 +151,7 @@ fn every_section_the_page_has_is_listed_and_each_one_draws_its_settings() {
     ] {
         let (prw, _) = Watching::new();
         let mut harness = settings_window("fields-each.json", section, prw);
-        if section == Section::Tickets {
+        if matches!(section, Section::General | Section::Tickets) {
             open_advanced(&mut harness);
         }
         harness.run_steps(2);
@@ -260,9 +263,9 @@ fn a_text_saves_on_enter_with_what_was_typed_and_a_refusal_keeps_it_under_its_ru
 #[test]
 fn a_text_left_unchanged_saves_nothing() {
     let (prw, seen) = Watching::new();
-    let mut harness = settings_window("fields-same.json", Section::General, prw);
-    let title = harness.get_by_role_and_label(Role::TextInput, "Title");
-    title.click();
+    let mut harness = settings_window("fields-same.json", Section::Advanced, prw);
+    let branch = harness.get_by_role_and_label(Role::TextInput, "Update from branch");
+    branch.click();
     harness.key_press(Key::Enter);
     harness.run_steps(4);
     assert_eq!(saved(&seen), []);
@@ -361,12 +364,12 @@ fn a_failed_read_says_why_and_retry_reads_again() {
         Err("prw serve is not running".into()),
         Ok(fields_world()),
     ]);
-    let mut harness = settings_window("fields-failed.json", Section::General, prw);
+    let mut harness = settings_window("fields-failed.json", Section::Advanced, prw);
     harness.get_by_label("prw serve is not running");
     harness.get_by_label("Retry").click();
     harness.run_steps(4);
     assert_eq!(reads(&seen), 2);
-    assert!(has(&harness, "Title"));
+    assert!(has(&harness, "Update from branch"));
 }
 
 #[test]

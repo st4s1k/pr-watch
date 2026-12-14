@@ -181,10 +181,10 @@ fn a_pick_of_the_table_takes_one_of_its_choices_and_empty_clears_it() {
 #[test]
 fn a_text_of_the_table_is_saved_trimmed_and_empty_clears_it() {
     let state_dir = world("text", &json!({"me": "me"}));
-    set_part(&state_dir, "title", &json!("  Our PRs "));
-    assert_eq!(saved(&state_dir)["title"], json!("Our PRs"));
-    set_part(&state_dir, "title", &json!(" "));
-    assert!(saved(&state_dir).get("title").is_none());
+    set_part(&state_dir, "jira_team", &json!("  Our PRs "));
+    assert_eq!(saved(&state_dir)["jira_team"], json!("Our PRs"));
+    set_part(&state_dir, "jira_team", &json!(" "));
+    assert!(saved(&state_dir).get("jira_team").is_none());
 }
 
 #[test]

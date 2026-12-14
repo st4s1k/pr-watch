@@ -20,3 +20,6 @@ click away saves, as Finder's rename does. An empty title keeps the old one. The
 The maintainer: "double click from main page on the title should make it an input, editable with an underline, but
 keep the font style and size as it was when not editable, out would be like a preview before hitting enter and
 saving"; on a click away: "no keep it as in finder".
+Then (2026-12-15): there is no Title setting. General no longer shows the page's name, the header rename is gone, and
+notifications always say "PR Watch". A `title` left in `config.json` is ignored. Why: the maintainer, 2026-12-15:
+"go with the title queueing".

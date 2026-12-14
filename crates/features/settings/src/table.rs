@@ -181,7 +181,6 @@ macro_rules! jira_moves {
 }
 
 pub static SETTINGS: &[Setting] = &[
-    one!("Title", "general", false, "title", Kind::Text, "The name on the dashboard, in notifications and in the Desktop app."),
     Setting {
         name: "Theme",
         section: "general",

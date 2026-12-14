@@ -36,44 +36,9 @@ no line, or a file whose first heading differs from its line.
 
 - **Fixed** A temporary `git` error on a reference repo now shows the real error instead of "not a git repository".
 
-### Cleared nine CodeQL alerts on UI ID names
-
-- **Fixed** Nothing changes for you, only internal names. Renamed `salt` parameters and locals in
-  `LongList`, `PanelGrip`, and `SlotPanels` to `key` and `name`. GitHub CodeQL no longer mistakes
-  those egui widget IDs for cryptographic salts.
-
-### Clear CodeQL cleartext-logging alerts in crates
-
-- **Fixed** Nothing changes for you, only internal output and tests. `wire::finish` now writes replies directly to standard output instead of `print!`. Test assertions no longer format sensitive values.
-
-### Guarded Unix symlink store tests on Windows
-
-- **Fixed** Nothing changes for you, only tests. Two symlink tests in `crates/store/src/tests/store.rs` used
-  `std::os::unix::fs::symlink` without `#[cfg(unix)]`, which broke the Windows build. They now run only on Unix.
-
-### Ready drafts resume closed ticket sessions
-
-- **Fixed** When an app-opened draft PR becomes ready after its ticket session closed, PR Watch resumes that session to post the status comment.
-
-### Refused reads of disallowed skills now log as info
-
-- **Fixed** Background sessions that try to read a disallowed skill under `~/.claude/skills/` no longer log a warning in Errors. The guard still refuses the read, and now logs it as info.
-
-### Untouched tickets can now be started
-
-- **Fixed** Clicking Start on a ticket you have not started before now works instead of failing with "This ticket changed: reload".
-  Untouched tickets now send version `"0"` instead of `"0.0"`, matching the integer version check.
-
-### Upgraded tray-icon to remove unsound glib 0.18.5
-
-- **Fixed** Nothing changes for you on screen. Upgraded `tray-icon` from `0.21` to `0.28` so `Cargo.lock` no longer pulls unsound `glib 0.18.5` on Linux.
-
-### `pr-watch read` usage names each form's arguments
-
-- **Fixed** An incomplete `pr-watch read` command now prints the arguments for each read form. Before, it printed only the bare subcommand names.
-
 ## 2026-12
 
+- [v1.430.1](changelog/v1.430.1.md) · 2026-12-15 · Cleared nine CodeQL alerts on UI ID names; Clear CodeQL cleartext-logging alerts in crates; Guarded Unix symlink store tests on Windows; Ready drafts resume closed ticket sessions; Refused reads of disallowed skills now log as info; Untouched tickets can now be started; Upgraded tray-icon to remove unsound glib 0.18.5; `pr-watch read` usage names each form's arguments
 - [v1.430.0](changelog/v1.430.0.md) · 2026-12-14 · Added GitHub community files, issue forms, and PR template; Faster main-branch checks when GitHub is slow; Fixed slow window frames in dev panes; Full wait steps in Your go rows, Detail header, and list tooltip; Refused writes to read-only folders log as info; Session prompt frames now name the right command; The window no longer freezes while an update restarts the app; Cut icons.rs::svg into smaller functions; Stand-up chat chip asks for a short daily update; Simpler types in the usage code; Updated drifted docs and ticket-workflow skill
 - [v1.429.0](changelog/v1.429.0.md) · 2026-12-14 · Unified markdown rendering across chat, drafts and tickets; Cleaner open ticket trees and questions in My tickets; Fixed slow window frames during appearance updates; Updated drifted docs for the top bar, references and releases
 - [v1.428.0](changelog/v1.428.0.md) · 2026-12-13 · Persistent quick-prompt chips in chat

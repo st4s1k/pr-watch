@@ -915,6 +915,36 @@ fn only_an_error_still_seen_and_failing_over_an_hour_is_a_problem() {
 }
 
 #[test]
+fn acknowledged_app_error_is_ignored() {
+    let utc = |minutes: i64| stamp(minutes).strftime("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let f = Facts {
+        serve: Serving::Answers(vec![
+            json!({
+                "detail": "acked",
+                "message": "m",
+                "lastSeen": utc(5),
+                "failingSince": utc(90),
+                "recoveredAt": Value::Null,
+                "acknowledged": true,
+            }),
+            json!({
+                "detail": "unacked",
+                "message": "m",
+                "lastSeen": utc(5),
+                "failingSince": utc(90),
+                "recoveredAt": Value::Null,
+                "acknowledged": false,
+            }),
+        ]),
+        ..world()
+    };
+    assert_eq!(
+        lines(Facts::app_errors, &f),
+        ["app error still failing: unacked · dev session"]
+    );
+}
+
+#[test]
 fn errors_are_read_directly_from_the_database_without_http() {
     let dir = std::env::temp_dir().join(format!("prw-serving-db-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

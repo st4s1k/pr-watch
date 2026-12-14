@@ -663,6 +663,7 @@ impl Facts {
             .iter()
             .filter(|e| {
                 e["recoveredAt"].is_null()
+                    && !e["acknowledged"].as_bool().unwrap_or(false)
                     && minutes(e, "lastSeen").is_some_and(|m| m < 30.0)
                     && minutes(e, "failingSince").is_some_and(|m| m > 60.0)
             })

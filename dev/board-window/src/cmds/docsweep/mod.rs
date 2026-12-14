@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const ARGS: &str = "begin [--full | <upto>] | drift <page> <old> <new> <vX.Y.Z> | queue [--unfinished] | run [--full] | start [--full] | stopped <why>";
-pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto>; --full marks the daily read of every page. The release sweep runs after each tag and the full sweep once a day, each in the one session. drift: the session found a page whose words drifted. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs; --full for the full sweep.";
+pub const HELP: &str = "the docs sweep's record (state/docsweep.json), its queue item and its tmux session (the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep everything up to date, images docs etc\"). begin: the sweep starts; prints what it reads, up to <upto>; --full marks the daily read of every page. The release sweep runs after each tag in one session, and the full sweep runs once a day across four page batches. drift: the session found a page whose words drifted. queue: after the session, one docs item through queue-add; --unfinished: the session did not end READY. run: runs the sweep session in this process. start: starts it now in its own tmux session, none while it runs; --full for the full sweep.";
 
 fn record_of(q: &Queue) -> PathBuf {
     DevHome::of(&q.tools).join("state/docsweep.json")

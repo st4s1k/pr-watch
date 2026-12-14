@@ -443,7 +443,7 @@ and says "Running", so a second never starts. Under the table the tab has its ow
 The docs sweeps (2026-10-13, the maintainer, "dont forget a docs sweep periodically to keep everything up to date,
 images docs etc") are two, and they share the tmux session `pr-watch-docs-sweep` and `state/docsweep.json`; one runs at
 a time. The release sweep (`docsweep`) starts after each tag and reads the pages the changes since the last sweep touch.
-The full sweep (`docsfull`) reads every page once a day (the maintainer, 2026-11-28). The watchdog starts both
+The full sweep (`docsfull`) reads every page once a day across four page batches (the maintainer, 2026-11-28). The watchdog starts both
 (`Daily::docs_due`, `board-window/src/watchdog/daily.rs`). No cut waits for either: a drift in an app page becomes a docs
 item for the next release. Each has its own model, effort, source and Pause, and the top Pause holds both. A sweep with
 no source that has room is not run. Run now in the Jobs table runs `docsweep start` or `docsweep start --full`. Each

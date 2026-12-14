@@ -1,6 +1,6 @@
 use crate::queueworld;
 use prw_dev::cmds::docsweep::sweep::{
-    docs_day, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP,
+    all_pages, docs_day, full_batches, start, sweep_prompt, Releases, SweepWorld, DOCS_SWEEP,
 };
 use prw_dev::cmds::told::Told;
 use prw_dev::cmds::{docsweep, queueadd, queuedir};
@@ -408,16 +408,18 @@ fn a_refused_add_puts_the_old_sweep_item_back() {
 struct Day {
     from: &'static str,
     result: &'static str,
+    results: Vec<&'static str>,
     steps: Vec<String>,
-    task: String,
+    tasks: Vec<String>,
 }
 
 fn day() -> Day {
     Day {
         from: "v1.2.0",
         result: "READY docs",
+        results: vec![],
         steps: vec![],
-        task: String::new(),
+        tasks: vec![],
     }
 }
 
@@ -452,8 +454,9 @@ impl SweepWorld for Day {
     }
     fn session(&mut self, task: &str, label: &str) -> String {
         self.steps.push(format!("session {label}"));
-        self.task = task.into();
-        self.result.into()
+        let idx = self.tasks.len();
+        self.tasks.push(task.into());
+        self.results.get(idx).copied().unwrap_or(self.result).into()
     }
     fn say(&mut self, line: &str) {
         self.steps.push(format!("say {line}"));
@@ -486,19 +489,29 @@ fn a_day_after_the_last_sweep_runs_one_session_then_queues() {
             from: "v1.2.0".into(),
             upto: "v1.3.1".into(),
         },
+        &all_pages(),
     );
-    assert_eq!(w.task, task);
+    assert_eq!(w.tasks, std::slice::from_ref(&task));
     for words in [
-        "the changes after v1.2.0 up to v1.3.1, git -C /r log --oneline v1.2.0..origin/main",
+        "release sweep (v1.2.0..v1.3.1)",
         "git -C /r log --oneline v1.2.0..origin/main",
+        "git -C /r diff --stat v1.2.0 origin/main",
+        "Batch git show and git grep calls per turn",
         "README.md",
-        "docs/",
+        "docs/using/",
+        "docs/configuration/",
+        "docs/install/README.md",
+        "docs/reviews/README.md",
+        "docs/troubleshooting/README.md",
+        "docs/how-it-works/",
+        "skills-prw/*/",
         "How it works",
+        "docs/development/README.md",
         "dev/ticketboard/ticketboard/README.md",
         "dev/specs/devboard.md",
         "dev/runner/charter.md",
-        "/t/board-window/target/release/prw-dev run docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now",
-        "never edit a file, commit, push or queue",
+        "/t/board-window/target/release/prw-dev run docsweep drift <page> \"<old, few words>\" \"<now, few words>\" <vX.Y.Z>",
+        "never edit, commit, push, or queue",
     ] {
         assert!(task.contains(words), "{words}");
     }
@@ -614,19 +627,112 @@ fn a_full_sweep_reads_every_page_under_its_own_label() {
             "begin",
             "say docs sweep: the daily read of every page",
             "session docsfull",
+            "session docsfull",
+            "session docsfull",
+            "session docsfull",
             "queue",
             "say docs sweep: 1 queued: README.md"
         ]
     );
-    assert!(w
-        .task
-        .contains("This is the daily sweep: read every page below, whatever shipped."));
+    let batches = full_batches();
+    assert_eq!(w.tasks.len(), batches.len());
+    for (task, batch) in w.tasks.iter().zip(&batches) {
+        assert!(
+            task.contains(
+                "Mode: daily full sweep batch; read every page in Scope, whatever shipped."
+            ),
+            "{task}"
+        );
+        assert!(
+            task.contains("Batch git show and git grep calls per turn"),
+            "{task}"
+        );
+        assert!(task.contains(&format!("Scope: {batch}.")), "{task}");
+    }
+    assert!(
+        w.tasks[0].contains("README.md")
+            && w.tasks[0].contains("docs/README.md")
+            && w.tasks[0].contains("docs/using/")
+            && !w.tasks[0].contains("docs/configuration/")
+            && !w.tasks[0].contains("skills-prw/")
+            && !w.tasks[0].contains("dev/specs/devboard.md")
+    );
+    assert!(
+        w.tasks[1].contains("docs/configuration/")
+            && !w.tasks[1].contains("docs/using/")
+            && !w.tasks[1].contains("skills-prw/")
+            && !w.tasks[1].contains("dev/specs/devboard.md")
+    );
+    assert!(
+        w.tasks[2].contains("docs/install/README.md")
+            && w.tasks[2].contains("docs/reviews/README.md")
+            && w.tasks[2].contains("docs/troubleshooting/README.md")
+            && w.tasks[2].contains("docs/how-it-works/")
+            && w.tasks[2].contains("skills-prw/*/")
+            && !w.tasks[2].contains("docs/using/")
+            && !w.tasks[2].contains("docs/configuration/")
+            && !w.tasks[2].contains("dev/specs/devboard.md")
+    );
+    assert!(
+        w.tasks[3].contains("docs/development/dev-tools.md")
+            && w.tasks[3].contains("dev/specs/devboard.md")
+            && w.tasks[3].contains("docs/development/README.md")
+            && w.tasks[3].contains("dev/ticketboard/ticketboard/README.md")
+            && !w.tasks[3].contains("docs/using/")
+            && !w.tasks[3].contains("docs/configuration/")
+            && !w.tasks[3].contains("skills-prw/")
+    );
 
     let mut first = day();
     first.from = "";
     docs_day(&mut first, false);
     assert_eq!(first.steps[0], "swept");
-    assert_eq!(first.steps[3], "session docsfull");
+    assert_eq!(
+        &first.steps[3..7],
+        [
+            "session docsfull",
+            "session docsfull",
+            "session docsfull",
+            "session docsfull",
+        ]
+    );
+}
+
+#[test]
+fn a_full_sweep_marks_unfinished_when_any_batch_fails() {
+    let mut w = day();
+    w.results = vec![
+        "READY docs",
+        "FAILED docs · timeout",
+        "READY docs",
+        "READY docs",
+    ];
+    assert!(!docs_day(&mut w, true));
+    assert_eq!(w.tasks.len(), 4);
+    assert_eq!(
+        w.steps[w.steps.len() - 2..],
+        ["queue unfinished", "say docs sweep: 1 queued: README.md"]
+    );
+}
+
+#[test]
+fn a_full_sweep_stops_early_when_a_batch_waits_for_a_source() {
+    let mut w = day();
+    w.results = vec!["READY docs", End::WAITS, "READY docs", "READY docs"];
+    assert!(!docs_day(&mut w, true));
+    assert_eq!(w.tasks.len(), 2);
+    assert_eq!(
+        w.steps,
+        [
+            "swept all",
+            "begin",
+            "say docs sweep: the daily read of every page",
+            "session docsfull",
+            "session docsfull",
+            "stopped no source has room",
+            "say docs sweep: not run, no source has room",
+        ]
+    );
 }
 
 #[test]

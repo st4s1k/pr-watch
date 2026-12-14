@@ -31,38 +31,49 @@ pub trait SweepWorld {
     fn stopped(&mut self, why: &str);
 }
 
-pub fn sweep_prompt(t: &str, repo: &str, all: bool, r: &Releases) -> String {
+pub fn full_batches() -> [String; 4] {
+    [
+        "README.md; docs/README.md; docs/using/ (each README.md)".to_string(),
+        "docs/configuration/ (each README.md)".to_string(),
+        "docs/install/README.md; docs/reviews/README.md; docs/troubleshooting/README.md; \
+docs/how-it-works/ (each README.md); skills-prw/*/ (step gists + \"How it works\" where present)"
+            .to_string(),
+        format!(
+            "{}; docs/development/README.md; dev/ticketboard/ticketboard/README.md",
+            DEV_PAGES.join(", ")
+        ),
+    ]
+}
+
+pub fn all_pages() -> String {
+    full_batches().join("; ")
+}
+
+pub fn sweep_prompt(t: &str, repo: &str, all: bool, r: &Releases, pages: &str) -> String {
     let home = DevHome::of(t);
     let home = home.display();
-    let pages = format!(
-        "README.md; docs/ (each README.md); {}; each skill's step gists and its \"How it works\" text, where a skill \
-has them (skills-prw/*/); the ticket board's README (dev/ticketboard/ticketboard/README.md)",
-        DEV_PAGES.join(", ")
-    );
     let (from, upto) = (&r.from, &r.upto);
     let which = if all {
-        "This is the daily sweep: read every page below, whatever shipped. ".to_string()
+        "Mode: daily full sweep batch; read every page in Scope, whatever shipped.".to_string()
     } else {
         format!(
-            "What shipped since the last sweep: the changes after {from} up to {upto}, \
-git -C {repo} log --oneline {from}..origin/main and git -C {repo} diff --stat {from} \
-origin/main. Read the pages below that those changes touch: a page about a part of the app that changed, or \
-one a release changed. "
+            "Mode: release sweep ({from}..{upto}); run git -C {repo} log --oneline {from}..origin/main + \
+git -C {repo} diff --stat {from} origin/main; read only Scope pages touched by those changes."
         )
     };
     format!(
-        "The pr-watch queue \
-runner sweeps the docs for words that no longer match the app, and you are that short session, \
-started by the runner; nobody is watching. First git -C {repo} fetch -q origin; read everything as it is on \
-origin/main (git -C {repo} show origin/main:<path>, git -C {repo} grep -n <words> origin/main -- <paths>). \
-{which}The pages: {pages}. A drift is words that no longer say what the app does or shows: a button, a setting, a \
-step or a name that is gone, renamed or moved; check each against the code on origin/main, never from memory. \
-For each drift: {t}/{PROGRAM} run docsweep drift <page> \"<what it still says, a few words>\" \"<what is true now, a \
-few words>\" <the release that changed it, vX.Y.Z>; <page> is the path of the file that holds the words, from \
-the repo root. Skip what a queued item ({home}/queue/app/*.json) already fixes. Change nothing \
-yourself: never edit a file, commit, push or queue; the runner queues one item per page from what you found, \
-after you end. Never end your reply while something of yours runs. End with exactly one last line: READY docs, \
-or FAILED docs · <why>."
+        "Docs sweep session (runner-started, nobody watching). \
+First: git -C {repo} fetch -q origin. Read only origin/main (git -C {repo} show origin/main:<path>, \
+git -C {repo} grep -n <words> origin/main -- <paths>). \
+Batch git show and git grep calls per turn (parallel calls or grouped commands, never 1 page/turn). \
+{which} \
+Scope: {pages}. \
+Drift = words != app (button/setting/step/name gone, renamed, moved); verify vs origin/main code, never memory. \
+Record each: {t}/{PROGRAM} run docsweep drift <page> \"<old, few words>\" \"<now, few words>\" <vX.Y.Z> (<page> = repo-root path). \
+Skip drifts already in {home}/queue/app/*.json. \
+Read-only: never edit, commit, push, or queue (runner queues after). \
+Never end while anything of yours runs. \
+End with exactly one last line: READY docs, or FAILED docs · <why>."
     )
 }
 
@@ -83,14 +94,25 @@ pub fn docs_day(w: &mut dyn SweepWorld, full: bool) -> bool {
             r.from
         )
     });
-    let task = sweep_prompt(&w.tools(), &w.repo(), all, &r);
-    let result = w.session(&task, if all { "docsfull" } else { "docsweep" });
-    if result == End::WAITS {
-        w.stopped("no source has room");
-        w.say("docs sweep: not run, no source has room");
-        return false;
+    let batches: Vec<String> = if all {
+        full_batches().into()
+    } else {
+        vec![all_pages()]
+    };
+    let label = if all { "docsfull" } else { "docsweep" };
+    let mut ready = true;
+    for pages in &batches {
+        let task = sweep_prompt(&w.tools(), &w.repo(), all, &r, pages);
+        let result = w.session(&task, label);
+        if result == End::WAITS {
+            w.stopped("no source has room");
+            w.say("docs sweep: not run, no source has room");
+            return false;
+        }
+        if !result.starts_with("READY") {
+            ready = false;
+        }
     }
-    let ready = result.starts_with("READY");
     let did = w.queue(ready);
     w.say(&format!("docs sweep: {did}"));
     ready

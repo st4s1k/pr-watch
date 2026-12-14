@@ -1,4 +1,4 @@
-use prw_core::git::Git;
+use prw_core::git::{Failed, Git};
 use prw_core::jira::confluence;
 use prw_types::statedir::StateDir;
 use std::fs;
@@ -34,14 +34,16 @@ impl Kind {
         if !Path::new(path).is_dir() {
             return Err("folder not found".into());
         }
-        match git.and_then(|git| git.prefix(Path::new(path)).ok()) {
-            Some(inside) if inside.is_empty() => Ok(Kind::Git),
-            Some(inside) => Err(Error::Refused(format!(
+        let has_git = Path::new(path).join(".git").exists();
+        match git.map(|git| git.prefix(Path::new(path))) {
+            Some(Ok(inside)) if inside.is_empty() => Ok(Kind::Git),
+            Some(Ok(inside)) => Err(Error::Refused(format!(
                 "not the top of a git repository (it is {} inside one)",
                 inside.trim_end_matches('/')
             ))),
-            None if Path::new(path).join(".git").exists() => Err("not a git repository".into()),
-            None => fs::read_dir(path)
+            Some(Err(why)) if has_git || !is_not_a_repo(&why) => Err(why.into()),
+            None if has_git => Err("not a git repository".into()),
+            Some(Err(_)) | None => fs::read_dir(path)
                 .map(|_| Kind::Docs)
                 .map_err(|_| "folder cannot be read".into()),
         }
@@ -276,6 +278,13 @@ impl<'a> RefRepos<'a> {
         file.lock().ok()?;
         Some(file)
     }
+}
+
+fn is_not_a_repo(failed: &Failed) -> bool {
+    matches!(
+        failed,
+        Failed::Said(words) if words.to_ascii_lowercase().contains("not a git repository")
+    )
 }
 
 #[cfg(test)]

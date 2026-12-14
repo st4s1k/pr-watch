@@ -219,7 +219,7 @@ fn grep_of_a_docs_folder_asks_for_no_index_the_folder_and_no_hidden_files() {
 
     let mut git = MockGit::new();
     git.expect_prefix()
-        .returning(|_| Err(Failed::Said("not git".into())));
+        .returning(|_| Err(Failed::Said("not a git repository".into())));
     git.expect_grep_at()
         .with(
             eq(dir),

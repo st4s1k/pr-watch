@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Reference repos keep the real git error
+
+- **Fixed** A temporary `git` error on a reference repo now shows the real error instead of "not a git repository".
+
 ### Cleared nine CodeQL alerts on UI ID names
 
 - **Fixed** Nothing changes for you, only internal names. Renamed `salt` parameters and locals in

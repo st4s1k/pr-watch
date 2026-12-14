@@ -48,7 +48,30 @@ fn a_folder_with_a_broken_git_is_refused() {
         .returning(|_| Err(Failed::Said("bad git".into())));
     assert_eq!(
         Kind::at(&folder, Some(&git)).unwrap_err().to_string(),
-        "not a git repository"
+        "bad git"
+    );
+}
+
+#[test]
+fn a_transient_git_error_on_a_repo_keeps_its_reason() {
+    let world = RefWorld::new("kind-transient");
+    let folder = world.folder("ops");
+    fs::create_dir(world.root.join("ops/.git")).unwrap();
+    let mut git = MockGit::new();
+    git.expect_prefix()
+        .returning(|_| Err(Failed::Said("Resource temporarily unavailable".into())));
+    assert_eq!(
+        Kind::at(&folder, Some(&git)).unwrap_err().to_string(),
+        "Resource temporarily unavailable"
+    );
+
+    let mut timed_out = MockGit::new();
+    timed_out
+        .expect_prefix()
+        .returning(|_| Err(Failed::TimedOut));
+    assert_eq!(
+        Kind::at(&folder, Some(&timed_out)).unwrap_err().to_string(),
+        "git took too long"
     );
 }
 

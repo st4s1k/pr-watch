@@ -570,13 +570,25 @@ fn usage_card_shows_agy_signin_quota_apart_from_claude_week() {
         ],
         error: None,
     };
+    let resets = "2026-12-10T07:00:00Z"
+        .parse::<jiff::Timestamp>()
+        .unwrap()
+        .to_zoned(jiff::tz::TimeZone::system())
+        .strftime("resets %a %H:%M")
+        .to_string();
     let rows = UsageCard::agy_rows(true, Some(&ok), &SPRING_NIGHT);
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].name, "Antigravity Claude");
-    assert_eq!(rows[0].words, "90 % 5h left · 45 % week left · read 14:30");
+    assert_eq!(
+        rows[0].words,
+        format!("90 % 5h left · 45 % week left · {resets} · read 14:30")
+    );
     assert_eq!(rows[0].colour, SPRING_NIGHT.muted);
     assert_eq!(rows[1].name, "Antigravity Gemini");
-    assert_eq!(rows[1].words, "0 % 5h left · 72 % week left · read 14:30");
+    assert_eq!(
+        rows[1].words,
+        format!("0 % 5h left · 72 % week left · {resets} · read 14:30")
+    );
     assert_eq!(rows[1].colour, SPRING_NIGHT.red);
 }
 

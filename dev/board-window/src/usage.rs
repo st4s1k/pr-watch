@@ -372,7 +372,15 @@ impl UsageCard {
             let week = week_lim
                 .and_then(|l| l.left)
                 .map(|n| format!("{} % week left", pct_text(n)));
-            let parts: Vec<String> = [five_h, week]
+            let week_resets = week_lim
+                .filter(|l| l.left.is_some_and(|n| n > 0.0))
+                .and_then(|l| l.refill.parse::<Timestamp>().ok())
+                .map(|end| {
+                    end.to_zoned(tz.clone())
+                        .strftime("resets %a %H:%M")
+                        .to_string()
+                });
+            let parts: Vec<String> = [five_h, week, week_resets]
                 .into_iter()
                 .flatten()
                 .chain((!read_hm.is_empty()).then(|| read_hm.clone()))

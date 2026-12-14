@@ -569,6 +569,36 @@ fn empty_pool_row_shows_back_day_and_time() {
 }
 
 #[test]
+fn non_empty_pool_row_shows_weekly_reset_time() {
+    let q = sample_quota();
+    let tz = TimeZone::system();
+    let read_hm = Timestamp::from_second(q.at)
+        .unwrap()
+        .to_zoned(tz.clone())
+        .strftime("read %H:%M")
+        .to_string();
+    let resets = "2026-12-12T22:06:00Z"
+        .parse::<Timestamp>()
+        .unwrap()
+        .to_zoned(tz)
+        .strftime("resets %a %H:%M")
+        .to_string();
+    let rows = UsageCard::agy_rows_except(
+        Masters::two(false, true),
+        Some(&q),
+        Some(Pool::Claude),
+        &SPRING_NIGHT,
+    );
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "Antigravity Gemini");
+    assert_eq!(
+        rows[0].words,
+        format!("81 % 5h left · 84 % week left · {resets} · {read_hm}")
+    );
+    assert_eq!(rows[0].colour, SPRING_NIGHT.muted);
+}
+
+#[test]
 fn pool_card_paces_the_pool() {
     use egui_kittest::kittest::Queryable;
     let now = Timestamp::now();

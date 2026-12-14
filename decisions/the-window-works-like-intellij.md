@@ -40,3 +40,11 @@ row, shows that PR in Detail, as a click does on My PRs. The card under a PR rev
 into Detail. The Review queue still opens first on PR reviews. Detail and the queue share one place and swap, as
 Repos does. Why: on 2026-12-06 the maintainer asked for one Details view for any clicked item, on all three views.
 Dev chat pick, maintainer away, topic details-view.
+
+Then (2026-12-15, row-detail): Across My PRs, My tickets, and PR reviews, single-clicking a row selects it (updating
+Detail if Detail is already open, and keeping My tickets' fold toggle) without popping open a closed Detail pane.
+Double-clicking any row that has a Detail view, or clicking its row `Detail` icon button (`28 × 24 px`, left of `Chat`
+on My PRs and My tickets, and right of the tag pill on PR reviews), selects the item and opens and focuses Detail
+(without flipping My tickets' fold on the icon click). Review queue row clicks still open Detail. Why: on 2026-12-15
+the maintainer said "double click on something that has details view should open the details view, but also need a
+button on the row for opening details, the panel is further harder to reach" and "same rule everywhere agreed".

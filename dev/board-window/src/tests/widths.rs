@@ -88,3 +88,66 @@ fn many_columns_shrink_to_fit_a_narrow_room() {
         "total {total} exceeds room {room}: {w:?}"
     );
 }
+
+#[test]
+fn fit_exact_fills_room_and_drag_trades_width_within_bounds() {
+    let ctx = Context::default();
+    ctx.run_ui(eframe::egui::RawInput::default(), |_| {})
+        .textures_delta
+        .clear();
+    let rows = [Row {
+        cells: vec![
+            "1".into(),
+            "short-name".into(),
+            "A title that should take the remaining room".into(),
+            "High".into(),
+        ],
+        ..Row::default()
+    }];
+    let cols = [
+        col("#", Cell::Number),
+        col("Name", Cell::Name),
+        col("Title", Cell::Title),
+        col("Priority", Cell::Priority),
+    ];
+    let room = 600.0;
+    let gap = GAP.x;
+    let calc = Widths::new(&ctx, &rows);
+    let mut state = ColWidths::default();
+    state.sync(&calc, &cols, room, 0.0, gap);
+    let gaps = 3.0 * gap;
+    assert!(
+        (state.cols.iter().sum::<f32>() + gaps - room).abs() < 0.5,
+        "exact width fills room: {:?}",
+        state.cols
+    );
+    assert!(state.cols[2] >= MIN_TITLE);
+
+    let before_title = state.cols[2];
+    let before_prio = state.cols[3];
+    assert!(state.drag(2, -40.0, &cols));
+    assert!((state.cols[2] - (before_title - 40.0)).abs() < 0.1);
+    assert!((state.cols[3] - (before_prio + 40.0)).abs() < 0.1);
+    assert!((state.cols.iter().sum::<f32>() + gaps - room).abs() < 0.5);
+
+    assert!(state.drag(2, 1000.0, &cols));
+    assert!((state.cols[3] - MIN_COL).abs() < 0.1);
+    assert!((state.cols.iter().sum::<f32>() + gaps - room).abs() < 0.5);
+
+    assert!(state.drag(2, -1000.0, &cols));
+    assert!((state.cols[2] - MIN_TITLE).abs() < 0.1);
+    assert!((state.cols.iter().sum::<f32>() + gaps - room).abs() < 0.5);
+
+    let want = calc.auto_fit(&cols[1], 1, false, 0.0);
+    assert!(state.drag(1, -50.0, &cols));
+    assert!(state.auto_fit(1, want, &cols));
+    assert!((state.cols[1] - want).abs() < 0.5);
+    assert!((state.cols.iter().sum::<f32>() + gaps - room).abs() < 0.5);
+
+    state.sync(&calc, &cols, 800.0, 0.0, gap);
+    assert!(
+        (state.cols.iter().sum::<f32>() + gaps - 800.0).abs() < 0.5,
+        "refits when room changes: {:?}",
+        state.cols
+    );
+}

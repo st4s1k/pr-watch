@@ -12,7 +12,7 @@ use crate::widths::Widths;
 use crate::Board;
 use eframe::egui::{
     self, accesskit::Role, vec2, Align, Color32, CursorIcon, FontId, Label, Layout, Rect, RichText,
-    Sense, Ui, UiBuilder, WidgetInfo,
+    Sense, Ui, WidgetInfo,
 };
 
 pub const ROW_HIGH: f32 = prw_ui::tables::TableParts::ROW_HIGH;
@@ -214,13 +214,9 @@ impl<'a> Cells<'a> {
         self.note(ui, t);
     }
 
-    pub fn open_title(&self, ui: &mut Ui, words: &str) -> f32 {
+    fn drawer_title(&self, ui: &mut Ui, words: &str) {
         let t = theme::tokens(ui.ctx());
-        let line = ui.ctx().fonts_mut(|f| f.row_height(&regular(BODY)));
-        let pad = ((ROW_HIGH - line) / 2.0).max(0.0);
-        ui.add_space(pad);
         ui.horizontal_wrapped(|ui| {
-            self.marks(ui, t);
             let job = crate::parts::code_job(
                 words,
                 regular(BODY),
@@ -232,8 +228,6 @@ impl<'a> Cells<'a> {
                 self.note(ui, t);
             }
         });
-        ui.add_space(pad);
-        ui.min_rect().height()
     }
 
     fn is_quiet(&self, col: usize, words: &str) -> bool {
@@ -350,57 +344,33 @@ impl<'a> Cells<'a> {
         }
     }
 
-    pub fn first_line(ui: &mut Ui, high: f32, add: impl FnOnce(&mut Ui)) {
-        let line = Rect::from_min_size(ui.max_rect().min, vec2(ui.max_rect().width(), high));
-        ui.scope_builder(
-            UiBuilder::new()
-                .max_rect(line)
-                .layout(Layout::left_to_right(Align::Center)),
-            add,
-        );
-    }
-
-    pub fn open_text(&self, ui: &mut Ui, area: Rect, b: &mut Board) -> f32 {
+    pub fn open_drawer(&self, ui: &mut Ui, title: &str, b: &mut Board) {
         let t = theme::tokens(ui.ctx());
         let (r, faded) = (self.row, self.faded);
-        let pad = ((ROW_HIGH - ui.spacing().interact_size.y) / 2.0).max(0.0);
-        let all = ui.scope_builder(
-            UiBuilder::new()
-                .max_rect(area)
-                .layout(Layout::top_down(Align::Min)),
-            |ui| {
-                ui.set_clip_rect(Rect::from_x_y_ranges(
-                    area.x_range(),
-                    ui.clip_rect().y_range(),
-                ));
-                ui.spacing_mut().item_spacing.y = 4.0;
-                if !r.under.is_empty() {
-                    ui.add(
-                        Label::new(
-                            RichText::new(&r.under)
-                                .font(regular(SMALL))
-                                .color(Self::fade(t.faint, faded)),
-                        )
-                        .wrap(),
-                    );
-                }
-                for line in &r.more {
-                    ui.add(
-                        Label::new(RichText::new(line).color(Self::fade(t.muted, faded))).wrap(),
-                    );
-                }
-                if let Some((words, url)) = &r.link {
-                    crate::controls::web_link(ui, words, url);
-                }
-                if let Some(p) = &r.parts {
-                    crate::partslist::in_row(ui, b, p);
-                }
-                if !r.md.is_empty() {
-                    Markdown::show(ui, &mut b.marks, &r.md);
-                }
-                ui.add_space(pad);
-            },
-        );
-        all.response.rect.height()
+        if !title.is_empty() {
+            self.drawer_title(ui, title);
+        }
+        if !r.under.is_empty() {
+            ui.add(
+                Label::new(
+                    RichText::new(&r.under)
+                        .font(regular(SMALL))
+                        .color(Self::fade(t.faint, faded)),
+                )
+                .wrap(),
+            );
+        }
+        for line in &r.more {
+            ui.add(Label::new(RichText::new(line).color(Self::fade(t.muted, faded))).wrap());
+        }
+        if let Some((words, url)) = &r.link {
+            crate::controls::web_link(ui, words, url);
+        }
+        if let Some(p) = &r.parts {
+            crate::partslist::in_row(ui, b, p);
+        }
+        if !r.md.is_empty() {
+            Markdown::show(ui, &mut b.marks, &r.md);
+        }
     }
 }

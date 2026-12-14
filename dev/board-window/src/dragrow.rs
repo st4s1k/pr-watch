@@ -3,7 +3,6 @@ use crate::rowmenu::PRIORITY;
 use crate::tables::{Row, Table};
 use crate::Board;
 use eframe::egui::{Response, Sense, Stroke};
-use egui_extras::TableBuilder;
 use prw_ui::theme;
 
 #[derive(Clone)]
@@ -20,11 +19,11 @@ impl DragRow {
         t.menu.iter().any(|(_, w)| *w == PRIORITY) && !b.sorts.contains_key(t.key)
     }
 
-    pub fn sensed<'a>(builder: TableBuilder<'a>, b: &Board, t: &Table) -> TableBuilder<'a> {
+    pub fn sense(b: &Board, t: &Table) -> Sense {
         if Self::moves(b, t) {
-            builder.sense(Sense::click_and_drag())
+            Sense::click_and_drag()
         } else {
-            builder
+            Sense::click()
         }
     }
 

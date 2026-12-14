@@ -35,7 +35,7 @@ fn the_later_table_has_no_kept_because_column_and_its_opened_row_still_shows_the
 }
 
 #[test]
-fn an_opened_row_shows_its_whole_title_once_wrapped_in_its_title_cell() {
+fn an_opened_row_shows_its_whole_title_wrapped_in_a_drawer_below_the_row() {
     let mut read = saved();
     read["done"]["queue"] = json!({"Ok": [
         {"day": "10-29 12:00", "title": LONG, "sonar": "clean", "sha": "abc1234", "md": "Why: the old zip is slow."},
@@ -51,20 +51,30 @@ fn an_opened_row_shows_its_whole_title_once_wrapped_in_its_title_cell() {
     let closed = h.get_by_label_contains(LONG).rect();
     h.get_by_label_contains(LONG).click();
     settle(&mut h);
-    settle(&mut h);
+    let rects: Vec<_> = h
+        .query_all_by_label_contains(LONG)
+        .map(|n| n.rect())
+        .collect();
     assert_eq!(
-        h.query_all_by_label_contains(LONG).count(),
-        1,
-        "opened: the title is not drawn again under the row"
+        rects.len(),
+        2,
+        "opened: row strip keeps its cut title and drawer shows the full title below"
     );
-    let opened = h.get_by_label_contains(LONG).rect();
+    let drawer = rects
+        .into_iter()
+        .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
+        .expect("drawer title");
     assert!(
-        opened.height() > closed.height() * 1.5,
-        "wrapped: {opened:?} vs {closed:?}"
+        drawer.min.y > closed.max.y,
+        "drawer renders below the row: {drawer:?} vs {closed:?}"
     );
     assert!(
-        (opened.min.x - closed.min.x).abs() < 0.5,
-        "it stays in its Title cell"
+        drawer.height() > closed.height() * 1.5,
+        "wrapped: {drawer:?} vs {closed:?}"
+    );
+    assert!(
+        drawer.min.x < closed.min.x,
+        "drawer uses the full table width instead of column 2: {drawer:?} vs {closed:?}"
     );
     assert_eq!(
         h.query_all_by_label_contains("Why: the old zip is slow.")

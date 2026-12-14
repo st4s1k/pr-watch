@@ -179,6 +179,7 @@ mod strings;
 mod stuckrows;
 mod systemsday;
 mod systemsrun;
+mod tableresize;
 mod targetsweep;
 mod testsjob;
 mod testsjobreal;

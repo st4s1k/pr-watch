@@ -396,13 +396,21 @@ fn an_opened_later_row_uses_the_tables_width() {
         "the valuable line shows once, whole: {found:?}"
     );
     let titles = rects_of(&h, title);
-    assert_eq!(titles.len(), 1, "the title shows once: {titles:?}");
+    assert_eq!(
+        titles.len(),
+        2,
+        "row keeps its title and drawer shows it below: {titles:?}"
+    );
+    let drawer_title = titles
+        .into_iter()
+        .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
+        .expect("drawer title");
     assert!(
-        (found[0].min.x - titles[0].min.x).abs() <= 1.0,
-        "the text starts at the Title column: {found:?} {titles:?}"
+        (found[0].min.x - drawer_title.min.x).abs() <= 1.0,
+        "the text aligns with the full-width drawer: {found:?} {drawer_title:?}"
     );
     assert!(
-        found[0].min.y > titles[0].max.y,
+        found[0].min.y > drawer_title.max.y,
         "the valuable line is under the title"
     );
 }

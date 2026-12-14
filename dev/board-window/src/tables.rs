@@ -8,10 +8,13 @@ use crate::reader::priorityneeds::Lifter;
 use crate::rowmenu::RowMenu;
 use crate::run::Cmd;
 use crate::wheel::Wheel;
-use crate::widths::{self, Widths};
+use crate::widths::{ColWidths, Widths};
 use crate::Board;
-use eframe::egui::{self, pos2, vec2, Align, Id, Layout, Rect, RichText, Ui};
-use egui_extras::{Column, TableBuilder};
+use eframe::egui::{
+    self, accesskit::Role, pos2, vec2, Align, CursorIcon, Id, Layout, Rect, RichText, Sense,
+    Stroke, Ui, UiBuilder, WidgetInfo,
+};
+use egui_extras::{Size, TableBuilder};
 use num_traits::ToPrimitive;
 use prw_ui::icons::Icon;
 use prw_ui::tables::TableParts;
@@ -135,28 +138,6 @@ pub fn hovered_row(ctx: &egui::Context, key: &str) -> Option<usize> {
     TableParts::hovered_row(ctx, key)
 }
 
-fn open_id(key: &str, title: &str) -> Id {
-    Id::unique(("board-window-open-row", key, title))
-}
-
-fn column(c: &Col, fitted: f32) -> Column {
-    match c.cell {
-        Cell::Title => Column::remainder()
-            .at_least(widths::MIN_TITLE)
-            .clip(true)
-            .resizable(false),
-        Cell::Name | Cell::Quiet => Column::initial(fitted)
-            .at_least(widths::MIN_COL)
-            .at_most(widths::CAP.max(fitted))
-            .clip(true)
-            .resizable(true),
-        _ => Column::initial(fitted)
-            .at_least(widths::MIN_COL)
-            .clip(true)
-            .resizable(true),
-    }
-}
-
 fn jump_id() -> Id {
     Id::unique("board-window-jump")
 }
@@ -254,203 +235,138 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     let mut faded = all.iter().take(from).any(paused);
     let ctx = ui.ctx().clone();
     let (ui_room, slot) = (ui.available_width(), action_slot(&ctx, t.actions, &all));
-    let widths = Widths::new(&ctx, &all).fit_all(t.columns, ui_room, slot);
-    let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
+    let widths_calc = Widths::new(&ctx, &all);
+    let mut col_state = ColWidths::load(&ctx, t.key);
+    let gap_x = ui.spacing().item_spacing.x;
+    col_state.sync(&widths_calc, t.columns, ui_room, slot, gap_x);
+    let sizes: Vec<Size> = col_state.cols.iter().map(|&w| Size::exact(w)).collect();
     let top = ui.cursor().top();
     let was = hovered_row(&ctx, t.key);
     let mut now = None;
     let last = t.columns.len() - 1;
-    let mut builder = DragRow::sensed(TableParts::builder(ui, t.key), b, &t);
     let mut names = vec![];
-    for (i, c) in t.columns.iter().enumerate() {
-        builder = builder.column(column(c, widths[i]));
-    }
-    builder
-        .header(HEAD_HIGH, |mut h| {
-            for (i, c) in t.columns.iter().enumerate() {
-                h.col(|ui| {
-                    head_cell(ui);
-                    if c.cell == Cell::Number {
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            let head = prw_ui::controls::button(
-                                RichText::new(c.name).font(regular(SMALL)).color(tok.faint),
-                            )
-                            .frame(false);
-                            if ui.add(head).on_hover_text("Queue order").clicked() && armed {
-                                b.sorts.off(t.key);
-                            }
-                        });
-                        return;
-                    }
-                    let side = if c.cell.is_right() {
-                        Layout::right_to_left(Align::Center)
-                    } else {
-                        Layout::left_to_right(Align::Center)
-                    };
-                    ui.with_layout(side, |ui| {
-                        let sorted_here = b
-                            .sorts
-                            .get(t.key)
-                            .filter(|(col, _)| *col == i)
-                            .map(|(_, up)| *up);
-                        let colour = if sorted_here.is_some() {
-                            tok.muted
-                        } else {
-                            tok.faint
-                        };
-                        if c.cell.is_centered() {
-                            let own = Widths::text(&ctx, c.name, regular(SMALL))
-                                + if sorted_here.is_some() {
-                                    11.0 + ui.spacing().item_spacing.x
-                                } else {
-                                    0.0
-                                };
-                            ui.add_space(((ui.available_width() - own) / 2.0).max(0.0));
-                        }
-                        let name = prw_ui::controls::button(
-                            RichText::new(c.name).font(regular(SMALL)).color(colour),
-                        )
-                        .frame(false);
-                        let name = ui.add(name);
-                        names.push((c.name.to_string(), name.rect));
-                        if name
-                            .on_hover_text(format!("Sort by {}", c.name.to_lowercase()))
-                            .clicked()
-                            && armed
-                        {
-                            b.sorts.click(t.key, i);
-                        }
-                        if let Some(up) = sorted_here {
-                            let icon = if up { Icon::ArrowUp } else { Icon::ArrowDown };
-                            ui.add(icon.image(11.0).tint(tok.muted));
-                        }
-                    });
+    let mut head_rects = Vec::with_capacity(t.columns.len());
+    let head_left = ui.cursor().left();
+    TableParts::row_strip(
+        ui,
+        (t.key, "head"),
+        HEAD_HIGH,
+        &sizes,
+        Some(tok.head),
+        |strip| {
+            for i in 0..t.columns.len() {
+                strip.cell(|ui| {
+                    head_rects.push(ui.max_rect());
+                    t.draw_head_cell(ui, b, i, armed, &mut names);
                 });
             }
-        })
-        .body(|mut body| {
-            for (i, r) in rows.iter().enumerate() {
-                faded |= paused(r);
-                let open = b
-                    .opened
-                    .as_ref()
-                    .is_some_and(|(key, title)| key == t.key && *title == r.title);
-                let closed = if r.under.is_empty() {
-                    ROW_HIGH
-                } else {
-                    TWO_HIGH
-                };
-                let high = if open {
-                    ctx.data(|d| d.get_temp::<f32>(open_id(t.key, &r.title)))
-                        .unwrap_or(closed)
-                } else {
-                    closed
-                };
-                RowMenu::new_row(&ctx);
-                let cells = Cells::new(r, faded);
-                let (mut took, mut title_at, mut title_high) = (None, None, closed);
-                let gap = ctx.global_style().spacing.item_spacing.y;
-                body.row(high, |mut row| {
-                    row.set_hovered(open || was == Some(i));
-                    for (c, cell) in r.cells.iter().enumerate() {
-                        let kind = t.columns[c].cell;
-                        let acts = c == last
-                            && (r.cut.is_some()
-                                || (was == Some(i) && RowMenu::has_action(t.actions, t.act, r)));
-                        let room = if c == last { slot } else { 0.0 };
-                        row.col(|ui| {
-                            RowMenu::tint(ui, r, c == 0);
-                            let (left, top) = (ui.max_rect().left(), ui.max_rect().top());
-                            if kind == Cell::Title {
-                                title_at = Some(left);
-                            }
-                            let right = ui.max_rect().right();
-                            if open && kind == Cell::Title {
-                                let words = (ui.available_width() - room).max(0.0);
-                                ui.with_layout(Layout::left_to_right(Align::Min), |ui| {
-                                    let wrapped = Layout::top_down(Align::Min);
-                                    let own = ui.allocate_ui_with_layout(
-                                        vec2(words, 0.0),
-                                        wrapped,
-                                        |ui| cells.open_title(ui, cell),
-                                    );
-                                    title_high = title_high.max(own.inner);
-                                    if acts {
-                                        if let Some(cut) = &r.cut {
-                                            RowMenu::cut_actions(ui, b, r, cut);
-                                        } else {
-                                            RowMenu::actions(ui, b, t.actions, t.act, r);
-                                        }
+        },
+    );
+    let head_rect = Rect::from_min_size(pos2(head_left, top), vec2(ui_room, HEAD_HIGH));
+    ui.painter().hline(
+        head_rect.x_range(),
+        head_rect.bottom() - 0.5,
+        Stroke::new(1.0, tok.hair),
+    );
+    let resized = t.draw_dividers(
+        ui,
+        &head_rects,
+        head_rect,
+        &widths_calc,
+        &mut col_state,
+        slot,
+    );
+    col_state.save(&ctx, t.key);
+    if resized {
+        ctx.request_repaint();
+    }
+    let rows: Vec<Row> = all.into_iter().skip(from).take(n).collect();
+    let sense = DragRow::sense(b, &t);
+    let title_col = t.columns.iter().position(|c| c.cell == Cell::Title);
+    let row_gap = ui.spacing().item_spacing.y;
+    for (i, r) in rows.iter().enumerate() {
+        faded |= paused(r);
+        let open = b
+            .opened
+            .as_ref()
+            .is_some_and(|(key, title)| key == t.key && *title == r.title);
+        let closed = if r.under.is_empty() {
+            ROW_HIGH
+        } else {
+            TWO_HIGH
+        };
+        RowMenu::new_row(&ctx);
+        let cells = Cells::new(r, faded);
+        let (_, row_rect) = ui.allocate_space(vec2(ui_room, closed));
+        let row_res = ui.interact(row_rect, Id::unique(("board-window-row", t.key, i)), sense);
+        let tint = if open || was == Some(i) {
+            Some(ui.visuals().widgets.hovered.bg_fill)
+        } else if i % 2 == 1 {
+            Some(ui.visuals().faint_bg_color)
+        } else {
+            None
+        };
+        ui.scope_builder(UiBuilder::new().max_rect(row_rect), |ui| {
+            TableParts::row_strip(ui, (t.key, "row", i), closed, &sizes, tint, |strip| {
+                for (c, cell) in r.cells.iter().enumerate() {
+                    let kind = t.columns[c].cell;
+                    let acts = c == last
+                        && (r.cut.is_some()
+                            || (was == Some(i) && RowMenu::has_action(t.actions, t.act, r)));
+                    let room = if c == last { slot } else { 0.0 };
+                    strip.cell(|ui| {
+                        RowMenu::tint(ui, r, c == 0);
+                        if room == 0.0 {
+                            cells.show(ui, c, kind, cell);
+                        } else {
+                            let line = Layout::left_to_right(Align::Center);
+                            let words = vec2((ui.available_width() - room).max(0.0), closed);
+                            ui.allocate_ui_with_layout(words, line, |ui| {
+                                cells.show(ui, c, kind, cell);
+                            });
+                            if acts {
+                                ui.with_layout(line, |ui| {
+                                    if let Some(cut) = &r.cut {
+                                        RowMenu::cut_actions(ui, b, r, cut);
+                                    } else {
+                                        RowMenu::actions(ui, b, t.actions, t.act, r);
                                     }
                                 });
-                            } else {
-                                let mut draw = |ui: &mut Ui| {
-                                    if room == 0.0 {
-                                        return cells.show(ui, c, kind, cell);
-                                    }
-                                    let line = Layout::left_to_right(Align::Center);
-                                    let words =
-                                        vec2((ui.available_width() - room).max(0.0), closed);
-                                    ui.allocate_ui_with_layout(words, line, |ui| {
-                                        cells.show(ui, c, kind, cell);
-                                    });
-                                    if acts {
-                                        ui.with_layout(line, |ui| {
-                                            if let Some(cut) = &r.cut {
-                                                RowMenu::cut_actions(ui, b, r, cut);
-                                            } else {
-                                                RowMenu::actions(ui, b, t.actions, t.act, r);
-                                            }
-                                        });
-                                    }
-                                };
-                                if !open {
-                                    return draw(ui);
-                                }
-                                Cells::first_line(ui, closed, draw);
                             }
-                            if open && c == last {
-                                let area = Rect::from_min_max(
-                                    pos2(title_at.unwrap_or(left), top + title_high),
-                                    pos2(right, top + 10_000.0),
-                                );
-                                took = Some(title_high + cells.open_text(ui, area, b));
-                            }
-                        });
-                    }
-                    let res = row.response();
-                    if jump == Some(from + i) {
-                        res.scroll_to_me(Some(Align::Center));
-                    }
-                    let glow = lit(&ctx, &r.name);
-                    if glow > 0.0 {
-                        let fill = tok.blue.gamma_multiply(0.25 * glow);
-                        ctx.layer_painter(res.layer_id)
-                            .rect_filled(res.rect, 0.0, fill);
-                    }
-                    RowMenu::menu(&res, b, &t, r);
-                    DragRow::run(&res, b, &t, &rows, i);
-                    let pitch = res.rect.with_max_y(res.rect.max.y + gap);
-                    if res
-                        .ctx
-                        .pointer_hover_pos()
-                        .is_some_and(|p| pitch.contains(p))
-                    {
-                        now = Some(i);
-                    }
-                    if res.clicked() && armed && !r.flags.fixed {
-                        b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
-                    }
-                });
-                if let Some(took) = took.map(|h: f32| h.max(closed)) {
-                    if (took - high).abs() > 0.5 {
-                        ctx.data_mut(|d| d.insert_temp(open_id(t.key, &r.title), took));
-                        ctx.request_discard("an open row's height");
-                        ctx.request_repaint();
-                    }
+                        }
+                    });
                 }
-            }
+            });
         });
+        if jump == Some(from + i) {
+            row_res.scroll_to_me(Some(Align::Center));
+        }
+        let glow = lit(&ctx, &r.name);
+        if glow > 0.0 {
+            let fill = tok.blue.gamma_multiply(0.25 * glow);
+            ctx.layer_painter(row_res.layer_id)
+                .rect_filled(row_rect, 0.0, fill);
+        }
+        RowMenu::menu(&row_res, b, &t, r);
+        DragRow::run(&row_res, b, &t, &rows, i);
+        let pitch = row_rect.with_max_y(row_rect.max.y + row_gap);
+        if row_res
+            .ctx
+            .pointer_hover_pos()
+            .is_some_and(|p| pitch.contains(p))
+        {
+            now = Some(i);
+        }
+        if row_res.clicked() && armed && !r.flags.fixed {
+            b.opened = (!open).then(|| (t.key.to_string(), r.title.clone()));
+        }
+        if open {
+            let title_text = title_col
+                .and_then(|c| r.cells.get(c))
+                .map_or(r.title.as_str(), String::as_str);
+            draw_drawer(ui, b, &cells, title_text, ui_room, tok);
+        }
+    }
     crate::pin::note_columns(&ctx, t.key, names);
 
     TableParts::set_hovered_row(&ctx, t.key, now);
@@ -474,6 +390,144 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
     if let Some(first) = Wheel::scroll(ui, b, t.key, area, (from, n, total)) {
         b.pages.insert(t.key.into(), first);
     }
+}
+
+impl Table<'_> {
+    fn draw_head_cell(
+        &self,
+        ui: &mut Ui,
+        b: &mut Board,
+        i: usize,
+        armed: bool,
+        names: &mut Vec<(String, Rect)>,
+    ) {
+        let ctx = ui.ctx().clone();
+        let tok = theme::tokens(&ctx);
+        let c = &self.columns[i];
+        if c.cell == Cell::Number {
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let head = prw_ui::controls::button(
+                    RichText::new(c.name).font(regular(SMALL)).color(tok.faint),
+                )
+                .frame(false);
+                if ui.add(head).on_hover_text("Queue order").clicked() && armed {
+                    b.sorts.off(self.key);
+                }
+            });
+            return;
+        }
+        let side = if c.cell.is_right() {
+            Layout::right_to_left(Align::Center)
+        } else {
+            Layout::left_to_right(Align::Center)
+        };
+        ui.with_layout(side, |ui| {
+            let sorted_here = b
+                .sorts
+                .get(self.key)
+                .filter(|(col, _)| *col == i)
+                .map(|(_, up)| *up);
+            let colour = if sorted_here.is_some() {
+                tok.muted
+            } else {
+                tok.faint
+            };
+            if c.cell.is_centered() {
+                let own = Widths::text(&ctx, c.name, regular(SMALL))
+                    + if sorted_here.is_some() {
+                        11.0 + ui.spacing().item_spacing.x
+                    } else {
+                        0.0
+                    };
+                ui.add_space(((ui.available_width() - own) / 2.0).max(0.0));
+            }
+            let name =
+                prw_ui::controls::button(RichText::new(c.name).font(regular(SMALL)).color(colour))
+                    .frame(false);
+            let name = ui.add(name);
+            names.push((c.name.to_string(), name.rect));
+            if name
+                .on_hover_text(format!("Sort by {}", c.name.to_lowercase()))
+                .clicked()
+                && armed
+            {
+                b.sorts.click(self.key, i);
+            }
+            if let Some(up) = sorted_here {
+                let icon = if up { Icon::ArrowUp } else { Icon::ArrowDown };
+                ui.add(icon.image(11.0).tint(tok.muted));
+            }
+        });
+    }
+
+    fn draw_dividers(
+        &self,
+        ui: &mut Ui,
+        head_rects: &[Rect],
+        head_rect: Rect,
+        widths_calc: &Widths<'_>,
+        col_state: &mut ColWidths,
+        slot: f32,
+    ) -> bool {
+        let tok = theme::tokens(ui.ctx());
+        let last = self.columns.len().saturating_sub(1);
+        let mut resized = false;
+        for i in 0..last {
+            let Some((left_col, right_col)) = head_rects.get(i).zip(head_rects.get(i + 1)) else {
+                continue;
+            };
+            let x = left_col.right().midpoint(right_col.left());
+            let hit = Rect::from_x_y_ranges((x - 4.0)..=(x + 4.0), head_rect.y_range());
+            let id = Id::unique(("board-window-col-resize", self.key, i));
+            let res = ui
+                .interact(hit, id, Sense::click_and_drag())
+                .on_hover_cursor(CursorIcon::ResizeHorizontal);
+            let label = format!("Resize {}", self.columns[i].name);
+            res.widget_info(|| WidgetInfo::labeled(Role::Splitter, true, &label));
+            let active = res.hovered() || res.dragged();
+            if active {
+                ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
+            }
+            let (stroke_w, colour) = if active {
+                (1.5, tok.blue)
+            } else {
+                (1.0, tok.hair)
+            };
+            ui.painter().vline(
+                x,
+                (head_rect.top() + 3.0)..=(head_rect.bottom() - 3.0),
+                Stroke::new(stroke_w, colour),
+            );
+            if res.double_clicked() {
+                let target = widths_calc.auto_fit(&self.columns[i], i, i == last, slot);
+                resized |= col_state.auto_fit(i, target, self.columns);
+            } else if res.dragged() {
+                let delta = res.drag_delta().x;
+                if delta != 0.0 {
+                    resized |= col_state.drag(i, delta, self.columns);
+                }
+            }
+        }
+        resized
+    }
+}
+
+fn draw_drawer(
+    ui: &mut Ui,
+    b: &mut Board,
+    cells: &Cells<'_>,
+    title: &str,
+    room: f32,
+    tok: &theme::Palette,
+) {
+    egui::Frame::new()
+        .fill(tok.head)
+        .inner_margin(egui::Margin::symmetric(10, 6))
+        .show(ui, |ui| {
+            ui.set_width((room - 20.0).max(0.0));
+            ui.spacing_mut().item_spacing.y = 4.0;
+            cells.open_drawer(ui, title, b);
+        });
 }
 
 pub fn nothing(_: &str, _: &Row) -> Cmd {

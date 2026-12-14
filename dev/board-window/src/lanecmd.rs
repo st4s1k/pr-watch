@@ -1,10 +1,13 @@
 use crate::cards::{part, Head};
 use crate::controls::{Controls, Kind, QuietTip};
+use crate::discuss::Discuss;
 use crate::lanehead::LaneHead;
 use crate::parts::{self, cut, quiet};
 use crate::pausewhy;
+use crate::queue::pictures;
 use crate::read::{folder, holds, tests_job as job_of, Lane};
 use crate::reader::items::Priority;
+use crate::reader::parked::ParkedRow;
 use crate::reader::queue::QueueRow;
 use crate::reader::testsjob::{JobState, Outcome};
 use crate::run::{cmd, now_iso, Cmd};
@@ -14,6 +17,7 @@ use eframe::egui::{RichText, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, SMALL};
 use serde_json::Value;
+use std::path::Path;
 
 const BY_YOU: &str = "parked by you";
 
@@ -165,6 +169,25 @@ impl LaneCmd {
 
     pub fn mark_seen(l: &Lane) -> Cmd {
         cmd(&["lane-mark", l.key, "doneSeen", &now_iso()])
+    }
+
+    pub fn queue_discuss(x: &QueueRow, home: &Path) -> (Option<Discuss>, Option<String>) {
+        if !x.drawn || x.picture.is_empty() {
+            return (None, None);
+        }
+        let pic = x.picture.first().cloned();
+        let url = pic.as_deref().and_then(|p| Discuss::picture_url(p, home));
+        (Some(Discuss::new(&x.id, &x.title, pic)), url)
+    }
+
+    pub fn parked_discuss(
+        x: &ParkedRow,
+        id: &str,
+        home: &Path,
+    ) -> (Option<Discuss>, Option<String>) {
+        let pic = pictures::first_written(&x.md);
+        let url = pic.as_deref().and_then(|p| Discuss::picture_url(p, home));
+        (Some(Discuss::new(id, &x.title, pic)), url)
     }
 
     pub fn worker_buttons(ui: &mut Ui, b: &mut Board, l: &Lane) {

@@ -124,6 +124,7 @@ fn dev_tab_labels_have_no_digits_while_badges_keep_count_and_tone() {
         name: "T1".into(),
         line: "L1".into(),
         state: "waiting".into(),
+        picture: None,
     }]);
     board.digs = Some(vec![dig("t1", Dig::RUNNING)]);
     board.fail("Build failed", 1);

@@ -46,6 +46,8 @@ pub struct Topic {
     pub name: String,
     pub line: String,
     pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub picture: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -79,6 +81,7 @@ fn parse(stem: &str, text: &str) -> Topic {
         name: bare(name),
         line: bare(line),
         state,
+        picture: crate::queue::pictures::first_written(text),
     }
 }
 

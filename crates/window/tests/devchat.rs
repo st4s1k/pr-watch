@@ -432,3 +432,80 @@ fn dev_chat_keeps_persistent_quick_chips_across_active_turns_and_clear() {
         );
     }
 }
+
+#[test]
+fn discuss_button_on_waiting_topic_opens_dev_chat_prefilled_and_focused_without_sending() {
+    let (base_prw, seen) = Watching::new();
+    let prw = base_prw
+        .tool_post_answers(
+            "/api/chat/open",
+            vec![Told {
+                ok: true,
+                body: json!({
+                    "ok": true,
+                    "chat": {
+                        "id": "dev-discuss",
+                        "title": "pr-watch-dev",
+                        "args": {"name": "pr-watch-dev"},
+                        "state": "running"
+                    }
+                }),
+            }],
+        )
+        .tool_read_answers(
+            "/api/chat",
+            vec![Told {
+                ok: true,
+                body: dev_thread("dev-discuss", false),
+            }],
+        );
+
+    let mut harness = window("devchat-discuss.json", prw);
+    let pic = "~/.pr-watch-dev/mockups/my-topic/shot.png";
+    let mut board = prw_dev::Board::new(json!({}));
+    board.tools = Some(PathBuf::from("/fake/dev"));
+    board.topics = Some(vec![prw_dev::topics::Topic {
+        stem: "my-topic".into(),
+        name: "My waiting topic".into(),
+        line: "Needs your decision.".into(),
+        state: "asking (needs a yes)".into(),
+        picture: Some(pic.into()),
+    }]);
+    harness.state_mut().state.dev_panes.set_board(board);
+    harness.state_mut().close_pane(Pane::List);
+    harness.state_mut().close_pane(Pane::Detail);
+    harness.state_mut().focus_pane(Pane::Topics);
+    harness.run_steps(6);
+
+    harness.get_by_label(prw_dev::discuss::LABEL).click();
+    harness.run_steps(10);
+
+    let chat = harness
+        .state()
+        .state
+        .chats
+        .current()
+        .expect("dev chat tab should open");
+    assert!(chat
+        .using
+        .as_ref()
+        .is_some_and(prw_window::chatstate::ChatUse::is_dev_chat));
+    assert_eq!(
+        chat.input.text,
+        format!("Discuss my-topic \u{2014} My waiting topic\nMockup: {pic}")
+    );
+    assert!(
+        posted(&seen, "/api/chat/send").is_empty(),
+        "Discuss must not auto-send"
+    );
+    assert!(
+        posted(&seen, "/api/chat/say").is_empty(),
+        "Discuss must not auto-send"
+    );
+    assert!(
+        harness
+            .ctx
+            .memory(|memory| memory.has_focus(prw_window::chatbox::ChatBox::id())),
+        "Dev chat composer should be focused"
+    );
+}

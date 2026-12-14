@@ -1296,18 +1296,21 @@ fn seeded_badge_board() -> Board {
             name: "Topic 1".into(),
             line: "Line 1".into(),
             state: "waiting".into(),
+            picture: None,
         },
         prw_dev::topics::Topic {
             stem: "t2".into(),
             name: "Topic 2".into(),
             line: "Line 2".into(),
             state: "waiting, VIP".into(),
+            picture: None,
         },
         prw_dev::topics::Topic {
             stem: "t3".into(),
             name: "Topic 3".into(),
             line: "Line 3".into(),
             state: "open".into(),
+            picture: None,
         },
     ]);
     board.digs = Some(vec![
@@ -1906,12 +1909,14 @@ fn populated_board(name: &str) -> Board {
             name: "Developer edition".into(),
             line: "Unify dev pane widgets with prw-ui".into(),
             state: "asking, high".into(),
+            picture: None,
         },
         prw_dev::topics::Topic {
             stem: "watch-followups".into(),
             name: "Watch followups".into(),
             line: "Keep pane contrast across all 14 themes".into(),
             state: "open".into(),
+            picture: None,
         },
     ]);
     board.digs = Some(vec![

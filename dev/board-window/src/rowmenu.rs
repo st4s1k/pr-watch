@@ -115,6 +115,12 @@ impl RowMenu {
         }
     }
 
+    pub fn discuss_actions(ui: &mut Ui, b: &mut Board, r: &Row) {
+        if let Some(discuss) = &r.discuss {
+            crate::discuss::Discuss::buttons(ui, b, discuss, r.picture_url.as_deref());
+        }
+    }
+
     pub fn actions(ui: &mut Ui, b: &mut Board, list: &[(Icon, &str)], act: &Act, r: &Row) {
         for &(icon, orig) in list.iter().filter(|(_, w)| Self::offers(act, w, r)) {
             if orig == PRIORITY {

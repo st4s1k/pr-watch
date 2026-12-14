@@ -1,4 +1,5 @@
 use crate::cells::{Cells, ROW_HIGH, TWO_HIGH};
+use crate::discuss::Discuss;
 use crate::dragrow::DragRow;
 use crate::pages::{footer, Page};
 use crate::reader::items::Priority;
@@ -102,6 +103,8 @@ pub struct Row {
     pub url: String,
     pub parts: Option<PartsRow>,
     pub cut: Option<RowCut>,
+    pub discuss: Option<Discuss>,
+    pub picture_url: Option<String>,
     pub cell_hovers: Vec<Option<String>>,
     pub cell_quiet: Vec<bool>,
 }
@@ -183,11 +186,24 @@ fn action_slot(ctx: &egui::Context, actions: &[(Icon, &str)], rows: &[Row]) -> f
         .iter()
         .map(|(_, w)| Widths::text(ctx, w, regular(BODY)) + 40.0)
         .sum();
+    let discuss = if rows.iter().any(|r| r.discuss.is_some()) {
+        Widths::text(ctx, crate::discuss::LABEL, regular(BODY)) + 40.0
+    } else {
+        0.0
+    };
+    let picture = if rows.iter().any(|r| r.picture_url.is_some()) {
+        Widths::text(ctx, crate::discuss::OPEN_PICTURE, regular(BODY)) + 40.0
+    } else {
+        0.0
+    };
+    let extra = discuss + picture;
+    let base = base + extra;
     if rows.iter().any(|r| r.cut.is_some()) {
         let pick = Widths::text(ctx, "Delete", regular(BODY))
             + Widths::text(ctx, "Keep", regular(BODY))
             + Widths::text(ctx, "Later", regular(BODY))
-            + 60.0;
+            + 60.0
+            + extra;
         let ask = Widths::text(ctx, "Delete this cut?", regular(BODY))
             + Widths::text(ctx, "Delete for good", regular(BODY))
             + Widths::text(ctx, "Cancel", regular(BODY))
@@ -310,9 +326,9 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
             TableParts::row_strip(ui, (t.key, "row", i), closed, &sizes, tint, |strip| {
                 for (c, cell) in r.cells.iter().enumerate() {
                     let kind = t.columns[c].cell;
-                    let acts = c == last
-                        && (r.cut.is_some()
-                            || (was == Some(i) && RowMenu::has_action(t.actions, t.act, r)));
+                    let hovered_acts = was == Some(i) && RowMenu::has_action(t.actions, t.act, r);
+                    let acts =
+                        c == last && (r.cut.is_some() || r.discuss.is_some() || hovered_acts);
                     let room = if c == last { slot } else { 0.0 };
                     strip.cell(|ui| {
                         RowMenu::tint(ui, r, c == 0);
@@ -328,8 +344,14 @@ fn table_in(ui: &mut Ui, b: &mut Board, t: Table, rows: Vec<Row>) {
                                 ui.with_layout(line, |ui| {
                                     if let Some(cut) = &r.cut {
                                         RowMenu::cut_actions(ui, b, r, cut);
+                                        if b.confirm_cut.as_deref() != Some(cut.id.as_str()) {
+                                            RowMenu::discuss_actions(ui, b, r);
+                                        }
                                     } else {
-                                        RowMenu::actions(ui, b, t.actions, t.act, r);
+                                        RowMenu::discuss_actions(ui, b, r);
+                                        if hovered_acts {
+                                            RowMenu::actions(ui, b, t.actions, t.act, r);
+                                        }
                                     }
                                 });
                             }

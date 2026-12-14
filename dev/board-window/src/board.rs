@@ -58,6 +58,7 @@ pub struct Board {
     pub log_high: HashMap<String, f32>,
     pub marks: egui_commonmark::CommonMarkCache,
     pub confirm_cut: Option<String>,
+    pub discuss: Option<crate::discuss::Discuss>,
     cut_settler: Arc<dyn CutSettler>,
     jobs: Sender<Job>,
     answers: Receiver<Done>,
@@ -196,6 +197,7 @@ impl Board {
             log_high: HashMap::new(),
             marks: egui_commonmark::CommonMarkCache::default(),
             confirm_cut: None,
+            discuss: None,
             cut_settler: Arc::new(NoopCutSettler),
             jobs,
             answers,
@@ -239,6 +241,14 @@ impl Board {
             self.run(&words, cmd, Then::Nothing);
         }
         self.presses.push(words);
+    }
+
+    pub fn ask_discuss(&mut self, discuss: crate::discuss::Discuss) {
+        self.discuss = Some(discuss);
+    }
+
+    pub fn take_discuss(&mut self) -> Option<crate::discuss::Discuss> {
+        self.discuss.take()
     }
 
     pub fn run(&mut self, what: &str, steps: Cmd, then: Then) {

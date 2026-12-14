@@ -26,6 +26,10 @@ pub fn placed(written: &str, home: &Path) -> PathBuf {
     }
 }
 
+pub fn first_written(text: &str) -> Option<String> {
+    PATH.find(text).map(|m| m.as_str().to_string())
+}
+
 pub fn named(text: &str, home: &Path) -> Vec<(String, PathBuf)> {
     let mut out: Vec<(String, PathBuf)> = vec![];
     for m in PATH.find_iter(text) {

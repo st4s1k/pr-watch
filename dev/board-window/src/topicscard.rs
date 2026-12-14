@@ -1,6 +1,7 @@
 use crate::cards::{part, section, Column, Head};
 use crate::cmds::devhome::DevHome;
 use crate::controls::web_link;
+use crate::discuss::Discuss;
 use crate::links::Links;
 use crate::parts::{fact, Fact};
 use crate::prioritypill::PriorityPill;
@@ -11,7 +12,7 @@ use eframe::egui::{
     self, vec2, Align, Frame, Label, Layout, Margin, RichText, Sense, TextWrapMode, Ui, UiBuilder,
 };
 use prw_ui::theme::{self, regular, semibold, Tone, BODY, CONTROL_CORNER, CONTROL_HIGH};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 struct StateStyle {
     title: Option<Tone>,
@@ -146,6 +147,10 @@ impl TopicsCard {
         section(ui, b, false, &head, |_, _| {}, Self::body);
     }
 
+    fn waits_on_you(t: &Topic) -> bool {
+        t.bucket() == Some(TopicBucket::NeedsYou)
+    }
+
     fn row(ui: &mut Ui, b: &mut Board, t: &Topic) {
         let tok = theme::tokens(ui.ctx());
         let open = b
@@ -177,9 +182,27 @@ impl TopicsCard {
             Label::new(RichText::new(&t.name).font(semibold(BODY)).color(tok.text))
                 .wrap_mode(TextWrapMode::Extend),
         );
-        inner.add(
-            Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted)).truncate(),
-        );
+        if Self::waits_on_you(t) {
+            let home = std::env::var("HOME").unwrap_or_default();
+            let picture_url = t
+                .picture
+                .as_deref()
+                .and_then(|p| Discuss::picture_url(p, Path::new(&home)));
+            let discuss = Discuss::new(&t.stem, &t.name, t.picture.clone());
+            inner.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                Discuss::buttons_rtl(ui, b, &discuss, picture_url.as_deref());
+                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                    ui.add(
+                        Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted))
+                            .truncate(),
+                    );
+                });
+            });
+        } else {
+            inner.add(
+                Label::new(RichText::new(&t.line).font(regular(BODY)).color(tok.muted)).truncate(),
+            );
+        }
         if res.clicked() {
             b.opened = (!open).then(|| (Self::KEY.to_string(), t.stem.clone()));
         }

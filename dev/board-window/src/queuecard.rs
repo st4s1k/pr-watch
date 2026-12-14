@@ -148,6 +148,7 @@ impl QueueCard {
                 } else {
                     Links::named("Its spec", Links::file(&x.spec))
                 };
+                let (discuss, picture_url) = LaneCmd::queue_discuss(x, Path::new(&home));
                 Row {
                     cells: vec![
                         (i + 1).to_string(),
@@ -185,6 +186,8 @@ impl QueueCard {
                     md: x.md.clone(),
                     parts: x.parts.clone(),
                     link,
+                    discuss,
+                    picture_url,
                     hold: if yours == Some(i) {
                         here_why.clone()
                     } else {

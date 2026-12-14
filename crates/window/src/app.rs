@@ -990,6 +990,15 @@ impl App {
         self.open_chat(ChatUse::dev_chat(checkout.as_deref()));
     }
 
+    #[cfg(feature = "dev")]
+    pub fn open_dev_chat_with(&mut self, prefill: &str) {
+        self.open_dev_chat();
+        if let Some(chat) = self.state.chats.current_mut() {
+            chat.input.text = prefill.to_string();
+            chat.focus = true;
+        }
+    }
+
     fn poll_chat(&mut self, now: f64) {
         let (chat, draft) = (self.on_screen(Pane::Chat), self.on_screen(Pane::Draft));
         match self.state.chats.poll(&*self.prw, now, chat, draft) {
@@ -1608,6 +1617,10 @@ impl App {
         }
         self.follow_rebase();
         self.follow_claim();
+        #[cfg(feature = "dev")]
+        if let Some(discuss) = self.state.dev_panes.take_discuss() {
+            self.open_dev_chat_with(&discuss.prefill());
+        }
     }
 
     fn follow_claim(&mut self) {

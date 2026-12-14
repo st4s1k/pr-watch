@@ -96,6 +96,10 @@ impl DevPanes {
         self.board.as_mut()
     }
 
+    pub fn take_discuss(&mut self) -> Option<prw_dev::discuss::Discuss> {
+        self.board.as_mut().and_then(Board::take_discuss)
+    }
+
     pub fn tray(&self) -> Option<DevShown> {
         let board = self.board.as_ref()?;
         (!board.read.is_null()).then(|| DevShown::of(&board.read))

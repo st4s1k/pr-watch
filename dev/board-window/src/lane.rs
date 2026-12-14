@@ -21,6 +21,7 @@ use crate::Board;
 use eframe::egui::{Label, RichText, Ui};
 use prw_ui::icons::Icon;
 use prw_ui::theme::{self, Tone};
+use std::path::Path;
 use std::sync::Arc;
 
 const LANE_GAP: f32 = 10.0;
@@ -294,9 +295,12 @@ impl Lanes {
             return;
         }
         let key = format!("{} PARKED", l.title);
+        let home = std::env::var("HOME").unwrap_or_default();
         let rows = all
             .iter()
             .map(|x| {
+                let name = Self::item_name(&x.file);
+                let (discuss, picture_url) = LaneCmd::parked_discuss(x, &name, Path::new(&home));
                 let model = x.model.as_deref().unwrap_or("unknown").to_string();
                 let effort = x.effort.as_deref().unwrap_or("unknown").to_string();
                 let est_text = x
@@ -325,7 +329,7 @@ impl Lanes {
                 Row {
                     cells: vec![
                         x.day.clone(),
-                        Self::item_name(&x.file),
+                        name.clone(),
                         x.title.clone(),
                         model,
                         effort,
@@ -343,10 +347,12 @@ impl Lanes {
                         false,
                     ],
                     title: x.title.clone(),
-                    name: Self::item_name(&x.file),
+                    name,
                     more: [vec![x.why.clone()], Self::text_line(&x.md)].concat(),
                     md: x.md.clone(),
                     link: None,
+                    discuss,
+                    picture_url,
                     cut: x.cut.as_ref().map(|c| RowCut {
                         lane: l.key.to_string(),
                         id: c.id.clone(),

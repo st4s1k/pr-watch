@@ -50,6 +50,7 @@ mod devmove;
 mod devsetup;
 mod digs;
 mod digwait;
+mod discuss;
 mod dockpath;
 mod docsweep;
 mod done;

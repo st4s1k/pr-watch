@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Added GitHub community files, issue forms, and PR template
+
+- **Added** Nothing changes for you in the app. The repository now has `CODE_OF_CONDUCT.md`,
+  `CONTRIBUTING.md`, `SECURITY.md`, `ACCESSIBILITY.md`, GitHub issue forms, and a pull request
+  template.
+
 ### Faster main-branch checks when GitHub is slow
 
 - **Fixed** A check round now times out stalled `main` branch lookups after 10 seconds instead of 30. It also skips the extra check-runs call when that lookup fails.

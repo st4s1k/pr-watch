@@ -1,0 +1,48 @@
+name: Feature request
+description: Suggest an improvement or a new capability for PR Watch.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: PR Watch version
+      description: Version you currently use.
+      placeholder: "v1.x.y"
+    validations:
+      required: false
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - macOS
+        - Windows
+        - Linux
+        - All
+    validations:
+      required: false
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Provider
+      options:
+        - Claude Code
+        - Antigravity
+        - Both / Not applicable
+    validations:
+      required: false
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What task is hard or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behaviour
+      description: Describe what you expect to see and how it should work.
+    validations:
+      required: true

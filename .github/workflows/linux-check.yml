@@ -4,6 +4,9 @@ on:
   push:
     branches: ["ci/check/**"]
 
+permissions:
+  contents: read
+
 env:
   RUST_VERSION: "1.99.1"
   PR_WATCH_TOOLS: ${{ github.workspace }}/dev

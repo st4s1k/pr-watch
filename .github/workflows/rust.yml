@@ -10,6 +10,9 @@ on:
     - cron: "0 3 * * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   RUST_VERSION: "1.99.1"
   PR_WATCH_TOOLS: ${{ github.workspace }}/dev

@@ -295,11 +295,14 @@ fn hook_in(
     remote_sha: &str,
 ) -> (Option<i32>, String) {
     use std::io::Write;
+    let words = dir.with_extension("words");
+    std::fs::write(&words, "zorblax\n").unwrap();
     let mut cmd = Command::new(env!("CARGO_BIN_EXE_dev-git-hook"));
     cmd.arg0("pre-push")
         .current_dir(dir)
         .env("SHIP_LOCK", lock)
         .env("SHIP_LOCK_LOOK", "0.2")
+        .env("PRW_STRINGS_FILE", &words)
         .stdin(Stdio::piped())
         .stderr(Stdio::piped());
     for (name, _) in std::env::vars() {
@@ -401,6 +404,7 @@ fn pre_push_rejects_foreign_author_committer_and_claude_trailer() {
     let (code, said) = hook_in(&repo, &lock, &clean, "refs/heads/ci/check/train", &base);
     assert_eq!(code, Some(0), "{said}");
     let _ = std::fs::remove_dir_all(&repo);
+    let _ = std::fs::remove_file(repo.with_extension("words"));
 }
 
 #[test]

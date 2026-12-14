@@ -64,6 +64,25 @@ impl Strings {
         Ok(words)
     }
 
+    pub fn check_text(&self, text: &str) -> Result<(), Error> {
+        let words = self.words()?;
+        for w in &words {
+            if w.chars().all(|c| c.is_ascii_digit()) {
+                continue;
+            }
+            let matched = match regex::RegexBuilder::new(w).case_insensitive(true).build() {
+                Ok(re) => re.is_match(text),
+                Err(_) => text.to_lowercase().contains(&w.to_lowercase()),
+            };
+            if matched {
+                return Err(Error::Refused(
+                    "personal or company string in commit message (prw-dev run strings).".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub fn check(&self, repo: &Path, staged: bool) -> (bool, String) {
         let words = match self.words() {
             Ok(words) => words,

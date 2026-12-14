@@ -8,11 +8,14 @@ fn through_hook(name: &str, message: &str) -> String {
     let dir = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("commit-msg-hook-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
+    let words = dir.join("strings.txt");
+    std::fs::write(&words, "zorblax\n").unwrap();
     let file = dir.join("COMMIT_EDITMSG");
     std::fs::write(&file, message).unwrap();
     let status = Command::new(env!("CARGO_BIN_EXE_dev-git-hook"))
         .arg0("commit-msg")
         .arg(&file)
+        .env("PRW_STRINGS_FILE", &words)
         .status()
         .unwrap();
     assert!(status.success());

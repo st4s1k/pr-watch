@@ -43,11 +43,28 @@ impl GitHooks {
     }
 
     pub fn commit_msg(file: &Path) -> i32 {
-        let done = std::fs::read_to_string(file).and_then(|text| {
-            let beside = PathBuf::from(format!("{}.strip", file.display()));
-            std::fs::write(&beside, Self::strip_attribution(&text))?;
-            std::fs::rename(&beside, file)
-        });
+        let is_queue =
+            git_out(&["symbolic-ref", "-q", "HEAD"]).as_deref() == Some("refs/heads/queue");
+        Self::commit_msg_with(file, &Strings::here(), is_queue)
+    }
+
+    fn commit_msg_with(file: &Path, strings: &Strings, is_queue: bool) -> i32 {
+        let text = match std::fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(e) => {
+                eprintln!("commit-msg: {}: {e}", file.display());
+                return 1;
+            }
+        };
+        let stripped = Self::strip_attribution(&text);
+        if !is_queue {
+            if let Err(e) = strings.check_text(&stripped) {
+                eprintln!("Commit refused: {e}");
+                return 1;
+            }
+        }
+        let beside = PathBuf::from(format!("{}.strip", file.display()));
+        let done = std::fs::write(&beside, &stripped).and_then(|()| std::fs::rename(&beside, file));
         match done {
             Ok(()) => 0,
             Err(e) => {
@@ -204,6 +221,7 @@ impl GitHooks {
     pub fn check_push_commits(remote: &str, stdin: &str) -> Result<(), Error> {
         let expected = git_out(&["config", "user.email"]);
         let expected = expected.as_deref().filter(|s| !s.is_empty());
+        let strings = Strings::here();
         for line in stdin.lines() {
             let mut parts = line.split_whitespace();
             let (_, Some(local_sha), Some(remote_ref), Some(remote_sha)) =
@@ -239,7 +257,7 @@ impl GitHooks {
                 })
             };
             if let Some(log) = log {
-                check_commits_output(&log, expected)?;
+                check_commits_output(&log, expected, &strings)?;
             }
         }
         Ok(())
@@ -488,7 +506,11 @@ fn all_zeros(sha: &str) -> bool {
     !sha.is_empty() && sha.chars().all(|c| c == '0')
 }
 
-fn check_commits_output(log: &str, expected_email: Option<&str>) -> Result<(), Error> {
+fn check_commits_output(
+    log: &str,
+    expected_email: Option<&str>,
+    strings: &Strings,
+) -> Result<(), Error> {
     for record in log.split('\x1e') {
         let record = record.trim_start_matches('\n');
         if record.is_empty() {
@@ -519,6 +541,12 @@ fn check_commits_output(log: &str, expected_email: Option<&str>) -> Result<(), E
         if body.lines().any(is_attribution) {
             return Err(Error::Refused(format!(
                 "Push refused: commit {} has an AI attribution trailer.",
+                short(sha.trim())
+            )));
+        }
+        if let Err(e) = strings.check_text(body) {
+            return Err(Error::Refused(format!(
+                "Push refused: commit {} rejected: {e}",
                 short(sha.trim())
             )));
         }

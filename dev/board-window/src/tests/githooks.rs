@@ -105,3 +105,59 @@ fn merge_parts_combines_live_after_and_changed_safe_setup_files() {
         ["state", "agent", "hooks"]
     );
 }
+
+#[test]
+fn strings_check_text_matches_case_insensitively_and_skips_numeric_patterns() {
+    let dir = std::env::temp_dir().join(format!("prw-strings-text-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("strings.txt");
+    std::fs::write(&file, "# comment\n\nSecretCorp\n12345\n").unwrap();
+    let strings = Strings::at(&file);
+
+    assert!(strings.check_text("clean commit message").is_ok());
+    assert!(strings.check_text("fix issue 12345").is_ok());
+    assert!(strings.check_text("mention secretcorp in body").is_err());
+    assert!(strings.check_text("mention SECRETCORP in body").is_err());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn commit_msg_rejects_matching_strings_except_on_queue_branch() {
+    let dir = std::env::temp_dir().join(format!("prw-commit-msg-strings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let strings_file = dir.join("strings.txt");
+    std::fs::write(&strings_file, "SecretCorp\n9999\n").unwrap();
+    let strings = Strings::at(&strings_file);
+
+    let msg_file = dir.join("COMMIT_EDITMSG");
+    std::fs::write(&msg_file, "Mention secretcorp here\n").unwrap();
+    assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, false), 1);
+    assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, true), 0);
+
+    std::fs::write(&msg_file, "Clean message 9999\n").unwrap();
+    assert_eq!(GitHooks::commit_msg_with(&msg_file, &strings, false), 0);
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_commits_output_rejects_matching_strings() {
+    let dir = std::env::temp_dir().join(format!("prw-push-strings-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let strings_file = dir.join("strings.txt");
+    std::fs::write(&strings_file, "SecretCorp\n4242\n").unwrap();
+    let strings = Strings::at(&strings_file);
+
+    let bad = "abcdef1234567\x1fme@example.com\x1fme@example.com\x1fFix for SecretCorp\n\x1e";
+    let err = check_commits_output(bad, Some("me@example.com"), &strings).unwrap_err();
+    assert!(err.to_string().contains("Push refused: commit abcdef1"));
+
+    let ok = "abcdef1234567\x1fme@example.com\x1fme@example.com\x1fFix for 4242\n\x1e";
+    assert!(check_commits_output(ok, Some("me@example.com"), &strings).is_ok());
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

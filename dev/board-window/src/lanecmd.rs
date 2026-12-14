@@ -200,32 +200,36 @@ impl LaneCmd {
             .get(crate::runners::AUTO_SCALE)
             .copied()
             .unwrap_or(settings.auto_scale_workers);
-        let runner = crate::settings::owner(own);
-        let set = |workers: u32| {
-            let mut cmds = cmd(&["set-setting", runner, "workers", &workers.to_string()]);
-            if auto_scale {
-                cmds.extend(cmd(&["set-setting", "autoScaleWorkers", "false"]));
+        if auto_scale {
+            let running = LaneHead::running_workers(&b.read, l);
+            if running > count {
+                ui.label(
+                    RichText::new(format!("· {running} running")).color(Tone::Amber.colour(tokens)),
+                );
             }
-            cmds
-        };
+            ui.label(RichText::new(format!("Workers Auto · {count}")).color(tokens.muted));
+            return;
+        }
+        let runner = crate::settings::owner(own);
+        let set = |workers: u32| cmd(&["set-setting", runner, "workers", &workers.to_string()]);
         let mut steps = set(count + 1);
         if l.runner.as_ref().is_ok_and(|r| r.running) {
             steps.extend(cmd(&[&format!("start-{}", l.key)]));
         }
-        if Controls::action(
+        Controls::quiet_tip(
             ui,
             b,
-            Icon::Plus,
-            "Add a worker",
-            l.name,
-            Kind::Plain,
+            &QuietTip {
+                icon: Icon::Plus,
+                name: "Add a worker",
+                owner: l.name,
+                tip: crate::tips::Tips::tip("Add a worker", l.name),
+            },
+            None,
             steps,
-        ) && auto_scale
-        {
-            b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
-        }
+        );
         ui.label(RichText::new(count.to_string()).color(tokens.muted));
-        if Controls::quiet_tip(
+        Controls::quiet_tip(
             ui,
             b,
             &QuietTip {
@@ -236,10 +240,7 @@ impl LaneCmd {
             },
             (count < 2).then_some("One worker is the least."),
             set(count.saturating_sub(1).max(1)),
-        ) && auto_scale
-        {
-            b.switches.insert(crate::runners::AUTO_SCALE.into(), false);
-        }
+        );
         ui.label(RichText::new("Workers").color(tokens.muted));
         if let Some(words) = LaneHead::short_workers(&b.read, l) {
             ui.label(RichText::new(words).color(Tone::Amber.colour(tokens)));

@@ -96,11 +96,7 @@ fn the_header_sums_up_the_sizes_that_shipped() {
     );
     assert_eq!(
         summary(Step::Subscription, &four()),
-        [
-            "Claude subscription",
-            "S est 1.5 % · real 2 %",
-            "M est 10.5 % · real 12.25 %"
-        ]
+        ["Claude subscription", "S 1.5 %", "M 10.5 %"]
     );
 }
 
@@ -110,7 +106,8 @@ fn the_estimates_fold_is_closed_until_opened_and_then_shows_every_column_in_full
     let mut h = running(with_rows(&four()), &rec, WIDE);
     assert!(said(&h, "Estimates"));
     assert!(!said(&h, "Estimate"), "the table is drawn in a closed fold");
-    assert!(said(&h, "est 1.5 % · real 2 %"), "{:?}", painted_words(&h));
+    assert!(said(&h, "1.5 %"), "{:?}", painted_words(&h));
+    assert!(!said(&h, "est 1.5 % · real 2 %"), "{:?}", painted_words(&h));
     fold(&mut h, "Estimates");
     for want in [
         "Size",
@@ -484,11 +481,12 @@ fn estimates_line(h: &H) -> Vec<String> {
         .rect
         .center()
         .y;
-    texts
+    let mut row: Vec<_> = texts
         .into_iter()
         .filter(|t| (t.rect.center().y - y).abs() < 4.0)
-        .map(|t| t.words)
-        .collect()
+        .collect();
+    row.sort_by(|a, b| a.rect.min.x.total_cmp(&b.rect.min.x));
+    row.into_iter().map(|t| t.words).collect()
 }
 
 #[test]
@@ -507,7 +505,8 @@ fn folded_line_shows_only_the_source_in_use() {
             "Estimates",
             Step::Subscription.short_name(),
             "S",
-            "est 1.5 % · real 2 %"
+            "1.5 %",
+            "Auto-scale",
         ]
     );
 }
@@ -537,7 +536,8 @@ fn folded_line_follows_the_source_picked_in_the_dropdown() {
             "Estimates",
             agy_claude.short_name(),
             "S",
-            "est 4 % · real 5 %"
+            "4 %",
+            "Auto-scale",
         ]
     );
 }
@@ -554,5 +554,35 @@ fn folded_line_shows_zero_shipped_for_an_empty_source() {
     });
     let h = running(r, &rec, WIDE);
     let line = estimates_line(&h);
-    assert_eq!(line, ["Estimates", Step::Api.short_name(), "0", "shipped"]);
+    assert_eq!(
+        line,
+        [
+            "Estimates",
+            Step::Api.short_name(),
+            "0",
+            "shipped",
+            "Auto-scale",
+        ]
+    );
+}
+
+#[test]
+fn auto_scale_switch_on_estimates_header_toggles_and_syncs_with_runners() {
+    use common::wait_for;
+    let rec = Recorder::new();
+    let mut h = running(with_rows(&four()), &rec, WIDE);
+    let by_switch = || By::new().label("Auto-scale workers").role(Role::Switch);
+    assert_eq!(
+        h.query_all(by_switch()).count(),
+        2,
+        "Runners and Estimates both have Auto-scale"
+    );
+    h.query_all(by_switch()).nth(1).unwrap().click();
+    wait_for(&mut h, &rec, 1);
+    assert_eq!(rec.calls(), ["set-setting autoScaleWorkers true"]);
+    assert!(
+        h.query_all(by_switch())
+            .all(|s| s.accesskit_node().toggled() == Some(eframe::egui::accesskit::Toggled::True)),
+        "both switches stay in sync"
+    );
 }

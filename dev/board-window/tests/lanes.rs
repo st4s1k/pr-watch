@@ -1048,3 +1048,50 @@ fn parked_table_shows_model_effort_est_and_title_keeps_remaining_width() {
         model_head.min.x
     );
 }
+
+#[test]
+fn auto_scale_on_shows_auto_count_and_draining_and_off_shows_quiet_stepper() {
+    use egui_kittest::kittest::NodeT;
+
+    let mut r = saved();
+    r["settings"]["auto_scale_workers"] = json!(true);
+    r["settings"]["lanes"]["bugs"]["workers"] = json!(2);
+    let mut up = r["runners"]["bugs"].clone();
+    up["Ok"]["running"] = json!(true);
+    r["runners"]["bugs"] = up.clone();
+    r["runners"]["bugs2"] = up.clone();
+    r["runners"]["bugs3"] = up;
+    let h = common::drawn_from(Board::new(r), common::WIDE);
+    assert_eq!(h.query_all_by_label("Add a worker").count(), 0);
+    assert_eq!(h.query_all_by_label("Remove a worker").count(), 0);
+    let bugs = card(&h, "BUGS").frame;
+    assert!(
+        words(&h, "Workers Auto · 2")
+            .iter()
+            .any(|t| bugs.contains(t.rect.center())),
+        "expected Workers Auto · 2 in BUGS"
+    );
+    assert!(
+        words(&h, "· 3 running")
+            .iter()
+            .any(|t| bugs.contains(t.rect.center())),
+        "expected draining count in BUGS"
+    );
+
+    let mut off = saved();
+    off["settings"]["auto_scale_workers"] = json!(false);
+    off["settings"]["lanes"]["bugs"]["workers"] = json!(1);
+    let h = common::drawn_from(Board::new(off), common::WIDE);
+    let bugs = card(&h, "BUGS").frame;
+    let plus = h
+        .query_all_by_label("Add a worker")
+        .find(|n| bugs.contains(n.rect().center()))
+        .expect("Add a worker in BUGS");
+    let minus = h
+        .query_all_by_label("Remove a worker")
+        .find(|n| bugs.contains(n.rect().center()))
+        .expect("Remove a worker in BUGS");
+    assert!(minus.accesskit_node().is_disabled());
+    assert!(!plus.accesskit_node().is_disabled());
+    assert_eq!(plus.rect().size(), minus.rect().size());
+}

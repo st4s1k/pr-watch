@@ -63,6 +63,19 @@ pub fn session_name(lane: &str, label: &str) -> String {
     format!("{lane} {label}").trim().to_string()
 }
 
+pub fn auto_scale_switch(ui: &mut Ui, b: &mut Board, label: &str) {
+    let t = theme::tokens(ui.ctx());
+    let auto = crate::read::settings(&b.read).auto_scale_workers;
+    Controls::flip(ui, b, AUTO_SCALE, auto, |on| {
+        cmd(&[
+            "set-setting",
+            "autoScaleWorkers",
+            if on { "true" } else { "false" },
+        ])
+    });
+    ui.label(RichText::new(label).color(t.muted));
+}
+
 pub fn actions(ui: &mut Ui, b: &mut Board) {
     if holds(&b.read).stop.is_none() {
         let ways = [
@@ -105,16 +118,7 @@ pub fn actions(ui: &mut Ui, b: &mut Board) {
             pausewhy::Ask::new("Why pause all?", "Pause all", cmd(&["pause", "all"])),
         );
     }
-    let t = theme::tokens(ui.ctx());
-    let auto = crate::read::settings(&b.read).auto_scale_workers;
-    Controls::flip(ui, b, AUTO_SCALE, auto, |on| {
-        cmd(&[
-            "set-setting",
-            "autoScaleWorkers",
-            if on { "true" } else { "false" },
-        ])
-    });
-    ui.label(RichText::new(AUTO_SCALE).color(t.muted));
+    auto_scale_switch(ui, b, AUTO_SCALE);
 }
 
 pub fn body(ui: &mut Ui, b: &mut Board) {

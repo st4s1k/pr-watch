@@ -52,13 +52,7 @@ impl CostTable {
         let sizes: Vec<Fact> = rows
             .iter()
             .filter(|x| row_step(x) == Some(step) && x.items > 0)
-            .map(|x| {
-                fact(
-                    x.size.clone(),
-                    format!("est {} · real {}", x.estimate, x.real),
-                    Tone::Plain,
-                )
-            })
+            .map(|x| fact(x.size.clone(), x.estimate.clone(), Tone::Plain))
             .collect();
         if sizes.is_empty() {
             out.push(fact(0, "shipped", Tone::Plain));
@@ -79,7 +73,7 @@ impl CostTable {
             b,
             true,
             &Head::new(FOLD, "Estimates").facts(facts),
-            |_, _| {},
+            |ui, b| crate::runners::auto_scale_switch(ui, b, "Auto-scale"),
             |ui, b| Self::body(ui, b, rows, histories),
         );
     }

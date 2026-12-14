@@ -289,21 +289,25 @@ impl LaneHead {
         Self::with_totals(counts, &rows, r)
     }
 
-    pub fn short_workers(r: &serde_json::Value, l: &Lane) -> Option<String> {
-        let own = if l.key == "queue" { "" } else { l.key };
-        let set = crate::read::settings(r)
-            .lanes
-            .get(own)
-            .map_or(1, |s| s.workers);
+    pub fn running_workers(r: &serde_json::Value, l: &Lane) -> u32 {
         let up = |l: &Lane| l.runner.as_ref().is_ok_and(|r| r.running);
-        let running = u32::from(up(l))
+        u32::from(up(l))
             + u32::try_from(
                 crate::read::workers(r, l.key, l.title, l.name)
                     .iter()
                     .filter(|w| up(w))
                     .count(),
             )
-            .unwrap_or(u32::MAX);
+            .unwrap_or(u32::MAX)
+    }
+
+    pub fn short_workers(r: &serde_json::Value, l: &Lane) -> Option<String> {
+        let own = if l.key == "queue" { "" } else { l.key };
+        let set = crate::read::settings(r)
+            .lanes
+            .get(own)
+            .map_or(1, |s| s.workers);
+        let running = Self::running_workers(r, l);
         let by_hand = RowState::paused_by_you(r, l.key).is_some()
             || l.runner.as_ref().is_ok_and(|r| r.stopped.is_some());
         (!by_hand && running > 0 && running < set)

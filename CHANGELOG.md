@@ -11,6 +11,10 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Clear CodeQL cleartext-logging alerts in crates
+
+- **Fixed** Nothing changes for you, only internal output and tests. `wire::finish` now writes replies directly to standard output instead of `print!`. Test assertions no longer format sensitive values.
+
 ### Guarded Unix symlink store tests on Windows
 
 - **Fixed** Nothing changes for you, only tests. Two symlink tests in `crates/store/src/tests/store.rs` used

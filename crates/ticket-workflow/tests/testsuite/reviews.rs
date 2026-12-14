@@ -2538,7 +2538,7 @@ mod reviews_out_of_date {
         assert!(!first.contains("changed since"), "{first}");
         check(&w, T2);
         let card_now = card(&w, T2);
-        assert_eq!(card_now["changedSince"], Value::Null, "{card_now}");
+        assert_eq!(card_now["changedSince"], Value::Null);
         assert_eq!(card_now["current"], true);
         assert_eq!(state(&w), "waits_for_github");
 
@@ -2546,7 +2546,7 @@ mod reviews_out_of_date {
         w.s.config(&config(&after.url));
         check(&w, T3);
         let card_now = card(&w, T3);
-        assert_eq!(card_now["changedSince"], "ORD-5 edited", "{card_now}");
+        assert_eq!(card_now["changedSince"], "ORD-5 edited");
         assert_eq!(
             card_now["current"], false,
             "the head is not reviewed any more"
@@ -2777,11 +2777,7 @@ mod reviews_out_of_date {
         change("docs/adr.md", "Status: accepted\n");
         check(w, T3);
         let card_now = card(w, T3);
-        assert_eq!(
-            card_now["changedSince"],
-            format!("{name} changed").as_str(),
-            "{card_now}"
-        );
+        assert_eq!(card_now["changedSince"], format!("{name} changed").as_str());
         assert_eq!(card_now["current"], false);
         check(w, T4);
         assert_eq!(state(w), "waits_for_github");

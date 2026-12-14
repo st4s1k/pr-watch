@@ -119,7 +119,10 @@ const PLAIN: [&str; 39] = [
 pub fn finish(reply: Reply) -> ExitCode {
     match reply {
         Ok(text) => {
-            print!("{text}");
+            use std::io::Write;
+            let mut out = std::io::stdout().lock();
+            let _ = out.write_all(text.as_bytes());
+            let _ = out.flush();
             ExitCode::SUCCESS
         }
         Err(failure) => {

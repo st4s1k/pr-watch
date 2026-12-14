@@ -35,7 +35,7 @@ fn a_draft_made_in_a_ticket_chat_a_clean_chat_and_a_pr_chat_reads_in_each() {
         };
         assert!(
             common::wait(|| w.session(session).is_some()),
-            "{args}: {session}"
+            "chat session did not start"
         );
         titled_draft(&w, &id, session);
 

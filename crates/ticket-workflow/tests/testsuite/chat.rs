@@ -597,13 +597,16 @@ mod chats {
                 "{target}: {}",
                 card.out
             );
-            for secret in [
+            for omitted in [
                 "looks fine",
                 "Adds the flag.",
                 "why this?",
                 "shh-secret-value",
             ] {
-                assert!(!first.contains(secret), "{target}: {secret} in {first}");
+                assert!(
+                    !first.contains(omitted),
+                    "{target}: unexpected text in first prompt"
+                );
             }
         }
         let pr = w.run(&[], "", &["read", "card", "orders#169"]);

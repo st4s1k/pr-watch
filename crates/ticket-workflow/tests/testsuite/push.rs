@@ -820,9 +820,9 @@ mod pushes {
         }
 
         fn end_of(w: &World, id: &str) {
-            assert!(w.session(id).is_some(), "{id} runs");
+            assert!(w.session(id).is_some(), "session runs");
             assert_eq!(w.s.prw(&["send", id, "quit"]).code, 0);
-            assert!(wait(|| w.session(id).is_none()), "{id} ended");
+            assert!(wait(|| w.session(id).is_none()), "session ended");
         }
 
         #[test]

@@ -11,6 +11,12 @@ no line, or a file whose first heading differs from its line.
 
 ## Unreleased
 
+### Cleared nine CodeQL alerts on UI ID names
+
+- **Fixed** Nothing changes for you, only internal names. Renamed `salt` parameters and locals in
+  `LongList`, `PanelGrip`, and `SlotPanels` to `key` and `name`. GitHub CodeQL no longer mistakes
+  those egui widget IDs for cryptographic salts.
+
 ### Clear CodeQL cleartext-logging alerts in crates
 
 - **Fixed** Nothing changes for you, only internal output and tests. `wire::finish` now writes replies directly to standard output instead of `print!`. Test assertions no longer format sensitive values.

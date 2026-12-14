@@ -12,7 +12,7 @@ const SETTLED: f32 = 0.5;
 const TALLY: &str = "long_list_tally";
 
 pub struct LongList<'a> {
-    salt: IdSalt,
+    key: IdSalt,
     title: &'a str,
     unit: &'a str,
     sticks: bool,
@@ -85,9 +85,9 @@ struct Walk<'k> {
 }
 
 impl<'a> LongList<'a> {
-    pub fn new(salt: impl AsIdSalt, title: &'a str, unit: &'a str) -> Self {
+    pub fn new(key: impl AsIdSalt, title: &'a str, unit: &'a str) -> Self {
         LongList {
-            salt: IdSalt::new(salt),
+            key: IdSalt::new(key),
             title,
             unit,
             sticks: false,
@@ -129,7 +129,7 @@ impl<'a> LongList<'a> {
                 end: None,
             };
         }
-        let list = ui.scope_id().with_salt(self.salt);
+        let list = ui.scope_id().with_salt(self.key);
         let kept = ui.data_mut(|d| {
             Arc::clone(
                 d.get_temp_mut_or_insert_with(list, || Arc::new(Mutex::new(Kept::default()))),

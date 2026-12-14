@@ -9,16 +9,16 @@ pub struct PanelGrip {
 }
 
 impl PanelGrip {
-    pub fn wide(ui: &Ui, salt: &'static str, wanted: f32) -> Self {
-        Self::new(ui, salt, false, wanted)
+    pub fn wide(ui: &Ui, name: &'static str, wanted: f32) -> Self {
+        Self::new(ui, name, false, wanted)
     }
 
-    pub fn tall(ui: &Ui, salt: &'static str, wanted: f32) -> Self {
-        Self::new(ui, salt, true, wanted)
+    pub fn tall(ui: &Ui, name: &'static str, wanted: f32) -> Self {
+        Self::new(ui, name, true, wanted)
     }
 
-    fn new(ui: &Ui, salt: &'static str, tall: bool, wanted: f32) -> Self {
-        let id = ui.scope_id().with(salt);
+    fn new(ui: &Ui, name: &'static str, tall: bool, wanted: f32) -> Self {
+        let id = ui.scope_id().with(name);
         let dragging = ui
             .read_response(id.with("__resize"))
             .is_some_and(|handle| handle.dragged() || handle.drag_stopped());
